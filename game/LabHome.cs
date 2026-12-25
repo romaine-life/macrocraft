@@ -17,7 +17,7 @@ public partial class LabHome : Control
         for (int i = 0; i < Campaign.All.Count; i++) { var s = Campaign.All[i]; var b = Ui.Btn($"{i + 1}.  {s.Title}{(Profile.I.Won.Contains(s.Id) ? "   won" : Profile.I.LostTo.Contains(s.Id) ? "   lost, not won yet" : "")}", () => Main.I.Show(LabScreen.ForCampaign(s)), 19); b.Alignment = HorizontalAlignment.Left; list.AddChild(b); }
     }
     static Button Top(string s, Action a) { var b = Ui.Btn(s, a, 18); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; return b; }
-    static Control Head(string t, string sub) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); return v.With(Ui.Label(t, 26, Ui.Accent), Ui.Label(sub, 18, Ui.Dim, true)); }
+    static Control Head(string t, string sub) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); return v.With(Ui.Label(t, 26), Ui.Label(sub, 18, Ui.Dim, true)); }
 
     static Button DrillCard(int i, Drill d)
     {
@@ -55,7 +55,7 @@ public static class MatchupCard
 
     public static Control Pair(string? label, (string S, bool On, Action Go)[] opts)
     {
-        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) h.AddChild(Ui.Label(label, 18, Ui.Dim)); foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) { b.AddThemeStyleboxOverride("normal", Ui.Box(new("4a3b20"), 7, 5, Ui.Accent)); b.AddThemeColorOverride("font_color", Ui.Accent); } h.AddChild(b); } return h;
+        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) h.AddChild(Ui.Label(label, 18, Ui.Dim)); foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) Skin.On(b); h.AddChild(b); } return h;
     }
     static void Kinds(Node host, UnitKind now, Action<UnitKind> got)
     {
@@ -64,10 +64,10 @@ public static class MatchupCard
     }
     static Control Map(Ground g, bool on, Action a)
     {
-        var (w, h, walls) = Matchup.Layout(g); var b = new Button { CustomMinimumSize = new(250, 170), FocusMode = Control.FocusModeEnum.None }; b.SetMeta("says", Matchup.GroundName(g)); b.AddThemeStyleboxOverride("normal", Ui.Box(on ? new("4a3b20") : Ui.Raised, 4, 5, on ? Ui.Accent : new("55463a"))); b.Pressed += () => { Sfx.Play("click"); a(); };
+        var (w, h, walls) = Matchup.Layout(g); var b = new Button { CustomMinimumSize = new(250, 170), FocusMode = Control.FocusModeEnum.None }; b.SetMeta("says", Matchup.GroundName(g)); b.AddThemeStyleboxOverride("normal", Ui.Box(on ? Ui.Lit : Ui.Raised, 4, 5, on ? Ui.Accent : Ui.Line)); b.Pressed += () => { Sfx.Play("click"); a(); };
         b.Draw += () =>
         {
-            float k = 120f / 32, x0 = (b.Size.X - w * k) / 2, y0 = 10 + (120 - h * k) / 2; b.DrawRect(new(x0, y0, w * k, h * k), new("6e7452")); foreach (var q in walls) b.DrawRect(new(x0 + q.X * k, y0 + q.Y * k, q.W * k, q.H * k), new("35332e")); float f = (g == Ground.Small ? 7 : 11) * k; b.DrawCircle(new(x0 + f, y0 + h * k / 2), 7, Ui.Mine); b.DrawCircle(new(x0 + w * k - f, y0 + h * k / 2), 7, Ui.Theirs);
+            float k = 120f / 32, x0 = (b.Size.X - w * k) / 2, y0 = 10 + (120 - h * k) / 2; b.DrawRect(new(x0, y0, w * k, h * k), new("5d6349")); foreach (var q in walls) b.DrawRect(new(x0 + q.X * k, y0 + q.Y * k, q.W * k, q.H * k), new("37352f")); float f = (g == Ground.Small ? 7 : 11) * k; b.DrawCircle(new(x0 + f, y0 + h * k / 2), 7, Ui.Mine); b.DrawCircle(new(x0 + w * k - f, y0 + h * k / 2), 7, Ui.Theirs);
             b.DrawString(ThemeDB.FallbackFont, new(0, b.Size.Y - 14), Matchup.GroundName(g), HorizontalAlignment.Center, b.Size.X, 18, on ? Ui.Accent : Ui.Text);
         }; return b;
     }

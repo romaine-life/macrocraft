@@ -91,7 +91,7 @@ public partial class LabView : Control
             {
                 string s = t.N > 1 ? $"{t.S}  ×{t.N}" : t.S; var z = font.GetStringSize(s, HorizontalAlignment.Left, -1, 15); var r = new Rect2(t.Mid.X - z.X / 2 - 6, t.Top - 28, z.X + 12, 21); r.Position = new(Math.Clamp(r.Position.X, 4, Math.Max(4, Size.X - r.Size.X - 4)), Math.Max(44, r.Position.Y));
                 float y0 = r.Position.Y; foreach (int step in new[] { 0, -1, -2, 1, -3, 2, 3, 4, 5, 6 }) { float y = y0 + step * 23; if (y < 44) continue; r.Position = new(r.Position.X, y); if (!placed.Any(q => q.Intersects(r))) break; } placed.Add(r);
-                var c = t.Team == 0 ? new Color("16324d") : new("4a2015"); DrawStyleBox(Ui.Box(c with { A = .88f }, 0, 4, t.Hot ? Ui.Accent : t.Team == 0 ? Ui.Mine : Ui.Theirs), r); DrawString(font, r.Position + new Vector2(6, 16), s, HorizontalAlignment.Left, -1, 15, Colors.White);
+                var c = (t.Team == 0 ? Ui.Mine : Ui.Theirs).Darkened(.7f); DrawStyleBox(Ui.Box(c with { A = .88f }, 0, 4, t.Hot ? Ui.Accent : t.Team == 0 ? Ui.Mine : Ui.Theirs), r); DrawString(font, r.Position + new Vector2(6, 16), s, HorizontalAlignment.Left, -1, 15, Colors.White);
             }
         }
     }
@@ -110,9 +110,9 @@ public partial class Timeline : Control
     void Go(float x) => Sought?.Invoke((int)(Math.Clamp(x / Size.X, 0, 1) * Last));
     public override void _Draw()
     {
-        float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(new("4a2a20"), 0, 4), new(0, 0, w, h)); if (A == null) return; int last = Math.Max(1, Last); float X(int i) => w * i / last;
+        float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(Ui.Theirs.Darkened(.72f), 0, 4), new(0, 0, w, h)); if (A == null) return; int last = Math.Max(1, Last); float X(int i) => w * i / last;
         Vector2[] Line(Take t) { int n = Math.Max(2, Math.Min((int)(w / 3), t.Share.Length)); var p = new Vector2[n]; for (int k = 0; k < n; k++) { int i = k * (t.Share.Length - 1) / (n - 1); p[k] = new(X(i), 3 + (h - 6) * (1 - t.Share[i])); } return p; }
-        var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], new("28527e")); DrawPolyline(a, new("8cc4ff"), 2, true); if (X(A.Last) < w - 2) DrawRect(new(X(A.Last), 0, w - X(A.Last), h), Ui.Ink with { A = .75f });
+        var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], Ui.Mine.Darkened(.5f)); DrawPolyline(a, Ui.Mine.Lightened(.4f), 2, true); if (X(A.Last) < w - 2) DrawRect(new(X(A.Last), 0, w - X(A.Last), h), Ui.Ink with { A = .75f });
         DrawDashedLine(new(0, h / 2), new(w, h / 2), new(1, 1, 1, .25f), 1, 6); if (B != null) DrawPolyline(Line(B), Ui.Accent with { A = .85f }, 2, true);
         if (A.Last > 10) { float t = X(A.Turn); DrawLine(new(t, 0), new(t, h), Colors.White with { A = .8f }, 1.5f); DrawColoredPolygon([new(t - 6, 0), new(t + 6, 0), new(t, 9)], Colors.White); }
         if (A.Fork >= 0) { float t = X(A.Fork); DrawRect(new(0, 0, t, h), Ui.Ink with { A = .5f }); DrawLine(new(t, 0), new(t, h), Ui.Good, 2); }
@@ -136,7 +136,7 @@ public partial class RunGrid : Control
     {
         for (int i = 0; i < Total; i++)
         {
-            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? new Color("362b22") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Ui.Good.Darkened(.35f) : _r[i].Won ? Ui.Accent.Darkened(.3f) : Ui.Theirs.Darkened(.15f); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
         }
     }
 }

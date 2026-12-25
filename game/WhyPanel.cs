@@ -7,7 +7,7 @@ public partial class WhyPanel : PanelContainer
     /// <summary>True while it takes the place of the plain rule list.</summary>
     public static bool Showing;
     readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; (int Tick, int Id) _asked = (-1, 0), _shown = (-1, 0); Dictionary<int, Thinking>? _got; int _gotTick = -1; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-    public WhyPanel(BattleScreen b) { _b = b; Visible = false; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 14, 6, Ui.Line)); }
+    public WhyPanel(BattleScreen b) { _b = b; Visible = false; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Skin.Plate(14)); }
     public override void _Ready()
     {
         _v.AddThemeConstantOverride("separation", 4); _scroll.AddChild(_v.Fill()); AddChild(_scroll);
@@ -25,7 +25,7 @@ public partial class WhyPanel : PanelContainer
 
     void Fill(UnitFrame u)
     {
-        _v.Clear(); _v.AddChild(Ui.Label($"{u.Kind}, {Math.Max(1, u.Hp):0} of {u.MaxHp:0} health", 21, u.Team == 0 ? new("8cc4ff") : new("f0a58c")));
+        _v.Clear(); _v.AddChild(Ui.Label($"{u.Kind}, {Math.Max(1, u.Hp):0} of {u.MaxHp:0} health", 21, (u.Team == 0 ? Ui.Mine : Ui.Theirs).Lightened(.4f)));
         if (u.Team == 1 && !Profile.Knows(_b.Sc)) _v.AddChild(Ui.Label("You can read its package once you've finished this fight, won or lost.", 17, Ui.Dim, true));
         else if (_got == null) _v.AddChild(Ui.Label("This moment can't be explained.", 17, Ui.Dim, true));
         else if (_got.TryGetValue(u.Id, out var th)) Tell(_v, th);
@@ -49,7 +49,7 @@ public partial class WhyPanel : PanelContainer
         }
     }
 
-    public static Color Tint(Verdict v) => v switch { Verdict.Followed or Verdict.Picked => Ui.Accent, Verdict.NothingToDo => new("d9a066"), _ => Ui.Dim };
+    public static Color Tint(Verdict v) => v switch { Verdict.Followed or Verdict.Picked => Ui.Accent, Verdict.NothingToDo => Ui.Text, _ => Ui.Dim };
     /// <summary>One line for each condition of a rule: a tick or a cross, and the value it looked at.</summary>
     public static IEnumerable<Control> Rows(Rule r, RuleTruth t)
     {

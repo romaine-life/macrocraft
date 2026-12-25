@@ -11,9 +11,9 @@ public partial class PackagesScreen : CanvasLayer
     {
         Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); pad.AddThemeConstantOverride("margin_top", 30); pad.AddThemeConstantOverride("margin_bottom", 30); back.AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 14); pad.AddChild(page);
         var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Packages", 40), Ui.Label("A package is what your units do without being told: when they attack, when they're left alone, and by reflex.", 19, Ui.Dim, true)), new IconBtn(Glyph.Close, "Close (F4)", Shut, 46)));
-        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 12, 6, Ui.Line)); page.AddChild(p.With(_keys = new HBoxContainer())); _keys.AddThemeConstantOverride("separation", 12); }
+        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(12)); page.AddChild(p.With(_keys = new HBoxContainer())); _keys.AddThemeConstantOverride("separation", 12); }
         var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 24); page.AddChild(body); var pad2 = new MarginContainer().Fill(); pad2.AddThemeConstantOverride("margin_right", 14); _list.AddThemeConstantOverride("separation", 6); body.AddChild(new ScrollContainer { CustomMinimumSize = new(520, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad2.With(_list.Fill())));
-        var right = new PanelContainer().Fill(); right.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 18, 6, Ui.Line)); body.AddChild(right.With(_edit)); _edit.Empty = "Choose a package on the left to read or change it.";
+        var right = new PanelContainer().Fill(); right.AddThemeStyleboxOverride("panel", Skin.Plate(18)); body.AddChild(right.With(_edit)); _edit.Empty = "Choose a package on the left to read or change it.";
         _edit.Changed += () => { _changed = true; Names(); Note(); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
         Choose(_battle != null ? Profile.SlotsFor(_battle.Sc).FirstOrDefault(p => p != null) : Profile.Mine.FirstOrDefault() ?? PackagePicker.Shipped()[0]);
     }
@@ -22,7 +22,7 @@ public partial class PackagesScreen : CanvasLayer
 
     void List()
     {
-        _list.Clear(); void Group(string s) => _list.AddChild(Ui.Label(s, 20, Ui.Accent)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => Choose(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
+        _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => Choose(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
         Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) One(p, p.Note);
         Group("From the game"); foreach (var p in PackagePicker.Shipped()) One(p, p.Note); var foes = PackagePicker.Enemies(); if (foes.Count > 0) { Group("Learned from enemies"); foreach (var (p, from) in foes) One(p, $"{p.Note} From {from}."); }
     }

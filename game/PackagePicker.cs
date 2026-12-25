@@ -13,7 +13,7 @@ public static class PackagePicker
         var m = new Modal(title, sub, 1320); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 20); void Done(Package? p) { m.Close(); got(p); }
         VBoxContainer Col(string name)
         {
-            var outer = new VBoxContainer().Fill(); outer.AddChild(Ui.Label(name, 20, Ui.Accent)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);
+            var outer = new VBoxContainer().Fill(); outer.AddChild(Skin.Cap(name)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);
             outer.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 600), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad)); row.AddChild(outer); return v;
         }
         Button One(Package p, string help) { var b = Modal.Choice(p.Name, help, () => Done(p), p.Name == now?.Name); b.TooltipText = Text(p); return b; }
@@ -30,7 +30,7 @@ public static class PackagePicker
     {
         var m = new Modal(p.Name, p.Note, 760); foreach (var part in Enum.GetValues<Part>())
         {
-            if (p[part].Count == 0) continue; m.Body.AddChild(Ui.Label(RuleGuide.PartTitle(part), 20, Ui.Accent)); int n = 0; bool any = false;
+            if (p[part].Count == 0) continue; m.Body.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0; bool any = false;
             foreach (var r in p[part].Where(r => r.On)) { string s = RuleText.Describe(r); if (!r.IsAim && !any && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; any |= !r.IsAim; m.Body.AddChild(Ui.Label($"{++n}.  {s}", 18, r.IsAim ? PackageEditor.AimTint : null, true)); }
         }
         if (use != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn(useText!, () => { m.Close(); use(); }, 19))); m.On(host);

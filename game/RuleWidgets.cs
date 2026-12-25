@@ -1,6 +1,20 @@
 using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
+/// <summary>The few looks the lab, the packages and the tuning panel share, all taken from the theme.</summary>
+public static class Skin
+{
+    /// <summary>The theme's metal plate, with as much room inside as is asked for.</summary>
+    public static StyleBox Plate(float pad) { var b = (StyleBox)Ui.Theme.GetStylebox("panel", "PanelContainer").Duplicate(); b.SetContentMarginAll(pad); return b; }
+    /// <summary>Shows that this one of several choices is on, exactly as the theme shows a pressed key.</summary>
+    public static T On<T>(T b) where T : Button { b.AddThemeStyleboxOverride("normal", Ui.Theme.GetStylebox("pressed", "Button")); b.AddThemeColorOverride("font_color", Ui.Accent); return b; }
+    static FontVariation? _caps, _strong;
+    /// <summary>The title of a pane: small, spaced capitals, so it names the pane without competing with what is in it.</summary>
+    public static Label Cap(string s) { var l = Ui.Label(s.ToUpperInvariant(), 15, Ui.Dim); l.AddThemeFontOverride("font", _caps ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .4f, SpacingGlyph = 1 }); return l; }
+    /// <summary>The same letters, heavier: what a rule does, as against when.</summary>
+    public static Font Strong => _strong ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .55f };
+}
+
 /// <summary>A slider small enough to sit inside a sentence: the number is on it, and dragging or the wheel changes it.</summary>
 public partial class NumberChip : Control
 {
@@ -37,8 +51,8 @@ public partial class NumberChip : Control
     public override void _Draw()
     {
         float k = _max <= _min ? 0 : (Value - _min) / (_max - _min), w = Size.X, h = Size.Y; bool hot = _over || _held;
-        DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : new("6b5c2e")), new(0, 0, w, h)); float x = 6 + (w - 12) * k;
-        DrawRect(new(6, h - 8, w - 12, 4), new("3a3a30")); DrawRect(new(6, h - 8, x - 6, 4), hot ? Ui.Accent : new("a98c3c")); DrawCircle(new(x, h - 6), hot ? 5 : 4, Ui.Accent, true, -1, true);
+        DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : Ui.Line), new(0, 0, w, h)); float x = 6 + (w - 12) * k;
+        DrawRect(new(6, h - 8, w - 12, 4), Ui.Line with { A = .7f }); DrawRect(new(6, h - 8, x - 6, 4), hot ? Ui.Accent : Ui.Quiet); DrawCircle(new(x, h - 6), hot ? 5 : 4, hot ? Ui.Accent : Ui.Text, true, -1, true);
         var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, 18); var at = new Vector2((w - z.X) / 2, h / 2 + 3); DrawString(f, at, s, HorizontalAlignment.Left, -1, 18, Colors.White);
     }
 }
@@ -52,10 +66,10 @@ public partial class IconBtn : Button
     public IconBtn(Func<Glyph> icon, string tip, Action a, float size = 32, Color? tint = null)
     {
         _icon = icon; _tint = tint; TooltipText = tip; CustomMinimumSize = new(size, size); FocusMode = FocusModeEnum.None; SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        AddThemeStyleboxOverride("normal", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("disabled", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("hover", Ui.Box(new("554636"), 2)); AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 2)); Pressed += () => { Sfx.Play("click"); a(); };
+        AddThemeStyleboxOverride("normal", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("disabled", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("hover", Ui.Box(Ui.Hover, 2)); AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 2)); Pressed += () => { Sfx.Play("click"); a(); };
     }
     public IconBtn(Glyph icon, string tip, Action a, float size = 32, Color? tint = null) : this(() => icon, tip, a, size, tint) { }
-    public override void _Draw() => Paint(this, _icon(), Size / 2, Math.Min(Size.X, Size.Y) * .26f, Disabled ? new("665a4c") : IsHovered() ? Colors.White : _tint ?? Ui.Dim);
+    public override void _Draw() => Paint(this, _icon(), Size / 2, Math.Min(Size.X, Size.Y) * .26f, Disabled ? Ui.Quiet : IsHovered() ? Colors.White : _tint ?? Ui.Dim);
     public static void Paint(CanvasItem c, Glyph i, Vector2 o, float r, Color k)
     {
         Vector2 P(float x, float y) => o + new Vector2(x, y) * r; void L(params Vector2[] p) => c.DrawPolyline(p, k, 2.2f, true); void F(params Vector2[] p) => c.DrawColoredPolygon(p, k);
@@ -68,7 +82,7 @@ public partial class IconBtn : Button
             case Glyph.Close: L(P(-.8f, -.8f), P(.8f, .8f)); L(P(.8f, -.8f), P(-.8f, .8f)); break;
             case Glyph.On: case Glyph.Off:
             {
-                bool on = i == Glyph.On; var b = Ui.Box(on ? new("3f6b3c") : Ui.Ink, 0, 9, on ? Ui.Good : new("75695a")); c.DrawStyleBox(b, new(o - new Vector2(r * 1.55f, r * .85f), new(r * 3.1f, r * 1.7f))); c.DrawCircle(o + new Vector2(on ? r * .75f : -r * .75f, 0), r * .6f, on ? Colors.White : new("a89c8a"), true, -1, true); break;
+                bool on = i == Glyph.On; var b = Ui.Box(on ? Ui.Line : Ui.Ink, 0, 9, on ? Ui.Quiet : Ui.Line); c.DrawStyleBox(b, new(o - new Vector2(r * 1.55f, r * .85f), new(r * 3.1f, r * 1.7f))); c.DrawCircle(o + new Vector2(on ? r * .75f : -r * .75f, 0), r * .6f, on ? Colors.White : Ui.Quiet, true, -1, true); break;
             }
             case Glyph.Grip: for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x += 2) c.DrawCircle(P(x * .4f, y * .75f), 2, k); break;
             case Glyph.Undo: case Glyph.Redo: { float s = i == Glyph.Undo ? 1 : -1; c.DrawArc(P(0, .15f), r * .85f, s > 0 ? -2.6f : -.55f, s > 0 ? 1.4f : -4.5f, 20, k, 2.2f, true); F(P(-1.25f * s, -.6f), P(-.35f * s, -.75f), P(-.85f * s, .2f)); break; }
@@ -89,8 +103,14 @@ public partial class Modal : CanvasLayer
     public Modal(string title, string? sub = null, float width = 0)
     {
         Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Ui.Theme }; AddChild(back.Full()); back.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
-        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(mid.Full()); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 22, 8, Ui.Line)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
+        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(mid.Full()); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
         var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); Body.AddChild(new HBoxContainer().With(words, new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
+    }
+    /// <summary>Adds something that may be taller than the screen: it takes the room it needs, and scrolls when that is too much.</summary>
+    public void Tall(Control c)
+    {
+        var s = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; var pad = new MarginContainer().Fill(); pad.AddChild(c.Fill()); s.AddChild(pad); Body.AddChild(s);
+        void Fit() { if (!IsInstanceValid(s)) return; float need = c.GetCombinedMinimumSize().Y + 2, room = (s.IsInsideTree() ? s.GetViewportRect().Size.Y : 1080) - 260; pad.AddThemeConstantOverride("margin_right", need > room ? 14 : 0); s.CustomMinimumSize = new(0, Math.Min(need, room)); } c.MinimumSizeChanged += Fit; c.Resized += Fit; s.Ready += Fit;
     }
     public Modal On(Node host) { if (TuningPanel.Showing) Layer = 100 + Open.Count; Open.Add(this); host.GetTree().Root.AddChild(this); return this; }
     public void Close() { if (_done) return; _done = true; Open.Remove(this); QueueFree(); Closed?.Invoke(); }
@@ -103,6 +123,6 @@ public partial class Modal : CanvasLayer
         var b = new Button { FocusMode = Control.FocusModeEnum.None, Text = "" }; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 0); b.AddChild(v.Full()); v.OffsetLeft = 12; v.OffsetRight = -12; v.OffsetTop = 6; v.OffsetBottom = -6;
         var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
         void Fit() => b.CustomMinimumSize = new(0, v.GetCombinedMinimumSize().Y + 14); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
-        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? new("4a3b20") : Ui.Raised, 4, 5, current ? Ui.Accent : new("55463a"))); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
+        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? Ui.Lit : Ui.Raised, 4, 5, current ? Ui.Accent : Ui.Line)); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
     }
 }

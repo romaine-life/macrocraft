@@ -124,7 +124,7 @@ public static class RuleText
         [Act.Shoot] = new("shoot, moving in if needed"),
         [Act.ShootAhead] = new("shoot where they will dodge"),
         [Act.ShootStraight] = new("shoot straight at them"),
-        [Act.Chase] = new("close in to {v}", 0, 12, 0.25f, 0),
+        [Act.Chase] = new("close in until {v} apart", 0, 12, 0.25f, 0),
         [Act.BackAway] = new("back away until {v} apart", 1, 14, 0.25f, 6),
         [Act.BackToSquad] = new("fall back to my squad"),
         [Act.BackToStart] = new("run back to where I started"),

@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Shows a package as sentences whose words are the controls. The lab and the packages screen both use it.</summary>
 public partial class PackageEditor : VBoxContainer
 {
-    public static readonly Color AimTint = new("6fc7d6"), DoTint = new("f2c14e");
+    public static readonly Color AimTint = new("6fc7d6"), DoTint = Ui.Text;
     public Package? P { get; private set; }
     /// <summary>The rules changed for good (a slider was let go, a rule was added).</summary>
     public event Action? Changed;
@@ -16,6 +16,8 @@ public partial class PackageEditor : VBoxContainer
     /// <summary>Set where there is a fight to test in: tries every value of a number.</summary>
     public Action<SweepAsk>? Sweeps;
     public string Empty = "Nothing chosen.";
+    /// <summary>The kind of unit the package is for, where that is known.</summary>
+    public UnitKind? For;
     /// <summary>Leaves a line under every rule for how much it was used, so cards keep their height while a slider moves.</summary>
     public bool ShowsUse;
 
@@ -90,7 +92,7 @@ public partial class PackageEditor : VBoxContainer
     public void Rebuild()
     {
         Head(); _rules.Clear(); _cards.Clear(); if (P == null) { _rules.AddChild(Ui.Label(Empty, 19, Ui.Dim, true)); return; }
-        var key = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = $"[color=#{AimTint.ToHtml(false)}]Aim[/color] rules pick a target. [color=#{DoTint.ToHtml(false)}]Do[/color] rules act. Rules are read from the top, over and over, and the first Do rule that fits is the one the unit follows.{(Sweeps == null ? "" : " Right-click a number to try every value.")}" }; key.AddThemeFontSizeOverride("normal_font_size", 17); key.AddThemeColorOverride("default_color", Ui.Dim); _rules.AddChild(key.Fill());
+        var key = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = $"[color=#{AimTint.ToHtml(false)}]Aim[/color] rules pick a target. [color=#{DoTint.ToHtml(false)}][b]Do[/b][/color] rules act. Rules are read from the top, over and over, and the first Do rule that fits is the one the unit follows.{(Sweeps == null ? "" : " Right-click a number to try every value.")}" }; key.AddThemeFontSizeOverride("normal_font_size", 17); key.AddThemeFontSizeOverride("bold_font_size", 17); key.AddThemeColorOverride("default_color", Ui.Dim); _rules.AddChild(key.Fill());
         foreach (var part in Enum.GetValues<Part>()) Section(part);
     }
 
@@ -118,19 +120,24 @@ public partial class PackageEditor : VBoxContainer
         var l = p[part]; var r = RuleGuide.New(a); int at = r.IsAim ? l.FindLastIndex(x => x.IsAim) + 1 : l.Count > 0 && !l[^1].IsAim && l[^1].When.Count == 0 ? l.Count - 1 : l.Count; if (part == Part.Reflexes && a == Act.Dodge) r.When.Add(new(Cond.ShellComing)); l.Insert(at, r);
     });
 
-    void Pick(RuleGuide.Group<Act>[] groups, string title, Act? now, Action<Act> got)
+    void Pick(RuleGuide.Group<Act>[] groups, string title, Act? now, Action<Act> got) => Browse(title, null, 1180, 3, groups, x => RuleText.DescribeAct(RuleGuide.New(x)), RuleGuide.Suits, x => x == now, got, null);
+    void PickCond(Cond? now, Action<Cond> got, Action? remove) => Browse("Only when...", "Numbers and unit types can be changed afterwards.", 1640, 4, RuleGuide.Conditions, x => RuleText.Describe(RuleGuide.New(x)), RuleGuide.Suits, x => x == now, got, remove);
+
+    /// <summary>A card with every piece of one sort, grouped. Pieces that do nothing for the unit at hand wait behind a button.</summary>
+    void Browse<T>(string title, string? sub, float width, int n, RuleGuide.Group<T>[] groups, Func<T, string> says, Func<UnitKind?, T, bool> suits, Func<T, bool> isNow, Action<T> got, Action? remove)
     {
-        var m = new Modal(title, null, 1180); Columns(m, groups.Select(g => (g.Name, g.Pieces.Select(x => (RuleText.DescribeAct(RuleGuide.New(x.Kind)), x.Help, x.Kind.Equals(now), (Action)(() => { m.Close(); got(x.Kind); }))).ToArray())).ToArray(), 3); m.On(this);
-    }
-    void PickCond(Cond? now, Action<Cond> got, Action? remove)
-    {
-        var m = new Modal("Only when...", "Numbers and unit types can be changed afterwards.", 1640); if (remove != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Remove this condition", () => { m.Close(); remove(); })));
-        Columns(m, RuleGuide.Conditions.Select(g => (g.Name, g.Pieces.Select(x => (RuleText.Describe(RuleGuide.New(x.Kind)), x.Help, x.Kind.Equals(now), (Action)(() => { m.Close(); got(x.Kind); }))).ToArray())).ToArray(), 4); m.On(this);
-    }
-    static void Columns(Modal m, (string Name, (string Text, string Help, bool Now, Action Go)[] Items)[] groups, int n)
-    {
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 18); var cols = new VBoxContainer[n]; var tall = new int[n]; for (int i = 0; i < n; i++) { cols[i] = new VBoxContainer().Fill(); cols[i].AddThemeConstantOverride("separation", 6); row.AddChild(cols[i]); } m.Body.AddChild(row);
-        foreach (var g in groups) { int c = Array.IndexOf(tall, tall.Min()); tall[c] += g.Items.Length + 1; cols[c].AddChild(Ui.Label(g.Name, 19, Ui.Accent)); foreach (var it in g.Items) cols[c].AddChild(Modal.Choice(char.ToUpperInvariant(it.Text[0]) + it.Text[1..], it.Help, it.Go, it.Now)); }
+        var m = new Modal(title, sub, width); if (remove != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Remove this condition", () => { m.Close(); remove(); })));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 18); m.Tall(row); var foot = new HBoxContainer(); m.Body.AddChild(foot); bool all = false; Fill(); m.On(this);
+        void Fill()
+        {
+            row.Clear(); foot.Clear(); var cols = new VBoxContainer[n]; var tall = new float[n]; for (int i = 0; i < n; i++) { cols[i] = new VBoxContainer().Fill(); cols[i].AddThemeConstantOverride("separation", 6); row.AddChild(cols[i]); } int hidden = 0;
+            foreach (var g in groups)
+            {
+                var show = g.Pieces.Where(x => all || suits(For, x.Kind) || isNow(x.Kind)).ToArray(); hidden += g.Pieces.Length - show.Length; if (show.Length == 0) continue; int c = Array.IndexOf(tall, tall.Min()); var cap = Skin.Cap(g.Name); if (tall[c] > 0) { cap.CustomMinimumSize = new(0, 34); cap.VerticalAlignment = VerticalAlignment.Bottom; } cols[c].AddChild(cap); tall[c] += 1.4f;
+                foreach (var x in show) { string t = says(x.Kind); var k = x.Kind; cols[c].AddChild(Modal.Choice(char.ToUpperInvariant(t[0]) + t[1..], x.Help, () => { m.Close(); got(k); }, isNow(k))); tall[c] += MathF.Ceiling(t.Length * 34f * n / width / 3.4f) + MathF.Ceiling(x.Help.Length * 30f * n / width / 3.4f) + .7f; }
+            }
+            foot.Visible = hidden > 0; if (hidden > 0) foot.AddChild(Ui.Btn($"Show {hidden} more, made for other units", () => { all = true; Fill(); }, 16));
+        }
     }
 
     /// <summary>Marks how many units are following each rule at this instant, and how much each was used over the whole fight.</summary>
@@ -152,11 +159,11 @@ public partial class PackageEditor : VBoxContainer
 
     sealed partial class Card : PanelContainer
     {
-        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly bool _on; RuleTruth? _truth; readonly VBoxContainer _conds = new(); int _lit = -1; float? _share = -1; bool _drag; float _dragY;
+        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint, _edge; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly bool _on; RuleTruth? _truth; readonly VBoxContainer _conds = new(); int _lit = -1; float? _share = -1; bool _drag; float _dragY;
         Rule R => _e.P![_part][_i];
         public Card(PackageEditor e, Part part, int i, Rule r, bool otherwise, string unused)
         {
-            _e = e; _part = part; _i = i; _on = r.On; _tint = r.IsAim ? AimTint : DoTint; Style(false); MouseFilter = MouseFilterEnum.Pass; int last = e.P![part].Count - 1;
+            _e = e; _part = part; _i = i; _on = r.On; _tint = r.IsAim ? AimTint : DoTint; _edge = r.IsAim ? AimTint : Ui.Quiet; Style(false); MouseFilter = MouseFilterEnum.Pass; int last = e.P![part].Count - 1;
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); AddChild(row);
             var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Glyph.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
             var kind = Ui.Label(r.IsAim ? "Aim" : "Do", 17, _tint); kind.CustomMinimumSize = new(34, 0); row.AddChild(kind);
@@ -167,7 +174,7 @@ public partial class PackageEditor : VBoxContainer
         }
         /// <summary>Wrapped text only knows its height once it has a width, so the list is laid out once more after a card changes.</summary>
         void Settle() { if (_drag || !IsInsideTree()) return; Callable.From(() => { if (IsInstanceValid(this) && !_drag) (GetParent() as Container)?.QueueSort(); }).CallDeferred(); }
-        void Style(bool lit) { var b = Ui.Box(lit ? new("4a3b20") : new("2e251e"), 8, 5, lit ? Ui.Accent : new("3d3228")); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _tint with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
+        void Style(bool lit) { var b = Ui.Box(lit ? Ui.Lit : Ui.Raised, 8, 5, lit ? Ui.Accent : Ui.Line); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _edge with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
 
         public void Explain(RuleTruth? t)
         {
@@ -188,7 +195,7 @@ public partial class PackageEditor : VBoxContainer
             for (int n = 0; n < when.Count; n++)
             {
                 var (c, k) = when[n]; f.AddChild(Word(n == 0 ? "If" : "and"));
-                Sentence(f, RuleText.Conds[c.Kind], new("e6dfd0"), () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
+                Sentence(f, RuleText.Conds[c.Kind], Ui.Text, () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
                     (v, done) => _e.Edit(p => p[_part][_i].When[k].Value = v, done, false), (v, done) => _e.Edit(p => p[_part][_i].When[k].Within = v, done, false), t => _e.Edit(p => p[_part][_i].When[k].Type = t), "", k);
             }
             var more = new Button { Text = when.Count == 0 ? "+ if" : "+ and", FocusMode = FocusModeEnum.None, TooltipText = "Add a condition" }; Link(more, Ui.Dim); more.AddThemeFontSizeOverride("font_size", 16); more.Pressed += () => { Sfx.Play("click"); _e.PickCond(null, x => _e.Edit(p => p[_part][_i].When.Add(RuleGuide.New(x))), null); };
@@ -207,11 +214,11 @@ public partial class PackageEditor : VBoxContainer
             string s = info.Text; if (how == "cap") s = char.ToUpperInvariant(s[0]) + s[1..];
             while (s.Length > 0)
             {
-                int at = s.IndexOf('{'); string words = (at < 0 ? s : s[..at]).Trim(); if (words != "") { var b = new Button { Text = words, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; Link(b, color); b.Pressed += () => { Sfx.Play("click"); pick(); }; f.AddChild(b); } if (at < 0) break;
+                int at = s.IndexOf('{'); string words = (at < 0 ? s : s[..at]).Trim(); if (words != "") { var b = new Button { Text = words, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; Link(b, color, cond < 0); b.Pressed += () => { Sfx.Play("click"); pick(); }; f.AddChild(b); } if (at < 0) break;
                 int end = s.IndexOf('}', at); string tag = s[(at + 1)..end]; s = s[(end + 1)..]; string unit = ""; if (s.StartsWith('%')) { unit = "%"; s = s[1..]; }
                 if (tag == "v") { var c = new NumberChip(value, info.Min, info.Max, info.Step, unit); c.Moved += setV; if (_e.Sweeps != null) c.Sweep = () => Ask(false, info.Min, info.Max, info.Step, unit); f.AddChild(c); }
                 else if (tag == "w") { var c = new NumberChip(within, 1, 14, .5f); c.Moved += setW; if (_e.Sweeps != null) c.Sweep = () => Ask(true, 1, 14, .5f, ""); f.AddChild(c); }
-                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("7a6a55"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
+                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, Ui.Line)); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
             }
         }
         void Kinds(UnitKind? now, bool any, Action<UnitKind?> got)
@@ -219,10 +226,11 @@ public partial class PackageEditor : VBoxContainer
             var m = new Modal("Which kind of unit?", null, 520); var g = new GridContainer { Columns = 2 }; m.Body.AddChild(g); void One(string s, UnitKind? k) { var b = Modal.Choice(s, "", () => { m.Close(); got(k); }, now == k); g.AddChild(b.Fill()); b.CustomMinimumSize = new(240, 0); } if (any) One("Any enemy", null); foreach (var k in RuleGuide.Kinds) One(k.ToString(), k); m.On(this);
         }
         static Label Word(string s) { var l = Ui.Label(s, 18, Ui.Dim); l.CustomMinimumSize = new(0, 32); l.VerticalAlignment = VerticalAlignment.Center; return l; }
-        static void Link(Button b, Color c)
+        static void Link(Button b, Color c, bool strong = false)
         {
+            if (strong) b.AddThemeFontOverride("font", Skin.Strong);
             StyleBoxFlat Line(Color bg, Color under) { var x = Ui.Box(bg, 2, 3); x.ContentMarginLeft = x.ContentMarginRight = 3; x.BorderWidthBottom = 1; x.BorderColor = under; return x; }
-            b.AddThemeStyleboxOverride("normal", Line(Colors.Transparent, c with { A = .35f })); b.AddThemeStyleboxOverride("hover", Line(new("554636"), Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Line(Ui.Ink, Ui.Accent)); b.AddThemeColorOverride("font_color", c); b.CustomMinimumSize = new(0, 32);
+            b.AddThemeStyleboxOverride("normal", Line(Colors.Transparent, c with { A = .35f })); b.AddThemeStyleboxOverride("hover", Line(Ui.Hover, Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Line(Ui.Ink, Ui.Accent)); b.AddThemeColorOverride("font_color", c); b.CustomMinimumSize = new(0, 32);
         }
 
         void Move(int to) { int n = _e.P![_part].Count; to = Math.Clamp(to, 0, n - 1); if (to == _i) return; _e.Edit(p => { var r = p[_part][_i]; p[_part].RemoveAt(_i); p[_part].Insert(to, r); }); }
