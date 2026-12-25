@@ -9,7 +9,9 @@ public partial class ResultCard : Control
 {
     /// <summary>How wide the words are.</summary>
     public const float Wide = 500;
-    const float Top = 58; readonly BattleScreen _b; readonly PanelContainer _box; float _in, _y = -1;
+    /// <summary>Why it went that way comes in a moment after the rest, and makes the card longer by about this much.</summary>
+    const float Later = 170;
+    const float Top = 58; readonly BattleScreen _b; readonly PanelContainer _box; float _in, _foot, _fit = 1; Vector2 _for;
     public ResultCard(BattleScreen b, PanelContainer box)
     {
         _b = b; _box = box; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; box.Position = new(9999, 0); AddChild(box);
@@ -24,10 +26,12 @@ public partial class ResultCard : Control
     public override void _Ready() => this.Full();
     public override void _Process(double d)
     {
-        // Laid out beside the screen while it waits, so it is whole when it comes. It shrinks a little rather than run over the edge of a small screen.
-        var v = Size; var z = _box.GetCombinedMinimumSize(); if (_box.Size != z) _box.Size = z; float room = v.Y - Top - Grid.Edge, s = Math.Min(1, room / Math.Max(1, z.Y)), dt = (float)Math.Min(d, .05); _box.Scale = new(s, s);
-        _in = !_b.Told ? 0 : _b.Hurried ? 1 : Math.Min(1, _in + dt / .34f); float to = Top + (room - z.Y * s) / 2; _y = _in <= 0 || _y < 0 ? to : Mathf.Lerp(_y, to, 1 - MathF.Exp(-dt * 12)); _y = Math.Min(_y, Top + room - z.Y * s); // Words that come in late make it longer, and its keys stay on the screen.
-        float k = 1 - _in; k *= k * k; _box.Position = new(MathF.Round(v.X - Grid.Edge - z.X * s + k * (z.X * s + Grid.Edge + 6)), MathF.Round(_y));
+        // Laid out beside the screen while it waits, so it is whole when it comes.
+        var v = Size; var z = _box.GetCombinedMinimumSize(); if (_box.Size != z) _box.Size = z; float room = v.Y - Top - Grid.Edge, dt = (float)Math.Min(d, .05); bool waits = _in <= 0; _in = !_b.Told ? 0 : _b.Hurried ? 1 : Math.Min(1, _in + dt / .34f);
+        // From its first picture on the foot stays where it is, and every key with it: nobody should hit Retry because it slid under the mouse on the way to Leave. Words that come in late make the card longer at the top,
+        // so while they are missing it stands a little lower. On a small screen it is a little smaller, from the start on, rather than run over the edge.
+        if (waits || v != _for) { _for = v; float whole = Math.Max(1, z.Y + (_b.Asking ? Later : 0)); _foot = Top + Math.Min(room, (room + whole) / 2); _fit = Math.Min(1, (_foot - Top) / whole); }
+        float s = Math.Min(_fit, (_foot - Top) / Math.Max(1, z.Y)), k = 1 - _in; k *= k * k; _box.Scale = new(s, s); _box.Position = new(MathF.Round(v.X - Grid.Edge - z.X * s + k * (z.X * s + Grid.Edge + 6)), MathF.Round(_foot - z.Y * s));
     }
 
     /// <summary>What Enter does, large, and everything else in a row under it, or in two when there is no room.</summary>
