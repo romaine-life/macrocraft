@@ -16,18 +16,18 @@ public partial class BattleScreen
     /// <summary>Blows the call of the package these units have just been given. What it means may be told a moment later.</summary>
     void Call(Package? p, int[] ids, string? key) { _calledAt = Clock; _toTell = Calls.Heard && Started ? Meaning(p) : null; Calls.Blow(p, SideOf(ids), key); }
     (string Sort, string Says)? _toTell; double _calledAt = -9;
-    /// <summary>The first time that a sort of call is heard, one line says what it means. It comes when the call has been heard out, so it is always about the last one: with fast keys it would talk about one that was cut off. If something else is being said by then, it waits for the next time.</summary>
+    /// <summary>The first time that a sort of call is heard, one line says what it means. It comes a second later, when the keys have come to rest: right away it would talk about a call that the next key cut off. It names the package, because another call may follow while it is being read. If something else is being said by then, it waits for the next time.</summary>
     void TellCall(double now)
     {
-        if (_toTell is not { } m || now - _calledAt < PackageCall.Ends) return; _toTell = null; if (now - _calledAt < 2 && _hud.Quiet && Profile.I.KeysKnown.Add("call " + m.Sort)) _hud.Hint(m.Says);
+        if (_toTell is not { } m || now - _calledAt < 1) return; _toTell = null; if (now - _calledAt < 3 && _hud.Quiet && Profile.I.KeysKnown.Add("call " + m.Sort)) _hud.Hint(m.Says);
     }
     static (string Sort, string Says)? Meaning(Package? p)
     {
         var s = PackageSign.Of(p); string name = p?.Name ?? ""; return s.Main switch
         {
-            Sign.Manual => ("manual", "Manual breaks the call off: now they do only what you tell them."), Sign.Place => ("place", $"The low horn under that call means that {name} keeps to a place."),
-            Sign.Back => ("back", $"Hear the call? It falls, because {name} steps back."), Sign.In => ("in", $"Hear the call? It rises, because {name} closes in."), Sign.Around => ("around", $"Hear the call? It turns, because {name} goes round them."),
-            Sign.Stands => ("stands", $"One steady note: {name} stands its ground."), _ => null,
+            Sign.Manual => ("manual", "Manual breaks the call off: now they do only what you tell them."), Sign.Place => ("place", $"The low horn under {name}'s call means that they keep to a place."),
+            Sign.Back => ("back", $"Hear {name}'s call? It falls, because {name} steps back."), Sign.In => ("in", $"Hear {name}'s call? It rises, because {name} closes in."), Sign.Around => ("around", $"Hear {name}'s call? It turns, because {name} goes round them."),
+            Sign.Stands => ("stands", $"{name}'s call is one steady note, because {name} stands its ground."), _ => null,
         };
     }
     /// <summary>A change of package that was waiting its turn is heard when it happens. A squad arrives one after the other and each changes when it is there, so the first one is heard for all of them. A call for each would be a stutter.</summary>
