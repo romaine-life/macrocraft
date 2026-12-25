@@ -58,9 +58,10 @@ public partial class LabScreen : Control
     /// <summary>The fight that was just played: the same orders at the same moments, with the packages that were in use open for changes.</summary>
     public static LabScreen FromBattle(BattleScreen b)
     {
+        if (b is RivalBattle { Started: false } next) return RivalScreen.InLab(next);
         var have = Profile.Available(b.Sc);
         // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
-        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b.Home, _told = b.Asking ? null : b.Story, _toldPrint = f.Fingerprint() };
+        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b is OwnFight ? OwnFight.Beyond : b.Home, _told = b.Asking ? null : b.Story, _toldPrint = f.Fingerprint() };
     }
 
     public static string GoalText(Drill d) => d.Goal.Words;
@@ -135,7 +136,7 @@ public partial class LabScreen : Control
         {
             var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; PlanFor(o); Fill(); About(); if (_fight.Seats[_sel].From > 0) _sel = _fight.Seats[_sel].Squad; Settle(); EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
             if (Sc.Economy) { _planBtn = Ui.Btn("", () => LabPlan.Open(this, _fight.Plan ?? _fight.PlanPlayed ?? Standing(), Replan), 18, "What your base trains and builds by itself"); act.AddChild(_planBtn); PlanName(); }
-            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.CanEdit ? "Puts these packages on your keys, where they stay, and starts the fight." : Sc.Id == FightMaker.Id ? "You give the orders." : "This fight hands you its packages. You can bring your own from fight 5 on."));
+            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight, Home), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.Id == RivalScreen.Place ? "The same round once more, with these packages on your squads and on your keys. It's practice, and doesn't count for the match." : Sc.CanEdit ? "Puts these packages on your keys, where they stay, and starts the fight." : Sc.Id == FightMaker.Id ? "You give the orders." : "This fight hands you its packages. You can bring your own from fight 5 on."));
         }
         return p;
     }
@@ -200,6 +201,7 @@ public partial class LabScreen : Control
 
     void ToBattle()
     {
+        if (Sc.Id == RivalScreen.Place) { OwnFight.Begin(_fight, Home); return; } // A round of a match is played only once.
         if (Sc.Economy && (_replanned ?? (_fight.Trained.Any() ? _fight.Plan ?? _fight.PlanPlayed : null)) is { } plan)
         {
             // Changing one of the game's packages made a copy with a name of its own, and the plan has to ask for that one.

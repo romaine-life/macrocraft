@@ -362,7 +362,9 @@ public partial class RivalScreen : Control
         return v;
     }
 
-    void Practise() { _practice = _m!.ForLab(Chosen).Build(); _practice.Scenario.Table = _m.Person.Table; Main.I.Show(new LabScreen(_practice) { Home = () => Main.I.Show(new RivalScreen()) }); }
+    void Practise() => Main.I.Show(InLab());
+    /// <summary>The next round in the lab. That goes for one that is about to begin as well: what new units do can't be read anywhere before they have been met.</summary>
+    public static LabScreen InLab(RivalBattle? next = null) { if (next != null) Briefed(next); _practice = _m!.ForLab(Chosen).Build(); _practice.Scenario.Table = _m.Person.Table; return new(_practice) { Home = () => Main.I.Show(new RivalScreen()) }; }
 
     static string Often(int n, string what) => n == 0 ? $"never changed {what}" : $"changed {what} {(n == 1 ? "once" : n == 2 ? "twice" : $"{n} times")}";
     void Verdict()

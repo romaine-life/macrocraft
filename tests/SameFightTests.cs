@@ -39,4 +39,11 @@ public class SameFightTests
         var sim = Path.Combine(Path.GetDirectoryName(here)!, "..", "sim"); var bad = Directory.GetFiles(sim, "*.cs").Where(f => Path.GetFileName(f) != "Exact.cs").SelectMany(f => File.ReadLines(f).Select((l, i) => (l, At: $"{Path.GetFileName(f)}:{i + 1}")))
             .Where(x => Regex.IsMatch(x.l, @"\b(Vector\w*(<\w+>)?|float|double|MathF?|Matrix\w+|Quaternion)\.(Lerp|Transform|\w*Estimate)\(")).Select(x => x.At).ToList(); Assert.Empty(bad);
     }
+
+    /// <summary>"The fight you played, with the same orders at the same moments": that goes for a matchup of your own as well, and for the round of a match fought again for practice.</summary>
+    [Theory, InlineData(0ul), InlineData(5ul)] public void TheLabPlaysYourOwnFightFromWhereItStarted(ulong varied)
+    {
+        var t = new Tuning(); var s = Matchup.Default().Build().Scenario; s.Varied = varied; var w = s.Build(t); while (w.Tick < 20) w.Step(); w.Issue(new(0, OrderKind.Attack, w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(), new(35, 16))); while (w.Winner < 0) w.Step();
+        var run = new LabRun(LabFight.AsPlayed(s, w.Log.ToArray(), w.Tick, t), t, 0); while (!run.Over && run.W.Tick < w.Tick) run.Step(); Assert.Equal(State(w), State(run.W));
+    }
 }
