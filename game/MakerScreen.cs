@@ -69,7 +69,7 @@ public partial class MakerScreen : Control
         if (Modal.Top != null) return; if (FightMaker.Missing(D.Now) is { } no) { Tell(no); Sfx.Play("error"); return; } Remember(); Keep(); MakerBattle.Begin(FightMaker.Copy(D.Now));
     }
     /// <summary>The same fight in the lab, with this page as the way back.</summary>
-    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } Remember(); Keep(); var s = FightMaker.Copy(D.Now); MakerBattle.Deal(s); var lab = LabScreen.ForCampaign(s); lab.Home = () => Main.I.Show(new MakerScreen()); Main.I.Show(lab); }
+    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } Remember(); Keep(); var s = FightMaker.Copy(D.Now); MakerBattle.Deal(s); Main.I.Show(LabScreen.ForCampaign(s)); }
     void Remember() { D.Focus = _view.Focus; D.Zoom = _view.ZoomTo; }
 
     public override void _Ready()
@@ -121,7 +121,7 @@ public partial class MakerScreen : Control
     /// <summary>Rings under whoever is picked and whoever the mouse is on.</summary>
     void Light()
     {
-        _picked.Clear(); _over.Clear(); var box = Boxed(); for (int i = 0; i < _squadOf.Length; i++) { int n = _squadOf[i]; if (D.Chosen(n)) _picked.Add(_frame.Units[i].Id); else if (_hover.What == What.Squad && n == _hover.At || box.Contains(n)) _over.Add(_frame.Units[i].Id); }
+        _picked.Clear(); _over.Clear(); var box = Boxed(); for (int i = 0; i < _squadOf.Length; i++) { int n = _squadOf[i]; if (D.Chosen(n) || box.Contains(n)) _picked.Add(_frame.Units[i].Id); else if (_hover.What == What.Squad && n == _hover.At) _over.Add(_frame.Units[i].Id); }
     }
 
     /// <summary>Something about the fight changed. Everything on screen follows, and the fight is kept a moment later.</summary>
@@ -178,7 +178,7 @@ public partial class MakerScreen : Control
         _name.TextChanged += t => { if (t.Trim() == "") return; D.Mark("name"); D.Now.Title = FightMaker.Name(t); _save = 1.2; }; _name.TextSubmitted += _ => _name.ReleaseFocus(); _name.FocusExited += () => _name.Text = D.Now.Title; _saved = Ui.Label("Saved", 17, Ui.Quiet); _saved.SizeFlagsVertical = SizeFlags.ShrinkCenter; _saved.CustomMinimumSize = new(60, 0);
         Button T(string name, string key, Action go, string tip) => MenuParts.Tool(name, key, go, tip, () => false); Control Gap(float w) => new() { CustomMinimumSize = new(w, 0), MouseFilter = MouseFilterEnum.Ignore };
         row.With(T("Back", "Esc", Leave, "Your fight is kept."), Gap(10), _name, _saved, new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill(), _undo = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", () => Step(false), 40), _redo = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", () => Step(true), 40), Gap(16),
-            T("Your fights", "O", () => MakerList.Open(this), "Open another fight, start a new one, or start from one of the game's."), T("Lab", "L", Lab, "Packages play it a hundred times, and you see what each unit did and why."), T("Copy", "", () => { Remember(); Add(FightMaker.Copy(D.Now)); Again(); Tell("This is the copy. The first one is under Your fights."); }, "Makes a second one, to change without losing this one."), T("Share", "", Share, "Copies this fight as one line of text (Ctrl+C)."), T("Paste", "", () => MakerList.Paste(this), "Opens a fight from a line of text (Ctrl+V)."));
+            T("Your fights", "O", () => MakerList.Open(this), "Open another fight, start a new one, or start from one of the game's."), T("Lab", "L", Lab, "Packages play it a hundred times, and you see what each unit did and why."), T("Copy", "", () => { Remember(); Add(FightMaker.Copy(D.Now)); Again(); Tell("This is the copy. The first one is under Your fights."); }, "Makes a second one, to change without losing this one."), T("Share", "", Share, "Copies this fight as one line of text."), T("Paste", "", () => MakerList.Paste(this), "Opens a fight from a line of text."));
     }
     void Step(bool ahead) { if (ahead ? D.Redo() : D.Undo()) { Sfx.Play("click", .5f); StopJudging(); _save = 1.2; Show_(); } }
     void Share() { Keep(); MakerList.Clip = FightText.Write(D.Now); Tell("Copied as one line of text. Whoever pastes it has your fight, packages and all."); }
@@ -227,10 +227,11 @@ public partial class MakerScreen : Control
             case Key.Space or Key.Enter or Key.KpEnter when !k.Echo: Play(); break;
             case Key.Escape when !k.Echo: if (_hand != null) Take(null); else if (D.On.What != What.Nothing) Pick(default); else Leave(); break;
             case Key.Delete or Key.Backspace: Remove(); break;
-            case Key.Z when ctrl && !k.ShiftPressed: Step(false); break; case Key.Y when ctrl: case Key.Z when ctrl: Step(true); break; case Key.D when ctrl: Double(); break; case Key.C when ctrl: Share(); break; case Key.V when ctrl: MakerList.Paste(this); break;
+            case Key.Z when ctrl && !k.ShiftPressed: Step(false); break; case Key.Y when ctrl: case Key.Z when ctrl: Step(true); break; case Key.D when ctrl: Double(); break; case Key.C when ctrl: Copy(); break; case Key.V when ctrl: Paste(); break; case Key.A when ctrl: PickAll(Enumerable.Range(0, D.Now.Squads.Count).ToList()); break;
             case Key.O when !ctrl: MakerList.Open(this); break; case Key.L when !ctrl: Lab(); break; case Key.F when !ctrl: Judge(); break;
             case Key.Equal or Key.Plus or Key.KpAdd: Count(1); break; case Key.Minus or Key.KpSubtract: Count(-1); break;
             case Key.Left or Key.Right or Key.Up or Key.Down when D.On.What != What.Nothing: Nudge(k.Keycode switch { Key.Left => new(-.5f, 0), Key.Right => new(.5f, 0), Key.Up => new(0, -.5f), _ => new(0, .5f) }); break;
+            case >= Key.Key1 and <= Key.Key9: NumberKey((int)(k.Keycode - Key.Key0), ctrl); break;
             default: done = false; break;
         }
         if (done) window.SetInputAsHandled();

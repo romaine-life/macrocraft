@@ -21,7 +21,6 @@ public partial class MakerBattle : BattleScreen
     public override void _Ready() { base._Ready(); HudSays("Press Escape to go back to the drawing", 4); }
     public override bool Remembers => false; public override string LeaveSays => "Back to the drawing (Esc)";
     public override void Retry() => Main.I.Show(new MakerBattle(Sc) { Again = true });
-    public override Action? Home => () => Main.I.Show(new MakerScreen());
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } k && Modal.Top == null && Aim == Cursor.None) { GetViewport().SetInputAsHandled(); if (Replaying || !BaseTakes(k)) Main.I.Show(new MakerScreen()); return; }
@@ -33,7 +32,7 @@ public partial class MakerBattle : BattleScreen
 public partial class AutoPlay
 {
     /// <summary>
-    /// The player's own fights. On its own it opens them. Points are places on the table: put KIND SIDE X,Y (out of the tray, by hand) | put Wall X,Y | at X,Y (a click) | pull X,Y X,Y (a drag) | lift X,Y X,Y (a drag that is not let go) | drop X,Y | off X,Y (dragged back into the tray) | from FIGHT (starts from one of the game's) | say | judged (waits until it has been judged)
+    /// The player's own fights. On its own it opens them. Points are places on the table: put KIND SIDE X,Y (out of the tray, by hand) | put Wall X,Y | at X,Y (a click) | twice X,Y (a double click) | over X,Y (only the mouse) | pull X,Y X,Y (a drag) | lift X,Y X,Y (a drag that is not let go) | drop X,Y | off X,Y (dragged back into the tray) | from FIGHT (starts from one of the game's) | say | judged (waits until it has been judged)
     /// </summary>
     void Own(string arg)
     {
@@ -43,7 +42,8 @@ public partial class AutoPlay
             case "put": { bool unit = a.Length == 4; string says = unit ? $"{(a[2] == "0" ? "Your" : "Their")} {RuleText.TypeNames(Enum.Parse<UnitKind>(a[1]))}" : a[1]; var b = All<Button>().First(x => Says(x) == says); Drag(b.GetGlobalRect().GetCenter(), T(a[^1])); break; }
             case "at": Click(T(a[1]), MouseButton.Left); break; case "pull": Drag(T(a[1]), T(a[2])); break; case "off": Drag(T(a[1]), new(90, 500)); break;
             case "lift": { var from = T(a[1]); var to = T(a[2]); _hand.Enqueue(() => Motion(from)); _hand.Enqueue(() => Btn(from, MouseButton.Left, true)); for (int i = 1; i <= 8; i++) { var p = from.Lerp(to, i / 8f); _hand.Enqueue(() => Motion(p, MouseButtonMask.Left)); } break; }
-            case "drop": Btn(T(a[1]), MouseButton.Left, false); break;
+            case "twice": { var p = T(a[1]); Click(p, MouseButton.Left); _hand.Enqueue(() => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true, Position = Px(p), GlobalPosition = Px(p), ButtonMask = MouseButtonMask.Left })); _hand.Enqueue(() => Btn(p, MouseButton.Left, false)); break; }
+            case "over": Motion(T(a[1])); break; case "drop": Btn(T(a[1]), MouseButton.Left, false); break;
             case "from": MakerScreen.Add(FightMaker.From(Campaign.All.Concat(Challenges.All).First(s => s.Id == a[1]))); m.Again(); break;
             case "say": GD.Print("auto: ", m.Report()); break;
             case "judged": if (MakerScreen.D.Said == null) { _steps.Enqueue("own judged"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } break;

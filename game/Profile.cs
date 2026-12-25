@@ -87,5 +87,5 @@ public sealed partial class Profile
         if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; if (b.Over && b.World.Winner != 0 && b.TookOverAt == null) I.Told[b.Sc.Id] = (b.Handed ? b.Sc.Lesson : b.Story?.Advice) ?? ""; Save();
     }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>
-    public static bool Knows(Scenario s) => I.LostTo.Contains(s.Id) || I.Won.Contains(s.Id);
+    public static bool Knows(Scenario s) => s.Id == FightMaker.Id ? !s.Squads.Any(q => q is { Team: 1, Package: { } p } && MakerScreen.Secret(p)) : I.LostTo.Contains(s.Id) || I.Won.Contains(s.Id);
 }

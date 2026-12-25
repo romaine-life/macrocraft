@@ -60,7 +60,7 @@ public partial class MakerScreen
     NumberChip Chip(float now, float min, float max, float step, string unit, string key, Action<float> set, float wide = 0) { var c = new NumberChip(now, min, max, step, unit, wide > 0 ? wide : Card - 32 - 130); c.Moved += (v, done) => { D.Mark(key); set(v); Changed(false); }; return c; }
     Button Choice(string s, bool on, Action go, string? tip = null, Texture2D? icon = null) { var b = Ui.Btn(s, () => { if (on) return; D.Mark(); go(); Changed(); }, 17, tip).Fill(); if (icon != null) { b.Icon = icon; b.ExpandIcon = true; b.AddThemeConstantOverride("icon_max_width", 30); } if (on) Skin.On(b); return b; }
     static Control Head(Control? pic, string over, Color tint, Control title, params Control[] keys) { var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 12); if (pic != null) h.AddChild(pic); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 0); v.SizeFlagsVertical = SizeFlags.ShrinkCenter; h.AddChild(v.With(MenuParts.Small(over, tint, 15), title)); foreach (var k in keys) h.AddChild(k); return h; }
-    Control Twice() => new IconBtn(Glyph.Copy, "One more like it (Ctrl+D)", Double, 38); Control Bin() => new IconBtn(Glyph.Trash, "Take it away (Delete)", () => Remove(), 38);
+    Control Twice() => new IconBtn(Glyph.Copy, "One more like it (Ctrl+D), or drag it with Ctrl held", Double, 38); Control Bin() => new IconBtn(Glyph.Trash, "Take it away (Delete)", () => Remove(), 38);
 
     void BuildCard()
     {

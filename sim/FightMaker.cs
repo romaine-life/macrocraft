@@ -91,6 +91,10 @@ public static class FightMaker
     /// <summary>A gate changes what the fight is about, so whoever was coming for your army now comes for the gate.</summary>
     public static void AddGate(Scenario s, Gate g) { bool first = s.Gates.Length == 0; s.Gates = [.. s.Gates, g]; if (first) Turn(s, g.Middle); }
     public static void AddRing(Scenario s, Vector2 at) { bool first = s.Spots.Length == 0; s.Spots = [.. s.Spots, at]; if (!first) return; s.HoldFor = MathF.Min(30, s.TimeLimit / 2); Turn(s, at); }
+    /// <summary>Whoever was coming for a gate or a ring that is taken away goes for the next one, or for your army.</summary>
+    public static void DropGate(Scenario s, int i) { var was = s.Gates[i].Middle; s.Gates = s.Gates.Where((_, n) => n != i).ToArray(); if (s.Gates.Length == 0) s.LetPast = 0; Lost(s, was); }
+    public static void DropRing(Scenario s, int i) { var was = s.Spots[i]; s.Spots = s.Spots.Where((_, n) => n != i).ToArray(); if (s.Spots.Length == 0) s.HoldFor = 0; Lost(s, was); }
+    static void Lost(Scenario s, Vector2 was) { for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i] is { Team: 1, Attack: { } a } q && Vector2.Distance(a, was) < .6f) { var from = new Vector2(q.X, q.Y); var to = Aim(s, from); s.Squads[i] = q with { Attack = to, Facing = Toward(from, to) }; } }
     static void Turn(Scenario s, Vector2 to) { for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i] is { Team: 1, Attack: not null } q) s.Squads[i] = q with { Attack = to, Facing = Toward(new(q.X, q.Y), to) }; }
 
     /// <summary>The kind of soldier the enemy has most of, by what they cost, or nothing.</summary>

@@ -27,7 +27,7 @@ public partial class WhyPanel : PanelContainer
     {
         _v.Clear(); _v.AddChild(Ui.Label($"{u.Kind}, {Math.Max(1, u.Hp):0} of {u.MaxHp:0} health", 21, (u.Team == 0 ? Ui.Mine : Ui.Theirs).Lightened(.4f)));
         if (FlagWords.Note(_b, u) is { } note) _v.AddChild(Ui.Label(note, 17, Ui.Accent, true));
-        if (u.Team == 1 && !Profile.Knows(_b.Sc)) _v.AddChild(Ui.Label("You can read its package once you've finished this fight, won or lost.", 17, Ui.Dim, true));
+        if (u.Team == 1 && !Profile.Knows(_b.Sc)) _v.AddChild(Ui.Label(_b.Sc.Id == FightMaker.Id ? "You can read its package once you've finished the fight it comes from, won or lost." : "You can read its package once you've finished this fight, won or lost.", 17, Ui.Dim, true));
         else if (_got == null) _v.AddChild(Ui.Label("This moment can't be explained.", 17, Ui.Dim, true));
         else if (_got.TryGetValue(u.Id, out var th)) Tell(_v, th);
         // Not measured here: new words have no width yet, so they would count as one word to a line. The next frame has them laid out.

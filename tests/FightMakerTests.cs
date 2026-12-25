@@ -54,6 +54,8 @@ public class FightMakerTests(ITestOutputHelper say)
     {
         var s = FightMaker.Empty(); Assert.Contains("your side", FightMaker.Missing(s)); s.Squads.Add(FightMaker.New(s, UnitKind.Rifle, 0, new(8, 14))); Assert.Contains("nobody to fight", FightMaker.Missing(s)); s.Squads.Add(FightMaker.New(s, UnitKind.Brawler, 1, new(36, 14))); Assert.Null(FightMaker.Missing(s));
         Assert.Equal(1, s.Squads[0].Group); Assert.Equal(2, FightMaker.FreeKey(s)); Assert.Equal(new Vector2(8, 14), s.Squads[1].Attack); FightMaker.AddGate(s, new(0, 8, 2, 8)); Assert.Equal(new Vector2(1, 12), s.Squads[1].Attack);
+        // Without its gate the squad comes for your army again.
+        s.LetPast = 3; FightMaker.DropGate(s, 0); Assert.Equal(new Vector2(8, 14), s.Squads[1].Attack); Assert.Equal(0, s.LetPast); FightMaker.AddRing(s, new(22, 14)); Assert.True(s.Holds); Assert.Equal(new Vector2(22, 14), s.Squads[1].Attack); FightMaker.DropRing(s, 0); Assert.False(s.Holds); Assert.Equal(new Vector2(8, 14), s.Squads[1].Attack);
     }
 
     static Ruling Judge(int ours, int theirs) { var s = FightMaker.Empty(); s.Squads.Add(new(0, UnitKind.Rifle, ours, 10, 14) { Group = 1 }); s.Squads.Add(new(1, UnitKind.Brawler, theirs, 34, 14) { Package = Packages.Chaser(), Attack = new(10, 14) }); return new FightJudge(s, new Tuning()).Rule(); }
