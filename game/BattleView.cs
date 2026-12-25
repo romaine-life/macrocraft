@@ -39,7 +39,7 @@ public partial class BattleView : Node3D
         Terrain.Build(this, _w, _h, s.Walls, s.Table); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
-        AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
     }
 
     /// <summary>What the player's side cannot see. Its Map can be drawn over a minimap.</summary>
@@ -73,6 +73,8 @@ public partial class BattleView : Node3D
         Focus = new(Keep(Focus.X, Zoom * .4f, _w - Zoom * .4f, _w / 2), Keep(Focus.Y, Zoom * .26f, _h - Zoom * .2f + Slack, _h / 2)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
         var off = new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
+        // A screen taller than 16:9 shows more ground above and below, not the same ground larger with its sides cut off.
+        const float angle = 38; Cam.Fov = GetViewport() is Window w ? Mathf.RadToDeg(2 * MathF.Atan(MathF.Tan(Mathf.DegToRad(angle / 2)) * w.GetVisibleRect().Size.Y / 1080)) : angle;
     }
 
     /// <summary>The point on the table under a screen position.</summary>

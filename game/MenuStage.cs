@@ -89,7 +89,7 @@ public partial class MenuStage : Node3D
         V2 lo = all.Aggregate(V2.Min), hi = all.Aggregate(V2.Max), half = (hi - lo) / 2 + new V2(1.2f, 1.3f); return ((lo + hi) / 2, Math.Clamp(MathF.Max(half.X * 3.7f, half.Y * 4.8f), 22, 48));
     }
     /// <summary>Puts the middle of the view in the middle of the picture instead of the middle of the screen.</summary>
-    void Shift() { float unit = 2 * MathF.Tan(Mathf.DegToRad(_view.Cam.Fov / 2)) * _view.Zoom * 1.026f / 1080; _view.Cam.HOffset = -Middle.X * unit; _view.Cam.VOffset = Middle.Y * unit; }
+    void Shift() { float unit = 1 / _view.PixelsPerUnit; _view.Cam.HOffset = -Middle.X * unit; _view.Cam.VOffset = Middle.Y * unit; }
 
     protected virtual (string, string) Words(Scenario s)
     {
