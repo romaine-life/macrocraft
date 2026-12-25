@@ -179,7 +179,7 @@ public static class Campaign
     /// <summary>North: stay. South: go. Those two run on packages. The middle starts easy and then goes dark, and only hands get it back.</summary>
     static Scenario ThreeFronts() => new()
     {
-        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(22, 18, 48, 2), new(8, 36, 62, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10), new(0, 23, 2, 10)],
+        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(8, 18, 62, 2), new(8, 36, 62, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10), new(0, 23, 2, 10)],
         Brief = "Three roads, one pair of hands. In the north a gun will try to draw you away from the gate. In the south, guns roll up behind two guards. In the middle it starts easy. One of these roads will need you in person, and you don't get to pick when.",
         Hint = "Get two roads to run without you. Then you're free when the third one calls.",
         Lesson = "Near a jammer your packages go silent, but your clicks still count. Set up the north and the south so well that you can keep your eyes on the middle.",
@@ -193,7 +193,7 @@ public static class Campaign
             // The middle: four that a good package beats alone, so you look away. Then shields, with two jammers right behind them.
             new(1, UnitKind.Brawler, 4, 48, 28) { Attack = new(1, 28), Delay = 1, Package = Packages.Chaser() }, new(1, UnitKind.Shieldbearer, 4, 60, 28) { Attack = new(1, 28), Delay = 3, Package = Packages.Chaser() }, new(1, UnitKind.Jammer, 2, 62, 28) { Attack = new(1, 28), Delay = 3, Package = Packages.Smother() },
             // The south: whoever fights the guards gets shelled. Left alone, the guns roll on to the northern gate.
-            new(1, UnitKind.Lobber, 3, 52, 47) { Attack = new(1, 9), Delay = 2, Package = Packages.Gunner() }, new(1, UnitKind.Brawler, 2, 47, 47) { Attack = new(36, 47), Delay = 2, Package = Packages.Chaser() },
+            new(1, UnitKind.Lobber, 4, 52, 47) { Attack = new(1, 9), Delay = 2, Package = Packages.Gunner() }, new(1, UnitKind.Brawler, 2, 47, 47) { Attack = new(36, 47), Delay = 2, Package = Packages.Chaser() },
         },
     };
 
