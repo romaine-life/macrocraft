@@ -117,8 +117,8 @@ public static class EndlessRounds
                 Say("Straight at you", "Brawlers, straight at you.", "Nothing clever. They only have to reach you."); s.Walls = [new(28, 5, 4, 6), new(28, 25, 4, 6)];
                 Send(UnitKind.Brawler, .6f, 48, 14, home); Send(UnitKind.Brawler, .4f, 48, 24, home); break;
             case 1:
-                Say("Both ends", "Runners, round both ends of the wall at once.", "They tear up whoever backs away from them."); s.Walls = [new(27, 9, 3, 18)];
-                Send(UnitKind.Runner, .4f, 50, 4, home); Send(UnitKind.Runner, .4f, 50, 32, home); break;
+                Say("Both ends", "Runners, round one end of the wall and then round the other.", "They tear up whoever backs away from them."); s.Walls = [new(27, 9, 3, 18)];
+                Send(UnitKind.Runner, .5f, 50, 4, home); Send(UnitKind.Runner, .5f, 50, 32, home, 7); break;
             case 2:
                 Say("Hold the ring", "Rifles and brawlers, one lot after another. Hold the ring while they come.", "The ring moves. Only the ring counts."); s.Walls = [new(26, 16, 4, 4)]; s.Muster = (18, 10);
                 s.Spots = [new(15, 10), new(15, 26)]; s.SpotEvery = 18; s.HoldFor = 32; s.TimeLimit = 70;
