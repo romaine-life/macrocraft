@@ -116,7 +116,7 @@ public sealed class Story
             if (a.Hits >= 8 && a.Decoys > .25f * a.Hits) found.Add((part * (a.Decoys / (float)a.Hits + .2f), "decoy", $"{who} put {Pct(a.Decoys / (float)a.Hits)} of its hits into decoys."));
             int gaps = us.Sum(m => m.Intervals), planted = us.Sum(m => m.Planted); if (st.PlantedReload < .9f && gaps >= 10 && planted > .55f * gaps) found.Add((part * planted / gaps * .6f, "planted", $"{who} fired {Pct(planted / (float)gaps)} of its shots without moving since the last one, so most of its reloads were the slow kind."));
             if (a.Reached > .6f * a.Taken) found.Add((a.Reached / taken * .55f, "reached", $"{Capital(string.Join(" and ", a.Reachers.Select(Many)))} got close enough to do {Pct(a.Reached / a.Taken)} of the damage to {Lower(who)}. {Backs(q, frames, who)}"));
-            if (a.Shots == 0 && Squads.Count > 1 && Squads.Any(x => x.Shots > 0) && q.Kind != UnitKind.Decoy) found.Add((.55f, "unused", $"{who} never attacked anything."));
+            if (a.Shots == 0 && Squads.Count > 1 && Squads.Any(x => x.Shots > 0) && q.Kind != UnitKind.Decoy) found.Add((.65f, "unused", $"{who} never attacked anything."));
         }
         else foreach (var q in Squads)
         {
