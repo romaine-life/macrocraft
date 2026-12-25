@@ -13,6 +13,20 @@ public class LabTests(ITestOutputHelper log)
         Assert.True(b.PassRate <= .5f, $"starting package passes {b.PassRate:0%}"); Assert.True(g.PassRate >= Drills.Sturdy, $"answer passes {g.PassRate:0%}");
     }
 
+    /// <summary>Answers stay shut until a drill is solved, so a hint that leaves something out is a dead end.</summary>
+    [Theory, MemberData(nameof(DrillIds))] public void TheHintsNameEverythingTheAnswerAdds(string id)
+    {
+        var d = Drills.All.First(x => x.Id == id); string said = string.Join(" ", d.Hints).ToLowerInvariant(); var missing = new List<string>();
+        foreach (var part in Enum.GetValues<Part>()) foreach (var r in d.Answer[part])
+        {
+            if (d.Starter[part].Any(x => x.Do == r.Do && x.When.Select(w => (w.Kind, w.Type)).SequenceEqual(r.When.Select(w => (w.Kind, w.Type))))) continue;
+            string act = RuleText.Acts[r.Do].Text; if (!said.Contains(act)) missing.Add($"the rule \"{act}\"");
+            foreach (var w in r.When) { string c = RuleText.Conds[w.Kind].Text; string key = c.Split('{')[0].Trim(); if (!said.Contains(key)) missing.Add($"the condition \"{c}\" of \"{act}\""); }
+        }
+        log.WriteLine($"{d.Title}: {(missing.Count == 0 ? "complete" : string.Join(", ", missing))}"); if (Followed.Contains(id)) Assert.True(missing.Count == 0, $"{d.Title}: no hint names {string.Join(", ", missing)}");
+    }
+    static readonly string[] Followed = ["split", "dodge-or-hold", "stand-for-a-hound"];
+
     [Fact] public void ALossCanBeOpenedAgainExactly()
     {
         var f = Drills.All.First(d => d.Id == "focus").Fight(); var b = Many(f); var loss = b.Failures[0]; var rec = new Recording();

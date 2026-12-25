@@ -50,9 +50,9 @@ public static partial class Drills
     [
         ("Distance", "How far to stand, and who gets to choose.", ["step-back", "catch-kiter", "shield-wall", "cannot-outrun"]),
         ("Choosing", "Whom to shoot, whom to run from, and when to wait.", ["decoy", "focus", "fight-or-run", "wait-for-the-rest"]),
-        ("Together", "Where everyone stands matters more than how hard they hit.", ["every-side", "split", "lead-them-on"]),
-        ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside", "stand-for-a-hound", "back-from-a-ram"]),
-        ("Specialists", "Units with a trick of their own.", ["past-the-shield", "kegs-apart", "one-patient", "lights-out"]),
+        ("Together", "Where everyone stands matters more than how hard they hit.", ["every-side", "kegs-apart", "split", "lead-them-on"]),
+        ("Reading them", "Watch what they do, then do what beats it.", ["step-aside", "dodge-or-hold", "back-from-a-ram", "stand-for-a-hound"]),
+        ("Specialists", "Units with a trick of their own.", ["past-the-shield", "one-patient", "lights-out"]),
     ];
     static List<Drill> Sorted() { var all = Make().Concat(Abilities()).Concat(Captains()).ToList(); var order = Chapters.SelectMany(c => c.Ids).ToList(); return all.OrderBy(d => order.IndexOf(d.Id) is var i and >= 0 ? i : 999).ToList(); }
     public static readonly IReadOnlyList<Drill> All = Sorted();
@@ -79,7 +79,7 @@ public static partial class Drills
             P("Get around", "Backs away only from what is right next to it, and circles behind.", R(Act.AimNearest), V(Act.BackAway, 1.5f), R(Act.Flank), R(Act.Shoot))) { Knob = (Part.Attack, 1) },
 
         new("dodge-or-hold", "Dodge or hold", "Two lobbers, one each. Theirs aims where you stand until you dodge twice, then it aims where you will dodge to.",
-            ["Dodging is a reflex: it can interrupt anything else.", "If you dodge every shell, the third one lands where you dodged to.", "Above the dodge, add a reflex that holds still if their last shell was aimed ahead."],
+            ["Dodging is a reflex: it can interrupt anything else.", "If you dodge every shell, the third one lands where you dodged to.", "Above the dodge, add the reflex \"hold still\" with two conditions: \"a shell is coming at me\", and \"their last 2 shells were aimed ahead\", brought down to 1."],
             S("dodge-or-hold", "Dodge or hold", 44, 26, [], Us(UnitKind.Lobber, 1, 10, 13), Foe(UnitKind.Lobber, 1, 30, 13, Guesser())), new(1),
             Reflex(P("Always dodge", "Dodges every shell.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.Dodge, C(Cond.ShellComing))),
             Reflex(P("Read the shells", "Dodges until they start aiming ahead.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.HoldStill, C(Cond.ShellComing), C(Cond.EnemyLedInARow, 1)), R(Act.Dodge, C(Cond.ShellComing)))),
@@ -127,7 +127,7 @@ public static partial class Drills
             P("Together", "The squad agrees on a target.", R(Act.AimWithSquad), R(Act.AimWeakest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot))),
 
         new("split", "Split against shells", "One shell can hit a whole squad that walks in close together.",
-            ["How many of your rifles does one shell hit?", "Spread out on the way in, while your target is still far.", "Once you are close, stop spreading and press the attack."],
+            ["How many of your rifles does one shell hit?", "Spread out on the way in, while your target is still far.", "Let them spread out only while \"my target is farther than 5\". Below that, add \"close in\" to 2 with the condition \"my weapon is reloading\", so they press on together at the end."],
             S("split", "Split against shells", 44, 26, [], Us(UnitKind.Rifle, 8, 8, 13), Foe(UnitKind.Lobber, 4, 32, 13, P("Shell them", "Shoots straight at the nearest.", R(Act.AimNearest), R(Act.ShootStraight)))), new(2),
             P("Bunch up", "Everyone walks in together.", R(Act.AimNearest), R(Act.Shoot)),
             P("Spread, then press", "Keeps a gap on the way in, then closes.", R(Act.AimNearest), V(Act.Spread, 2f, C(Cond.TargetBeyond, 5)), V(Act.Chase, 2f, C(Cond.Reloading)), R(Act.Shoot))),

@@ -1,14 +1,14 @@
 namespace Macrocraft.Sim;
 
 /// <summary>What went wrong in a run that did not make it.</summary>
-public enum Wrong { Nothing, TooFew, TooSlow, OutOfTime, Fooled, Shields, Goal, Gate, Up, Hand, Shells, Guns, Blast, Hooks, Own }
+public enum Wrong { Nothing, TooFew, TooSlow, OutOfTime, Fooled, Shields, Goal, Helpless, Gate, Up, Hand, Shells, Guns, Blast, Hooks, Own }
 /// <summary>What went wrong, which enemies did it, and when it began, in seconds.</summary>
 public readonly record struct Mishap(Wrong What, UnitKind By, float At)
 {
     /// <summary>In words, without the moment: "the brawlers got among you".</summary>
     public string Words => What switch
     {
-        Wrong.TooFew => "won, but too few left", Wrong.TooSlow => "won, but too slowly", Wrong.OutOfTime => "ran out of time", Wrong.Fooled => "your shots went into decoys", Wrong.Shields => "their shields took your shots", Wrong.Goal => "still standing, but the goal was lost", Wrong.Gate => "too many got through the gate", Wrong.Own => "your own shells and blasts did it",
+        Wrong.TooFew => "won, but too few left", Wrong.TooSlow => "won, but too slowly", Wrong.OutOfTime => "ran out of time", Wrong.Fooled => "your shots went into decoys", Wrong.Shields => "their shields took your shots", Wrong.Goal => "still standing, but the goal was lost", Wrong.Helpless => "nobody left who can fight", Wrong.Gate => "too many got through the gate", Wrong.Own => "your own shells and blasts did it",
         Wrong.Up => $"the {Them} got among you", Wrong.Hand => $"the {Them} beat you up close", Wrong.Shells => "their shells kept landing on you", Wrong.Guns => $"the {Them} outshot you", Wrong.Blast => "their kegs blew up among you", Wrong.Hooks => "the harpooners dragged you in", _ => "",
     };
     string Them => RuleText.TypeNames(By);
@@ -43,7 +43,7 @@ sealed class Blame
 
     public Mishap Say(LabResult r, Goal g, float limit)
     {
-        if (r.Passed) return default; if (r.Won) return new(r.Left < g.KeepAlive ? Wrong.TooFew : Wrong.TooSlow, default, r.Seconds); if (r.GateLost) return new(Wrong.Gate, default, r.Seconds); if (r.Left > 0) return new(r.Seconds >= limit - .1f ? Wrong.OutOfTime : Wrong.Goal, default, r.Seconds);
+        if (r.Passed) return default; if (r.Won) return new(r.Left < g.KeepAlive ? Wrong.TooFew : Wrong.TooSlow, default, r.Seconds); if (r.GateLost) return new(Wrong.Gate, default, r.Seconds); if (r.Left > 0) return new(r.Seconds >= limit - .1f ? Wrong.OutOfTime : _s0 <= 0 ? Wrong.Helpless : Wrong.Goal, default, r.Seconds);
         // Who did the harm matters less than where our own shots went, if most of them were wasted.
         float at = Turned(); if (_hits >= 10 && _fooled * 2 > _hits) return new(Wrong.Fooled, default, at); if (_hits >= 10 && _shut * 2 > _hits) return new(Wrong.Shields, default, at); if (_by.Count == 0 || _own > _by.Values.Max()) return new(Wrong.Own, default, at); var k = _by.MaxBy(x => x.Value).Key;
         return new(k switch { UnitKind.Brawler or UnitKind.Runner or UnitKind.Shieldbearer => _close ? Wrong.Hand : Wrong.Up, UnitKind.Lobber => Wrong.Shells, UnitKind.Keg => Wrong.Blast, UnitKind.Harpooner => Wrong.Hooks, _ => Wrong.Guns }, k, at);
@@ -53,8 +53,8 @@ sealed class Blame
 /// <summary>Failed runs that went wrong in the same way: how many now, how many before the last change, and around when.</summary>
 public sealed record Pile(Wrong What, UnitKind By, int Now, int? Was, float At, IReadOnlyList<ulong> Runs)
 {
-    /// <summary>"52: the brawlers got among you, around 0:12", or "52, now 8: ..." after a change.</summary>
-    public string Words => $"{(Was is { } was && was != Now ? $"{was}, now {Now}" : $"{Now}")}: {(What == Wrong.Nothing ? "in other ways" : new Mishap(What, By, At).Words)}{(new Mishap(What, By, At).Timed && Now > 0 ? $", around {(int)At / 60}:{(int)At % 60:00}" : "")}";
+    /// <summary>"52: the brawlers got among you, around 0:12", or "52, now 8: the brawlers got among you" after a change, which leaves no room for the moment.</summary>
+    public string Words => $"{(Was is { } was && was != Now ? $"{was}, now {Now}" : $"{Now}")}: {(What == Wrong.Nothing ? "in other ways" : new Mishap(What, By, At).Words)}{(new Mishap(What, By, At).Timed && Now > 0 && (Was is not { } b || b == Now) ? $", around {(int)At / 60}:{(int)At % 60:00}" : "")}";
 
     /// <summary>The failed runs of a batch by what went wrong, the biggest pile first and at most this many. What a change has emptied stays in the list, to show what it did.</summary>
     public static List<Pile> Of(Batch now, Batch? was = null, int most = 4)
