@@ -13,7 +13,7 @@ public partial class ReplayBar : PanelContainer
     Control? _in;
     void Fill()
     {
-        _in?.Free(); _speeds.Clear(); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 7); _why = Ui.Label("", 17); _why.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _why.ClipText = true; AddChild(_in = v.With(row, _why, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }, new PackageStrip(_b)));
+        _in?.Free(); _speeds.Clear(); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 7); _why = Ui.Label("", 17); _why.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _why.ClipText = true; _why.CustomMinimumSize = new(0, 24); _why.VerticalAlignment = VerticalAlignment.Center; _put = default; AddChild(_in = v.With(row, _why, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }, new PackageStrip(_b)));
         row.With(new IconBtn(Glyph.StepBack, $"Step back ({Keys.Map.Cap("back")}). With Shift, a second at a time.", () => _b.Step(-3), 40), _play = Ui.Btn("Pause", _b.PlayPause, 16), new IconBtn(Glyph.StepOn, $"Step forward ({Keys.Map.Cap("on")}). With Shift, a second at a time.", () => _b.Step(3), 40)); _play.CustomMinimumSize = new(82, 0);
         foreach (var (s, t) in new[] { (.25f, "¼"), (.5f, "½"), (1f, "1"), (2f, "2"), (4f, "4") }) { var x = Ui.Btn(t, () => _b.SetSpeed(s), 16, "Speed"); row.AddChild(x); _speeds.Add((x, s)); }
         row.With(_clock = Ui.Label("", 16, Ui.Dim).Fill()); _clock.HorizontalAlignment = HorizontalAlignment.Center;
@@ -21,12 +21,18 @@ public partial class ReplayBar : PanelContainer
     }
     // Also while the mouse is on it, or a button just pressed would look as if nothing happened.
     static void Light(Button b, bool on) { foreach (string s in new[] { "font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) if (on) b.AddThemeColorOverride(s, Ui.Accent); else b.RemoveThemeColorOverride(s); }
-    string? _moment; (int At, Story? Of) _said;
+    string? _moment; (int At, Story? Of) _said; (string Says, float Room) _put;
+    /// <summary>As many of its sentences as there is room for, in smaller letters if need be. Pointing at it shows everything the result said.</summary>
+    void Put(string says)
+    {
+        float room = _why.Size.X; if (_put == (says, room)) return; _put = (says, room); var f = _why.GetThemeFont("font");
+        while (MenuParts.Width(f, says, 15) > room && says.LastIndexOf(". ") is var end and > 0) says = says[..(end + 1)]; _why.Text = says; _why.AddThemeFontSizeOverride("font_size", MarkArt.Fit(f, says, room));
+    }
     public void Tick()
     {
         _play.Text = _b.Paused ? "Play" : "Pause"; _turn.Text = _b.ChanceWords == null ? "Where it turned" : "Last chance"; foreach (var (b, s) in _speeds) Light(b, s == _b.Speed); Light(_watch, _b.Watching); Light(_saw, _b.View.OnlySeen); float t = _b.ClockTick * World.Dt, all = _b.EndTick * World.Dt; _clock.Text = $"{Hud.Clock(t)} of {Hud.Clock(all)}";
         // At the marked moment, what happened in it. Before and after, the first thing the result said.
-        _why.Visible = _b.Story is { Lines.Count: > 0 }; if (_why.Visible) { bool here = _b.ReplayAt >= _b.TurnedAt - 30 && _b.ReplayAt <= _b.TurnedAt + 120; if (_said != (_b.TurnedAt, _b.Story)) { _said = (_b.TurnedAt, _b.Story); _moment = TurnWords.Say(_b.Rec, _b.TurnedAt, _b.Story!.Won ? 1 : 0); if (_moment == "") _moment = _b.Story.AtTurn; } _why.Text = _b.NearChance ? _b.ChanceWords : here ? (_b.ChanceWords == null ? "It turned here. " : "One key press no longer wins. ") + _moment : _b.WonWords ?? _b.Story!.Lines[0]; _why.AddThemeColorOverride("font_color", here || _b.NearChance ? Ui.Accent : Grid.Soft); _why.TooltipText = string.Join("\n", _b.Story!.Lines); _why.MouseFilter = MouseFilterEnum.Pass; }
+        _why.Visible = _b.Story is { Lines.Count: > 0 }; if (_why.Visible) { bool here = _b.ReplayAt >= _b.TurnedAt - 30 && _b.ReplayAt <= _b.TurnedAt + 120; if (_said != (_b.TurnedAt, _b.Story)) { _said = (_b.TurnedAt, _b.Story); _moment = TurnWords.Say(_b.Rec, _b.TurnedAt, _b.Story!.Won ? 1 : 0); if (_moment == "") _moment = _b.Story.AtTurn; } Put((_b.NearChance ? _b.ChanceWords : here ? (_b.ChanceWords == null ? "It turned here. " : "One key press no longer wins. ") + _moment : _b.WonWords ?? _b.Story!.Lines[0]) ?? ""); _why.AddThemeColorOverride("font_color", here || _b.NearChance ? Ui.Accent : Grid.Soft); _why.TooltipText = string.Join("\n", _b.Story!.Lines); _why.MouseFilter = MouseFilterEnum.Pass; }
     }
 
     sealed partial class Timeline : Drawn

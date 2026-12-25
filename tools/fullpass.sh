@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Plays every fight of the campaign and every harder one, the lab, the package screen and the tuning panel in the real game, on screen, and fails on any error.
-# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn. BLIND=1 PARTS=6 plays all of it without pictures, in three minutes instead of fifteen. NOBUILD=1 uses the build that is there.
+# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn. BLIND=1 PARTS=6 plays all of it without pictures, in a few minutes instead of a quarter of an hour. NOBUILD=1 uses the build that is there.
 set -uo pipefail
 cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 [ -n "${NOBUILD:-}" ] || dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
 # However busy the PC is: a part that takes seven minutes hangs.
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
-play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.6;shot $out/$f-1.png;covered;cut;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;wait 1;cut;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
+play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.6;shot $out/$f-1.png;covered;cut;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;wait 1;cut;press replay|turned;wait 0.8;shot $out/$f-4.png;cut;"; done; echo "$s"; }
 parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; done; parts+=("$1"); one "$@" & }
-# Every page, in the default window and in a small one, and at the end the menu of a new player, before and after the first four fights. "cut" fails on words that are cut off or stand over other words.
+# Every page, in the default window and in a small one, and at the end the menu of a new player, before and after the first four fights. "cut" fails on words that are cut off, end in dots or stand over other words.
 look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }
 pages() { echo "wait 1;$(look menu)press Lab;$(look lab)press Step back;$(look drill 2)menu;press Packages;$(look packages)key Escape;key F10;$(look tuning)key Escape;key F1;$(look controls)key Escape;press Settings;$(look settings)key Escape;key F9;$(look guide)key Escape;press Skirmish;$(look skirmish)menu;press Harder fights;$(look harder)menu;press Endless;$(look endless)menu;press Rival;$(look rival)doors new;$(look menu-first-start 1.5)won 4;$(look menu-after-4 2)wait 5"; }
-small=; part screens "$(pages)"; small=-small; WINDOW=1280x720 part screens-small "$(pages)"; small=
+# What lies one step further in: every sound, every key, the player's own fights, the other pages of the guide, the paused game and the build plans.
+deeper() { echo "wait 1;press Settings;wait .5;press Listen;$(look listen)key Escape;wait .3;press Change keys;$(look keys)key Escape;wait .3;key Escape;wait .3;own;$(look own)own from overrun;$(look own-fight)menu;press Lab;wait .6;press Your own matchup;$(look matchup)key Escape;menu;guide Table;$(look guide-table)key Escape;guide Captains;$(look guide-captains)key Escape;guide Ground;$(look guide-ground)key Escape;skirmish Recruit Steady;key Space;wait .5;key Escape;$(look paused)press Build plans;$(look plans)key Escape;wait .3;menu;wait .3"; }
+small=; part screens "$(pages)"; part screens-deeper "$(deeper)"; small=-small; WINDOW=1280x720 part screens-small "$(pages)"; WINDOW=1280x720 part screens-deeper-small "$(deeper)"; small=
 # What once went wrong between two keys, two clicks or two pages. "expect" fails unless those words are on screen or in what "say" prints, "expect not" if they are.
 once=(
   # Every way out of a running endless round says what it costs, and asks once.
@@ -26,6 +28,8 @@ once=(
   "skirmish Recruit Steady;key J;key 5;wait .3;click 1376,1033;wait .3;key V;wait .1;expect placing=Tower;expect briefing;key Escape;wait .2;click 1376,948;wait .4;expect not briefing"
   # The hand holds a building or an order, never both.
   "speed 8;clock 40;speed 1;key N;key X;wait .1;expect placing=Barracks;key A;wait .1;expect aim=Attack;expect not placing;key N;key X;wait .1;expect placing=Barracks;expect not aim="
+)
+later=(
   # A package key held down while the clock stands still counts for good.
   "fight overrun;key Space;speed 6;until;speed 1;until Take over there;press Take over there;wait .5;keydown Q;wait .8;keyup Q;wait .2;expect packaged=10"
   # A key with Ctrl goes before the base's own on the same key, and Enter takes no order.
@@ -45,7 +49,7 @@ once=(
   # A package that changed since the fight stands beside the version that was played, and Ctrl+Z takes back whatever was done last, also a moved order.
   "speed 4;fight short-leash;key Space;wait .2;key 1;key Q;attackall;until;wait 1.5;key F4;wait .8;press My kite;wait .3;slide 1 .5;wait .4;key F4;wait .6;press Open in lab;wait 5;expect since this fight;expect versions=2;mark 0 5;wait 2.5;expect versions=3;expect now=3;key Ctrl+Z;wait 2.5;expect My kite, 1.;expect now=2;speed 1"
 )
-part once "$(printf '%s;' "${once[@]}")"
+part once "$(printf '%s;' "${once[@]}")"; part later "$(printf '%s;' "${later[@]}")" # Two games, because together they take longer than any four fights.
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
 mapfile -t fights < <(grep -ohP '\bId = "\K[a-z0-9-]+' sim/Campaign.cs sim/Challenges.cs)
 # Four in a row, because on a busy PC the wait for a place takes longer than the fights.
