@@ -57,6 +57,12 @@ public partial class BattleScreen : Node3D
     public void GoOn() { if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else Retry(); }
     /// <summary>Whether another try starts with the packages of the last one. Not where the start is chosen somewhere else.</summary>
     public virtual bool Remembers => !Sc.FullBase;
+    /// <summary>What starting over is called here, if it means something else.</summary>
+    public virtual string? AgainSays => null;
+    /// <summary>Goes to another screen in the middle of things. A fight that counts can ask first.</summary>
+    public virtual void Depart(Action go) => go();
+    /// <summary>Where the lab leads back to, if not to its own front page.</summary>
+    public virtual Action? Home => null;
     bool Running => Started && !Paused && !Covered;
 
     public override void _Process(double delta)

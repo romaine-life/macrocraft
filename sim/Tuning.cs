@@ -126,6 +126,7 @@ public sealed partial class Tuning
                 list.Add(new(s.Name, u.Label, u.Min, u.Max, u.Step, () => (float)u.F.GetValue(s)!, v => u.F.SetValue(s, v), (float)u.F.GetValue(d)!));
         }
         AddAbilityEntries(list);
+        AddRivalEntries(list);
         return list;
     }
 

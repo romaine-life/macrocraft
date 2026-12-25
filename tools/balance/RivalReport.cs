@@ -21,12 +21,12 @@ public static class RivalReport
     /// <summary>Plays one match to the end and returns it. The winner of each round is in <see cref="RivalMatch.Rounds"/>.</summary>
     public static RivalMatch Match(string who, Player p, Tuning t, int seed, Action<string>? say = null)
     {
-        var m = RivalMatch.Start(who, seed); var r = new Random(seed * 31 + 5);
+        var m = RivalMatch.Start(who, seed, t); m.Take(new RivalMind(m, t).Think()); var r = new Random(seed * 31 + 5);
         while (!m.Over && m.Played < 15)
         {
             var s = m.Scenario(); var rec = new Recording(); int won; if (p.Hands != null) won = RivalFight.Judge(Hands(s, t, p, seed * 100 + m.Played, rec)); else { var x = RivalFight.Play(s, t, p.For, m.Theirs.GetValueOrDefault, (ulong)(seed * 100 + m.Played), rec: rec); won = x.Win == 1 ? 1 : x.Win == 0 ? 0 : -1; }
             m.Finish(won, RivalEyes.Habits(RivalEyes.Watch(rec), 0, t)); say?.Invoke($"  round {m.Played}: {(won == 0 ? "player" : won == 1 ? m.Person.Name : "level")} ({m.You}-{m.Them})"); if (m.Over) break;
-            if (m.Pondering) { var sw = Stopwatch.StartNew(); m.Take(new RivalMind(m, t).Think()); var th = m.Thought!; say?.Invoke($"     {(th.Says == "" ? "(no change)" : th.Says)}\n       practice {th.With}/{th.Of} with, {th.Without}/{th.Of} without; {th.Ideas} ideas, {th.Fights} fights, copy x{th.Tough:0.00}, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms\n       beliefs: {string.Join(" ", th.Beliefs)}"); }
+            if (m.Pondering) { var sw = Stopwatch.StartNew(); var th = new RivalMind(m, t).Think(); m.Take(th); if (th.Warm) say?.Invoke($"     tried out the new units, {th.Fights} fights, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms"); else say?.Invoke($"     {(th.Says == "" ? "(no change)" : th.Says)}\n       practice {th.With}/{th.Of} with, {th.Without}/{th.Of} without; {th.Ideas} ideas, {th.Fights} fights, copy x{th.Tough:0.00}, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms\n       beliefs: {string.Join(" ", th.Beliefs)}"); }
             if (won == 1 && p.Answers) { var note = Answer(m, p, t, r); say?.Invoke("     player: " + note); }
         }
         return m;
@@ -45,15 +45,36 @@ public static class RivalReport
 
     public static List<Player> Samples() =>
     [
-        Fixed("Kite", k => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite()), Fixed("Press", k => k == UnitKind.Lobber ? Packages.Bombard() : k == UnitKind.Rifle ? Packages.Press() : Packages.Encircle()),
+        Fixed("as given", RivalMatch.First), Fixed("Kite", k => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite()), Fixed("Press", k => k == UnitKind.Lobber ? Packages.Bombard() : k == UnitKind.Rifle ? Packages.Press() : Packages.Encircle()),
         Fixed("Headhunter", _ => Packages.Headhunter()), Fixed("nothing", _ => null),
     ];
 
-    public static void Run(string mode, int seeds)
+    public static void Run(string mode, int seeds, string only = "", int pick = -1)
     {
-        var t = new Tuning(); SideWork.Threads = 4;
-        if (mode == "show") foreach (var who in Rivals.All) foreach (var p in new[] { Samples()[0], Fixed("Kite, answers", Samples()[0].Start, true) }) { Console.WriteLine($"\n== {who.Name} against {p.Name}"); Match(who.Id, p, t, seeds, Console.WriteLine); }
-        if (mode == "mirror") foreach (var who in Rivals.All) for (int i = 0; i < 9; i += 3) { var m = RivalMatch.Start(who.Id); var s = m.ScenarioAt(i); foreach (var (k, _) in m.StageAt(i).Army) m.Theirs.TryAdd(k, who.Opening(k)); s = m.ScenarioAt(i); var g = Runner.Map(Enumerable.Range(0, 60).ToList(), x => RivalFight.Play(s, t, m.Theirs.GetValueOrDefault, m.Theirs.GetValueOrDefault, (ulong)x).Win); Console.WriteLine($"{who.Name} stage {i / 3 + 1}: the same packages on both sides, they win {g.Average():P0}, level {g.Count(x => x == .5f)}"); }
+        var t = new Tuning(); SideWork.Threads = 4; var all = Rivals.All.Where(r => only == "" || r.Id == only).ToList();
+        if (mode == "show") foreach (var who in all) foreach (var p in new[] { Samples()[0], Fixed("Kite, answers", Samples()[0].Start, true) }) { Console.WriteLine($"\n== {who.Name} against {p.Name}"); Match(who.Id, p, t, seeds, Console.WriteLine); }
+        if (mode == "mirror") foreach (var who in all) for (int i = 0; i < 9; i += 3) { var m = RivalMatch.Start(who.Id); var s = m.ScenarioAt(i); foreach (var (k, _) in m.StageAt(i).Army) m.Theirs.TryAdd(k, who.Opening(k)); s = m.ScenarioAt(i); var g = Runner.Map(Enumerable.Range(0, 60).ToList(), x => RivalFight.Play(s, t, m.Theirs.GetValueOrDefault, m.Theirs.GetValueOrDefault, (ulong)x).Win); Console.WriteLine($"{who.Name} stage {i / 3 + 1}: the same packages on both sides, they win {g.Average():P0}, level {g.Count(x => x == .5f)}"); }
+        // Armies that could end a match for Fen: how often nobody gets anywhere, between the packages everybody starts with, Fen's own, and what Fen might turn to.
+        if (mode == "stall")
+        {
+            const UnitKind R = UnitKind.Rifle, S = UnitKind.Shieldbearer, L = UnitKind.Lobber, M = UnitKind.Medic, B = UnitKind.Brawler; var fen = Rivals.Get("fen");
+            foreach (var army in new (UnitKind, int)[][] { [(R, 6), (S, 2), (M, 2)], [(R, 6), (S, 2), (M, 1)], [(R, 8), (S, 2), (M, 1)], [(R, 6), (S, 2), (L, 2), (M, 1)], [(R, 6), (S, 2), (L, 2), (M, 2)], [(R, 8), (M, 2)], [(R, 6), (L, 2), (M, 2)], [(R, 6), (S, 2), (B, 4), (M, 2)] })
+            {
+                var m = new Matchup { Ground = Ground.Open }; foreach (var (k, n) in army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n }); } var s = m.Build().Scenario; s.TimeLimit = 90; var line = "";
+                foreach (var (name, a, b) in new (string, Func<UnitKind, Package?>, Func<UnitKind, Package?>)[] { ("start v start", RivalMatch.First, RivalMatch.First), ("start v Fen", RivalMatch.First, fen.Opening), ("Fen v Fen", fen.Opening, fen.Opening), ("start v fresh", RivalMatch.First, k => fen.Fresh(k)[0]) })
+                { var g = Runner.Map(Enumerable.Range(0, 24).ToList(), x => { var w = s.Build(t, (ulong)x + 1, x == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? a(q.Kind) : b(q.Kind)); var l0 = new RivalLeader(0, s); var l1 = new RivalLeader(1, s); while (w.Winner < 0) { l0.Act(w); l1.Act(w); w.Step(); } return (Who: RivalFight.Judge(w), w.Time); }); line += $"   {name}: them {g.Count(x => x.Who == 1) / 24f:P0}, level {g.Count(x => x.Who < 0) / 24f:P0}, {g.Average(x => x.Time):0} s"; }
+                Console.WriteLine($"{string.Join("+", army.Select(x => x.Item2 + " " + x.Item1)),-48}{line}");
+            }
+        }
+        // What one thought costs the rest of the game: memory churn stops every thread for a moment, the picture included.
+        if (mode == "cost") foreach (var who in all) for (int i = 0; i <= 6; i += 3)
+        {
+            var m = RivalMatch.Start(who.Id); for (int r = 0; r < i; r++) m.Finish(-1, new()); m.Take(new() { Warm = true }); var rec = new Recording(); RivalFight.Play(m.Scenario(), t, RivalMatch.First, m.Theirs.GetValueOrDefault, 3, rec: rec); m.Finish(0, RivalEyes.Habits(rec, 0, t));
+            GC.Collect(); long bytes = GC.GetTotalAllocatedBytes(); int small = GC.CollectionCount(0), big = GC.CollectionCount(2); var pause = GC.GetTotalPauseDuration(); var sw = Stopwatch.StartNew(); var th = new RivalMind(m, t).Think(); sw.Stop(); var stopped = GC.GetTotalPauseDuration() - pause;
+            Console.WriteLine($"{who.Name} round {i + 2}: {th.Fights} fights in {sw.ElapsedMilliseconds} ms, {(GC.GetTotalAllocatedBytes() - bytes) / 1e6:0} MB used and dropped, {GC.CollectionCount(0) - small} clean-ups ({GC.CollectionCount(2) - big} large), everything stood still for {stopped.TotalMilliseconds:0} ms, about {stopped.TotalMilliseconds / Math.Max(1, GC.CollectionCount(0) - small):0.0} ms each");
+        }
+        // A round between two people who have changed nothing yet: their first packages against the player's, and the winner of each stage.
+        if (mode == "open") foreach (var who in all) for (int i = 0; i < 9; i += 3) { var m = RivalMatch.Start(who.Id); foreach (var (k, _) in m.StageAt(i).Army) m.Theirs.TryAdd(k, who.Opening(k)); var s = m.ScenarioAt(i); var g = Runner.Map(Enumerable.Range(0, 40).ToList(), x => RivalFight.Play(s, t, RivalMatch.First, m.Theirs.GetValueOrDefault, (ulong)x).Win); Console.WriteLine($"{who.Name} stage {i / 3 + 1}: first packages on both sides, they win {g.Average():P0}, level {g.Count(x => x == .5f)}"); }
         if (mode == "matrix")
         {
             Rule R(Act a, params Condition[] w) => new(a, w); Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; var rl = new Condition(Cond.Reloading);
@@ -86,9 +107,9 @@ public static class RivalReport
         if (mode == "score")
         {
             Console.WriteLine($"{seeds} matches each. rounds won by the player - by the rival, share of matches the player won\n");
-            foreach (var who in Rivals.All) foreach (var make in Samples().SelectMany(p => new[] { (p.Name, p.Start, false, (BotSkill?)null), (p.Name, p.Start, true, null), (p.Name, p.Start, false, BotSkill.Good) }))
+            foreach (var who in all) foreach (var make in Samples().SelectMany(p => new[] { (p.Name, p.Start, false, (BotSkill?)null), (p.Name, p.Start, true, null), (p.Name, p.Start, false, BotSkill.Good) }).Where((_, i) => pick < 0 || i % 3 == pick))
             {
-                int you = 0, them = 0, won = 0; for (int i = 1; i <= seeds; i++) { var m = Match(who.Id, Fixed(make.Name, make.Start, make.Item3, make.Item4), t, i); you += m.You; them += m.Them; if (m.You >= RivalMatch.Goal) won++; }
+                int you = 0, them = 0, won = 0; for (int i = 1; i <= seeds; i++) { var m = Match(who.Id, Fixed(make.Name, make.Start, make.Item3, make.Item4), t, i); you += m.You; them += m.Them; if (m.You >= m.Goal) won++; }
                 Console.WriteLine($"{who.Name,-6} {make.Name,-11}{(make.Item3 ? "answers" : make.Item4 != null ? "good hands" : "never changes"),-14} {(float)you / seeds:0.0} - {(float)them / seeds:0.0}   {(float)won / seeds:P0}");
             }
         }

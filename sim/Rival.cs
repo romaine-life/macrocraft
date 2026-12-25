@@ -4,6 +4,18 @@ namespace Macrocraft.Sim;
 /// <summary>What both sides bring from some round on, and where they meet.</summary>
 public sealed record RivalStage(Ground Ground, (UnitKind Kind, int Count)[] Army, string News = "");
 
+// The numbers of a match, for the tuning panel. A match keeps the ones it started with.
+public sealed partial class Tuning
+{
+    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7;
+    void AddRivalEntries(List<TuningEntry> list)
+    {
+        void G(string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new("Rival", label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
+        G("Rounds to win a match", 1, 9, 1, "RivalGoal"); G("Rounds between new units", 1, 9, 1, "RivalStage"); G("Longest round (seconds)", 30, 240, 10, "RivalTime"); G("Bored when this many rounds ahead", 1, 9, 1, "RivalBored");
+        G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep");
+    }
+}
+
 /// <summary>One of the opponents: how they begin, what they like, and what they would never do.</summary>
 public sealed class RivalPerson
 {
@@ -15,7 +27,12 @@ public sealed class RivalPerson
     public Func<UnitKind, Rule, float?> Likes = (_, _) => 0;
     /// <summary>Often changes two things at once.</summary>
     public bool Two;
-    public string[] Hello = [], OnWin = [], OnLoss = [], Stuck = [], Dull = []; public string WonMatch = "", LostMatch = "";
+    /// <summary>Not above fighting the way the player was seen fighting.</summary>
+    public bool Steals;
+    public string[] Hello = [], OnWin = [], OnLoss = [], OnLevel = [], Stuck = [], Dull = [];
+    /// <summary>With one round to go, for them or for you.</summary>
+    public string OneMore = "", OneLeft = "";
+    public string WonMatch = "", LostMatch = "";
 }
 
 /// <summary>One finished round, as the score sheet shows it. Winner is 0 for you, 1 for them, -1 for level.</summary>
@@ -24,7 +41,7 @@ public sealed record RivalRound(int Winner, string Change);
 /// <summary>A match against a rival: the score, their packages, and what they have seen of you.</summary>
 public sealed class RivalMatch
 {
-    public const int Goal = 5, StageRounds = 3; public const float RoundTime = 90;
+    public int Goal { get; set; } = 5; public int StageRounds { get; set; } = 3; public float RoundTime { get; set; } = 90; public int BoredAt { get; set; } = 2;
     public string Who { get; set; } = "rusk"; public int You { get; set; } public int Them { get; set; } public int Seed { get; set; } = 1;
     public Dictionary<UnitKind, Package> Theirs { get; set; } = new();
     /// <summary>What they have seen of each kind of your units, with the newest round counting for most.</summary>
@@ -38,21 +55,31 @@ public sealed class RivalMatch
     public Dictionary<UnitKind, string> Yours { get; set; } = new();
     [JsonIgnore] public int Played => Rounds.Count; [JsonIgnore] public bool Over => You >= Goal || Them >= Goal; [JsonIgnore] public RivalPerson Person => Rivals.Get(Who);
 
-    public static RivalMatch Start(string who, int seed = 1) { var m = new RivalMatch { Who = who, Seed = seed }; m.Arm(0); return m; }
+    public static RivalMatch Start(string who, int seed = 1, Tuning? t = null)
+    {
+        t ??= new(); var m = new RivalMatch { Who = who, Seed = seed, Goal = (int)t.RivalGoal, StageRounds = (int)t.RivalStage, RoundTime = t.RivalTime, BoredAt = (int)t.RivalBored, Pondering = true }; m.Arm(0); return m;
+    }
     /// <summary>Gives every kind of unit in that round's army a package if it has none yet.</summary>
     void Arm(int round) { foreach (var (k, _) in StageAt(round).Army) if (!Theirs.ContainsKey(k)) Theirs[k] = Person.Opening(k); }
     public RivalStage StageAt(int round) => Person.Stages[Math.Min(round / StageRounds, Person.Stages.Length - 1)];
+    /// <summary>The kinds of unit nobody has met before that round.</summary>
+    public UnitKind[] NewAt(int round) => StageAt(round).Army.Select(a => a.Kind).Where(k => Enumerable.Range(0, round).All(r => StageAt(r).Army.All(a => a.Kind != k))).ToArray();
+    /// <summary>Well ahead, with the last two rounds won, and about to play the very same setting a third time.</summary>
+    [JsonIgnore] public bool Bored => !Over && Played > 1 && Rounds[^1].Winner == 1 && Rounds[^2].Winner == 1 && Them - You >= BoredAt && StageAt(Played) == StageAt(Played - 2);
     /// <summary>What arrives after this round, if anything does.</summary>
     [JsonIgnore] public RivalStage? Coming => (Played + 1) % StageRounds == 0 && StageAt(Played + 1) != StageAt(Played) ? StageAt(Played + 1) : null;
 
-    /// <summary>Writes down a round and what they saw of you in it. They change something after any round they did not win, and also once they are well ahead and bored of winning.</summary>
+    /// <summary>
+    /// Writes down a round and what they saw of you in it. They change something after any round they did not win, and also once they are bored of winning.
+    /// Before new units take the field, the first round included, they try those out whatever the score.
+    /// </summary>
     public void Finish(int winner, Dictionary<UnitKind, Habit> saw)
     {
         Rounds.Add(new(winner, "")); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
-        Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || (Them - You >= 2 && Rounds.Count > 1 && Rounds[^2].Winner == 1));
+        Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || Bored || NewAt(Played).Length > 0);
     }
     /// <summary>Takes in what they worked out after a round.</summary>
-    public void Take(RivalThought t) { Pondering = false; if (t.Changes.Count > 0) Whim = t.Bored ? t.Now.Keys.Where(Theirs.ContainsKey).ToDictionary(k => k, k => Theirs[k]) : null; Thought = t; foreach (var (k, p) in t.Now) Theirs[k] = p; Rounds[^1] = Rounds[^1] with { Change = t.Says }; }
+    public void Take(RivalThought t) { Pondering = false; if (t.Warm) { foreach (var (k, p) in t.Now) Theirs[k] = p; return; } if (t.Changes.Count > 0) Whim = t.Bored ? t.Now.Keys.Where(Theirs.ContainsKey).ToDictionary(k => k, k => Theirs[k]) : null; Thought = t; foreach (var (k, p) in t.Now) Theirs[k] = p; Rounds[^1] = Rounds[^1] with { Change = t.Says }; }
 
     public Scenario Scenario() => ScenarioAt(Played);
     public Scenario ScenarioAt(int round)
@@ -67,10 +94,12 @@ public sealed class RivalMatch
     {
         var stage = StageAt(Played); var m = new Matchup { Ground = stage.Ground }; foreach (var (k, n) in stage.Army) { m.Ours.Add(new() { Kind = k, Count = n, Package = yours(k) }); m.Theirs.Add(new() { Kind = k, Count = n, Package = Theirs[k].Clone() }); } return m;
     }
+    /// <summary>What each kind of the player's units starts a match with, until the player picks something else.</summary>
+    public static Package First(UnitKind k) => k switch { UnitKind.Runner => Packages.Headhunter(), _ => Packages.Usual(k, false) };
     static List<Package> Offer(RivalStage s)
     {
-        var l = new List<Package> { Packages.Kite(), Packages.Press() }; var has = s.Army.Select(a => a.Kind).ToHashSet();
-        if (has.Contains(UnitKind.Brawler) || has.Contains(UnitKind.Runner)) l.Add(Packages.Encircle()); if (has.Contains(UnitKind.Lobber)) l.Add(Packages.Bombard()); if (has.Contains(UnitKind.Shieldbearer)) l.Add(Packages.Bulwark()); if (l.Count < 4) l.Add(Packages.Headhunter()); return l;
+        // One that suits each kind of unit they bring, then others worth trying.
+        var l = s.Army.Select(a => First(a.Kind)).ToList(); foreach (var p in new[] { Packages.Press(), Packages.Kite(), Packages.Headhunter(), Packages.Encircle() }) if (l.Count < 6 && l.All(x => x.Name != p.Name)) l.Add(p); return l.DistinctBy(p => p.Name).ToList();
     }
 
     static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
@@ -105,20 +134,29 @@ public static class RivalFight
 {
     /// <summary>Who took the round: 0 for you, 1 for them, -1 if time ran out with both about as strong.</summary>
     public static int Judge(World w) => Judge(w, out _);
-    public static int Judge(World w, out float margin, float tough = 1)
+    /// <param name="ended">Judge it as it stands now, as if time had run out.</param>
+    public static int Judge(World w, out float margin, float tough = 1, bool ended = false)
     {
         float a = 0, b = 0; bool mine = false, theirs = false; foreach (var u in w.Units) { if (u.Kind == UnitKind.Decoy) continue; float s = u.S.Cost * u.HpShare; if (u.Team == 0) { a += s / tough; mine = true; } else { b += s; theirs = true; } }
-        margin = a + b <= 0 ? 0 : (b - a) / (a + b); if (!mine && !theirs) return -1; if (!theirs) return 0; if (!mine) return 1; if (w.Winner < 0) return -1; return a > b * 1.05f ? 0 : b > a * 1.05f ? 1 : -1;
+        margin = a + b <= 0 ? 0 : (b - a) / (a + b); if (!mine && !theirs) return -1; if (!theirs) return 0; if (!mine) return 1; if (w.Winner < 0 && !ended) return -1; return a > b * 1.05f ? 0 : b > a * 1.05f ? 1 : -1;
     }
 
-    /// <summary>Plays a whole round with nobody at the keyboard. Returns how it went for them: 1 for a win, half for level, plus a little for how clear it was.</summary>
-    public static (float Win, float Score) Play(Scenario s, Tuning t, Func<UnitKind, Package?> yours, Func<UnitKind, Package?> theirs, ulong seed, bool youWait = false, float tough = 1, Recording? rec = null, CancellationToken stop = default)
+    /// <summary>
+    /// Plays a round with nobody at the keyboard. Returns how it went for them: 1 for a win, half for level, plus a little for how clear it was.
+    /// Unless it is recorded, a round stops early once one side has almost everything that is left, or nobody has been hurt for half a minute.
+    /// </summary>
+    public static (float Win, float Score) Play(Scenario s, Tuning t, Func<UnitKind, Package?> yours, Func<UnitKind, Package?> theirs, ulong seed, bool youWait = false, float tough = 1, Recording? rec = null, CancellationToken stop = default, Spectator? eyes = null)
     {
         var w = s.Build(t, seed + 1, seed == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? yours(q.Kind) : theirs(q.Kind)); if (tough != 1) foreach (var u in w.Units) if (u.Team == 0) u.Hp *= tough;
         // With nobody telling them otherwise, both sides are sent in at the start.
-        var a = new RivalLeader(0, s, youWait); var b = new RivalLeader(1, s); rec?.Add(w);
-        while (w.Winner < 0) { if ((w.Tick & 63) == 0) stop.ThrowIfCancellationRequested(); a.Act(w); b.Act(w); w.Step(); rec?.Add(w); }
-        int won = Judge(w, out float margin, tough); float win = won == 1 ? 1 : won == 0 ? 0 : .5f; return (win, win + margin * .25f);
+        var a = new RivalLeader(0, s, youWait); var b = new RivalLeader(1, s); rec?.Add(w); eyes?.See(Glimpse.Of(w));
+        float before = -1; int calm = 0; bool cut = false;
+        while (w.Winner < 0 && !cut)
+        {
+            if (w.Tick % World.Rate == 0) { stop.ThrowIfCancellationRequested(); if (rec == null) { Judge(w, out float m, tough); float hp = w.Units.Sum(u => u.Hp); calm = hp == before ? calm + 1 : 0; before = hp; cut = MathF.Abs(m) > .86f || calm > 30; if (cut) break; } }
+            a.Act(w); b.Act(w); w.Step(); rec?.Add(w); eyes?.See(Glimpse.Of(w));
+        }
+        int won = Judge(w, out float margin, tough, cut); float win = won == 1 ? 1 : won == 0 ? 0 : .5f; return (win, win + margin * .25f);
     }
 }
 
@@ -139,27 +177,29 @@ public static class Rivals
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 8)]), new(Ground.Open, [(UnitKind.Rifle, 8), (UnitKind.Brawler, 5)], "5 brawlers"),
-                new(Ground.Pillars, [(UnitKind.Rifle, 8), (UnitKind.Brawler, 5), (UnitKind.Runner, 5)], "5 runners, and the fight moves to ground with pillars"),
+                new(Ground.Pillars, [(UnitKind.Rifle, 8), (UnitKind.Brawler, 5), (UnitKind.Keg, 3)], "3 kegs, and the fight moves to ground with pillars"),
             ],
             Opening = k => k switch
             {
-                UnitKind.Brawler => P("Rusk's brawlers", R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Shoot)), UnitKind.Runner => P("Rusk's runners", new Rule(Act.AimType) { Type = UnitKind.Rifle }, R(Act.AimNearest), R(Act.Shoot)),
+                UnitKind.Brawler => P("Rusk's brawlers", R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Shoot)), UnitKind.Keg => P("Rusk's kegs", R(Act.AimNearest), R(Act.Shoot)),
                 _ => P($"Rusk's {RuleText.TypeNames(k)}", R(Act.AimNearest), R(Act.Shoot)),
             },
             Fresh = k => k switch
             {
                 UnitKind.Rifle => [P("", R(Act.AimWithSquad), R(Act.AimNearest), V(Act.Chase, 2.5f, Reload), R(Act.Shoot)), P("", R(Act.AimWeakest), V(Act.Chase, 0, C(Cond.TargetHealthBelow, 50)), R(Act.Shoot)), P("", R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 7)), V(Act.Chase, 3, Reload), R(Act.Shoot))],
+                UnitKind.Keg => [P("", R(Act.AimCrowd), R(Act.LightFuse, C(Cond.EnemiesSeen, 3, null, 1.5f)), R(Act.Shoot)), P("", new Rule(Act.AimType) { Type = UnitKind.Rifle }, R(Act.AimNearest), R(Act.Shoot))],
                 _ => [P("", R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Surround)), P("", new Rule(Act.AimType) { Type = UnitKind.Rifle }, R(Act.AimNearest), R(Act.Shoot))],
             },
             Likes = (k, r) => r.Do switch
             {
                 Act.BackAway or Act.BackToSquad or Act.HoldStill or Act.BackToStart => null, Act.Spread => null,
-                Act.Chase => .1f, Act.Surround => .08f, Act.AimWeakest or Act.AimFinishable => .08f, Act.AimWithSquad => .05f, _ => 0,
+                Act.Chase => .1f, Act.Surround => .08f, Act.AimWeakest or Act.AimFinishable => .08f, Act.AimWithSquad or Act.AimCrowd => .05f, _ => 0,
             },
             Dull = ["Too easy. Let me try something I've never tried."],
             Hello = ["Same army, same ground. I'll meet you in the middle. Then I'll keep walking."],
-            OnWin = ["Told you. Forward.", "You blinked first.", "I'm not changing a thing."],
-            OnLoss = ["Fine. I saw what you did.", "Good. Do that again and see.", "That works once."],
+            OnWin = ["Told you. Forward.", "You blinked first.", "I'm not changing a thing.", "That's what walking gets you.", "Again. Same way."],
+            OnLoss = ["Fine. I saw what you did.", "Good. Do that again and see.", "That works once.", "Hm. Harder, then.", "I liked that. I won't like it twice."],
+            OnLevel = ["Nobody won that. I hate that."], OneMore = "One more and we're done here.", OneLeft = "One more for you? Come and take it.",
             Stuck = ["I tried everything I like and none of it helps. So I'm coming the same way, only angrier."],
             WonMatch = "You kept leaving. I kept arriving.", LostMatch = "You stood your ground better than anyone I've run at.",
         },
@@ -169,17 +209,18 @@ public static class Rivals
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2)]), new(Ground.Choke, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"),
-                new(Ground.Open, [(UnitKind.Brawler, 4), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "4 brawlers in place of the rifles, back on open ground"),
+                new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Lobber, 2), (UnitKind.Medic, 2)], "2 medics in place of the shieldbearers, back on open ground"), // medics behind shields mend faster than a front line can hurt, and every round ends level
             ],
             Opening = k => k switch
             {
                 UnitKind.Rifle => P("Fen's rifles", R(Act.AimNearest), V(Act.BackAway, 3, Reload), R(Act.Shoot)), UnitKind.Lobber => P("Fen's lobbers", R(Act.AimNearest), V(Act.BackAway, 6, Reload), R(Act.ShootStraight)),
-                UnitKind.Shieldbearer => P("Fen's shieldbearers", R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot)), UnitKind.Brawler => P("Fen's brawlers", R(Act.AimNearest), R(Act.HoldStill, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot)), _ => P($"Fen's {RuleText.TypeNames(k)}", R(Act.AimNearest), R(Act.Shoot)),
+                UnitKind.Shieldbearer => P("Fen's shieldbearers", R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot)), UnitKind.Medic => P("Fen's medics", R(Act.MendNearest), R(Act.BackToSquad)), _ => P($"Fen's {RuleText.TypeNames(k)}", R(Act.AimNearest), R(Act.Shoot)),
             },
             Fresh = k => k switch
             {
                 UnitKind.Rifle => [P("", R(Act.AimWithSquad), R(Act.AimNearest), V(Act.BackAway, 4.5f, Reload), R(Act.Shoot)), P("", R(Act.AimWeakest), R(Act.HoldStill, C(Cond.NoEnemyWithin, 5)), V(Act.BackAway, 3, Reload), R(Act.Shoot)), P("", R(Act.AimNearest), V(Act.BackAway, 6, C(Cond.HealthBelow, 45)), V(Act.BackAway, 2, Reload), R(Act.Shoot))],
-                UnitKind.Lobber => [P("", R(Act.AimNearest), R(Act.ShootAhead)), P("", R(Act.AimWeakest), V(Act.BackAway, 8, Reload), R(Act.ShootStraight))], _ => [P("", R(Act.AimNearest), R(Act.Shoot))],
+                UnitKind.Lobber => [P("", R(Act.AimNearest), R(Act.ShootAhead)), P("", R(Act.AimWeakest), V(Act.BackAway, 8, Reload), R(Act.ShootStraight))],
+                UnitKind.Medic => [P("", R(Act.BackToSquad, C(Cond.EnemyWithin, 2)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad))], _ => [P("", R(Act.AimNearest), R(Act.Shoot))],
             },
             Likes = (k, r) => r.Do switch
             {
@@ -187,37 +228,41 @@ public static class Rivals
             },
             Dull = ["You look tired. I'll try something new while you rest."],
             Hello = ["Take your time. I have plenty of it."],
-            OnWin = ["No need to change what isn't broken.", "You came to me. Thank you.", "I'll wait here."],
-            OnLoss = ["Hm. Let me think about that.", "I watched it twice. I see it now.", "That was worth losing a round for."],
+            OnWin = ["No need to change what isn't broken.", "You came to me. Thank you.", "I'll wait here.", "The ground does most of the work.", "Sit down. We're not finished."],
+            OnLoss = ["Hm. Let me think about that.", "I watched it twice. I see it now.", "That was worth losing a round for.", "You moved well. I'll move less.", "Good. Now I know where you hurry."],
+            OnLevel = ["A draw is a very patient answer."], OneMore = "One more. There's no rush.", OneLeft = "You need one more, so I'll give you nothing.",
             Stuck = ["I have thought about it, and I have nothing better. Perhaps you'll do something different."],
             WonMatch = "Patience isn't a trick. It just looks like one from your side.", LostMatch = "You outwaited me. That doesn't happen.",
         },
         new()
         {
-            Id = "quill", Name = "Quill", Title = "Never the same twice", About = "Quill flips coins, circles behind and shoots the one you weren't watching. They get bored of their own ideas.", Tell = "Expect odd targets, chance, and two changes at once.", Two = true,
+            Id = "quill", Name = "Quill", Title = "Never the same twice", Steals = true, About = "Quill flips coins, circles behind and shoots the one you weren't watching. They get bored of their own ideas.", Tell = "Expect odd targets, chance, and two changes at once.", Two = true,
             Dull = ["This is getting predictable, and it's my fault. Watch this."],
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Lobber, 3)]), new(Ground.Open, [(UnitKind.Lobber, 3), (UnitKind.Runner, 6)], "6 runners"),
-                new(Ground.Pillars, [(UnitKind.Lobber, 3), (UnitKind.Runner, 6), (UnitKind.Rifle, 6)], "6 rifles, and the fight moves to ground with pillars"),
+                new(Ground.Pillars, [(UnitKind.Lobber, 3), (UnitKind.Runner, 6), (UnitKind.Harpooner, 2)], "2 harpooners, and the fight moves to ground with pillars"),
             ],
             Opening = k => k switch
             {
                 UnitKind.Rifle => P("Quill's rifles", R(Act.AimWeakest), V(Act.BackAway, 4, Reload, C(Cond.Chance, 50)), V(Act.Chase, 2, Reload), R(Act.Shoot)), UnitKind.Lobber => P("Quill's lobbers", R(Act.AimWeakest), R(Act.ShootAhead, C(Cond.Chance, 50)), R(Act.ShootStraight)),
+                UnitKind.Harpooner => P("Quill's harpooners", R(Act.AimWeakest), R(Act.ThrowHook, C(Cond.AbilityReady), C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot)),
                 _ => P($"Quill's {RuleText.TypeNames(k)}", R(Act.AimWeakest), R(Act.Shoot)),
             },
             Fresh = k => k switch
             {
                 UnitKind.Rifle => [P("", R(Act.AimFarthest), V(Act.BackAway, 3, Reload), R(Act.Shoot)), P("", R(Act.AimMostDangerous), V(Act.Chase, 1, C(Cond.FightingFor, 6)), V(Act.BackAway, 5, Reload), R(Act.Shoot)), P("", R(Act.AimFinishable), R(Act.AimNearest), V(Act.BackAway, 5, Reload, C(Cond.Chance, 65)), R(Act.Shoot))],
-                UnitKind.Lobber => [P("", R(Act.AimFarthest), V(Act.BackAway, 5, Reload), R(Act.ShootAhead)), P("", R(Act.AimNearest), R(Act.ShootStraight, C(Cond.EnemyHeldInARow, 1)), R(Act.ShootAhead))], _ => [P("", new Rule(Act.AimType) { Type = UnitKind.Lobber }, R(Act.AimWeakest), R(Act.Shoot))],
+                UnitKind.Lobber => [P("", R(Act.AimFarthest), V(Act.BackAway, 5, Reload), R(Act.ShootAhead)), P("", R(Act.AimNearest), R(Act.ShootStraight, C(Cond.EnemyHeldInARow, 1)), R(Act.ShootAhead))],
+                UnitKind.Harpooner => [P("", R(Act.AimMostDangerous), R(Act.ThrowHookAhead, C(Cond.AbilityReady), C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot))], _ => [P("", new Rule(Act.AimType) { Type = UnitKind.Lobber }, R(Act.AimWeakest), R(Act.Shoot))],
             },
             Likes = (k, r) => r.Do switch
             {
-                Act.HoldStill or Act.Regroup or Act.BackToStart => null, Act.Flank or Act.AimFarthest or Act.AimMostDangerous or Act.AimType or Act.ShootAhead => .1f, _ => r.When.Any(c => c.Kind is Cond.Chance or Cond.FightingFor) ? .14f : 0,
+                Act.HoldStill or Act.Regroup or Act.BackToStart => null, Act.Flank or Act.AimFarthest or Act.AimMostDangerous or Act.AimType or Act.ShootAhead or Act.ThrowHookAhead => .1f, _ => r.When.Any(c => c.Kind is Cond.Chance or Cond.FightingFor) ? .14f : 0,
             },
             Hello = ["I have a plan. I've also got a coin. Let's see which one wins."],
-            OnWin = ["Oh, that one worked? I'll keep it, then.", "Did you see it coming? I barely did.", "One more of the same, just to be rude."],
-            OnLoss = ["Boring! New idea.", "Ooh. I'm stealing that. No, I'm breaking it.", "Right, throw that one out."],
+            OnWin = ["Oh, that one worked? I'll keep it, then.", "Did you see it coming? I barely did.", "Same again, just to be rude.", "The coin says hello.", "I'd explain it, but I don't know either."],
+            OnLoss = ["Boring! New idea.", "Ooh. I'm stealing that. No, I'm breaking it.", "Right, throw that one out.", "Oh, you're good at that. Stop it.", "New page. New ink, too."],
+            OnLevel = ["A tie! Nobody pays, nobody sings."], OneMore = "One more and I get to gloat. I've been practising.", OneLeft = "One more for you. Quick, somebody invent something.",
             Stuck = ["Nothing in the notebook works. Same again, and I'll act surprised."],
             WonMatch = "Next time, watch the coin and not my face.", LostMatch = "You read me. Rude, but well done.",
         },

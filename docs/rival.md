@@ -9,7 +9,11 @@ An opponent who watches how you fight and rewrites their packages to beat you. Y
 3. Whoever lost changes something. If you lost, their army stays exactly as it was, so the next move is yours. If they lost, they change one thing (two if they are far behind, or if it is their nature), and you are told what it is before you fight it.
 4. After every third round both sides get the same reinforcements, announced one round ahead. A new kind of unit reopens questions that were settled.
 
-If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. Breaking off a round gives it away: trying the same round again until it is won would be no match.
+Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it.
+
+If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. Closing the game in the middle of a round costs nothing, and the round is played again.
+
+The rounds to win, the rounds between new units, the time limit, when they get bored and how strong a change they look for are in the tuning panel, under Rival. A match keeps the numbers it started with.
 
 ## What they can see
 
@@ -22,24 +26,28 @@ From that they form beliefs ("your rifles back away until about 4.5 apart betwee
 `RivalMind`, after a round they did not win:
 
 1. **Copy you.** Try a few dozen simple packages in your place, and keep the one whose behaviour looks most like yours.
-2. **Respect you.** If that copy loses to the army you just beat, it is too weak, so it gets extra health until it wins. That covers your hands.
-3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. Each is played against the copy from a few shifted starts. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style.
-4. **Check it.** The chosen change is played 40 more times with it and 40 without it, twice, on starts it was not chosen for. If it does not help, it is dropped.
+2. **Respect you.** If that copy loses to the army you just beat, it is too weak, so it gets extra health until it wins. That covers your hands. If they were the ones who won, it gets less health until it loses.
+3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. They try up to 48 at a time: always the ones they enjoy, and of the rest whatever comes to mind. Each gets two fights against the copy, the better ones four more, and the best few twelve more. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style. They only change units that have already fought, because a change to something you never met could not be read as one.
+4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped.
 5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. If several qualify, the one that has to do with the change is told. If none does, they say so.
 
 The sentence is made from the two packages, never written by hand, so every number in it is the number in the rule.
 
-The count of fights is fixed, so the same round always leads to the same thought. It takes a second or a few, on at most half the PC's threads, below normal priority. It stops as soon as the player leaves the match or closes the game, and starts again when they come back.
+When a new army already turns things their way, they leave their packages alone and say so.
+
+How a player runs kegs, medics, harpooners and jammers does not show in who they shoot, so there rivals assume the package everybody starts with and form no beliefs. The same goes for units they have not seen you use yet.
+
+Nothing depends on the clock, so the same round always leads to the same thought. It takes a second or a few, on at most half the PC's threads, below normal priority. It stops as soon as the player leaves the match or closes the game, and starts again when they come back.
 
 ## Staying near your level
 
 - They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are.
-- Two rounds ahead and winning again, they get **bored**, and take up something they enjoy that makes them weaker on purpose. You are told it is a gamble. If it costs them a round they may take it back: "They've had their fun."
+- Two rounds ahead, with the last two won and the same setting coming up a third time, they get **bored**, and take up something they enjoy that makes them weaker on purpose. You are told it is a gamble. If it costs them a round they may take it back: "They've had their fun."
 
 ## The cast
 
-- **Rusk** charges. Never backs away, holds or spreads out. Likes hunting the hurt.
-- **Fen** is patient. Gives ground, holds, gathers, and never charges.
-- **Quill** is a trickster. Coin flips, flanks and odd targets, and often changes two things at once.
+- **Rusk** charges. Never backs away, falls back or spreads out. Likes hunting the hurt. Rifles, then brawlers, then kegs.
+- **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles and shieldbearers, then lobbers, then medics.
+- **Quill** is a trickster. Coin flips, flanks and odd targets, often changes two things at once, and may simply start fighting the way you were seen fighting. Lobbers, then runners, then harpooners.
 
 Each has their own first packages, armies, and moves they would never make (a rule they do not like is never even tried), so the same player meets three different races.

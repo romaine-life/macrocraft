@@ -49,7 +49,7 @@ public partial class LabScreen : Control
     {
         var have = Profile.Available(b.Sc); static string Rules(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
         // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
-        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && Rules(live) == Rules(p) ? live : p); if (Campaign.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f);
+        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && Rules(live) == Rules(p) ? live : p); if (Campaign.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b.Home };
     }
 
     public static string GoalText(Drill d) => $"win{(d.Goal.KeepAlive > 1 ? $" with {d.Goal.KeepAlive} or more left" : "")}{(d.Goal.Within > 0 ? $" in under {d.Goal.Within:0} seconds" : "")}.";

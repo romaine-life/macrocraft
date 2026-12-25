@@ -54,6 +54,6 @@ public partial class ReplayActions : PanelContainer
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall;
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); var row = new HBoxContainer(); var take = Ui.Btn($"Take over from here ({Keys.Map.Cap("takeover")})", _b.TakeOver, 20, "The fight goes back to this moment, paused, with everyone where they stand.");
-        AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 17, Grid.Soft, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"Retry ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 16).Fill())));
+        AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 17, Grid.Soft, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"{(_b.Home != null ? "Back to the match" : "Retry")} ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 16).Fill())));
     }
 }
