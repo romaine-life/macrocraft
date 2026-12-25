@@ -45,7 +45,7 @@ public partial class BattleView : Node3D
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
         var sun = new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = 1, LightAngularDistance = 0, ShadowOpacity = .95f }; AddChild(sun);
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
-        var t = AutoPlay.Clock; Terrain.Build(this, _w, _h, s.Walls, s.Table, Ways(s)); AutoPlay.Cost("  the ground", t); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
+        var t = AutoPlay.Clock; Terrain.Build(this, _w, _h, s.Walls, s.Table, Ways(s)); AutoPlay.Cost("  the ground", t); t = AutoPlay.Clock; Landmarks.Put(this, s); AutoPlay.Cost("  the landmark", t); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); AddChild(new Dresser(air, sun));

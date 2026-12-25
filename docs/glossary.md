@@ -230,3 +230,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Change of package** (code: `PackageChange`): one press of a package key that gave somebody another package after the first blow. Holding a key and letting go is one change, and so is hitting it twice. What a squad was given before the first blow is how it went in.
 - **Package strip** (code: `PackageStrip`, read by `PackageRuns`): the coloured bars under the timeline of a replay, one for every squad. The colour is that of the package's key.
 - **Rail**: the wooden edge of the table, with brass at its corners. In a fight the panels at the bottom of the screen are set into a piece of it (`TableRail`).
+- **Landmark**: the one big thing on the ground of a campaign fight that tells its field from the others, such as the fallen tree in Overrun. Only a picture: nobody has to walk around it.
