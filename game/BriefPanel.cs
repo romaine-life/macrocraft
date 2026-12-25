@@ -19,7 +19,7 @@ public partial class BriefPanel : MarginContainer
 
     void Fill()
     {
-        string lesson = Profile.Advice(_b.Sc); _advice = lesson != ""; _dealt = _b.Slots; _tip = Keys.Map.InWords(Profile.Spelled(_b.Sc, _advice ? lesson : new Recording { Names = _b.Numbers.Names(_b.World, _b.Groups) }.Named(_b.Sc.Hint))); foreach (var p in new[] { _full, _held, _small }) p.Clear();
+        string lesson = Profile.Advice(_b.Sc); _advice = lesson != ""; _dealt = _b.Slots; /* What a result said has the player's own numbers in it already, what was written for the fight has not. */ string tip = _advice ? lesson : _b.Sc.Hint; if (!_advice || tip == _b.Sc.Lesson) tip = new Recording { Names = _b.Numbers.Names(_b.World, _b.Groups) }.Named(tip); _tip = Keys.Map.InWords(Profile.Spelled(_b.Sc, tip)); foreach (var p in new[] { _full, _held, _small }) p.Clear();
         var v = Column(12); v.AddChild(Ui.Label(_b.Sc.Title, 34)); Words(v); if (Profile.NewKeys(_b.Sc) is { } keys) v.AddChild(Ui.Label(keys, 19, null, true));
         // What the fight is about may lie outside the picture, so the whole ground is shown small. Once you have been here you know where they come from. Below a word about the keys it is smaller still, or whoever commands the enemy would have no room to introduce themselves.
         if (_b.Sc.HasObjective) v.AddChild(new MapPicture(_b.Sc) { CustomMinimumSize = new(0, Profile.NewKeys(_b.Sc) == null ? 190 : 120), Them = Profile.Knows(_b.Sc) });
