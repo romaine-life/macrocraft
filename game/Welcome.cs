@@ -72,6 +72,6 @@ public partial class WelcomeStage(LastWin win, Scenario real, Scenario shown) : 
     protected override (string, string) Words(Scenario s)
     {
         if (s != shown) return base.Words(s); var at = DateTime.Now; var w = new LastWin { Id = win.Id, At = win.At.ToLocalTime(), Try = win.Try, Again = win.Again, First = win.First, Later = win.Later }; string says = w.Says(s.Title, at); if (MenuParts.Width(ThemeDB.FallbackFont, says, 18) > 840) says = w.Says(s.Title, at, false);
-        return (says, _own != null ? "This is that fight, with every order you gave." : base.Words(s).Item1);
+        return (says, _own != null ? "This is that fight, with every order you gave." : "The game has changed since, so this is not your own try. Nobody is steering here.");
     }
 }

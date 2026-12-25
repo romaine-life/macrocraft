@@ -21,8 +21,8 @@ public partial class BriefPanel : MarginContainer
     {
         string lesson = Profile.Advice(_b.Sc); _advice = lesson != ""; _tip = Keys.Map.InWords(_advice ? lesson : _b.Sc.Hint); foreach (var p in new[] { _full, _held, _small }) p.Clear();
         var v = Column(12); v.AddChild(Ui.Label(_b.Sc.Title, 34)); Words(v); if (Profile.NewKeys(_b.Sc) is { } keys) v.AddChild(Ui.Label(keys, 19, null, true));
-        // What the fight is about may lie outside the picture, so the whole ground is shown small. Once you have been here you know where they come from.
-        if (_b.Sc.HasObjective) v.AddChild(new MapPicture(_b.Sc) { CustomMinimumSize = new(0, 190), Them = Profile.Knows(_b.Sc) });
+        // What the fight is about may lie outside the picture, so the whole ground is shown small. Once you have been here you know where they come from. Below a word about the keys it is smaller still, or whoever commands the enemy would have no room to introduce themselves.
+        if (_b.Sc.HasObjective) v.AddChild(new MapPicture(_b.Sc) { CustomMinimumSize = new(0, Profile.NewKeys(_b.Sc) == null ? 190 : 120), Them = Profile.Knows(_b.Sc) });
         var squads = BriefSquads.Any(_b) ? new BriefSquads(_b) : null; if (squads != null) v.AddChild(squads);
         if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(squads != null ? new BriefStart(squads, _b.Begin) : MenuParts.GoSmall("Start", _b.Begin, "Space", null, 50)); _full.AddChild(v);
         var h = Column(12); Words(h); _held.AddChild(h); var s = Column(4); s.AddChild(_advice ? Advice(21) : Ui.Label(_tip, 19, null, true)); _small.AddChild(s); h.MouseFilter = s.MouseFilter = MouseFilterEnum.Ignore;
