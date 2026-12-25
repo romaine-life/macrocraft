@@ -84,6 +84,15 @@ public class WonByTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public void AKeyThatCameUpWithTheNextOneDownIsOverAsWell()
+    {
+        // One key put them to sleep, the next one woke them, and then the first came up, which changes nothing by itself. When the second comes up, they are back on what they had before both.
+        int at = 0; var s = One(); var (w, _) = Play(s, (w, since) => { if (w.Tick == 0) Give(w, Awake); if (since == 15) Give(w, Asleep); if (since == 25) { at = w.Tick; Give(w, Alert); } if (since == 40) Give(w, Awake, 0, true); }); Assert.Equal(0, w.Winner);
+        // Without the second key they sleep a moment longer and win all the same, so it is not what won.
+        Assert.Equal(0, Without(s, w, (tick, _) => tick == at)); var look = Ask(s, w, out var won); Assert.Equal(["Awake", "Asleep", "Alert"], look.Changes.Select(c => c.Name)); Assert.Empty(won?.Named ?? []);
+    }
+
+    [Fact]
     public void AKeyHitTwiceIsOnePress()
     {
         int at = 0; var s = One(); var (w, _) = Play(s, (w, since) => { if (w.Tick == 0) Give(w, Asleep); if (since is 15 or 18 or 21) { if (since == 15) at = w.Tick; Give(w, Awake); } }); Assert.Equal(0, w.Winner);

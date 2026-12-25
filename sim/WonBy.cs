@@ -84,13 +84,15 @@ public sealed class WonBy(OrderBook book)
     static bool IsPackage(OrderBook.Line l) => l.Cmd.Team == 0 && l.Cmd.SetsPackage && !l.ForBase;
     /// <summary>The order that gives back what a squad had before a held package key. The game marks it when the key comes up.</summary>
     public static bool GivesBack(Command c) => c.SetsPackage && c.Loop;
-    static int Before(int tick) => Math.Max(0, tick - Slack); Without Leave(IEnumerable<int> lines, bool bare = false) { var set = lines.ToHashSet(); return new(set, bare || set.Count == 0 ? 0 : Before(set.Min(i => Book.Lines[i].Tick)), bare); }
+    /// <summary>The orders that gave something back, and the held keys that were over with it. That is more than one if the next key was down already when the first came up. Such an order is left out only together with all of them.</summary>
+    readonly List<(int Line, HashSet<PackageChange> Over)> _back = new();
+    static int Before(int tick) => Math.Max(0, tick - Slack); Without Leave(IEnumerable<int> lines, bool bare = false) { var set = lines.ToHashSet(); foreach (var (line, over) in _back) if (over.All(c => c.Lines.IsSubsetOf(set))) set.Add(line); return new(set, bare || set.Count == 0 ? 0 : Before(set.Min(i => Book.Lines[i].Tick)), bare); }
 
     /// <summary>Goes through the fight as it was: finds the changes, and keeps a copy of it from shortly before everything that may be left out.</summary>
     void Walk()
     {
         var keep = Book.Lines.Where(l => IsPackage(l) || l.Cmd.Team == 0 && l.Hands).Select(l => Before(l.Tick)).Append(0).ToHashSet(); int i = 0; var w = Book.Fight.Build(Book.Tuning); var echo = new Echo(Book, 0);
-        var squadsOf = Book.Squads.SelectMany(g => g.Value.Select(id => (id, g.Key))).ToLookup(x => x.id, x => x.Key); var met = new HashSet<int>(); var by = new Dictionary<int, PackageChange>(); var was = new Dictionary<int, PackageChange?>(); var now = new Dictionary<int, Package?>();
+        var squadsOf = Book.Squads.SelectMany(g => g.Value.Select(id => (id, g.Key))).ToLookup(x => x.id, x => x.Key); var met = new HashSet<int>(); var by = new Dictionary<int, List<PackageChange>>(); /* What each unit was changed to, one after the other. A key that comes up goes back along this. */ var now = new Dictionary<int, Package?>();
         while (w.Winner < 0)
         {
             if (keep.Contains(w.Tick)) { _stop.ThrowIfCancellationRequested(); _at[w.Tick] = w.Fork(w.Map); }
@@ -107,16 +109,17 @@ public sealed class WonBy(OrderBook book)
         void See(int at, Command c)
         {
             var us = c.Units.Select(id => w.Get(id)).OfType<Unit>().Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var changed = us.Where(u => !Book.Same(On(u), c.Package)).ToList(); bool late = changed.Any(u => SquadsOf(u.Id).Any(met.Contains));
-            if (GivesBack(c) && changed.Select(u => by.GetValueOrDefault(u.Id)).OfType<PackageChange>().Distinct().ToList() is { Count: > 0 } held)
+            if (GivesBack(c) && changed.Where(u => by.ContainsKey(u.Id)).ToList() is { Count: > 0 } held)
             {
-                foreach (var h in held) { h.Lines.Add(at); h.Late |= late; } foreach (var u in changed) if (was.GetValueOrDefault(u.Id) is { } old) by[u.Id] = old; else by.Remove(u.Id);
+                var over = new HashSet<PackageChange>(); foreach (var u in held) { var x = by[u.Id]; int n = x.Take(x.Count - 1).ToList().FindLastIndex(y => Book.Same(y.Package, c.Package)) + 1; over.UnionWith(x.Skip(n)); if (n > 0) x.RemoveRange(n, x.Count - n); else by.Remove(u.Id); }
+                foreach (var h in over) h.Late |= late; _back.Add((at, over));
             }
             // Hitting a key again changes nothing. It belongs to the press before it, or leaving that one out would only make it later.
-            else if (changed.Count == 0) foreach (var u in us) { if (by.TryGetValue(u.Id, out var last)) last.Lines.Add(at); }
+            else if (changed.Count == 0) foreach (var u in us) { if (by.TryGetValue(u.Id, out var x)) x[^1].Lines.Add(at); }
             else
             {
                 var x = new PackageChange(Book.Lines[at].Tick, c.Package, changed.SelectMany(u => squadsOf[u.Id]).Distinct().Order().ToArray(), Who(w, changed, u => Book.Same(On(u), c.Package))) { Late = late }; x.Lines.Add(at); Changes.Add(x);
-                foreach (var u in changed) { was[u.Id] = by.GetValueOrDefault(u.Id); by[u.Id] = x; }
+                foreach (var u in changed) if (by.TryGetValue(u.Id, out var all)) all.Add(x); else by[u.Id] = [x];
             }
             foreach (var u in us) now[u.Id] = c.Package;
         }
