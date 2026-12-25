@@ -38,24 +38,22 @@ public sealed partial class HumanBot
             float g = float.MaxValue; foreach (ref readonly var u in Each(q.Us)) g = MathF.Min(g, Between(u, f)); if (g > 17) continue; all++; if (f.OffGuard) off++;
             if (g < gap) { gap = g; at = Now(f); } room = MathF.Min(room, g - (Shooter(f.Kind) ? Stats(f.Kind).Range : _p.Room));
         }
-        if (all == 0) return false; bool fooled = off * 2 >= all; var way = Dir(at - q.Mid);
+        if (all == 0) return false; bool fooled = off * 2 >= all; var way = Dir(at - q.Mid); bool falling = Falling(q, way);
         Want Back(float pri) => Go(q, pri, Behind(q, way), n => { q.GoingBack = q.Walks = true; q.TurnAt = n; q.Turned++; q.NextAt = n + Around(.15f); });
         if (q.WentIn)
         {
             // They are awake again. With enough of them left it runs, and starts all over.
             if (fooled || all < _p.Again) return false; if (t < q.NextAt) return true; want = Back(4.4f); q.WentIn = q.MoveNext = false; q.Turned = 0; return true;
         }
-        // They have dropped their guard, or never will: in with everybody.
-        if (fooled || (q.Turned >= _p.Feints && !q.GoingBack) || (q.GoingBack && room < 0 && t - q.TurnAt > Ticks(LongRun)))
+        // They have dropped their guard, or never will: in with everybody, but not under the last shells they fired.
+        if ((fooled && !(q.GoingBack && falling)) || (q.Turned >= _p.Feints && !q.GoingBack) || (q.GoingBack && room < 0 && t - q.TurnAt > Ticks(LongRun)))
         {
             q.WentIn = true; q.Fooled = fooled; q.MoveNext = false; want = Strike(q, 4.5f, near, false, n => q.NextAt = n + Ticks(.4f)); return true;
         }
         if (t < q.NextAt) return true;
         if (q.GoingBack)
         {
-            // Out again, and nothing in the air that comes down where the squad is about to walk.
-            bool clear = room > _p.Retreat; if (clear) foreach (var s in _v.Shells) if (s.Lands > t + 3 && Vector2.Distance(s.At, q.Mid) < 9 && Vector2.Dot(s.At - q.Mid, way) > -1) clear = false;
-            if (clear) { q.GoingBack = false; if (q.Turned >= _p.Feints) return Feinting(q, near, out want); want = Forth(q, at); }
+            if (room > _p.Retreat && !falling) { q.GoingBack = false; if (q.Turned >= _p.Feints) return Feinting(q, near, out want); want = Forth(q, at); }
             else if (Idle(q) && room < _p.Retreat) want = Go(q, 4.2f, Behind(q, way), n => q.NextAt = n + Around(.2f));
             return true;
         }
@@ -64,6 +62,11 @@ public sealed partial class HumanBot
         return true;
     }
 
+    /// <summary>Whether something in the air comes down where the squad would be by then if it walked that way now.</summary>
+    bool Falling(Squad q, Vector2 way)
+    {
+        foreach (var s in _v.Shells) { float left = (s.Lands - _w.Tick) * World.Dt, d = Vector2.Distance(s.At, q.Mid); if (left > .1f && d < 9 && d - 3.5f < left * Stats(q.Kind).Speed && Vector2.Dot(s.At - q.Mid, way) > -1) return true; } return false;
+    }
     /// <summary>Up to the edge. Where it turns round is a matter of timing, and hands are never quite on time.</summary>
     Want Forth(Squad q, Vector2 at) => Go(q, 4.1f, at, n => { q.Walks = true; q.TurnAt = n; q.Nerve = _p.Dare + Gauss() * _k.Timing * Stats(q.Kind).Speed; q.NextAt = n + Around(.15f); });
     /// <summary>A click straight behind the squad, or wherever there is room.</summary>

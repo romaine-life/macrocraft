@@ -4,6 +4,8 @@ public class WatcherTests(ITestOutputHelper log)
 {
     static Scenario Fight => Campaign.All.First(s => s.Id == "habits");
     static List<Unit> Guns(World w) => w.Units.Where(u => u.Team == 1).ToList();
+    /// <summary>Seconds they rest once they have stopped believing.</summary>
+    static float Rest => Fight.Squads.First(q => q.Team == 1).Package!.Attack.First(r => r.For > 0).For;
     static Frame Look(World w) => Frame.Of(w);
 
     [Fact] public void OnAClearDayEverybodySeesEverybody()
@@ -22,7 +24,7 @@ public class WatcherTests(ITestOutputHelper log)
             var g = Guns(w); if (g.Count == 0) return; int rest = g.Count(u => World.OffGuard(u) > 0); if (rest > 0 && first < 0) first = w.Time; if (rest == g.Count && last < 0) last = w.Time; if (last > 0 && rest == 0 && woke < 0) woke = w.Time;
             if (rest == g.Count) fired += w.Events.Count(e => e.Kind == EvKind.ShellFired); if (w.Tick % 6 == 0 && last < 0) seen.Add(Look(w).Units.Where(u => u.Team == 1).Average(u => u.Belief));
         });
-        Assert.InRange(first, 5, 10); Assert.InRange(last - first, 0, .5f); Assert.Equal(0, fired); if (woke > 0) Assert.InRange(woke - last, 7, 9);
+        Assert.InRange(first, 5, 10); Assert.InRange(last - first, 0, .5f); Assert.Equal(0, fired); if (woke > 0) Assert.InRange(woke - last, Rest - 1, Rest + 1);
         // The lids sink step by step, and never lift while the player keeps turning back.
         Assert.Equal(1, seen[0]); for (int i = 1; i < seen.Count; i++) Assert.True(seen[i] <= seen[i - 1] + .01f, $"their eyes opened again, from {seen[i - 1]:0.00} to {seen[i]:0.00}"); Assert.True(seen.Select(x => MathF.Round(x, 1)).Distinct().Count() >= 3);
     }
@@ -40,6 +42,26 @@ public class WatcherTests(ITestOutputHelper log)
     [Fact] public void WalkingStraightInLoses()
     {
         foreach (var p in Fight.Given.Append(null!)) { var w = Solutions.Run(Fight, 1, 0, _ => p); Assert.Equal(1, w.Winner); Assert.True(Guns(w).Count >= 5, $"{p?.Name ?? "no package"} got too close"); }
+    }
+
+    /// <summary>
+    /// What the fight is about: whoever has the right idea wins with slow hands too, as long as a package does the shooting. The same idea and good hands alone are too slow,
+    /// because the guns don't rest long enough for them.
+    /// </summary>
+    [Fact] public void TheRightIdeaAndAPackageBeatGoodHands()
+    {
+        var slow = new BotSkill("slow", 55, .5f, .08f, .2f, .9f, 2, .3f, .9f); const int tries = 24;
+        int Won(BotSkill hands, Package? p, float dare, StepWay step)
+        {
+            var s = FightMaker.Copy(Fight); s.Given = p == null ? [] : [p]; var plan = new BotPlan { Feints = 5, Dare = dare, Retreat = 2.5f, Step = step, Dodge = false, Linger = step == StepWay.None ? .15f : 0, Use = p == null ? new Dictionary<int, PackageUse>() : new Dictionary<int, PackageUse> { [HumanBot.KeyOf(1, UnitKind.Rifle, false)] = new(0) } };
+            int won = 0; Parallel.For(1, tries + 1, i => { if (HumanBot.Play(s, new Tuning(), hands, plan, i).Winner == 0) Interlocked.Increment(ref won); }); log.WriteLine($"{hands.Name}, {p?.Name ?? "by hand"}, {dare} over the line, steps {step}: {won} of {tries}"); return won;
+        }
+        // Whether they turn back when the guns fire or already before the line.
+        foreach (float dare in new[] { 2f, -1 })
+        {
+            Assert.True(Won(slow, Packages.Press(), dare, StepWay.None) >= tries / 2); Assert.True(Won(BotSkill.Good, Packages.Press(), dare, StepWay.None) > tries * .65f);
+            foreach (var step in new[] { StepWay.None, StepWay.Forward }) Assert.True(Won(BotSkill.Good, null, dare, step) < tries * .35f);
+        }
     }
 
     /// <summary>A player's own rule can tell a gun that rests from one that is awake: these rifles only ever shoot at the first kind.</summary>

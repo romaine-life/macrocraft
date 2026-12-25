@@ -177,13 +177,13 @@ public static class Campaign
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 50, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 23, ClearDay = true,
-        Brief = "Guns that reach about twice as far as you do. Half of them shell the spot you stand on, the other half the spot you'd run to. And they leave in 23 seconds. But the gunners watch you, and they learn.",
+        Id = "habits", Title = "They're watching you", Width = 50, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 25, ClearDay = true,
+        Brief = "Guns that reach about twice as far as you do. Half of them shell the spot you stand on, the other half the spot you'd run to. And they leave in 25 seconds. But the gunners watch you, and they learn.",
         Hint = "The red line is how far they reach. Watch their eyes when you turn back.",
         Nudge = "Step over the red line, and turn back when they fire. What does that do to their eyes?",
-        Lesson = "Each time you turn back, their eyes sink a little. When they shut, the guns rest for a few seconds. That's your moment: go in with everybody.", Answers = [Fault.Awake, Fault.Shell, Fault.Led],
+        Lesson = "Each time you turn back, their eyes sink a little. When they shut, the guns rest for a few seconds. That's your moment: go in with everybody. By hand that takes too long, so use Press on {Press}.", Answers = [Fault.Awake, Fault.Shell, Fault.Led],
         Given = { Packages.Press(), Packages.Sidestep() },
-        Squads = { new(0, UnitKind.Rifle, 15, 16, 16) { Group = 1, PerRow = 5 }, new(1, UnitKind.Lobber, 5, 33, 16) { Package = Packages.Watcher(), PerRow = 5 }, new(1, UnitKind.Lobber, 5, 37, 16) { Package = Packages.Watcher(), PerRow = 5 } },
+        Squads = { new(0, UnitKind.Rifle, 18, 16, 16) { Group = 1, PerRow = 6 }, new(1, UnitKind.Lobber, 9, 33, 16) { Package = Packages.Watcher(), PerRow = 9 }, new(1, UnitKind.Lobber, 9, 37, 16) { Package = Packages.Watcher(), PerRow = 9 } },
     };
 
     /// <summary>North: stay. South: go. Those two run on packages. The middle starts easy and then goes dark, and only hands get it back.</summary>

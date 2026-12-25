@@ -59,7 +59,7 @@ public static partial class Packages
     /// </summary>
     /// <param name="times">How often in a row you have to turn back before it stops believing you.</param>
     /// <param name="rest">Seconds it rests then, whatever happens around it.</param>
-    public static Package Watcher(int times = 3, float rest = 8) => new()
+    public static Package Watcher(int times = 3, float rest = 9) => new()
     {
         Name = "Watchful gunner", Note = "Shells whoever comes near, until it stops believing that they mean it.",
         Attack = Watch(times, rest), AloneWithin = RuleText.Alone.Max,
@@ -67,6 +67,8 @@ public static partial class Packages
     static List<Rule> Watch(int times, float rest) =>
     [
         R(Act.AimNearest), Keep(rest, R(Act.HoldStill, C(Cond.TheyBackedOff, times), C(Cond.NoEnemyWithin, 5))),
+        // One time less, and half of them no longer bother to fire.
+        R(Act.HoldStill, C(Cond.TheyBackedOff, times - 1), C(Cond.NoEnemyWithin, 5), C(Cond.Chance, 50)),
         R(Act.ShootAhead, C(Cond.EnemyWithin, 10), C(Cond.Chance, 50)), R(Act.ShootStraight, C(Cond.EnemyWithin, 10)), R(Act.HoldStill),
     ];
 }

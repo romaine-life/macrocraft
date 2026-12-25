@@ -196,9 +196,11 @@ public class LabTests(ITestOutputHelper log)
         foreach (var sc in Campaign.All)
         {
             var w = sc.Build(T.Clone()); var kite = sc.Given[0].Clone(); var other = (sc.Given.Count > 1 ? sc.Given[1] : Packages.Press()).Clone(); int[] Of(int tag) => w.Units.Where(u => u.Team == 0 && u.Tag == tag).Select(u => u.Id).ToArray(); var tags = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag).Distinct().ToList();
+            // The other package comes after 260 ticks, or once a third of them are down: against eighteen guns nobody lives that long.
+            int Mine() => w.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); int half = 260, began = Mine();
             for (; w.Winner < 0 && w.Tick < 5400;)
             {
-                int k = w.Tick; foreach (int g in tags) { var us = Of(g); if (us.Length == 0) continue; var at = w.Get(us[0])!.Pos; if (k == 10 * g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: kite)); if (k == 20 + g) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(14, 0))); if (k == 260 + g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: other)); if (k == 300) w.Issue(new(0, OrderKind.Move, us, at + new System.Numerics.Vector2(-3, 1))); if (k == 340) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: g == 1 ? null : kite)); if (k == 350) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(20, 0))); }
+                int k = w.Tick; if (k < half && Mine() * 3 <= began * 2) half = k; foreach (int g in tags) { var us = Of(g); if (us.Length == 0) continue; var at = w.Get(us[0])!.Pos; if (k == 10 * g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: kite)); if (k == 20 + g) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(14, 0))); if (k == half + g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: other)); if (k == half + 40) w.Issue(new(0, OrderKind.Move, us, at + new System.Numerics.Vector2(-3, 1))); if (k == half + 80) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: g == 1 ? null : kite)); if (k == half + 90) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(20, 0))); }
                 if (sc.Economy && k == 15) { var halls = w.Units.Where(u => u.Kind == UnitKind.Barracks).Select(u => u.Id).ToArray(); w.Issue(new(0, OrderKind.Idle, halls, SetsPackage: true, Package: other)); w.Issue(new(0, OrderKind.Idle, halls, Train: UnitKind.Rifle)); }
                 w.Step();
             }
