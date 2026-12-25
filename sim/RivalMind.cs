@@ -102,7 +102,7 @@ public sealed class RivalMind
         {
             _tell?.Invoke($"trying out their {RivalWords.Name(k, One(k))}"); var first = _who.Opening(k); Package Named(Package p) { p.Name = first.Name; return Settle(p); }
             var ways = _who.Fresh(k).Select(p => (P: Named(p.Clone()), Like: .05f)).Concat(Ideas(k, first).Select(i => (P: Named(i.Do(first)), i.Like))).DistinctBy(x => x.P.ToJson()).OrderByDescending(x => x.Like + _r.NextSingle() * .2f).Take(MaxIdeas / 2).Append((P: first, Like: .1f)).ToList();
-            const int few = 4, more = 12; Dictionary<UnitKind, Package> With(int i) => new(them) { [k] = ways[i].P }; var a = Rate(ways.Select((_, i) => (copy, With(i))).ToList(), _next, 300, few); float Off(float win, int i) => MathF.Abs(win - .5f) - ways[i].Like;
+            const int few = 4, more = 28; Dictionary<UnitKind, Package> With(int i) => new(them) { [k] = ways[i].P }; var a = Rate(ways.Select((_, i) => (copy, With(i))).ToList(), _next, 300, few); float Off(float win, int i) => MathF.Abs(win - .5f) - ways[i].Like;
             var near = Enumerable.Range(0, ways.Count).OrderBy(i => Off(a[i].Win, i)).Take(6).ToList(); var b = Rate(near.Select(i => (copy, With(i))).ToList(), _next, 320, more); int best = Enumerable.Range(0, near.Count).MinBy(j => Off((a[near[j]].Win * few + b[j].Win * more) / (few + more), near[j])); them[k] = ways[near[best]].P;
         }
     }

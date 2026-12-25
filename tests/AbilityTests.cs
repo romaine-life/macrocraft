@@ -145,7 +145,7 @@ public class AbilityTests(ITestOutputHelper log)
     }
     [Fact] public void JammersBeatPackagesAndDoNothingAgainstUnitsThatNeedNone()
     {
-        Matchup.Entry[] kiters = [E(UnitKind.Rifle, 10, Packages.Kite())];
+        Matchup.Entry[] kiters = [E(UnitKind.Rifle, 11, Packages.Kite())];
         float with = Rate("four shieldbearers and a jammer v kiting rifles", [E(UnitKind.Shieldbearer, 4, Packages.Chaser()), E(UnitKind.Jammer, 1, Packages.Blackout())], kiters), without = Rate("five shieldbearers v kiting rifles", [E(UnitKind.Shieldbearer, 5, Packages.Chaser())], kiters);
         Assert.True(with >= Beats && without <= LosesTo, $"{with:0%} with, {without:0%} without"); Assert.True(Rate("kiting rifles and their own jammer v brawlers", [E(UnitKind.Rifle, 8, Packages.Kite()), E(UnitKind.Jammer, 1, Packages.Blackout())], [E(UnitKind.Brawler, 7, Packages.Chaser())]) <= LosesTo);
     }

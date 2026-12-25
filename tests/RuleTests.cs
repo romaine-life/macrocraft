@@ -206,7 +206,7 @@ public class RuleTests
 
     [Fact] public void SurroundTakesMoreSidesThanWalkingUp()
     {
-        float Best(Package? p) { var w = Field(); var f = Foe(w, 30, 20, UnitKind.Depot); f.S = f.S.Clone(); f.S.Radius = .55f; for (int i = 0; i < 6; i++) { var u = Us(w, 24, 17 + i * 1.1f, UnitKind.Brawler, p); Send(w, u, OrderKind.Attack, new(30, 20)); } float sum = 0; for (int i = 0; i < 300; i++) { w.Step(); sum += w.Sides(f); } return sum / 300; }
+        float Best(Package? p) { var w = Field(); var f = Foe(w, 30, 20, UnitKind.Depot); f.S = f.S.Clone(); f.S.Radius = .55f; /* It must outlast the test, or whoever kills it sooner counts for less. */ f.S.Hp = f.Hp = 99999; for (int i = 0; i < 6; i++) { var u = Us(w, 24, 17 + i * 1.1f, UnitKind.Brawler, p); Send(w, u, OrderKind.Attack, new(30, 20)); } float sum = 0; for (int i = 0; i < 300; i++) { w.Step(); sum += w.Sides(f); } return sum / 300; }
         float with = Best(Packages.Encircle()), without = Best(null); Assert.True(with > without, $"{with} against {without}");
     }
 

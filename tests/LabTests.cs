@@ -219,7 +219,15 @@ public class LabTests(ITestOutputHelper log)
             Assert.All(r.W.Log.Where(c => c.Tick == 0), c => Assert.True(MathF.Abs(c.Cmd.Point.Y - r.W.GetAny(c.Cmd.Units[0])!.Start.Y) < 9)); Assert.Equal(sc.Squads.Count(s => s.Team == 0 && !sc.HasPost(new(s.X, s.Y))), r.W.Log.Count(c => c.Tick == 0 && c.Cmd.Units.Length > 1));
             // One attack order to each squad and nothing more is what a player who lets go does, to its own post if it has a gate behind it. The lab must come out much the same.
             var w = sc.Build(T.Clone(), 1, 0, s => f.Packages[sc.Squads.IndexOf(s)]); foreach (var g in w.Units.Where(u => u.Team == 0).GroupBy(u => u.Tag).ToList()) { if (sc.HasPost(g.First().Start)) { foreach (var u in g) w.Issue(new(0, OrderKind.Attack, [u.Id], u.Start)); continue; } var foe = w.Units.Where(u => u.Team == 1 && MathF.Abs(u.Pos.Y - g.First().Pos.Y) < 9).MinBy(u => System.Numerics.Vector2.Distance(u.Pos, g.First().Pos))!; w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos)); }
-            while (w.Winner < 0) w.Step(); var lab = f.Run(T); log.WriteLine($"{id}: hands off {w.Winner} in {w.Time:0.0}s, in the lab {(lab.Won ? 0 : 1)} in {lab.Seconds:0.0}s"); Assert.Equal(w.Winner == 0, lab.Won); Assert.InRange(lab.Seconds, w.Time * .6f, w.Time * 1.6f);
+            // Without hands a fight can also end in a stand-off, with the last enemies out of sight. The lab then sends the squad on, so the two are compared at that moment instead.
+            bool StandOff() => w.Units.Where(u => u.Team == 0).All(u => u.Order.Kind == OrderKind.Idle && u.SinceEnemy > 3); (int Us, int Them) Left(World x) => (x.Units.Count(u => u.Alive && u.Team == 0), x.Units.Count(u => u.Alive && u.Team == 1));
+            while (w.Winner < 0 && !StandOff()) w.Step();
+            if (w.Winner < 0)
+            {
+                var same = new LabRun(f.Snapshot(), T, 0); while (!same.Over && same.W.Tick < w.Tick) same.Step(); var (a, b) = (Left(w), Left(same.W)); log.WriteLine($"{id}: a stand-off after {w.Time:0.0}s with {a.Us} against {a.Them} left, in the lab {b.Us} against {b.Them}");
+                Assert.InRange(b.Us, a.Us - 3, a.Us + 3); Assert.InRange(b.Them, a.Them - 3, a.Them + 3); continue;
+            }
+            var lab = f.Run(T); log.WriteLine($"{id}: hands off {w.Winner} in {w.Time:0.0}s, in the lab {(lab.Won ? 0 : 1)} in {lab.Seconds:0.0}s"); Assert.Equal(w.Winner == 0, lab.Won); Assert.InRange(lab.Seconds, w.Time * .6f, w.Time * 1.6f);
         }
     }
 

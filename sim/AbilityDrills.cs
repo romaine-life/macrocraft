@@ -7,7 +7,7 @@ public static partial class Drills
     [
         new("step-aside", "Step out of a hook's path", "A harpooner shows its line for a moment before it throws. Step off that line in time and it catches nothing.",
             ["Watch for the pale line that appears before each throw.", "Stepping aside is a reflex: it can interrupt anything else.", "Add a reflex: if a hook is aimed at me, step out of the hook's path."],
-            S("step-aside", "Step out of a hook's path", 44, 26, [], Us(UnitKind.Rifle, 7, 9, 13), Foe(UnitKind.Harpooner, 4, 30, 13, Packages.HookAndHaul())), new(1),
+            S("step-aside", "Step out of a hook's path", 44, 26, [], Us(UnitKind.Rifle, 7, 9, 13), Foe(UnitKind.Harpooner, 5, 30, 13, Packages.HookAndHaul())), new(1),
             P("Step back", "Backs off while reloading, hook or no hook.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)),
             Reflex(P("Step aside", "Backs off while reloading, and gets out of the way of hooks.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)), R(Act.Sidestep, C(Cond.HookComing)))),
 
@@ -31,8 +31,8 @@ public static partial class Drills
 
         new("lights-out", "Switch their packages off", "These rifles live by their package: they back away between shots. Inside a jammer's field, nobody's package works.",
             ["The field only helps if the rifles are inside it.", "Your jammer raises its field late and hangs back. Follow closer.", "Raise the field when an enemy is within 9.5, so that it covers them at once, and stay about 3 from your target."],
-            S("lights-out", "Switch their packages off", 44, 26, [], Us(UnitKind.Jammer, 1, 9, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Rifle, 10, 34, 13, Packages.Kite())), new(1),
-            P("Hang back", "Raises its field when somebody comes close.", R(Act.RaiseField, C(Cond.EnemyWithin, 4)), V(Act.Chase, 4.5f)),
+            S("lights-out", "Switch their packages off", 44, 26, [], Us(UnitKind.Jammer, 1, 9, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Rifle, 11, 34, 13, Packages.Kite())), new(1),
+            P("Hang back", "Raises its field when somebody comes close.", R(Act.RaiseField, C(Cond.EnemyWithin, 4)), V(Act.Chase, 6f)),
             P("In step", "Keeps up with the squad and raises its field in time.", R(Act.RaiseField, C(Cond.EnemyWithin, 9.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3))),
     ];
 }

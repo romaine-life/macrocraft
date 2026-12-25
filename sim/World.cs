@@ -5,7 +5,12 @@ public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only e
 public enum Phase { Ready, Windup, Backswing }
 public enum ShotAim { Normal, Straight, Ahead }
 
-public struct Order { public OrderKind Kind; public Vector2 Point; /* What was clicked, the same for the whole squad, while Point is this unit's own place. */ public Vector2 Spot; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; public Package? Package; }
+public struct Order
+{
+    public OrderKind Kind; public Vector2 Point; /* What was clicked, the same for the whole squad, while Point is this unit's own place. */ public Vector2 Spot; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; public Package? Package;
+    /// <summary>For a group on the march: the way to the spot from the middle of the group.</summary>
+    public Vector2 Way;
+}
 
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
 public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Overtime = false, Doctrine? Learn = null, int Group = 0);
@@ -146,17 +151,17 @@ public sealed partial class World
         if (c.Group > 0) { foreach (var u in us) u.Regrouped = c.Group; return; }
         if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
         int group = _nextGroup++;
-        Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
-        float spread = 0; foreach (var u in us) spread = MathF.Max(spread, Vector2.Distance(u.Pos, mid));
-        // A tight squad keeps its shape on the way; a scattered one gathers at the point.
-        // An order that waits its turn sets out from the last waypoint, not from where the squad is now.
-        var last = us.Find(u => c.Queue && !u.S.Building && u.Order.Kind != OrderKind.Idle); var start = last == null ? mid : last.Queue.FindLast(o => o.Kind is OrderKind.Move or OrderKind.Attack) is { Group: > 0 } w ? w.Point : last.Order.Point;
-        bool shape = us.Count > 1 && spread < 1.2f + 0.75f * MathF.Sqrt(us.Count) && Vector2.Distance(start, c.Point) > spread;
+        var walkers = us.FindAll(u => !u.S.Building); Vector2 spot = c.Point, way = default; Vector2[] places = [];
+        // A queued order starts from where the one before it ends.
+        Vector2 Leaves(Unit u) => !c.Queue || u.Order.Kind is not (OrderKind.Move or OrderKind.Attack) ? u.Pos : u.Queue.FindLast(o => o.Kind is OrderKind.Move or OrderKind.Attack) is { Group: > 0 } last ? last.Point : u.Order.Point;
+        if (walkers.Count > 0 && c.Kind is OrderKind.Move or OrderKind.Attack) places = Places(walkers, walkers.ConvertAll(Leaves).ToArray(), ref spot, out way);
+        int at = 0;
         foreach (var u in us)
         {
             if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
-            var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
-            var back = o; if (c.Loop) back.Point = !c.Queue || u.Order.Kind == OrderKind.Idle ? u.Pos : u.Queue.Count > 0 ? u.Queue[^1].Point : u.Order.Point; back.Spot = back.Point;
+            var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = c.Point };
+            if (places.Length > 0) { o.Point = places[at++]; o.Spot = spot; if (walkers.Count > 1) o.Way = way; }
+            var back = o; if (c.Loop) { back.Point = back.Spot = Leaves(u); back.Way = default; }
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
             u.Queue.Clear(); u.Order = o; u.Job = 0; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
@@ -169,10 +174,11 @@ public sealed partial class World
     }
 
     static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; u.Keeping = null; }
+    void SwapsDue(Unit u) { while (u.Queue.Count > 0 && u.Queue[0].Kind == OrderKind.Swap) { Take(u, u.Queue[0].Package); u.Queue.RemoveAt(0); Events.Add(new(EvKind.PackageSet, u.Pos, u.Pos, u.Id, 1, 1)); } }
     void Finish(Unit u)
     {
         if (u.Order.Loop) u.Queue.Add(u.Order);
-        while (u.Queue.Count > 0 && u.Queue[0].Kind == OrderKind.Swap) { Take(u, u.Queue[0].Package); u.Queue.RemoveAt(0); Events.Add(new(EvKind.PackageSet, u.Pos, u.Pos, u.Id, 1, 1)); }
+        SwapsDue(u);
         if (u.Queue.Count > 0) { u.Order = u.Queue[0]; u.Queue.RemoveAt(0); if (u.Order.Kind == OrderKind.AttackUnit) u.Target = u.Order.Target; }
         else u.Order = default;
     }
@@ -352,7 +358,7 @@ public sealed partial class World
     void Move()
     {
         // Everyone steps at once: a unit sees where the others stood, not where those listed before it have already gone.
-        foreach (var u in Units) u.Prev = u.Pos;
+        foreach (var u in Units) { u.Prev = u.Pos; u.Was = u.Vel; }
         _moving.Fill(Units);
         foreach (var u in Units)
         {
@@ -362,20 +368,9 @@ public sealed partial class World
             var next = Map.Next(u.Pos, to, u.S.Radius); var d = next - u.Pos; float dist = d.Length();
             if (dist < 0.02f) continue;
             var dir = d / dist;
-            // Slide around anyone standing in the way instead of leaning on them.
-            Vector2 side = default;
-            foreach (int k in _moving.Near(u.Pos, u.S.Radius + 0.45f))
-            {
-                var o = Units[k]; if (o == u || (o.MoveTo != null && o.Team == u.Team) || (u.Fire == null && o.Id == u.Target && u.Order.Kind != OrderKind.Move)) continue;
-                var r = o.Prev - u.Pos; float reach = u.S.Radius + o.S.Radius + 0.45f;
-                if (r.LengthSquared() > reach * reach) continue;
-                float ahead = Vector2.Dot(r, dir); if (ahead <= 0.05f || ahead > dist + 0.2f) continue;
-                float cross = dir.X * r.Y - dir.Y * r.X;
-                if (MathF.Abs(cross) < 0.03f) cross = (u.Id & 1) == 0 ? 1 : -1;
-                side += new Vector2(dir.Y, -dir.X) * MathF.Sign(cross) * 0.9f;
-            }
-            if (side != default) dir = Dir(dir + side);
-            u.Vel = dir * MathF.Min(Pace(u), dist / Dt);
+            float pace = Pace(u);
+            dir = Steer(u, dir, dist, ref pace);
+            u.Vel = dir * MathF.Min(pace, dist / Dt);
             u.Pos += u.Vel * Dt;
             if (u.S.FrontBlock > 0) FaceThreat(u); else Face(u, u.Pos + dir);
         }

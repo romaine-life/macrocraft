@@ -64,20 +64,6 @@ public sealed partial class World
         }
     }
 
-    void Walk(Unit u)
-    {
-        float d = Vector2.Distance(u.Pos, u.Order.Point);
-        if (d < 0.12f) { Finish(u); return; }
-        // On the way to somewhere else a squad flows past a waypoint: near enough for the crowd that shares it counts as there.
-        if (d < 3 && u.Queue.Exists(o => o.Kind != OrderKind.Swap)) { int with = 0; foreach (var o in Units) if (o.Team == u.Team && o.Order.Group == u.Order.Group && o.Order.Kind == u.Order.Kind) with++; if (d < u.S.Radius * 1.2f * MathF.Sqrt(with)) { Finish(u); return; } }
-        // Close enough, and leaning on a squadmate who already stopped: call it arrived.
-        if (d < 2.6f)
-            foreach (int k in Around(u, 0.08f))
-                if (Units[k] is var o && o != u && o.Team == u.Team && o.Order.Kind == OrderKind.Idle && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Order.Point) < d) { Finish(u); return; }
-        if (Settled(u, d)) { Finish(u); return; }
-        u.MoveTo = u.Order.Point;
-    }
-
     /// <summary>Without a package, a unit sticks to a target it can reach.</summary>
     Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && Sees(u, t) && !t.S.Building ? t : null; }
 
@@ -99,7 +85,7 @@ public sealed partial class World
         float g = Gap(u, t);
         if (CanHit(u, t)) u.Fire = t;
         else if (g < u.S.MinRange) u.MoveTo = u.Pos + Away(u) * 2;
-        else u.MoveTo = t.Pos;
+        else u.MoveTo = WayIn(u, t);
     }
 
     // ---------------------------------------------------------------- packages
@@ -303,23 +289,42 @@ public sealed partial class World
         float now = MathF.Atan2(u.Pos.Y - t.Pos.Y, u.Pos.X - t.Pos.X), d = Wrap(angle - now), ring = u.S.Radius + t.S.Radius + MathF.Max(u.S.Range * 0.6f, 0.15f);
         float dist = Vector2.Distance(u.Pos, t.Pos);
         if (dist > ring + 4) return t.Pos + Rotate(new(1, 0), angle) * ring;
-        if (MathF.Abs(d) > 0.5f) { ring += 0.7f; now += Math.Clamp(d, -0.6f, 0.6f); } else now = angle;
+        if (MathF.Abs(d) > 0.5f) { ring += 0.7f; // clear of those who already stand and fight
+            now += Math.Clamp(d, -0.6f, 0.6f); } else now = angle;
         return Map.Clamp(t.Pos + new Vector2(MathF.Cos(now), MathF.Sin(now)) * ring + t.Vel * 0.2f, u.S.Radius);
     }
 
-    readonly List<(float A, Unit U)> _mates = new();
+    readonly List<(float Gap, Unit U)> _mates = new();
+    /// <summary>
+    /// The sides of the target are shared out evenly among everyone who goes for it. Whoever is closest keeps its place, and the others, nearest first,
+    /// take the free side that is the shortest way round. A side once chosen is kept, or two units would swap theirs for ever as they pass each other.
+    /// </summary>
     bool TakeSide(Unit u, Unit? t)
     {
         if (t == null) return false;
         var mates = _mates; mates.Clear();
-        foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) < 7) mates.Add((SideOf(t, o), o));
-        if (mates.Count == 0) return false;
-        // Whoever is closest keeps its place and the others fan out from it in order, to whichever side of it they already are.
-        var first = mates[0]; float bd = float.MaxValue; foreach (var m in mates) { float g = Gap(m.U, t); if (g < bd) { bd = g; first = m; } }
-        mates.Sort((x, y) => Wrap(x.A - first.A) is var a && Wrap(y.A - first.A) is var b && a != b ? a.CompareTo(b) : x.U.Id.CompareTo(y.U.Id));
-        int max = Math.Min(mates.Count, 6), me = mates.FindIndex(m => m.U == u), lead = mates.FindIndex(m => m.U == first.U);
-        if (me < 0) return false;
-        float want = first.A + (me - lead) * MathF.Tau / max, off = MathF.Abs(Wrap(want - mates[me].A));
+        foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) is var g && g < 7) mates.Add((g, o));
+        mates.Sort((x, y) => x.Gap != y.Gap ? x.Gap.CompareTo(y.Gap) : x.U.Id.CompareTo(y.U.Id)); int me = mates.FindIndex(m => m.U == u); if (me < 0) return false;
+        // No more than six fit round a target. The rest go for whoever else is near instead of pushing from behind.
+        float body = 0; foreach (var m in mates) body += m.U.S.Radius / mates.Count; int fit = Math.Clamp((int)(MathF.PI / MathF.Asin(MathF.Min(1, (body + 0.02f) / (body + t.S.Radius + u.S.Range * 0.5f)))), 1, 6);
+        if (me >= fit)
+        {
+            Unit? other = null; float og = 6; var seen = _seen[u.Team]; var gaps = Gaps(u); for (int i = 0; i < gaps.Length; i++) if (gaps[i] < og && seen[i] is var e && e != t && e.Alive && e.S.Threat >= 0.3f) { og = gaps[i]; other = e; }
+            if (other == null) return false; Engage(u, other); return true;
+        }
+        int n = Math.Min(mates.Count, fit), taken = 0; float first = SideOf(t, mates[0].U), want = first;
+        for (int k = 0; k <= me; k++)
+        {
+            var m = mates[k].U; float at = SideOf(t, m), best = 99; int side = 0; bool chose = m.Feet.WayTo == t.Id && Tick - m.Feet.WayTick < 10;
+            for (int i = 0; i < n; i++)
+            {
+                if ((taken >> i & 1) != 0) continue; float a = first + i * MathF.Tau / n, cost = MathF.Abs(Wrap(a - at)) - (chose && MathF.Abs(Wrap(a - m.Feet.Way)) < 0.5f ? 1.2f : 0);
+                if (cost < best - 1e-4f) { best = cost; side = i; }
+            }
+            taken |= 1 << side; want = first + side * MathF.Tau / n;
+        }
+        u.Feet.Way = want; u.Feet.WayTo = t.Id; u.Feet.WayTick = Tick;
+        float off = MathF.Abs(Wrap(want - SideOf(t, u)));
         if (off < 0.45f || (CanHit(u, t) && u.Reload <= 0 && off < 0.9f)) { Engage(u, t); return true; }
         u.MoveTo = Orbit(u, t, want); return true;
     }
@@ -338,13 +343,15 @@ public sealed partial class World
             int at = n < 8 ? n++ : 7; for (; at > 0 && gaps[at - 1] > g; at--) { gaps[at] = gaps[at - 1]; foes[at] = foes[at - 1]; } gaps[at] = g; foes[at] = e.Pos + e.Vel * 0.3f;
         }
         if (n == 0) return default;
+        // Go the way the squad goes, unless something is already at this unit's throat.
+        var together = SquadWay(u, foes[..n]) * (1.7f * Math.Clamp(gaps[0] / 1.2f, 0.25f, 1));
         Vector2 best = default; float bs = float.MinValue, step = MathF.Max(1.2f, u.S.Speed * 0.6f);
         for (int k = 0; k < 16; k++)
         {
             var dir = Compass[k]; var p = u.Pos + dir * step;
             if (Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f)) continue;
             float near = float.MaxValue, sum = 0; for (int i = 0; i < n; i++) { float d = Vector2.Distance(p, foes[i]); near = MathF.Min(near, d); sum += d; }
-            float s = near + sum / n * 0.4f + Vector2.Dot(dir, u.AwayDir) * 0.35f;
+            float s = near + sum / n * 0.4f + Vector2.Dot(dir, u.AwayDir) * 0.35f + Vector2.Dot(dir, together);
             if (Map.Blocked(u.Pos + dir * step * 2.5f, u.S.Radius)) s -= 0.9f;
             if (s > bs) { bs = s; best = dir; }
         }

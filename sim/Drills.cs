@@ -108,13 +108,13 @@ public static partial class Drills
 
         new("lead-them-on", "Lead them on", "Brawlers run at whoever is nearest. That is a habit, and you can use it: your decoys are quicker than they are.",
             ["Whom do the brawlers run after? It should never be your rifles.", "A decoy helps by being chased, not by being hit. Give it the Do rule \"back away\", and move that rule above \"close in\".", "Stay just out of reach. Back away when an enemy is closer than 2, and close in when your target is farther than 3."],
-            S("lead-them-on", "Lead them on", 44, 26, [], Us(UnitKind.Decoy, 3, 14, 9), Us(UnitKind.Rifle, 5, 8, 13) with { Package = Packages.Kite(), Group = 2 }, Foe(UnitKind.Brawler, 6, 32, 13, Packages.Chaser())), new(5),
+            S("lead-them-on", "Lead them on", 44, 26, [], Us(UnitKind.Decoy, 4, 14, 9), Us(UnitKind.Rifle, 5, 8, 13) with { Package = Packages.Kite(), Group = 2 }, Foe(UnitKind.Brawler, 6, 32, 13, Packages.Chaser())), new(5),
             P("Walk right up", "Goes and stands next to the nearest enemy.", R(Act.AimNearest), V(Act.Chase, 0)),
             P("Just ahead of them", "Stays near enough to be chased and too far to be hit.", R(Act.AimNearest), V(Act.BackAway, 2), V(Act.Chase, 3))),
 
         new("focus", "Outnumbered: shoot together", "Nine rifles against your eight. A dead rifle stops shooting, a hurt one does not, so put your shots together.",
             ["Everyone shooting whoever is nearest spreads the damage out.", "Change the aim rule so your squad agrees on a target.", "Add \"aim where my squad aims\" at the top, and keep a rule below it for the first shot, such as the one with least health."],
-            S("focus", "Outnumbered: shoot together", 44, 26, [], Us(UnitKind.Rifle, 8, 12, 13), Foe(UnitKind.Rifle, 9, 28, 13)), new(1),
+            S("focus", "Outnumbered: shoot together", 44, 26, [], Us(UnitKind.Rifle, 8, 12, 13) with { PerRow = 8 }, Foe(UnitKind.Rifle, 9, 28, 13) with { PerRow = 8 }), new(1),
             P("Each to their own", "Shoots the nearest, stepping in between shots.", R(Act.AimNearest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot)),
             P("Together", "The squad agrees on a target.", R(Act.AimWithSquad), R(Act.AimWeakest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot))),
 

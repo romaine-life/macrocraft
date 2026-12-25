@@ -188,7 +188,7 @@ public static class Challenges
         Squads =
         {
             new(0, UnitKind.Rifle, 11, 14, 19) { Group = 1, PerRow = 6 }, new(0, UnitKind.Runner, 6, 33, 9) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Brawler, 14, 55, 19) { Attack = new(12, 19), Delay = 1, Package = Packages.Chaser(), PerRow = 7 }, new(1, UnitKind.Jammer, 1, 60, 19) { Attack = new(12, 19), Delay = 1.5f, Package = Packages.Smother() },
+            new(1, UnitKind.Brawler, 13, 55, 19) { Attack = new(12, 19), Delay = 1, Package = Packages.Chaser(), PerRow = 7 }, new(1, UnitKind.Jammer, 1, 60, 19) { Attack = new(12, 19), Delay = 1.5f, Package = Packages.Smother() },
         },
     };
 

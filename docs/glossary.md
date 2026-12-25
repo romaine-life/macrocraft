@@ -105,3 +105,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Bait** (against a captain): a unit that does what the flag is waiting for while everybody else stays out of the captain's sight, so that the charge goes after it alone. Not the decoy, and not the package called Bait.
 - **A captain's band** (`Band` on a squad): squads that follow one captain. Those with the same number share him. The result's band above is something else: squads that attack together.
 - **Plan** (main menu): a fight drawn as marks on a small map: your units in blue, theirs in red, where they are heading, and a stroke for each wave still to come.
+- **Clump**: a squad standing close together, as it does after a march. One blast hits many units of it.
+- **Close up**: what a squad does when it is sent to a spot inside itself: everyone draws in round that spot.
+- **Place** (of a unit in a squad): where that one unit ends up round the spot the squad was sent to.
+- **Arc**: the bent line that shooters form along the edge of their reach, so that everyone can hit something.

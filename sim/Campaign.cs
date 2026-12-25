@@ -11,11 +11,11 @@ public static class Campaign
     static Scenario Overrun() => new()
     {
         Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 44, Height = 30,
-        Brief = "Seven brawlers are coming for your eight rifles. A rifle that stands still reloads slowly, so move between shots.",
+        Brief = "Five brawlers are coming for your nine rifles, with six more right behind them. A rifle that stands still reloads slowly, so move between shots.",
         Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
         Lesson = "Shoot, step back while reloading, shoot again. That's a lot of clicking, so here is a package that does it: Kite. Press Q to give it to your squad, then attack.", Answers = [Fault.Package, Fault.Planted, Fault.Close, Fault.Still, Fault.Walk],
         Given = { Packages.Kite() },
-        Squads = { new(0, UnitKind.Rifle, 8, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 7, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() } },
+        Squads = { new(0, UnitKind.Rifle, 9, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 5, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 6, 41, 15) { Attack = new(12, 15), Delay = 4, Package = Packages.Chaser() } },
     };
 
     static Scenario Ring() => new()
@@ -99,7 +99,7 @@ public static class Campaign
         Squads =
         {
             new(0, UnitKind.Rifle, 12, 12, 17) { Group = 1, PerRow = 6 },
-            new(1, UnitKind.Lobber, 4, 28, 17) { Package = Packages.Straight() }, new(1, UnitKind.Lobber, 4, 47, 17) { Package = Packages.Guesser() },
+            new(1, UnitKind.Lobber, 5, 28, 17) { Package = Packages.Straight() }, new(1, UnitKind.Lobber, 4, 47, 17) { Package = Packages.Guesser() },
         },
     };
 
@@ -178,8 +178,8 @@ public static class Campaign
             new(1, UnitKind.Runner, 5, 64, 21) { At = 38, Attack = new(9, 21), Package = Packages.Chaser() },
             new(1, UnitKind.Brawler, 5, 62, 21) { At = 62, Attack = new(9, 21), Package = Packages.Chaser() },
             new(1, UnitKind.Shieldbearer, 3, 62, 21) { At = 92, Attack = new(9, 21), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 5, 65, 21) { At = 93, Attack = new(9, 21), Package = Packages.Behind(), PerRow = 6 },
-            new(1, UnitKind.Runner, 10, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
-            new(1, UnitKind.Brawler, 8, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 3, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
+            new(1, UnitKind.Runner, 6, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 5, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 3, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
         },
     };
 }

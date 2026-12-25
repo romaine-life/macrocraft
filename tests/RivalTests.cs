@@ -126,7 +126,7 @@ public class RivalTests(ITestOutputHelper log)
         float with = 0, without = 0; int n = 0, worse = 0;
         foreach (var (p, t) in Every.Where(x => x.T.Thought is { Changes.Count: > 0, Bored: false }))
         {
-            float a = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 30, t.Thought.Waits, t.Thought.Tough), b = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.Before.GetValueOrDefault, 40000, 30, t.Thought.Waits, t.Thought.Tough); with += a; without += b; n++; if (a <= b) worse++; log.WriteLine($"{p.Who} round {t.Round + 1}: {a:0%} with, {b:0%} without");
+            float a = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough), b = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.Before.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough); with += a; without += b; n++; if (a <= b) worse++; log.WriteLine($"{p.Who} round {t.Round + 1}: {a:0%} with, {b:0%} without");
         }
         Assert.True(with / n > without / n + .15f, $"{with / n:0%} with, {without / n:0%} without"); Assert.True(worse <= n / 10, $"{worse} of {n} changes did not hold up");
     }
@@ -147,8 +147,8 @@ public class RivalTests(ITestOutputHelper log)
         float plain = 0, tried = 0; int n = 0; foreach (var who in Rivals.All) for (int i = 0; i < 9; i += 3)
         {
             var m = RivalMatch.Start(who.Id); for (int r = 0; r < i; r++) m.Finish(1, new()); foreach (var (k, _) in m.StageAt(i).Army) if (!m.NewAt(i).Contains(k)) m.Theirs[k] = RivalMatch.First(k); if (i > 0) { m.You = m.Them; } Assert.NotEmpty(m.NewAt(i));
-            float a = Rate(m.Scenario(), RivalMatch.First, m.Theirs.GetValueOrDefault, 5000); var t = new RivalMind(m, T).Think(); Assert.True(t.Warm); Assert.Empty(t.Changes); var before = m.Theirs.Keys.Except(m.NewAt(i)).ToDictionary(k => k, k => m.Theirs[k].ToJson()); m.Take(t); Assert.False(m.Pondering); foreach (var (k, p) in before) Assert.Equal(p, m.Theirs[k].ToJson());
-            float b = Rate(m.Scenario(), RivalMatch.First, m.Theirs.GetValueOrDefault, 5000); plain += MathF.Abs(a - .5f); tried += MathF.Abs(b - .5f); n++; log.WriteLine($"{who.Name} from round {i + 1}: {a:0%} with the first idea, {b:0%} after trying some, {t.Fights} fights: {string.Join(" / ", m.NewAt(i).Select(k => k + ": " + string.Join("; ", m.Theirs[k].Attack.Concat(m.Theirs[k].Reflexes).Select(RuleText.Describe))))}"); Assert.True(t.Fights < 700);
+            float a = Rate(m.Scenario(), RivalMatch.First, m.Theirs.GetValueOrDefault, 5000, 120); var t = new RivalMind(m, T).Think(); Assert.True(t.Warm); Assert.Empty(t.Changes); var before = m.Theirs.Keys.Except(m.NewAt(i)).ToDictionary(k => k, k => m.Theirs[k].ToJson()); m.Take(t); Assert.False(m.Pondering); foreach (var (k, p) in before) Assert.Equal(p, m.Theirs[k].ToJson());
+            float b = Rate(m.Scenario(), RivalMatch.First, m.Theirs.GetValueOrDefault, 5000, 120); plain += MathF.Abs(a - .5f); tried += MathF.Abs(b - .5f); n++; log.WriteLine($"{who.Name} from round {i + 1}: {a:0%} with the first idea, {b:0%} after trying some, {t.Fights} fights: {string.Join(" / ", m.NewAt(i).Select(k => k + ": " + string.Join("; ", m.Theirs[k].Attack.Concat(m.Theirs[k].Reflexes).Select(RuleText.Describe))))}"); Assert.True(t.Fights < 700);
         }
         log.WriteLine($"on average {plain / n:0%} from even with the first idea, {tried / n:0%} after trying some"); Assert.True(tried < plain); Assert.True(tried / n < .3f);
     }
