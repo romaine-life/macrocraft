@@ -18,10 +18,10 @@ public static partial class Packages
         R(Act.AimCrowd), R(Act.LightFuse, C(Cond.EnemiesSeen, 3, null, 1.2f)), V(Act.Spread, 1.75f, C(Cond.NoEnemyWithin, 4)), R(Act.Shoot));
     public static Package HookAndHaul() => Both("Hook and haul", "Waits for a clear line, then drags the most dangerous enemy over.",
         R(Act.AimMostDangerous), R(Act.ThrowHookAhead, C(Cond.AbilityReady), C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot));
-    public static Package PatchUp() => Both("Patch up", "Stays with one friend until it is nearly well, then moves to whoever is worst off.",
-        V(Act.BackAway, 3, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad));
+    public static Package PatchUp() => Both("Patch up", "Stays with one friend until it is nearly well, then moves to whoever is worst off. Runs behind the squad when somebody gets close.",
+        R(Act.BackToSquad, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad));
     public static Package Blackout() => Both("Blackout", "Walks with the squad and raises its field once enemies are inside it.",
-        R(Act.RaiseField, C(Cond.EnemyWithin, 10)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 4.5f));
+        R(Act.RaiseField, C(Cond.EnemyWithin, 7.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3));
     /// <summary>For rifles facing kegs or harpooners.</summary>
     public static Package LooseOrder()
     {
@@ -39,5 +39,7 @@ public static partial class Packages
         R(Act.AimWeakest), R(Act.ThrowHook, C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot));
     /// <summary>Chases whoever is worst off, so spreading damage around keeps its beam weak.</summary>
     public static Package FieldMedic() => Both("Field medic", "Always turns to whoever is hurt worst.", R(Act.MendWorst), R(Act.BackToSquad));
+    /// <summary>For brawlers or runners. They run past everybody else, so a squad standing in the way gets free hits.</summary>
+    public static Package MedicsFirst() => Both("Medics first", "Runs past everyone to get at your medics.", T(Act.AimType, UnitKind.Medic), R(Act.AimNearest), R(Act.Shoot));
     public static Package Smother() => Both("Smother", "Raises its field as soon as two of you are near, and keeps coming.", R(Act.RaiseField, C(Cond.EnemiesSeen, 2, null, 9)), V(Act.Chase, 4));
 }

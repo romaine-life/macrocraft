@@ -2,6 +2,7 @@
 
 - `sim/`: the battle, with no Godot in it. `World.cs` (step, weapons, movement), `Brain.cs` (orders, then package rules), `Package.cs` (rule pieces and their wording), `Packages.cs` (packages that ship), `Scenario.cs` and `Campaign.cs` (fights), `Recording.cs` (frames for live view and replay), `Tuning.cs` (every number, and the slider list).
 - `game/`: Godot front end, all built in code. `BattleScreen.cs` (input and clock), `BattleView.cs` (3D), `Hud.cs`, `Ui.cs` (theme), `Models.cs` (miniatures, built with `Sculpt.cs`), `Terrain.cs` (ground, ruins, table), `FogView.cs` (draws what `sim/Vision.cs` says is unseen), `Effects.cs` (all flashes and debris), `Synth.cs` and `Sfx.cs` (making and playing sounds), `Profile.cs` (save), `AutoPlay.cs` (scripted play).
+- The four units with abilities, in both places: `sim/Kinds.cs` (which kinds are soldiers, which are buildings), `sim/Abilities.cs` (their numbers and what they do), `sim/AbilityPackages.cs` (their packages, both sides), `sim/AbilityDrills.cs` (their lab drills), `sim/BotAbilities.cs` (how the simulated player uses and dodges them), `game/AbilityModels.cs`, `game/AbilityView.cs` (effects and sounds), `game/AbilityInput.cs` (the ability key).
 - `tests/`: `dotnet test`. `tools/balance`: simulated players and package search. `tools/playtest.sh`: plays the real game from a script.
 
 `play.sh` starts the game.

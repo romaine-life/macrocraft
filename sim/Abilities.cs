@@ -17,7 +17,7 @@ public sealed partial class UnitStats
 public sealed partial class Tuning
 {
     public float HookSpeed = 17f, HookWidth = 0.3f, HookDamage = 15f, HookDrag = 13f, HookDaze = 1f, FeintRest = 0.8f;
-    public float MendSlow = 2f, MendFast = 22f, MendWarmUp = 2.5f, FieldWalk = 0.8f;
+    public float MendSlow = 2f, MendFast = 28f, MendWarmUp = 2.5f, FieldWalk = 0.8f;
 
     void AddAbilityUnits()
     {

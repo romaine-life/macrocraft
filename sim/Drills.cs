@@ -4,10 +4,10 @@ namespace Macrocraft.Sim;
 /// <summary>A small exercise that teaches one idea: a fixed fight, a goal, a package that is not good enough, and one that is.</summary>
 public sealed record Drill(string Id, string Title, string Idea, string[] Hints, Scenario Scenario, Goal Goal, Package Starter, Package Answer)
 {
-    public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Scenario.Squads[i].Team == 0) f.Packages[i] = p ?? Starter; return f; }
+    public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Scenario.Squads[i] is { Team: 0, Package: null }) f.Packages[i] = p ?? Starter; return f; }
 }
 
-public static class Drills
+public static partial class Drills
 {
     static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
     static Rule R(Act a, params Condition[] w) => new(a, w);
@@ -21,7 +21,7 @@ public static class Drills
 
     /// <summary>Share of varied runs a package must pass to count as dependable.</summary>
     public const float Sturdy = 0.8f;
-    public static readonly IReadOnlyList<Drill> All = Make();
+    public static readonly IReadOnlyList<Drill> All = [.. Make(), .. Abilities()];
 
     static List<Drill> Make() =>
     [
