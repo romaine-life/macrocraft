@@ -77,15 +77,16 @@ public static class Campaign
 
     static Scenario PickYourTarget() => new()
     {
-        Id = "pick-your-target", Title = "Pick your target", Width = 52, Height = 34, CanEdit = true, TimeLimit = 30,
-        Brief = "A line of shields in front, rifles behind it. Shots at the front of a shield mostly bounce off. More of them get here in 30 seconds, so be done by then.",
-        Hint = "Shields turn slowly and only cover the front. You have a squad that is quick on its feet.",
-        Lesson = "Send the runners round the side with a rule that aims at rifles first, while your own rifles keep the shields facing them.", Answers = [Fault.Aim, Fault.Shield],
-        Given = { Packages.Kite(), Packages.Headhunter() },
+        Id = "pick-your-target", Title = "Pick your target", Width = 52, Height = 34, CanEdit = true, TimeLimit = 32,
+        Brief = "A wall of shields blocks the road, with rifles shooting from behind it. Hits on the front of a shield mostly bounce off. More of them are on the way, so win this before the clock runs out.",
+        Hint = "Press is for your rifles. Shield breaker is for your runners, who are quick enough to get round any wall.",
+        Nudge = "The first line of Shield breaker says who your runners go for. Press F4 and read it. Is that who is killing you?",
+        Lesson = "The shields hardly hurt you. The rifles behind them do. Open Shield breaker, click the word \"shieldbearer\" and pick \"rifle\". Then send both squads in together.", Answers = [Fault.Aim, Fault.Shield], LessonSquad = 2,
+        Given = { Packages.Press(), Packages.ShieldBreaker() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 9, 12, 17) { Group = 1 }, new(0, UnitKind.Runner, 7, 10, 27) { Group = 2 },
-            new(1, UnitKind.Shieldbearer, 4, 36, 17) { Package = Packages.Wall() }, new(1, UnitKind.Rifle, 6, 40, 17) { Package = Packages.Behind(), PerRow = 6 },
+            new(0, UnitKind.Rifle, 10, 12, 17) { Group = 1 }, new(0, UnitKind.Runner, 9, 13, 27) { Group = 2 },
+            new(1, UnitKind.Shieldbearer, 5, 29, 17) { Package = Packages.Wall(), PerRow = 5 }, new(1, UnitKind.Rifle, 8, 33, 17) { Package = Packages.Behind(), PerRow = 8 },
         },
     };
 

@@ -186,3 +186,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Flag bearer**: the soldier of a numbered squad who carries the flag of its package in a fight. It is only a picture; he fights like the others.
 - **Opening shot**: the second and a half before a round against a rival, at eye level behind your own pieces, with the rival beyond the table. Any key or click ends it.
 - **Rivals at the table** (in the settings): whoever you play against, as a dark figure on the far side of the table before a round and after it. In the code this is the **guest** (`TableGuest`).
+- **Shield breaker**: the package fight 6 hands out for the runners. It goes for shieldbearers first, whoever else is about, and that is what is wrong with it.
+- **Nudge** (`Scenario.Nudge`): what the result says after the first loss of a fight, in place of the lesson. It points at the right place without giving the answer; the lesson comes with the second loss.

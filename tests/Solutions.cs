@@ -10,6 +10,9 @@ public static class Solutions
     static Package WithReflex(Package p, params Rule[] r) { p = p.Clone(); p.Reflexes = r.ToList(); return p; }
 
     static readonly Package Flankers = P(T(Act.AimType, UnitKind.Rifle), R(Act.Shoot));
+    /// <summary>Shield breaker with one word changed: rifle in place of shieldbearer.</summary>
+    public static readonly Package OneWord = GoFor(Packages.ShieldBreaker(), UnitKind.Rifle);
+    static Package GoFor(Package p, UnitKind kind) { foreach (var r in p.Attack.Concat(p.LeftAlone)) if (r.Do == Act.AimType) r.Type = kind; return p; }
     static readonly Package AntiShield = P(R(Act.AimNearest), V(Act.BackAway, 5, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Forward = P(R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package RiflesFirst = P(T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
@@ -34,7 +37,7 @@ public static class Solutions
         ["two-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Guard())],
         ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(17, 1, Packages.Press()), new(34, 1, StandForRunners)],
         ["short-leash"] = [new(0, 1, Packages.Guard())],
-        ["pick-your-target"] = [new(0, 1, RiflesFirst, new(24, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(5.75f, 2, Flankers, new(41, 18))],
+        ["pick-your-target"] = [new(0, 1, Packages.Press(), new(29, 17)), new(0, 2, OneWord, new(33, 17))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
         ["stop-running"] = [new(0, 1, WithReflex(RunnersFirst, R(Act.Dodge)))],
         ["false-face"] = [new(0, 1, WithReflex(Packages.Kite(), DodgeStraight)), new(0, 2, null, Hook: UnitKind.Lobber), new(0, 3, WithReflex(Packages.Kite(), DodgeStraight))],

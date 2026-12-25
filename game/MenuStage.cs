@@ -52,7 +52,7 @@ public partial class MenuStage : Node3D
     {
         if (q.Kind == UnitKind.Worker || q.Kind == UnitKind.Depot || s.Given.Count == 0) return q.Package; Package? G(string name) => s.Given.Find(p => p.Name == name);
         bool shelled = s.Squads.Any(e => e.Team == 1 && e.Kind == UnitKind.Lobber && MathF.Abs(e.Y - q.Y) < 9 && !s.Economy);
-        return q.Kind switch { UnitKind.Brawler => G("Encircle"), UnitKind.Runner => G("Headhunter"), UnitKind.Rifle when shelled => G("Sidestep"), UnitKind.Rifle when s.HasPost(new(q.X, q.Y)) => G("Guard") ?? s.Given[0], UnitKind.Rifle or UnitKind.Barracks => s.Given[0], _ => null } ?? Packages.Usual(q.Kind, false);
+        return q.Kind switch { UnitKind.Brawler => G("Encircle"), UnitKind.Runner => G("Headhunter") ?? G("Shield breaker"), UnitKind.Rifle when shelled => G("Sidestep"), UnitKind.Rifle when s.HasPost(new(q.X, q.Y)) => G("Guard") ?? s.Given[0], UnitKind.Rifle or UnitKind.Barracks => s.Given[0], _ => null } ?? Packages.Usual(q.Kind, false);
     }
 
     // ------------------------------------------------------------------ playing it
