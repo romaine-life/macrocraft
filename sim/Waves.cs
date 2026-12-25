@@ -53,12 +53,23 @@ public sealed class WaveWatch
     }
 
     /// <summary>
-    /// Strength still on its way, for the balance bar. A wave the player knows nothing about counts as an average one,
-    /// so the bar is never empty while more is coming, and never gives away how big it will be.
+    /// Strength still on its way, for the balance bar. A wave the player knows nothing about counts as an average one of those that are known,
+    /// so its size is never given away. Decoys can't fight and say nothing about what comes after them. While they are all there is to go by,
+    /// everything unknown together counts as much as the player's own army.
     /// </summary>
     public float Strength(Tuning t)
     {
-        if (!Any || Coming == 0) return 0; var known = Enumerable.Range(0, All.Count).Where(i => i < Here || Knows(i)).Select(i => All[i].Strength(t)).ToList(); float guess = known.Count > 0 ? known.Average() : t[UnitKind.Rifle].Cost * 6;
+        if (!Any || Coming == 0) return 0; bool Met(int i) => i < Here || Knows(i); var all = Enumerable.Range(0, All.Count).ToList(); var known = all.Where(Met).Select(i => All[i].Strength(t)).Where(x => x > 0).ToList();
+        float ours = _s.Squads.Where(q => q.Team == 0 && t[q.Kind].Damage > 0).Sum(q => t[q.Kind].Cost * q.Count), guess = known.Count > 0 ? known.Average() : (ours > 0 ? ours : t[UnitKind.Rifle].Cost * 6) / Math.Max(1, all.Count(i => !Met(i)));
         return Enumerable.Range(Here, Coming).Sum(i => Knows(i) ? All[i].Strength(t) : guess);
+    }
+
+    /// <summary>While anything is still coming it has at least this much of the bar, however little it is. Otherwise a big army would look as if it had won.</summary>
+    public const float Least = .06f;
+    /// <summary>How the balance bar is divided, in shares of its length: ours, theirs that are here, and theirs still on their way.</summary>
+    public (float Ours, float Theirs, float Late) Shares(float ours, float theirs, Tuning t)
+    {
+        float more = Strength(t), here = ours + theirs, late = !Any || Coming == 0 ? 0 : MathF.Max(Least, more / MathF.Max(1, here + more)), us = here > 0 ? ours / here : .5f;
+        return (us * (1 - late), (1 - us) * (1 - late), late);
     }
 }
