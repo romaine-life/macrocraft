@@ -187,7 +187,14 @@ public class LabTests(ITestOutputHelper log)
     {
         var sc = Campaign.All.First(s => s.Id == "home-fire"); LabFight Fight(BuildPlan? plan) { var f = new LabFight(sc, null, LabOrder.LeftAlone) { Plan = plan }; for (int i = 0; i < f.Packages.Length; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = Packages.Kite(); return f; }
         static BuildPlan Rifles(int most) => new() { Name = "Rifles", Lines = { new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = most } } };
-        LabRun Watch(LabFight f) { var r = new LabRun(f.Snapshot(), T, 0); while (!r.Over && r.W.Tick < 60 * 30) r.Step(); return r; } int Made(LabRun r) => r.W.Units.Where(u => u.Team == 0).Select(u => u.Id).Except(r.SquadOf.Where(x => !sc.Squads[x.Value].Kind.IsBuilding()).Select(x => x.Key)).Count(id => r.W.Get(id)!.Kind == UnitKind.Rifle);
+        // Whoever was trained counts, also those who fell since.
+        var trained = new Dictionary<LabRun, HashSet<int>>(); int Made(LabRun r) => trained[r].Count;
+        LabRun Watch(LabFight f)
+        {
+            var r = new LabRun(f.Snapshot(), T, 0); var ids = trained[r] = [];
+            while (!r.Over && r.W.Tick < 60 * 30) { r.Step(); foreach (var u in r.W.Units) if (u is { Team: 0, Kind: UnitKind.Rifle } && sc.Squads[r.SquadOf[u.Id]].Kind.IsBuilding()) ids.Add(u.Id); }
+            return r;
+        }
         var none = Watch(Fight(null)); var some = Watch(Fight(Rifles(40))); Assert.Equal(0, Made(none)); Assert.True(Made(some) >= 3, $"only {Made(some)} trained in a minute"); Assert.NotEqual(Fight(Rifles(40)).Fingerprint(), Fight(Rifles(12)).Fingerprint());
         // A trained unit runs the package of the building that made it, and the lab knows which one that is.
         foreach (var u in some.W.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Rifle)) { Assert.True(some.SeatOf.TryGetValue(u.Id, out int seat)); Assert.Same(some.Fight.Packages[seat], u.Package); }

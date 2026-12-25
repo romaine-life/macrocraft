@@ -8,6 +8,12 @@ public class HomeKeyTests(ITestOutputHelper log)
     static int Home(Package p) => HomeKeys.Home(p, Shipped);
     static string Says(Dealt d) => string.Join(", ", d.Keys.Select((p, i) => $"{HomeKeys.Cap(i)} {p?.Name ?? "-"}")) + (d.Spare.Count == 0 ? "" : " and " + string.Join(", ", d.Spare.Select(p => p.Name)));
     static Scenario Fight(string id) => Campaign.All.Concat(Challenges.All).First(s => s.Id == id);
+    // Fights made up for these checks, so that a fight of the campaign can lend something else tomorrow without touching them.
+    static Scenario Made(string id, params Package[] given) { var s = new Scenario { Id = id, CanEdit = true }; s.Given.AddRange(given); return s; }
+    static readonly Scenario Bet = Made("bet", Packages.Sidestep(), Packages.Press()), Habit = Made("habit", Packages.Press(), Packages.Sidestep()), Face = Made("face", Packages.Headhunter(), Packages.Press()), Two = Made("two", Packages.Guard(), Packages.Headhunter()),
+        Run = Made("run", Packages.Kite()), Air = Made("air"), Fire = Made("fire", Packages.Kite(), Packages.HoldTheLine(), Packages.Encircle(), Packages.Bombard());
+    // And three early ones, where only what is handed out is on a key.
+    static readonly Scenario Early = HomeKeys.Spell([new() { Id = "early", Given = { Packages.Encircle() }, Lesson = "Some of them have to go round. Press {Encircle}, then attack." }])[0], Plan = new() { Id = "plan", Given = { Packages.Kite(), Packages.Press() } }, Fronts = new() { Id = "fronts", Given = { Packages.Kite(), Packages.Guard() } };
     static readonly Scenario Endless = EndlessRounds.Make(4, new Tuning()), Match = RivalMatch.Start(Rivals.All[0].Id, 5, new Tuning()).ScenarioAt(4), Game = Skirmish.Make(Level.General, Opening.Steady);
     /// <summary>Every fight there is, and enough rounds of those that go on.</summary>
     static List<Scenario> Everywhere() => [.. Campaign.All, .. Challenges.All, .. GroundGuide.All.Select(t => t.Fight), .. Enumerable.Range(1, 20).Select(i => EndlessRounds.Make(i, new Tuning())), .. Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => Skirmish.Make(l, o))), .. Rivals.All.SelectMany(r => Enumerable.Range(0, 9).Select(i => RivalMatch.Start(r.Id, 5, new Tuning()).ScenarioAt(i)))];
@@ -57,18 +63,18 @@ public class HomeKeyTests(ITestOutputHelper log)
 
     [Fact] public void ACopyOfWhatAFightLendsIsLentFromThenOn()
     {
-        var side = Copy(Packages.Sidestep()); var find = Knowing(side); var four = new FourKeys(); four.Replace("Sidestep", side.Name, find); Assert.Same(side, four.On(Fight("the-bet"), find).Keys[3]); Assert.Same(side, four.On(Fight("habits"), find).Keys[3]); Assert.Equal("Headhunter", four.On(Fight("false-face"), find).Keys[3]!.Name);
+        var side = Copy(Packages.Sidestep()); var find = Knowing(side); var four = new FourKeys(); four.Replace("Sidestep", side.Name, find); Assert.Same(side, four.On(Bet, find).Keys[3]); Assert.Same(side, four.On(Habit, find).Keys[3]); Assert.Equal("Headhunter", four.On(Face, find).Keys[3]!.Name);
         // The original can be had back, and another copy can take over.
-        four.Put(Fight("habits"), 3, Packages.Sidestep(), find); Assert.Equal("Sidestep", four.On(Fight("the-bet"), find).Keys[3]!.Name); var two = Copy(Packages.Sidestep(), "My sidestep 2"); find = Knowing(side, two); four.Put(Fight("habits"), 3, two, find); Assert.Same(two, four.On(Fight("the-bet"), find).Keys[3]);
+        four.Put(Habit, 3, Packages.Sidestep(), find); Assert.Equal("Sidestep", four.On(Bet, find).Keys[3]!.Name); var two = Copy(Packages.Sidestep(), "My sidestep 2"); find = Knowing(side, two); four.Put(Habit, 3, two, find); Assert.Same(two, four.On(Bet, find).Keys[3]);
     }
 
     [Fact] public void TheFourthKeyBelongsToTheFight()
     {
-        var find = Knowing(); var four = new FourKeys(); four.Put(Fight("stop-running"), 3, Packages.Guard(), find); Assert.Equal("Guard", four.On(Fight("stop-running"), find).Keys[3]!.Name); Assert.Equal("Guard", four.On(Fight("dead-air"), find).Keys[3]!.Name); Assert.Equal("Sidestep", four.On(Fight("the-bet"), find).Keys[3]!.Name);
+        var find = Knowing(); var four = new FourKeys(); four.Put(Run, 3, Packages.Guard(), find); Assert.Equal("Guard", four.On(Run, find).Keys[3]!.Name); Assert.Equal("Guard", four.On(Air, find).Keys[3]!.Name); Assert.Equal("Sidestep", four.On(Bet, find).Keys[3]!.Name);
         // Something else in place of what is lent stays in that fight, and what is lent is still a click away.
-        four.Put(Fight("the-bet"), 3, Packages.Guard(), find); var d = four.On(Fight("the-bet"), find); Assert.Equal("Guard", d.Keys[3]!.Name); Assert.Equal("Sidestep", Assert.Single(d.Spare).Name); Assert.Equal("Sidestep", four.On(Fight("habits"), find).Keys[3]!.Name);
+        four.Put(Bet, 3, Packages.Guard(), find); var d = four.On(Bet, find); Assert.Equal("Guard", d.Keys[3]!.Name); Assert.Equal("Sidestep", Assert.Single(d.Spare).Name); Assert.Equal("Sidestep", four.On(Habit, find).Keys[3]!.Name);
         // Two lent: the second one waits beside the first, and can change places with it.
-        var s = Fight("the-stopper"); var given = s.Given.Where(g => HomeKeys.Of(g) == HomeKeys.Lent).Select(g => g.Name).ToList(); if (given.Count < 2) return; d = four.On(s, find); Assert.Equal(given[0], d.Keys[3]!.Name); Assert.Equal(given[1], d.Spare[0].Name);
+        var s = Two; string[] given = ["Guard", "Headhunter"]; d = four.On(s, find); Assert.Equal(given[0], d.Keys[3]!.Name); Assert.Equal(given[1], d.Spare[0].Name);
         four.Put(s, 3, d.Spare[0], find); d = four.On(s, find); Assert.Equal(given[1], d.Keys[3]!.Name); Assert.Equal(given[0], d.Spare[0].Name); four.Put(s, 3, null, find); Assert.Null(four.On(s, find).Keys[3]); Assert.Equal(2, four.On(s, find).Spare.Count);
     }
 
@@ -87,7 +93,7 @@ public class HomeKeyTests(ITestOutputHelper log)
 
     [Fact] public void PackagesFromTheLabFindTheirKeys()
     {
-        var kite = Copy(Packages.Kite()); var other = Copy(Packages.Kite(), "My kite 2"); var find = Knowing(kite, other); var four = new FourKeys(); four.Replace("Kite", kite.Name, find); var d = four.On(Fight("the-bet"), find);
+        var kite = Copy(Packages.Kite()); var other = Copy(Packages.Kite(), "My kite 2"); var find = Knowing(kite, other); var four = new FourKeys(); four.Replace("Kite", kite.Name, find); var d = four.On(Bet, find);
         Assert.Equal("Q My kite 2, W Press, E Encircle, R Sidestep", Says(HomeKeys.Seat(d, [other], Home))); Assert.Equal("Q My kite, W Press, E Encircle, R My kite 2 and Sidestep", Says(HomeKeys.Seat(d, [kite, other], Home))); // both are needed, so neither pushes the other off
         Assert.Equal("Q My kite, W Press, E Encircle, R Sidestep", Says(HomeKeys.Seat(d, [kite, Packages.Sidestep()], Home))); var many = new[] { kite, other, Packages.Guard(), Packages.Headhunter(), Packages.Bombard() }; var e = HomeKeys.Seat(d, many, Home); Assert.All(many, p => Assert.Contains(e.Keys.Concat(e.Spare), x => x?.Name == p.Name));
     }
@@ -95,15 +101,15 @@ public class HomeKeyTests(ITestOutputHelper log)
     [Fact] public void ASaveWithFourKeysForEveryFightKeepsWhatThePlayerWrote()
     {
         var first = Copy(Packages.Kite()); var later = Copy(Packages.Kite(), "My kite 2"); var side = Copy(Packages.Sidestep()); var press = Copy(Packages.Press()); Package[] mine = [first, later, side, press];
-        var old = new Dictionary<string, string[]> { ["overrun"] = ["Encircle"], ["the-bet"] = ["My sidestep", "Press", "My kite", ""], ["stop-running"] = ["My kite", "Guard", "", "Gone"], ["home-fire"] = ["My kite 2", "My press", "Encircle", "Bombard"], ["endless"] = null!, ["nowhere"] = ["My press"] };
-        var four = FourKeys.Carry(old, Everywhere(), mine, Shipped); var find = Knowing(mine); Assert.Equal("Q My kite 2, W My press, E Encircle, R My sidestep", Says(four.On(Fight("habits"), find))); Assert.Equal("Q My kite 2, W My press, E Encircle, R Guard", Says(four.On(Fight("stop-running"), find)));
-        Assert.Equal("Q Kite, W Press, E Encircle, R Headhunter", Says(FourKeys.Carry(new Dictionary<string, string[]>(), Everywhere(), [], Shipped).On(Fight("false-face"), Knowing())));
+        var old = new Dictionary<string, string[]> { ["overrun"] = ["Encircle"], ["bet"] = ["My sidestep", "Press", "My kite", ""], ["run"] = ["My kite", "Guard", "", "Gone"], ["fire"] = ["My kite 2", "My press", "Encircle", "Bombard"], ["endless"] = null!, ["nowhere"] = ["My press"] };
+        var four = FourKeys.Carry(old, [.. Everywhere(), Bet, Run, Fire], mine, Shipped); var find = Knowing(mine); Assert.Equal("Q My kite 2, W My press, E Encircle, R My sidestep", Says(four.On(Habit, find))); Assert.Equal("Q My kite 2, W My press, E Encircle, R Guard", Says(four.On(Run, find)));
+        Assert.Equal("Q Kite, W Press, E Encircle, R Headhunter", Says(FourKeys.Carry(new Dictionary<string, string[]>(), Everywhere(), [], Shipped).On(Face, Knowing())));
     }
 
     [Fact] public void TheKeysSurviveTheSaveFile()
     {
-        var kite = Copy(Packages.Kite()); var find = Knowing(kite); var four = new FourKeys(); four.Replace("Kite", kite.Name, find); four.Put(Fight("the-bet"), 3, Packages.Guard(), find); var back = JsonSerializer.Deserialize<FourKeys>(JsonSerializer.Serialize(four))!; foreach (var s in Everywhere()) Assert.Equal(Says(four.On(s, find)), Says(back.On(s, find)));
-        Assert.Equal("Q Kite, W Press, E Encircle, R Sidestep", Says(JsonSerializer.Deserialize<FourKeys>("""{"Names":[null,"Nobody"],"There":{"the-bet":"Nobody"}}""")!.On(Fight("the-bet"), Knowing())));
+        var kite = Copy(Packages.Kite()); var find = Knowing(kite); var four = new FourKeys(); four.Replace("Kite", kite.Name, find); four.Put(Bet, 3, Packages.Guard(), find); var back = JsonSerializer.Deserialize<FourKeys>(JsonSerializer.Serialize(four))!; foreach (var s in Everywhere().Append(Bet)) Assert.Equal(Says(four.On(s, find)), Says(back.On(s, find)));
+        Assert.Equal("Q Kite, W Press, E Encircle, R Sidestep", Says(JsonSerializer.Deserialize<FourKeys>("""{"Names":[null,"Nobody"],"There":{"bet":"Nobody"}}""")!.On(Bet, Knowing())));
     }
 
     [Fact] public void AnotherTryFindsAPackageThatWasOnlyAClickAway()
@@ -134,12 +140,12 @@ public class HomeKeyTests(ITestOutputHelper log)
 
     [Fact] public void AWrongKeyIsNoticed()
     {
-        var ring = Fight("ring"); var plan = Fight("change-of-plan"); Assert.Null(Wrong(ring, "Encircle does it. Press E, then attack.")); Assert.NotNull(Wrong(ring, "Encircle does it. Press Q, then attack.")); Assert.NotNull(Wrong(plan, "Q is Press, W is Kite.")); Assert.Null(Wrong(plan, "Q is Kite, W is Press. Press A, then click."));
+        var ring = Early; var plan = Plan; Assert.Null(Wrong(ring, "Encircle does it. Press E, then attack.")); Assert.NotNull(Wrong(ring, "Encircle does it. Press Q, then attack.")); Assert.NotNull(Wrong(plan, "Q is Press, W is Kite.")); Assert.Null(Wrong(plan, "Q is Kite, W is Press. Press A, then click."));
         Assert.NotNull(Wrong(plan, "Kite is good. Press W to have it.")); Assert.Null(Wrong(plan, "Switch to Press for the rifles. Press W for that.")); Assert.NotNull(Wrong(plan, "Press E for Encircle.")); Assert.NotNull(Wrong(plan, "Press Q now.") is { } why && why.Contains("no package") ? why : null); Assert.NotNull(Wrong(plan, "Press {Guard}."));
     }
     [Fact] public void ATextCanAskForTheKeyOfAPackage()
     {
-        Assert.Equal("Encircle. Press E.", HomeKeys.Spell("Encircle. Press {Encircle}.", Fight("ring"))); Assert.Equal("R is Guard, Q is Kite.", HomeKeys.Spell("{Guard} is Guard, {Kite} is Kite.", Fight("two-fronts"))); Assert.Equal("{Press}", HomeKeys.Spell("{Press}", Fight("ring"))); Assert.Equal("Press W", HomeKeys.Spell("Press {Press}", Fight("the-bet")));
-        Assert.Contains("Press E", Fight("ring").Lesson); var k = new KeyMap(); k.Put("package3", "Mouse"); Assert.Contains("Press Mouse, then attack", k.InWords(Fight("ring").Lesson));
+        Assert.Equal("Encircle. Press E.", HomeKeys.Spell("Encircle. Press {Encircle}.", Early)); Assert.Equal("R is Guard, Q is Kite.", HomeKeys.Spell("{Guard} is Guard, {Kite} is Kite.", Fronts)); Assert.Equal("{Press}", HomeKeys.Spell("{Press}", Early)); Assert.Equal("Press W", HomeKeys.Spell("Press {Press}", Bet));
+        Assert.Contains("Press E", Early.Lesson); var k = new KeyMap(); k.Put("package3", "Mouse"); Assert.Contains("Press Mouse, then attack", k.InWords(Early.Lesson));
     }
 }
