@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plays the game from a script (steps are listed in game/AutoPlay.cs) on an invisible display, silently and at low priority.
 # Usage: tools/playtest.sh "fight overrun; key Q; ..." [seconds before giving up]
-# Uses its own save file. Fails on a build error, any game error, or a timeout.
+# Its save and its log are its own, and go when it ends. Fails on a build error, any game error, or a timeout.
 #   FRESH=1    start as a brand new player. Every door on the main menu is open in a script; the step "doors new" shows the menu a new player sees
-#   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it)
+#   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it). It is .play/name.json in this clone, so two clones never share one
 #   NOBUILD=1  skip the build
 #   SHOW=1     use a normal window with sound
 #   WINDOW=1920x1008  how big the game's window is, instead of 1600x900
@@ -21,7 +21,7 @@ if [ -z "${NOBUILD:-}" ]; then
   out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
-game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
+game=(timeout "${2:-45}" env TMPDIR="$tmp" godot --path . --log-file "$tmp/godot.log" --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
 play=(--play "${BLIND:+size ${WINDOW/x/,}; }${LOW:+set detail low; }$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
 if [ -n "${BLIND:-}" ]; then
   until for i in 1 2 3 4 5 6; do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-blind.$i"; flock -n 9 && break; done; do sleep 0.4; done

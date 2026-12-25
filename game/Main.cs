@@ -9,10 +9,9 @@ public partial class Main : Node
 
     public override void _Ready()
     {
-        I = this; GetTree().AutoAcceptQuit = false; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
-        if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{(Array.IndexOf(args, "--save") is var keep and >= 0 ? args[keep + 1] : OS.GetProcessId())}.json";
-        AddChild(Shared.With(new KeyWalk(), new PageTips())); Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
-        if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
+        I = this; GetTree().AutoAcceptQuit = false; var args = OS.GetCmdlineUserArgs(); string? script = Array.IndexOf(args, "--play") is var at and >= 0 && at + 1 < args.Length ? args[at + 1] : null; if (script != null) Profile.Path = AutoPlay.Save(args);
+        AddChild(Shared.With(new KeyWalk(), new PageTips())); Profile.Load(); if (script != null && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
+        if (script != null) AddChild(Auto = new AutoPlay(script));
         Options.Start(this); ChildEnteredTree += _ => Profile.WentTo(_screen); // Whoever gets to a page has opened its door on the main menu.
         ShowMenu(); UnitPicture.Ahead(); Callable.From(SaveCards.AtStart).CallDeferred();
     }

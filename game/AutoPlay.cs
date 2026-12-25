@@ -17,6 +17,17 @@ public partial class AutoPlay : Node
     // Here and not in a static constructor: every fight touches this class, and a player's lab should get all the processors it can.
     public AutoPlay(string script) { Batch.Threads = 4; _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
 
+    static string? _own;
+    /// <summary>
+    /// Where a scripted game keeps its save. With "--save NAME" that is .play/NAME.json in the project's folder, for the next run with that name. Without, it is a folder of its own among the system's temporary files,
+    /// which goes when the game ends. No name leads anywhere else, so a script never comes near the save of whoever plays on this PC.
+    /// </summary>
+    public static string Save(string[] args)
+    {
+        string? name = Array.IndexOf(args, "--save") is var at and >= 0 && at + 1 < args.Length ? string.Concat(args[at + 1].Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c : '-')) : null;
+        string folder = name == null ? _own = System.IO.Directory.CreateTempSubdirectory("macrocraft-").FullName : System.IO.Directory.CreateDirectory(ProjectSettings.GlobalizePath("res://.play")).FullName; return System.IO.Path.Combine(folder, (name ?? "auto") + ".json");
+    }
+
     public override void _Process(double dt)
     {
         if (_hand.Count > 0) { _hand.Dequeue()(); return; } // The mouse moves, presses and lets go over several frames, as a hand would.
@@ -111,7 +122,7 @@ public partial class AutoPlay : Node
             case "keys": GD.Print(arg == "all" ? Profile.KeyTable() : "keys: " + Profile.KeyLine(Battle!.Sc) + " | squads: " + string.Join(", ", Battle.World.StartGroups.Select(g => $"{g.Key} {Battle.World.GetAny(g.Value[0])?.Package?.Name ?? "Manual"}"))); break; // What is on the four keys here, or in every fight.
             case "say": GD.Print("auto: ", Report() + (arg == "view" && Battle != null && IsInstanceValid(Battle) ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "")); break;
             case "forget": SaveFile.Forget(Profile.File); SoundMarks.Forget(); break; // Drops the save of a run started with SAVE.
-            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); SoundMarks.Forget(); } Main.I.Quit(); _wait = 99; break;
+            case "quit": if (_own != null) { Profile.Gone = true; SaveFile.Forget(Profile.File); System.IO.Directory.Delete(_own, true); } Main.I.Quit(); _wait = 99; break;
             case "point": _after = arg == "off" ? 0 : Battle!.Now.Units.Where(x => x.Team == 1).OrderBy(x => x.Captain ? 0 : 1).ElementAt(int.Parse(arg)).Id; _wait = .15; break; // The mouse stays on one enemy until "point off". 0 is their captain.
             case "horn": if (Battle is { Over: false } b0 && b0.Now.Horns.All(h => h.Raise <= 0)) { _steps.Enqueue("horn"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Until a captain raises his horn.
             default: GD.PushError("Unknown step " + s); break;

@@ -4,6 +4,8 @@
 *.translation
 # Godot writes one of these beside every script and shader. Nothing here refers to them, since the scenes are built in code.
 *.uid
+# Saves that scripted games keep between runs (tools/playtest.sh with SAVE=name)
+/.play/
 
 # Exports
 /build/
