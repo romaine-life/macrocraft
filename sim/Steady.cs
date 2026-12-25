@@ -33,6 +33,6 @@ public sealed class Steady
         var look = new Vector2(MathF.Cos(facing), MathF.Sin(facing)); if (foe is { } f && f != pos) (_look, _knows) = (Vector2.Normalize(f - pos), true); else if (Still == 0) (_look, _knows) = (look, false); else if (!_knows) _look += (look - _look) * .15f;
         Still = Math.Clamp(Still + (fro ? .2f : -.34f), 0, 1);
     }
-    public Vector2 Place(Vector2 at) => Still == 0 ? at : Vector2.Lerp(at, _rest, Still);
+    public Vector2 Place(Vector2 at) => Still == 0 ? at : Exact.Between(at, _rest, Still);
     public float Turned(float facing) => Still == 0 ? facing : MathF.Atan2((1 - Still) * MathF.Sin(facing) + Still * _look.Y, (1 - Still) * MathF.Cos(facing) + Still * _look.X);
 }
