@@ -36,11 +36,11 @@ public sealed partial class Profile
     static string PlanPlace(Scenario s) => s.FullBase ? "skirmish" : s.Id;
     public static BuildPlan?[] PlansFor(Scenario s)
     {
-        var all = Plans.Concat(ShippedPlans).ToList(); var names = I.PlanKeys.GetValueOrDefault(PlanPlace(s)) ?? (s.FullBase ? ["Steady", "Greedy", "Rush"] : ["Barracks only", "", ""]); return names.Select(n => all.Find(p => p.Name == n)).ToArray();
+        var all = Plans.Concat(ShippedPlans).ToList(); var names = I.PlanKeys.GetValueOrDefault(PlanPlace(s)) ?? (s.FullBase ? ["Steady", "Greedy", "Rush"] : ["Barracks only", "", ""]); return Enumerable.Range(0, 3).Select(i => all.Find(p => p.Name == names.ElementAtOrDefault(i))).ToArray();
     }
     public static void SetPlanKey(Scenario s, int i, BuildPlan p) { var now = PlansFor(s).Select(x => x?.Name ?? "").ToArray(); now[i] = p.Name; I.PlanKeys[PlanPlace(s)] = now; Save(); }
     /// <summary>Which key's plan runs, or -1 for none. A whole game starts with one running; other fights leave it to the player.</summary>
-    public static int PlanOn(Scenario s) => I.PlanRunning.TryGetValue(PlanPlace(s), out int n) ? n : s.FullBase ? 0 : -1;
+    public static int PlanOn(Scenario s) => I.PlanRunning.TryGetValue(PlanPlace(s), out int n) && n < 3 ? n : s.FullBase ? 0 : -1;
     public static void SetPlanOn(Scenario s, int i) { I.PlanRunning[PlanPlace(s)] = i; Save(); }
     public static void PlanRenamed(string old, string now) { foreach (var keys in I.PlanKeys.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; Save(); }
     /// <summary>Plans of skirmish enemies that have been played to the end.</summary>

@@ -69,7 +69,7 @@ public sealed partial class Profile
     {
         if (ByHand(s)) return new Package?[4];
         var have = Available(s); var r = new Package?[4];
-        if (s.CanEdit && I.Slots.TryGetValue(s.Id, out var names)) for (int i = 0; i < 4; i++) r[i] = have.Find(p => p.Name == names[i]);
+        if (s.CanEdit && I.Slots.TryGetValue(s.Id, out var names)) for (int i = 0; i < 4; i++) r[i] = have.Find(p => p.Name == names.ElementAtOrDefault(i));
         else for (int i = 0; i < 4 && i < s.Given.Count; i++) r[i] = have.Find(p => p.Name == s.Given[i].Name) ?? s.Given[i];
         return r;
     }
