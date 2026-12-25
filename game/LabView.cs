@@ -5,14 +5,18 @@ namespace Macrocraft.Game;
 /// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
 public sealed class Take
 {
-    public readonly LabFight Fight; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf = new(); public readonly Dictionary<(Part Part, int Rule), float>[] Use;
-    public Take(LabFight f, Tuning t, ulong seed)
+    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf;
+    /// <summary>For a "what if": the frame where the packages changed, and what they were before. Minus one for an ordinary run.</summary>
+    public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
+    public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
-        Fight = f; Result = f.Run(t, seed, Rec); Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
-        int id = 1; for (int i = 0; i < f.Scenario.Squads.Count; i++) { var q = f.Scenario.Squads[i]; if (q.At <= 0) for (int k = 0; k < q.Count; k++) SquadOf[id++] = i; }
+        Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
+        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); } Result = r.Result(); SquadOf = r.SquadOf; Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
+    /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>
+    public Dictionary<int, Thinking> Think(int at, Package?[]? now) => Moment.Of(Before ?? Fight, Tuning, Seed, Math.Clamp(at, 1, Last), now, Fork, Fork < 0 ? null : Fight.Packages);
 }
 
 /// <summary>A window onto a lab run, with its own small 3D world, so two can play next to each other.</summary>
@@ -36,7 +40,7 @@ public partial class LabView : Control
     public void Seek(int at) { if (Take == null) return; At = Math.Clamp(at, 0, Take.Last); _prev = _now = Take.Rec.Frames[At]; _view!.Reset(); }
     /// <summary>One simulation step forward. False at the end.</summary>
     public bool Step() { if (Take == null || At >= Take.Last) { _prev = _now; return false; } _prev = _now; _now = Take.Rec.Frames[++At]; _view!.Play(_now, Sound); return true; }
-    public Frame? Now => _now;
+    public Frame? Now => _now; public Vector2 OnScreen(V2 p) => _view!.Screen(p, .5f);
 
     public void Render(float k, float dt, float real)
     {
@@ -111,6 +115,7 @@ public partial class Timeline : Control
         var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], new("28527e")); DrawPolyline(a, new("8cc4ff"), 2, true); if (X(A.Last) < w - 2) DrawRect(new(X(A.Last), 0, w - X(A.Last), h), Ui.Ink with { A = .75f });
         DrawDashedLine(new(0, h / 2), new(w, h / 2), new(1, 1, 1, .25f), 1, 6); if (B != null) DrawPolyline(Line(B), Ui.Accent with { A = .85f }, 2, true);
         if (A.Last > 10) { float t = X(A.Turn); DrawLine(new(t, 0), new(t, h), Colors.White with { A = .8f }, 1.5f); DrawColoredPolygon([new(t - 6, 0), new(t + 6, 0), new(t, 9)], Colors.White); }
+        if (A.Fork >= 0) { float t = X(A.Fork); DrawRect(new(0, 0, t, h), Ui.Ink with { A = .5f }); DrawLine(new(t, 0), new(t, h), Ui.Good, 2); }
         DrawRect(new(X(At) - 1.5f, 0, 3, h), Ui.Accent);
     }
 }

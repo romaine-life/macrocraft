@@ -77,4 +77,43 @@ public class LabTests(ITestOutputHelper log)
         // The same walled fight, alone and then after a hundred others have filled the shared paths.
         var m = Matchup.Default(); m.Ground = Ground.Choke; var f = m.Build(); var before = f.Run(T, 7); Many(f); Assert.Equal(before, f.Run(T, 7)); Assert.Equal(before, Many(f).Results.First(r => r.Seed == 7));
     }
+
+    static void SameMind(IEnumerable<Thinking> all, Frame f, string where)
+    {
+        foreach (var th in all) { int i = Array.FindIndex(f.Units, u => u.Id == th.Unit); if (i < 0 || f.Units[i].Package == null) continue; var u = f.Units[i]; Assert.True(u.Rule == th.Follow && (u.Rule < 0 || u.Part == th.FollowPart), $"{where} tick {f.Tick} {u.Kind}: did {u.Part} {u.Rule}, explained {th.FollowPart} {th.Follow}. {th.Doing}"); }
+    }
+
+    /// <summary>Every kind of soldier with its usual packages, so every rule piece gets explained somewhere.</summary>
+    static IEnumerable<(string, LabFight)> Every()
+    {
+        foreach (var k in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k is not (UnitKind.Rifle or UnitKind.Decoy)))
+        {
+            var m = new Matchup(); foreach (var (side, enemy) in new[] { (m.Ours, false), (m.Theirs, true) }) { side.Add(new() { Kind = k, Count = 4, Package = Packages.Usual(k, enemy) }); side.Add(new() { Kind = UnitKind.Rifle, Count = 5, Package = enemy ? Packages.Usual(UnitKind.Rifle, true) : Packages.LooseOrder() }); }
+            yield return (k.ToString(), m.Build());
+        }
+    }
+
+    [Fact] public void TheExplanationAlwaysMatchesWhatTheUnitDid()
+    {
+        foreach (var (name, f) in Drills.All.SelectMany(d => new[] { (d.Id, d.Fight()), (d.Id + "+", d.Fight(d.Answer)) }).Concat(Campaign.All.Where(s => s.Id != "three-fronts").Select(s => (s.Id, new LabFight(s)))).Concat(Every()))
+        {
+            var r = new LabRun(f.Snapshot(), T, 3);
+            while (!r.Over && r.W.Tick < 1200) { var got = new List<Thinking>(); r.W.Watching = (u, near) => got.Add(r.W.Think(u, near, u.Package)); r.Step(); SameMind(got, Frame.Of(r.W), name); }
+            // Explaining must not have changed how the fight went.
+            var plain = new LabRun(f.Snapshot(), T, 3); while (plain.W.Tick < r.W.Tick) plain.Step(); Assert.Equal(r.W.Units.Select(u => u.Pos), plain.W.Units.Select(u => u.Pos));
+        }
+    }
+
+    [Fact] public void AMomentCanBeExplainedLater()
+    {
+        var f = Drills.All[0].Fight(Drills.All[0].Answer).Snapshot(); var rec = new Recording(); f.Run(T, 5, rec); int at = rec.Frames.Count / 2; SameMind(Moment.Of(f, T, 5, at).Values, rec.Frames[at], "later");
+        var alt = f.Snapshot(); foreach (var p in alt.Packages) if (p != null) foreach (var r in p.Attack) r.On = false; var th = Moment.Of(f, T, 5, at, alt.Packages).Values.Where(x => x.Team == 0).ToList(); Assert.NotEmpty(th); Assert.All(th, x => Assert.Equal(-1, x.Follow));
+    }
+
+    [Fact] public void AFightPlayedByHandCanBeExplained()
+    {
+        var sc = Campaign.All[4]; var w = sc.Build(T.Clone()); var rec = new Recording(); rec.Add(w); var mine = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(); var kite = Packages.Kite();
+        for (int i = 0; i < 400 && w.Winner < 0; i++) { if (i == 20) w.Issue(new(0, OrderKind.Idle, mine, SetsPackage: true, Package: kite)); if (i == 30) w.Issue(new(0, OrderKind.Attack, mine, new(38, 16))); if (i == 200) w.Issue(new(0, OrderKind.Move, mine, new(6, 16))); w.Step(); rec.Add(w); }
+        foreach (int at in new[] { 1, 40, 190, 230, rec.Frames.Count - 1 }) { var got = Moment.Of(sc, T.Clone(), w.Log, rec.Frames[at]); Assert.NotNull(got); SameMind(got!.Values, rec.Frames[at], "by hand"); }
+    }
 }

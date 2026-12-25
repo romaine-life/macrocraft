@@ -4,15 +4,16 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
 /// </summary>
 public partial class AutoPlay : Node
 {
-    readonly Queue<string> _steps; double _wait; public static BattleScreen? Battle; int _errors;
+    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); static AutoPlay() => Batch.Threads = 4; double _wait; public static BattleScreen? Battle; int _errors;
     public AutoPlay(string script) { _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Process(double dt)
     {
+        if (_hand.Count > 0) { _hand.Dequeue()(); return; } // The mouse moves, presses and lets go over several frames, as a hand would.
         if (_wait > 0) { _wait -= dt; return; }
         if (_steps.Count == 0) return;
         var s = _steps.Dequeue(); int sp = s.IndexOf(' '); string op = sp < 0 ? s : s[..sp], arg = sp < 0 ? "" : s[(sp + 1)..].Trim();
@@ -24,6 +25,7 @@ public partial class AutoPlay : Node
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
             case "reload": Profile.Load(); Main.I.ShowMenu(); _wait = .3; break; // What a restart would bring back from the save file.
+            case "unit": { var ab = arg.Split(','); Click(Main.I.Current is LabScreen l ? l.UnitAt(arg) : Battle!.View.Screen(Battle.Now.Units.Where(x => x.Team == int.Parse(ab[0]) && x.Kind.IsSoldier()).ElementAt(int.Parse(ab[1]) - 1).Pos), MouseButton.Left); _wait = .4; break; }
             case "size": { var p = P(arg); GetWindow().Size = new((int)p.X, (int)p.Y); _wait = .5; break; }
             case "grip": { var ab = arg.Split(' '); var g = All<Control>().Where(x => x.TooltipText == "Drag to reorder").ToList(); var a = g[int.Parse(ab[0]) - 1].GetGlobalRect().GetCenter(); var b = g[int.Parse(ab[1]) - 1].GetGlobalRect().GetCenter(); Drag(a, b + new Vector2(0, Math.Sign(b.Y - a.Y) * 12)); _wait = .3; break; }
             case "tip": { var g = All<Control>().Where(x => x.TooltipText.Contains(arg, StringComparison.OrdinalIgnoreCase)).ToList(); if (g.Count == 0) GD.PushError("Not found: " + s); else Click(g[0].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .3; break; }
@@ -71,8 +73,11 @@ public partial class AutoPlay : Node
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;
     void Motion(Vector2 p, MouseButtonMask m = 0) => Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m });
     void Btn(Vector2 p, MouseButton b, bool down) => Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 });
-    void Click(Vector2 p, MouseButton b) { Motion(p); Btn(p, b, true); Btn(p, b, false); }
-    void Drag(Vector2 a, Vector2 b) { Motion(a); Btn(a, MouseButton.Left, true); Motion((a + b) / 2, MouseButtonMask.Left); Motion(b, MouseButtonMask.Left); Btn(b, MouseButton.Left, false); }
+    void Click(Vector2 p, MouseButton b) { _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, b, true)); _hand.Enqueue(() => Btn(p, b, false)); }
+    void Drag(Vector2 a, Vector2 b)
+    {
+        _hand.Enqueue(() => Motion(a)); _hand.Enqueue(() => Btn(a, MouseButton.Left, true)); for (int i = 1; i <= 12; i++) { var p = a.Lerp(b, i / 12f); _hand.Enqueue(() => Motion(p, MouseButtonMask.Left)); } _hand.Enqueue(() => Btn(b, MouseButton.Left, false));
+    }
 
     // A card or panel that covers the screen is the only thing a player could click.
     Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;

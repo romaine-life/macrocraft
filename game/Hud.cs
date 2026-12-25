@@ -66,7 +66,7 @@ public partial class Hud : Control
     void ShowRules(List<UnitFrame> sel)
     {
         // One unit's rules can be shown at a time, so use the first selected that has a package. Enemy rules only show in a replay.
-        var u = sel.FirstOrDefault(x => x.Package != null && (x.Team == 0 || _b.Replaying)); bool show = u.Package != null && _b.Started; _rulesPanel.Visible = show; if (!show) return;
+        var u = sel.FirstOrDefault(x => x.Package != null && (x.Team == 0 || _b.Replaying)); bool show = u.Package != null && _b.Started && !WhyPanel.Showing; _rulesPanel.Visible = show; if (!show) return;
         string id = u.Package!.Name + u.Package.GetHashCode();
         if (id != _rulesFor)
         {

@@ -137,6 +137,9 @@ public partial class PackageEditor : VBoxContainer
         foreach (var (k, c) in _cards) c.Light(now?.GetValueOrDefault(k) ?? 0, use == null ? null : use.GetValueOrDefault(k));
     }
 
+    /// <summary>Shows, under each rule, whether its conditions held for one unit at one moment. Null goes back to normal.</summary>
+    public void Explain(Thinking? t) { foreach (var ((part, i), c) in _cards) c.Explain(t != null && i < t[part].Length ? t[part][i] : null); }
+
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (!IsVisibleInTree() || Modal.Top != null || e is not InputEventKey { Pressed: true, CtrlPressed: true } k) return;
@@ -147,7 +150,7 @@ public partial class PackageEditor : VBoxContainer
 
     sealed partial class Card : PanelContainer
     {
-        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly bool _on; int _lit = -1; float? _share = -1; bool _drag; float _dragY;
+        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly bool _on; RuleTruth? _truth; readonly VBoxContainer _conds = new(); int _lit = -1; float? _share = -1; bool _drag; float _dragY;
         Rule R => _e.P![_part][_i];
         public Card(PackageEditor e, Part part, int i, Rule r, bool otherwise, string unused)
         {
@@ -156,14 +159,23 @@ public partial class PackageEditor : VBoxContainer
             var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Glyph.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
             var kind = Ui.Label(r.IsAim ? "Aim" : "Do", 17, _tint); kind.CustomMinimumSize = new(34, 0); row.AddChild(kind);
             var mid = new VBoxContainer().Fill(); mid.AddThemeConstantOverride("separation", 2); row.AddChild(mid); var flow = new HFlowContainer().Fill(); flow.AddThemeConstantOverride("h_separation", 5); flow.AddThemeConstantOverride("v_separation", 4); mid.AddChild(flow); if (!_on) flow.Modulate = new(1, 1, 1, .4f);
-            Words(flow, r, otherwise); if (unused != "" && _on) mid.AddChild(Ui.Label(unused, 16, Ui.Bad)); _use.Visible = e.ShowsUse; _use.Text = " "; mid.AddChild(_use);
+            Words(flow, r, otherwise); if (unused != "" && _on) mid.AddChild(Ui.Label(unused, 16, Ui.Bad)); _conds.AddThemeConstantOverride("separation", 1); _conds.Visible = false; mid.AddChild(_conds); _use.Visible = e.ShowsUse; _use.Text = " "; _use.AutowrapMode = TextServer.AutowrapMode.WordSmart; _use.CustomMinimumSize = new(300, 0); mid.AddChild(_use); MinimumSizeChanged += Settle;
             var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools); var up = new IconBtn(Glyph.Up, "Move up", () => Move(_i - 1), 28) { Disabled = i == 0 }; var down = new IconBtn(Glyph.Down, "Move down", () => Move(_i + 1), 28) { Disabled = i == last };
             tools.With(new IconBtn(_on ? Glyph.On : Glyph.Off, _on ? "Turn this rule off" : "Turn this rule on", () => _e.Edit(p => p[_part][_i].On = !p[_part][_i].On), 34), up, down, new IconBtn(Glyph.Copy, "Copy this rule", () => _e.Edit(p => p[_part].Insert(_i + 1, p[_part][_i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this rule", () => _e.Edit(p => p[_part].RemoveAt(_i)), 28));
         }
+        /// <summary>Wrapped text only knows its height once it has a width, so the list is laid out once more after a card changes.</summary>
+        void Settle() { if (_drag || !IsInsideTree()) return; Callable.From(() => { if (IsInstanceValid(this) && !_drag) (GetParent() as Container)?.QueueSort(); }).CallDeferred(); }
         void Style(bool lit) { var b = Ui.Box(lit ? new("4a3b20") : new("2e251e"), 8, 5, lit ? Ui.Accent : new("3d3228")); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _tint with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
 
+        public void Explain(RuleTruth? t)
+        {
+            if (ReferenceEquals(t, _truth)) return; _truth = t; _conds.Clear(); _conds.Visible = false; _lit = -1; if (t == null) { _use.Text = " "; return; }
+            if (t.Conds.Length > 0 && t.Conds.Length == R.When.Count) foreach (var row in WhyPanel.Rows(R, t)) { _conds.AddChild(row); _conds.Visible = true; }
+            Style(t.Verdict is Verdict.Followed or Verdict.Picked); _use.Text = t.Why == "" ? " " : t.Why; _use.AddThemeColorOverride("font_color", WhyPanel.Tint(t.Verdict));
+        }
         public void Light(int units, float? share)
         {
+            if (_truth != null) return;
             if (units == _lit && share == _share) return; if ((units > 0) != (_lit > 0)) Style(units > 0); _lit = units; _share = share; 
             string much = share is not { } s || !_on ? " " : s <= 0 ? "Not used in this fight" : s < .01f ? "Hardly used" : $"In use {s * 100:0}% of the time"; _use.Text = units > 0 ? $"{much}   Now: {units} unit{(units == 1 ? "" : "s")}" : much; _use.AddThemeColorOverride("font_color", units > 0 ? Ui.Accent : Ui.Dim);
         }

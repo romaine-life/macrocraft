@@ -8,6 +8,7 @@ public sealed partial class World
     {
         var near = NearestSeen(u, u.S.Sight + 2);
         if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
+        Watching?.Invoke(u, near);
         u.Aim = ShotAim.Normal; if (u.Helpless) { u.RuleIndex = u.AimIndex = -1; return; }
         // Never break off a shot already being aimed, except for a dodge reflex.
         bool aiming = u.Phase == Phase.Windup;

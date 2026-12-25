@@ -39,7 +39,7 @@ public partial class NumberChip : Control
     }
 }
 
-public enum Glyph { Up, Down, Copy, Trash, On, Off, Grip, Undo, Redo, Play, Pause, First, Close, StepBack, StepOn }
+public enum Glyph { Up, Down, Copy, Trash, On, Off, Grip, Undo, Redo, Play, Pause, First, Close, StepBack, StepOn, Tick, Cross }
 
 /// <summary>A small square button with a drawn symbol, so no font has to have it.</summary>
 public partial class IconBtn : Button
@@ -68,6 +68,7 @@ public partial class IconBtn : Button
             }
             case Glyph.Grip: for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x += 2) c.DrawCircle(P(x * .4f, y * .75f), 2, k); break;
             case Glyph.Undo: case Glyph.Redo: { float s = i == Glyph.Undo ? 1 : -1; c.DrawArc(P(0, .15f), r * .85f, s > 0 ? -2.6f : -.55f, s > 0 ? 1.4f : -4.5f, 20, k, 2.2f, true); F(P(-1.25f * s, -.6f), P(-.35f * s, -.75f), P(-.85f * s, .2f)); break; }
+            case Glyph.Tick: L(P(-.9f, .05f), P(-.25f, .75f), P(.95f, -.75f)); break; case Glyph.Cross: L(P(-.7f, -.7f), P(.7f, .7f)); L(P(.7f, -.7f), P(-.7f, .7f)); break;
             case Glyph.Play: F(P(-.6f, -.95f), P(.95f, 0), P(-.6f, .95f)); break;
             case Glyph.Pause: c.DrawRect(new(P(-.75f, -.9f), new(r * .5f, r * 1.8f)), k); c.DrawRect(new(P(.25f, -.9f), new(r * .5f, r * 1.8f)), k); break;
             case Glyph.First: c.DrawRect(new(P(-.9f, -.9f), new(r * .3f, r * 1.8f)), k); F(P(.85f, -.95f), P(-.5f, 0), P(.85f, .95f)); break;

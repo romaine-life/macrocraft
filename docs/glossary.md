@@ -25,3 +25,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
 - **Jammed**: standing in a raised jammer's field, so its package is off. It still obeys orders.
 - **Fuse**: the short wait between lighting a keg and the blast.
+- **Why** (lab, pauses and replays): a picked unit's rules at one moment, each condition marked true or false with the value it looked at.
+- **What if** (lab): holding a run at one moment, changing a rule, and seeing the rest play out next to what really happened.
