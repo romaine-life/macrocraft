@@ -91,7 +91,12 @@ public sealed partial class World
 
     void StepAbilities()
     {
-        for (int i = Hooks.Count - 1; i >= 0; i--) if (i < Hooks.Count) Fly(Hooks[i], i);
+        if (Hooks.Count > 0)
+        {
+            // Every hook flies before any of them catches, so in a duel whoever is listed first gains nothing.
+            var landed = new List<(Hook Hook, Unit Hit)>(); foreach (var h in Hooks.ToArray()) if (Fly(h) is { } hit) landed.Add((h, hit));
+            foreach (var (h, hit) in landed) Catch(h, hit, landed);
+        }
         foreach (var u in Units)
         {
             if (u.AbilityLeft > 0) u.AbilityLeft -= Dt; if (u.Dazed > 0) u.Dazed -= Dt;
@@ -114,10 +119,11 @@ public sealed partial class World
         Hooks.Add(u.Rope); Events.Add(new(EvKind.HookThrown, u.Pos, u.Pos + u.HookDir * u.S.Reach, u.Id, 0, 0));
     }
 
-    void Fly(Hook h, int index)
+    /// <summary>Moves a hook along and says whom it reached.</summary>
+    Unit? Fly(Hook h)
     {
-        var from = Get(h.From); if (from == null) { Hooks.RemoveAt(index); return; }
-        if (h.Caught != 0) { if (Get(h.Caught) is { } c && c.HookedBy == h.From) h.Pos = c.Pos; else { Hooks.RemoveAt(index); from.Rope = null; } return; }
+        var from = Get(h.From); if (from == null) { Hooks.Remove(h); return null; }
+        if (h.Caught != 0) { if (Get(h.Caught) is { } c && c.HookedBy == h.From) h.Pos = c.Pos; else { Hooks.Remove(h); from.Rope = null; } return null; }
         float step = MathF.Min(T.HookSpeed * Dt, h.Left); Unit? hit = null; float best = float.MaxValue;
         foreach (var e in Units)
         {
@@ -125,17 +131,21 @@ public sealed partial class World
             if (MathF.Abs(r.X * h.Dir.Y - r.Y * h.Dir.X) > reach || along < 0 || along - e.S.Radius > step || along >= best) continue; best = along; hit = e;
         }
         var next = h.Pos + h.Dir * step; bool wall = Map.Walls.Length > 0 && !Map.Clear(h.Pos, next, 0); h.Left -= step; h.Pos = next;
-        if (hit != null && !wall)
-        {
-            // A raised shield turns the hook aside.
-            if (hit.S.FrontBlock > 0 && Shielded(hit, h.Start)) { Events.Add(new(EvKind.Blocked, hit.Pos, h.Start, hit.Id, h.From, 0)); End(); return; }
-            Hurt(hit, from, T.HookDamage, false); Events.Add(new(EvKind.Hooked, hit.Pos, from.Pos, hit.Id, from.Id, 0));
-            if (hit.S.Building) { End(); return; }
-            CallOff(hit); if (hit.Rope != null) { Hooks.Remove(hit.Rope); hit.Rope = null; }
-            h.Caught = hit.Id; h.Pos = hit.Pos; hit.HookedBy = h.From; hit.DragFor = 0; hit.Phase = Phase.Ready; hit.MoveTo = null; hit.Fire = null; hit.Shell = null; hit.Incoming.Clear(); return;
-        }
-        if (wall || h.Left <= 0) { Events.Add(new(EvKind.HookMissed, h.Pos, h.Start, h.From, 0, 0)); End(); }
-        void End() { Hooks.Remove(h); from!.Rope = null; }
+        if (hit != null && !wall) return hit;
+        if (wall || h.Left <= 0) { Events.Add(new(EvKind.HookMissed, h.Pos, h.Start, h.From, 0, 0)); Hooks.Remove(h); from.Rope = null; }
+        return null;
+    }
+
+    void Catch(Hook h, Unit hit, List<(Hook Hook, Unit Hit)> landed)
+    {
+        var from = GetAny(h.From)!; void End() { Hooks.Remove(h); from.Rope = null; }
+        // A raised shield turns the hook aside.
+        if (hit.S.FrontBlock > 0 && Shielded(hit, h.Start)) { Events.Add(new(EvKind.Blocked, hit.Pos, h.Start, hit.Id, h.From, 0)); End(); return; }
+        Hurt(hit, from, T.HookDamage, false); Events.Add(new(EvKind.Hooked, hit.Pos, from.Pos, hit.Id, from.Id, 0));
+        if (hit.S.Building) { End(); return; }
+        // Being caught drops the victim's own rope, unless that caught someone at the very same moment. Then the two pull each other in.
+        CallOff(hit); if (hit.Rope != null && !landed.Exists(l => l.Hook == hit.Rope)) { Hooks.Remove(hit.Rope); hit.Rope = null; }
+        h.Caught = hit.Id; h.Pos = hit.Pos; hit.HookedBy = h.From; hit.DragFor = 0; hit.Phase = Phase.Ready; hit.MoveTo = null; hit.Fire = null; hit.Shell = null; hit.Incoming.Clear();
     }
 
     void Drag(Unit u)

@@ -4,7 +4,7 @@ using System.Numerics; using Macrocraft.Sim; using Xunit; using Xunit.Abstractio
 public class FairnessTests(ITestOutputHelper log)
 {
     static readonly Tuning T = new(); static readonly int Starts = int.Parse(Environment.GetEnvironmentVariable("FAIR_STARTS") ?? "100");
-    public static IEnumerable<object[]> Kinds() => [["rifles", UnitKind.Rifle, null!], ["kiting rifles", UnitKind.Rifle, Packages.Kite()], ["pressing rifles", UnitKind.Rifle, Packages.Press()], ["brawlers", UnitKind.Brawler, null!], ["encircling brawlers", UnitKind.Brawler, Packages.Encircle()], ["runners", UnitKind.Runner, Packages.Chaser()], ["lobbers", UnitKind.Lobber, Packages.Gunner()]];
+    public static IEnumerable<object[]> Kinds() => [["rifles", UnitKind.Rifle, null!], ["kiting rifles", UnitKind.Rifle, Packages.Kite()], ["pressing rifles", UnitKind.Rifle, Packages.Press()], ["brawlers", UnitKind.Brawler, null!], ["encircling brawlers", UnitKind.Brawler, Packages.Encircle()], ["runners", UnitKind.Runner, Packages.Chaser()], ["lobbers", UnitKind.Lobber, Packages.Gunner()], ["harpooners", UnitKind.Harpooner, Packages.HookAndHaul()], ["fishers", UnitKind.Harpooner, Packages.Fisher()]];
 
     /// <summary>Two squads A and B, each a little out of place in its own way. Returns whether A won, or null for a draw.</summary>
     static bool? AWins(UnitKind k, Package? p, int start, bool aIsRed, bool aOnRight, bool aListedLast)

@@ -294,6 +294,20 @@ public class RuleTests
         var w = Field(); var away = Us(w, 20, 20, UnitKind.Harpooner, Do(R(Act.ThrowHook), R(Act.HoldStill))); Foe(w, 31, 20); w.Step(); Assert.Equal(1, away.RuleIndex); // out of reach, so the next rule is read
     }
 
+    /// <summary>Two hooks that land at the same moment both count, so being listed first does not win a duel.</summary>
+    [Fact] public void HooksThatLandTogetherBothCatch()
+    {
+        var w = Field(); var a = Us(w, 20, 20, UnitKind.Harpooner, Statue); var b = Foe(w, 26.5f, 20, UnitKind.Harpooner); w.Issue(new(0, OrderKind.Ability, [a.Id], b.Pos)); w.Issue(new(1, OrderKind.Ability, [b.Id], a.Pos)); bool both = false;
+        for (int i = 0; i < 45; i++) { w.Step(); both |= a.HookedBy == b.Id && b.HookedBy == a.Id; } Assert.True(both); Assert.Equal(a.S.Hp - a.Hp, b.S.Hp - b.Hp); Assert.True(World.Gap(a, b) < 1); Run(w, 3); Assert.False(a.Helpless || b.Helpless); Assert.Empty(w.Hooks);
+    }
+
+    /// <summary>A shell meant for where a unit stood is no longer its problem once it has been hooked away.</summary>
+    [Fact] public void BeingHookedAwayForgetsTheShellsLeftBehind()
+    {
+        var w = Field(); var u = Us(w, 26, 20, p: Statue); var h = Foe(w, 20, 20, UnitKind.Harpooner); var gun = Foe(w, 34, 20, UnitKind.Lobber); w.Issue(new(1, OrderKind.Ability, [h.Id], u.Pos)); gun.Order = new() { Kind = OrderKind.AttackUnit, Target = u.Id }; gun.S = new() { Hp = 60, Range = 12, Sight = 14, Radius = .4f, Damage = 5, Splash = 1, Windup = .03f, Cooldown = 9, ShellSpeed = 4 };
+        int i = 0; while (u.HookedBy == 0 && ++i < 90) w.Step(); Assert.True(u.HookedBy != 0); Assert.Null(u.Shell); w.Step(); Assert.Null(u.Shell);
+    }
+
     [Fact] public void Sidestep()
     {
         var w = Field(); var u = Us(w, 26, 20); u.Package = new() { Reflexes = { new(Act.Sidestep), new(Act.HoldStill) } }; var h = Foe(w, 20, 20, UnitKind.Harpooner); w.Step(); Assert.Equal(1, u.RuleIndex); w.Issue(new(1, OrderKind.Ability, [h.Id], u.Pos)); Run(w, 1.5f); Assert.Equal(u.S.Hp, u.Hp);
