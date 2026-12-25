@@ -65,20 +65,22 @@ public sealed class EndlessRun
     public Scenario Fight(Tuning t)
     {
         var s = EndlessRounds.Make(Round, t); var (x, y) = s.Muster; int Have(UnitKind k) => Army.Where(a => a.Kind == k).Sum(a => a.Count); float Step(UnitKind k) => t[k].Radius * 2 + .25f;
-        // The bigger the army, the wider it stands, so that it never needs more ground behind it than there is.
-        float widest = 0;
+        // The bigger the army, the wider it stands, so that it never needs more ground behind it than there is. It stops at the last width that still fits between the edges.
+        float widest = 0; var line = new List<Squad>();
         for (float wide = 1; ; wide += .25f)
         {
-            float front = x; widest = 0; var squads = new List<Squad>();
+            float front = x, reach = 0, longest = 0; var squads = new List<Squad>();
             foreach (var rank in Ranks)
             {
                 var here = rank.Select(k => (Kind: k, Count: Have(k))).Where(a => a.Count > 0).Select(a => (a.Kind, a.Count, Row: Math.Clamp((int)(EndlessRounds.PerRow(a.Count) * wide), 1, a.Count))).ToList(); if (here.Count == 0) continue;
-                float deep = here.Max(a => (a.Count + a.Row - 1) / a.Row * Step(a.Kind)), all = here.Sum(a => a.Row * Step(a.Kind)) + (here.Count - 1) * .8f, side = Math.Clamp(y - all / 2, 1.5f, Math.Max(1.5f, s.Height - 1.5f - all)); widest = Math.Max(widest, side + all - y);
+                float deep = here.Max(a => (a.Count + a.Row - 1) / a.Row * Step(a.Kind)), all = here.Sum(a => a.Row * Step(a.Kind)) + (here.Count - 1) * .8f, side = Math.Clamp(y - all / 2, 1.5f, Math.Max(1.5f, s.Height - 1.5f - all)); reach = Math.Max(reach, side + all - y); longest = Math.Max(longest, all);
                 foreach (var a in here) { float w = a.Row * Step(a.Kind); squads.Add(new(0, a.Kind, a.Count, front - deep / 2, side + w / 2) { Group = Number(a.Kind), PerRow = a.Row }); side += w + .8f; }
                 front -= deep + .4f;
             }
-            if (x - front > 10 && wide < 3) continue; s.Squads.AddRange(squads); break;
+            if (longest > s.Height - 3 && line.Count > 0) break;
+            line = squads; widest = reach; if (x - front <= 10 || wide >= 3) break;
         }
+        s.Squads.AddRange(line);
         int fast = Army.Where(a => a.Kind == UnitKind.Runner).Sum(a => a.Count); if (fast > 0) s.Squads.Add(new(0, UnitKind.Runner, fast, x - 4, Math.Min(s.Height - 3, y + Math.Max(8, widest + 2.5f))) { Group = Number(UnitKind.Runner), PerRow = 4 });
         return s;
     }

@@ -196,15 +196,15 @@ public static class Challenges
     static Scenario SaveSome() => new()
     {
         Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
-        Brief = "Runners, in three packs, from three sides. Your rifles can't stop one pack on their own. Your kegs can, but each goes off once.",
-        Hint = "Your kegs are squads 2, 3 and 4. Leave a squad on Manual and it waits where you put it.",
-        Lesson = "Roll in is right, for one squad at a time. Give it to all of them and they all go at the first pack, and then there's nothing left for the other two. One squad of kegs for each pack, let go when the pack is close together.",
+        Brief = "Runners, in three packs, through the same gap. Your rifles can't stop even one pack. Your kegs can, but each goes off once.",
+        Hint = "Your kegs are squads 2, 3 and 4. A squad on Manual waits until you send it.",
+        Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send one squad for each pack, early enough to meet it in the gap, well away from your rifles.",
         Given = { Packages.RollIn(), Packages.Press(), Packages.Kite() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 7, 17, 20) { Group = 1, PerRow = 7 }, new(0, UnitKind.Keg, 4, 7, 13) { Group = 2, PerRow = 4 }, new(0, UnitKind.Keg, 4, 7, 27) { Group = 3, PerRow = 4 },
-            new(1, UnitKind.Decoy, 6, 38, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Bait(), PerRow = 3 },
-            new(1, UnitKind.Runner, 12, 52, 5) { At = 11, Attack = new(16, 20), Package = Packages.Chaser(), PerRow = 4 }, new(1, UnitKind.Runner, 14, 52, 35) { At = 24, Attack = new(16, 20), Package = Packages.Chaser(), PerRow = 4 },
+            new(0, UnitKind.Rifle, 6, 15, 20) { Group = 1, PerRow = 6 }, new(0, UnitKind.Keg, 3, 9, 14) { Group = 2, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 20) { Group = 3, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 26) { Group = 4, PerRow = 3 },
+            new(1, UnitKind.Runner, 8, 48, 20) { Attack = new(12, 20), Delay = 1.5f, Package = Packages.Chaser(), PerRow = 5 }, new(1, UnitKind.Runner, 8, 54, 20) { At = 13, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
+            new(1, UnitKind.Runner, 10, 54, 20) { At = 26, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
         },
     };
 
