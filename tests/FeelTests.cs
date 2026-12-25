@@ -152,3 +152,26 @@ public class KeyTests
     [Fact] public void OneKeyCanDoOneThingInAFightAndAnotherInAReplay() { var k = new KeyMap(); Assert.Equal("alert", k.Find("Space", false, false, false, KeyWhen.Fight).Id); Assert.Equal("play", k.Find("Space", false, false, false, KeyWhen.Replay).Id); }
     [Fact] public void AModifierLeftDownDoesNotEatAnOrder() { var k = new KeyMap(); Assert.Equal(("package1", "Ctrl+"), k.Find("Q", true, false, false, KeyWhen.Fight)); k.Put("stop", "Ctrl+Q"); Assert.Equal("stop", k.Find("Q", true, false, false, KeyWhen.Fight).Id); }
 }
+
+public class WordsTests
+{
+    static readonly Tuning T = new();
+    static UnitFrame One(UnitKind k, Act a, bool walking = false) => new() { Kind = k, Package = new() { Attack = { new(a) } }, Rule = 0, Part = Part.Attack, Phase = Phase.Ready, Vel = walking ? new(2, 0) : default, Order = OrderKind.Attack };
+
+    [Fact] public void OnlyThoseWithGunsShoot()
+    {
+        Assert.Equal("shoot", Words.Doing(One(UnitKind.Rifle, Act.Shoot), T)); Assert.Equal("hit", Words.Doing(One(UnitKind.Brawler, Act.Shoot), T)); Assert.Equal("hit", Words.Doing(One(UnitKind.Runner, Act.Shoot), T));
+        string s = RuleText.Describe(new Rule(Act.Shoot, new Condition(Cond.MovedSinceShot))); Assert.Equal(s, Words.For(s, false)); Assert.DoesNotContain("shoot", Words.For(s, true)); Assert.DoesNotContain("shot", Words.For(s, true));
+    }
+    [Fact] public void WalkingToTheEnemyIsNotShooting() => Assert.Equal("move in", Words.Doing(One(UnitKind.Rifle, Act.Shoot, true), T));
+    [Fact] public void WithoutARuleItSaysWhatItWasTold()
+    {
+        var u = new UnitFrame { Kind = UnitKind.Rifle, Rule = -1, Order = OrderKind.Idle }; Assert.Equal("no orders", Words.Doing(u, T)); u.Order = OrderKind.Move; Assert.Equal("go where told", Words.Doing(u, T));
+        u.Package = Packages.Kite(); Assert.Equal("go where told", Words.Doing(u, T)); u.Order = OrderKind.Idle; Assert.Equal("", Words.Doing(u, T));
+    }
+    [Fact] public void EveryActionHasAShortName()
+    {
+        foreach (var a in Enum.GetValues<Act>()) { string s = Words.Short(a); Assert.InRange(s.Length, 1, 14); Assert.DoesNotContain(s, c => char.IsUpper(c)); }
+    }
+    [Fact] public void FindsTheDistancesInARule() => Assert.Equal([4.5f, 6f], Words.Distances(new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemyWithin, 6)) { Value = 4.5f }));
+}

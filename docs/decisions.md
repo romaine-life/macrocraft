@@ -45,7 +45,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 41. **The four new units are a keg, a harpooner, a medic and a jammer.** Each asks something no other unit does: where a blast lands, whether a line is clear, whom to help, and whether you can fight without packages.
 42. **A jammer switches off packages on both sides.** A field that hurt only the enemy would just be strong. This way it is worth most to whoever is better with their hands, or whose units do not need rules.
 43. **A hook shows its whole path while it is being aimed, and any order calls it off.** The path gives a defender (or a rule) time to step aside, and calling it off turns that same reflex against them.
-44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved to B.
+44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved, and is now on L.
 45. **A side left with only medics, jammers or decoys has lost.** They cannot win, and hunting down a fleeing medic is no fun.
 46. **Units wear dark metal and leather; team colour is kept for shoulders, crests, bases and lights.** All-over team paint read as toys, and in a crowd each side became one blob of colour.
 47. **Every miniature has a thin dark outline, pale when selected.** In a 60-unit melee, kinds and selection could not be told apart by colour alone. A bright green line was tried first and washed out the blue of the player's own side. A health ring on the base was tried and dropped: bodies hide it in a crowd, and the bars stay readable.
@@ -82,3 +82,15 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 78. **All music is in D minor, written by code at start-up.** The menu, the battle and the end phrases share one tune, so one can fade into another; nothing has to be stored or licensed.
 79. **The game's own code is always built at full speed, like the simulation.** Music was ready after 5 seconds instead of 18 on a busy PC, and nobody steps through it in a debugger.
 80. **Pictures of units are photographs of the miniatures, taken once by the game.** They can never go out of date when a model changes, and every screen shows the same picture.
+69. **The battle display is laid out as in StarCraft 2:** small map bottom left, selection in the middle with squads above it, packages and orders bottom right. Players of this kind of game already know where to look.
+70. **Tap a package key to switch, hold it to borrow.** Some moments want a lasting change and some want ten shots of full control, and one key can do both. Squad numbers work the same way: hold 2, press W, let go, and the old selection is back.
+71. **An order brings the battle's next step forward instead of waiting for it.** The battle runs 30 steps a second, so orders used to wait up to 33 ms before anything happened. The clock pays the time back afterwards, so the fight does not run faster for it.
+72. **Orders given on pause are carried out at once,** so a plan can be seen before the clock runs again.
+73. **Each package key has its own colour, on the key, the squad's tab and under the units.** One look says who runs what, on screen or off. Amber, blue and orange are left out because they mean "look here", ours and theirs.
+74. **P pauses and D patrols.** StarCraft has patrol on P, but stopping to think matters more here than patrolling does.
+75. **A win after taking over from a replay does not count.** Otherwise the easy way past a hard fight would be to lose it once and take over near the end.
+76. **The result only says what was measured in the recording.** When nothing stands out it says when the fight turned and stops there. A made-up reason teaches the wrong lesson.
+77. **Any key or tile that is pressed lights up for a moment, even if nothing came of it.** A press that seems to vanish is what makes controls feel broken.
+78. **Tips have one fixed place, above their panel, and a package's tip lists all its rules.** Next to the mouse they covered the keys they were describing.
+79. **Reading a rule draws its distance on the ground, beside the unit's own reach.** "4.5 apart" means nothing until it can be seen.
+80. **Labels over units are one or two words, shared by neighbours doing the same thing.** Whole rules piled up over the very moment the player wanted to see; the rule panel has the full sentence.

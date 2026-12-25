@@ -1,0 +1,40 @@
+namespace Macrocraft.Sim;
+
+/// <summary>Short words for what a unit is doing this instant, and a rule's sentence said the way that kind of unit would. Fights and replays label units with these.</summary>
+public static class Words
+{
+    /// <summary>Whether a kind fights at arm's length, so it hits rather than shoots.</summary>
+    public static bool Close(UnitKind k, Tuning t) => t[k].Damage > 0 && t[k].Range < 1.5f;
+
+    /// <summary>A rule's sentence for a kind that has no gun.</summary>
+    public static string For(string s, bool close) => !close ? s : s.Replace("my last shot", "my last blow").Replace("my next shot", "my next blow").Replace("shoot", "hit");
+
+    /// <summary>One or two words, because dozens of these can be on screen in one fight.</summary>
+    public static string Short(Act a, bool close = false) => a switch
+    {
+        Act.Shoot => close ? "hit" : "shoot", Act.ShootAhead => "shoot ahead", Act.ShootStraight => "shoot straight", Act.Chase => "close in", Act.BackAway => "back away", Act.BackToSquad => "back to squad", Act.BackToStart => "run home",
+        Act.HoldStill => "hold still", Act.Dodge => "dodge", Act.Surround => "surround", Act.Regroup => "wait for squad", Act.Spread => "spread out", Act.Flank => "circle behind", Act.Continue => "keep going",
+        Act.ThrowHook => "throw hook", Act.ThrowHookAhead => "hook ahead", Act.Sidestep => "step aside", Act.LightFuse => "light fuse", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => "mend", Act.RaiseField => "raise field", Act.LowerField => "lower field",
+        Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous or Act.AimType or Act.AimWithSquad or Act.AimFarthest or Act.AimFinishable or Act.AimCrowd => "aim", _ => a.ToString().ToLowerInvariant()
+    };
+
+    /// <summary>What this unit is up to: the rule it is following, or what it was told if no rule is in charge. Empty when there is nothing worth saying.</summary>
+    public static string Doing(UnitFrame u, Tuning t)
+    {
+        if (u.Kind.IsBuilding()) return "";
+        if (u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
+        {
+            var act = u.Package[u.Part][u.Rule].Do;
+            // Told to shoot, but still walking there: saying "shoot" would hide the very thing that goes wrong.
+            return act is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Phase == Phase.Ready && u.Vel.LengthSquared() > .1f ? "move in" : Short(act, Close(u.Kind, t));
+        }
+        return u.Order switch { OrderKind.Move => "go where told", OrderKind.Hold => "hold", OrderKind.Idle => u.Package == null ? "no orders" : "", _ => u.Package == null ? "attack" : "" };
+    }
+
+    /// <summary>The distances to an enemy that a rule talks about, so they can be drawn on the ground.</summary>
+    public static IEnumerable<float> Distances(Rule r)
+    {
+        if (r.Do is Act.BackAway or Act.Chase && r.Value > 0) yield return r.Value;
+        foreach (var c in r.When) if (c.Kind is Cond.EnemyWithin or Cond.NoEnemyWithin or Cond.TargetWithin or Cond.TargetBeyond) yield return c.Value;
+    }
+}

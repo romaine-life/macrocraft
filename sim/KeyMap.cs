@@ -18,14 +18,16 @@ public sealed class KeyMap
         yield return new("manual", "Packages", "Manual", "T"); yield return new("rules", "Packages", "Show every unit's rule", "G", KeyWhen.Both);
         yield return new("army", "Choosing units", "Whole army", "F2"); yield return new("kind", "Choosing units", "Next kind in the selection", "Tab");
         for (int i = 1; i <= 10; i++) yield return new("squad" + i % 10, "Squads", "Squad " + i % 10, (i % 10).ToString(), KeyWhen.Both, Mods: true);
-        yield return new("centre", "View", "Look at the selection", "B", KeyWhen.Both); yield return new("alert", "View", "Look where you're being hit", "Space");
+        yield return new("centre", "View", "Look at the selection", "L", KeyWhen.Both); yield return new("alert", "View", "Look where you're being hit", "Space");
         for (int i = 1; i <= 3; i++) yield return new("spot" + i, "View", "Saved view " + i, "F" + (i + 5), KeyWhen.Both, Mods: true);
         yield return new("left", "View", "Move view left", "Left", KeyWhen.Both); yield return new("right", "View", "Move view right", "Right", KeyWhen.Both); yield return new("up", "View", "Move view up", "Up", KeyWhen.Both); yield return new("down", "View", "Move view down", "Down", KeyWhen.Both);
         yield return new("pause", "Fight", "Pause", "P", KeyWhen.Both); yield return new("restart", "Fight", "Start over", "F5", KeyWhen.Both);
         yield return new("play", "Replay", "Play or pause", "Space", KeyWhen.Replay); yield return new("back", "Replay", "Step back", "Comma", KeyWhen.Replay, Mods: true); yield return new("on", "Replay", "Step forward", "Period", KeyWhen.Replay, Mods: true);
         yield return new("slower", "Replay", "Slower", "Minus", KeyWhen.Replay); yield return new("faster", "Replay", "Faster", "Equal", KeyWhen.Replay); yield return new("turned", "Replay", "Where it turned", "J", KeyWhen.Replay); yield return new("takeover", "Replay", "Take over from here", "Enter", KeyWhen.Replay);
         yield return new("controls", "Always the same", "Controls", "F1", KeyWhen.Both, Fixed: true); yield return new("packages", "Always the same", "Edit packages", "F4", KeyWhen.Both, Fixed: true); yield return new("tuning", "Always the same", "Tuning", "F10", KeyWhen.Both, Fixed: true); yield return new("menu", "Always the same", "Menu, or cancel", "Escape", KeyWhen.Both, Fixed: true);
-        yield return new("orders", "Base", "Standing orders", "F3", KeyWhen.Base); for (int i = 0; i < 4; i++) yield return new("train" + (i + 1), "Base", "Train " + new[] { "rifle", "brawler", "shieldbearer", "lobber" }[i], "ZXCV"[i].ToString(), KeyWhen.Base);
+        for (int i = 0; i < 4; i++) yield return new("train" + (i + 1), "Base", new[] { "First", "Second", "Third", "Fourth" }[i] + " thing to make", "ZXCV"[i].ToString(), KeyWhen.Base);
+        yield return new("build", "Base", "Put up a building", "B", KeyWhen.Base); yield return new("hurry", "Base", "Hurry a building", "N", KeyWhen.Base); yield return new("cancel", "Base", "Cancel the last thing", "Backspace", KeyWhen.Base); yield return new("idle", "Base", "Next idle worker", "K", KeyWhen.Base);
+        yield return new("orders", "Base", "Show the build plan", "F3", KeyWhen.Base); for (int i = 0; i < 3; i++) yield return new("plan" + (i + 1), "Base", "Build plan " + (i + 1), "YUI"[i].ToString(), KeyWhen.Base); yield return new("noplan", "Base", "No build plan", "O", KeyWhen.Base);
     }
     static readonly Dictionary<string, KeyAction> ById = Actions.ToDictionary(a => a.Id);
 

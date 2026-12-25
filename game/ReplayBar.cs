@@ -4,12 +4,12 @@ namespace Macrocraft.Game;
 /// <summary>Replay controls, with the whole fight drawn as the balance of strength over time.</summary>
 public partial class ReplayBar : PanelContainer
 {
-    readonly BattleScreen _b; readonly List<(Button B, float S)> _speeds = new(); Button _play = null!, _watch = null!, _saw = null!; Label _clock = null!;
+    readonly BattleScreen _b; readonly List<(Button B, float S)> _speeds = new(); Button _play = null!, _watch = null!, _saw = null!; Label _clock = null!, _why = null!;
     public ReplayBar(BattleScreen b) => _b = b;
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall;
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 10); AddChild(v.With(row, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 7); _why = Ui.Label("", 17); _why.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _why.ClipText = true; AddChild(v.With(row, _why, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }));
         row.With(new IconBtn(Glyph.StepBack, $"Step back ({Keys.Map.Cap("back")}). With Shift, a second at a time.", () => _b.Step(-3), 40), _play = Ui.Btn("Pause", _b.PlayPause, 16), new IconBtn(Glyph.StepOn, $"Step forward ({Keys.Map.Cap("on")}). With Shift, a second at a time.", () => _b.Step(3), 40)); _play.CustomMinimumSize = new(82, 0);
         foreach (var (s, t) in new[] { (.25f, "¼"), (.5f, "½"), (1f, "1"), (2f, "2"), (4f, "4") }) { var x = Ui.Btn(t, () => _b.SetSpeed(s), 16, "Speed"); row.AddChild(x); _speeds.Add((x, s)); }
         row.With(_clock = Ui.Label("", 16, Ui.Dim).Fill()); _clock.HorizontalAlignment = HorizontalAlignment.Center;
@@ -19,6 +19,8 @@ public partial class ReplayBar : PanelContainer
     public void Tick()
     {
         _play.Text = _b.Paused ? "Play" : "Pause"; foreach (var (b, s) in _speeds) Light(b, s == _b.Speed); Light(_watch, _b.Watching); Light(_saw, _b.View.OnlySeen); float t = _b.Now.Tick * World.Dt, all = _b.Rec.Frames[^1].Tick * World.Dt; _clock.Text = $"{Hud.Clock(t)} of {Hud.Clock(all)}";
+        // What the result said, so the marked moment comes with its reason. It lights up while that moment plays.
+        _why.Visible = _b.Story is { Lines.Count: > 0 }; if (_why.Visible) { bool here = _b.ReplayAt >= _b.TurnedAt - 30 && _b.ReplayAt <= _b.TurnedAt + 120; _why.Text = (here ? "It turned here. " : "") + _b.Story!.Lines[0]; _why.AddThemeColorOverride("font_color", here ? Ui.Accent : Grid.Soft); _why.TooltipText = string.Join("\n", _b.Story.Lines); _why.MouseFilter = MouseFilterEnum.Pass; }
     }
 
     sealed partial class Timeline : Drawn
@@ -37,9 +39,9 @@ public partial class ReplayBar : PanelContainer
             }
             DrawRect(new(Vector2.Zero, Size), Ui.Theirs.Darkened(.45f)); DrawColoredPolygon([.. _line, new(Size.X, 0), Vector2.Zero], Ui.Mine.Darkened(.35f)); DrawPolyline(_line, new(1, 1, 1, .55f), 1.2f, true); DrawLine(new(0, h / 2), new(Size.X, h / 2), new(1, 1, 1, .22f), 1);
             foreach (var (x, ours) in _deaths) DrawRect(new(x - 1, ours ? 0 : h - 9, 2, 9), ours ? new("bcdcff") : new("ffc3ae"));
-            float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 80; Text(new(turn + (right ? -7 : 7), h - 14), "turned", 14, Ui.Accent, -1, right ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 90; Text(new(turn + (right ? -7 : 7), h - 14), "it turned", Grid.Small, Ui.Accent, -1, right ? HorizontalAlignment.Right : HorizontalAlignment.Left);
             DrawRect(new(at - 1.5f, -3, 3, h + 6), Colors.White); DrawColoredPolygon([new(at - 6, -4), new(at + 6, -4), new(at, 4)], Colors.White); DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
-            if (At.X >= 0) { DrawLine(new(At.X, 0), new(At.X, h), new(1, 1, 1, .4f), 1); Text(new(Math.Clamp(At.X, 20, Size.X - 20), 15), Hud.Clock(At.X / Size.X * fr[^1].Tick * World.Dt), 14, Colors.White, -1, HorizontalAlignment.Center); }
+            if (At.X >= 0) { DrawLine(new(At.X, 0), new(At.X, h), new(1, 1, 1, .4f), 1); Text(new(Math.Clamp(At.X, 20, Size.X - 20), 15), Hud.Clock(At.X / Size.X * fr[^1].Tick * World.Dt), Grid.Small, Colors.White, -1, HorizontalAlignment.Center); }
         }
     }
 }
@@ -52,6 +54,6 @@ public partial class ReplayActions : PanelContainer
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall;
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); var row = new HBoxContainer(); var take = Ui.Btn($"Take over from here ({Keys.Map.Cap("takeover")})", _b.TakeOver, 20, "The fight goes back to this moment, paused, with everyone where they stand.");
-        AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 15, Ui.Dim, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"Retry ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 16).Fill())));
+        AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 17, Grid.Soft, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"Retry ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 16).Fill())));
     }
 }

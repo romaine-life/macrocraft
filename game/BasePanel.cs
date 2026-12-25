@@ -38,7 +38,7 @@ public partial class BasePanel : Control
     public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; _using = Profile.PlanOn(_b.Sc); Send(); }
     public void Use(int i)
     {
-        if (!Live) return; if (i >= 0 && _plans[i] == null) { Say("No plan on that key. Press F3, then Change plans."); return; }
+        if (!Live) return; if (i >= 0 && _plans[i] == null) { Say($"No plan on that key. Press {Keys.Map.Cap("orders")}, then Change plans."); return; }
         _using = i; Profile.SetPlanOn(_b.Sc, i); Send(); Sfx.Play(i < 0 ? "manual" : "package"); Say(i < 0 ? "No plan. The base waits for you." : $"Plan: {_plans[i]!.Name}");
     }
     public void Toggle() { _open = !_open; _planFor = "?"; Sfx.Play("click"); }
@@ -49,9 +49,9 @@ public partial class BasePanel : Control
         if (id != _planFor)
         {
             _planFor = id; _plan.Clear(); _lines.Clear(); _planBox.Size = default;
-            _head = Ui.Label("", 16, null, true); _head.CustomMinimumSize = new(_open ? 400 : 250, 0); var top = new HBoxContainer(); top.With(_head.Fill(), Ui.Btn(_open ? "Hide (F3)" : "F3", Toggle, 14, "Show the build plan")); _plan.AddChild(top); if (!_open) return;
-            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{PlanKeys[i]}  {p.Name}", () => Use(k), 15); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
-            var none = Ui.Btn("O  No plan", () => Use(-1), 15); if (Using == null) none.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(none);
+            _head = Ui.Label("", 16, null, true); _head.CustomMinimumSize = new(_open ? 400 : 250, 0); var top = new HBoxContainer(); top.With(_head.Fill(), Ui.Btn(_open ? $"Hide ({Keys.Map.Cap("orders")})" : Keys.Map.Cap("orders"), Toggle, 14, "Show the build plan")); _plan.AddChild(top); if (!_open) return;
+            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{Keys.Map.Cap("plan" + (i + 1))}  {p.Name}", () => Use(k), 15); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
+            var none = Ui.Btn($"{Keys.Map.Cap("noplan")}  No plan", () => Use(-1), 15); if (Using == null) none.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(none);
             if (Using is { } u) for (int i = 0; i < u.Lines.Count; i++) { var l = Ui.Label("", 15, null, true); l.CustomMinimumSize = new(400, 0); _plan.AddChild(l); _lines.Add((l, i)); }
             _plan.AddChild(Ui.Btn("Change plans", () => PlanScreen.Open(), 16));
         }
@@ -90,9 +90,9 @@ public partial class BasePanel : Control
             {
                 foreach (var k in W.MadeBy(c)) Key(k.ToString(), W.T[k].Cost, () => Poor(W.T[k].Cost) ?? (W.People(0) >= W.Room(0) ? "Your depots can't feed any more. Build another one." : null), () => W.Issue(new(0, OrderKind.Idle, Ids(), Train: k)), About(k));
                 if (c == UnitKind.Workshop && W.Knows(0) == null) Key("Learn...", 0, () => null, () => _learning = true, "One lasting improvement for the whole army. You can only ever pick one.");
-                if (Full && W.MadeBy(c).Length > 0) Extra("N", "Hurry", Hurry, $"Works twice as fast for {W.T.HurryFor:0} seconds, then needs a rest. No plan can do this for you.");
+                if (Full && W.MadeBy(c).Length > 0) Extra(Keys.Map.Cap("hurry"), "Hurry", Hurry, $"Works twice as fast for {W.T.HurryFor:0} seconds, then needs a rest. No plan can do this for you.");
             }
-            if (kind != null && !build) Extra("Backspace", raw ? "Cancel it" : "Cancel last", Cancel, raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.");
+            if (kind != null && !build) Extra(Keys.Map.Cap("cancel"), raw ? "Cancel it" : "Cancel last", Cancel, raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.");
             if (_menu) Extra("Esc", "Never mind", Stop, "");
         }
         _cardBox.Visible = id != ""; if (id == "") return;
@@ -102,7 +102,7 @@ public partial class BasePanel : Control
         if (_info.Text == "") _info.Text = kind == UnitKind.Tower ? "Shoots anything that comes close." : those.Count == 1 ? "Doing nothing." : $"{those.Count} doing nothing."; if (kind != null && those.FirstOrDefault(u => u.HurryLeft > 0) != null) _info.Text += "    Hurrying!";
         return;
         int[] Ids() => Of(Kind()).Select(u => u.Id).ToArray();
-        void Key(string name, float cost, Func<string?> why, Action act, string tip) { int n = _keys.Count; void Go() { if (why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } act(); Sfx.Play("click"); } var b = Ui.Btn($"{Slots[n]}  {name}" + (cost > 0 ? $"  {cost:0}" : ""), Go, 17, tip); _buttons.AddChild(b); _keys.Add((b, why, Go)); }
+        void Key(string name, float cost, Func<string?> why, Action act, string tip) { int n = _keys.Count; void Go() { if (why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } act(); Sfx.Play("click"); } var b = Ui.Btn($"{Keys.Map.Cap("train" + (n + 1))}  {name}" + (cost > 0 ? $"  {cost:0}" : ""), Go, 17, tip); _buttons.AddChild(b); _keys.Add((b, why, Go)); }
         void Extra(string key, string name, Action act, string tip) { var b = Ui.Btn($"{key}  {name}", act, 15, tip); _buttons.AddChild(b); }
     }
     string? Poor(float cost) => W.Minerals[0] < cost ? $"Not enough minerals. You need {cost:0}." : null;
@@ -174,7 +174,7 @@ public partial class BasePanel : Control
     public static string Summary(BattleScreen b)
     {
         var w = b.World; if (b.Replaying) return $"{b.Now.Minerals:0} minerals"; int idle = w.Units.Count(u => u.Team == 0 && u.IsIdleWorker), workers = w.Units.Count(u => u.Team == 0 && u.Kind == UnitKind.Worker);
-        return $"{b.Now.Minerals:0} minerals   {workers} workers" + (w.FullBase ? $"   {w.People(0)} of {w.Room(0)} fed" : "") + (idle > 0 ? $"   {idle} idle (K)" : "");
+        return $"{b.Now.Minerals:0} minerals   {workers} workers" + (w.FullBase ? $"   {w.People(0)} of {w.Room(0)} fed" : "") + (idle > 0 ? $"   {idle} idle ({Keys.Map.Cap("idle")})" : "");
     }
 
     /// <summary>Progress bars, rally lines and the outline of a building about to be placed.</summary>

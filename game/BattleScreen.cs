@@ -30,21 +30,13 @@ public partial class BattleScreen : Node3D
     {
         AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
-        // Open on the first squad, looking a little ahead of it.
-        var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = View.ZoomTo = 27; ShowSquads();
+        OpenView();
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, Slots)) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Profile.I.EdgeScroll && Main.Auto == null && GetWindow().Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen) Input.MouseMode = Input.MouseModeEnum.Confined;
         if (Again) Begin();
-    }
-    /// <summary>Squads that start close together are all in view from the start, clear of the panels. Ones on different roads are not worth zooming out for.</summary>
-    void ShowSquads()
-    {
-        var all = World.StartGroups.Values.SelectMany(g => g).Select(World.Get).Where(u => u is { Team: 0 } && u.Kind.IsSoldier()).Select(u => u!.Pos).ToList(); var was = View.Focus; const float top = 70; float foot = GetViewport().GetVisibleRect().Size.Y - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 20;
-        bool Clear() { View.PlaceCamera(0); return all.All(p => View.Screen(p).Y is var y && y > top && y < foot); }
-        if (all.Count == 0 || Clear()) return; var mid = FocusFor(new(was.X, (all.Min(p => p.Y) + all.Max(p => p.Y)) / 2), (top + foot) / 2); View.Focus = new(was.X, mid.Y); if (!Clear()) { View.Focus = was; View.PlaceCamera(0); }
     }
     public override void _ExitTree() { Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
@@ -163,13 +155,29 @@ public partial class BattleScreen : Node3D
         int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
-        World = w; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); /* The loss may have handed over a package since. */ Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
+        World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
         Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
+        // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
+        var have = Profile.SlotsFor(Sc); for (int i = 0; i < 4; i++) if (Slots[i]?.ToJson() != have[i]?.ToJson()) Slots[i] = have[i]?.Clone();
         _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");
     }
 
     // ------------------------------------------------------------------ camera
+
+    /// <summary>Starts with every squad in view, clear of the panels and the briefing. If they stand too far apart for that, it is the first squad: zooming out for ones on another road would make everyone small for the whole fight. They sit left of the middle, since the enemy comes from the right.</summary>
+    void OpenView()
+    {
+        var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
+        var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
+        foreach (var us in new[] { all, first }) for (float zoom = 27; zoom <= 31; zoom += 1)
+        {
+            if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
+            View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
+            if (us.All(u => room.HasPoint(View.Screen(u.Pos)) && room.HasPoint(View.Screen(u.Pos, 1.2f)))) return;
+        }
+        var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = 27;
+    }
 
     void Camera(float dt)
     {
@@ -197,6 +205,27 @@ public partial class BattleScreen : Node3D
     }
 
     // ------------------------------------------------------------------ packages at a glance
+
+    /// <summary>Puts another package on a key, from the list. Only before the fight begins; after that an empty key says why nothing happened.</summary>
+    public void ChooseFor(int slot)
+    {
+        string cap = Keys.Map.Cap("package" + (slot + 1)); if (!Sc.CanEdit) { _hud.Say($"There's nothing on {cap} in this fight."); return; } if (Started) { _hud.Say($"There's nothing on {cap}. You can fill it before a fight starts."); return; }
+        PackagePicker.Open(this, $"Package on {cap}", null, Slots[slot], p => PutOn(slot, p), Sc.Given, extra: ("Change the rules", "Opens your packages, where every rule can be edited.", PackagesScreen.Toggle));
+    }
+    void PutOn(int slot, Package? p)
+    {
+        var was = Slots[slot]; Profile.SetSlot(Sc, slot, p); Slots[slot] = p?.Clone(); if (was == null) return;
+        // Whoever was on the old one goes along with the change.
+        var ids = World.Units.Where(u => u.Team == 0 && ReferenceEquals(u.Package, was)).Select(u => u.Id).ToArray(); if (ids.Length > 0) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: Slots[slot]));
+    }
+
+    readonly Dictionary<string, ulong> _touched = new();
+    /// <summary>A key or tile was pressed: its tile lights up at once, whatever comes of it.</summary>
+    public void Touch(string id) => _touched[id] = Time.GetTicksMsec();
+    public float Glow(string id) => _touched.TryGetValue(id, out ulong t) ? Math.Max(0, 1 - (Time.GetTicksMsec() - t) / 220f) : 0;
+
+    /// <summary>Distances to draw on the ground this frame, because the player is reading about them.</summary>
+    public readonly List<(float Far, Color Tint)> Rulers = new();
 
     // Never amber, blue or orange: those mean "look here", ours and theirs.
     static readonly Color[] Tints = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")]; public static readonly Color NoPackage = new("93a1ac");

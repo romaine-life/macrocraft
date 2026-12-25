@@ -19,11 +19,11 @@ public partial class Overlay : Control
             var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 20 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id), low = u.Team == 0 && share < .35f;
             if (sel || share < .999f || _b.Hovered == u.Id || _b.Preview.Contains(u.Id)) Health(p, w, share, u.Team, low ? blink : 0);
             if (u.ShellComing && u.Team == 0) { var q = p + new Vector2(0, -9); DrawColoredPolygon([q + new Vector2(-6, -11), q + new Vector2(6, -11), q], Ui.Bad); }
-            // Whoever is selected shows a rule label, or everyone if nobody is.
-            if (rules && (!any || sel) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count) Says(p, RuleText.DescribeAct(u.Package[u.Part][u.Rule]), u.Team);
+            // Whoever is selected shows what it is doing, or everyone if nobody is.
+            if (rules && (!any || sel) && Words.Doing(u, _b.World.T) is { Length: > 0 } does) Says(p, does, u.Team);
         }
         foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, team == 0 ? new("cfe4fa") : new("ffd0be"));
-        if (!_b.Over || _b.Replaying) Trouble(blink);
+        Rings(); if (!_b.Over || _b.Replaying) Trouble(blink);
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .09f }); DrawRect(r, Ui.Good with { A = .9f }, false, 1.5f); }
         if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : Ui.Good);
     }
@@ -43,9 +43,25 @@ public partial class Overlay : Control
 
     void Label(Vector2 p, string s, Color c)
     {
-        var size = Font.GetStringSize(s, HorizontalAlignment.Left, -1, 14); var q = p + new Vector2(-size.X / 2, -7); var box = new Rect2(q.X - 5, q.Y - 13, size.X + 10, 18);
+        var size = Font.GetStringSize(s, HorizontalAlignment.Left, -1, Grid.Small); var q = p + new Vector2(-size.X / 2, -9); var box = new Rect2(q.X - 7, q.Y - 16, size.X + 14, 22);
         // In a crowd, leave out labels that would cover one another.
-        foreach (var r in _taken) if (r.Intersects(box)) return; _taken.Add(box); DrawRect(box, new(.05f, .05f, .06f, .72f)); DrawString(Font, q, s, HorizontalAlignment.Left, -1, 14, c);
+        foreach (var r in _taken) if (r.Intersects(box)) return; _taken.Add(box); DrawRect(box, Ui.Panel with { A = .86f }); DrawString(Font, q, s, HorizontalAlignment.Left, -1, Grid.Small, c);
+    }
+
+    /// <summary>The distances in the rule being read, around the unit closest to the enemy, with its own reach to compare them with.</summary>
+    void Rings()
+    {
+        if (_b.Rulers.Count == 0) return; var f = _b.Now; var us = f.Units.Where(u => _b.Sel.Contains(u.Id) && !u.Kind.IsBuilding()).ToList(); if (us.Count == 0) return; int side = us[0].Team; var foes = f.Units.Where((u, i) => u.Team != side && (f.Seen[i] || _b.View.ShowsAll)).Select(u => u.Pos).ToList();
+        var mid = us.Aggregate(V2.Zero, (a, u) => a + u.Pos) / us.Count; var one = us.MinBy(u => foes.Count > 0 ? foes.Min(p => V2.Distance(p, u.Pos)) : V2.Distance(mid, u.Pos)); float reach = _b.World.T[one.Kind].Range;
+        foreach (var (far, tint) in _b.Rulers) Ring(one, far, tint, $"{far:0.##}", true); if (reach > 1.5f && _b.World.T[one.Kind].Damage > 0) Ring(one, reach, Colors.White with { A = .55f }, $"reach {reach:0.##}", false);
+    }
+    void Ring(UnitFrame u, float far, Color c, string says, bool top)
+    {
+        // Distances run from edge to edge, so an enemy that touches the ring is exactly that far away.
+        var pts = new Vector2[65]; for (int i = 0; i <= 64; i++) { float a = i * MathF.Tau / 64; pts[i] = _b.View.Screen(u.Pos + new V2(MathF.Cos(a), MathF.Sin(a)) * (u.Radius + far), .05f); }
+        DrawPolyline(pts, new(0, 0, 0, .35f), 4, true); DrawPolyline(pts, c, top ? 2 : 1.5f, true); 
+        // The label goes at the top of the ring, or as near to it as is clear of the panels. A unit's own reach is labelled at the bottom, so the two never meet.
+        var clear = new Rect2(40, 74, Size.X - 80, Size.Y - 74 - 275); var at = pts[top ? 48 : 16]; foreach (int step in new[] { 0, 6, -6, 11, -11, 16, -16, 22, -22, 32 }) if (clear.HasPoint(pts[((top ? 48 : 16) + step + 64) % 64])) { at = pts[((top ? 48 : 16) + step + 64) % 64]; break; } float w = Font.GetStringSize(says, HorizontalAlignment.Left, -1, 17).X; var box = new Rect2(at.X - w / 2 - 6, at.Y - 11, w + 12, 22); DrawRect(box, Ui.Panel with { A = .9f }); DrawString(Font, box.Position + new Vector2(6, 17), says, HorizontalAlignment.Left, -1, 17, c with { A = 1 });
     }
 
     /// <summary>One line per order rather than per unit, which would turn into a web. Later orders follow on from it, numbered.</summary>
@@ -65,7 +81,7 @@ public partial class Overlay : Control
         foreach (var ((g, leg), (from, to, n, kind, loop)) in _legs)
         {
             var c = (kind == OrderKind.Move ? Ui.Good : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / n; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
-            if (leg > 0 || _legs.ContainsKey((g, 1))) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 14, c with { A = .95f });
+            if (leg > 0 || _legs.ContainsKey((g, 1))) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
     }
 
@@ -77,9 +93,9 @@ public partial class Overlay : Control
         {
             if (!_b.Watches.TryGetValue(g, out var watch)) continue; var s = watch.State; if (!s.Hit || _b.OnScreen(s.Where)) continue;
             var d = _b.View.Screen(s.Where) - mid; if (d.LengthSquared() < 1) continue; float k = Math.Min(safe.Size.X / 2 / Math.Max(1, Math.Abs(d.X)), safe.Size.Y / 2 / Math.Max(1, Math.Abs(d.Y))); var at = mid + d * Math.Min(1, k); d = d.Normalized();
-            var c = s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .35f) : Ui.Accent; string word = s.Losing ? "losing" : "under fire"; float w = 40 + Font.GetStringSize(word, HorizontalAlignment.Left, -1, 15).X;
+            var c = s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .35f) : Ui.Accent; string word = s.Losing ? "losing" : "under fire"; float w = 40 + Font.GetStringSize(word, HorizontalAlignment.Left, -1, 17).X;
             var box = new Rect2(Math.Clamp(at.X - w / 2, 14, Size.X - w - 14), at.Y - 15, w, 30); DrawRect(box, Ui.Panel with { A = .94f }); DrawRect(box, c, false, 1.5f);
-            DrawString(Font, box.Position + new Vector2(10, 21), g.ToString(), HorizontalAlignment.Left, -1, 19, Colors.White); DrawString(Font, box.Position + new Vector2(28, 20), word, HorizontalAlignment.Left, -1, 15, c);
+            DrawString(Font, box.Position + new Vector2(10, 21), g.ToString(), HorizontalAlignment.Left, -1, 19, Colors.White); DrawString(Font, box.Position + new Vector2(28, 21), word, HorizontalAlignment.Left, -1, 17, c);
             var tip = box.GetCenter() + new Vector2(d.X * (w / 2 + 14), d.Y * 28); var side = new Vector2(-d.Y, d.X) * 7; DrawColoredPolygon([tip, tip - d * 10 + side, tip - d * 10 - side], c);
         }
     }

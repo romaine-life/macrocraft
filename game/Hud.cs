@@ -5,14 +5,14 @@ namespace Macrocraft.Game;
 public partial class Hud : Control
 {
     readonly BattleScreen _b; readonly CenterContainer _center = new(); BriefPanel _brief = null!; Control? _end; readonly Portraits _faces = new(); Label _say = null!; float _sayFor;
-    SelectionPanel _sel = null!; CommandCard _card = null!; SquadTabs _tabs = null!; RulePanel _rules = null!; ReplayBar _replay = null!; ReplayActions _act = null!;
+    SelectionPanel _sel = null!; CommandCard _card = null!; SquadTabs _tabs = null!; RulePanel _rules = null!; TipPanel _tip = null!; ReplayBar _replay = null!; ReplayActions _act = null!;
     public Hud(BattleScreen b) { _b = b; }
     public static string Clock(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
 
     public override void _Ready()
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddChild(_faces);
-        this.With(new TopBar(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b));
+        this.With(new TopBar(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
         _say = Ui.Label("", 20); AddChild(_say); _say.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _say.GrowHorizontal = GrowDirection.Both; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
         _center.MouseFilter = MouseFilterEnum.Ignore; AddChild(_center.Full()); AddChild(_brief = new(_b)); Refresh();
     }
@@ -28,7 +28,9 @@ public partial class Hud : Control
 
     public void Tick(float dt)
     {
-        _sayFor -= dt; _say.Modulate = new(1, 1, 1, Math.Clamp(_sayFor / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _rules.Tick(dt); _brief.Tick(dt);
+        _sayFor -= dt; _say.Modulate = new(1, 1, 1, Math.Clamp(_sayFor / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _b.Rulers.Clear(); _tip.Tick(dt); _rules.Tick(dt, _tip); _brief.Tick(dt);
+        // Messages step up above a tip that is in their place.
+        float low = _tip.Visible && _tip.OffsetLeft < Size.X / 2 + 300 ? Math.Max(300, Size.Y - _tip.GlobalPosition.Y + 10) : 300; _say.OffsetBottom = -low; _say.OffsetTop = -low - 30;
     }
 
     public void ShowEnd(bool won)

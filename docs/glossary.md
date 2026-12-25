@@ -46,3 +46,10 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Harder fights**: the fights for after the campaign, each about something different.
 - **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.
 - **Heat**: how hard a fight is right now, from 0 to 1, worked out from how much is happening and how badly it goes for the player. It decides how much of the battle music plays.
+- **Borrow**: holding a package key instead of tapping it. The units go back to their old package when the key comes up.
+- **Squad tab**: the tile above the selection for one numbered squad: how many are left, their health, their package, and whether they are being hit or losing.
+- **Losing** (of a squad): in the last four seconds it has lost a good part of its strength, and clearly more than it has dealt.
+- **Take over**: playing on from a moment in a replay. It is practice, so a win does not count.
+- **Saved view**: a camera position kept on F6 to F8.
+- **Patrol**: going back and forth between two places, attacking on the way.
+- **Reach**: how far a unit's weapon goes, measured from the edge of one unit to the edge of the other, like every distance in a rule.
