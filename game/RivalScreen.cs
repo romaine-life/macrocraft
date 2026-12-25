@@ -428,7 +428,7 @@ public partial class RivalBattle : BattleScreen
     public override void Depart(Action go) { if (Free) go(); else GiveUp("Leave this round?", "Leave", go); }
     void GiveUp(string ask, string yes, Action go)
     {
-        bool was = Paused; Paused = true; Modal.Ask(this, ask, $"{Them} takes it, and the next move is yours.", yes, "Keep fighting", () => { RivalScreen.Finished(this, 1); go(); }).Closed += () => Paused = was;
+        bool was = Paused; Paused = true; Modal.Ask(this, ask, $"{Them} takes it{(RivalScreen.MatchPoint ? ", and the match with it" : "")}.", yes, "Keep fighting", () => { RivalScreen.Finished(this, 1); go(); }).Closed += () => Paused = was;
     }
 
     /// <summary>Squads that were wiped out without hurting anybody: the plainest reason there is for losing a round.</summary>
@@ -439,7 +439,7 @@ public partial class RivalBattle : BattleScreen
         int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(who == 0); if (real) _guest?.After(who < 0 ? null : who == 0); _end?.QueueFree();
         int mine = World.Units.Count(u => u.Team == 0), theirs = World.Units.Count(u => u.Team == 1); if (mine == 0 || theirs == 0) Ask(); var v = EndCard.Column();
         v.AddChild(EndCard.Head(who == 0 ? "Your round" : who == 1 ? $"{Them}'s round" : "Level", who == 0 ? Ui.Good : who == 1 ? Ui.Bad : Ui.Accent, $"{Sc.Title}   {Hud.Clock(World.Time)}   {(mine == 0 ? "nobody left" : $"{mine} of yours left")}, {(theirs == 0 ? "none of theirs" : $"{theirs} of theirs")}"));
-        if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 19, null, true));
+        if (_gaveUp && real) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 19, null, true));
         else if (RivalFight.BothStand(World)) v.AddChild(Ui.Label("Time ran out, so whoever had more left takes it." + (who < 0 ? " It was too close to call, and nobody scores." : ""), 19, null, true));
         else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 19, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 19, null, true));
         if (who >= 0) v.AddChild(new WhyLines(this)); if (who == 1 && Wasted() is { Length: > 0 } wasted) v.AddChild(Ui.Label(wasted, 19, null, true));
