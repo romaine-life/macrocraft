@@ -213,7 +213,7 @@ public partial class PackageEditor : VBoxContainer
         public void Show(Worth.Of? x, bool goal)
         {
             if (x is { Verdict: Worth.Side.Nothing, On: true } && _share is <= 0) x = null; // "Not used in this fight" already says it.
-            if (ReferenceEquals(x, _of)) return; _of = x; _worth.Text = x?.Label ?? " "; _worth.TooltipText = x?.Tip(goal) ?? ""; _worth.AddThemeColorOverride("font_color", x == null || x.Verdict == Worth.Side.Nothing ? Ui.Quiet.Lightened(.25f) : x.Verdict == Worth.Side.Helps ? Ui.Good : x.On ? Ui.Bad : Ui.Dim);
+            if (ReferenceEquals(x, _of)) return; _of = x; _worth.Text = x?.Label ?? " "; _worth.TooltipText = x?.Tip(goal) ?? ""; _worth.AddThemeColorOverride("font_color", x == null || x.Verdict == Worth.Side.Nothing || x.Verdict == Worth.Side.Hurts && !x.Clear ? Ui.Quiet.Lightened(.25f) : x.Verdict == Worth.Side.Helps ? Ui.Good : x.On ? Ui.Bad : Ui.Dim);
         }
         public void Light(int units, float? share)
         {
