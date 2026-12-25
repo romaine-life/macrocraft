@@ -75,7 +75,7 @@ public partial class BasePanel : Control
 
     void DrawPlan()
     {
-        bool run = W.Bases[0].PlanOn && Using != null; var st = W.Bases[0].States; string id = $"{_open} {_using} {string.Join(',', _plans.Select(p => p?.Name))}";
+        bool run = W.Bases[0].PlanOn && Using != null; var st = W.Bases[0].States; string id = $"{_open} {_using} {string.Join(',', _plans.Select(p => p?.Name))} {Keys.Map.Print}";
         if (id != _planFor)
         {
             _planFor = id; _plan.Clear(); _lines.Clear(); 

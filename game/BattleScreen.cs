@@ -53,7 +53,7 @@ public partial class BattleScreen : Node3D
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         FindMouse(); Invite(); if (Again) Begin();
     }
-    public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
+    public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); _stopAsking?.Cancel(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
     /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
     int _endAt = -1; const int Tail = 60; public int EndTick => _endAt < 0 ? World.Tick : _endAt;

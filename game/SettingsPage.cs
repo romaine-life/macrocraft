@@ -11,7 +11,7 @@ public partial class SettingsPage : Sheet
 
     public override void _Ready()
     {
-        var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); var dim = new ColorRect { Color = new(.03f, .04f, .05f, .72f) }; root.AddChild(dim.Full()); dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
+        var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); root.AddChild(Ui.Dimmed(Close).Full());
         var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid)); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(24)); mid.AddChild(card);
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); card.AddChild(page); page.AddChild(Modal.Head("Settings", null, Close));
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 56); page.AddChild(cols); VBoxContainer Col() { var v = new VBoxContainer { CustomMinimumSize = new(Column, 0) }; v.AddThemeConstantOverride("separation", 9); cols.AddChild(v); return v; }

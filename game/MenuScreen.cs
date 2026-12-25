@@ -32,7 +32,7 @@ public partial class MenuScreen : Control
         AddChild(_stage); AddChild(_page); _page.SetAnchorsPreset(LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
         _page.With((_cover = new(_stage)).At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), new MenuFrame(Picture, Bar, Base).Full(), _left, _right, _base);
         BuildBar(); BuildDoors(); BuildCampaign(); BuildDetail(); if (StillOpen.Note(s => { Turn(0); Choose(s); }, s => !Back && _pick != s) is { } note) { _left.AddChild(note); Crisp(note, Picture.Position.X + 24, Picture.End.Y - 134); }
-        _page.With((_caption = Ui.Label("", 18)).At(Picture.Position.X + 24, Picture.End.Y - 70, Picture.Size.X - 48, 26), (_more = Ui.Label("", 17, new("b4bfc7"))).At(Picture.Position.X + 24, Picture.End.Y - 43, Picture.Size.X - 48, 26), (_score = new(_stage)).At(Picture.Position.X, Picture.Position.Y + 8, Picture.Size.X, 36)); Choose(_pick); Arrive();
+        _page.With((_caption = Ui.Label("", 18)).At(Picture.Position.X + 24, Picture.End.Y - 70, Picture.Size.X - 48, 26), (_more = Ui.Label("", 17, new("b4bfc7"))).At(Picture.Position.X + 24, Picture.End.Y - 43, Picture.Size.X - 48, 26), (_score = new(_stage)).At(Picture.Position.X, Picture.Position.Y + 8, Picture.Size.X, 36)); Choose(_pick); Arrive(); AddChild(new OnKeys(() => { _words.Clear(); Choose(_pick); }));
     }
 
     // ------------------------------------------------------------------ building it

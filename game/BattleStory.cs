@@ -11,7 +11,7 @@ public partial class BattleScreen
     /// <summary>Called when a fight ends, once the plain facts are in.</summary>
     protected void Ask()
     {
-        if (Sc.FullBase) return; _stopAsking = new(); _asking = LateAdvice.Started(new Inquest(Sc, World.T, World.Log, Rec, _endAt, Slots.Concat(Spare)).Start(_stopAsking.Token)); TreeExiting += () => _stopAsking?.Cancel();
+        if (Sc.FullBase) return; _stopAsking = new(); _asking = LateAdvice.Started(new Inquest(Sc, World.T, World.Log, Rec, _endAt, Slots.Concat(Spare)).Start(_stopAsking.Token));
     }
     /// <summary>The player goes on before the reason is known. After a loss the search does too, for the advice.</summary>
     public void PassOn() { if (_asking == null || _stopAsking == null || !Profile.Counts(this) || World.Winner == 0 || Handed && Sc.Lesson != "") return; LateAdvice.Wait(Sc, _asking, _stopAsking, Say); _asking = null; _stopAsking = null; }

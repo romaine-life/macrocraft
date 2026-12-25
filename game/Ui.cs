@@ -88,6 +88,8 @@ public static class Ui
         l.AddThemeFontSizeOverride("font_size", size); if (size >= 22) l.AddThemeFontOverride("font", Heading); if (c is { } col) l.AddThemeColorOverride("font_color", col);
         if (wrap) l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l;
     }
+    /// <summary>What lies between a card and the page under it. A click there closes the card. The wheel is a button to Godot, and does not.</summary>
+    public static ColorRect Dimmed(Action close) { var c = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Theme }; c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) close(); }; return c; }
     static readonly System.Text.RegularExpressions.Regex Keyed = new(@"^(.*\S) \((Enter|Esc|Space|Tab|F\d\d?|\S|[^()]{2,12})\)$", System.Text.RegularExpressions.RegexOptions.Compiled);
     /// <summary>A button. When its words end in a key, such as "Retry (R)", that key is drawn as a small cap. Whatever Enter does is the main thing on a page, so that button is the amber one.</summary>
     public static Button Btn(string s, Action a, int size = 18, string? tip = null)

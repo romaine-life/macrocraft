@@ -135,7 +135,7 @@ public partial class Modal : CanvasLayer
     public readonly VBoxContainer Body = new(); readonly PanelContainer _card = new(); public event Action? Closed; bool _done;
     public Modal(string title, string? sub = null, float width = 0)
     {
-        Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Ui.Theme }; AddChild(back.Full()); back.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
+        Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = Ui.Dimmed(Close); AddChild(back.Full());
         var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(new Page(mid)); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
         Body.AddChild(Head(title, sub, Close));
     }

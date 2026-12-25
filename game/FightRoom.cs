@@ -41,7 +41,7 @@ public abstract partial class FightRoom : Control
         tools.With(MenuParts.Tool("Packages", "F4", PackagesScreen.Toggle, "", () => false), MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Main menu", "Esc", Main.I.ShowMenu, "", () => false));
         right.At(X(9), Top, Across(3), BodyTall); var v = Inside(right, 16); Words.SizeFlagsVertical = SizeFlags.ExpandFill; Words.AddThemeConstantOverride("separation", 0); v.With(Words, _go = MenuParts.Go(GoOn, 0, 86, () => (Verb, "Enter", true, 0)));
         _page.With((_caption = Ui.Label("", 18)).At(pic.Position.X + 24, pic.End.Y - 70, pic.Size.X - 48, 26), (_more = Ui.Label("", 17, new("b4bfc7"))).At(pic.Position.X + 24, pic.End.Y - 43, pic.Size.X - 48, 26), (_score = new(_stage)).At(pic.Position.X, pic.Position.Y + 8, pic.Size.X, 36));
-        _line.HorizontalAlignment = HorizontalAlignment.Center; _page.AddChild(_line.At(X(0), Tall - 38, Across(12), 26)); Say(null); Again();
+        _line.HorizontalAlignment = HorizontalAlignment.Center; _page.AddChild(_line.At(X(0), Tall - 38, Across(12), 26)); Say(null); Again(); AddChild(new OnKeys(Again));
     }
     /// <summary>Builds everything that can change, from nothing.</summary>
     protected void Again() { _keys.Clear(); Left.Clear(); Strip.Clear(); Words.Clear(); (_, _about.Text, _count.Text) = Heading; Build(); Say(null); _go.SetMeta("says", Verb); }

@@ -18,7 +18,7 @@ public partial class ByHand : BattleScreen
     public static string Offer(Drill d) => d.Scenario.Squads.Any(s => s is { Team: 0, Package: null } && MyHands.Sees(s.Kind)) ? "Show it by hand" : "By hand";
     public static string OfferTip(Drill d) => "Fight this yourself, at half speed." + (Offer(d) == "By hand" ? "" : " What you do is written down as a package.");
 
-    public override void _Ready() { base._Ready(); _layer = new CanvasLayer { Layer = 5 }; AddChild(_layer); _pace = new Control { Theme = Ui.Theme, MouseFilter = Control.MouseFilterEnum.Ignore }; _layer.AddChild(_pace.Full()); Pace(_full); }
+    public override void _Ready() { base._Ready(); _layer = new CanvasLayer { Layer = 5 }; AddChild(_layer); _pace = new Control { Theme = Ui.Theme, MouseFilter = Control.MouseFilterEnum.Ignore }; _layer.AddChild(_pace.Full()); Pace(_full); AddChild(new OnKeys(() => Pace(_full))); }
     public override void _Process(double dt)
     {
         base._Process(dt); if (_end != null) _end.Visible = Over && !Replaying; _pace.Visible = !Over && !Replaying;

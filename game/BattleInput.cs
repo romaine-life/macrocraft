@@ -276,6 +276,13 @@ public partial class BattleScreen
 }
 
 /// <summary>The player's keys, and how Godot names them.</summary>
+/// <summary>Does something again once the player has changed a key. For whatever writes the names of keys down only once.</summary>
+public partial class OnKeys : Node
+{
+    readonly Action _again; string _was = Keys.Map.Print; public OnKeys(Action again) { _again = again; ProcessMode = ProcessModeEnum.Always; }
+    public override void _Process(double d) { if (_was == Keys.Map.Print) return; _was = Keys.Map.Print; _again(); }
+}
+
 public static class Keys
 {
     public static readonly KeyMap Map = new(); static readonly Dictionary<string, Key> Codes = new();
