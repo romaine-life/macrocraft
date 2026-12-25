@@ -48,35 +48,34 @@ public partial class ByHand : BattleScreen
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner); int Count(int team) => World.Units.Count(u => u.Team == team && u.Kind.IsSoldier()); int At0(int team) => Rec.Frames[0].Units.Count(u => u.Team == team && u.Kind.IsSoldier());
         var mine = new LabResult(0, won, _d.Goal.Met(won, Count(0), World.Time), Count(0), At0(0), Count(1), At0(1), 0, World.Time); var theirs = _d.Fight(_p).Run(World.T, 0); _copy = null;
-        Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree(); var v = EndCard.Column(); bool slim = v.CustomMinimumSize.X < 700; if (!slim) v.CustomMinimumSize = new(960, 0);
+        Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree(); var v = EndCard.Column();
         v.AddChild(EndCard.Head(Outcome(mine), Tint(mine), "Goal: " + LabScreen.GoalText(_d)));
-        // On a slim card every result takes two lines: who and how it went, then the numbers.
-        Container g = slim ? new VBoxContainer() : new GridContainer { Columns = 5 }; g.AddThemeConstantOverride("separation", 8); g.AddThemeConstantOverride("h_separation", 34); g.AddThemeConstantOverride("v_separation", 6); v.AddChild(g);
-        Label[] Row(string who, LabResult? r)
+        // Every result takes two lines: who and how it went, then the numbers.
+        var g = new VBoxContainer(); g.AddThemeConstantOverride("separation", 8); v.AddChild(g);
+        (Label How, Label Facts) Row(string who, LabResult? r)
         {
-            var l = new Label[5]; for (int i = 0; i < 5; i++) l[i] = Ui.Label(i == 0 ? who : "", slim && i > 1 ? 17 : 20, slim && i > 1 ? Ui.Dim : null, slim && i == 0); if (r != null) Set(l, r); if (!slim) { foreach (var x in l) g.AddChild(x); return l; }
-            var facts = new HBoxContainer(); facts.AddThemeConstantOverride("separation", 18); var both = new VBoxContainer(); both.AddThemeConstantOverride("separation", 0); g.AddChild(both.With(new HBoxContainer().With(l[0].Fill(), l[1]), facts.With(l[2], l[3], l[4]))); return l;
+            var l = (Ui.Label("", 20), Ui.Label("", 17, Ui.Dim)); if (r != null) Set(l, r); var both = new VBoxContainer(); both.AddThemeConstantOverride("separation", 0); g.AddChild(both.With(new HBoxContainer().With(Ui.Label(who, 20, null, true).Fill(), l.Item1), l.Item2)); return l;
         }
-        static void Set(Label[] l, LabResult r) { l[1].Text = r.Passed ? "Goal met" : r.Won ? "Won only" : "Lost"; l[1].AddThemeColorOverride("font_color", Tint(r)); l[2].Text = $"{r.Left} of {r.Started} left"; l[3].Text = $"{r.EnemyLeft} of theirs left"; l[4].Text = $"{r.Seconds:0.0} s"; }
-        Row("You, by hand", mine); bool sees = MyHands.Sees(Taught.Kind); var copy = sees ? Row("Your hands, written down", null) : null; Row($"{_p.Name}, which you came with", theirs); v.AddChild(new HSeparator());
+        static void Set((Label How, Label Facts) l, LabResult r) { l.How.Text = r.Passed ? "Goal met" : r.Won ? "Won only" : "Lost"; l.How.AddThemeColorOverride("font_color", Tint(r)); l.Facts.Text = $"{r.Left} of {r.Started} left, {r.EnemyLeft} of theirs left, {r.Seconds:0.0} s"; }
+        Row("You, by hand", mine); bool sees = MyHands.Sees(Taught.Kind); var copy = sees ? Row("Your hands, written down", null) : default; Row($"{_p.Name}, which you came with", theirs); v.AddChild(new HSeparator());
 
-        var keys = new VBoxContainer(); keys.AddThemeConstantOverride("separation", 9); var word = Ui.Label(sees ? "" : Verdict(mine, theirs), 19, null, true); word.CustomMinimumSize = new(0, !sees ? 0 : slim ? 104 : 52); _card = null;
+        var keys = new VBoxContainer(); var word = Ui.Label(sees ? "" : Verdict(mine, theirs), 19, null, true); if (sees) word.CustomMinimumSize = new(0, 78); _card = null;
         if (sees)
         {
             // What the drill is about is known, so it is looked at even if nobody there ever fired.
             var (d, rec, end, t, who, log) = (_d, Rec, EndTick, World.T.Clone(), new HandSquad(Taught.Group, Taught.Kind, Taught.Count, 0, 0), World.Log.ToArray()); LabResult? run = null;
-            v.AddChild(_card = new(slim, stop => { var n = MyHands.Write(MyHands.Watch(rec, end, t, who, log), d.Fight, t, stop: stop); if (n.Package != null) run = d.Fight(n.Package).Run(t, 0, null, stop); return n; }));
+            v.AddChild(_card = new(ResultCard.Wide, stop => { var n = MyHands.Write(MyHands.Watch(rec, end, t, who, log), d.Fight, t, stop: stop); if (n.Package != null) run = d.Fight(n.Package).Run(t, 0, null, stop); return n; }));
             _card.Written += n =>
             {
-                if (run != null) Set(copy!, _copy = run); else copy![1].Text = "Nothing to write"; word.Text = n.Rules.Count == 0 ? "" : Verdict(mine, run!, n); keys.Clear(); Buttons(Worth);
+                if (run != null) Set(copy, _copy = run); else copy.How.Text = "Nothing to write"; word.Text = n.Rules.Count == 0 ? "" : Verdict(mine, run!, n); keys.Clear(); Buttons(Worth);
             };
         }
         void Buttons(bool keep)
         {
             // Until it is written down there is no telling what comes next, so the place of the amber button stays empty.
-            Control first = keep ? MenuParts.GoSmall($"Keep it as {MyHands.Name}", Keep, "Enter") : !sees || _card?.Notes != null ? MenuParts.GoSmall(sees ? "Show it again" : "Try again", Retry, "Enter") : new Control { CustomMinimumSize = new(0, slim ? 40 : 0) };
-            Container row = slim ? new HFlowContainer() : new HBoxContainer(); foreach (var gap in new[] { "separation", "h_separation", "v_separation" }) row.AddThemeConstantOverride(gap, slim ? 8 : 10); if (slim) keys.AddChild(first.Fill()); else if (first is Button) row.AddChild(first);
-            int size = slim ? 18 : 20; if (keep) row.AddChild(Ui.Btn($"Show it again ({Keys.Map.Cap("restart")})", Retry, size)); row.With(Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, size), Ui.Btn("Back to the drill", Main.I.Leave, size)); keys.AddChild(row);
+            bool known = !sees || _card?.Notes != null; if (!known) keys.AddChild(new Control { CustomMinimumSize = new(0, 62) });
+            keys.AddChild(ResultCard.Buttons(!known ? null : keep ? $"Keep it as {MyHands.Name}" : sees ? "Show it again" : "Try again", keep ? Keep : Retry, keep ? Ui.Btn($"Show it again ({Keys.Map.Cap("restart")})", Retry, 18) : null,
+                Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 18), Ui.Btn("Back to the drill", Main.I.Leave, 18)));
         }
         Buttons(false); v.With(word, keys);
         _end = EndCard.Put(_layer, v);
@@ -88,9 +87,9 @@ public partial class ByHand : BattleScreen
     static string Verdict(LabResult me, LabResult copy, HandNotes n)
     {
         if (n.Plain) return !copy.Passed ? n.Word : (me.Passed ? "Standing and shooting is enough here." : "To stand and shoot is all I could make of it, and here that does better than your hands did.") + " See how it does in 100 runs.";
-        string next = n.Package!.Attack.Find(x => x.Do is Act.BackAway or Act.Chase && x.Value > 0) is { } r ? $"The {r.Value:0.##} is my guess from what I saw. Change it in the drill and see what that does to the 100 runs." : "Try it in the drill, then change one thing and look again.";
-        return (copy.Passed ? me.Passed ? "It works by hand, and it works written down, with your hands free for the rest of the battle. " : "Written down, the same idea works, because a package does it for every one of them, every time. " :
-            me.Passed ? "You did something that isn't in these rules yet. What was it? Add it as a rule. " : "It copies your mistakes as faithfully as your good ideas, and this one doesn't work yet. ") + next;
+        string next = n.Package!.Attack.Find(x => x.Do is Act.BackAway or Act.Chase && x.Value > 0) is { } r ? $"The {r.Value:0.##} is my guess. Change it in the drill and watch the 100 runs." : "Try it in the drill, then change one thing and look again.";
+        return (copy.Passed ? me.Passed ? "It works by hand and it works written down, with your hands free for the rest of the battle. " : "Written down, the same idea works: a package does it for every one of them, every time. " :
+            me.Passed ? "You did something that isn't in these rules yet. What was it? Add it as a rule. " : copy.Won ? me.Won ? "It wins written down too, and it misses the goal just the same. " : "Written down it already wins. Only the goal is still missing. " : "It copies your mistakes as faithfully as your good ideas, and this one doesn't work yet. ") + next;
     }
     /// <summary>For units that can only be led, not written down.</summary>
     static string Verdict(LabResult me, LabResult it) =>

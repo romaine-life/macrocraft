@@ -10,20 +10,25 @@ public sealed partial class Profile { /// <summary>Packages written down from th
 /// </summary>
 public partial class HandsCard : VBoxContainer
 {
-    readonly Task<HandNotes> _job; readonly CancellationTokenSource _stop = new(); readonly VBoxContainer _rules = new(); readonly bool _slim; bool _told;
+    readonly Task<HandNotes> _job; readonly CancellationTokenSource _stop = new(); readonly VBoxContainer _rules = new(); readonly float _wide; bool _told;
     /// <summary>Known once it has been written.</summary>
     public HandNotes? Notes { get; private set; } public event Action<HandNotes>? Written;
 
-    /// <param name="slim">What was seen goes under each rule and not beside it.</param>
-    public HandsCard(bool slim, Func<CancellationToken, HandNotes> write) { _slim = slim; _rules.CustomMinimumSize = new(0, slim ? 176 : 96); _job = Task.Run(() => write(_stop.Token), _stop.Token); AddThemeConstantOverride("separation", 6); _rules.AddThemeConstantOverride("separation", slim ? 6 : 3); }
+    /// <param name="wide">How much room there is. What was seen goes beside a rule if both fit, and under it otherwise.</param>
+    public HandsCard(float wide, Func<CancellationToken, HandNotes> write) { _wide = wide; _rules.CustomMinimumSize = new(0, wide < 700 ? 146 : 96); _job = Task.Run(() => write(_stop.Token), _stop.Token); AddThemeConstantOverride("separation", 6); _rules.AddThemeConstantOverride("separation", wide < 700 ? 6 : 3); }
     public override void _Ready() { this.With(MenuParts.Small("This is what I saw you do", Ui.Dim, 15), _rules); _rules.AddChild(Ui.Label("Writing it down...", 20, Ui.Dim)); }
     public override void _ExitTree() => _stop.Cancel();
     public override void _Process(double d)
     {
         if (_told || !_job.IsCompleted) return; _told = true; if (_job.IsFaulted) GD.PushError(_job.Exception!.ToString()); Notes = _job.IsCompletedSuccessfully ? _job.Result : new() { Word = "I could not make anything of that one." };
-        _rules.Clear(); foreach (var r in Notes.Rules) { BoxContainer row = _slim ? new VBoxContainer() : new HBoxContainer(); row.AddThemeConstantOverride("separation", _slim ? 0 : 24); var seen = Ui.Label(r.Seen, 16, Ui.Dim); if (!_slim) seen.SizeFlagsVertical = SizeFlags.ShrinkCenter; _rules.AddChild(row.With(Sentence(r.Says).Fill(), seen)); }
+        _rules.Clear(); foreach (var r in Notes.Rules)
+        {
+            bool beside = Long(r.Says, 20) + Long(r.Seen, 16) + 24 < _wide; BoxContainer row = beside ? new HBoxContainer() : new VBoxContainer(); row.AddThemeConstantOverride("separation", beside ? 24 : 0);
+            var seen = Ui.Label(r.Seen, 16, Ui.Dim); if (beside) seen.SizeFlagsVertical = SizeFlags.ShrinkCenter; _rules.AddChild(row.With(Sentence(r.Says).Fill(), seen));
+        }
         if (Notes.Rules.Count == 0) _rules.AddChild(Ui.Label(Notes.Word, 20, null, true)); Written?.Invoke(Notes);
     }
+    static float Long(string s, int size) => (Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont).GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
     /// <summary>A rule in words, with its numbers in amber: they are what to change.</summary>
     static RichTextLabel Sentence(string s) { var l = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = Regex.Replace(s, @"\d+(\.\d+)?", $"[color=#{Ui.Accent.ToHtml(false)}]$0[/color]") }; l.AddThemeFontSizeOverride("normal_font_size", 20); return l; }
 
@@ -64,8 +69,8 @@ public partial class HandsCard : VBoxContainer
     /// <summary>The same card over the result of a fight.</summary>
     sealed partial class HandsNote : Modal
     {
-        readonly BattleScreen _b; readonly Action<Package, string> _kept; readonly VBoxContainer _page = new(); HandsCard _card = null!; HandSquad _who; readonly List<HandSquad> _led;
-        public HandsNote(BattleScreen b, List<HandSquad> led, Action<Package, string> kept) : base("Your hands, written down", "I watched what you did without a package and put it into rules. It copies mistakes as faithfully as good ideas.", 960) { (_b, _led, _kept, _who) = (b, led, kept, led[0]); _page.AddThemeConstantOverride("separation", 14); Body.AddChild(_page); Fill(); }
+        const float Inside = 1000; readonly BattleScreen _b; readonly Action<Package, string> _kept; readonly VBoxContainer _page = new(); HandsCard _card = null!; HandSquad _who; readonly List<HandSquad> _led;
+        public HandsNote(BattleScreen b, List<HandSquad> led, Action<Package, string> kept) : base("Your hands, written down", "I watched what you did without a package and put it into rules. It copies mistakes as faithfully as good ideas.", Inside + 44) { (_b, _led, _kept, _who) = (b, led, kept, led[0]); _page.AddThemeConstantOverride("separation", 14); Body.AddChild(_page); Fill(); }
         string Place => $"{_b.Sc.Id} {_who.Tag} {_who.Kind}"; static string Upper(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
         void Fill()
@@ -73,7 +78,7 @@ public partial class HandsCard : VBoxContainer
             _page.Clear(); if (_led.Count > 1) _page.AddChild(MatchupCard.Pair(null, _led.Take(4).Select(s => (Upper(Called(_b, s)), s == _who, (Action)(() => { _who = s; Fill(); }))).ToArray()));
             var (who, rec, end, sc, t, log) = (_who, _b.Rec, _b.EndTick, _b.Sc, _b.World.T.Clone(), _b.World.Log.ToArray()); var had = sc.Squads.Select(q => q.Team != 0 ? q.Package : MyHands.Mostly(rec, end, q.Group, q.Kind)).ToArray();
             LabFight With(Package p) { var f = new LabFight(sc, null, sc.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack); for (int i = 0; i < had.Length; i++) f.Packages[i] = sc.Squads[i] is { Team: 0 } q && q.Group == who.Tag && q.Kind == who.Kind ? p : had[i]; return f; }
-            _page.AddChild(_card = new(false, stop => MyHands.Write(MyHands.Watch(rec, end, t, who, log), With, t, 60, stop))); var word = Ui.Label("", 19, null, true); word.CustomMinimumSize = new(0, 52); _page.AddChild(word);
+            _page.AddChild(_card = new(Inside, stop => MyHands.Write(MyHands.Watch(rec, end, t, who, log), With, t, 60, stop))); var word = Ui.Label("", 19, null, true); word.CustomMinimumSize = new(0, 52); _page.AddChild(word);
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); _page.AddChild(row); row.CustomMinimumSize = new(0, 42);
             _card.Written += n =>
             {
