@@ -36,8 +36,11 @@ public sealed class Shelf(Func<Scenario, bool> open, Func<Scenario, bool> met, I
 
     /// <summary>Every package that comes with the game for the player to use, apart from the answers of the drills.</summary>
     public static List<Package> Shipped() => Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).DistinctBy(p => p.Name).ToList();
+    /// <summary>Everything a list may offer sooner or later, whatever the player has been handed so far. A key and a plan only know a package by its name, so whatever can be put there has to be found by it, in every fight.</summary>
+    public static List<Package> Everything() => ToHand().Concat(Fights.SelectMany(s => s.Squads.Where(q => q.Team == 1).Select(q => q.Package)).OfType<Package>()).DistinctBy(p => p.Name).ToList();
+    static IEnumerable<Package> ToHand() => Shipped().Concat(Challenges.All.SelectMany(s => s.Given)).Concat(Drills.All.Select(d => d.Answer)).Concat(Drills.Rewards.Values).DistinctBy(p => p.Name);
     /// <summary>How many of the packages that come with the game are still to be found.</summary>
-    public int ToFind() { var have = Game().Select(x => x.P.Name).ToHashSet(); return Shipped().Concat(Challenges.All.SelectMany(s => s.Given)).Concat(Drills.All.Select(d => d.Answer)).DistinctBy(p => p.Name).Count(p => !have.Contains(p.Name)); }
+    public int ToFind() { var have = Game().Select(x => x.P.Name).ToHashSet(); return ToHand().Count(p => !have.Contains(p.Name)); }
     /// <summary>A quiet line for the end of a list, or nothing once there is no more to find.</summary>
     public string MoreToFind() => ToFind() is > 0 and var n ? $"{n} more to find. Fights hand them out, and so does every drill you solve." : "";
 }

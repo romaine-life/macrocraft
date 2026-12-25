@@ -27,6 +27,13 @@ public class LabShelfTests(ITestOutputHelper log)
         foreach (var (id, p) in Drills.Rewards) log.WriteLine($"{Drills.All.First(d => d.Id == id).Title}: {p.Name}");
     }
 
+    /// <summary>A key holds a package by its name. One that a list offers and that nobody finds by its name would turn into another package in every other fight.</summary>
+    [Fact] public void WhateverAListOffersIsFoundByItsName()
+    {
+        var found = Shelf.Everything().Select(p => p.Name).ToHashSet(); var every = Fights.Select(s => s.Id).ToList(); foreach (var shelf in new[] { Have(every, Drills.All.Select(d => d.Id)), Have([], all: true), Have([], lost: every) }) Assert.All(shelf.Game().Concat(shelf.Foes()), x => Assert.Contains(x.P.Name, found));
+        Assert.Contains(Challenges.All.SelectMany(s => s.Given), p => Shelf.Shipped().All(x => x.Name != p.Name)); // Harder fights do lend packages that no other list has, so this is about something.
+    }
+
     [Fact] public void NoAnswerComesBeforeItsDrillIsSolved()
     {
         var shipped = Shelf.Shipped().Select(p => p.Name).ToHashSet(); var everything = Have([], all: true); var names = everything.Game().Select(x => x.P.Name).ToHashSet(); foreach (var d in Drills.All) if (!shipped.Contains(d.Answer.Name)) Assert.DoesNotContain(d.Answer.Name, names); Assert.Subset(names, shipped);

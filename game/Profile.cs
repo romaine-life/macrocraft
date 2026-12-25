@@ -65,7 +65,7 @@ public sealed partial class Profile
     static List<string> _unread = new();
 
     /// <summary>What can be on a key in a fight: the packages it gives you, or once editing is unlocked your own and everything else the picker offers.</summary>
-    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(PackagePicker.Shipped()).Concat(PackagePicker.Enemies().Select(e => e.P)).Concat(Shelf.Foes().Select(x => x.P)).Concat(Drills.All.Select(d => d.Answer)).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
+    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(Shelf.Everything()).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
 
     /// <summary>What the player has been handed so far. Lists show this. A fight that is to be tried by hand first keeps its package until then.</summary>
     public static Shelf Shelf => new(s => MenuScreen.Open(Campaign.All.TakeWhile(x => x != s).Count()) && !ByHand(s), Knows, I.Won, I.DrillsDone, I.PackagesSeen, I.UnlockAll);
