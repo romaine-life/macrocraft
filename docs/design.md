@@ -73,7 +73,7 @@ Twelve fights in three parts, each commanded by one of the three rivals.
 2. **Now you write the rules.** First one number is wrong. Then it is about whom to aim at, about reflexes, and about unlearning what the first part taught.
 3. **Enemies that play you.** Decoys, gunners who learn, three roads at once, and at the end a base that has to grow while captains come at it.
 
-The same orders always give the same fight, so a loss can be explained. The result names a cause only after playing the fight again without it, and never says what the better number would be. It can also say when one key press would still have won. ("The result only names a cause it has tried out.") Three losses open the next fight too.
+The same orders give the same fight, so a loss can be explained. The result names a cause only after playing the fight again without it, and never says what the better number would be. It can also say when one key press would still have won. ("The result only names a cause it has tried out.") From the second try on, the top of the screen says whether you stand better than your best try did at that second. Three losses open the next fight too.
 
 ## The lab
 
