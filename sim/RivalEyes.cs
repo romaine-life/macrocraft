@@ -30,7 +30,7 @@ public sealed class Habit
     public float Dodge { get; set; } = -1; public float Ahead { get; set; } = -1;
     /// <summary>
     /// Whether it goes to meet the other side: its share of the ground covered from when it set out until the two could see each other.
-    /// 0 is an army that stayed put until they were upon it, though there was time to set out. Anything that could be read either way is <see cref="Unsure"/>.
+    /// 0 is an army that was still standing there by then, though there was time to set out. Anything that could be read either way is <see cref="Unsure"/>.
     /// </summary>
     public float Came { get; set; } = Unsure; public const float Unsure = .3f, Waits = .2f, Comes = .35f;
 
@@ -67,7 +67,7 @@ public sealed class Spectator(int team, Tuning t)
 {
     sealed class Count { public int Shots, Back, Forward, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(); }
     readonly Dictionary<UnitKind, Count> _n = new(); readonly Dictionary<int, int> _fired = new(); readonly Dictionary<int, (int At, int Tick, UnitKind Kind)> _aim = new(); readonly List<(int Victim, Vector2 From, int Lands, UnitKind Kind)> _flying = new();
-    Glimpse? _first, _last; int _i = -1; bool _inView, _met; float _came = Habit.Unsure; (float Mine, float Theirs)? _out; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
+    Glimpse? _first, _last; int _i = -1; bool _met; float _came = Habit.Unsure; (float Mine, float Theirs)? _out; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
     static float Gap(in Dot a, in Dot b) => Vector2.Distance(a.Pos, b.Pos) - a.Radius - b.Radius;
     static int Find(Dot[] all, int id) { for (int i = 0; i < all.Length; i++) if (all[i].Id == id) return i; return -1; }
 
@@ -109,17 +109,15 @@ public sealed class Spectator(int team, Tuning t)
         });
     }
 
-    /// <summary>How near an enemy has to be before he is upon you.</summary>
-    public const float Upon = 7;
-    /// <summary>Until the two sides are upon each other: notices when this one sets out, and how far each has gone by the time they can see each other.</summary>
+    /// <summary>Until the two sides can see each other: notices when this one sets out, and how far each has gone since. From then on units left alone go for the enemy by themselves, so nothing later can be told from an order.</summary>
     void Meet(Glimpse m)
     {
         Vector2 Mid(Glimpse g, bool ours) { Vector2 s = default; int n = 0; foreach (var u in g.Units) if (u.Team == team == ours) { s += u.Pos; n++; } return n == 0 ? s : s / n; }
         Vector2 a = Mid(_first!, true), b = Mid(_first!, false), way = b - a; if (way.Length() < 1) { _met = true; return; } way = Vector2.Normalize(way); float mine = Vector2.Dot(Mid(m, true) - a, way), theirs = Vector2.Dot(b - Mid(m, false), way), near = float.MaxValue, sight = 0;
         foreach (var u in m.Units) { sight = MathF.Max(sight, t[u.Kind].Sight); if (u.Team == team) foreach (var e in m.Units) if (e.Team != team) near = MathF.Min(near, Vector2.Distance(u.Pos, e.Pos)); }
-        if (_out == null && mine > .4f) _out = (mine, theirs);
-        if (!_inView && near < sight) { _inView = true; if (_out is { } o) { _met = true; float x = MathF.Max(0, mine - o.Mine), y = MathF.Max(0, theirs - o.Theirs); if (x + y > 1) _came = x / (x + y); return; } }
-        // Whoever sets out only now may have waited for them or may just have been slow. Whoever is still standing there when they arrive was waiting, unless it all took no more than a few seconds.
-        if (near < Upon || _out != null) { _met = _inView; if (_out == null && m.Tick - _first!.Tick >= 3.5f * World.Rate) _came = 0; }
+        if (_out == null && mine > .4f) _out = (mine, theirs); if (near >= sight) return; _met = true;
+        // Whoever comes into view within a few seconds has left no time to look round and give an order, so standing there says nothing yet.
+        if (_out is not { } o) { if (m.Tick - _first!.Tick >= 3.5f * World.Rate) _came = 0; return; }
+        float x = MathF.Max(0, mine - o.Mine), y = MathF.Max(0, theirs - o.Theirs); if (x + y > 1) _came = x / (x + y);
     }
 }

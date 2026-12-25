@@ -76,11 +76,11 @@ public partial class RivalRoundTests(ITestOutputHelper log)
     /// <summary>A player needs a moment to look round and give the order. That is not the same as standing there until they arrive.</summary>
     [Fact] public void OnlyAnArmyThatStaysPutIsSaidToWait()
     {
-        foreach (var who in Names) for (int stage = 0; stage < 3; stage++) foreach (float after in new[] { 0, 1.5f, 3, 4.5f, 99 })
+        foreach (var who in Names) for (int stage = 0; stage < 3; stage++) foreach (float after in new[] { 0, 1.5f, 3, 99 })
         {
             var m = RivalMatch.Start(who); for (int i = 0; i < stage * m.StageRounds; i++) m.Finish(-1, new()); var saw = Saw(m, RivalMatch.First, after); log.WriteLine($"{who} stage {stage + 1}, first order after {after} s: {string.Join(", ", saw.Select(x => $"{x.Key} {x.Value.Came:0.00}"))}");
             // Where runners come into view within two seconds nobody can be said to wait, and an order after three says nothing either way.
-            Assert.All(saw.Values, h => Assert.InRange(h.Came, after == 99 ? 0 : after is 3 or 4.5f ? Habit.Waits + .01f : Habit.Comes, after == 99 ? Habit.Unsure : .65f)); if (after == 99 && stage == 0) Assert.All(saw.Values, h => Assert.Equal(0, h.Came)); if (stage > 0 || after is 0 or 1.5f) continue;
+            Assert.All(saw.Values, h => Assert.InRange(h.Came, after == 99 ? 0 : after == 3 ? Habit.Waits + .01f : Habit.Comes, after == 99 ? Habit.Unsure : .65f)); if (after == 99 && stage == 0) Assert.All(saw.Values, h => Assert.Equal(0, h.Came)); if (stage > 0 || after is 0 or 1.5f) continue;
             m.Finish(0, saw); var t = new RivalMind(m, T).Study(); Assert.Equal(after == 99, t.Waits); Assert.Equal(after == 99, t.Beliefs.Contains("You wait for them to come to you."));
         }
     }

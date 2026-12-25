@@ -137,11 +137,10 @@ public sealed class RivalLeader
         _team = team; _waits = waits; float w = s.Width, h = s.Height; bool left = team == 0;
         _places = s.Squads.Where(q => q.Team != team).Select(q => new Vector2(q.X, q.Y)).ToList(); foreach (var (x, y) in new[] { (.8f, .2f), (.8f, .8f), (.5f, .5f), (.2f, .2f), (.2f, .8f) }) _places.Add(new(w * (left ? x : 1 - x), h * y));
     }
-    bool Upon(World w) { foreach (var e in w.SeenBy(_team)) foreach (var u in w.Units) if (u.Team == _team && Vector2.Distance(u.Pos, e.Pos) < Spectator.Upon) return true; return false; }
     /// <summary>Call once before each step.</summary>
     public void Act(World w)
     {
-        if (w.Tick % 15 != 0 || w.Winner >= 0 || (_waits && w.Time < 25 && !Upon(w))) return;
+        if (w.Tick % 15 != 0 || w.Winner >= 0 || (_waits && w.Time < 25 && w.SeenBy(_team).Count == 0)) return;
         foreach (var g in w.Units.Where(u => u.Team == _team && u.Order.Kind == OrderKind.Idle && u.Kind.IsSoldier()).GroupBy(u => u.Kind))
         {
             Vector2 mid = default; int n = 0; foreach (var u in g) { mid += u.Pos; n++; } mid /= n; Vector2? goal = null; float bd = float.MaxValue;
