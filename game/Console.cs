@@ -34,6 +34,12 @@ public abstract partial class Drawn : Control
         if (e is InputEventMouseMotion m) At = m.Position;
         if (e is InputEventMouseButton { Pressed: true } b) { if (b.ButtonIndex is MouseButton.Left or MouseButton.Right) { for (int i = Spots.Count - 1; i >= 0; i--) if (Spots[i].R.HasPoint(b.Position)) { Spots[i].Go(b); break; } AcceptEvent(); } }
     }
+    /// <summary>The packages these units run, by name, the most common first. Counted by hand into a kept list: a unit's record is big, and grouping them would copy every one of them for every drawing.</summary>
+    protected static void Tally(List<UnitFrame> us, List<(Package? P, int N)> into)
+    {
+        into.Clear(); foreach (var u in us) { int i = 0; while (i < into.Count && into[i].P?.Name != u.Package?.Name) i++; if (i == into.Count) into.Add((u.Package, 1)); else into[i] = (into[i].P, into[i].N + 1); }
+        for (int i = 1; i < into.Count; i++) for (int j = i; j > 0 && into[j].N > into[j - 1].N; j--) (into[j], into[j - 1]) = (into[j - 1], into[j]);
+    }
     /// <summary>The tip of the tile under the mouse, and where that tile is on screen.</summary>
     public (Tip T, Rect2 R)? Resting { get { if (At.X >= 0 && IsVisibleInTree()) for (int i = Spots.Count - 1; i >= 0; i--) if (Spots[i].R.HasPoint(At)) return Spots[i].Tip is { } t ? (t, new Rect2(GlobalPosition + Spots[i].R.Position, Spots[i].R.Size)) : null; return null; } }
     /// <summary>A key or tile that was just pressed lights up for a moment, whether or not anything came of it.</summary>
@@ -80,7 +86,7 @@ public partial class SquadTabs : Drawn
     }
 
     // A unit's record is big and these are filled again for every drawing, so they are kept.
-    readonly List<UnitFrame> _us = new(), _loose = new(); static readonly int Orders = Enum.GetValues<OrderKind>().Length;
+    readonly List<UnitFrame> _us = new(), _loose = new(); readonly List<(Package? P, int N)> _by = new(); static readonly int Orders = Enum.GetValues<OrderKind>().Length;
     /// <summary>What most of a squad is doing. Counted by hand, because grouping units copies all of them.</summary>
     static string Doing(List<UnitFrame> us)
     {
@@ -104,8 +110,8 @@ public partial class SquadTabs : Drawn
         {
             bool jam = AbilityBar.Off(us);
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
-            var by = us.GroupBy(u => u.Package?.Name).Select(q => (P: q.First().Package, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
-            if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
+            var by = _by; Tally(us, by); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
+            if (!small) { float room = right - cw - 8 - tx; int size = 17; while (size > 14 && Wide(name, size) > room) size--; Text(p + new Vector2(tx, 22), name, size, tint, room); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
             else if (pk != null || !building) Text(p + new Vector2(right, 43), jam ? "off" : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, jam ? Models.Violet : tint, -1, HorizontalAlignment.Right);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
         }
