@@ -11,7 +11,7 @@ public static class CampaignReport
         var t = new Tuning(); var sw = Stopwatch.StartNew(); int failed = 0;
         var fights = Campaign.All.Where(s => only.Length == 0 || only.Contains(s.Id)).ToList();
         Console.WriteLine($"Win rates over {seeds} fresh attempts, after hundreds of practice attempts. The fight never varies; the player's hands do.");
-        Console.WriteLine($"PASS needs by hand (good) under {HandMax:P0} and hand + packages over {PackageMin:P0}. From fight 5 packages can be edited, so there the edited column decides.\n");
+        Console.WriteLine($"PASS needs by hand (good) under {HandMax:P0} and hand + packages over {PackageMin:P0}. From fight 5 packages can be edited, so there the better of the two decides: hand + given or hand + edited.\n");
         Console.WriteLine($"{"",-17}{"attack-",8} | {"by hand",-33} | {"best given package",-27} | {"hand + given",-13} | {"hand + edited",-13} |");
         Console.WriteLine($"{"fight",-17}{"move",8} | {"casual",7}{"good",7}{"expert",7}{"(12 tries)",12} | {"alone",-27} | {"good",6}{"casual",7} | {"good",6}{"",7} | verdict");
         var notes = new List<string>();
