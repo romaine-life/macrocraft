@@ -158,14 +158,14 @@ public partial class BattleScreen
 
     void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
     {
-        if (Replaying || Over) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
+        if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
         Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, k == OrderKind.Move ? Ui.Good : Ui.Bad); Sfx.Play("order", .6f);
     }
     void Nobody() { _hud.Say("Nobody is selected."); }
     /// <summary>An order that needs no place: stop or hold.</summary>
     public void OrderNow(OrderKind k) => Order(k, default, 0, false);
     /// <summary>Pressing the key again changes nothing, as many hands press A twice. Clicking the lit tile puts the cursor away.</summary>
-    public void StartAim(Cursor c, bool tile = false) { if (Replaying || Over) return; if (Own().Length == 0) { Nobody(); return; } _chain = false; Aim = tile && Aim == c ? Cursor.None : c; }
+    public void StartAim(Cursor c, bool tile = false) { if (Replaying || Over || Waits()) return; if (Own().Length == 0) { Nobody(); return; } _chain = false; Aim = tile && Aim == c ? Cursor.None : c; }
 
     public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
 
@@ -173,7 +173,7 @@ public partial class BattleScreen
     /// <param name="key">The key a finger is on: its call then sounds for as long as it is held.</param>
     public void UsePackage(int slot, bool queue = false, string? key = null)
     {
-        if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
+        if (Replaying || Over || Waits()) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
         _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, key); }
     }
@@ -206,7 +206,7 @@ public partial class BattleScreen
             case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); break;
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
-            case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; _hud.Refresh(); } break;
+            case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;
             case "restart": Retry(); break;
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
@@ -225,14 +225,14 @@ public partial class BattleScreen
     /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
     void Lend(string id, int slot)
     {
-        if (Replaying || Over) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
     }
 
     void Squad(int g, InputEventKey k)
     {
         if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
         {
-            if (Replaying) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
+            if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
             World.Issue(new(0, OrderKind.Idle, own, Group: g)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }

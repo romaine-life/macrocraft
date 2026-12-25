@@ -7,7 +7,7 @@ public partial class BattleScreen
     /// <summary>One key press, aimed at the mouse: no second click, because the timing is the hard part.</summary>
     public void UseAbility()
     {
-        if (Replaying || Over) return; var own = OwnKind(); if (own.Length == 0) { Nobody(); return; }
+        if (Replaying || Over || Waits()) return; var own = OwnKind(); if (own.Length == 0) { Nobody(); return; }
         var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) { No("Nobody you selected has an ability."); return; }
         var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0; // or, for a keg, the enemy to go after
         // A press that cannot do anything says so, instead of sounding like an order that was taken.

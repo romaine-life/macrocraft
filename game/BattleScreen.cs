@@ -6,7 +6,15 @@ namespace Macrocraft.Game;
 public partial class BattleScreen : Node3D
 {
     public readonly Scenario Sc; public World World = null!; public BattleView View = null!; public Recording Rec = null!;
-    public bool Over => World.Winner >= 0; public bool Started, Paused, Replaying; public int ReplayAt;
+    public bool Over => World.Winner >= 0; public bool Started, Replaying; public int ReplayAt;
+    /// <summary>The clock stands still, whether for a pause, in a replay or for planning. Once it runs, the planning is over.</summary>
+    public bool Paused { get => _paused; set { _paused = value; if (!value) _planning = false; } } bool _paused, _planning;
+    /// <summary>The clock waits for the player's plan: somebody has just taken over and it has not run since. Orders count here, as they do before the start.</summary>
+    public bool Planning => _paused && _planning;
+    /// <summary>A pause stops the player too. There is all the time in the world to look, so none of it can be spent on orders.</summary>
+    public bool Frozen => _paused && !_planning && Started && !Over && !Replaying;
+    /// <summary>Whether an order has to wait for the clock. The player is told, so a key never seems dead.</summary>
+    public bool Waits() { if (!Frozen) return false; _hud.OrdersWait(); return true; }
     public Package?[] Slots = new Package?[4]; public Frame Now = null!; Frame _prev = null!, _older = null!;
     double _acc; bool _ended, _rush; float _speed = 1;
     /// <summary>This fight just gave the player a package.</summary>
@@ -87,7 +95,7 @@ public partial class BattleScreen : Node3D
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown();
     }
 
-    /// <summary>Hands an order to the battle. While the clock stands still it is carried out at once, so plans made on pause can be seen.</summary>
+    /// <summary>Hands an order to the battle. While the clock waits for a plan it is carried out at once, so the plan can be seen.</summary>
     protected void Give(Command c)
     {
         Took(c); World.Issue(c); if (Running) { _rush = true; return; }
@@ -174,7 +182,7 @@ public partial class BattleScreen : Node3D
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
         World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
-        Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
+        Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
         var have = Profile.SlotsFor(Sc); for (int i = 0; i < 4; i++) if (Slots[i]?.ToJson() != have[i]?.ToJson()) Slots[i] = have[i]?.Clone();

@@ -27,7 +27,7 @@ public class RewindTests
         if (id != "home-fire") { for (int i = 0; i < 15; i++) again.Step(); Assert.Equal(r.Frames[at + 15].Units.Select(u => u.Pos), again.Units.Select(u => u.Pos)); }
     }
 
-    [Fact] public void OrdersGivenWhilePausedShowAtOnceAndChangeNothingElse()
+    [Fact] public void OrdersGivenBeforeTheClockRunsShowAtOnceAndChangeNothingElse()
     {
         World Run(bool flush) { var w = Campaign.All[0].Build(new Tuning()); for (int i = 0; i < 300; i++) { if (i == 50) { w.Issue(new(0, OrderKind.Move, Mine(w, 1), new(8, 8))); if (flush) { Assert.True(w.Flush()); Assert.All(w.Units.Where(u => u.Team == 0), u => Assert.Equal(OrderKind.Move, u.Order.Kind)); } } w.Step(); } return w; }
         Assert.Equal(Run(false).Units.Select(u => (u.Pos, u.Hp)), Run(true).Units.Select(u => (u.Pos, u.Hp)));

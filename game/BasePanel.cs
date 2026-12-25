@@ -51,7 +51,7 @@ public partial class BasePanel : Control
     /// <summary>Starts a plan, or with -1 hands the base to the player. The key of the plan that is running never stops it.</summary>
     public void Use(int i)
     {
-        if (!Live) return; var (runs, what) = PlanKeys.Press(Using == null ? -1 : _using, i, i >= 0 && _plans[i] != null); string name = runs < 0 ? "" : _plans[runs]!.Name;
+        if (!Live || _b.Waits()) return; var (runs, what) = PlanKeys.Press(Using == null ? -1 : _using, i, i >= 0 && _plans[i] != null); string name = runs < 0 ? "" : _plans[runs]!.Name;
         if (what == PlanPress.NothingThere) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
         if (what is PlanPress.AlreadyRuns or PlanPress.NoneRuns) { Say(what == PlanPress.AlreadyRuns ? $"{name} is already running. {Cap("byhand")} stops it." : "No plan is running. The base is yours."); Sfx.Play("click"); return; }
         // What is stopped or swapped in the middle of a game is for that game only. The next one starts as it was set up.
@@ -143,7 +143,7 @@ public partial class BasePanel : Control
         int idle = Idle().Count; if (idle > 0) Extras.Add(new("idle", $"{idle} idle", "Go to the next worker with nothing to do.", () => null, NextIdle));
     }
     /// <summary>Presses one of the card's buttons, or says why it can't be done.</summary>
-    public void Do(BaseButton c) { if (c.Why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } if (!_b.Started) _b.Begin(); c.Do(); Sfx.Play("click"); }
+    public void Do(BaseButton c) { if (c.Key != "idle" && _b.Waits()) return; if (c.Why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } if (!_b.Started) _b.Begin(); c.Do(); Sfx.Play("click"); }
 
     string? Poor(float cost) => W.Minerals[0] < cost ? $"Not enough minerals. You need {cost:0}." : null;
     public static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
@@ -179,7 +179,7 @@ public partial class BasePanel : Control
         if (_placing is not { } k || b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return false; if (b.ButtonIndex == MouseButton.Right) { Stop(); return true; } Aim();
         if (!_fits) { Say(k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
-        if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
+        if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
         W.Issue(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Build: k)); if (!_b.Started) _b.Begin(); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
     }
 
@@ -191,7 +191,7 @@ public partial class BasePanel : Control
         if (Live && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id == "kind" && NextKind(k.ShiftPressed)) return true;
         if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
         if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id == "byhand") { Use(-1); return true; } if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
-        if (id == "build" && Full) { bool was = _menu; Stop(); _menu = !was; return true; }
+        if (id == "build" && Full) { if (_b.Waits()) return true; bool was = _menu; Stop(); _menu = !was; return true; }
         // Orders can be given faster than the screen is drawn, so the card is brought up to date first.
         DrawCard(); if (!CardUp) return false; int n = id.StartsWith("train") ? id[^1] - '1' : -1; if (n >= 0) { if (n < Cells.Count) Do(Cells[n]); return true; }
         if (Extras.Find(c => c.Key == id) is { } e) { Do(e); return true; } return false;

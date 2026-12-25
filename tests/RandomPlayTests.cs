@@ -34,7 +34,7 @@ public class RandomPlayTests
     [Theory, MemberData(nameof(Fights))] public void AFightWithRandomOrdersNeverBreaksAndReplaysExactly(string id, int seed)
     {
         var sc = All.First(s => s.Id == id); var r = new Random(seed * 7919 + id.Length); var t = new Tuning(); var w = sc.Build(t.Clone()); var packs = Enumerable.Range(0, 6).Select(_ => Odd(r)).Append(new Package()).Append(null).ToArray(); var was = new List<string> { State(w) }; var rec = new Recording(); rec.Add(w);
-        // Some orders are carried out at once, as they are while the game is paused, and the rest on the next step.
+        // Some orders are carried out at once, as they are while somebody who took over is planning, and the rest on the next step.
         while (w.Winner < 0 && w.Tick < 900)
         {
             if (r.Next(10) == 0) for (int n = r.Next(1, 4); n > 0; n--) { w.Issue(Order(r, w, packs)); if (r.Next(2) == 0) w.Flush(); }

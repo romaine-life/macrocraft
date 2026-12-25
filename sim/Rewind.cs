@@ -2,7 +2,7 @@ namespace Macrocraft.Sim;
 
 public sealed partial class World
 {
-    /// <summary>Carries out waiting orders now instead of on the next step, so orders given while paused show at once.</summary>
+    /// <summary>Carries out waiting orders now instead of on the next step, so orders given while the clock waits for a plan show at once.</summary>
     public bool Flush()
     {
         if (_pending.Count == 0) return false;

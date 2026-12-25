@@ -155,3 +155,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Leave**: out of a fight, back to the page it was chosen on. **Main menu**: from any page to the first one.
 - **Carry on**: go on with whatever was interrupted: a paused fight, a match, a run.
 - **Amber button**: the one filled button on a page or card, for what most people want next. Enter presses it.
+- **Pause**: the clock and the player's hands stop together. Looking round, picking units and "Why?" go on working, and orders wait. The clock also stands still for **planning**, before the start and after taking over until it first runs, and there orders count.
