@@ -79,7 +79,7 @@ public partial class Overlay : Control
         foreach (int id in _b.Sel)
         {
             if (_b.World.Get(id) is not { Team: 0 } u || u.S.Building || _b.View.At(id) is not { } at) continue;
-            var from = _b.View.Cam.UnprojectPosition(at); int leg = 0, spot = 0; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
+            var from = _b.View.Screen(at); int leg = 0, spot = 0; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
             void Leg(Order o)
             {
                 if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault(spot); _swaps[spot] = (sw.At + from, sw.N + 1, o.Package); return; }

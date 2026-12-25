@@ -97,7 +97,9 @@ public partial class BattleView : Node3D
     }
     /// <summary>How big one unit of ground is in the middle of the screen.</summary>
     public float PixelsPerUnit => GetViewport().GetVisibleRect().Size.Y / (2 * MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)) * MathF.Max(1, Zoom * 1.026f));
-    public Vector2 Screen(V2 p, float y = 0) => Cam.UnprojectPosition(W(p, y));
+    public Vector2 Screen(V2 p, float y = 0) => Screen(W(p, y));
+    /// <summary>Where a place is on the screen. What is beside or behind the camera has no such place: the engine gives a mirrored one, or one millions of pixels away. So it is moved in front first, and comes out below the window.</summary>
+    public Vector2 Screen(Vector3 at) { var ahead = -Cam.GlobalBasis.Z; float deep = (at - Cam.GlobalPosition).Dot(ahead); return Cam.UnprojectPosition(deep < 1 ? at + ahead * (1 - deep) : at); }
     public Vector3? At(int id) => _views.TryGetValue(id, out var v) ? v.At : null;
 
     /// <summary>A ring painted on the table, under the units and visible through the fog. Ask for it every frame it should show.</summary>
