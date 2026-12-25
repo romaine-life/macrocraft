@@ -1,0 +1,366 @@
+using System.Numerics;
+namespace Macrocraft.Sim;
+
+/// <summary>How good a pair of hands is. Times are in seconds.</summary>
+public sealed record BotSkill(string Name, float Apm, float React, float ReactSpread, float Timing, float LookTime, float Dwell, float Notice, float Slip)
+{
+    /// <summary>React is the delay between something happening and the first order that can depend on it.
+    /// Timing is the usual error in a practised rhythm, Slip the usual error in where a click lands.</summary>
+    public static readonly BotSkill Casual = new("casual", 80, .30f, .05f, .14f, .60f, 1.4f, .45f, .7f);
+    public static readonly BotSkill Good = new("good", 150, .26f, .04f, .06f, .42f, .8f, .80f, .35f);
+    public static readonly BotSkill Expert = new("expert", 250, .22f, .02f, .03f, .30f, .4f, .95f, .2f);
+    public static readonly BotSkill[] All = [Casual, Good, Expert];
+}
+
+public enum FocusOn { Nearest, Weakest, Dangerous }
+public enum StepWay { None, Back, Forward }
+public enum SwapWhen { Never, FacingRanged, Outnumbered, Hurt }
+
+/// <summary>Which package a squad is given, and which one the player swaps to when things change. -1 means by hand.</summary>
+public readonly record struct PackageUse(int First, int Then = -1, SwapWhen When = SwapWhen.Never);
+
+/// <summary>What a player has decided to try. Fights are fixed and retry is instant, so players settle on one by practice.</summary>
+public sealed record BotPlan
+{
+    public bool Wait { get; init; }
+    public StepWay Step { get; init; } = StepWay.Back;
+    /// <summary>Back off when a melee enemy is nearer than this.</summary>
+    public float Room { get; init; } = 5;
+    public FocusOn Focus { get; init; }
+    /// <summary>Extra seconds to stand still for each shot. Too short and the next move cancels it.</summary>
+    public float Linger { get; init; } = .15f;
+    public bool Swing { get; init; } = true;
+    public bool Dodge { get; init; } = true;
+    public bool Fallback { get; init; }
+    /// <summary>Drive all units of one kind as one squad, whatever group they started in.</summary>
+    public bool Merge { get; init; }
+    /// <summary>Send everyone at the same enemy instead of each squad at its nearest.</summary>
+    public bool Together { get; init; } = true;
+    /// <summary>Seconds the shooters hang back behind the front line.</summary>
+    public float Lead { get; init; }
+    /// <summary>By squad key; see <see cref="HumanBot.KeyOf(int, UnitKind, bool)"/>.</summary>
+    public IReadOnlyDictionary<int, PackageUse> Use { get; init; } = new Dictionary<int, PackageUse>();
+
+    public BotPlan Mutate(Random r, IReadOnlyList<int> keys, int packages)
+    {
+        var p = this; int n = 1 + r.Next(3);
+        for (int i = 0; i < n; i++) p = r.Next(packages > 0 ? 16 : 11) switch
+        {
+            0 => p with { Wait = !p.Wait }, 1 => p with { Step = (StepWay)r.Next(3) }, 2 => p with { Room = 3 + r.Next(9) * .5f },
+            3 => p with { Focus = (FocusOn)r.Next(3) }, 4 => p with { Swing = !p.Swing }, 5 => p with { Dodge = !p.Dodge }, 6 => p with { Fallback = !p.Fallback },
+            7 => p with { Merge = !p.Merge }, 8 => p with { Together = !p.Together }, 9 => p with { Lead = r.Next(5) * .75f }, 10 => p with { Linger = r.Next(7) * .05f },
+            _ => p with { Use = Reassign(p.Use, r, keys, packages) },
+        };
+        return p;
+    }
+    static Dictionary<int, PackageUse> Reassign(IReadOnlyDictionary<int, PackageUse> old, Random r, IReadOnlyList<int> keys, int packages)
+    {
+        var d = new Dictionary<int, PackageUse>(old); if (keys.Count == 0) return d;
+        d[keys[r.Next(keys.Count)]] = r.Next(3) > 0 || packages < 2 ? new(r.Next(-1, packages)) : new(r.Next(packages), r.Next(packages), (SwapWhen)r.Next(1, 4));
+        return d;
+    }
+    public string Words(IReadOnlyList<Package> given)
+    {
+        string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
+        var s = new List<string> { Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
+        if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
+        foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
+        return string.Join(", ", s);
+    }
+}
+
+/// <summary>
+/// A stand-in for a person at the keyboard. It reads the battle as it was a reaction time ago, sees only what its side sees,
+/// has a limited number of actions a minute, orders whole squads, and can only order squads near where it is looking.
+/// Call <see cref="Act"/> once before each World.Step.
+/// </summary>
+public sealed class HumanBot
+{
+    /// <summary>Squads farther than this from where the player is looking cannot be given orders.</summary>
+    public const float Screen = 20;
+    /// <summary>Actions that can be fired off in a quick burst before the average rate bites.</summary>
+    public const float Burst = 3;
+
+    public readonly record struct Deed(int Tick, int Squad, int Cost, Vector2 Focus, Vector2 SquadAt, int InfoTick, bool BeforeStart);
+    /// <summary>Everything the player did, for checking that the limits hold.</summary>
+    public readonly List<Deed> Deeds = new();
+    public Vector2 Focus { get; private set; }
+
+    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled; }
+    struct ShellSight { public Vector2 Src, At; public int Fired, Lands; }
+    sealed class View { public int Tick; public readonly List<Sight> Mine = new(), Foes = new(); public readonly List<ShellSight> Shells = new(); }
+    sealed class Squad
+    {
+        public int Key; public UnitKind Kind; public readonly List<Sight> Us = new(); public Vector2 Mid; public float Share;
+        public int NextAt, AttackAt = -999, ShotAt = -999, SwungAt = -999, FellAt = -999, SwapAt = -999, LookedAt, Pkg = -1, Target; public bool MoveNext, Attacking, Ordered; public Vector2 Home; public int DodgeOf = -1; public bool WillDodge;
+    }
+    readonly record struct Want(float Priority, Command Cmd, Action<int> Done);
+
+    readonly BotSkill _k; readonly BotPlan _p; readonly IReadOnlyList<Package> _given; readonly Scenario _s; readonly Random _r;
+    readonly View[] _views = new View[32]; readonly Dictionary<int, Squad> _squads = new(); readonly List<Vector2> _places = new();
+    float _tokens = Burst; int _busyUntil, _blindUntil, _lookedAt, _lag, _selected = -1; View _v = null!; World _w = null!;
+
+    public HumanBot(Scenario s, BotSkill skill, BotPlan plan, int seed)
+    {
+        _s = s; _k = skill; _p = plan; _given = s.Given; _r = new(seed);
+        for (int i = 0; i < _views.Length; i++) _views[i] = new() { Tick = -1 };
+        // Fights are fixed, so after a try or two the player knows where the enemy starts.
+        foreach (var q in s.Squads) if (q.Team == 1) _places.Add(new(q.X, q.Y));
+        _lag = Lag();
+    }
+
+    public static int KeyOf(int tag, UnitKind kind, bool merge) => (merge ? 0 : tag * 100) + (int)kind;
+
+    /// <summary>Plays a whole fight. The fight itself never varies; only the hands do.</summary>
+    public static World Play(Scenario s, Tuning t, BotSkill skill, BotPlan plan, int seed) => Play(s, t, skill, plan, seed, out _);
+    public static World Play(Scenario s, Tuning t, BotSkill skill, BotPlan plan, int seed, out HumanBot bot)
+    {
+        var w = s.Build(t, 1, 0, q => q.Team == 0 ? null : q.Package); bot = new HumanBot(s, skill, plan, seed);
+        while (w.Winner < 0) { bot.Act(w); w.Step(); }
+        return w;
+    }
+
+    float Gauss() { float a = 0; for (int i = 0; i < 6; i++) a += _r.NextSingle(); return (a - 3) / .7071f; }
+    static int Ticks(float s) => (int)MathF.Round(s * World.Rate);
+    int Lag() => Math.Max(Ticks(_k.React - _k.ReactSpread), Ticks(_k.React + Gauss() * _k.ReactSpread));
+    /// <summary>The shortest delay this player ever manages, in ticks.</summary>
+    public int FastestReaction => Ticks(_k.React - _k.ReactSpread);
+    int Around(float seconds) => Math.Max(1, Ticks(seconds + Gauss() * _k.Timing));
+    Vector2 Slip(Vector2 p) => p + new Vector2(Gauss(), Gauss()) * _k.Slip;
+
+    // ---------------------------------------------------------------- seeing
+
+    void Record(World w)
+    {
+        var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear();
+        foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null });
+        // Rules are fooled by decoys; a person can see they are cloth.
+        foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare });
+        foreach (var s in w.Shells) if (s.Team == 1) v.Shells.Add(new() { Src = s.Src, At = s.VictimAt, Fired = s.Fired, Lands = s.Lands });
+    }
+
+    void Group(View v)
+    {
+        foreach (var q in _squads.Values) { q.Us.Clear(); q.Mid = default; q.Share = 0; }
+        foreach (var m in v.Mine)
+        {
+            if (m.Kind >= UnitKind.Worker) continue;
+            int key = m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
+            if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = m.Pos };
+            q.Us.Add(m); q.Mid += m.Pos; q.Share += m.Share;
+        }
+        foreach (var q in _squads.Values) if (q.Us.Count > 0) { q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3) q.Home = q.Mid; }
+    }
+
+    // ---------------------------------------------------------------- acting
+
+    public void Act(World w)
+    {
+        _w = w; Record(w);
+        _tokens = MathF.Min(Burst, _tokens + _k.Apm / 60 * World.Dt);
+        if (w.Tick == 0) Open(w);
+        if (w.Tick < _busyUntil || w.Tick < _blindUntil || _tokens < 1) return;
+        _v = _views[Math.Max(0, w.Tick - _lag) % _views.Length]; Group(_v);
+
+        Want? best = null; Squad? who = null; Squad? away = null; float awayNeed = 0;
+        foreach (var q in _squads.Values)
+        {
+            if (q.Us.Count == 0) continue;
+            if (Vector2.Distance(q.Mid, Focus) > Screen) { float n = NeedFromMinimap(q); if (n > awayNeed) { awayNeed = n; away = q; } continue; }
+            q.LookedAt = w.Tick;
+            if (Decide(q) is { } want && (best == null || want.Priority > best.Value.Priority)) { best = want; who = q; }
+        }
+        // Looking elsewhere costs an action and time, and nothing there can be acted on until it has been taken in.
+        if (away != null && w.Tick - _lookedAt >= Ticks(_k.Dwell) && awayNeed > (best?.Priority ?? 0) + (best == null ? 0 : .5f))
+        {
+            Focus = away.Mid; _lookedAt = w.Tick; _tokens -= 1; _selected = away.Key; int look = Around(_k.LookTime);
+            _busyUntil = w.Tick + look; _blindUntil = _busyUntil + (_lag = Lag()); return;
+        }
+        if (best is not { } b || who == null) return;
+        int cost = _selected == who.Key ? 1 : 2; if (_tokens < cost) return;
+        _tokens -= cost; _selected = who.Key; _busyUntil = w.Tick + Ticks(.1f * cost);
+        w.Issue(b.Cmd); Deeds.Add(new(w.Tick, who.Key, cost, Focus, who.Mid, _v.Tick, false)); who.Ordered = true; b.Done(w.Tick); _lag = Lag();
+    }
+
+    /// <summary>The game waits for the first order, so packages can be picked before the clock starts.</summary>
+    void Open(World w)
+    {
+        Group(_views[0]); Vector2 mid = default; int n = 0;
+        foreach (var q in _squads.Values)
+        {
+            mid += q.Mid * q.Us.Count; n += q.Us.Count;
+            if (Use(q) is { First: >= 0 } u) { w.Issue(SetPackage(q, u.First)); q.Pkg = u.First; Deeds.Add(new(0, q.Key, 0, q.Mid, q.Mid, 0, true)); }
+        }
+        if (n > 0) Focus = mid / n;
+    }
+
+    PackageUse? Use(Squad q) => q.Key < 9900 && _p.Use.TryGetValue(q.Key, out var u) && u.First < _given.Count && u.Then < _given.Count ? u : null;
+    static int[] Ids(Squad q) => q.Us.Select(x => x.Id).ToArray();
+    Command SetPackage(Squad q, int i) => new(0, OrderKind.Idle, Ids(q), SetsPackage: true, Package: i < 0 ? null : _given[i]);
+    UnitStats Stats(UnitKind k) => _w.T[k];
+    bool Shooter(UnitKind k) => Stats(k).Range >= 2;
+
+    float NeedFromMinimap(Squad q)
+    {
+        float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (var f in _v.Foes) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
+        bool minded = q.Pkg >= 0; if (Use(q) is { } u && u.First >= 0 && q.Pkg < 0) return 4;
+        if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
+        return !q.Ordered && !_p.Wait ? 2.5f : MathF.Min(1.2f, since * .12f);
+    }
+
+    // ---------------------------------------------------------------- deciding
+
+    float Ahead => (_w.Tick - _v.Tick) * World.Dt;
+    Vector2 Now(in Sight s) => s.Pos + s.Vel * Ahead;
+
+    Want? Decide(Squad q)
+    {
+        int t = _w.Tick; var s = Stats(q.Kind);
+        // The nearest enemy to any of the squad, and the nearest one that has to touch us to hurt us.
+        float near = float.MaxValue, melee = float.MaxValue, share = q.Share / q.Us.Count; Sight nf = default, mf = default; int inReach = 0;
+        foreach (var u in q.Us)
+        {
+            bool reach = false;
+            foreach (var f in _v.Foes)
+            {
+                if (f.Kind >= UnitKind.Depot && _v.Foes.Count > 1 && near < 99) continue;
+                float g = Vector2.Distance(Now(u), Now(f)) - s.Radius - Stats(f.Kind).Radius; if (g + (Stats(f.Kind).Damage <= 0 ? 6 : 0) < near) { near = g; nf = f; }
+                if (!Shooter(f.Kind) && Stats(f.Kind).Damage > 0 && f.Kind < UnitKind.Worker && g < melee) { melee = g; mf = f; }
+                if (g <= s.Range) reach = true;
+            }
+            if (reach) inReach++;
+        }
+        bool contact = near < MathF.Max(11, s.Range + 1);
+
+        if (Use(q) is { } use && t - q.SwapAt > 45)
+        {
+            bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, _ => false };
+            int want = swap ? use.Then : use.First;
+            if (want != q.Pkg) return new(5, SetPackage(q, want), n => { q.Pkg = want; q.SwapAt = n; q.Attacking = false; });
+        }
+
+        if (_p.Dodge && q.Key < 9900 + 100 && Shell(q) is { } dodge) return dodge;
+        if (t < q.NextAt) return null;
+
+        if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
+            return near < 6 && s.Speed > 0 ? Go(q, 4, Away(q, 5), n => q.NextAt = n + Around(.6f)) : null;
+
+        if (!contact) return Travel(q);
+
+        if (q.Pkg >= 0)
+        {
+            if (q.Attacking && !Idle(q)) return null;
+            return Strike(q, 3, nf, false, n => q.NextAt = n + Ticks(.8f));
+        }
+
+        if (_p.Fallback && share < .4f && near < 7 && t - q.FellAt > 240 && _squads.Values.Any(o => o != q && o.Us.Count > 0 && o.Share / o.Us.Count > .6f))
+            return Go(q, 3.5f, Away(q, 7), n => { q.FellAt = n; q.NextAt = n + Around(2f); q.MoveNext = false; });
+
+        if (s.Damage <= 0) // bait: show itself, then run when hurt
+            return near < 5 ? Go(q, 2, Away(q, 4), n => q.NextAt = n + Around(.8f)) : Strike(q, 1.5f, nf, false, n => q.NextAt = n + Around(1.2f));
+
+        if (Shooter(q.Kind))
+        {
+            bool pressed = melee < _p.Room, recoil = s.PlantedReload < 1;
+            if (q.MoveNext)
+            {
+                int again = Math.Max(t + 3, q.ShotAt + Around(s.Cooldown + .05f));
+                if (pressed) return Go(q, 3.6f, Away(q, 5), n => { q.MoveNext = false; q.NextAt = Math.Max(n + 3, again); });
+                if (recoil && _p.Step != StepWay.None)
+                    return Go(q, 2.4f, _p.Step == StepWay.Back ? Away(q, 1.5f) : q.Mid + Dir(Now(nf) - q.Mid) * 1.5f, n => { q.MoveNext = false; q.NextAt = Math.Max(n + 3, again); });
+                q.MoveNext = false; q.NextAt = again; return null;
+            }
+            // Too close for a lobber to fire at all: walk first.
+            if (near < s.MinRange) return Go(q, 3.6f, Away(q, 5), n => q.NextAt = n + Around(.5f));
+            // Units turn before they aim, so a shot after backing off needs the turn as well as the aim.
+            float turn = q.Attacking ? .03f : 120 / _w.T.TurnRate, wait = turn + s.Windup + _p.Linger + (inReach * 2.5f >= q.Us.Count ? 0 : Math.Clamp((near - s.Range + 1f) / s.Speed, .05f, .7f));
+            return Strike(q, 3, nf, _p.Focus != FocusOn.Nearest, n => { q.AttackAt = n; int fired = n + Around(wait); q.ShotAt = fired; q.MoveNext = true; q.NextAt = fired; });
+        }
+
+        // Melee: run past and close in from behind once, then fight, changing target now and then.
+        if (_p.Swing && near is > .5f and < 4.5f && t - q.SwungAt > 150 && q.Us.Count > 2)
+            return Go(q, 3.2f, Now(nf) + Dir(Now(nf) - q.Mid) * 1.8f, n => { q.SwungAt = n; q.NextAt = n + Around((near + 1.6f) / s.Speed); });
+        if (q.Attacking && _p.Focus == FocusOn.Nearest && !Idle(q)) { q.NextAt = t + 10; return null; }
+        return Strike(q, 2.2f, nf, _p.Focus != FocusOn.Nearest, n => q.NextAt = n + Around(.9f));
+    }
+
+    static bool Idle(Squad q) { int n = 0; foreach (var u in q.Us) if (u.Idle) n++; return n * 2 >= q.Us.Count; }
+    float Strength(List<Sight> side, Vector2 at) { float s = 0; foreach (var u in side) if (u.Kind < UnitKind.Worker && Vector2.Distance(u.Pos, at) < 11) s += Stats(u.Kind).Cost * u.Share; return s; }
+
+    Want Go(Squad q, float pri, Vector2 to, Action<int> done) => new(pri, new(0, OrderKind.Move, Ids(q), _w.Map.Clamp(Slip(to), .5f)), n => { q.Attacking = false; done(n); });
+
+    Want? Strike(Squad q, float pri, in Sight nearest, bool pick, Action<int> done)
+    {
+        var s = Stats(q.Kind); int id = 0; float bs = float.MaxValue; var ids = Ids(q);
+        if (pick) foreach (var f in _v.Foes)
+        {
+            float d = Vector2.Distance(Now(f), q.Mid); if (d > s.Range + (Shooter(q.Kind) ? 2.5f : 5) || f.Kind >= UnitKind.Depot) continue;
+            if (Stats(f.Kind).Damage <= 0) d += 20;
+            float v = _p.Focus == FocusOn.Weakest ? f.Hp + d * 2 : d - Stats(f.Kind).Threat * 6; if (f.Id == q.Target) v -= 8; if (v < bs) { bs = v; id = f.Id; }
+        }
+        void After(int n) { q.Attacking = true; done(n); }
+        if (id != 0) return new(pri, new(0, OrderKind.AttackUnit, ids, default, id), n => { q.Target = id; After(n); });
+        return new(pri, new(0, OrderKind.Attack, ids, _w.Map.Clamp(Slip(Now(nearest)), .5f)), After);
+    }
+
+    Want? Shell(Squad q)
+    {
+        foreach (var s in _v.Shells)
+        {
+            float left = (s.Lands - _w.Tick) * World.Dt; if (left < .15f) continue;
+            bool ours = false; foreach (var u in q.Us) if (Vector2.Distance(Now(u), s.At) < 1.9f) { ours = true; break; }
+            if (!ours) continue; int id = s.Fired * 4096 + (int)(s.At.X * 8) * 64 + (int)(s.At.Y * 8);
+            // Each shell is either noticed in time or not; looking twice does not help.
+            if (q.DodgeOf != id) { q.DodgeOf = id; q.WillDodge = _r.NextSingle() < _k.Notice; }
+            if (!q.WillDodge) continue;
+            var fly = Dir(s.At - s.Src); var side = new Vector2(-fly.Y, fly.X); if (Vector2.Dot(side, q.Mid - s.At) < 0) side = -side;
+            var to = q.Mid + side * 3; if (_w.Map.Blocked(to, .5f)) to = q.Mid - side * 3;
+            return Go(q, 4, to, n => { q.WillDodge = false; q.MoveNext = false; q.NextAt = n + Around(MathF.Min(left, .8f)); });
+        }
+        return null;
+    }
+
+    Want? Travel(Squad q)
+    {
+        int t = _w.Tick; bool idle = !q.Ordered || !q.Attacking || Idle(q); if (!idle) return null;
+        var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 9900) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
+        // Anything on the minimap first, then the places it is known to start from.
+        Vector2? goal = null; float bd = float.MaxValue;
+        foreach (var f in _v.Foes) { float d = Vector2.Distance(f.Pos, army) + (f.Kind >= UnitKind.Depot ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
+        if (_p.Wait)
+        {
+            if (goal != null && bd < 16) { }
+            else if (Vector2.Distance(q.Mid, q.Home) > 3) goal = q.Home;
+            // Waiting forever wins nothing: once it has been quiet a while, go and look.
+            else if (t < 60 * World.Rate || _s.SurviveFor > 0) return null;
+        }
+        if (goal == null)
+        {
+            _places.RemoveAll(p => _v.Mine.Any(m => Vector2.Distance(m.Pos, p) < 4));
+            foreach (var p in _places) { float d = Vector2.Distance(p, army); if (d < bd) { bd = d; goal = p; } }
+            goal ??= new Vector2(3 + _r.NextSingle() * (_s.Width - 6), 3 + _r.NextSingle() * (_s.Height - 6));
+        }
+        if (_p.Lead > 0 && Shooter(q.Kind) && t < _p.Lead * World.Rate) return null;
+        var at = Slip(goal.Value); bool raw = Stats(q.Kind).Damage <= 0;
+        return new(1 + (q.Ordered ? 0 : 1), new(0, OrderKind.Attack, Ids(q), _w.Map.Clamp(at, .5f)), n => { q.Attacking = true; q.MoveNext = false; q.NextAt = n + Ticks(raw ? 1.5f : .8f); });
+    }
+
+    static Vector2 Dir(Vector2 v) { float l = v.Length(); return l < 1e-5f ? default : v / l; }
+
+    /// <summary>A way out for the whole squad, judged by eye: away from the crowd, not into a wall or a corner.</summary>
+    Vector2 Away(Squad q, float far)
+    {
+        Vector2 best = q.Mid; float bs = float.MinValue; var going = Dir(q.Us[0].Vel);
+        for (int i = 0; i < 16; i++)
+        {
+            float a = i * MathF.Tau / 16; var dir = new Vector2(MathF.Cos(a), MathF.Sin(a)); var p = q.Mid + dir * 2;
+            if (_w.Map.Blocked(p, .8f) || !_w.Map.Clear(q.Mid, p, .4f)) continue;
+            float near = float.MaxValue, sum = 0; int n = 0;
+            foreach (var f in _v.Foes) { if (Stats(f.Kind).Damage <= 0) continue; float d = Vector2.Distance(p, Now(f)); if (d > 14) continue; near = MathF.Min(near, d); sum += d; n++; }
+            if (n == 0) break;
+            float s = near + sum / n * .5f + Vector2.Dot(dir, going) * .5f; if (_w.Map.Blocked(q.Mid + dir * 5, .8f)) s -= 1.4f;
+            if (s > bs) { bs = s; best = q.Mid + dir * far; }
+        }
+        return best;
+    }
+}
