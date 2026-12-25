@@ -1,0 +1,16 @@
+# Decisions
+
+Design and technical calls, newest last, each with its reason. Overrule any of them.
+
+1. **Godot 4.7 with C#.** The lab has to run a hundred fights quickly and the package search thousands; C# is fast enough and GDScript is not. No editor work is ever needed.
+2. **The battle simulation is a separate library (`sim/`) with no Godot in it.** The game, lab, tests and package search all run the same rules.
+3. **The simulation is deterministic.** Same fight, same orders, same result, so replays and "jump to where it went wrong" are exact.
+4. **A package has three parts: Attack, Left alone, Reflexes.** Reflexes are the only part that can interrupt a move, and are off by default, so movement belongs to the player.
+5. **Fights are fixed.** Retrying with what you learned is the point (Nelson, 2026-12-24).
+6. **Enemies run the same kind of packages as the player.** Reading and fooling an enemy script is a skill.
+7. **Reflexes run before everything, whatever the order.** They are the only part that can interrupt a move or a shot being aimed.
+8. **An action that cannot do anything falls through to the next rule.** "Back away until 5 apart" is skipped once you are 5 apart, so short rule lists read naturally.
+9. **Rifles reload slowly until they move.** That one number makes the starter unit bad when it stands still and good when it is microed.
+10. **Shells hide their landing point until the last 0.4 seconds.** The defender must bet on dodging or holding, and the shooter on aiming straight or ahead. Both sides' recent habits can be used in rules.
+11. **War-table look.** Units are miniatures on team-coloured bases: easy to read in a crowd, and achievable without an artist.
+12. **Live view and replay draw from the same recorded frames**, so a replay cannot disagree with what happened.

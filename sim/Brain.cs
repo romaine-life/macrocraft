@@ -1,0 +1,325 @@
+using System.Numerics;
+namespace Macrocraft.Sim;
+
+// How a unit decides what to do: the player's order first, then its package, then built-in behaviour.
+public sealed partial class World
+{
+    void Decide(Unit u)
+    {
+        var near = NearestSeen(u, u.S.Sight + 2);
+        if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
+        u.Aim = ShotAim.Normal;
+        // Never break off a shot already being aimed, except for a dodge reflex.
+        bool aiming = u.Phase == Phase.Windup;
+        int keepRule = u.RuleIndex, keepAim = u.AimIndex; var keepPart = u.RulePart;
+        u.RuleIndex = u.AimIndex = -1;
+
+        if (u.Package is { } p)
+        {
+            if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
+            if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); u.Aim = _aimKeep.GetValueOrDefault(u.Id); return; }
+            if (near != null)
+            {
+                if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
+                {
+                    if (u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) Finish(u);
+                    if (u.Order.Kind != OrderKind.Idle && Run(u, p.Attack, Part.Attack, false)) return;
+                }
+                else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && p.LeftAlone.Count > 0 && Run(u, p.LeftAlone, Part.LeftAlone, false)) return;
+            }
+        }
+        else if (aiming) return;
+
+        switch (u.Order.Kind)
+        {
+            case OrderKind.Move: Walk(u); break;
+            case OrderKind.Hold: { var t = PickDefault(u, u.S.Range); if (t != null && CanHit(u, t)) { u.Target = t.Id; u.Fire = t; } break; }
+            case OrderKind.AttackUnit:
+            {
+                var t = Get(u.Order.Target);
+                if (t == null) { Finish(u); break; }
+                if (_seen[u.Team].Contains(t)) Engage(u, t); else u.MoveTo = t.Pos;
+                break;
+            }
+            case OrderKind.Attack:
+            {
+                var t = Keep(u) ?? PickDefault(u, u.S.Sight);
+                if (t != null) Engage(u, t); else Walk(u);
+                break;
+            }
+            default:
+            {
+                if (u.Job != 0 || u.Kind == UnitKind.Worker) break;
+                var t = Keep(u) ?? PickDefault(u, MathF.Max(T.AutoAcquire, u.S.Range));
+                if (t != null && Vector2.Distance(u.Pos, u.Start) < 1000) Engage(u, t);
+                break;
+            }
+        }
+    }
+    readonly Dictionary<int, ShotAim> _aimKeep = new();
+
+    void Walk(Unit u)
+    {
+        float d = Vector2.Distance(u.Pos, u.Order.Point);
+        if (d < 0.12f) { Finish(u); return; }
+        // Close enough, and leaning on a squadmate who already stopped: call it arrived.
+        if (d < 2.6f)
+            foreach (var o in Units)
+                if (o != u && o.Team == u.Team && o.Order.Kind == OrderKind.Idle && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Order.Point) < d) { Finish(u); return; }
+        u.MoveTo = u.Order.Point;
+    }
+
+    /// <summary>Without a package, a unit sticks to a target it can reach.</summary>
+    Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && _seen[u.Team].Contains(t) && !t.S.Building ? t : null; }
+
+    Unit? PickDefault(Unit u, float within)
+    {
+        Unit? best = null; float bs = float.MaxValue;
+        foreach (var e in _seen[u.Team])
+        {
+            if (!e.Alive) continue; float d = Gap(u, e); if (d > within) continue;
+            float s = d + (e.S.Building ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
+        }
+        return best;
+    }
+
+    void Engage(Unit u, Unit t)
+    {
+        u.Target = t.Id;
+        if (!u.Fights) { if (Gap(u, t) > 5) u.MoveTo = t.Pos; return; }
+        float g = Gap(u, t);
+        if (CanHit(u, t)) u.Fire = t;
+        else if (g < u.S.MinRange) u.MoveTo = u.Pos + Away(u) * 2;
+        else u.MoveTo = t.Pos;
+    }
+
+    // ---------------------------------------------------------------- packages
+
+    /// <summary>Runs a rule list top to bottom. Aim rules set the target; the first Do rule that can act wins.</summary>
+    bool Run(Unit u, List<Rule> rules, Part part, bool aiming)
+    {
+        Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null;
+        bool aimed = target != null;
+        target ??= Get(u.Target) is { } k && k.Team != u.Team && _seen[u.Team].Contains(k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
+        for (int i = 0; i < rules.Count; i++)
+        {
+            var r = rules[i]; if (!r.On) continue;
+            if (r.IsAim && (aimed || aiming)) continue;
+            if (aiming && r.Do != Act.Dodge) continue;
+            bool ok = true; foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
+            if (!ok) continue;
+            if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; u.AimIndex = i; } continue; }
+            if (target != null) u.Target = target.Id;
+            if (Do(u, r, target))
+            {
+                if (aiming) { u.Phase = Phase.Ready; u.Reload = 0; }
+                u.RulePart = part; u.RuleIndex = i; _aimKeep[u.Id] = u.Aim; return true;
+            }
+        }
+        return false;
+    }
+
+    int Count(Unit u, float within, UnitKind? type, bool friends)
+    {
+        int n = 0;
+        if (friends) { foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) <= within) n++; }
+        else foreach (var o in _seen[u.Team]) if (o.Alive && (type == null || o.Looks == type) && Gap(u, o) <= within) n++;
+        return n;
+    }
+
+    float Ratio(Unit u, float within)
+    {
+        float us = 0, them = 0;
+        foreach (var o in Units) if (o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) <= within) us += o.S.Cost * o.HpShare;
+        foreach (var o in _seen[u.Team]) if (o.Alive && !o.S.Building && Gap(u, o) <= within) them += (o.Kind == UnitKind.Decoy ? T[UnitKind.Lobber].Cost : o.S.Cost) * o.LooksHpShare;
+        return them <= 0 ? 99 : us / them;
+    }
+
+    bool Holds(Unit u, Condition c, Unit? t)
+    {
+        float v = c.Value;
+        switch (c.Kind)
+        {
+            case Cond.Always: return true;
+            case Cond.WeaponReady: return u.Reload <= 0;
+            case Cond.Reloading: return u.Reload > 0;
+            case Cond.MovedSinceShot: return u.MovedSinceShot >= T.RecoilClearDistance;
+            case Cond.HealthBelow: return u.HpShare * 100 < v;
+            case Cond.HealthAbove: return u.HpShare * 100 > v;
+            case Cond.TargetedBy: return u.AttackersNow >= v;
+            case Cond.EnemyWithin: return NearestSeen(u, v, c.Type) != null;
+            case Cond.NoEnemyWithin: return NearestSeen(u, v, c.Type) == null;
+            case Cond.TargetWithin: return t != null && Gap(u, t) <= v;
+            case Cond.TargetBeyond: return t != null && Gap(u, t) > v;
+            case Cond.TargetIs: return t != null && (c.Type == null || t.Looks == c.Type);
+            case Cond.TargetHealthBelow: return t != null && t.LooksHpShare * 100 < v;
+            case Cond.TargetComingAtMe: return t != null && t.Vel != default && Vector2.Dot(Dir(t.Vel), Dir(u.Pos - t.Pos)) > 0.7f;
+            case Cond.EnemiesSeen: return Count(u, c.Within, c.Type, false) >= v;
+            case Cond.FewerEnemiesThan: return Count(u, c.Within, c.Type, false) < v;
+            case Cond.AlliesNear: return Count(u, c.Within, null, true) >= v;
+            case Cond.FewerAlliesThan: return Count(u, c.Within, null, true) < v;
+            case Cond.WeOutnumber: return Ratio(u, c.Within) >= v;
+            case Cond.TheyOutnumber: return Ratio(u, c.Within) <= 1 / MathF.Max(0.01f, v);
+            case Cond.SurroundedOn: return t != null && Sides(t) >= v;
+            case Cond.ShellComing: return u.Shell != null;
+            case Cond.EnemyDodgedInARow: return Mem[u.Team].Dodged >= v;
+            case Cond.EnemyHeldInARow: return Mem[u.Team].Held >= v;
+            case Cond.EnemyLedInARow: return Mem[u.Team].Led >= v;
+            case Cond.EnemyAimedStraightInARow: return Mem[u.Team].Straight >= v;
+            case Cond.Chance: return u.Coin * 100 < v;
+            case Cond.FightingFor: return u.EngagedFor >= v;
+            case Cond.NearWall: { var e = NearestSeen(u, 14); return e != null && Map.Blocked(u.Pos + Dir(u.Pos - e.Pos) * v, u.S.Radius); }
+        }
+        return false;
+    }
+
+    Unit? PickAim(Unit u, Rule r)
+    {
+        if (r.Do == Act.AimWithSquad)
+        {
+            Unit? top = null; int tn = 0;
+            foreach (var e in _seen[u.Team])
+            {
+                if (!e.Alive || Gap(u, e) > u.S.Range + 2) continue; int n = 0;
+                foreach (var o in Units) if (o.Team == u.Team && o.Target == e.Id && Gap(u, o) < 10) n++;
+                if (n > tn || (n == tn && top != null && e.Id < top.Id)) { tn = n; top = e; }
+            }
+            return tn > 0 ? top : null;
+        }
+        Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f;
+        foreach (var e in _seen[u.Team])
+        {
+            if (!e.Alive || (e.S.Building && r.Type != e.Kind)) continue; float d = Gap(u, e), s;
+            // Prefer what can be hit now; only look farther when nothing is in reach.
+            float far = d > reach ? 100 + d * 10 : 0;
+            switch (r.Do)
+            {
+                case Act.AimNearest: s = d; break;
+                case Act.AimWeakest: s = far + e.LooksHp * 0.1f + d * 0.01f; break;
+                case Act.AimMostDangerous: s = far - e.S.Threat * 5 + d * 0.1f; break;
+                case Act.AimType: if (r.Type != null && e.Looks != r.Type) continue; s = d; break;
+                case Act.AimFarthest: if (d > reach) continue; s = -d; break;
+                case Act.AimFinishable: if (d > reach || e.LooksHp > u.S.Damage) continue; s = d; break;
+                default: continue;
+            }
+            if (e.Id == u.Target) s -= 0.35f; // a little loyalty stops flicking between equals
+            if (s < bs) { bs = s; best = e; }
+        }
+        return best;
+    }
+
+    bool Do(Unit u, Rule r, Unit? t)
+    {
+        switch (r.Do)
+        {
+            case Act.Shoot: case Act.ShootStraight: case Act.ShootAhead:
+                if (t == null || !u.Fights) return false;
+                u.Aim = r.Do == Act.ShootAhead ? ShotAim.Ahead : ShotAim.Straight; Engage(u, t); return true;
+            case Act.Chase:
+                if (t == null || Gap(u, t) <= MathF.Max(0.05f, r.Value)) return false;
+                u.MoveTo = t.Pos; return true;
+            case Act.BackAway:
+            {
+                var e = NearestSeen(u, r.Value, null, true); if (e == null) return false;
+                var d = Away(u); if (d == default) return false;
+                u.MoveTo = u.Pos + d * 2; return true;
+            }
+            case Act.BackToSquad:
+            {
+                Vector2 m = default; int n = 0;
+                foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) < 14) { m += o.Pos; n++; }
+                if (n == 0) return false; m /= n;
+                // Aim for the far side of the squad from the enemy.
+                var e = NearestSeen(u, 14); if (e != null) m += Dir(m - e.Pos) * 2.5f;
+                if (Vector2.Distance(m, u.Pos) < 0.7f) return false; u.MoveTo = Map.Clamp(m, u.S.Radius); return true;
+            }
+            case Act.BackToStart: if (Vector2.Distance(u.Pos, u.Start) < 0.7f) return false; u.MoveTo = u.Start; return true;
+            case Act.HoldStill: return true;
+            case Act.Dodge:
+            {
+                if (u.Shell is not { } s) return false;
+                var from = u.Pos - s.VictimAt; var dir = from.Length() < 0.35f ? Dir(s.VictimAt - s.Src) : Dir(from);
+                if (Vector2.Distance(u.Pos, s.VictimAt) > s.Splash + u.S.Radius + 0.2f) return false;
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = (k + 1) / 2 * 0.6f * ((k & 1) == 0 ? 1 : -1); var dd = Rotate(dir, a);
+                    if (!Map.Blocked(u.Pos + dd * 1.8f, u.S.Radius)) { u.MoveTo = u.Pos + dd * 2; return true; }
+                }
+                return false;
+            }
+            case Act.Surround: return TakeSide(u, t);
+            case Act.Regroup:
+            {
+                Vector2 m = u.Pos; int n = 1; float far = 0;
+                foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) < 14) { m += o.Pos; n++; far = MathF.Max(far, Gap(u, o)); }
+                m /= n; if (n < 2 || far < 1.2f + 0.8f * MathF.Sqrt(n)) return false;
+                if (Vector2.Distance(m, u.Pos) > 1.2f) u.MoveTo = m; return true;
+            }
+            case Act.Spread:
+            {
+                Unit? c = null; float bd = r.Value;
+                foreach (var o in Units) if (o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } }
+                if (c == null) return false; var dir = Dir(u.Pos - c.Pos); if (dir == default) dir = Rotate(new(1, 0), u.Id);
+                if (Map.Blocked(u.Pos + dir * 0.6f, u.S.Radius)) return false;
+                u.MoveTo = u.Pos + dir; return true;
+            }
+            case Act.Flank:
+            {
+                if (t == null) return false;
+                var face = new Vector2(MathF.Cos(t.Facing), MathF.Sin(t.Facing)); var rel = Dir(u.Pos - t.Pos);
+                if (Vector2.Dot(face, rel) < -0.25f) return false;
+                u.MoveTo = Orbit(u, t, MathF.Atan2(-face.Y, -face.X)); return true;
+            }
+            case Act.Continue: if (u.Order.Kind is OrderKind.Idle or OrderKind.Hold) return false; Walk(u); return true;
+        }
+        return false;
+    }
+
+    static Vector2 Rotate(Vector2 v, float a) { float c = MathF.Cos(a), s = MathF.Sin(a); return new(v.X * c - v.Y * s, v.X * s + v.Y * c); }
+
+    /// <summary>A step around the target toward the given side of it, keeping just outside its body.</summary>
+    Vector2 Orbit(Unit u, Unit t, float angle)
+    {
+        float now = MathF.Atan2(u.Pos.Y - t.Pos.Y, u.Pos.X - t.Pos.X), d = Wrap(angle - now), ring = u.S.Radius + t.S.Radius + MathF.Max(u.S.Range * 0.6f, 0.15f);
+        float dist = Vector2.Distance(u.Pos, t.Pos);
+        if (dist > ring + 4) return t.Pos + Rotate(new(1, 0), angle) * ring;
+        if (MathF.Abs(d) > 0.5f) { ring += 0.7f; now += Math.Clamp(d, -0.6f, 0.6f); } else now = angle;
+        return Map.Clamp(t.Pos + new Vector2(MathF.Cos(now), MathF.Sin(now)) * ring + t.Vel * 0.2f, u.S.Radius);
+    }
+
+    bool TakeSide(Unit u, Unit? t)
+    {
+        if (t == null) return false;
+        var mates = new List<(float A, Unit U)>();
+        foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) < 7) mates.Add((MathF.Atan2(o.Pos.Y - t.Pos.Y, o.Pos.X - t.Pos.X), o));
+        if (mates.Count == 0) return false;
+        mates.Sort((x, y) => x.A != y.A ? x.A.CompareTo(y.A) : x.U.Id.CompareTo(y.U.Id));
+        int max = Math.Min(mates.Count, 6), me = mates.FindIndex(m => m.U == u);
+        if (me < 0) return false;
+        // Whoever is closest keeps its place and the others fan out from it in order.
+        int lead = 0; float bd = float.MaxValue; for (int i = 0; i < mates.Count; i++) { float g = Gap(mates[i].U, t); if (g < bd) { bd = g; lead = i; } }
+        float want = mates[lead].A + (me - lead) * MathF.Tau / max, off = MathF.Abs(Wrap(want - mates[me].A));
+        if (off < 0.45f || (CanHit(u, t) && u.Reload <= 0 && off < 0.9f)) { Engage(u, t); return true; }
+        u.MoveTo = Orbit(u, t, want); return true;
+    }
+
+    /// <summary>The best way out: away from the enemies nearby, but not into a wall or a corner.</summary>
+    Vector2 Away(Unit u)
+    {
+        if (Tick - u.AwayTick < 4) return u.AwayDir;
+        Span<Vector2> foes = stackalloc Vector2[8]; int n = 0;
+        foreach (var e in _seen[u.Team]) if (e.Alive && e.S.Threat >= 0.3f && Gap(u, e) < 9 && n < 8) foes[n++] = e.Pos + e.Vel * 0.3f;
+        if (n == 0) return default;
+        Vector2 best = default; float bs = float.MinValue, step = MathF.Max(1.2f, u.S.Speed * 0.6f);
+        for (int k = 0; k < 16; k++)
+        {
+            var dir = Rotate(new(1, 0), k * MathF.Tau / 16); var p = u.Pos + dir * step;
+            if (Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f)) continue;
+            float near = float.MaxValue, sum = 0; for (int i = 0; i < n; i++) { float d = Vector2.Distance(p, foes[i]); near = MathF.Min(near, d); sum += d; }
+            float s = near + sum / n * 0.4f + Vector2.Dot(dir, u.AwayDir) * 0.35f;
+            if (Map.Blocked(u.Pos + dir * step * 2.5f, u.S.Radius)) s -= 0.9f;
+            if (s > bs) { bs = s; best = dir; }
+        }
+        u.AwayTick = Tick; return u.AwayDir = best;
+    }
+}

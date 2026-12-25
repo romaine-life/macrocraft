@@ -1,0 +1,85 @@
+using System.Numerics;
+namespace Macrocraft.Sim;
+
+/// <summary>A block of units that starts, or arrives, together.</summary>
+public sealed record Squad(int Team, UnitKind Kind, int Count, float X, float Y)
+{
+    public Package? Package { get; init; }
+    /// <summary>Seconds into the fight that it appears. Zero means it is there from the start.</summary>
+    public float At { get; init; }
+    /// <summary>Where it attacks toward, or null to stay put until something comes into view.</summary>
+    public Vector2? Attack { get; init; }
+    /// <summary>Seconds after appearing that it sets off.</summary>
+    public float Delay { get; init; }
+    public int PerRow { get; init; } = 4;
+    public float Facing { get; init; }
+    /// <summary>Control group the player's units start in.</summary>
+    public int Group { get; init; }
+    public bool Protect { get; init; }
+}
+
+/// <summary>One fight, always the same: map, squads, what the player is given and what wins.</summary>
+public sealed class Scenario
+{
+    public string Id = "", Title = "", Brief = "", Lesson = "", Hint = "";
+    public float Width = 48, Height = 32; public Wall[] Walls = [];
+    public List<Squad> Squads = new();
+    public List<Package> Given = new();
+    public bool CanEdit, Economy;
+    public float SurviveFor, TimeLimit = 240;
+    public float StartMinerals;
+
+    /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
+    public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
+    {
+        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit };
+        w.Schedule(Squads, jitter, pick);
+        w.SetUpEconomy(this);
+        return w;
+    }
+}
+
+public sealed partial class World
+{
+    readonly List<(int Tick, Squad S, int[]? Units)> _waves = new();
+    float _jitter; Func<Squad, Package?>? _pick;
+    /// <summary>Control groups the player starts with.</summary>
+    public readonly Dictionary<int, List<int>> StartGroups = new();
+
+    public void Schedule(IEnumerable<Squad> squads, float jitter = 0, Func<Squad, Package?>? pick = null)
+    {
+        _jitter = jitter; _pick = pick;
+        foreach (var s in squads) if (s.At <= 0) Arrive(s); else _waves.Add(((int)(s.At * Rate), s, null));
+        MoreComing = _waves.Any(x => x.Units == null && x.S.Team == 1);
+        Look();
+    }
+
+    void Arrive(Squad s)
+    {
+        float gap = T[s.Kind].Radius * 2 + 0.25f; int rows = (s.Count + s.PerRow - 1) / s.PerRow; var ids = new List<int>();
+        for (int i = 0; i < s.Count; i++)
+        {
+            int row = i / s.PerRow, col = i % s.PerRow, inRow = Math.Min(s.PerRow, s.Count - row * s.PerRow);
+            var p = new Vector2(s.X + (row - (rows - 1) / 2f) * gap * (s.Team == 0 ? -1 : 1), s.Y + (col - (inRow - 1) / 2f) * gap);
+            if (_jitter > 0) p += new Vector2(Rand() - .5f, Rand() - .5f) * 2 * _jitter;
+            var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI);
+            u.Tag = s.Group; ids.Add(u.Id); if (s.Protect) Protect = u.Id;
+            Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
+        }
+        if (s.Group > 0) { if (!StartGroups.TryGetValue(s.Group, out var g)) StartGroups[s.Group] = g = new(); g.AddRange(ids); }
+        if (s.Attack != null) _waves.Add((Tick + (int)((s.Delay + (_jitter > 0 ? Rand() * _jitter : 0)) * Rate), s, ids.ToArray()));
+    }
+
+    void StepWaves()
+    {
+        if (_waves.Count == 0) return;
+        for (int i = 0; i < _waves.Count; i++)
+        {
+            var (t, s, ids) = _waves[i]; if (t > Tick) continue;
+            _waves.RemoveAt(i--);
+            if (ids == null) Arrive(s);
+            else Apply(new(s.Team, OrderKind.Attack, ids, s.Attack!.Value));
+        }
+        MoreComing = _waves.Any(x => x.Units == null && x.S.Team == 1);
+    }
+}

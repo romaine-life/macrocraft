@@ -13,10 +13,14 @@ config_version=5
 config/name="macrocraft"
 config/description="An RTS where unit micro is something you can program ahead of the battle."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.5", "Forward Plus")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [display]
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
+
+[dotnet]
+
+project/assembly_name="macrocraft"
