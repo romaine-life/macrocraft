@@ -9,7 +9,7 @@ public partial class Main : Node
     {
         I = this; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
         if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{OS.GetProcessId()}.json";
-        Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); GetWindow().MinSize = new(1100, 640);
+        Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
         if (at < 0) DisplayServer.WindowSetMode(Profile.I.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized);
         ShowMenu();

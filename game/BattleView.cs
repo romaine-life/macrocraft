@@ -236,13 +236,14 @@ public partial class BattleView : Node3D
     {
         var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .45f); _fx.Light(at + new Vector3(0, 1.4f, 0), 4); _fx.Scorch(W(where, .02f), r * .95f, 12); foreach (var v in _views.Values) if ((v.At - at).LengthSquared() < (r + 1) * (r + 1)) { v.Blast = 1; v.BlastAt = at; }
         _fx.GroundLight(W(where, .035f), new("ff9440"), r * 1.7f, .16f, 1.1f); _fx.Ring(W(where, .06f), new("ffd9a0"), r * .4f, r, .14f, .05f, 1.2f); _fx.Glow(at + new Vector3(0, .5f, 0), new("ffd9a0"), r * .8f, .07f, 1.8f);
+        bool thick = _fx.Hazy(at, r * 1.6f, 6); // Shell after shell on one spot must not pile up into a black cloud nobody can see through.
         for (int i = 0; i < 9; i++)
         {
             float an = i * MathF.Tau / 9 + _fx.R(-.3f, .3f); var d = new Vector3(MathF.Cos(an), 0, MathF.Sin(an));
             // Dirt thrown low and outward, a short hot core, then dark smoke that hangs and thins.
             _fx.Smoke(at + d * r * .2f, d * r * _fx.R(1.8f, 3f) + new Vector3(0, _fx.R(.4f, 1.6f), 0), new(.15f, .12f, .09f, .6f), .25f, _fx.R(.5f, .75f), _fx.R(.45f, .7f));
             if (i % 3 != 2) _fx.Smoke(at + d * r * .15f + new Vector3(0, .25f, 0), d * r * _fx.R(.8f, 1.8f) + new Vector3(0, _fx.R(1.5f, 3.4f), 0), i % 2 == 0 ? new("ff9a34") : new("f0561a"), .3f, .5f, _fx.R(.13f, .22f), 2.2f, .7f);
-            if (i % 3 == 0) _fx.Smoke(at + d * r * .3f + new Vector3(0, .4f, 0), d * .4f + new Vector3(.25f, _fx.R(.9f, 1.6f), 0), new(.09f, .085f, .08f, .34f), .45f, _fx.R(.9f, 1.25f), _fx.R(1.3f, 2.1f));
+            if (i % 3 == 0 && !thick) _fx.Smoke(at + d * r * .3f + new Vector3(0, .4f, 0), d * .4f + new Vector3(.25f, _fx.R(.9f, 1.6f), 0), new(.09f, .085f, .08f, .34f), .45f, _fx.R(.9f, 1.25f), _fx.R(1.3f, 2.1f));
             _fx.Chip(at, d * r * _fx.R(.8f, 2.6f) + new Vector3(0, _fx.R(3.5f, 7.5f), 0), i % 2 == 0 ? new("2e261c") : new("54452f"), _fx.R(.08f, .2f), _fx.R(.7f, 1.1f));
         }
         for (int i = 0; i < 6; i++) { float an = _fx.R(0, MathF.Tau); var d = new Vector3(MathF.Cos(an), _fx.R(.3f, 1), MathF.Sin(an)).Normalized(); _fx.Beam(at + d * .3f, at + d * r * _fx.R(.7f, 1.2f), new("ffc070"), .035f, .1f, 2.2f); }

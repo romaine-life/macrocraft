@@ -13,7 +13,7 @@ public partial class Music : Node
 
     sealed class Track { public AudioStreamPlayer P = null!; public float Now, Want, Up = .5f, Down = .8f, Level = 1; }
     readonly Track _menu = new() { Up = .35f, Down = .9f }, _battle = new() { Up = .9f, Down = 1.4f }, _room = new() { Up = .3f, Down = .5f }; AudioStreamPlayer _phrase = null!; readonly Dictionary<string, AudioStreamWav> _ready = new();
-    readonly System.Collections.Concurrent.ConcurrentQueue<(Score.Piece P, byte[] Data)> _written = new(); System.Threading.Thread? _writer; AudioStreamSynchronized? _layers;
+    readonly System.Collections.Concurrent.ConcurrentQueue<(string Name, AudioStreamWav Sound)> _written = new(); System.Threading.Thread? _writer; AudioStreamSynchronized? _layers;
     float _busy, _hard, _heat, _best0, _hush, _since; readonly Queue<(float T, float S)> _strength = new(); float _clock; readonly float[] _layer = new float[2];
 
     /// <summary>How hard the fight is right now, from 0 to 1.</summary>
@@ -23,13 +23,13 @@ public partial class Music : Node
     {
         _it = this; ProcessMode = ProcessModeEnum.Always; AudioStreamPlayer New() { var p = new AudioStreamPlayer { VolumeDb = -80 }; AddChild(p); return p; }
         _menu.P = New(); _battle.P = New(); _room.P = New(); _phrase = New();
-        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready.
+        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready. Handing 20 MB over to the mixer is done there too: it would cost a frame.
         Score.Stop = false; _writer = new(() =>
         {
             foreach (var p in Score.All())
             {
                 if (Score.Stop) return; var d = new byte[p.L.Length * 4]; for (int i = 0; i < p.L.Length; i++) { short l = (short)(p.L[i] * 32767), r = (short)(p.R[i] * 32767); int o = i * 4; d[o] = (byte)l; d[o + 1] = (byte)(l >> 8); d[o + 2] = (byte)r; d[o + 3] = (byte)(r >> 8); }
-                _written.Enqueue((p with { L = [], R = [] }, d));
+                _written.Enqueue((p.Name, new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = p.L.Length }));
             }
         }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "music" }; _writer.Start();
     }
@@ -37,14 +37,12 @@ public partial class Music : Node
     {
         Score.Stop = true; _writer?.Join(1500); if (_it == this) _it = null;
         // The mixer lets go of a sound a moment after it is stopped, and there is no next frame to do it in. Fight sounds still ringing are let go here too.
-        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stream = null; _ready.Clear(); _layers = null;
+        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stream = null; _ready.Clear(); _written.Clear(); _layers = null;
     }
 
     void Take()
     {
-        if (!_written.TryDequeue(out var w)) return; var (p, data) = w; int frames = data.Length / 4;
-        var s = _ready[p.Name] = new AudioStreamWav { Data = data, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = frames };
-        if (p.Name == "menu") _menu.P.Stream = s; if (p.Name == "room") _room.P.Stream = s;
+        if (!_written.TryDequeue(out var w)) return; var (name, s) = w; _ready[name] = s; if (name == "menu") _menu.P.Stream = s; if (name == "room") _room.P.Stream = s;
         if (_layers == null && _ready.ContainsKey("battle1") && _ready.ContainsKey("battle2") && _ready.ContainsKey("battle3")) { _layers = new() { StreamCount = 3 }; for (int i = 0; i < 3; i++) { _layers.SetSyncStream(i, _ready["battle" + (i + 1)]); _layers.SetSyncStreamVolume(i, i == 0 ? 0 : -60); } _battle.P.Stream = _layers; }
     }
 

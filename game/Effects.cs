@@ -43,7 +43,14 @@ public partial class Effects : Node3D
     public void Glow(Vector3 at, Color c, float size, float life, float energy = 2, Shape shape = Shape.Glow) => Add(new() { Shape = shape, At = at, C = c, From = size, To = size * .5f, Life = life, Add = 1, Energy = energy, Rot = R() * 3 });
     public void Ring(Vector3 at, Color c, float from, float to, float life, float thick = .12f, float energy = 1.2f) => Add(new() { Shape = Shape.Ring, Lie = Lie.Flat, At = at, C = c, From = from, To = to, Life = life, Param = thick, Add = .8f, Energy = energy });
     public void Smoke(Vector3 at, Vector3 vel, Color c, float from, float to, float life, float energy = 1, float add = 0) => Add(new() { Shape = Shape.Smoke, At = at, Vel = vel, Drag = 3, C = c, From = from, To = to, Life = life, Param = R(), Rot = R() * 6, Spin = R(-1, 1), Add = add, Energy = energy });
-    public void Scorch(Vector3 at, float r, float life) => Add(new() { Shape = Shape.Scorch, Lie = Lie.Flat, At = at, C = new(.05f, .04f, .03f, .85f), From = r, To = r, Life = life, Hold = .6f, Param = R(), Rot = R() * 6, Energy = 1 });
+    /// <summary>Burnt earth. Blast after blast on one spot keeps the same mark fresh, so it never turns into a black hole.</summary>
+    public void Scorch(Vector3 at, float r, float life)
+    {
+        for (int i = 0; i < _bits.Count; i++) { var b = _bits[i]; if (b.Shape != Shape.Scorch || b.From < r * .7f || (b.At - at).LengthSquared() > r * r * .3f) continue; b.T = MathF.Min(b.T, b.Life * .3f); _bits[i] = b; return; }
+        Add(new() { Shape = Shape.Scorch, Lie = Lie.Flat, At = at, C = new(.15f, .125f, .1f, .8f), From = r, To = r, Life = life, Hold = .6f, Param = R(), Rot = R() * 6, Energy = 1 });
+    }
+    /// <summary>Whether this much smoke already hangs around a spot.</summary>
+    public bool Hazy(Vector3 at, float r, int most) { int n = 0; foreach (var b in _bits) if (b.Shape == Shape.Smoke && b.Life > 1.1f && b.Add == 0 && (b.At - at).LengthSquared() < r * r && ++n >= most) return true; return false; }
     /// <summary>A curved streak facing along an angle: a swing, or a shield taking a hit.</summary>
     public void Arc(Vector3 at, float yaw, Color c, float r, float half, float life, float energy = 1.4f) => Add(new() { Shape = Shape.Arc, Lie = Lie.Flat, At = at, C = c, From = r, To = r * 1.12f, Rot = yaw, Life = life, Param = half, Add = .7f, Energy = energy });
     public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Add(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
