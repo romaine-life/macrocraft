@@ -77,6 +77,7 @@ public partial class AutoPlay : Node
             case "bind": { var ab = arg.Split(' '); Keys.Map.Put(ab[0], ab[1]); break; }
             case "latency": _wait = 999; Time_(int.Parse(arg)); break;
             case "won": for (int i = 0; i < int.Parse(arg); i++) { var f = Campaign.All[i]; Profile.I.Won.Add(f.Id); Profile.I.Best[f.Id] = 31 + i * 37 % 90; } Main.I.ShowMenu(); _wait = .3; break;
+            case "away": { var d = TimeSpan.FromDays(F(arg)); Profile.I.LastFight -= d; if (Profile.I.LastWin is { } w) w.At -= d; Main.I.ShowMenu(); _wait = .3; break; } // As if the last fight had been that many days ago.
             case "modes": { int n = int.Parse(arg); if (Mode.All.Count > n) Mode.All.RemoveRange(n, Mode.All.Count - n); for (int i = 0; Mode.All.Count < n; i++) Mode.All.Add(Mode.All[i] with { Name = "More of " + Mode.All[i].Name }); Main.I.ShowMenu(); _wait = .3; break; }
             case "cut": Cut(); break;
             case "twice": { var p = P(arg); Click(p, MouseButton.Left); _hand.Enqueue(() => { var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true, Position = Px(p), GlobalPosition = Px(p), ButtonMask = MouseButtonMask.Left }; Input.ParseInputEvent(e); }); _hand.Enqueue(() => Btn(p, MouseButton.Left, false)); _wait = .4; break; }

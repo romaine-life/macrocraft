@@ -132,3 +132,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Pile**: failed runs that went wrong in the same way, as one line under the hundred squares.
 - **Left for now**, marked **Open** in the menu: a campaign fight that was lost three times and passed over for a later one. It stays open until it is won. In the code: `Progress.Left`.
 - **Squad line** (briefing): one line per squad before the clock starts, with where it stands, who is in it and which package it goes in with.
+- **Warm-up**: the short fight, won already, that the main menu offers after a day or more away. Winning it leads straight on to the fight that is waiting.
+- **Last win**: the last campaign fight the player won, kept with every order so that the menu can play it again. In the code: `LastWin`.
