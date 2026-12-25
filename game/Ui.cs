@@ -89,6 +89,8 @@ public static class Ui
     }
     /// <summary>A small framed picture of a miniature. For drawing one by hand, use <see cref="UnitPicture.Of"/>.</summary>
     public static Control Portrait(Macrocraft.Sim.UnitKind kind, int team = 0, float size = 48) => UnitPicture.Framed(kind, team, size);
+    /// <summary>An army as a row of pictures, with how many of each kind.</summary>
+    public static HBoxContainer Army(IEnumerable<(Macrocraft.Sim.UnitKind Kind, int Count)> who, int team = 0, float size = 48) => UnitPicture.Row(who, team, size);
     public static T With<T>(this T parent, params Node[] kids) where T : Node { foreach (var k in kids) parent.AddChild(k); return parent; }
     public static T Fill<T>(this T c) where T : Control { c.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; return c; }
     public static T Full<T>(this T c) where T : Control { c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); return c; }

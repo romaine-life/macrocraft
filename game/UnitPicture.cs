@@ -23,6 +23,19 @@ public static class UnitPicture
         frame.AddChild(new TextureRect { Texture = Of(kind, team), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore }); return frame;
     }
 
+    /// <summary>One picture for each kind, with how many there are.</summary>
+    public static HBoxContainer Row(IEnumerable<(UnitKind Kind, int Count)> who, int team, float size)
+    {
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", (int)(size / 9));
+        foreach (var (kind, n) in who)
+        {
+            var f = Framed(kind, team, size); row.AddChild(f); f.TooltipText = $"{n} {(n == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}"; f.MouseFilter = Control.MouseFilterEnum.Pass;
+            var l = Ui.Label(n.ToString(), Math.Max(14, (int)(size * .32f)), Colors.White); l.HorizontalAlignment = HorizontalAlignment.Right; l.VerticalAlignment = VerticalAlignment.Bottom; l.SizeFlagsVertical = Control.SizeFlags.Fill; l.MouseFilter = Control.MouseFilterEnum.Ignore; l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .9f)); l.AddThemeConstantOverride("outline_size", 6);
+            var pad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; pad.AddThemeConstantOverride("margin_right", 4); f.AddChild(pad.With(l));
+        }
+        return row;
+    }
+
     static async void Shoot()
     {
         // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.

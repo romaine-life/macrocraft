@@ -10,7 +10,7 @@ public partial class MapPicture : Control
     public override void _Draw()
     {
         float k = Math.Min(Size.X / _s.Width, Size.Y / _s.Height); var o = new Vector2(Size.X - _s.Width * k, Size.Y - _s.Height * k) / 2; Vector2 P(V2 p) => o + new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
-        var all = new Rect2(o, new Vector2(_s.Width, _s.Height) * k); DrawRect(all, new("2f3a2c")); foreach (var w in _s.Walls) { DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("8b877a"), false, 1); }
+        var all = new Rect2(o, new Vector2(_s.Width, _s.Height) * k); DrawRect(all, TableLook.Of(_s.Table).Map); foreach (var w in _s.Walls) { DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("8b877a"), false, 1); }
         // The rings in the order they come, and the gate to keep shut.
         var spots = _s.Spots ?? []; for (int i = 0; i < spots.Length; i++)
         {
