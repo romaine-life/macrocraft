@@ -199,3 +199,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Fallen**: a miniature lying where it fell, grey and on its side, until the fight is over.
 - **Chalk cross**: marks where one of yours fell on the last try. It fades in the first ten seconds, and a win wipes it away.
 - **Road** (on the table): the way an enemy squad, or somebody you walk home, is going to take. A squad lying in wait has none.
+- **Short war**: seven even fights in a row, about twenty minutes. Both sides always bring the same army, so only packages and hands decide. It has two keys with three places each, and it ends with the third loss. Not on any menu yet.
+- **Spoils**: the rules of the enemy just beaten in a short war. One of them can be taken for good.
+- **The line, the battery, the column**: the three armies of the short war: rifles with brawlers, rifles with lobbers, and all three together.
+- **Right choice** (in `tools/balance war`): the package that wins one fight of the short war most often, made only of rules that can be owned by then.

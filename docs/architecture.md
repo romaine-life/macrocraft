@@ -30,6 +30,7 @@
   - `deep [seconds] [copies]`, a hunt for one package that wins as many fights as possible
   - `campaign 20 <fight>`, simulated hands, with and without packages
 - Endless: `sim/Endless.cs` (the run that is saved, who may join, the ten kinds of round) and `game/EndlessScreen.cs`. Its pages and the list of harder fights are both a `game/FightRoom.cs`, which is the main menu's look round any fight. `dotnet run -c Release --project tools/balance -- endless` plays whole runs with nobody steering and says how many rounds each starting army and package beats; `endless flagruns` compares fixed packages with somebody who reads the flags, and `endless trace` shows one run round by round.
+- The short war: `sim/ShortWar.cs` (the war that is saved, its two keys, what can be taken), `sim/WarEnemies.cs` (the armies, the seven and every fight) and `sim/WarWatcher.cs` (what the last of them has seen). `tools/balance war` says whether one package is too good, `war play` plays whole wars with four kinds of player, and `war try FILE` plays armies and packages written down in a file.
 
 **Adding a rule piece.** Put it at the end of `Cond` or `Act`, then: its words in `RuleText` (and in `Needs` everything the action waits for by itself, or later rules will wrongly be shown as never reached), its group in `RuleGuide`, what it says about a live unit in `Why.cs`, one or two words in `Words.Short`, and its name at the end of the list in `ShareText.cs`. The tests fail for any of these that is missing, and compare every explanation with what the unit really did.
 
