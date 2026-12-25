@@ -29,7 +29,7 @@ public partial class WhyPanel : PanelContainer
         if (u.Team == 1 && !Profile.Knows(_b.Sc)) _v.AddChild(Ui.Label("You can read its package once you've finished this fight, won or lost.", 17, Ui.Dim, true));
         else if (_got == null) _v.AddChild(Ui.Label("This moment can't be explained.", 17, Ui.Dim, true));
         else if (_got.TryGetValue(u.Id, out var th)) Tell(_v, th);
-        Fit();
+        // Not measured here: new words have no width yet, so they would count as one word to a line. The next frame has them laid out.
     }
     /// <summary>As tall as its words need, standing on the command card.</summary>
     void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Edge + Grid.Tall + Grid.Gap; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); }
