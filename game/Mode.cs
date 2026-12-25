@@ -1,0 +1,12 @@
+using Godot;
+namespace Macrocraft.Game;
+
+/// <summary>A way to play besides the campaign. The main menu shows every line of <see cref="All"/>, in this order.</summary>
+/// <param name="Help">One short sentence: what you do there.</param>
+public sealed record Mode(string Name, string Help, Func<Node> Open)
+{
+    public static readonly List<Mode> All =
+    [
+        new("Lab", "Drills, any matchup, and a hundred runs at a time.", () => new LabHome()),
+    ];
+}

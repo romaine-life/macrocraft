@@ -23,7 +23,7 @@ else
   game+=(--audio-driver Dummy)
   if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
     # A private desktop of its own: no window on the player's screen, no stolen keyboard, no slowing down when hidden.
-    { echo '#!/usr/bin/env bash'; printf '%q ' "${game[@]}" --display-driver x11 -- "${play[@]}"; printf '>%q 2>&1\necho $? >%q\n' "$log" "$tmp/code"; } >"$tmp/go"; chmod +x "$tmp/go"
+    { echo '#!/usr/bin/env bash'; printf '%q ' nice -n 10 "${game[@]}" --display-driver x11 -- "${play[@]}"; printf '>%q 2>&1\necho $? >%q\n' "$log" "$tmp/code"; } >"$tmp/go"; chmod +x "$tmp/go"
     nice -n 10 dbus-run-session -- kwin_wayland --virtual --xwayland --no-lockscreen --no-global-shortcuts --width 1760 --height 1040 --socket "macrocraft-$$" --exit-with-session "$tmp/go" >/dev/null 2>&1 9>&-
     code=$(cat "$tmp/code" 2>/dev/null || echo 1)
   else

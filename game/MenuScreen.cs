@@ -34,7 +34,7 @@ public partial class MenuScreen : Control
     IEnumerable<Button> Tools()
     {
         if (!Profile.I.UnlockAll && Profile.I.Won.Count < Campaign.All.Count - 1) yield return Ui.Btn("Unlock every fight", () => { Profile.I.UnlockAll = true; Profile.Save(); Main.I.ShowMenu(); }, 18, "Open the whole campaign without winning in order.");
-        yield return Ui.Btn("Lab", () => Main.I.Show(new LabHome()), 18, "Drills, any matchup, and a hundred runs at a time.");
+        foreach (var m in Mode.All) yield return Ui.Btn(m.Name, () => Main.I.Show(m.Open()), 18, m.Help);
         yield return Ui.Btn("Packages", PackagesScreen.Toggle, 18, "Read and edit your packages (F4)."); yield return Ui.Btn("Tuning", TuningPanel.Toggle, 18, "Every number in the game (F10).");
         yield return Ui.Btn("Controls", () => Main.I.OpenSheet(Sheet.Controls())); yield return Ui.Btn("Settings", () => Main.I.OpenSheet(Sheet.Settings()));
         yield return Ui.Btn("Quit", () => { Profile.Save(); GetTree().Quit(); });
