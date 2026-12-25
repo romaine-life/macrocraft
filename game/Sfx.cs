@@ -6,7 +6,7 @@ public static class Sfx
 {
     static readonly Dictionary<string, List<AudioStreamWav>> Bank = new(); static readonly List<AudioStreamPlayer> Fight = new(), Desk = new(); static readonly Dictionary<string, ulong> Last = new(); static readonly Random Rng = new();
     static int _fight, _desk; public static float Volume = 0.7f;
-    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"]; const int Sides = 5;
+    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"], OverAll = ["horn", "hound", "ram", "gate"]; const int Sides = 5;
 
     public static void Init(Node host)
     {
@@ -21,6 +21,9 @@ public static class Sfx
             AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1 });
             int f = Bus("Fight", "Master"); AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -16, Ratio = 4, AttackUs = 2000, ReleaseMs = 140 });
             for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Side" + i, "Fight"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .6f });
+            // Horns and the alarm have a way out of their own, and the fight steps back for as long as one is heard: the player has half a second to act on it.
+            Bus("Over", "Master"); for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Over" + i, "Over"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .5f });
+            AudioServer.AddBusEffect(f, new AudioEffectCompressor { Sidechain = "Over", Threshold = -26, Ratio = 1.6f, AttackUs = 3000, ReleaseMs = 260 });
         }
         host.AddChild(new Tidy()); host.AddChild(new Music()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
     }
@@ -34,7 +37,7 @@ public static class Sfx
         if (Fight.Count == 0 || Volume <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
         // The same sound many times at once is just loud, so thin it out.
         if (Last.TryGetValue(name, out var l) && now - l < 26) return; Last[name] = now;
-        bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : "Side" + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
+        bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : (Array.IndexOf(OverAll, name) >= 0 ? "Over" : "Side") + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
         p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
     /// <summary>Stops everything that is still ringing, when the game closes.</summary>

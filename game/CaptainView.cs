@@ -47,7 +47,7 @@ public partial class BattleView
                 if ((v.Gasp -= dt) < 0) { v.Gasp = _fx.R(.38f, .62f); var fwd = new Vector3(MathF.Cos(v.Yaw), 0, MathF.Sin(v.Yaw)); _fx.Smoke(at + fwd * .42f + new Vector3(0, .82f, 0), fwd * .9f + new Vector3(0, .5f, 0), new(.96f, .97f, 1, .55f), .07f, .34f, .5f); }
             }
         }
-        Arrange(dt); for (int i = _lost.Count - 1; i >= 0; i--) { var (f, at, t) = _lost[i]; t += dt; if (t > 1.7f) { f.QueueFree(); _lost.RemoveAt(i); continue; } f.Down = MathF.Min(1, t / .55f); f.Step(at - new Vector3(0, MathF.Max(0, t - 1.3f) * 1.5f, 0), dt, 0, false, false); _lost[i] = (f, at, t); }
+        Arrange(dt); for (int i = _lost.Count - 1; i >= 0; i--) { var (f, at, t) = _lost[i]; t += dt; if (t > 5.6f) { f.QueueFree(); _lost.RemoveAt(i); continue; } f.Down = MathF.Min(1, t / .55f); f.Step(at - new Vector3(0, MathF.Max(0, t - 5) * .9f, 0), dt, 0, false, false); _lost[i] = (f, at, t); }
     }
 
     readonly List<(Banner B, int Captain)> _flags = new(); readonly List<(Vector2 At, Vector2 Half)> _hung = new();
@@ -60,16 +60,29 @@ public partial class BattleView
         if (_flags.Count == 0) return; var cam = Cam.GlobalTransform; var view = GetViewport().GetVisibleRect().Size; float lens = view.Y / 2 / MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)), ease = 1 - MathF.Exp(-dt * 7);
         // Pixels from the middle of the screen, upward, and the size of one unit there.
         (Vector2 P, float K) Px(Vector3 p) { p -= cam.Origin; float k = lens / MathF.Max(1, -p.Dot(cam.Basis.Z)); return (new(p.Dot(cam.Basis.X) * k, p.Dot(cam.Basis.Y) * k), k); }
-        // The lowest first. Whoever would cover one that is already up goes above it.
-        _flags.Sort((a, b) => Px(a.B.Rest).P.Y.CompareTo(Px(b.B.Rest).P.Y)); _hung.Clear();
+        // The lowest first. Whoever would cover one that is already up goes above it, and stays the upper one until he is clearly the lower.
+        float Order(Banner f) { var (p, k) = Px(f.Rest); return p.Y + f.Lift * .35f * k; }
+        _flags.Sort((a, b) => Order(a.B).CompareTo(Order(b.B))); _hung.Clear();
         foreach (var (f, id) in _flags)
         {
-            var (at, k) = Px(f.Rest); float step = MathF.Max(1, Px(f.Rest + f.Way).P.Y - at.Y), top = view.Y / 2 - 48; var half = f.Half * k; float want = 0;
-            foreach (var (p, h) in _hung) if (MathF.Abs(at.X - p.X) < half.X + h.X - 4 && at.Y + want * step - half.Y < p.Y + h.Y + 5 && at.Y + want * step + half.Y > p.Y - h.Y) want = MathF.Max(want, (p.Y + h.Y + 5 + half.Y - at.Y) / step);
-            want = MathF.Min(want, 2.6f); if (at.Y + want * step + half.Y > top) want = MathF.Max(-f.Room, (top - half.Y - at.Y) / step); f.Lift = f.Hung ? Mathf.Lerp(f.Lift, want, ease) : want; f.Hung = true; _hung.Add((new(at.X, at.Y + want * step), half));
+            var (at, k) = Px(f.Rest); float step = MathF.Max(1, Px(f.Rest + f.Way).P.Y - at.Y), top = view.Y / 2 - 48; var half = f.Half * k; float cap = MathF.Min(2.6f, (top - half.Y - at.Y) / step);
+            // How far it has to slide, up or down, to be clear of all the others.
+            float Clear(float slide, int way)
+            {
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    bool moved = false;
+                    foreach (var (p, h) in _hung) { float y = at.Y + slide * step; if (MathF.Abs(at.X - p.X) >= half.X + h.X - 4 || y - half.Y >= p.Y + h.Y + 4 || y + half.Y <= p.Y - h.Y - 4) continue; slide = (p.Y + way * (h.Y + half.Y + 5) - at.Y) / step; moved = true; }
+                    if (!moved) break;
+                }
+                return slide;
+            }
+            float want = Clear(MathF.Min(0, cap), 1); if (want > cap) { float low = Clear(MathF.Min(0, cap), -1); want = MathF.Max(-f.Room, low >= -f.Room ? low : cap); } // No room above: below, if there is any.
+            f.Lift = f.Hung ? Mathf.Lerp(f.Lift, want, ease) : want; f.Hung = true; _hung.Add((new(at.X, at.Y + want * step), half));
             // Somebody behind the cloth: a point at chest height that falls inside it.
             var now = new Rect2(new Vector2(at.X, at.Y + f.Lift * step) - half - new Vector2(7, 7), half * 2 + new Vector2(14, 14)); bool hides = false; if (!f.Horn) foreach (var v in _views.Values) if (v.M.Root.Visible && v.F.Id != id && now.HasPoint(Px(v.At + new Vector3(0, .65f, 0)).P)) { hides = true; break; }
             f.Thin = Mathf.Lerp(f.Thin, hides ? 1 : 0, 1 - MathF.Exp(-dt * (hides ? 8 : 4)));
+            var him = Px(f.Position + new Vector3(0, .65f, 0)).P; f.Away = MathF.Abs(him.X) > view.X / 2 || him.Y > view.Y / 2 || him.Y < 160 - view.Y / 2; f.Size = MathF.Min(1, view.Y * .185f / (f.Wide * k));
             if (f.Horn) { var (g, gk) = Px(f.Ghost); var stay = new Vector2(Math.Clamp(g.X, 80 - view.X / 2, view.X / 2 - 80), Math.Clamp(g.Y, 210 - view.Y / 2, view.Y / 2 - 100)); f.Nudge = (cam.Basis.X * (stay.X - g.X) + cam.Basis.Y * (stay.Y - g.Y)) / gk; }
         }
     }
@@ -100,7 +113,7 @@ public partial class BattleView
         // A horn carries. It is heard from beyond the edge of the screen, and faintly out of the fog, where nothing is shown.
         float gain = (near ? 1 : .75f) * (seen ? 1 : .55f);
         if (e.Kind == EvKind.HornRaised) { if (sound) Sfx.Play("horn", .95f * gain, 1, pan * .7f); return; }
-        if (sound) { Sfx.Play(flag == Flag.Hound ? "hound" : "ram", 1.05f * gain, 1, pan * .6f); Sfx.Play("roar", .5f * gain, .95f + .1f * _fx.R(), pan); } if (!seen) return;
+        if (sound) { Sfx.Play(flag == Flag.Hound ? "hound" : "ram", .52f * gain, 1, pan * .6f); Sfx.Play("roar", .5f * gain, .95f + .1f * _fx.R(), pan); } if (!seen) return;
         var at = W(e.A, .06f); if (near) _shake = MathF.Max(_shake, flag == Flag.Ram ? .75f : .45f); var c = v!.F.Team == 0 ? Calm : Alarm; _fx.GroundLight(at, c, 4.6f, .34f, .85f); _fx.Glow(at + new Vector3(0, 1.8f, 0), new("ffe9b0"), 1.7f, .16f, 2.6f, Shape.Star);
         // The ram's blast rolls out as one heavy wave. The hound's leaps ahead in thin quick ones.
         if (flag == Flag.Ram) { _fx.Ring(at, c with { A = .8f }, .8f, 7.2f, .42f, .07f, 1.5f); _fx.Ring(at, new("ffd9a0", .8f), .5f, 5.2f, .34f, .1f, 1.3f); } else for (int i = 0; i < 3; i++) _fx.Ring(at, i == 1 ? new("ffe9c0") : c, .4f, 9 - i * 2.2f, .26f + i * .09f, .035f, 1.8f);

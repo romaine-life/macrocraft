@@ -141,14 +141,15 @@ public static class FlagArt
     }
     /// <summary>The captain as he is now, if he can be seen.</summary>
     static UnitFrame? Of(Frame f, int id, BattleScreen b) { for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Id == id) return b.View.ShowsAll || f.Seen[i] ? f.Units[i] : null; return null; }
+    static readonly List<Vector2> Shown = new();
     /// <summary>A horn that goes up beyond the edge of the screen: his animal at the edge, with an arrow toward him.</summary>
     public static void HornsOutOfView(Control on, BattleScreen b)
     {
-        var f = b.Now; foreach (var h in f.Horns)
+        var f = b.Now; Shown.Clear(); foreach (var h in f.Horns)
         {
             if (h.Raise <= 0 || Of(f, h.Captain, b) is not { } u) continue; var size = on.Size; var p = b.View.Screen(u.Pos, 1); var room = new Rect2(70, 80, size.X - 140, size.Y - 330); if (new Rect2(0, 0, size.X, size.Y - 160).HasPoint(p)) continue;
-            var q = p.Clamp(room.Position, room.End); var way = (p - q).Normalized(); var art = Emblem(h.Flag); var z = art.GetSize(); float k = 84 / z.X * (1 + .25f * MathF.Exp(-u.Horn * 8)); var c = h.Team == 0 ? Ui.Mine : Ui.Bad; var side = way.Orthogonal();
-            on.DrawColoredPolygon([q + way * 62, q + way * 42 + side * 15, q + way * 42 - side * 15], c); on.DrawArc(q, 40, 0, MathF.Tau, 40, new(0, 0, 0, .55f), 7, true); on.DrawArc(q, 40, 0, MathF.Tau, 40, c, 3, true); on.DrawTextureRect(art, new(q - z * k / 2, z * k), false);
+            var q = p.Clamp(room.Position, room.End); bool upright = q.X <= room.Position.X || q.X >= room.End.X; for (int i = 0; i < Shown.Count; i++) if (Shown[i].DistanceTo(q) < 104) { q = upright ? new(q.X, Shown[i].Y + 108) : new(Shown[i].X - 108, q.Y); i = -1; if (q.Y > room.End.Y || q.X < room.Position.X) break; } Shown.Add(q); var way = (p - q).Normalized(); var art = Emblem(h.Flag); var z = art.GetSize(); float k = 84 / z.X * (1 + .25f * MathF.Exp(-u.Horn * 8)); var c = h.Team == 0 ? Ui.Mine : Ui.Bad; var side = way.Orthogonal();
+            on.DrawColoredPolygon([q + way * 62, q + way * 42 + side * 15, q + way * 42 - side * 15], c); on.DrawCircle(q, 44, new(0, 0, 0, .5f)); on.DrawCircle(q, 40, Ui.Ink); on.DrawArc(q, 40, 0, MathF.Tau, 40, c, 3, true); on.DrawTextureRect(art, new(q - z * k / 2, z * k), false);
         }
     }
     /// <summary>The flag and, in one sentence, what its captain waits for.</summary>

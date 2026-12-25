@@ -8,9 +8,10 @@ uniform float phase = 0.0; // moves on faster in more wind
 uniform float limp = 0.0;  // 0 flying, 1 hanging down
 uniform float lit = 0.0;   // glows when the horn is up
 uniform float thin = 0.0;  // 1 while somebody stands behind it: the plain cloth lets him show, the animal stays
+uniform float fallen = 0.0; // 1 on the ground: still, and dull
 varying float fold;
 void vertex() {
-	float x = UV.x, y = UV.y, live = 1.0 - limp;
+	float x = UV.x, y = UV.y, live = (1.0 - limp) * (1.0 - 0.7 * fallen);
 	if (hanging < 0.5) {
 		float a = x * 6.6 - phase, b = x * 12.0 - phase * 1.7, grow = pow(x, 0.75);
 		float lift = (sin(a) * 0.15 + sin(b) * 0.045) * grow * live, out_ = (cos(a) * 0.26 + cos(b) * 0.07) * grow * live;
@@ -31,5 +32,6 @@ void fragment() {
 	ALBEDO = c.rgb * shade; ROUGHNESS = 0.9; SPECULAR = 0.1; if (!FRONT_FACING) NORMAL = -NORMAL;
 	// Only the pale parts light up, so the animal stays as clear as it was.
 	float pale = smoothstep(0.12, 0.7, dot(c.rgb, vec3(0.33))); EMISSION = c.rgb * shade * (0.30 + lit * 1.35 * pale) + vec3(0.9, 0.30, 0.08) * lit * 0.16 * pale;
+	float dull = 1.0 - 0.45 * fallen; ALBEDO *= dull; EMISSION *= dull;
 	float mark = hanging < 0.5 ? 1.0 - pale : pale; ALPHA = c.a * mix(1.0, mix(hanging < 0.5 ? 0.5 : 0.3, 0.95, mark), thin);
 }
