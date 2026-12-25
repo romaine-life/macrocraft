@@ -252,7 +252,8 @@ public sealed partial class World
         t.MeleeFrom.RemoveAll(m => m.From == u.Id || Tick - m.Tick > 45);
         t.MeleeFrom.Add((ang, Tick, u.Id));
         Events.Add(new(EvKind.Melee, u.Pos, t.Pos, u.Id, t.Id, 0));
-        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)), false);
+        bool front = t.S.FrontBlock > 0 && Shielded(t, u.Pos);
+        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * (u.S.ChaseBonus > 0 && Fleeing(t, u) ? 1 + u.S.ChaseBonus : 1), front);
     }
 
     /// <summary>How many of six directions the unit has been struck from in the last second and a half.</summary>
@@ -262,6 +263,8 @@ public sealed partial class World
         foreach (var m in t.MeleeFrom) if (Tick - m.Tick <= 45) bits |= 1 << ((int)((m.Angle + MathF.PI) / MathF.Tau * 6) % 6);
         return Math.Max(1, BitOperations.PopCount((uint)bits));
     }
+
+    static bool Fleeing(Unit t, Unit from) => t.Vel.LengthSquared() > 1 && Vector2.Dot(Dir(t.Vel), Dir(t.Pos - from.Pos)) > 0.3f;
 
     bool Shielded(Unit g, Vector2 from) => MathF.Abs(Wrap(MathF.Atan2(from.Y - g.Pos.Y, from.X - g.Pos.X) - g.Facing)) <= T.ShieldArc * MathF.PI / 180;
 
