@@ -34,11 +34,17 @@ public static class Vary
     {
         var from = Campaign.All.FirstOrDefault(s => s.Id == id); if (from == null || versions.Length == 0) { Console.WriteLine(Help); return 1; } var t = new Tuning(); var fights = versions.Select(v => Version(from, v)).ToList();
         var cols = new List<(string Name, Func<Scenario, ulong, float, bool> Win)> { ("ANSWER", (s, k, j) => Solutions.Run(s, k, j, null, Solutions.For[id]).Winner == 0), ("nothing", (s, k, j) => Runner.Untouched(s, t, k, j).Win), ("no pack", (s, k, j) => Runner.Alone(s, t, _ => null, k, j).Win) };
-        foreach (var p in from.Given) { cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win)); cols.Add((p.Name + " alone", (s, k, j) => Runner.Untouched(s, t, k, j, _ => p).Win)); }
-        foreach (var p in new[] { "Universal", "Step in+dodge", "Merged A", "Merged D", "Found 2", "Counter B" }.Select(n => Contenders.All.First(p => p.Name == n)).Concat(Champions.All.TakeLast(2))) cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win));
+        foreach (var p in from.Given) { cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win)); cols.Add((p.Name + " later", (s, k, j) => Runner.Alone(s, t, _ => p, 1, 0, null, j == 0 ? 0 : k * .25f).Win)); cols.Add((p.Name + " alone", (s, k, j) => Runner.Untouched(s, t, k, j, _ => p).Win)); }
+        int plain = cols.Count; foreach (var p in Search.Shipped().Concat(Champions.All).Concat(Contenders.All).DistinctBy(p => p.Name)) cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win));
         var got = Runner.Map(fights.SelectMany(f => cols.SelectMany(c => Enumerable.Range(0, 13).Select(k => (f, c, k)))).ToList(), x => x.c.Win(x.f, x.k == 0 ? 1 : (ulong)x.k, x.k == 0 ? 0 : .4f)).Chunk(13).ToArray();
-        Console.WriteLine($"{id}: W won the fight as it is, then how many of 12 shifted copies\n");
-        for (int i = 0; i < fights.Count; i++) { Console.WriteLine(versions[i] == "" ? "as it is" : versions[i]); Console.WriteLine("   " + string.Join("  ", cols.Select((c, n) => { var g = got[i * cols.Count + n]; return $"{c.Name} {(g[0] ? "W" : "-")}{g.Skip(1).Count(w => w)}"; }))); }
+        Console.WriteLine($"{id}: W won the fight as it is, then how many of 12 shifted copies (\"later\": of 12 moments, a quarter of a second apart, to begin)\n");
+        for (int i = 0; i < fights.Count; i++)
+        {
+            string Say(int n) { var g = got[i * cols.Count + n]; return $"{cols[n].Name} {(g[0] ? "W" : "-")}{g.Skip(1).Count(w => w)}"; }
+            int Copies(int n) => got[i * cols.Count + n].Skip(1).Count(w => w);
+            Console.WriteLine(versions[i] == "" ? "as it is" : versions[i]); Console.WriteLine("   " + string.Join("  ", Enumerable.Range(0, plain).Select(Say)));
+            Console.WriteLine($"   best single packages: {string.Join("  ", Enumerable.Range(plain, cols.Count - plain).OrderByDescending(Copies).Take(5).Select(Say))}. {Enumerable.Range(plain, cols.Count - plain).Count(n => Copies(n) >= 6)} of {cols.Count - plain} win half of them.");
+        }
         return 0;
     }
 }

@@ -54,9 +54,15 @@ public static class Runner
     /// Nobody at the keyboard: every squad is told to attack the nearest known enemy and, whenever it stands idle, the next one. One with a gate behind it is told to attack from where it stands.
     /// It sees only what the side sees, plus where enemies start.
     /// </summary>
-    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null)
+    /// <param name="late">Seconds before the first key is pressed: the package and the order both come then.</param>
+    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null, float late = 0)
     {
-        Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick(q) : q.Package); var (a, b) = Strengths(s, t);
+        Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? late > 0 ? null : pick(q) : q.Package); var (a, b) = Strengths(s, t);
+        if (late > 0)
+        {
+            while (w.Winner < 0 && w.Time < late) { w.Step(); watch?.Invoke(w); }
+            foreach (var q in s.Squads) if (q.Team == 0 && pick(q) is { } p && w.Units.Where(u => u.Team == 0 && u.Tag == q.Group && u.Kind == q.Kind).Select(u => u.Id).ToArray() is { Length: > 0 } ids) w.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
+        }
         var places = s.Squads.Where(q => q.Team == 1).Select(q => new Vector2(q.X, q.Y)).ToList(); var idle = new Dictionary<int, List<Unit>>();
         if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = 9 }, new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         Vector2? ring = null;

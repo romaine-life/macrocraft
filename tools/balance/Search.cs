@@ -131,14 +131,16 @@ public static class Search
     {
         bool quick = only.Contains("quick"); only = only.Where(x => x != "quick").ToArray(); var t = new Tuning(); var all = Campaign.All.Where(s => only.Length == 0 || only.Contains(s.Id)).ToList();
         Console.WriteLine($"Columns: {string.Join(", ", all.Select((s, i) => $"{i + 1} {s.Id}"))}\nW is a win and a digit how near a loss came (9 is close); then the share of shifted copies won.\n");
-        Console.WriteLine($"{"package",-18}{"wins",5}{"shifted",8}  {string.Concat(all.Select((s, i) => $"{i + 1,8}"))}");
+        Console.WriteLine($"{"package",-19}{"wins",5}{"shifted",8}  {string.Concat(all.Select((s, i) => $"{i + 1,8}"))}");
         void Row(string name, Func<Scenario, ulong, float, Outcome> play)
         {
             var got = Runner.Map(all.SelectMany(s => Enumerable.Range(0, 13).Select(k => (s, k))).ToList(), x => play(x.s, x.k == 0 ? 1 : (ulong)x.k, x.k == 0 ? 0 : .4f)).Chunk(13).ToArray();
-            Console.WriteLine($"{name,-18}{got.Count(g => g[0].Win),5}{got.Count(g => g.Skip(1).Count(o => o.Win) >= 6),8}  {string.Concat(got.Select(g => $"{(g[0].Win ? "W" : ((int)Math.Min(9, g[0].Margin * 20)).ToString()),3}{g.Skip(1).Count(o => o.Win) / 12f,5:P0}"))}".Replace(" %", "%"));
+            Console.WriteLine($"{name,-19}{got.Count(g => g[0].Win),5}{got.Count(g => g.Skip(1).Count(o => o.Win) >= 6),8}  {string.Concat(got.Select(g => $"{(g[0].Win ? "W" : ((int)Math.Min(9, g[0].Margin * 20)).ToString()),3}{g.Skip(1).Count(o => o.Win) / 12f,5:P0}"))}".Replace(" %", "%"));
         }
         Row("(worked answer)", (s, seed, jitter) => { var w = Solutions.Run(s, seed, jitter, null, Solutions.For[s.Id]); return new(w.Winner == 0, 0, w.Time); });
-        Row("(untouched)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter)); for (int g = 0; g < 2; g++) { int n = g; Row(n == 0 ? "(1st given, alone)" : "(2nd given, alone)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter, _ => s.Given.ElementAtOrDefault(n))); } Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
+        Row("(untouched)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter)); for (int g = 0; g < 2; g++) { int n = g; Row(n == 0 ? "(1st given, alone)" : "(2nd given, alone)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter, _ => s.Given.ElementAtOrDefault(n))); }
+        // Nobody presses a key at the very first moment: here the twelve copies are the same fight, begun a quarter of a second later each time.
+        for (int g = 0; g < 2; g++) { int n = g; Row(n == 0 ? "(1st given, later)" : "(2nd given, later)", (s, k, jitter) => Runner.Alone(s, t, _ => s.Given.ElementAtOrDefault(n), 1, 0, null, jitter == 0 ? 0 : k * .25f)); } Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
         foreach (var p in quick ? all.SelectMany(s => s.Given).DistinctBy(p => p.Name) : Ideas().Concat(Champions.All).Concat(Packages.Starter()).Concat([Packages.Behind(), Packages.Gunner()])) Row(p.Name, (s, seed, jitter) => Runner.Alone(s, t, _ => p, seed, jitter));
     }
 
