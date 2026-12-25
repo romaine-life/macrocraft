@@ -90,15 +90,17 @@ public partial class BattleView
     void PlaceGates(Scenario s) { _most = s.LetPast; foreach (var (at, size) in GatesOf(s)) { var g = new GateView(at, size, _w, _h); AddChild(g); _gates.Add(g); } }
 
     /// <summary>Somebody has reached the strip: he runs on through the doors instead of vanishing. False when no gate is near.</summary>
-    bool SlipThrough(UnitView v)
+    /// <param name="gone">He is not seen again. Whoever decides the fight stays instead.</param>
+    bool SlipThrough(UnitView v, bool gone = true)
     {
-        if (v.F.Team != 1) return false; var p = new V2(v.At.X, v.At.Z); GateView? g = null; foreach (var x in _gates) if (x.Off(p) < 1.6f && (g == null || x.Off(p) < g.Off(p))) g = x; if (g == null) return false;
-        bool seen = v.M.Root.Visible; if (seen) { _slipping.Add((v.M, v.At, g.Door - g.Front * .7f, 0)); v.M.Body.Rotation = new(0, MathF.Atan2(g.Front.Z, -g.Front.X), -.3f); } g.Burst(); var at = g.Door + new Vector3(0, 1, 0); bool near = OnScreen(new(g.Door.X, g.Door.Z), out float pan);
+        if (GateBy(v) is not { } g) return false; bool seen = v.M.Root.Visible; if (seen && gone) { _slipping.Add((v.M, v.At, g.Door - g.Front * .7f, 0)); v.M.Body.Rotation = new(0, MathF.Atan2(g.Front.Z, -g.Front.X), -.3f); } g.Burst(); var at = g.Door + new Vector3(0, 1, 0); bool near = OnScreen(new(g.Door.X, g.Door.Z), out float pan);
         // Wood flies inward, away from whoever broke through, and the alarm is heard wherever the player is looking.
         for (int i = 0; i < 22; i++) _fx.Chip(at + new Vector3(_fx.R(-.9f, .9f), _fx.R(-.6f, .7f), _fx.R(-.9f, .9f)), -g.Front * _fx.R(-1.5f, 4.5f) + new Vector3(_fx.R(-2.2f, 2.2f), _fx.R(1.5f, 5.5f), _fx.R(-2.2f, 2.2f)), i % 3 == 0 ? new("e2bf8a") : i % 3 == 1 ? new("8a5f38") : new("5a3e26"), _fx.R(.07f, .19f), _fx.R(.6f, 1.1f));
         for (int i = 0; i < 7; i++) _fx.Smoke(g.Door + new Vector3(_fx.R(-.8f, .8f), .2f, _fx.R(-.8f, .8f)), -g.Front * _fx.R(0, 2) + new Vector3(0, _fx.R(.4f, 1.4f), 0), Dust with { A = .5f }, .3f, _fx.R(.9f, 1.4f), _fx.R(.6f, 1));
-        if (near) _shake = MathF.Max(_shake, .55f); if (_loud) Sfx.Play("gate", near ? .95f : .75f, 1, pan * .7f); return seen;
+        if (near) _shake = MathF.Max(_shake, .55f); if (_loud) Sfx.Play("gate", near ? .95f : .75f, 1, pan * .7f); return seen || !gone;
     }
+    /// <summary>The gate an enemy has just reached.</summary>
+    GateView? GateBy(UnitView v) { if (v.F.Team != 1) return null; var p = new V2(v.At.X, v.At.Z); GateView? g = null; foreach (var x in _gates) if (x.Off(p) < 1.6f && (g == null || x.Off(p) < g.Off(p))) g = x; return g; }
 
     void DrawGates(Frame b, float dt)
     {

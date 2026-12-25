@@ -6,7 +6,7 @@ public static class Sfx
 {
     static readonly Dictionary<string, List<AudioStreamWav>> Bank = new(); static readonly List<AudioStreamPlayer> Fight = new(), Desk = new(); static readonly Dictionary<string, ulong> Last = new(); static readonly Random Rng = new();
     static int _fight, _desk; /* Of the battle, and of buttons, orders and warnings. */ public static float Volume = .7f, Buttons = .7f;
-    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"], OverAll = ["horn", "hound", "ram", "onward", "gate", "flagdip", "flagup"]; const int Sides = 5;
+    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"], OverAll = ["horn", "hound", "ram", "onward", "gate", "flagdip", "flagup", "lastfall"]; const int Sides = 5;
 
     public static void Init(Node host)
     {
@@ -32,6 +32,7 @@ public static class Sfx
     /// <param name="pan">-1 is the left edge of the screen, 1 the right.</param>
     public static void Play(string name, float gain = 1, float pitch = 1, float pan = 0)
     {
+        if (_held && name is ("win" or "lose")) { _phrase = name; return; }
         // The end of a fight gets a phrase of music. Without music the short sound stands in for it.
         if (gain >= 1 && name is ("win" or "lose") && Music.Phrase(name == "win")) return;
         bool desk = Array.IndexOf(OnDesk, name) >= 0; float loud = desk ? Buttons : Volume; if (Fight.Count == 0 || loud <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
@@ -40,6 +41,13 @@ public static class Sfx
         var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : (Array.IndexOf(OverAll, name) >= 0 ? "Over" : "Side") + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
         p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * loud); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
+    static bool _held; static string? _phrase;
+    /// <summary>The phrase for a win or a loss waits until the last blow has been seen.</summary>
+    public static void HoldPhrase() { _held = true; _phrase = null; }
+    /// <param name="aloud">False drops it: the player is already on the way to the next try.</param>
+    public static void PlayPhrase(bool aloud) { _held = false; if (_phrase is { } p && aloud) Play(p); _phrase = null; }
+    /// <summary>How quiet the fight has become, from 0 to 1. The gate and the last body are heard all the same.</summary>
+    public static float Still { set { int f = AudioServer.GetBusIndex("Fight"); if (f >= 0) AudioServer.SetBusVolumeDb(f, value <= 0 ? 0 : Mathf.LinearToDb(MathF.Max(.002f, 1 - value))); } }
     /// <summary>Stops everything that is still ringing, when the game closes.</summary>
     internal static void Hush() { foreach (var p in Fight.Concat(Desk)) if (GodotObject.IsInstanceValid(p)) p.Stop(); Calls.Hush(); }
     static AudioEffectRecord? _tape; static string _file = "";

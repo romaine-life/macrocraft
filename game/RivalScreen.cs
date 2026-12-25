@@ -412,17 +412,17 @@ public partial class RivalBattle : BattleScreen
 
     protected override void End()
     {
-        int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(); if (real) _guest?.After(who < 0 ? null : who == 0); _end?.QueueFree();
+        int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(who == 0); if (real) _guest?.After(who < 0 ? null : who == 0); _end?.QueueFree();
         int mine = World.Units.Count(u => u.Team == 0), theirs = World.Units.Count(u => u.Team == 1); if (mine == 0 || theirs == 0) Ask(); var v = EndCard.Column();
         v.AddChild(EndCard.Head(who == 0 ? "Your round" : who == 1 ? $"{Them}'s round" : "Level", who == 0 ? Ui.Good : who == 1 ? Ui.Bad : Ui.Accent, $"{Sc.Title}   {Hud.Clock(World.Time)}   {(mine == 0 ? "nobody left" : $"{mine} of yours left")}, {(theirs == 0 ? "none of theirs" : $"{theirs} of theirs")}"));
-        if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 21, null, true));
-        else if (RivalFight.BothStand(World)) v.AddChild(Ui.Label("Time ran out, so whoever had more left takes it." + (who < 0 ? " It was too close to call, and nobody scores." : ""), 21, null, true));
-        else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 21, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 21, null, true));
-        if (who >= 0) v.AddChild(new WhyLines(this)); if (who == 1 && Wasted() is { Length: > 0 } wasted) v.AddChild(Ui.Label(wasted, 21, null, true));
-        if (real && who != 0 && World.Log.All(x => x.Cmd.Team != 0 || x.Cmd.Kind is OrderKind.Idle or OrderKind.Swap)) v.AddChild(Ui.Label("You gave no orders, so your squads only followed the Left alone part of their packages. Send them in with an attack order and they follow the Attack part.", 21, null, true));
-        if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
+        if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 19, null, true));
+        else if (RivalFight.BothStand(World)) v.AddChild(Ui.Label("Time ran out, so whoever had more left takes it." + (who < 0 ? " It was too close to call, and nobody scores." : ""), 19, null, true));
+        else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 19, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 19, null, true));
+        if (who >= 0) v.AddChild(new WhyLines(this)); if (who == 1 && Wasted() is { Length: > 0 } wasted) v.AddChild(Ui.Label(wasted, 19, null, true));
+        if (real && who != 0 && World.Log.All(x => x.Cmd.Team != 0 || x.Cmd.Kind is OrderKind.Idle or OrderKind.Swap)) v.AddChild(Ui.Label("You gave no orders, so your squads only followed the Left alone part of their packages. Send them in with an attack order and they follow the Attack part.", 19, null, true));
+        if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story));
         v.With(new HSeparator(), Ui.Label(!real ? "You took over partway, so this one was practice and changes nothing." : over ? who == 0 ? "That settles it. The match is yours." : $"That settles it. The match goes to {Them}." : who == 1 ? RivalScreen.Thinking ? "The next move is yours." : "What they did worked, so they stay as they are. The next move is yours." : $"{Them} is already working on an answer.", 18, Ui.Dim, true));
-        v.AddChild(EndCard.Keys(MenuParts.GoSmall(over ? "How the match went" : "Carry on", Retry, "Enter"), Ui.Btn(who == 0 ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (who != 0) GoToTurn(); }, 20)));
+        v.AddChild(ResultCard.Buttons(over ? "How the match went" : "Carry on", Retry, Ui.Btn(who == 0 ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (who != 0) GoToTurn(); }, 18)));
         _end = EndCard.Put(_layer, v);
     }
 }

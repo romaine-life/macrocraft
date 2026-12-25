@@ -1,18 +1,17 @@
 using Godot;
 namespace Macrocraft.Game;
 
-/// <summary>What the cards after a fight share, whatever kind of fight it was: how it went in one big word, the facts beside it, and one steel plate at the foot of the screen.</summary>
+/// <summary>What the cards after a fight share, whatever kind of fight it was. They stand at the side of the table, see <see cref="ResultCard"/>.</summary>
 public static class EndCard
 {
-    public static VBoxContainer Column() { var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12); return v; }
-    public static HBoxContainer Head(string word, Color c, string facts)
+    public static VBoxContainer Column() { var v = new VBoxContainer { CustomMinimumSize = new(ResultCard.Wide, 0) }; v.AddThemeConstantOverride("separation", 11); return v; }
+    /// <summary>How it went in one big word, and the facts. Three facts with wide gaps between them are the name of the fight, its time and the count: the first two go above the word.</summary>
+    public static Control Head(string word, Color c, string facts)
     {
-        var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); var l = Ui.Label(facts, 17, Ui.Dim).Fill(); l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; return head.With(Ui.Label(word, 44, c), l);
+        var f = facts.Split("   "); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0);
+        if (f.Length == 3) { var where = MenuParts.Small(f[0], MenuParts.Steel); where.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(new HBoxContainer().With(where.Fill(), Ui.Label(f[1], 18, Ui.Dim))); facts = char.ToUpperInvariant(f[2][0]) + f[2][1..]; }
+        v.With(Ui.Label(word, word.Length > 16 ? 36 : 48, c, true), Ui.Label(facts, 18, Ui.Dim, true)); var all = new VBoxContainer(); all.AddThemeConstantOverride("separation", 11); return all.With(v, new Hairline(Ui.Line));
     }
-    /// <summary>What to do now. The first is the amber one.</summary>
-    public static HBoxContainer Keys(params Button[] all) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); foreach (var b in all) row.AddChild(b); return row; }
-    public static MarginContainer Put(Node on, Control all)
-    {
-        var m = new Foot(); on.AddChild(new Page(m)); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Skin.Plate(24)); m.AddChild(box.With(all)); return m;
-    }
+    /// <summary>Slides in on that battle once its last blow has been seen.</summary>
+    public static ResultCard Put(Node on, Control words) { var card = ResultCard.Of((BattleScreen)on.GetParent(), words); on.AddChild(card); return card; }
 }

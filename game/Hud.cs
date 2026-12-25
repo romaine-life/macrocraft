@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Puts the pieces of the battle display together. Each piece draws itself.</summary>
 public partial class Hud : Control
 {
-    readonly BattleScreen _b; readonly CenterContainer _center = new(); BriefPanel _brief = null!; Control? _end; readonly Portraits _faces = new(); Label _say = null!; float _sayFor;
+    readonly BattleScreen _b; BriefPanel _brief = null!; Control? _end; readonly Portraits _faces = new(); Label _say = null!; float _sayFor;
     TopBar _top = null!; SelectionPanel _sel = null!; CommandCard _card = null!; SquadTabs _tabs = null!; RulePanel _rules = null!; TipPanel _tip = null!; ReplayBar _replay = null!; ReplayActions _act = null!;
     public Hud(BattleScreen b) { _b = b; }
     public static string Clock(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
@@ -15,7 +15,7 @@ public partial class Hud : Control
         this.With(_top = new(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
         AddChild(new RaceMark(_b));
         _say = Ui.Label("", 20); AddChild(_say); /* Over the squads, and never under the rules beside them. */ _say.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); _say.OffsetLeft = Grid.MidLeft; _say.OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
-        _center.MouseFilter = MouseFilterEnum.Ignore; AddChild(new Page(_center)); AddChild(_brief = new(_b)); AddChild(new CastPlate(_b)); Refresh();
+        AddChild(_brief = new(_b)); AddChild(new CastPlate(_b)); Refresh();
     }
 
     public void Refresh()
@@ -43,13 +43,8 @@ public partial class Hud : Control
 
     public void ShowEnd(bool won)
     {
-        Refresh(); if (_b.Sc.FullBase) { _center.AddChild(_end = SkirmishScreen.End(_b, won)); return; }
-        // In place of the squads and orders, so the last clash stays in view above it.
-        var m = new Foot(); AddChild(new Page(m)); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
+        Refresh(); AddChild(_end = new ResultCard(_b, _b.Sc.FullBase ? SkirmishScreen.End(_b, won) : new EndPanel(_b, won)));
     }
-
-    /// <summary>Where the result starts, or the squads if there is none.</summary>
-    public float EndTop => _end is MarginContainer m && m.GetChildCount() > 0 && m.GetChild(0) is Control { Size.Y: > 0 } p ? p.GetGlobalRect().Position.Y : Size.Y - Grid.Edge - Grid.Tall - Grid.TabTall;
 
     /// <summary>Where whatever stands on the right starts: the rules, one unit's reasons, a tip, or the orders if there is none of those.</summary>
     public float CardTop => _rules.Visible ? _rules.GlobalPosition.Y : WhyPanel.Showing ? WhyPanel.Top : _tip.Visible && _tip.GetGlobalRect().End.X > Size.X - Grid.Edge - Grid.CardWide ? _tip.GlobalPosition.Y : Size.Y - Grid.Edge - Grid.Tall;

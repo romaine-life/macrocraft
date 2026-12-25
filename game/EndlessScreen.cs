@@ -155,10 +155,10 @@ public partial class EndlessBattle : BattleScreen
         bool won = World.Winner == 0, real = TookOverAt == null, best = false; int had = Run.Army.Sum(a => a.Count); Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story);
         if (real && won) { Run.Win(World); best = Run.Beaten > Profile.I.EndlessBest; if (best) Profile.I.EndlessBest = Run.Beaten; } Profile.Save(); Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree();
         int left = World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); var v = EndCard.Column(); v.AddChild(EndCard.Head(won ? "Won" : "Lost", won ? Ui.Good : Ui.Bad, $"{Sc.Title}   {Hud.Clock(World.Time)}   {left} of your {had} left"));
-        v.AddChild(new WhyLines(this)); if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
+        v.AddChild(new WhyLines(this)); if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story));
         string note = !real ? "You took over partway, so this one was practice and changes nothing." : won ? (best ? $"Your best run yet: {EndlessScreen.Rounds(Run.Beaten)}. " : "") + (left < had ? $"{had - left} won't be coming along to the next round." : "Everybody lives to see the next round.") : Run.Over ? $"That was your last try. The run ends with {EndlessScreen.Rounds(Run.Beaten)} beaten." : $"{Left} left. The same enemies come again, and your army is back as it was before this round.";
-        v.With(new HSeparator(), Ui.Label(note, 18, won && best && real ? Ui.Accent : Ui.Dim, true)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-        row.AddChild(Ui.Btn(!real ? "Back to the run (Enter)" : won ? "Carry on (Enter)" : Run.Over ? "See the run (Enter)" : "Retry (Enter)", Retry, 20)); if (real && !won && !Run.Over) row.With(Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 20)); row.With(Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(this)), 20), Ui.Btn("Leave (Esc)", Main.I.Leave, 20)); v.AddChild(row);
+        v.With(new HSeparator(), Ui.Label(note, 18, won && best && real ? Ui.Accent : Ui.Dim, true));
+        v.AddChild(ResultCard.Buttons(!real ? "Back to the run" : won ? "Carry on" : Run.Over ? "See the run" : "Retry", Retry, real && !won && !Run.Over ? Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 18) : null, Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 18), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(this)), 18), Ui.Btn("Leave (Esc)", Main.I.Leave, 18)));
         _end = EndCard.Put(_layer, v);
     }
 }

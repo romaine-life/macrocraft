@@ -24,6 +24,12 @@ void fragment() {
 	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
 	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }
 	else if (shape == 8) { a = 1.0 - smoothstep(0.55, 1.0, r); }
+	else if (shape == 14) {
+		// A cross in chalk: two quick strokes that skip over the grain.
+		vec2 d = vec2(p.x + p.y, p.x - p.y) * 0.7071; float n = noise(p * 15.0 + k.y * 53.0) * 0.65 + noise(p * 5.0 + k.y * 19.0) * 0.45;
+		float one = smoothstep(0.15, 0.07, abs(d.x + 0.05 * sin(d.y * 4.0 + k.y * 9.0))) * smoothstep(0.98, 0.84, abs(d.y)), two = smoothstep(0.15, 0.07, abs(d.y + 0.05 * sin(d.x * 3.0 + k.y * 5.0))) * smoothstep(0.90, 0.76, abs(d.x));
+		a = max(one, two) * smoothstep(0.24, 0.56, n);
+	}
 	else {
 		// Marks painted on the table. k.z is the width of the line here, and k.y how strong the fill is or how much of the clock is left.
 		add = 0.3; float wide = k.z, inside = 1.0 - smoothstep(1.0 - w, 1.0, r), line = inside * smoothstep(1.0 - wide - w, 1.0 - wide, r), an = atan(p.x, p.y) / 6.2831853 + 0.5; // from the top, clockwise, once 0.5 is added

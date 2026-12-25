@@ -36,10 +36,11 @@ void fragment() {
 	vec3 earth = mix(earth_dark, earth_light, smoothstep(0.25, 0.8, mid * 0.45 + fine * 0.6));
 	earth = mix(earth, pebble, smoothstep(0.62, 0.76, dots) * 0.6);
 	earth = mix(earth, earth * 0.62, bare * (1.0 - path) * 0.6);
-	vec3 c = mix(grass, earth, dirt);
+	// Grass still shows through a road: feet have thinned it, they have not dug it up.
+	vec3 c = mix(grass, earth, max(path * 0.84, bare));
 	// Light dry-brushing where the flock meets bare earth.
 	float lip = smoothstep(0.0, 0.5, dirt) * (1.0 - smoothstep(0.5, 1.0, dirt));
-	c = mix(c, lip_light, lip * 0.5);
+	c = mix(c, lip_light, lip * 0.4);
 	float e = 0.05, h0 = height(at, dirt);
 	vec3 n = normalize(vec3((h0 - height(at + vec2(e, 0), dirt)) * 1.5, 1.0, (h0 - height(at + vec2(0, e), dirt)) * 1.5));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

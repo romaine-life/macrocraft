@@ -4,21 +4,19 @@ namespace Macrocraft.Game;
 /// <summary>What happened and why, in a sentence or two and one line per squad. Why comes a moment later than the rest, because it is found by playing the fight again.</summary>
 public partial class EndPanel : PanelContainer
 {
-    readonly BattleScreen _b; readonly bool _won; public EndPanel(BattleScreen b, bool won) { _b = b; _won = won; _see = Ui.Btn("Watch replay", () => { _b.StartReplay(0); if (!_won) _b.GoToTurn(); }, 20); }
+    readonly BattleScreen _b; readonly bool _won; public EndPanel(BattleScreen b, bool won) { _b = b; _won = won; _see = Ui.Btn("Watch replay", () => { _b.StartReplay(0); if (!_won) _b.GoToTurn(); }, 18); }
     readonly VBoxContainer _advice = new(); readonly Button _see;
     static (string Name, Color C)[] Did => [("fighting", Ui.Good), ("moving", new("6fa8dc")), ("backing off", Ui.Fair), ("waiting", new("62707b"))];
 
     public override void _Ready()
     {
-        var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 10); AddChild(pad); var s = _b.Story!; var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
-        var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); int left = _b.World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); head.With(Ui.Label(_won ? "Won" : "Lost", 44, _won ? Ui.Good : Ui.Bad));
-        var facts = Ui.Label($"{_b.Sc.Title}   {Hud.Clock(_b.Now.Tick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
-        var why = new WhyLines(_b); why.Known += Advise; v.AddChild(why); _see.Disabled = !_won; if (s.Squads.Count > 0) v.AddChild(new Squads(s) { CustomMinimumSize = new(0, 30 + s.Squads.Count * 30) });
-        v.AddChild(_advice);
-        v.AddChild(new ChanceLine(_b)); if (HandsCard.Offer(_b) is { } hands) v.AddChild(hands);
+        var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 10); AddChild(pad); var s = _b.Story!; int left = _b.World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier());
+        var v = EndCard.Column(); v.AddChild(EndCard.Head(_won ? "Won" : "Lost", _won ? Ui.Good : Ui.Bad, $"{_b.Sc.Title}   {Hud.Clock(_b.ClockTick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down"));
+        var why = new WhyLines(_b) { CustomMinimumSize = new(0, 84) }; why.Known += Advise; v.AddChild(why); _see.Disabled = !_won; if (s.Squads.Count > 0) v.AddChild(new Squads(s)); v.AddChild(_advice); v.AddChild(new ChanceLine(_b)); if (HandsCard.Offer(_b) is { } hands) v.AddChild(hands);
         // Enter does whatever comes first here, and the retry key works in either case.
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.Next is { } next ? $"{Profile.OnwardSays(_b.Sc, next)} (Enter)" : "Leave (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on || _b.EnterTries ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 20));
-        row.With(_see, Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20)); if (!_b.WonLast) row.AddChild(Ui.Btn(_b.LeaveSays, Main.I.Leave, 20)); pad.AddChild(v.With(row));
+        bool on = _b.Next != null || _b.WonLast, tries = _b.EnterTries; string key = Keys.Map.Cap("restart");
+        pad.AddChild(v.With(ResultCard.Buttons(on ? _b.Next is { } next ? Profile.OnwardSays(_b.Sc, next) : "Leave" : tries ? null : "Retry", on ? _b.GoOn : _b.Retry, on || tries ? Ui.Btn($"Retry ({key})", _b.Retry, 18) : null, !_won && _b.Sc.CanEdit ? Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 18) : null,
+            _see, Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 18), _b.WonLast ? null : Ui.Btn(_b.LeaveSays, Main.I.Leave, 18))));
         if (!_won && StillOpen.Line(_b) is { } leave) v.AddChild(leave);
     }
 
@@ -33,18 +31,21 @@ public partial class EndPanel : PanelContainer
         if (_b.Handed) _advice.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}, on {Keys.Map.Cap("package" + (HomeKeys.Of(_b.Sc.Given[0]) + 1))}", 24, Ui.Accent));
     }
 
-    public sealed partial class Squads(Story s) : Control
+    /// <summary>One line and one bar for every squad: what it had left, what it did, and how it spent its time.</summary>
+    public sealed partial class Squads : Control
     {
+        const float Head = 20, Each = 42; readonly Story _s; public Squads(Story s) { _s = s; CustomMinimumSize = new(0, Head + s.Squads.Count * Each + 22); }
         public override void _Draw()
         {
-            var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float w = Size.X; void T(float x, float y, string t, Color c, int size = 16, bool right = false) => DrawString(font, new(right ? x - font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X : x, y), t, HorizontalAlignment.Left, -1, size, c);
-            float a = 0, k = 320, d = 415, h = 500, bar = 525; T(k, 14, "left", Ui.Dim, 14, true); T(d, 14, "dealt", Ui.Dim, 14, true); T(h, 14, "taken", Ui.Dim, 14, true); float lx = bar; foreach (var (name, c) in Did) { DrawRect(new(lx, 4, 10, 10), c); T(lx + 15, 14, name, Ui.Dim, 14); lx += 27 + font.GetStringSize(name, HorizontalAlignment.Left, -1, 14).X; }
-            for (int i = 0; i < s.Squads.Count; i++)
+            var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float w = Size.X; float Wide(string t, int size) => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X; void T(float x, float y, string t, Color c, int size = 16, bool right = false) => DrawString(font, new(right ? x - Wide(t, size) : x, y), t, HorizontalAlignment.Left, -1, size, c);
+            float k = w - 148, d = w - 70; T(k, 13, "left", Ui.Dim, 14, true); T(d, 13, "dealt", Ui.Dim, 14, true); T(w, 13, "taken", Ui.Dim, 14, true);
+            for (int i = 0; i < _s.Squads.Count; i++)
             {
-                var q = s.Squads[i]; float y = 24 + i * 30; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(a, y + 21, q.Name, Ui.Text); PackageFlag.Row(this, new(a + 88, y + 4), q.Package, k - 62 - a - 88); T(k, y + 21, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 21, $"{q.Dealt:0}", Ui.Text, 16, true); T(h, y + 21, $"{q.Taken:0}", Ui.Text, 16, true);
-                float x = bar, full = w - bar; if (q.Engaged < 1) { T(bar, y + 21, "never met the enemy", Ui.Dim); continue; }
-                foreach (var (share, c) in new[] { q.Fighting, q.Moving, q.Backing, q.Waiting }.Zip(Did, (n, e) => (n, e.C))) { float l = full * share; DrawRect(new(x, y + 8, Math.Max(0, l - 1), 15), c); if (l > 40) T(x + 6, y + 21, $"{share * 100:0}%", new(0, 0, 0, .75f), 13); x += l; }
+                var q = _s.Squads[i]; float y = Head + i * Each; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(0, y + 20, q.Name, Ui.Text); float at = Wide(q.Name, 16) + 12; PackageFlag.Row(this, new(at, y + 3), q.Package, k - 62 - at); T(k, y + 20, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 20, $"{q.Dealt:0}", Ui.Text, 16, true); T(w, y + 20, $"{q.Taken:0}", Ui.Text, 16, true);
+                if (q.Engaged < 1) { T(0, y + 36, "never met the enemy", Ui.Dim, 14); continue; } float x = 0;
+                foreach (var (share, c) in new[] { q.Fighting, q.Moving, q.Backing, q.Waiting }.Zip(Did, (n, e) => (n, e.C))) { float l = w * share; DrawRect(new(x, y + 27, Math.Max(0, l - 1), 9), c); x += l; }
             }
+            float lx = 0, ly = Head + _s.Squads.Count * Each + 6; foreach (var (name, c) in Did) { DrawRect(new(lx, ly, 10, 10), c); T(lx + 15, ly + 10, name, Ui.Dim, 14); lx += 32 + Wide(name, 14); }
         }
     }
 }

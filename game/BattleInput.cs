@@ -25,7 +25,7 @@ public partial class BattleScreen
     public int Inputs { get; private set; }
     public override void _Input(InputEvent ev)
     {
-        if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return;
+        if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return; Hurry(ev);
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
@@ -42,7 +42,7 @@ public partial class BattleScreen
     public override void _UnhandledInput(InputEvent ev)
     {
         if (Covered) return;
-        if (ev is InputEventMouseButton { Pressed: true } b) { _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
+        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
     public override void _Notification(int what)

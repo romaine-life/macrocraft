@@ -53,7 +53,7 @@ public partial class LabView : Control, IStage
         if (_for != t.Fight.Scenario) { _view?.QueueFree(); _port.AddChild(_view = new BattleView()); _view.SetUp(t.Fight.Scenario); _for = t.Fight.Scenario; _snap = true; _aims?.QueueFree(); _aims = null; }
         Take = t; Seek(0); _snap = true; if (_aims == null && (_for.HasObjective || t.Guarded != 0)) { AddChild(_aims = new GoalMarks(this)); MoveChild(_aims, _marks.GetIndex()); }
     }
-    public void Seek(int at) { if (Take == null) return; At = Math.Clamp(at, 0, Take.Last); _prev = _now = Take.Rec.Frames[At]; _view!.Reset(); }
+    public void Seek(int at) { if (Take == null) return; At = Math.Clamp(at, 0, Take.Last); _prev = _now = Take.Rec.Frames[At]; _view!.Reset(); _view.LayOut(Take.Rec, At, true); }
     /// <summary>One simulation step forward. False at the end.</summary>
     public bool Step() { if (Take == null || At >= Take.Last) { _prev = _now; return false; } _prev = _now; _now = Take.Rec.Frames[++At]; _view!.Play(_now, Sound); return true; }
     public Frame? Now => _now; public Vector2 OnScreen(V2 p, float high = .5f) => _view!.Screen(p, high);

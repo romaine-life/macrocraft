@@ -111,9 +111,9 @@ public partial class ChanceBar : Drawn
 }
 
 /// <summary>One line on the result: when the last chance was, with a button to go back to it. Says nothing until it knows.</summary>
-public partial class ChanceLine : HBoxContainer
+public partial class ChanceLine : VBoxContainer
 {
-    readonly BattleScreen _b; bool _done; public ChanceLine(BattleScreen b) { _b = b; CustomMinimumSize = new(0, 46); AddThemeConstantOverride("separation", 12); Alignment = AlignmentMode.Begin; }
+    readonly BattleScreen _b; bool _done; public ChanceLine(BattleScreen b) { _b = b; CustomMinimumSize = new(0, 46); AddThemeConstantOverride("separation", 8); }
     public override void _Ready() => Tell();
     public override void _Process(double d) { if (!_done && _b.Lost is { Looking: false }) { Tell(); Modulate = Colors.Transparent; CreateTween().TweenProperty(this, "modulate:a", 1f, .25f); } }
 
@@ -133,10 +133,10 @@ public partial class ChanceLine : HBoxContainer
         }
         Say("Not yet.", Ui.Accent, _b.ChanceStill); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
     }
-    /// <summary>What matters most in colour, and the rest of the sentence after it.</summary>
+    /// <summary>What matters most in colour, and the rest of the sentence under it.</summary>
     void Say(string lead, Color c, string rest, int size = 22)
     {
-        var both = new HBoxContainer(); both.AddThemeConstantOverride("separation", size / 4); foreach (var l in new[] { Ui.Label(lead, size, c), Ui.Label(rest, size) }) { l.SizeFlagsVertical = SizeFlags.ShrinkCenter; both.AddChild(l); } AddChild(both.Fill());
+        var both = new VBoxContainer(); both.AddThemeConstantOverride("separation", 1); AddChild(both.With(Ui.Label(lead, size, c, true), Ui.Label(rest, 19, null, true)).Fill());
     }
-    void Do(string s, Action a) { var b = Ui.Btn(s, a, 20); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; AddChild(b); }
+    HBoxContainer? _do; void Do(string s, Action a) { if (_do == null) { AddChild(_do = new()); _do.AddThemeConstantOverride("separation", 8); } _do.AddChild(Ui.Btn(s, a, 20).Fill()); }
 }

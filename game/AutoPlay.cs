@@ -67,8 +67,9 @@ public partial class AutoPlay : Node
             case "cast": Motion(World(arg)); Key("F", true); Key("F", false); _wait = .05; break;
             case "attackall": foreach (var g in Battle!.World.StartGroups) { Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Battle.OrderAtEnemies(); } Key("F2", true); Key("F2", false); break;
             case "box": { var v = GetViewport().GetVisibleRect().Size; Drag(new(20, 120), new(v.X - 20, v.Y - 170)); _wait = .1; break; }
-            // "until" waits for the end of the fight, "until TEXT" for a button that says so and can be pressed, a minute at most.
-            case "until": if (arg == "" ? Battle is { Over: false } && IsInstanceValid(Battle) : !arg.Split('|').Any(Has) && _patience++ < 300) { _steps.Enqueue(s); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else { _wait = arg == "" ? .5 : .1; _patience = 0; } break;
+            // "until" waits for the result of the fight, "blow" for the blow that decides it, "until TEXT" for a button that says so and can be pressed, a minute at most.
+            case "until": if (arg == "" ? Battle is { Told: false } && IsInstanceValid(Battle) : !arg.Split('|').Any(Has) && _patience++ < 300) { _steps.Enqueue(s); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else { _wait = arg == "" ? .5 : .1; _patience = 0; } break;
+            case "blow": if (Battle is { Over: false } && IsInstanceValid(Battle)) { _steps.Enqueue("blow"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .03; } else _wait = .02; break;
             case "clock": if (Battle is { Over: false } && IsInstanceValid(Battle) && Battle.World.Time < F(arg)) { _steps.Enqueue(s); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Goes on once the fight's own clock shows that many seconds.
             case "sel": Click(World(arg), MouseButton.Left); _wait = .05; break;
             case "mouse": Motion(P(arg)); break;

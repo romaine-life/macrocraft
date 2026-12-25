@@ -195,3 +195,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **My hands**: a package the game wrote down from what the player did by hand. A first draft: it copies mistakes too. The next ones are My hands 2 and so on.
 - **Written down**: turned from something the player did into rules, each with what it comes from beside it, such as "you pulled them back 12 times".
 - **Pulled back** (on that card): sent away from an enemy who was near. A few quick clicks in a row count as one.
+- **Last blow**: the second after a fight is decided, when the table runs on at a quarter of its speed and all is quiet but the last body or the gate.
+- **Fallen**: a miniature lying where it fell, grey and on its side, until the fight is over.
+- **Chalk cross**: marks where one of yours fell on the last try. It fades in the first ten seconds, and a win wipes it away.
+- **Road** (on the table): the way an enemy squad, or somebody you walk home, is going to take. A squad lying in wait has none.

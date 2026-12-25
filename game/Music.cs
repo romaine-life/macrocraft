@@ -71,10 +71,10 @@ public partial class Music : Node
         // Nothing heard from the fight for a moment: it is paused, over, or the player left.
         if (_since > .2f) { _busy *= MathF.Exp(-dt / 1.4f); _hard *= MathF.Exp(-dt / 2); } if (b == null || !b.Started) { _strength.Clear(); _best0 = 0; }
         float want = (1 - MathF.Exp(-_busy / 26)) * (.45f + .55f * _hard); _heat = Mathf.MoveToward(_heat, want, dt * (want > _heat ? .55f : .13f));
-        bool fight = b is { Over: false }, talk = Main.I.Current is BattleScreen { Over: true };
-        _battle.Want = !fight ? 0 : !b!.Started ? .55f : b.Paused ? .4f : 1; _menu.Want = fight ? 0 : talk ? (_hush > 0 ? 0 : .45f) : Main.I.Current is LabScreen ? .55f : 1; _room.Want = fight && b!.Started ? .5f : 1;
-        // A phrase needs silence around it.
-        if (_hush > 5 && b is { Over: true }) _battle.Now = Mathf.MoveToward(_battle.Now, 0, dt * 2);
+        bool fight = b is { Over: false }, last = b is { LastBlow: true }, talk = b is { Told: true };
+        _battle.Want = !fight ? 0 : !b!.Started ? .55f : b.Paused ? .4f : 1; _menu.Want = fight || last ? 0 : talk ? (_hush > 0 ? 0 : .45f) : Main.I.Current is LabScreen ? .55f : 1; _room.Want = fight && b!.Started ? .5f : 1;
+        // The last blow and the phrase after it need silence around them.
+        if (last || _hush > 5 && b is { Over: true }) _battle.Now = Mathf.MoveToward(_battle.Now, 0, dt * (last ? 6 : 2));
         _dipFor = MathF.Max(0, _dipFor - dt); _dip = Mathf.MoveToward(_dip, _dipFor > 0 ? 1 : 0, dt * (_dipFor > 0 ? 12 : .9f)); Fade(_menu, dt, Volume); Fade(_battle, dt, Volume * (1 - .6f * _dip)); Fade(_room, dt, Sfx.Volume);
         for (int i = 0; i < 2; i++) { float to = i == 0 ? Step(.10f, .38f, _heat) : Step(.40f, .72f, _heat); _layer[i] = Mathf.MoveToward(_layer[i], to, dt * .8f); _layers?.SetSyncStreamVolume(i + 1, Mathf.LinearToDb(MathF.Max(.001f, _layer[i]))); }
     }

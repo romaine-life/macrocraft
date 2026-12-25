@@ -23,34 +23,34 @@ public static class Terrain
 
     static readonly List<(string Key, Node3D Made)> Kept = new();
     /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant. Room for the whole campaign, because the main menu shows any of it.</summary>
-    /// <param name="gates">Places a road should lead to.</param>
-    public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow, Vector2[]? gates = null)
+    /// <param name="roads">The ways somebody will walk, see <see cref="Roads"/>.</param>
+    public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow, Vector2[][]? roads = null)
     {
-        gates ??= []; while (!_gone) { Ready(w, h, walls, top, gates); lock (Kept) if (Find(Key(w, h, walls, top, gates))) { into.AddChild(Kept[^1].Made.Duplicate()); return; } }
+        roads ??= []; while (!_gone) { Ready(w, h, walls, top, roads); lock (Kept) if (Find(Key(w, h, walls, top, roads))) { into.AddChild(Kept[^1].Made.Duplicate()); return; } }
     }
     /// <summary>Makes sure that a table is built, on whatever thread this is called from. A page that knows what it will show calls it on another thread, so that showing it takes no time.</summary>
-    public static void Ready(float w, float h, Wall[] walls, TableTop top, Vector2[] gates)
+    public static void Ready(float w, float h, Wall[] walls, TableTop top, Vector2[][] roads)
     {
-        string key = Key(w, h, walls, top, gates); lock (Kept) if (Find(key)) return;
+        string key = Key(w, h, walls, top, roads); lock (Kept) if (Find(key)) return;
         lock (Making)
         {
-            lock (Kept) if (_gone || Find(key)) return; var n = new Node3D(); Make(n, w, h, walls, top, gates);
+            lock (Kept) if (_gone || Find(key)) return; var n = new Node3D(); Make(n, w, h, walls, top, roads);
             lock (Kept) { Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } }
         }
     }
-    static string Key(float w, float h, Wall[] walls, TableTop top, Vector2[] gates) => $"{top} {w} {h} {string.Join(' ', walls)} {string.Join(' ', gates)}";
+    static string Key(float w, float h, Wall[] walls, TableTop top, Vector2[][] roads) => $"{top} {w} {h} {string.Join(' ', walls)} {string.Join(' ', roads.Select(r => $"{r.Length} {r[0]} {r[r.Length / 2]} {r[^1]}"))}";
     /// <summary>Moves it to the end, so that the ones nobody has looked at for longest go first.</summary>
     static bool Find(string key) { int i = Kept.FindIndex(x => x.Key == key); if (i < 0) return false; Kept.Add(Kept[i]); Kept.RemoveAt(i); return true; }
     static readonly object Making = new(); static bool _gone;
     /// <summary>The game is closing. A table still being built is waited for, since nothing of the engine may be touched after this.</summary>
     public static void Forget() { bool mine = System.Threading.Monitor.TryEnter(Making, 2000); _gone = true; if (mine) System.Threading.Monitor.Exit(Making); lock (Kept) { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); } }
 
-    static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top, Vector2[] gates)
+    static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top, Vector2[][] roads)
     {
         var look = TableLook.Of(top);
         int seed = (int)(w * 31 + h * 57) + walls.Length * 101; foreach (var q in walls) seed = seed * 17 + (int)(q.X * 3 + q.Y * 5 + q.W * 7 + q.H * 11);
         using var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
-        var paths = Paths(w, h, walls, n, seed, gates);
+        var paths = Paths(w, h, walls, n, roads);
 
         const int res = 6; int iw = (int)(w * res), ih = (int)(h * res); var px = new byte[iw * ih * 4];
         // Broad noise is sampled on a coarse grid; the shader adds the fine detail.
@@ -61,15 +61,16 @@ public static class Terrain
         const float far = 2.42f; var near = new float[iw * ih]; Array.Fill(near, 1e9f);
         foreach (var p in paths) for (int i = 1; i < p.Length; i++)
         {
-            var a = p[i - 1]; var d = p[i] - a; int x0 = Math.Max(0, (int)((MathF.Min(a.X, p[i].X) - far) * res)), x1 = Math.Min(iw - 1, (int)((MathF.Max(a.X, p[i].X) + far) * res)), y0 = Math.Max(0, (int)((MathF.Min(a.Y, p[i].Y) - far) * res)), y1 = Math.Min(ih - 1, (int)((MathF.Max(a.Y, p[i].Y) + far) * res));
-            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) near[y * iw + x] = MathF.Min(near[y * iw + x], Toward(new((x + .5f) / res, (y + .5f) / res), a, d));
+            // A road runs out into the grass where nobody has to keep to it any more.
+            float thin = Math.Clamp(1 - (p.Length - 1 - i) / 5f, 0, 1) * .8f; var a = p[i - 1]; var d = p[i] - a; int x0 = Math.Max(0, (int)((MathF.Min(a.X, p[i].X) - far) * res)), x1 = Math.Min(iw - 1, (int)((MathF.Max(a.X, p[i].X) + far) * res)), y0 = Math.Max(0, (int)((MathF.Min(a.Y, p[i].Y) - far) * res)), y1 = Math.Min(ih - 1, (int)((MathF.Max(a.Y, p[i].Y) + far) * res));
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { float away = MathF.Sqrt(Toward(new((x + .5f) / res, (y + .5f) / res), a, d)) + thin; near[y * iw + x] = MathF.Min(near[y * iw + x], away); }
         }
         System.Threading.Tasks.Parallel.For(0, ih, y =>
         {
             for (int x = 0; x < iw; x++)
             {
-                float gx = (x + .5f) / res, gy = (y + .5f) / res, d = MathF.Sqrt(near[y * iw + x]), rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
-                float wide = .75f + Mix(width, gx, gy) * .9f; px[o] = B(1 - Smooth(wide * .25f, wide + .75f, d)); px[o + 1] = B(1 - Smooth(.1f, 1.5f, rock)); px[o + 2] = B(.5f + Mix(tone, gx, gy) * .75f); px[o + 3] = B(1 - Smooth(.05f, .3f, edge));
+                float gx = (x + .5f) / res, gy = (y + .5f) / res, d = near[y * iw + x], rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
+                float wide = .6f + Mix(width, gx, gy) * .7f; px[o] = B(1 - Smooth(wide * .25f, wide + .62f, d)); px[o + 1] = B(1 - Smooth(.1f, 1.5f, rock)); px[o + 2] = B(.5f + Mix(tone, gx, gy) * .75f); px[o + 3] = B(1 - Smooth(.05f, .3f, edge));
             }
         });
         static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255);
@@ -82,28 +83,17 @@ public static class Terrain
 
     // ------------------------------------------------------------------ paths
 
-    static List<Vector2[]> Paths(float w, float h, Wall[] walls, FastNoiseLite n, int seed, Vector2[] gates)
+    /// <summary>A road as feet would have made it: no corners, a little wander, never against the ruins.</summary>
+    static List<Vector2[]> Paths(float w, float h, Wall[] walls, FastNoiseLite n, Vector2[][] roads)
     {
-        var list = new List<Vector2[]>(); const int c = 48;
-        Vector2[] Line(Func<float, Vector2> f)
+        var map = new Map(w, h, walls); var list = new List<Vector2[]>();
+        Vector2 Off(Vector2 p) { if (p.X < 1 || p.Y < 1 || p.X > w - 1 || p.Y > h - 1) return p; var q = map.PushOut(new(p.X, p.Y), 1); return new(q.X, q.Y); }
+        foreach (var road in roads)
         {
-            var p = new Vector2[c + 1]; for (int i = 0; i <= c; i++) p[i] = f(i / (float)c);
-            // Slide off the ruins, then ease out the kinks.
-            for (int pass = 0; pass < 12; pass++)
-            {
-                for (int i = 0; i <= c; i++) foreach (var q in walls)
-                {
-                    float m = 1.5f; if (p[i].X < q.X - m || p[i].X > q.X + q.W + m || p[i].Y < q.Y - m || p[i].Y > q.Y + q.H + m) continue;
-                    float up = q.Y - m, dn = q.Y + q.H + m; bool canUp = up > .5f, canDn = dn < h - .5f; float to = (!canDn || (canUp && p[i].Y - up < dn - p[i].Y)) ? up : dn; if (canUp || canDn) p[i].Y = Mathf.Lerp(p[i].Y, to, .7f);
-                }
-                for (int i = 1; i < c; i++) p[i] = (p[i - 1] + p[i] * 2 + p[i + 1]) / 4;
-            }
-            return p;
+            var p = (Vector2[])road.Clone(); int c = p.Length; for (int pass = 0; pass < 14; pass++) { for (int i = 1; i < c - 1; i++) p[i] = (p[i - 1] + p[i] * 2 + p[i + 1]) / 4; for (int i = 1; i < c - 1; i++) p[i] = Off(p[i]); }
+            var bent = new Vector2[c]; for (int i = 0; i < c; i++) { var along = p[Math.Min(c - 1, i + 1)] - p[Math.Max(0, i - 1)]; bent[i] = Off(p[i] + along.Normalized().Orthogonal() * n.GetNoise2D(i * 1.6f, 300 + list.Count * 90) * 1.5f); }
+            list.Add(bent);
         }
-        list.Add(Line(t => new(t * w, h * .52f + n.GetNoise2D(t * w * .7f, 900) * h * .42f)));
-        float at = w * (.32f + .36f * ((seed & 1023) / 1023f)); list.Add(Line(t => new(at + n.GetNoise2D(t * h, 400) * 7, t * h)));
-        // A gate stands across a road that comes from the middle.
-        foreach (var g in gates) { var mid = list[0][c / 2]; list.Add(Line(t => g.Lerp(mid, t) + (mid - g).Normalized().Orthogonal() * n.GetNoise2D(t * 24, 60 + g.Y) * 7 * MathF.Sin(t * MathF.PI))); }
         return list;
     }
     static float PathAt(List<Vector2[]> paths, float x, float y)
@@ -134,11 +124,11 @@ public static class Terrain
     static void Scatter(Node3D into, float w, float h, Wall[] walls, List<Vector2[]> paths, FastNoiseLite n, int seed, TableTop top)
     {
         float lush = TableLook.Of(top).Lush; var rng = new Random(seed); float R() => (float)rng.NextDouble(); var put = new List<Transform3D>[] { new(), new(), new() };
-        for (int i = 0; i < w * h * 1.1f; i++)
+        for (int i = 0; i < w * h * .8f; i++)
         {
             float x = .5f + R() * (w - 1), y = .5f + R() * (h - 1), rock = ToWalls(walls, x, y), d = PathAt(paths, x, y), g = n.GetNoise2D(x * 3, y * 3); if (rock < .16f) continue;
             // Grass gathers in clumps and along the ruins; stones along the paths. The open middle stays clear for units.
-            bool byRock = rock < .7f; int kind = d < 1.6f ? 2 : g > .28f ? 1 : 0; float keep = kind == 2 ? (d > .6f ? .45f : .1f) : byRock ? .9f : MathF.Max(0, g - .02f) * 1.6f; if (R() > keep * (kind == 2 ? 1 : lush)) continue;
+            bool byRock = rock < .7f; int kind = d < 1.6f ? 2 : g > .28f ? 1 : 0; float keep = kind == 2 ? (d > .6f ? .2f : .03f) : byRock ? .7f : MathF.Max(0, g - .06f) * 1.25f; if (R() > keep * (kind == 2 ? 1 : lush)) continue;
             float s = (kind == 2 ? .45f : .7f) + R() * .6f; put[kind].Add(new(new Basis(Vector3.Up, R() * MathF.Tau).Scaled(new(s, s * (.8f + R() * .4f), s)), new(x, 0, y)));
         }
         for (int k = 0; k < 3; k++)

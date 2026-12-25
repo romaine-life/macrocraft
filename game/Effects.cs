@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class Effects : Node3D
 {
-    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Zone, Dashes, Clock, Dash, Strip }
+    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Zone, Dashes, Clock, Dash, Strip, Chalk }
     enum Lie { Facing, Flat }
     struct Bit
     {
