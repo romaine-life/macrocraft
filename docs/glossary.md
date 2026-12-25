@@ -9,3 +9,9 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Macro**: big-picture play: economy, production, build order, army composition.
 - **Micro**: fine control of individual units in combat.
 - **Stutter-step / flicker-shot**: moving between shots and stopping only for the instant the weapon is ready, so you lose as little movement as possible.
+- **Package**: a unit's program, in three parts: *Attack* (what the attack command means), *Left alone* (what it does with no orders) and *Reflexes* (what may interrupt anything, even a move).
+- **Rule**: one line of a package: conditions, then an action. The first rule that can act wins.
+- **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a do rule acts.
+- **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
+- **Standing order**: a rule for the base: what to train, at how many minerals, up to how many.
+- **Recoil**: a rifle that has not moved since its last shot reloads slowly.

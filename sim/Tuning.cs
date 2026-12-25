@@ -19,8 +19,10 @@ public sealed class UnitStats
     public float ChaseBonus = 0f;
     public float Splash = 0f, ShellSpeed = 0f;
     public float Threat = 1f;
-    public float Cost = 50;
+    public float Cost = 50, BuildTime = 9;
     public bool Building;
+    /// <summary>Swings without breaking stride, so running away does not shake it off.</summary>
+    public bool HitsOnTheRun;
     public UnitStats Clone() => (UnitStats)MemberwiseClone();
 }
 
@@ -48,12 +50,12 @@ public sealed class Tuning
     public Tuning()
     {
         Units[(int)UnitKind.Rifle] = new() { Name = "Rifle", Hp = 45, Speed = 3.15f, Radius = 0.38f, Range = 5f, Damage = 6, Windup = 0.07f, Backswing = 0.35f, Cooldown = 0.61f, PlantedReload = 0.45f, Threat = 2, Cost = 50 };
-        Units[(int)UnitKind.Brawler] = new() { Name = "Brawler", Hp = 95, Speed = 3.0f, Radius = 0.45f, Range = 0.35f, Damage = 8, Windup = 0.15f, Backswing = 0.3f, Cooldown = 0.95f, SurroundBonus = 0.45f, Threat = 3, Cost = 75 };
-        Units[(int)UnitKind.Lobber] = new() { Name = "Lobber", Hp = 60, Speed = 2.4f, Radius = 0.5f, Range = 10f, MinRange = 2.5f, Damage = 32, Windup = 0.35f, Backswing = 0.4f, Cooldown = 2.6f, Splash = 1.7f, ShellSpeed = 7f, Sight = 12, Threat = 6, Cost = 125 };
-        Units[(int)UnitKind.Runner] = new() { Name = "Runner", Hp = 38, Speed = 4.9f, Radius = 0.35f, Range = 0.3f, Damage = 5, Windup = 0.08f, Backswing = 0.2f, Cooldown = 0.5f, ChaseBonus = 1.5f, Threat = 2.5f, Cost = 40 };
-        Units[(int)UnitKind.Shieldbearer] = new() { Name = "Shieldbearer", Hp = 150, Speed = 2.5f, Radius = 0.55f, Range = 0.4f, Damage = 8, Windup = 0.25f, Backswing = 0.4f, Cooldown = 1.2f, FrontBlock = 0.8f, Threat = 1.5f, Cost = 100 };
-        Units[(int)UnitKind.Decoy] = new() { Name = "Decoy", Hp = 110, Speed = 3.4f, Radius = 0.45f, Range = 0f, Damage = 0, Threat = 9, Cost = 60 };
-        Units[(int)UnitKind.Worker] = new() { Name = "Worker", Hp = 40, Speed = 3.2f, Radius = 0.35f, Range = 0.2f, Damage = 3, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 0.5f, Cost = 50 };
+        Units[(int)UnitKind.Brawler] = new() { Name = "Brawler", BuildTime = 11, Hp = 95, Speed = 3.0f, Radius = 0.45f, Range = 0.35f, Damage = 8, Windup = 0.15f, Backswing = 0.3f, Cooldown = 0.95f, SurroundBonus = 0.45f, Threat = 3, Cost = 75 };
+        Units[(int)UnitKind.Lobber] = new() { Name = "Lobber", BuildTime = 18, Hp = 60, Speed = 2.4f, Radius = 0.5f, Range = 10f, MinRange = 2.5f, Damage = 32, Windup = 0.35f, Backswing = 0.4f, Cooldown = 2.6f, Splash = 1.7f, ShellSpeed = 7f, Sight = 12, Threat = 6, Cost = 125 };
+        Units[(int)UnitKind.Runner] = new() { Name = "Runner", BuildTime = 7, Hp = 38, Speed = 4.9f, Radius = 0.35f, Range = 0.3f, Damage = 2, Windup = 0.08f, Backswing = 0.2f, Cooldown = 0.5f, ChaseBonus = 5f, HitsOnTheRun = true, Threat = 2.5f, Cost = 40 };
+        Units[(int)UnitKind.Shieldbearer] = new() { Name = "Shieldbearer", BuildTime = 13, Hp = 150, Speed = 2.5f, Radius = 0.55f, Range = 0.4f, Damage = 8, Windup = 0.25f, Backswing = 0.4f, Cooldown = 1.2f, FrontBlock = 0.8f, Threat = 1.5f, Cost = 100 };
+        Units[(int)UnitKind.Decoy] = new() { Name = "Decoy", BuildTime = 9, Hp = 110, Speed = 3.4f, Radius = 0.45f, Range = 0f, Damage = 0, Threat = 9, Cost = 60 };
+        Units[(int)UnitKind.Worker] = new() { Name = "Worker", BuildTime = 8, Hp = 40, Speed = 3.2f, Radius = 0.35f, Range = 0.2f, Damage = 3, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 0.5f, Cost = 50 };
         Units[(int)UnitKind.Depot] = new() { Name = "Depot", Hp = 1000, Speed = 0, Radius = 1.6f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 400, Building = true };
         Units[(int)UnitKind.Barracks] = new() { Name = "Barracks", Hp = 700, Speed = 0, Radius = 1.4f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 150, Building = true };
     }
@@ -71,8 +73,8 @@ public sealed class Tuning
         ("Health", 5, 400, 5, "Hp"), ("Speed", 0, 8, 0.05f, "Speed"), ("Range", 0, 14, 0.1f, "Range"), ("Minimum range", 0, 6, 0.1f, "MinRange"),
         ("Damage", 0, 80, 1, "Damage"), ("Aim time", 0, 1, 0.01f, "Windup"), ("Recovery", 0, 1, 0.01f, "Backswing"), ("Reload", 0.1f, 5, 0.01f, "Cooldown"),
         ("Reload speed if it hasn't moved", 0.1f, 1, 0.05f, "PlantedReload"), ("Surround bonus per side", 0, 1, 0.05f, "SurroundBonus"),
-        ("Extra damage to units running away", 0, 3, 0.1f, "ChaseBonus"), ("Front shield block", 0, 1, 0.05f, "FrontBlock"), ("Blast radius", 0, 4, 0.1f, "Splash"), ("Shell speed", 0, 20, 0.5f, "ShellSpeed"),
-        ("Sight", 2, 20, 0.5f, "Sight"), ("Looks how dangerous", 0, 10, 0.5f, "Threat"),
+        ("Extra damage to units running away", 0, 8, 0.1f, "ChaseBonus"), ("Front shield block", 0, 1, 0.05f, "FrontBlock"), ("Blast radius", 0, 4, 0.1f, "Splash"), ("Shell speed", 0, 20, 0.5f, "ShellSpeed"),
+        ("Sight", 2, 20, 0.5f, "Sight"), ("Cost", 0, 500, 5, "Cost"), ("Build time", 1, 60, 1, "BuildTime"), ("Looks how dangerous", 0, 10, 0.5f, "Threat"),
     }.Select(x => (x.Item1, x.Item2, x.Item3, x.Item4, typeof(UnitStats).GetField(x.Item5)!)).ToArray();
 
     public List<TuningEntry> Entries()

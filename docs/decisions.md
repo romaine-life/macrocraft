@@ -14,3 +14,9 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 10. **Shells hide their landing point until the last 0.4 seconds.** The defender must bet on dodging or holding, and the shooter on aiming straight or ahead. Both sides' recent habits can be used in rules.
 11. **War-table look.** Units are miniatures on team-coloured bases: easy to read in a crowd, and achievable without an artist.
 12. **Live view and replay draw from the same recorded frames**, so a replay cannot disagree with what happened.
+13. **Runners are feeble face to face and brutal against anything fleeing, and they swing without slowing.** Without this, backing away while reloading was free and Kite was the answer to everything.
+14. **Shields stop melee from the front too.** This is what makes surrounding worth the trouble.
+15. **Every fight has a worked answer in the tests, not in the game.** It proves the fight can be won without giving it away.
+16. **Production uses standing orders, one sentence each:** "Train a rifle whenever we have 100 minerals, until we have 12." Same idea as packages, applied to the base.
+17. **New units inherit the package of the barracks that made them**, so reinforcements can fight on arrival while you look elsewhere.
+18. **Each worker keeps to its own mineral patch, and workers pass through one another.** The base should cost attention through decisions, not traffic.

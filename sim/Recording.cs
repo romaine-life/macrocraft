@@ -4,7 +4,7 @@ namespace Macrocraft.Sim;
 public struct UnitFrame
 {
     public int Id, Team, Target; public UnitKind Kind; public Vector2 Pos, Vel; public float Facing, Hp, MaxHp, Radius, Reload;
-    public Phase Phase; public OrderKind Order; public Vector2 OrderPoint; public Package? Package; public Part Part; public int Rule, Aim; public bool ShellComing; public int Sides, Tag;
+    public Phase Phase; public OrderKind Order; public Vector2 OrderPoint; public Package? Package; public Part Part; public int Rule, Aim; public bool ShellComing; public int Sides, Tag; public bool Carrying; public int Making; public float MakeShare; public UnitKind MakingKind;
 }
 public struct ShellFrame { public Vector2 Src, Impact, VictimAt; public int Team, Fired, Lands; public float Splash; public bool Revealed; }
 
@@ -18,12 +18,12 @@ public sealed class Frame
 
     public static Frame Of(World w)
     {
-        var f = new Frame { Tick = w.Tick, Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count] };
+        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count] };
         var seen = new HashSet<int>(w.SeenBy(0).Select(u => u.Id));
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = w.Units[i];
-            f.Units[i] = new() { Id = u.Id, Team = u.Team, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Facing = u.Facing, Hp = u.Hp, MaxHp = u.S.Hp, Radius = u.S.Radius, Reload = u.Reload / u.S.Cooldown, Phase = u.Phase, Target = u.Target, Order = u.Order.Kind, OrderPoint = u.Order.Point, Package = u.Package, Part = u.RulePart, Rule = u.RuleIndex, Aim = u.AimIndex, ShellComing = u.Shell != null, Sides = w.Sides(u), Tag = u.Tag };
+            f.Units[i] = new() { Id = u.Id, Team = u.Team, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Facing = u.Facing, Hp = u.Hp, MaxHp = u.S.Hp, Radius = u.S.Radius, Reload = u.Reload / u.S.Cooldown, Phase = u.Phase, Target = u.Target, Order = u.Order.Kind, OrderPoint = u.Order.Point, Package = u.Package, Part = u.RulePart, Rule = u.RuleIndex, Aim = u.AimIndex, ShellComing = u.Shell != null, Sides = w.Sides(u), Tag = u.Tag, Carrying = u.Carry > 0, Making = u.Making.Count, MakingKind = u.Making.Count > 0 ? u.Making[0] : default, MakeShare = u.Making.Count > 0 ? 1 - u.MakeLeft / w.T[u.Making[0]].BuildTime : 0 };
             f.Seen[i] = u.Team == 0 || seen.Contains(u.Id);
             if (u.Fights) { if (u.Team == 0) f.Strength0 += u.S.Cost * u.HpShare; else f.Strength1 += u.S.Cost * u.HpShare; }
         }

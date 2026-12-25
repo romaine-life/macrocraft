@@ -28,6 +28,7 @@ public sealed class Scenario
     public bool CanEdit, Economy;
     public float SurviveFor, TimeLimit = 240;
     public float StartMinerals;
+    public List<Vector2> Minerals = new(); public List<StandingOrder> StandingOrders = new(); public Vector2? Rally;
 
     /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)

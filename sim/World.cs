@@ -8,7 +8,7 @@ public enum ShotAim { Normal, Straight, Ahead }
 public struct Order { public OrderKind Kind; public Vector2 Point; public int Target; public int Group; }
 
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
-public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null);
+public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null);
 
 public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
@@ -121,9 +121,12 @@ public sealed partial class World
 
     void Apply(Command c)
     {
+        if (c.Standing != null) Standing = c.Standing;
+        if (c.StandingOn is { } on) StandingOn = on;
         var us = new List<Unit>();
         foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team) us.Add(u);
         if (us.Count == 0) return;
+        if (c.Train is { } make) { TrainAt(us, make); return; }
         if (c.SetsPackage) { foreach (var u in us) { u.Package = c.Package; u.RuleIndex = u.AimIndex = -1; } Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, us.Count, 0)); return; }
         int group = _nextGroup++;
         Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
@@ -136,6 +139,8 @@ public sealed partial class World
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); continue; }
             u.Queue.Clear(); u.Order = o; u.Job = 0;
+            // Sending a worker to the minerals puts it back to work.
+            if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) foreach (var m in MineralNodes) if (Vector2.Distance(m, c.Point) < 1.6f) { u.Order = default; u.Job = u.Carry > 0 ? 3 : 1; }
             // A direct order always wins at once, even over a shot being aimed.
             if (u.Phase == Phase.Windup && c.Kind is OrderKind.Move or OrderKind.Idle) { u.Phase = Phase.Ready; u.Reload = 0; }
             if (c.Kind == OrderKind.AttackUnit) u.Target = c.Target;
@@ -304,7 +309,8 @@ public sealed partial class World
         foreach (var u in Units)
         {
             u.Prev = u.Pos; u.Vel = default;
-            if (u.MoveTo is not { } to || u.Phase == Phase.Windup || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
+            if (u.S.HitsOnTheRun && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Gap(u, prey) > 0.05f && (u.Order.Kind != OrderKind.Move)) u.MoveTo = prey.Pos;
+            if (u.MoveTo is not { } to || (u.Phase == Phase.Windup && !u.S.HitsOnTheRun) || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
             var next = Map.Next(u.Pos, to, u.S.Radius); var d = next - u.Pos; float dist = d.Length();
             if (dist < 0.02f) continue;
             var dir = d / dist;

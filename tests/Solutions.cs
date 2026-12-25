@@ -14,7 +14,7 @@ public static class Solutions
     static readonly Package Forward = P(R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Lobbed = P(T(Act.AimType, UnitKind.Lobber), V(Act.Chase, 1f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Rule DodgeStraight = R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1));
-    static readonly Package StandForRunners = P(R(Act.AimNearest), V(Act.Chase, 0.5f, C(Cond.Reloading), C(Cond.EnemyWithin, 5, UnitKind.Runner)), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.NoEnemyWithin, 5, UnitKind.Runner)), R(Act.Shoot));
+    static readonly Package StandForRunners = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 5, UnitKind.Runner)), R(Act.AimNearest), V(Act.Chase, 0.1f, C(Cond.Reloading), C(Cond.EnemyWithin, 5, UnitKind.Runner)), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.NoEnemyWithin, 5, UnitKind.Runner)), R(Act.Shoot));
 
     public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null);
     public static readonly Dictionary<string, Step[]> For = new()
@@ -22,22 +22,23 @@ public static class Solutions
         ["overrun"] = [new(0, 1, Packages.Kite())],
         ["ring"] = [new(0, 1, Packages.Encircle())],
         ["two-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Kite())],
-        ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(16, 1, Packages.Press()), new(30, 1, StandForRunners)],
+        ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(17, 1, Packages.Press()), new(34, 1, StandForRunners)],
         ["short-leash"] = [new(0, 1, Packages.Kite())],
         ["pick-your-target"] = [new(0, 1, AntiShield, new(18, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(6.5f, 2, Flankers, new(41, 18))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
         ["stop-running"] = [new(0, 1, StandForRunners)],
         ["false-face"] = [new(0, 1, Forward)],
-        ["habits"] = [new(0, 1, WithReflex(Lobbed, DodgeStraight)), new(0, 2, Packages.Bombard())],
-        ["three-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(StandForRunners, DodgeStraight))],
-        ["home-fire"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Bulwark()), new(0, 3, Packages.Bombard())],
+        ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight)), new(0, 2, Packages.Bombard())],
+        ["three-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(Packages.Press(), DodgeStraight))],
+        ["home-fire"] = [new(0, 4, StandForRunners), new(0, 1, StandForRunners)],
     };
 
     /// <summary>Plays a fight unattended: attack toward the enemy, and again toward whatever is left once idle.</summary>
-    public static World Run(Scenario s, ulong seed, float jitter, Func<Squad, Package?>? pick, Step[]? steps = null)
+    public static World Run(Scenario s, ulong seed, float jitter, Func<Squad, Package?>? pick, Step[]? steps = null, Tuning? tuning = null)
     {
-        var w = s.Build(new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
+        var w = s.Build(tuning ?? new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
         var todo = (steps ?? []).ToList();
+        if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = 10 }, new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 40 }]));
         while (w.Winner < 0)
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())

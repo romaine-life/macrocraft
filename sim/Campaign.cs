@@ -52,8 +52,8 @@ public static class Campaign
         Squads =
         {
             new(0, UnitKind.Rifle, 10, 14, 16) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Brawler, 5, 46, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser() },
-            new(1, UnitKind.Rifle, 8, 49, 16) { At = 17, Attack = new(12, 16), Package = Packages.Behind() },
+            new(1, UnitKind.Brawler, 4, 46, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser() },
+            new(1, UnitKind.Rifle, 7, 49, 16) { At = 17, Attack = new(12, 16), Package = Packages.Behind() },
             new(1, UnitKind.Runner, 6, 49, 16) { At = 34, Attack = new(12, 16), Package = Packages.Chaser() },
         },
     };
@@ -100,15 +100,15 @@ public static class Campaign
 
     static Scenario StopRunning() => new()
     {
-        Id = "stop-running", Title = "Stop running", Width = 40, Height = 28, CanEdit = true,
+        Id = "stop-running", Title = "Stop running", Width = 34, Height = 20, CanEdit = true,
         Brief = "Runners are faster than you, and they hit much harder when you run away. The brawlers behind them would love you to stand still.",
         Hint = "A rule can check what kind of enemy is close. Run from one kind, stand and shoot the other.",
-        Lesson = "Put a rule above the kite: if a runner is within 3, aim at runners first and shoot. Kite only the brawlers.",
+        Lesson = "Stand your ground, or even step in, while runners are close. Back away only when no runner is near.",
         Given = { Packages.Kite() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 12, 14) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Runner, 9, 34, 14) { Attack = new(12, 14), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 5, 36, 14) { Attack = new(12, 14), Delay = 2, Package = Packages.Chaser() },
+            new(0, UnitKind.Rifle, 10, 10, 10) { Group = 1, PerRow = 5 },
+            new(1, UnitKind.Runner, 12, 30, 10) { Attack = new(8, 10), Delay = 1, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 3, 31, 10) { At = 14, Attack = new(8, 10), Package = Packages.Chaser() },
         },
     };
 
@@ -138,7 +138,7 @@ public static class Campaign
         Squads =
         {
             new(0, UnitKind.Rifle, 9, 9, 17) { Group = 1, PerRow = 5 }, new(0, UnitKind.Lobber, 2, 6, 17) { Group = 2 },
-            new(1, UnitKind.Lobber, 5, 44, 17) { Package = Packages.Gunner(), PerRow = 5, Attack = new(10, 17), Delay = 5 }, new(1, UnitKind.Rifle, 6, 38, 17) { Package = Packages.Behind(), PerRow = 5, Attack = new(10, 17), Delay = 7 },
+            new(1, UnitKind.Lobber, 4, 44, 17) { Package = Packages.Gunner(), PerRow = 5, Attack = new(10, 17), Delay = 5 }, new(1, UnitKind.Rifle, 4, 38, 17) { Package = Packages.Behind(), PerRow = 5, Attack = new(10, 17), Delay = 7 },
         },
     };
 
@@ -151,23 +151,29 @@ public static class Campaign
         Given = { Packages.Kite(), Packages.Encircle(), Packages.Sidestep(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 7, 14, 9) { Group = 1 }, new(0, UnitKind.Brawler, 6, 14, 28) { Group = 2 }, new(0, UnitKind.Rifle, 8, 14, 47) { Group = 3 },
-            new(1, UnitKind.Brawler, 6, 60, 9) { Attack = new(12, 9), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Shieldbearer, 5, 60, 28) { Attack = new(12, 28), Delay = 2, Package = Packages.Wall() }, new(1, UnitKind.Lobber, 4, 56, 47) { Attack = new(20, 47), Delay = 4, Package = Packages.Gunner() }, new(1, UnitKind.Runner, 5, 60, 47) { Attack = new(12, 47), Delay = 10, Package = Packages.Pack() },
+            new(0, UnitKind.Rifle, 7, 14, 9) { Group = 1 }, new(0, UnitKind.Brawler, 6, 14, 28) { Group = 2 }, new(0, UnitKind.Rifle, 9, 14, 47) { Group = 3 },
+            new(1, UnitKind.Brawler, 6, 60, 9) { Attack = new(12, 9), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Shieldbearer, 5, 60, 28) { Attack = new(12, 28), Delay = 2, Package = Packages.Wall() }, new(1, UnitKind.Lobber, 3, 56, 47) { Attack = new(20, 47), Delay = 4, Package = Packages.Gunner() }, new(1, UnitKind.Runner, 5, 60, 47) { Attack = new(12, 47), Delay = 10, Package = Packages.Pack() },
         },
     };
 
     static Scenario HomeFire() => new()
     {
-        Id = "home-fire", Title = "Home fire", Width = 64, Height = 40, CanEdit = true, Walls = [new(24, 0, 2, 13), new(24, 27, 2, 13)],
-        Brief = "A long siege. Hold the gap until help arrives.",
-        Hint = "Packages hold the line while you're busy.",
-        Lesson = "No one package fits every wave.",
-        Given = { Packages.Kite(), Packages.Press(), Packages.Encircle(), Packages.Bombard() }, SurviveFor = 100,
+        Id = "home-fire", Title = "Home fire", Width = 68, Height = 42, CanEdit = true, Economy = true, Walls = [new(32, 0, 2, 14), new(32, 28, 2, 14)],
+        Brief = "Your first base. Hold for three minutes. The waves keep growing, so your army has to grow too, and every second spent on the barracks is a second away from the front.",
+        Hint = "Click a barracks and press Z, X, C or V to train. F3 opens your standing orders, which train units for you. New units join with whatever package their barracks was given.",
+        Lesson = "Set standing orders early so money never sits idle, and give each barracks a package so reinforcements arrive ready to fight.",
+        Given = { Packages.Kite(), Packages.Press(), Packages.Encircle(), Packages.Bombard() }, SurviveFor = 180, StartMinerals = 200, Rally = new(26, 21),
+        Minerals = { new(3, 13), new(2.4f, 15.5f), new(2.2f, 18), new(2.2f, 24), new(2.4f, 26.5f), new(3, 29) },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 14, 20) { Group = 1, PerRow = 5 }, new(0, UnitKind.Shieldbearer, 3, 19, 20) { Group = 2 }, new(0, UnitKind.Lobber, 2, 10, 20) { Group = 3 },
-            new(1, UnitKind.Brawler, 5, 58, 20) { Attack = new(12, 20), Delay = 3, Package = Packages.Chaser() }, new(1, UnitKind.Runner, 8, 60, 20) { At = 25, Attack = new(12, 20), Package = Packages.Pack() },
-            new(1, UnitKind.Shieldbearer, 3, 56, 20) { At = 45, Attack = new(12, 20), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 6, 60, 20) { At = 46, Attack = new(12, 20), Package = Packages.Behind() }, new(1, UnitKind.Lobber, 3, 60, 20) { At = 70, Attack = new(20, 20), Package = Packages.Gunner() }, new(1, UnitKind.Brawler, 6, 58, 20) { At = 72, Attack = new(12, 20), Package = Packages.Chaser() },
+            new(0, UnitKind.Depot, 1, 9, 21) { Protect = true, Group = 5 }, new(0, UnitKind.Barracks, 1, 15, 12) { Group = 4 }, new(0, UnitKind.Barracks, 1, 15, 30) { Group = 4 }, new(0, UnitKind.Worker, 6, 6, 21) { PerRow = 6 },
+            new(0, UnitKind.Rifle, 8, 25, 21) { Group = 1, PerRow = 4 },
+            new(1, UnitKind.Brawler, 2, 62, 21) { At = 12, Attack = new(9, 21), Package = Packages.Chaser() },
+            new(1, UnitKind.Runner, 5, 64, 21) { At = 38, Attack = new(9, 21), Package = Packages.Chaser() },
+            new(1, UnitKind.Brawler, 4, 62, 21) { At = 62, Attack = new(9, 21), Package = Packages.Chaser() },
+            new(1, UnitKind.Shieldbearer, 2, 62, 21) { At = 92, Attack = new(9, 21), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 4, 65, 21) { At = 93, Attack = new(9, 21), Package = Packages.Behind(), PerRow = 6 },
+            new(1, UnitKind.Runner, 8, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 5, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 2, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
         },
     };
 }
