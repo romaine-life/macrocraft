@@ -153,7 +153,12 @@ public sealed partial class World
     /// <summary>Hit a moment ago, being aimed at, or with a shell on its way.</summary>
     bool UnderAttack(Unit f) => Tick - f.HitAt <= T.FightLull * Rate || f.AttackersNow > 0 || f.Incoming.Count > 0;
     Unit? FriendInTrouble(Unit u, float within, UnitKind? type) { Unit? best = null; float bd = within; foreach (var o in Units) if (Mine(u, o, type)) { float d = Gap(u, o); if (d <= bd && UnderAttack(o)) { bd = d; best = o; } } return best; }
-    bool Attacks(Unit e, Unit f) => (e.Struck == f.Id && Tick - e.StruckAt <= T.FightLull * Rate) || (f.HitBy == e.Id && Tick - f.HitAt <= T.FightLull * Rate) || (e.Target == f.Id && (e.Phase == Phase.Windup || e.Fire != null)) || f.Incoming.Exists(s => s.From == e.Id);
+    /// <summary>Asked for every pair of units in a big fight, so it must not make any garbage.</summary>
+    bool Attacks(Unit e, Unit f)
+    {
+        float lull = T.FightLull * Rate; if ((e.Struck == f.Id && Tick - e.StruckAt <= lull) || (f.HitBy == e.Id && Tick - f.HitAt <= lull) || (e.Target == f.Id && (e.Phase == Phase.Windup || e.Fire != null))) return true;
+        foreach (var s in f.Incoming) if (s.From == e.Id) return true; return false;
+    }
     /// <summary>How many others on its side are aiming at an enemy.</summary>
     int AimingAt(Unit u, Unit e) { int n = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && o.Target == e.Id && o.Fights && Gap(o, e) <= o.S.Range + 4) n++; return n; }
 

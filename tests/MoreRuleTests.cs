@@ -109,6 +109,25 @@ public class MoreRuleTests(ITestOutputHelper log)
         Assert.Equal([4, 4, 4], us.GroupBy(u => u.Target).Select(g => g.Count()).Order());
     }
 
+    [Fact] public void AimsAtWhoeverIsClosestToWhereItWasSent()
+    {
+        var w = Field(); w.NoFog = true; var u = Us(w, 10, 20, p: Do(R(Act.AimNearSpot), R(Act.HoldStill))); var near = Foe(w, 14, 20); var there = Foe(w, 30, 23); w.Step(); w.Step(); Assert.Equal(near.Id, u.Target); // before any order, the spot is where it started
+        Send(w, u, OrderKind.Attack, new(30, 20)); w.Step(); w.Step(); Assert.Equal(there.Id, u.Target); Assert.Equal(0, u.AimIndex);
+    }
+
+    [Fact] public void AimingInABigFightMakesNoGarbage()
+    {
+        // With 75 on each side an aim rule may look at every pair of units. One small object for each pair would be tens of megabytes a step.
+        foreach (var aim in Enum.GetValues<Act>().Where(a => new Rule(a).IsAim))
+        {
+            var w = Field(80, 50); var ids = new[] { new List<int>(), new List<int>() }; var p = new Package { Attack = { new(aim) { Value = 4 }, new(Act.AimNearest), new(Act.Shoot) } };
+            for (int t = 0; t < 2; t++) for (int i = 0; i < 75; i++) ids[t].Add(w.Spawn(i % 5 == 0 ? UnitKind.Lobber : UnitKind.Rifle, t, new(t == 0 ? 33 - i / 12 * 1.2f : 47 + i / 12 * 1.2f, 18 + i % 12 * 1.2f), p).Id);
+            for (int t = 0; t < 2; t++) w.Issue(new(t, OrderKind.Attack, ids[t].ToArray(), new(40, 25)));
+            long most = 0; for (int i = 0; i < 90; i++) { long before = GC.GetAllocatedBytesForCurrentThread(); w.Step(); most = Math.Max(most, GC.GetAllocatedBytesForCurrentThread() - before); }
+            log.WriteLine($"{aim}: at most {most / 1024} KB in a step"); Assert.True(most < 2_000_000, $"{aim} makes {most / 1024} KB of garbage in one step");
+        }
+    }
+
     // ---------------------------------------------------------------- shooting on the way
 
     [Fact] public void FiresOnTheWay()
