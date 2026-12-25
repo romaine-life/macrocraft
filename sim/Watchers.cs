@@ -62,7 +62,7 @@ public static partial class Packages
     public static Package Watcher(int times = 3, float rest = 8) => new()
     {
         Name = "Watchful gunner", Note = "Shells whoever comes near, until it stops believing that they mean it.",
-        Attack = Watch(times, rest), LeftAlone = Watch(times, rest),
+        Attack = Watch(times, rest), AloneWithin = RuleText.Alone.Max,
     };
     static List<Rule> Watch(int times, float rest) =>
     [

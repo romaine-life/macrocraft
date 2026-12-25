@@ -7,7 +7,6 @@ public static partial class Packages
     public static Package ShieldBreaker() => new()
     {
         Name = "Shield breaker", Note = "Goes for shieldbearers first, whoever else is about.",
-        Attack = { T(Act.AimType, UnitKind.Shieldbearer), R(Act.AimNearest), R(Act.Shoot) },
-        LeftAlone = { T(Act.AimType, UnitKind.Shieldbearer), R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, 6)) },
+        Attack = { T(Act.AimType, UnitKind.Shieldbearer), R(Act.AimNearest), R(Act.Shoot) }, AloneWithin = 6,
     };
 }

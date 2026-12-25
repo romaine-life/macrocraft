@@ -28,7 +28,7 @@ public class HomeKeyTests(ITestOutputHelper log)
         Assert.Equal(HomeKeys.Stand, Home(New())); Assert.Equal(HomeKeys.Back, Home(New(Back(5)))); Assert.Equal(HomeKeys.Stand, Home(New(new Rule(Act.Chase, new Condition(Cond.Reloading)) { Value = 1.5f }, Back(1.5f)))); Assert.Equal(HomeKeys.Round, Home(New(new Rule(Act.Surround)))); Assert.Equal(HomeKeys.Stand, Home(New(new Rule(Act.BackAway) { Value = 6, On = false })));
     }
 
-    [Theory, InlineData("overrun", "Q Kite, W -, E -, R -"), InlineData("ring", "Q -, W -, E Encircle, R -"), InlineData("two-fronts", "Q Kite, W -, E -, R Guard"), InlineData("change-of-plan", "Q Kite, W Press, E -, R -")]
+    [Theory, InlineData("overrun", "Q Kite, W -, E -, R -"), InlineData("ring", "Q -, W -, E Encircle, R -"), InlineData("two-fronts", "Q Kite, W -, E -, R Guard"), InlineData("change-of-plan", "Q Kite, W Hold the line, E -, R -")]
     public void TheFirstFourFightsHandOutTheirsOnTheRightKeys(string id, string keys)
     {
         Assert.Equal(keys, Says(HomeKeys.OutOfTheBox(Fight(id)))); var mine = Copy(Packages.Kite()); var four = new FourKeys(); four.Replace("Kite", mine.Name, Knowing(mine)); Assert.Equal(keys, Says(four.On(Fight(id), Knowing(mine)))); // nothing of the player's own yet

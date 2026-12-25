@@ -39,7 +39,7 @@ public sealed partial class World
     {
         var (order, target, moveTo, fire, aim, away, awayTick) = (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick); var queue = u.Queue.ToArray(); var (pack, ruleAt, aimAt) = (u.Package, u.RuleIndex, u.AimIndex); var feet = u.Feet;
         var (hookAim, hookDir, phase, mend, mendFor, field, fuse, events) = (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse, Events.Count);
-        var (keeping, wasPart, roused) = (u.Keeping, u.RulePart, u.Roused);
+        var (keeping, wasPart, roused, horn) = (u.Keeping, u.RulePart, u.Roused, u.Horn?.Raise ?? 0);
         var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = p }; bool aiming = u.Phase == Phase.Windup, own = ReferenceEquals(p, u.Package);
         try
         {
@@ -74,7 +74,7 @@ public sealed partial class World
             else w.Doing = u.Order.Kind switch { OrderKind.Move => "Moving because it was told to. Only reflexes can interrupt that.", OrderKind.Hold => "Holding its ground because it was told to.", OrderKind.Idle when u.Job == 0 && u.Fights && Handy(u) == null => "Everyone is too far from the spot it guards, so it lets them go.", _ => "No rule fits, so " + Plain(u.Kind) };
             return w;
         }
-        finally { u.Feet = feet; (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex, u.RulePart, u.Keeping, u.Roused) = (pack, ruleAt, aimAt, wasPart, keeping, roused); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
+        finally { u.Feet = feet; if (u.Horn is { } his) his.Raise = horn; (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex, u.RulePart, u.Keeping, u.Roused) = (pack, ruleAt, aimAt, wasPart, keeping, roused); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
     }
     /// <summary>For a unit that finished an order in the very step being explained, with a change of package waiting behind it.</summary>
     internal static Thinking Switched(Unit u) { var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = u.Package, Doing = $"That order is done, so it switches to {(u.Package == null ? "no package, as you asked" : "the package you had waiting")}." }; Skip(w, u.Package); return w; }

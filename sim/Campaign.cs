@@ -67,7 +67,7 @@ public static class Campaign
     {
         Id = "change-of-plan", Title = "Change of plan", Width = 64, Height = 32, Table = TableTop.Dusk,
         Brief = "The same brawlers, but now every band follows a captain with a flag. A ram charges when you stand your ground. A hound charges when you give ground.",
-        Hint = "Q backs away between shots. W stands and fights. Switch as often as you like: your rules can't read a flag, but you can.",
+        Hint = "{Kite} is Kite: back away between shots. {Hold the line} is Hold the line: stand and fight. Switch as often as you like. Your rules can't read a flag, but you can.",
         Lesson = "Every captain waits for one mistake, and his flag says which. Find the flag while they're still far off, and don't make it. Then look again: the flags don't take turns.", Answers = [Fault.Horn, Fault.Package, Fault.Planted, Fault.Close, Fault.Far],
         Given = { Packages.Kite(), Packages.HoldTheLine() },
         Squads =
@@ -141,9 +141,9 @@ public static class Campaign
     {
         Id = "stop-running", Title = "Stop running", Width = 54, Height = 36, Table = TableTop.Desert, CanEdit = true, SurviveFor = 35, Gates = [new(0, 3, 2, 10)], LetPast = 1, Rally = new(6, 8),
         Brief = "Your squad is caught in the open, a long way from its gate, with a pack at its heels. Runners are racing for that gate. Be home before they are.",
-        Hint = "Q walks on between shots. W stands and fights. You'll hear a horn just before the pack charges.",
+        Hint = "{Keep moving} is Keep moving: walk on between shots. {Hold the line} is Hold the line: stand and fight. You'll hear a horn just before the pack charges.",
         Nudge = "First comes the horn, then the charge. The moment between them is yours. What could your soldiers do with it?",
-        Lesson = "Send them home on Q. When their captain blows his horn, hold W until he lowers it: he only charges people who run. Or shoot him first, and nobody charges.", Answers = [Fault.Horn, Fault.Goal, Fault.Far, Fault.Walk, Fault.Package, Fault.Planted],
+        Lesson = "Send them home with Keep moving on {Keep moving}. When their captain blows his horn, stand with Hold the line on {Hold the line} until he lowers it: he only charges people who run. Or shoot him first, and nobody charges.", Answers = [Fault.Horn, Fault.Goal, Fault.Far, Fault.Walk, Fault.Package, Fault.Planted],
         Given = { Packages.KeepMoving(), Packages.HoldTheLine() },
         Squads =
         {
