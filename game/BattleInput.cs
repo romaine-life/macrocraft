@@ -19,9 +19,11 @@ public partial class BattleScreen
     /// <summary>The squad number being held after an order, so letting go brings the old selection back. Zero counts as a number, so none is -1.</summary>
     public int Visiting => _acted ? Enumerable.Range(0, 10).FirstOrDefault(g => _visit.Held("squad" + g, Clock), -1) : -1;
 
+    /// <summary>Counts every key and button, so the panels know to draw themselves again at once.</summary>
+    public int Inputs { get; private set; }
     public override void _Input(InputEvent ev)
     {
-        if (Covered) return;
+        if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return;
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {

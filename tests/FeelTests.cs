@@ -234,8 +234,8 @@ public class TurnWordsTests(ITestOutputHelper log)
     }
     [Fact] public void NamesTheSquadThatFellAndWhatDidIt()
     {
-        var sc = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 8), new(0, UnitKind.Rifle, 3, 10, 24), new(1, UnitKind.Brawler, 8, 14, 24) } }; var r = Play(sc, out var w); var mine = r.Frames[0].Units.Where(u => u.Team == 0).ToList(); int crowd = mine.GroupBy(u => u.Tag).MaxBy(g => g.Count())!.Key;
+        var sc = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 8) { Group = 1 }, new(0, UnitKind.Rifle, 3, 10, 24) { Group = 2 }, new(1, UnitKind.Brawler, 8, 14, 24) } }; var r = Play(sc, out var w); var mine = r.Frames[0].Units.Where(u => u.Team == 0).ToList(); const int crowd = 2;
         int fell = r.Frames.FindIndex(f => f.Events.Any(e => e.Kind == EvKind.Death && mine.Any(m => m.Id == e.Unit && m.Tag == crowd))); string s = TurnWords.Say(r, Math.Max(0, fell - 30), 0); log.WriteLine(s);
-        Assert.Contains("Squad " + crowd, s); Assert.Contains("to brawlers", s); Assert.Equal("", TurnWords.Say(r, 0, 0, 5));
+        Assert.Matches("^Squad 2 lost (all 3|[12] of 3) to brawlers in 3 seconds\\.$", s); Assert.Equal("", TurnWords.Say(r, 0, 0, 5));
     }
 }

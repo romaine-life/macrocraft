@@ -60,7 +60,7 @@ public partial class AutoPlay : Node
             case "map": { var ab = arg.Split(' '); var m = All<Minimap>()[0]; Click(m.GetGlobalRect().Position + m.Spot(new(P(ab[0]).X, P(ab[0]).Y)), ab.Length > 1 ? MouseButton.Right : MouseButton.Left); _wait = .05; break; }
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
             case "snappy": BattleScreen.Snappy = arg == "1"; break;
-            case "stats": GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GD.Print($"auto: {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes, {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0} orphans, {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources, {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0} MB engine, {GC.GetTotalMemory(false) / 1e6:0} MB code, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB video, {(Battle != null && IsInstanceValid(Battle) ? Battle.Rec.Frames.Count : 0)} frames recorded, {Engine.GetFramesPerSecond():0} frames a second, slowest step {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms"); break;
+            case "stats": { long made = GC.GetAllocatedBytesForCurrentThread(), frames = (long)Engine.GetProcessFrames(); int full = GC.CollectionCount(0); if (_madeAt.Frames > 0) GD.Print($"auto: {(made - _madeAt.Bytes) / 1024.0 / Math.Max(1, frames - _madeAt.Frames):0.0} KB of garbage a frame on the main thread over {frames - _madeAt.Frames} frames, {full - _madeAt.Swept} collections"); } GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GD.Print($"auto: {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes, {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0} orphans, {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources, {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0} MB engine, {GC.GetTotalMemory(false) / 1e6:0} MB code, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB video, {(Battle != null && IsInstanceValid(Battle) ? Battle.Rec.Frames.Count : 0)} frames recorded, {Engine.GetFramesPerSecond():0} frames a second, slowest step {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms"); _madeAt = (GC.GetAllocatedBytesForCurrentThread(), (long)Engine.GetProcessFrames(), GC.CollectionCount(0)); break;
             case "edges": BattleScreen.EdgesInScripts = arg != "off"; break; case "out": Battle?.Notification((int)Node.NotificationWMMouseExit); break;
             case "latency": _wait = 999; Time_(int.Parse(arg)); break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
@@ -97,6 +97,7 @@ public partial class AutoPlay : Node
     static Vector2 World(string s) { var p = P(s); return Battle!.View.Screen(new V2(p.X, p.Y)); }
     async void Shot(string file) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(file); }
 
+    (long Bytes, long Frames, int Swept) _madeAt;
     /// <summary>Modifier keys held down with keydown, so that clicks made meanwhile carry them.</summary>
     static bool _shift, _ctrl, _alt;
     static void Key(string k, bool down)

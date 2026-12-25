@@ -21,7 +21,14 @@ public abstract partial class Drawn : Control
     protected Drawn(BattleScreen b) { B = b; MouseExited += () => At = new(-1, -1); }
     protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; static Font Face(int size) => size >= 22 ? Ui.Heading : Font;
     protected static float Wide(string s, int size) => Face(size).GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
-    public override void _Process(double d) { if (IsVisibleInTree()) QueueRedraw(); }
+    double _since; int _inputs; Vector2 _was;
+    /// <summary>For what must keep up with the camera rather than with the fight.</summary>
+    protected virtual bool EveryFrame => false;
+    public override void _Process(double d)
+    {
+        // The fight moves 30 times a second, so drawing more often shows nothing new, except right after a key, a click or a move of the mouse here.
+        _since += d; if (!IsVisibleInTree() || !EveryFrame && _since < .033 && _inputs == B.Inputs && _was == At) return; (_since, _inputs, _was) = (0, B.Inputs, At); QueueRedraw();
+    }
     public override void _GuiInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m) At = m.Position;
@@ -62,17 +69,24 @@ public partial class SquadTabs : Drawn
 
     public override void _Draw()
     {
-        Spots.Clear(); var f = B.Now; var keys = B.Groups.Keys.Where(k => B.Groups.Ever(k).Count > 0).OrderBy(k => k == 0 ? 10 : k).ToList(); var loose = f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)).ToList();
-        if (B.Replaying) loose.Clear(); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(188, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
+        Spots.Clear(); var f = B.Now; var keys = B.Groups.Keys.Where(k => B.Groups.Ever(k).Count > 0).OrderBy(k => k == 0 ? 10 : k).ToList(); var loose = _loose; loose.Clear();
+        if (!B.Replaying) foreach (var u in f.Units) if (u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)) loose.Add(u); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(188, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
         foreach (int g in keys)
         {
-            var ids = B.Groups.Ever(g); var us = f.Units.Where(u => ids.Contains(u.Id)).ToList(); var s = B.Watches.TryGetValue(g, out var watch) ? watch.State : default;
+            var ids = B.Groups.Ever(g); var us = _us; us.Clear(); foreach (var u in f.Units) if (ids.Contains(u.Id)) us.Add(u); var s = B.Watches.TryGetValue(g, out var watch) ? watch.State : default;
             Tab(new(x, 0, w, Size.Y), Keys.Map.Cap("squad" + g), us, s, us.Count > 0 && us.All(u => B.Sel.Contains(u.Id)), g, blink); x += w + 6;
         }
         if (loose.Count > 0) Tab(new(x, 0, w, Size.Y), "+", loose, new() { Alive = loose.Count, Size = loose.Count, Health = loose.Sum(u => u.Hp) / loose.Sum(u => u.MaxHp) }, loose.All(u => B.Sel.Contains(u.Id)), -1, blink);
     }
 
-    static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => "with a friend", _ => "no orders" };
+    // A unit's record is big and these are filled again for every drawing, so they are kept.
+    readonly List<UnitFrame> _us = new(), _loose = new(); static readonly int Orders = Enum.GetValues<OrderKind>().Length;
+    /// <summary>What most of a squad is doing. Counted by hand, because grouping units copies all of them.</summary>
+    static string Doing(List<UnitFrame> us)
+    {
+        Span<int> n = stackalloc int[Orders]; int top = 0; foreach (var u in us) { int k = (int)(u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order); if (++n[k] > n[top]) top = k; }
+        return (OrderKind)top switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => "with a friend", _ => "no orders" };
+    }
     /// <summary>The package this squad will change to once it gets where it is going.</summary>
     string? Then(List<UnitFrame> us)
     {
@@ -97,27 +111,28 @@ public partial class SquadTabs : Drawn
         }
         Bar(new(p + new Vector2(3, r.Size.Y - 6), new(r.Size.X - 4, 5)), s.Health, HealthTint(s.Health));
         string cap = g < 0 ? "" : Keys.Map.Cap("squad" + g); Spots.Add((r, b => { if (b.ButtonIndex == MouseButton.Right || b.DoubleClick) B.PickSquad(g, true); else B.PickSquad(g, false, b.ShiftPressed); if (g >= 0) B.Touch("squad" + g); Sfx.Play("click", .5f); },
-            g < 0 ? new("No squad number yet", "Click to select them, then press Ctrl and a number to make them that squad.") : new($"Squad {g}", $"Click or press {cap} to select it. Do it twice to look at it.\nHold {cap}, press a package key and let go: the squad changes package and you get your old selection back.", cap)));
+            !Over(r) ? null : g < 0 ? new("No squad number yet", "Click to select them, then press Ctrl and a number to make them that squad.") : new($"Squad {g}", $"Click or press {cap} to select it. Do it twice to look at it.\nHold {cap}, press a package key and let go: the squad changes package and you get your old selection back.", cap)));
     }
 }
 
 /// <summary>Who is selected, as a grid of portraits with their health. One unit on its own shows its numbers.</summary>
 public partial class SelectionPanel : Drawn
 {
-    readonly Portraits _faces;
+    readonly Portraits _faces; readonly List<UnitFrame> _us = new(); readonly List<(UnitKind Kind, int N)> _kinds = new();
+    static readonly Comparison<UnitFrame> ByKind = (a, b) => a.Kind != b.Kind ? (int)a.Kind - (int)b.Kind : a.Id - b.Id;
     public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
 
     public override void _Draw()
     {
-        Spots.Clear(); Back(new(Vector2.Zero, Size)); var us = B.Now.Units.Where(u => B.Sel.Contains(u.Id)).OrderBy(u => u.Kind).ThenBy(u => u.Id).ToList();
+        Spots.Clear(); Back(new(Vector2.Zero, Size)); var us = _us; us.Clear(); foreach (var u in B.Now.Units) if (B.Sel.Contains(u.Id)) us.Add(u); us.Sort(ByKind);
         if (us.Count == 0) { Text(new(18, 34), "Nobody selected", 19, Ui.Text); Text(new(18, 60), "Drag a box around units, or press a squad's number.", Grid.Small, Grid.Soft); return; }
         if (us.Count == 1) { One(us[0]); return; }
-        var kinds = us.GroupBy(u => u.Kind).ToList(); float x = 16;
+        var kinds = _kinds; kinds.Clear(); foreach (var u in us) if (kinds.Count > 0 && kinds[^1].Kind == u.Kind) kinds[^1] = (u.Kind, kinds[^1].N + 1); else kinds.Add((u.Kind, 1)); float x = 16;
         // The heading doubles as the choice of kind that package keys go to.
-        foreach (var k in kinds)
+        foreach (var (kind, many) in kinds)
         {
-            string s = $"{k.Count()} {(k.Count() == 1 ? RuleText.TypeNoun(k.Key) : RuleText.TypeNames(k.Key))}"; bool on = B.Kind == k.Key, off = B.Kind != null && !on; float w = Wide(s, 19); Text(new(x, 27), s, 19, on ? Ui.Accent : off ? Ui.Dim with { A = .7f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
-            var kind = k.Key; if (kinds.Count > 1) Spots.Add((new(x - 6, 6, w + 12, 30), _ => B.Kind = B.Kind == kind ? null : kind, new(char.ToUpperInvariant(RuleText.TypeNames(kind)[0]) + RuleText.TypeNames(kind)[1..] + " only", "Package keys go to this kind and leave the rest of the selection as it is. Click again for everyone.", Keys.Map.Cap("kind")))); x += w + 26;
+            string s = $"{many} {(many == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}"; bool on = B.Kind == kind, off = B.Kind != null && !on; float w = Wide(s, 19); Text(new(x, 27), s, 19, on ? Ui.Accent : off ? Ui.Dim with { A = .7f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
+            var head = new Rect2(x - 6, 6, w + 12, 30); if (kinds.Count > 1) Spots.Add((head, _ => B.Kind = B.Kind == kind ? null : kind, !Over(head) ? null : new(char.ToUpperInvariant(RuleText.TypeNames(kind)[0]) + RuleText.TypeNames(kind)[1..] + " only", "Package keys go to this kind and leave the rest of the selection as it is. Click again for everyone.", Keys.Map.Cap("kind")))); x += w + 26;
         }
         if (B.Visiting is var back and >= 0) Text(new(Size.X - 16, 27), $"Let go of {Keys.Map.Cap("squad" + back)} to go back to your last selection", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right);
         else if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
@@ -127,7 +142,7 @@ public partial class SelectionPanel : Drawn
         {
             var u = us[i]; var r = new Rect2(16 + i % per * (size + 5), top + i / per * (size + 5), size, size); if (r.End.Y > Size.Y - 6 - foot) break; float share = u.Hp / u.MaxHp; bool off = B.Kind is { } only && u.Kind != only;
             DrawRect(r, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Kind, u.Team), r, false, new Color(1, 1, 1, off ? .35f : 1)); if (share < .35f) DrawRect(r, Ui.Bad with { A = .22f }); Bar(new(r.Position + new Vector2(0, size - 4), new(size, 4)), share, u.Team == 1 ? Ui.Theirs : HealthTint(share)); DrawRect(new(r.Position, new(size, 2)), u.Team == 0 && !u.Kind.IsBuilding() ? B.Tint(u.Package) : Ui.Line);
-            DrawRect(r, Over(r) ? Ui.Text : new(0, 0, 0, .8f), false, 1); int id = u.Id; Spots.Add((r, b => B.PickUnit(id, b.ShiftPressed, b.CtrlPressed), new($"{B.World.T[u.Kind].Name}, {MathF.Ceiling(u.Hp):0} of {u.MaxHp:0} health", (u.Kind.IsBuilding() || u.Team == 1 ? "" : u.Package == null ? "On Manual. " : $"Running {u.Package.Name}. ") + "Click to select only this one. Shift and click to leave it out. Ctrl and click for its kind.")));
+            DrawRect(r, Over(r) ? Ui.Text : new(0, 0, 0, .8f), false, 1); int id = u.Id; Spots.Add((r, b => B.PickUnit(id, b.ShiftPressed, b.CtrlPressed), !Over(r) ? null : new($"{B.World.T[u.Kind].Name}, {MathF.Ceiling(u.Hp):0} of {u.MaxHp:0} health", (u.Kind.IsBuilding() || u.Team == 1 ? "" : u.Package == null ? "On Manual. " : $"Running {u.Package.Name}. ") + "Click to select only this one. Shift and click to leave it out. Ctrl and click for its kind.")));
         }
     }
 
@@ -151,11 +166,13 @@ public partial class SelectionPanel : Drawn
 /// <summary>Package keys over order keys, laid out as they are on the keyboard.</summary>
 public partial class CommandCard : Drawn
 {
+    readonly List<UnitFrame> _sel = new(), _army = new();
     public CommandCard(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
 
     public override void _Draw()
     {
-        Spots.Clear(); Back(new(Vector2.Zero, Size)); var f = B.Now; var sel = f.Units.Where(u => u.Team == 0 && B.Sel.Contains(u.Id) && (B.Kind == null || u.Kind == B.Kind)).ToList(); var army = f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); const float top = 104;
+        Spots.Clear(); Back(new(Vector2.Zero, Size)); const float top = 104; var sel = _sel; var army = _army; sel.Clear(); army.Clear();
+        foreach (var u in B.Now.Units) if (u.Team == 0) { if (u.Kind.IsSoldier()) army.Add(u); if (B.Sel.Contains(u.Id) && (B.Kind == null || u.Kind == B.Kind)) sel.Add(u); }
         for (int i = 0; i < 5; i++)
         {
             int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null);
@@ -171,13 +188,13 @@ public partial class CommandCard : Drawn
             if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);
             Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
             if (B.PressThis == slot) { float beat = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
-            Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
+            Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, !Over(r) ? null : new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
         }
         (string Id, string Name, bool On, Action Go, string Tip)[] orders = [("attack", "Attack", B.Aim == BattleScreen.Cursor.Attack, () => B.StartAim(BattleScreen.Cursor.Attack), "Then click. Units go there and do whatever their package says."), ("move", "Move", B.Aim == BattleScreen.Cursor.Move, () => B.StartAim(BattleScreen.Cursor.Move), "Then click. Right-clicking does the same."), ("patrol", "Patrol", B.Aim == BattleScreen.Cursor.Patrol, () => B.StartAim(BattleScreen.Cursor.Patrol), "Then click. Back and forth between here and there, attacking on the way."), ("stop", "Stop", false, () => B.OrderNow(OrderKind.Idle), "Forget every order."), ("hold", "Hold", sel.Count > 0 && sel.All(u => u.Order == OrderKind.Hold), () => B.OrderNow(OrderKind.Hold), "Stand here and shoot what comes in range.")];
         for (int i = 0; i < 5; i++)
         {
             var (id, name, on, go, tip) = orders[i]; var r = new Rect2(8 + i * (Grid.Cell + 4), 8 + top + 6, Grid.Cell, Size.Y - top - 22); bool can = sel.Count > 0 && !B.Over; Cell(r, on, !can);
-            float w = Text(r.Position + new Vector2(10, 32), Keys.Map.Cap(id), 19, can ? Ui.Text : Ui.Quiet with { A = .8f }); Text(r.Position + new Vector2(17 + w, 32), name, 17, can ? Grid.Soft : Ui.Quiet with { A = .8f }, Grid.Cell - 20 - w); Glow(r, id); Spots.Add((r, _ => { B.Touch(id); go(); }, new(name, tip, Keys.Map.Cap(id))));
+            float w = Text(r.Position + new Vector2(10, 32), Keys.Map.Cap(id), 19, can ? Ui.Text : Ui.Quiet with { A = .8f }); Text(r.Position + new Vector2(17 + w, 32), name, 17, can ? Grid.Soft : Ui.Quiet with { A = .8f }, Grid.Cell - 20 - w); Glow(r, id); Spots.Add((r, _ => { B.Touch(id); go(); }, !Over(r) ? null : new(name, tip, Keys.Map.Cap(id))));
         }
     }
     void Wrapped(Rect2 r, string s, Color c)
@@ -190,7 +207,7 @@ public partial class CommandCard : Drawn
 
 public partial class Minimap : Drawn
 {
-    readonly float _k; readonly Vector2 _off; bool _held;
+    readonly float _k; readonly Vector2 _off; bool _held; protected override bool EveryFrame => true;
     public Minimap(BattleScreen b) : base(b)
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft); float high = Grid.Tall + Grid.Gap + Grid.TabTall; OffsetLeft = Grid.Edge; OffsetRight = Grid.Edge + Grid.MapWide; OffsetBottom = -Grid.Edge; _k = Math.Min((Grid.MapWide - 12) / b.Sc.Width, (high - 12) / b.Sc.Height);
