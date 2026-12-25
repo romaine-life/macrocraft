@@ -7,7 +7,7 @@ public class RaceTests
     public static TheoryData<string> Ids { get { var d = new TheoryData<string>(); foreach (var s in Raced) d.Add(s.Id); return d; } }
     static Scenario Find(string id) => Raced.First(s => s.Id == id);
 
-    /// <summary>One try by a player who always does the same with the same seed. Seed 0 gives no orders at all.</summary>
+    /// <summary>One try by a player who always does the same with the same seed. Seed 0 gives no orders at all, and an even one waits for the enemy to come.</summary>
     static (Recording Rec, World End) Play(Scenario s, int seed)
     {
         var w = s.Build(new Tuning()); var r = new Recording(); r.Add(w); var bot = seed == 0 ? null : new HumanBot(s, BotSkill.All[seed % 3], new() { Step = (StepWay)(seed % 3), Wait = seed % 2 == 0 }, seed);
@@ -30,7 +30,7 @@ public class RaceTests
 
     [Theory, MemberData(nameof(Ids))] public void TheSameOrdersTwiceStayLevelFromStartToFinish(string id)
     {
-        var s = Find(id); var best = Try(s, 4); Assert.True(best.Sound); var (again, end) = Play(s, 4); var count = new RaceCount(); var lead = new RaceLead(best, T); var seen = new HashSet<int>[] { new(), new() }; int moments = 0;
+        var s = Find(id); var best = Try(s, 5); Assert.True(best.Sound); Assert.NotEmpty(best.Changes); var (again, end) = Play(s, 5); var count = new RaceCount(); var lead = new RaceLead(best, T); var seen = new HashSet<int>[] { new(), new() }; int moments = 0;
         while (count.Read(again, int.MaxValue))
         {
             lead.See(count.Tick, count.Now); Assert.Equal((0, 0), (lead.Now, lead.Shown)); moments++;
@@ -43,7 +43,7 @@ public class RaceTests
 
     [Theory, MemberData(nameof(Ids))] public void TheSameLossesUpToASecondOffStayLevelToo(string id)
     {
-        var best = Try(Find(id), 4); var falls = Falls(best); Assert.NotEmpty(falls); var r = new Random(7);
+        var best = Try(Find(id), 5); var falls = Falls(best); Assert.NotEmpty(falls); var r = new Random(7);
         foreach (int early in new[] { 0, World.Rate }) for (int n = 0; n < 20; n++)
             Assert.All(Against(best, Made(falls.Select(f => (Math.Max(0, f.Tick + r.Next(-early, World.Rate + 1)), f.What)), best.End + World.Rate)), x => Assert.Equal((0, 0), (x.Now, x.Shown)));
     }

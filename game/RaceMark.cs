@@ -16,7 +16,7 @@ public partial class RaceMark : Drawn
 
     public override void _Ready()
     {
-        var s = B.Sc; _races = B.GetType() == typeof(BattleScreen) && (Campaign.All.Any(x => x.Id == s.Id) || ChallengesScreen.Has(s)) && Race.Fits(s); SetProcess(_races); if (!_races) return;
+        var s = B.Sc; _races = B.GetType() == typeof(BattleScreen) && (Campaign.All.Contains(s) || Challenges.All.Contains(s)) && Race.Fits(s); SetProcess(_races); if (!_races) return;
         var t = B.World.T.Clone(); _key = s.Id + " " + t.ToJson(); if (Prints.TryGetValue(_key, out var known)) { Known(known); return; }
         var stop = _stop.Token; _asking = Task.Run(() => { string p = ""; SideWork.For(1, _ => p = Race.Print(s, t, stop), stop); return p; }, stop);
     }
