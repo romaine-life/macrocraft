@@ -108,7 +108,7 @@ public partial class MenuScreen : Control
 
     void Enter() { if (!Open(Index(_pick))) { _no = 1; AskFight(Profile.OpensWhen(Index(_pick))); return; } if (Back) Profile.WarmUp = _pick.Id; Main.I.Fight(_pick); }
 
-    void Leave() { Profile.Save(); Modal.Ask(this, "Quit the game?", SaveCards.OnQuit, "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); }); }
+    void Leave() { Profile.Save(); Modal.Ask(this, "Quit the game?", SaveCards.OnQuit, "Quit", "Stay", Main.I.Quit); }
 
     /// <summary>Moves the keyboard among the ways to play, where 0 is the campaign, or along the tools at the top.</summary>
     void Turn(int door, int tool = -1) { _door = door; _tool = tool; for (int i = 0; i < _doors.Count; i++) { MenuParts.Stand(_doors[i].B, i > 0 && i == door && tool < 0, Shut(i)); _doors[i].Face.QueueRedraw(); } foreach (var (b, _) in _tools) b.QueueRedraw(); SayDoor(); }

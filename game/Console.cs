@@ -120,7 +120,7 @@ public partial class SquadTabs : Drawn
         }
         Bar(new(p + new Vector2(3, r.Size.Y - 6), new(r.Size.X - 4, 5)), s.Health, HealthTint(s.Health));
         string cap = g < 0 ? "" : Keys.Map.Cap("squad" + g); Spots.Add((r, b => { if (b.ButtonIndex == MouseButton.Right || b.DoubleClick) B.PickSquad(g, true); else B.PickSquad(g, false, b.ShiftPressed); if (g >= 0) B.Touch("squad" + g); Sfx.Play("click", .5f); },
-            !Over(r) ? null : g < 0 ? new("No squad number yet", "Click to select them, then press Ctrl and a number to make them that squad.") : new($"Squad {g}", $"Click or press {cap} to select it. Do it twice to look at it.\nHold {cap}, press a package key and let go: the squad changes package and you get your old selection back.", cap)));
+            !Over(r) ? null : g < 0 ? new("No squad number yet", "Click to select them, then press Ctrl and a number to make them that squad.") : new($"Squad {g}", $"Click or press {cap} to select it. Do it twice to look at it." + (Profile.I.Set.Visits ? $"\nHold {cap}, press a package key and let go: the squad changes package and you get your old selection back." : ""), cap)));
     }
 }
 

@@ -111,6 +111,29 @@ public class WaveTests
         // A wave nobody has told the player about must not give its size away.
         var big = Waves(); big.Squads[^1] = big.Squads[^1] with { Count = 40 }; Assert.Equal(After(Waves(), 8).Strength(t), After(big, 8).Strength(t)); Assert.True(After(big, 8, seen: 3).Strength(t) > After(Waves(), 8, seen: 3).Strength(t));
     }
+    [Fact] public void DecoysAreNoHintOfWhatComesAfterThem()
+    {
+        // Two decoys walk up first, and nobody knows about the rest: the bar starts level, and never looks won.
+        var t = new Tuning(); var s = Waves(); s.Squads[1] = s.Squads[1] with { Kind = UnitKind.Decoy, Count = 2 }; var v = After(s, 1); float ours = 6 * t[UnitKind.Rifle].Cost; Assert.Equal(ours, v.Strength(t), 1f);
+        var (us, them, late) = v.Shares(ours, 0, t); Assert.Equal(.5f, us, .01f); Assert.Equal(0, them); Assert.Equal(.5f, late, .01f);
+        // Once a wave that fights has come, the next ones count like that one.
+        Assert.Equal(Wave.Of(s)[1].Strength(t), After(s, 8).Strength(t), 1f);
+    }
+    [Fact] public void WhatIsComingCanAlwaysBeSeenOnTheBar()
+    {
+        // Every fight of the game, at every second, with an army so big that nothing else would show, and whatever the player already knows.
+        var t = new Tuning(); int waves = 0;
+        foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (int seen in new[] { 0, 99 })
+        {
+            var v = new WaveWatch(s, seen); if (!v.Any) { Assert.Equal((1f, 0f, 0f), v.Shares(1e6f, 0, t)); continue; } waves++; float last = v.All[^1].At;
+            for (float at = 0; at < last + 5; at++)
+            {
+                v.At((int)(at * World.Rate)); var (us, them, late) = v.Shares(1e6f, 0, t); Assert.Equal(1, us + them + late, .001f); if (v.Coming > 0) Assert.InRange(late, WaveWatch.Least, 1); else Assert.Equal(0, late);
+                var (a, b, _) = v.Shares(0, 500, t); Assert.Equal(0, a); Assert.True(b > 0); // nobody of ours left
+            }
+        }
+        Assert.True(waves > 4, "hardly any fight has waves, so this looked at nothing");
+    }
     [Fact] public void AReplayCanGoBack() { var v = After(Waves(), 13); v.At(30); Assert.Equal(1, v.Here); v.At(8 * World.Rate); Assert.Equal(2, v.Here); }
     [Fact] public void FirstWaveStillOnItsWay() { var s = Waves(); s.Squads.RemoveAt(1); var v = After(s, 1); Assert.Equal(0, v.Here); Assert.Equal("2 waves to come", v.Say()); Assert.True(v.Strength(new Tuning()) > 0); }
 }

@@ -8,7 +8,10 @@ namespace Macrocraft.Game;
 public partial class RulePanel : Drawn
 {
     const float Row = 30, Tall = 50; readonly Dictionary<(Part, int), float> _share = new(); Package? _was; Part _part;
-    public RulePanel(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetRight = -Grid.Edge; OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - 60; MouseFilter = MouseFilterEnum.Ignore; Visible = false; }
+    public RulePanel(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetRight = -Grid.Edge; OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - 60; Visible = false; }
+    // Only the arrow is solid. Orders and boxes go through everything else.
+    public override bool _HasPoint(Vector2 p) => Arrow.HasPoint(p);
+    Rect2 Arrow => new(Size.X - 38, 4, 34, 34); static bool Folded => Profile.I.Set.RulesFolded;
 
     public void Tick(float dt, TipPanel tip)
     {
@@ -29,8 +32,8 @@ public partial class RulePanel : Drawn
             _share[(part, i)] = was + (now - was) * (1 - MathF.Exp(-Math.Max(dt, .001f) * (top.Count == 1 ? 14 : 7))); _rows.Add((Words.For(RuleText.Describe(p[part], i), close), _share[(part, i)], part == Part.Reflexes, r, r.For <= 0 || n == 0 ? 0 : top.Where(u => u.Part == part && u.Rule == i).Max(u => u.Kept)));
         }
         // The mouse over a rule with a distance in it draws that distance on the ground. Clicks still go through to the battle.
-        _over = -1; var m = B.Mouse - GlobalPosition; if (m.X >= 0 && m.X < Size.X) { float y = 40; for (int i = 0; i < _rows.Count; i++) { float h = High(_rows[i].Text, _rows[i].Reflex); if (m.Y >= y && m.Y < y + h) _over = i; y += h; } } if (_over >= 0) Ruler(p, [_rows[_over].R]);
-        OffsetTop = OffsetBottom - 42 - _rows.Sum(r => High(r.Text, r.Reflex)) - 6;
+        _over = -1; var m = B.Mouse - GlobalPosition; if (!Folded && m.X >= 0 && m.X < Size.X) { float y = 40; for (int i = 0; i < _rows.Count; i++) { float h = High(_rows[i].Text, _rows[i].Reflex); if (m.Y >= y && m.Y < y + h) _over = i; y += h; } } if (_over >= 0) Ruler(p, [_rows[_over].R]);
+        OffsetTop = OffsetBottom - 42 - (Folded ? 0 : _rows.Sum(r => High(r.Text, r.Reflex)) + 6);
     }
     readonly List<UnitFrame> _us = new(), _top = new(); readonly List<(Package? P, int N)> _runs = new();
     void Ruler(Package p, IEnumerable<Rule> rules) { foreach (float d in rules.SelectMany(Words.SpotDistances).Distinct()) B.SpotRulers.Add((d, B.Tint(p))); foreach (float d in rules.SelectMany(Words.Distances).Distinct().OrderBy(d => d).Take(3)) B.Rulers.Add((d, B.Tint(p))); }
@@ -39,7 +42,9 @@ public partial class RulePanel : Drawn
 
     public override void _Draw()
     {
-        Back(new(Vector2.Zero, Size)); DrawRect(new(0, 0, 3, Size.Y), _tint); float w = Text(new(14, 28), _title, 20, _tint); Text(new(26 + w, 28), _state, Grid.Small, Grid.Soft); if (_others > 0 || _reach > 0) Text(new(Size.X - 12, 28), _others > 0 ? $"{_others} more on other packages" : $"reach {_reach:0.##}", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
+        Back(new(Vector2.Zero, Size)); DrawRect(new(0, 0, 3, Size.Y), _tint); float w = Text(new(14, 28), _title, 20, _tint); Text(new(26 + w, 28), _state, Grid.Small, Grid.Soft); if (_others > 0 || _reach > 0) Text(new(Size.X - 42, 28), _others > 0 ? $"{_others} more on other packages" : $"reach {_reach:0.##}", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
+        // Folds the rules away to their title, for whoever needs to see the ground behind them. It stays that way until it is clicked again.
+        Spots.Clear(); Spots.Add((Arrow, _ => { Profile.I.Set.RulesFolded = !Folded; Profile.Save(); Sfx.Play("click"); }, null)); bool on = Over(Arrow); if (on) DrawRect(Arrow, Ui.Hover); var c = Arrow.GetCenter(); float up = Folded ? -4 : 4; DrawPolyline([c + new Vector2(-7, -up), c + new Vector2(0, up), c + new Vector2(7, -up)], on ? Colors.White : Grid.Soft, 2, true); if (Folded) return;
         float y = 40; int at = 0; foreach (var (text, share, reflex, rule, kept) in _rows)
         {
             float high = High(text, reflex), room = Room(reflex); bool counts = _count == Counting.All || _count == Counting.Reflexes && reflex; var ink = counts ? Grid.Soft.Lerp(Colors.White, Math.Min(1, share * 1.6f)) : Grid.Soft with { A = .45f }; if (at++ == _over && Words.Distances(rule).Any()) DrawRect(new(3, y, Size.X - 4, high - 3), Ui.Hover with { A = .6f });

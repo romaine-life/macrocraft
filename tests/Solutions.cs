@@ -41,7 +41,8 @@ public static class Solutions
         ["the-bet"] = [new(0, 1, Packages.AlwaysDodge(), new(56, 7)), new(0, 2, Packages.NeverDodge(), new(56, 27)), new(10, 2, Packages.AlwaysDodge()), new(11.5f, 1, Packages.NeverDodge())],
         ["stop-running"] = [new(0, 1, Packages.KeepMoving(), new(6, 8), Horn: Packages.HoldTheLine())],
         ["false-face"] = [new(0, 1, WithReflex(Packages.Kite(), DodgeStraight)), new(0, 2, null, Hook: UnitKind.Lobber), new(0, 3, WithReflex(Packages.Kite(), DodgeStraight))],
-        ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
+        // Over the line until they fire, back until the shells have landed, three times. Then their eyes are shut.
+        ["habits"] = [new(0, 1, Packages.Press(), Move: new(29, 16)), new(2.2f, 1, Packages.Press(), Move: new(12, 16)), new(3.5f, 1, Packages.Press(), Move: new(29, 16)), new(4.9f, 1, Packages.Press(), Move: new(12, 16)), new(6.2f, 1, Packages.Press(), Move: new(29, 16)), new(7.5f, 1, Packages.Press(), Move: new(12, 16)), new(8.7f, 1, Packages.Press(), new(36, 16))],
         ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Press(), Kill: UnitKind.Jammer), new(0, 3, GunsFirst), new(60, 2, Packages.Press(), new(40, 6))],
         // By the flag: hold for a hound, back away for a ram. Everybody, and forward to the gap each time.
         ["home-fire"] = [.. new (float At, Package P)[] { (22, Packages.HoldTheLine()), (47, Packages.Kite()), (71, Packages.Kite()), (99, Packages.HoldTheLine()), (121, Packages.HoldTheLine()), (148, Packages.Kite()), (158, Packages.HoldTheLine()) }.Select(x => new Step(x.At, Everybody, x.P, new(31, 21)))],

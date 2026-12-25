@@ -34,6 +34,7 @@ public partial class SettingsPage : Sheet
         Part(b, "Playing");
         b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
+        b.AddChild(Flip("Hold a number to borrow a squad", () => S.Visits ? "Let go, and your old squad is back." : "Off. A number picks for good.", () => S.Visits, x => S.Visits = x, Usual.Visits));
         b.AddChild(Flip("Rivals at the table", () => "They face you before a round and after it.", () => S.Guest, x => S.Guest = x, Usual.Guest));
         var keys = Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()), 17); keys.CustomMinimumSize = new(Knob, 0); b.AddChild(Row("Keys", () => "Every key can be a different one.", keys, null, null));
 

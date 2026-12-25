@@ -28,18 +28,14 @@ public static class Campaign
         };
     }
 
-    /// <summary>
-    /// What it is about: a shield stops nothing once six brawlers stand round it, and no hand can send fifteen of them to a side of their own at the same moment.
-    /// The numbers belong together. Encircle has to win from any start, a plain attack has to lose from any, and good hands should win one time in four.
-    /// </summary>
     static Scenario Ring() => new()
     {
-        Id = "ring", HandsFirst = true, Title = "All sides", Width = 42, Height = 28, Table = TableTop.Snow, InSight = true,
-        Brief = "This time the brawlers are yours. Their shieldbearers stand in a ring, backs together, and a shield stops nearly everything that comes from the front. Go near, and all of them come for you.",
+        Id = "ring", HandsFirst = true, Title = "All sides", Width = 44, Height = 30,
+        Brief = "Six shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
-        Lesson = "On their own, brawlers crowd in on one side, right where the shields are. Encircle sends each one to a different side of the same enemy, and every side adds damage. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
+        Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
         Given = { Packages.Encircle() },
-        Squads = { new(0, UnitKind.Brawler, 15, 13, 14) { Group = 1, PerRow = 5 }, new(1, UnitKind.Shieldbearer, 11, 28, 14) { Package = Packages.BackToBack(), Ring = 3 } },
+        Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Package = Packages.Wall(), PerRow = 5 } },
     };
 
     static Scenario TwoFronts() => new()
@@ -78,17 +74,22 @@ public static class Campaign
 
     // ---- 5 to 8: you edit
 
+    /// <summary>
+    /// One straight road out of the gate, walled in by rock, and a side road that joins it a little way off. The guards have their orders when the fight begins, so whatever package they
+    /// run they go after the carts, up to the far end; the hammers come out of the side road behind their backs. Only the leash in the package brings them home.
+    /// </summary>
     static Scenario ShortLeash() => new()
     {
-        Id = "short-leash", Title = "Short leash", Width = 48, Height = 32, Table = TableTop.Desert, CanEdit = true, Walls = [new(20, 11, 10, 10)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
-        Brief = "Two roads lead to the gate behind you. Someone will try to walk you up one of them while the rest use the other. The package you're given strays too far. Open it and change one number.",
-        Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
-        Lesson = "Lower the distance in \"I have strayed more than\". Your rules can't see the gate. Only you know what they're guarding, so you have to tell them how far they may go.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
+        Id = "short-leash", Title = "Short leash", Width = 48, Height = 36, Table = TableTop.Desert, CanEdit = true, Walls = [new(0, 0, 48, 10.5f), new(0, 21.5f, 13, 14.5f), new(19, 21.5f, 29, 14.5f)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
+        Brief = "Your guards have orders to hold the road, and decoys are dancing in front of them. They will fall for it with any package you know. Long leash can call them back, but one number in it is wrong.",
+        Hint = "Press F4 and open Long leash. Every number in it can be changed.",
+        Nudge = "One line in Long leash says how far your guards may go. Press F4 and find it. Would you let them go that far?",
+        Lesson = "Lower the number in \"I have strayed more than\". Your guards count from the last spot you sent them to, so don't send them up the road. No rule can see a gate: only you know what they are guarding.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
         Given = { Packages.LongLeash() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 9, 12, 16) { Group = 1 },
-            new(1, UnitKind.Decoy, 2, 34, 6) { Attack = new(12, 14), Package = Packages.Lure() }, new(1, UnitKind.Brawler, 5, 45, 26) { Attack = new(1, 16), Delay = 8, Package = Packages.Raider() },
+            new(0, UnitKind.Rifle, 9, 10, 16) { Group = 1, Attack = new(10, 16) },
+            new(1, UnitKind.Decoy, 2, 19, 16) { Attack = new(44, 16), Package = Packages.ComeAlong() }, new(1, UnitKind.Brawler, 6, 16, 33) { Attack = new(1, 16), Delay = 13.5f, Package = Packages.Raider() },
         },
     };
 
@@ -164,16 +165,13 @@ public static class Campaign
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 20, Walls = [new(25, 11, 2.5f, 12)],
-        Brief = "These gunners learn. Dodge twice and they start aiming where you're about to go. So teach them something that isn't true, and be quick: they move on in 20 seconds.",
-        Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
-        Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.", Answers = [Fault.Shell, Fault.Led],
-        Given = { Packages.Sidestep(), Packages.Press() },
-        Squads =
-        {
-            new(0, UnitKind.Rifle, 12, 9, 17) { Group = 1, PerRow = 6 },
-            new(1, UnitKind.Lobber, 4, 44, 17) { Package = Packages.Gunner(), PerRow = 5, Attack = new(10, 17), Delay = 5 }, new(1, UnitKind.Rifle, 4, 38, 17) { Package = Packages.Behind(), PerRow = 5, Attack = new(10, 17), Delay = 7 },
-        },
+        Id = "habits", Title = "They're watching you", Width = 48, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 23, ClearDay = true,
+        Brief = "Guns that reach about twice as far as you do. Half of them shell the spot you stand on, the other half the spot you'd run to. And they leave in 23 seconds. But the gunners watch you, and they learn.",
+        Hint = "The red line is how far they reach. Watch their eyes when you turn back.",
+        Nudge = "Step over the red line, and turn back when they fire. What does that do to their eyes?",
+        Lesson = "Each time you turn back, their eyes sink a little. When they shut, the guns rest for a few seconds. That's your moment: go in with everybody.", Answers = [Fault.Awake, Fault.Shell, Fault.Led],
+        Given = { Packages.Press(), Packages.Sidestep() },
+        Squads = { new(0, UnitKind.Rifle, 15, 16, 16) { Group = 1, PerRow = 5 }, new(1, UnitKind.Lobber, 5, 33, 16) { Package = Packages.Watcher(), PerRow = 5 }, new(1, UnitKind.Lobber, 5, 37, 16) { Package = Packages.Watcher(), PerRow = 5 } },
     };
 
     /// <summary>North: stay. South: go. Those two run on packages. The middle starts easy and then goes dark, and only hands get it back.</summary>

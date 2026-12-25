@@ -38,7 +38,7 @@ public partial class AutoPlay : Node
             case "size": { var p = P(arg); GetWindow().Size = new((int)p.X, (int)p.Y); _wait = .5; break; }
             case "grip": { var ab = arg.Split(' '); var g = All<Control>().Where(x => x.TooltipText == "Drag to reorder").ToList(); var a = g[int.Parse(ab[0]) - 1].GetGlobalRect().GetCenter(); var b = g[int.Parse(ab[1]) - 1].GetGlobalRect().GetCenter(); Drag(a, b + new Vector2(0, Math.Sign(b.Y - a.Y) * 12)); _wait = .3; break; }
             case "window": DisplayServer.WindowSetMode(arg == "full" ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized); _wait = .8; break;
-            case "side": { var z = GetWindow().Size - Vector2I.One; var p = arg switch { "left" => new Vector2(0, z.Y / 2), "right" => new(z.X, z.Y / 2), "top" => new(z.X / 2, 0), _ => new(z.X / 2, z.Y) }; Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p }); break; }
+            case "side": { var z = GetWindow().Size - Vector2I.One; var p = arg switch { "left" => new Vector2(0, z.Y / 2), "right" => new(z.X, z.Y / 2), "top" => new(z.X / 2, 0), _ => new(z.X / 2, z.Y) }; Mouse = GetViewport().GetScreenTransform().AffineInverse() * p; Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p }); break; }
             case "close": { var w = GetWindow(); w.PropagateNotification((int)NotificationWMCloseRequest); w.EmitSignal(Window.SignalName.CloseRequested); _wait = 99; break; }
             case "tip": { var g = All<Control>().Where(x => x.TooltipText.Contains(arg, StringComparison.OrdinalIgnoreCase)).ToList(); if (g.Count == 0) GD.PushError("Not found: " + s); else Click(g[0].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .3; break; }
             case "nth": { int cut = arg.IndexOf(' '), n = int.Parse(arg[..cut]); var hits = All<Button>().Where(b => !b.Disabled && Says(b).Contains(arg[(cut + 1)..], StringComparison.OrdinalIgnoreCase)).ToList(); if (hits.Count < n) GD.PushError("Not found: " + s); else Click(hits[n - 1].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .2; break; }
@@ -76,6 +76,7 @@ public partial class AutoPlay : Node
             case "clock": if (Battle is { Over: false } && IsInstanceValid(Battle) && Battle.World.Time < F(arg)) { _steps.Enqueue(s); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Goes on once the fight's own clock shows that many seconds.
             case "sel": Click(World(arg), MouseButton.Left); _wait = .05; break;
             case "mouse": Motion(P(arg)); break;
+            case "warp": Real = true; Input.WarpMouse(Px(P(arg))); _wait = .1; break; // Moves the real mouse of the invisible display. From then on fights ask where that one is, as they do for a player.
             case "centre": { var p = P(arg); Battle!.LookAt(new(p.X, p.Y)); _wait = .05; break; }
             case "map": { var ab = arg.Split(' '); var m = All<Minimap>()[0]; Click(m.GetGlobalRect().Position + m.Spot(new(P(ab[0]).X, P(ab[0]).Y)), ab.Length > 1 ? MouseButton.Right : MouseButton.Left); _wait = .05; break; }
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
@@ -105,7 +106,7 @@ public partial class AutoPlay : Node
             case "keys": GD.Print(arg == "all" ? Profile.KeyTable() : "keys: " + Profile.KeyLine(Battle!.Sc) + " | squads: " + string.Join(", ", Battle.World.StartGroups.Select(g => $"{g.Key} {Battle.World.GetAny(g.Value[0])?.Package?.Name ?? "Manual"}"))); break; // What is on the four keys here, or in every fight.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
             case "forget": SaveFile.Forget(Profile.File); break; // Drops the save of a run started with SAVE.
-            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } GetTree().Quit(); break;
+            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } Main.I.Quit(); _wait = 99; break;
             case "point": _after = arg == "off" ? 0 : Battle!.Now.Units.Where(x => x.Team == 1).OrderBy(x => x.Captain ? 0 : 1).ElementAt(int.Parse(arg)).Id; _wait = .15; break; // The mouse stays on one enemy until "point off". 0 is their captain.
             case "horn": if (Battle is { Over: false } b0 && b0.Now.Horns.All(h => h.Raise <= 0)) { _steps.Enqueue("horn"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Until a captain raises his horn.
             default: GD.PushError("Unknown step " + s); break;
@@ -165,10 +166,12 @@ public partial class AutoPlay : Node
         bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"), alt = k.StartsWith("Alt+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
         Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift, AltPressed = alt });
     }
+    /// <summary>Where a script last put the mouse, in game units. The real one is somewhere else, and counts only once the script has moved it.</summary>
+    public static Vector2 Mouse; public static bool Real;
     // Positions are in game units; input events arrive in window pixels.
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;
-    void Motion(Vector2 p, MouseButtonMask m = 0) => Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m });
-    void Btn(Vector2 p, MouseButton b, bool down) => Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ShiftPressed = _shift, CtrlPressed = _ctrl, AltPressed = _alt, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 });
+    void Motion(Vector2 p, MouseButtonMask m = 0) { Mouse = p; Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m }); }
+    void Btn(Vector2 p, MouseButton b, bool down) { Mouse = p; Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ShiftPressed = _shift, CtrlPressed = _ctrl, AltPressed = _alt, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 }); }
     void Click(Vector2 p, MouseButton b) { _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, b, true)); _hand.Enqueue(() => Btn(p, b, false)); }
     void Drag(Vector2 a, Vector2 b)
     {

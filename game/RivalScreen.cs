@@ -308,15 +308,15 @@ public partial class RivalScreen : Control
     static Control Rules(UnitKind k, bool one, List<RivalLine>? edit, Package? other = null, bool fold = false, Package? was = null)
     {
         var p = other ?? _m!.Theirs[k]; var v = Col(2); var keep = Ui.Btn("Keep a copy", () => { }, 16, "Puts this package among yours, to use or change."); keep.Pressed += () => { Copy(p, k); keep.Text = "Kept"; keep.Disabled = true; };
-        var head = Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}{(fold ? ", as before" : "")}", 20)).Fill(), Flags(was, p)); v.AddChild(head); var body = Col(2); v.AddChild(body);
-        if (fold) { body.Visible = _open.Contains(k); var show = Ui.Btn(body.Visible ? "Hide rules" : "Show rules", () => { }, 16); show.Pressed += () => { body.Visible = !body.Visible; show.Text = body.Visible ? "Hide rules" : "Show rules"; if (body.Visible) _open.Add(k); else _open.Remove(k); }; head.AddChild(show); } head.AddChild(keep); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
+        var head = Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}{(fold ? ", as before" : "")}", 20, null, true)).Fill(), Flags(was, p)); v.AddChild(head); var body = Col(2); v.AddChild(body);
+        if (fold) { body.Visible = _open.Contains(k); var show = Ui.Btn(body.Visible ? "Hide rules" : "Show rules", () => { }, 16); show.Pressed += () => { body.Visible = !body.Visible; show.Text = body.Visible ? "Hide rules" : "Show rules"; if (body.Visible) _open.Add(k); else _open.Remove(k); }; head.AddChild(show); } else head.AddChild(keep); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
         foreach (var l in lines)
         {
             var tint = l.Mark > 0 ? Ui.Good : Ui.Bad; var box = new PanelContainer(); var look = Ui.Box(l.Mark == 0 ? Colors.Transparent : tint.Darkened(.78f), 3, 0, tint, 0); if (l.Mark != 0) look.BorderWidthLeft = 4; box.AddThemeStyleboxOverride("panel", look);
             var no = Ui.Label(l.Mark < 0 || l.Reflex ? "" : $"{++n}.", 18, Ui.Dim); no.CustomMinimumSize = new(24, 0); no.HorizontalAlignment = HorizontalAlignment.Right; no.SizeFlagsVertical = SizeFlags.ShrinkBegin; var text = l.Text; if (l.Reflex) text = Reflex(text); else if (n <= 1) text = First(text, lines.Count(x => !x.Reflex && x.Mark >= 0));
             var r = Row(8).With(no, Ui.Label(text, 18, l.Mark == 0 ? Ui.Text.Darkened(.08f) : tint.Lightened(.3f), true).Fill()); if (l.Mark != 0) r.AddChild(Ui.Label(l.Mark > 0 ? "new " : "gone ", 16, tint)); body.AddChild(box.With(r));
         }
-        return v;
+        if (fold) body.AddChild(Row(0).With(new Control().Fill(), keep)); return v; // Beside the name there is no room for both buttons.
     }
     /// <summary>The flag of one of their packages, in their colour, and before it the one it replaced.</summary>
     static Control Flags(Package? was, Package now)
