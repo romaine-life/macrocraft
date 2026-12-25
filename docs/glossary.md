@@ -20,3 +20,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
 - **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Where it turned**: the moment after which the losing side's share of the strength on the field only fell.
+- **Version** (lab): every squad's package as it stood after one change, kept with its score so the player can go back.

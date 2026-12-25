@@ -39,3 +39,5 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 35. **Swapping a package pulses a gold ring under each unit that changed.** The hotkey is confirmed where the player is already looking.
 36. **Buttons sound on the press, not the release, and visibly drop.** The thud has to land with the finger.
 37. **Sounds are generated in code with no Godot in it, and `tools/sfxcheck` measures them.** Levels, clipping and clicks can be checked without ears; taste cannot.
+38. **A lab "version" is the whole setup, not one package.** Changing a second squad must not quietly change what the first is compared with. Renaming is not a version, because it changes nothing in the fight.
+39. **Fights on the same walls share their worked-out paths.** Paths depend only on the walls, and without sharing, 100 runs of "Three fronts" took over six seconds instead of about one. A test checks that sharing never changes a result.

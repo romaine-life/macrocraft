@@ -86,7 +86,7 @@ public partial class LabView : Control
             foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))
             {
                 string s = t.N > 1 ? $"{t.S}  ×{t.N}" : t.S; var z = font.GetStringSize(s, HorizontalAlignment.Left, -1, 15); var r = new Rect2(t.Mid.X - z.X / 2 - 6, t.Top - 28, z.X + 12, 21); r.Position = new(Math.Clamp(r.Position.X, 4, Math.Max(4, Size.X - r.Size.X - 4)), Math.Max(44, r.Position.Y));
-                for (int tries = 0; tries < 12 && placed.Any(q => q.Intersects(r)); tries++) r.Position = new(r.Position.X, tries < 6 ? r.Position.Y - 23 : r.Position.Y + (tries == 6 ? 23 * 7 : 23)); placed.Add(r);
+                float y0 = r.Position.Y; foreach (int step in new[] { 0, -1, -2, 1, -3, 2, 3, 4, 5, 6 }) { float y = y0 + step * 23; if (y < 44) continue; r.Position = new(r.Position.X, y); if (!placed.Any(q => q.Intersects(r))) break; } placed.Add(r);
                 var c = t.Team == 0 ? new Color("16324d") : new("4a2015"); DrawStyleBox(Ui.Box(c with { A = .88f }, 0, 4, t.Hot ? Ui.Accent : t.Team == 0 ? Ui.Mine : Ui.Theirs), r); DrawString(font, r.Position + new Vector2(6, 16), s, HorizontalAlignment.Left, -1, 15, Colors.White);
             }
         }

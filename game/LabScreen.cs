@@ -15,7 +15,7 @@ public partial class LabScreen : Control
     Test? _test, _running, _testB, _runningB; bool _dirty; readonly List<Version> _versions = new(); Version? _cur, _before; string _nameB = ""; readonly Dictionary<Package, string> _from = new(ReferenceEqualityComparer.Instance);
 
     static Button[] Free(Button b) { b.Free(); return []; }
-    bool _near; Button _nearBtn = null!;
+    bool _near, _drawnPlay; Button _nearBtn = null!;
     readonly PackageEditor _edit = new() { ShowsUse = true }; readonly HFlowContainer _squads = new(); readonly Label _shared = Ui.Label("", 16, Ui.Dim, true); Label _hint = null!, _labelA = null!, _labelB = null!, _clock = null!, _banner = null!, _stale = null!; PanelContainer _bannerBox = null!; Control _wrapB = null!; Timeline _time = null!; IconBtn _playBtn = null!; Button _sideBtn = null!; readonly HBoxContainer _speeds = new();
     readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
@@ -121,7 +121,12 @@ public partial class LabScreen : Control
     void Unknown() { var m = new Modal("You haven't seen this one yet", "Finish this fight in the campaign, won or lost, and you can read what its enemies run.", 560); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("All right", m.Close, 19))); m.On(this); }
     IEnumerable<Package> Here() => (_drill != null ? [_drill.Starter] : Array.Empty<Package>()).Concat(Sc.Given).Concat(Known ? Sc.Squads.Where(s => s.Team == 1 && s.Package != null).Select(s => s.Package!) : []);
     void ChoosePackage() => PackagePicker.Open(this, $"Package for {Called(Sc.Squads[_sel])}", null, _fight.Packages[_sel], Give, Here());
-    void Give(Package? p) { _fight.Packages[_sel] = p; Pick(_sel); Dirty(); Rerun(_seed); }
+    void Give(Package? p)
+    {
+        // Both sides may run the same package, but changing yours must not change theirs.
+        if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, Sc.Squads.Count).Any(i => Sc.Squads[i].Team != Sc.Squads[_sel].Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
+        _fight.Packages[_sel] = p; Pick(_sel); Dirty(); Rerun(_seed);
+    }
     void Swapped(Package old, Package now) { _from[now] = old.Name; for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }
 
     void ToBattle()
@@ -182,6 +187,7 @@ public partial class LabScreen : Control
         // Tests start again as soon as the last ones finish, so the score keeps up with a slider being dragged.
         if (_dirty && _running == null && _runningB == null) { _dirty = false; Retest(); }
         if (_running is { } going && Time.GetTicksMsec() - going.Since > 350) { _bigSub.Text = $"Running: {going.B.Done} of 100..."; _bigSub.AddThemeColorOverride("font_color", Ui.Dim); }
+        if (_drawnPlay != _play) { _drawnPlay = _play; _playBtn.QueueRedraw(); }
         if (_a == null) return; bool run = _play && Modal.Top == null; float dts = 0; if (run) { dts = dt * _speed; _acc += dts; }
         int last = Math.Max(_a.Last, _b?.Last ?? 0); while (_acc >= World.Dt) { _acc -= World.Dt; if (_at >= last) { _play = false; _acc = 0; _playBtn.QueueRedraw(); break; } _at++; if (_at <= _a.Last) _va.Step(); if (_b != null && _at <= _b.Last) _vb.Step(); }
         _va.Near = _vb.Near = _near ? _sel : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && _side) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell();

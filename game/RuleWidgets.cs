@@ -87,10 +87,10 @@ public partial class Modal : CanvasLayer
         var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(mid.Full()); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 22, 8, Ui.Line)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
         var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); Body.AddChild(new HBoxContainer().With(words, new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
     }
-    public Modal On(Node host) { Open.Add(this); host.GetTree().Root.AddChild(this); return this; }
+    public Modal On(Node host) { if (TuningPanel.Showing) Layer = 100 + Open.Count; Open.Add(this); host.GetTree().Root.AddChild(this); return this; }
     public void Close() { if (_done) return; _done = true; Open.Remove(this); QueueFree(); Closed?.Invoke(); }
     public override void _ExitTree() => Open.Remove(this);
-    public override void _Input(InputEvent e) { if (Top == this && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }
+    public override void _Input(InputEvent e) { if (Top == this && (Layer >= 100 || !TuningPanel.Showing) && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }
 
     /// <summary>One choice: what it is, and a line about it.</summary>
     public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null)

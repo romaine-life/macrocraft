@@ -34,7 +34,7 @@ public sealed class LabFight
         return f;
     }
     /// <summary>Two fights with the same text play out the same.</summary>
-    public string Fingerprint() => Order + "|" + string.Join("|", Packages.Select(p => p?.ToJson() ?? "-"));
+    public string Fingerprint() => Order + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }));
 
     Package? PackageFor(Squad s) { for (int i = 0; i < Packages.Length; i++) if (ReferenceEquals(Scenario.Squads[i], s)) return Packages[i]; return s.Package; }
 
