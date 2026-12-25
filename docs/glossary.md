@@ -130,7 +130,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Tray**: the strip on the left of your own fights, with every unit of both sides and the wall, the gate and the ring. Things are dragged out of it onto the table, and back into it to be rid of them.
 - **Your own fights**: where you draw a fight on the real table, play it and share it as a line of text. In the code: `FightMaker`, `Maker...`.
 - **Shelf**: the packages you have been handed so far, which is what the package lists show: from fights you have reached, enemies you have beaten and drills you have solved.
-- **Reward** (of a drill): a package that no fight hands out. It comes with the answer when you solve the drill about its idea.
+- **Prize** (of a drill): what solving it adds to your packages: our answer, and with some drills a package that no fight hands out. In the code: `Drill.Prizes`, `Drills.Rewards`.
 - **More** and **Less** (lab): the first three drills show only the goal, one rule and a hundred squares. "More" shows the whole lab, and "Less" goes back.
 - **Pile**: failed runs that went wrong in the same way, as one line under the hundred squares.
 - **Left for now**, marked **Open** in the menu: a campaign fight that was lost three times and passed over for a later one. It stays open until it is won. In the code: `Progress.Left`.
