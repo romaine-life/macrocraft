@@ -7,5 +7,5 @@ namespace Macrocraft.Game;
 /// </summary>
 public static class Names
 {
-    public static readonly StringName Phase = "phase", Limp = "limp", Shown = "shown", Open = "open", Gust = "gust", Fallen = "fallen", Lit = "lit", Thin = "thin", Amount = "amount", Dark = "dark", Zones = "zones";
+    public static readonly StringName Phase = "phase", Limp = "limp", Shown = "shown", Open = "open", Gust = "gust", Fallen = "fallen", Lit = "lit", Thin = "thin", Amount = "amount", Dark = "dark", Zones = "zones", Light = "light";
 }

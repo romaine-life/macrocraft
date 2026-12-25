@@ -21,13 +21,15 @@ public sealed record TableLook
     public Color Dust = new("8a7a5e");
     /// <summary>The ground on the minimap.</summary>
     public Color Map = new("2f3a2c");
+    /// <summary>A light table: lines that are light themselves need a dark edge there, and red ones have to be darker than the ground.</summary>
+    public bool Light;
 
     static readonly TableLook Meadow = new();
     static readonly TableLook Snow = new()
     {
         Deep = new(.140f, .176f, .240f), Moss = new(.192f, .236f, .312f), Dry = new(.252f, .294f, .362f), Earth = new(.086f, .088f, .096f), Worn = new(.130f, .136f, .148f), Pebble = new(.19f, .20f, .215f), Lip = new(.260f, .296f, .345f), Edge = new(.12f, .14f, .17f),
         Speckle = .12f, Grain = .16f, Swell = 1.15f, Sparkle = 1, Grass = new("4a4e3d"), Straw = new("6a6756"), Stone = new("5f656d"), Chip = new("4f545b"), Lush = .4f,
-        Wall = new("949ba8"), Cap = new("8b98a9"), Rubble = new("6a7480"), Capped = 1, SunAt = new(-40, -52, 0), Sun = new("fff4e6"), SunPower = 1.95f, Rim = new("a9c6f5"), RimPower = .7f, Air = new("93acd0"), AirPower = .46f, Dust = new("dbe4f0"), Map = new("6f7b8a"),
+        Wall = new("949ba8"), Cap = new("8b98a9"), Rubble = new("6a7480"), Capped = 1, SunAt = new(-40, -52, 0), Sun = new("fff4e6"), SunPower = 1.95f, Rim = new("a9c6f5"), RimPower = .7f, Air = new("93acd0"), AirPower = .46f, Dust = new("dbe4f0"), Map = new("6f7b8a"), Light = true,
     };
     static readonly TableLook Desert = new()
     {

@@ -5,6 +5,7 @@ varying flat vec4 k;
 varying flat vec4 tint;
 varying vec2 ground;
 uniform vec3 zones[32]; // where something is about to blow up: the middle and how far it reaches
+uniform float light; // 1 on a table that is nearly as light as the marks: there a warning gets deeper towards the blast and not brighter
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
@@ -26,7 +27,7 @@ void fragment() {
 		// k.z says how many circles were drawn before this one. Ground that one of them covers already is not filled again.
 		float late = smoothstep(0.45, 1.0, k.y), wide = 0.045 + 0.075 * late, inside = 1.0 - smoothstep(1.0 - w, 1.0, r), once = 1.0;
 		for (int i = 0; i < min(int(k.z + 0.5), 32); i++) if (distance(ground, zones[i].xy) < zones[i].z) once = 0.0;
-		float rim = inside * smoothstep(1.0 - wide - w, 1.0 - wide, r); a = max(rim * (0.88 + 0.12 * late), inside * once * 0.13); hot = rim * late * 0.18; add = 0.05; bright = 1.12;
+		float rim = inside * smoothstep(1.0 - wide - w, 1.0 - wide, r); a = max(rim * (0.88 + 0.12 * late), inside * once * 0.13); hot = rim * late * 0.18 * (1.0 - light); add = 0.05; bright = mix(1.12, 1.0 - 0.45 * late, light);
 	}
 	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
 	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }

@@ -29,6 +29,7 @@ public partial class Effects : Node3D
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return mm;
         }
         _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, _paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
+        if (OnLight) _paint.SetShaderParameter(Names.Light, 1f);
         // Painted marks come after the fog, which is drawn at 100: a goal is something the player knows, seen or not.
         _markMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 102 }, MarkCap);
         var s = new Sculpt(); s.Rock(new(1, .8f, .9f), Vector3.Zero, new(Colors.White, .9f), new Random(2), 0, 5); _chipMesh = Make(s.Mesh(), Models.Paint, ChipCap);
@@ -86,6 +87,8 @@ public partial class Effects : Node3D
         float cs = MathF.Cos(yaw) * r, sn = MathF.Sin(yaw) * r; Put(_flat, ref _n, Cap, new(cs, 0, sn), new(-sn, 0, cs), Vector3.Up, at, c, (float)s, param, add, energy);
     }
     readonly Vector3[] _zones = new Vector3[32]; int _z;
+    /// <summary>The table is nearly as light as the marks on it. Warnings then get deeper towards the blast: brighter ones would sink into the snow just when they matter most.</summary>
+    public bool OnLight;
     /// <summary>A place that is about to blow up. Each has a rim of its own, which gets broader and brighter shortly before, and all of them together are filled only once, so that every circle can be counted and the ground between them seen.</summary>
     /// <param name="soon">0 when it is first known, 1 at the blast.</param>
     public void Danger(Vector3 at, float r, Color c, float soon) { Flat(Shape.Danger, at, r, c, soon, _z); if (_z < _zones.Length) _zones[_z++] = new(at.X, at.Z, r); }

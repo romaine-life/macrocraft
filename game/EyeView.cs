@@ -46,7 +46,7 @@ public partial class BattleView
     void DrawReach(Frame b, float real)
     {
         bool any = false; for (int i = 0; i < b.Units.Length; i++) { ref var u = ref b.Units[i]; if (!u.Watches || u.Team == 0 || !_views.TryGetValue(u.Id, out var v) || !v.M.Root.Visible) continue; any = true; _reach[u.Id] = Mathf.MoveToward(_reach.GetValueOrDefault(u.Id), u.WornOut > 0 ? 0 : 1, real * 4); } if (!any) return;
-        const float step = 1.25f, dash = .42f; var red = new Color("ff3b1f");
+        const float step = 1.25f, dash = .42f; bool light = Look.Light; var red = new Color(light ? "a01400" : "ff3b1f");
         for (int i = 0; i < b.Units.Length; i++)
         {
             ref var u = ref b.Units[i]; if (!u.Watches || u.Team == 0 || !_reach.TryGetValue(u.Id, out float on) || on <= .02f) continue; float r = Profile.Tuning[u.Kind].Range + u.Radius; int n = (int)(MathF.Tau * r / step);
@@ -54,7 +54,7 @@ public partial class BattleView
             {
                 float t = k * MathF.Tau / n; var way = new V2(MathF.Cos(t), MathF.Sin(t)); var p = u.Pos + way * r; if (p.X < .5f || p.Y < .5f || p.X > _w - .5f || p.Y > _h - .5f) continue;
                 bool inside = false; for (int j = 0; j < b.Units.Length && !inside; j++) { ref var o = ref b.Units[j]; inside = j != i && o.Watches && o.Team != 0 && _reach.GetValueOrDefault(o.Id) > .5f && V2.Distance(o.Pos, p) < r - .02f; } if (inside) continue;
-                _fx.MarkDash(W(p, .045f), new Vector3(-way.Y, 0, way.X) * dash, red with { A = on * (.56f + .34f * Options.Beat(.004f)) }, .085f);
+                _fx.MarkDash(W(p, .045f), new Vector3(-way.Y, 0, way.X) * dash, red with { A = on * (light ? .8f + .2f * Options.Beat(.004f) : .56f + .34f * Options.Beat(.004f)) }, .085f);
             }
         }
     }
