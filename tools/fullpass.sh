@@ -6,9 +6,12 @@ cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
 # However busy the PC is: a part that takes seven minutes hangs.
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
-play() { local s=""; for f in "$@"; do s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key Q;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;wait 0.2;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
+play() { local s=""; for f in "$@"; do s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key Q;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
 parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; done; parts+=("$1"); one "$@" & }
-part screens "wait 2;shot $out/menu.png;press Lab;wait 1;shot $out/lab.png;press Step back;wait 2;shot $out/drill.png;menu;press Packages;wait 1;shot $out/packages.png;key Escape;key F10;wait 1;shot $out/tuning.png;key Escape;key F1;wait 0.5;shot $out/controls.png;key Escape;press Settings;wait 0.5;shot $out/settings.png"
+# Every page, in the default window and in a small one. "cut" fails on words that are cut off or stand over other words.
+look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }
+pages() { echo "wait 1;$(look menu)press Lab;$(look lab)press Step back;$(look drill 2)menu;press Packages;$(look packages)key Escape;key F10;$(look tuning)key Escape;key F1;$(look controls)key Escape;press Settings;$(look settings)key Escape;key F9;$(look guide)key Escape;press Skirmish;$(look skirmish)menu;press Harder fights;$(look harder)menu;press Endless;$(look endless)menu;press Rival;$(look rival)"; }
+small=; part screens "$(pages)"; small=-small; WINDOW=1280x720 part screens-small "$(pages)"; small=
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
 mapfile -t fights < <(grep -ohP '\bId = "\K[a-z0-9-]+' sim/Campaign.cs sim/Challenges.cs)
 # Four in a row, because on a busy PC the wait for a place takes longer than the fights.

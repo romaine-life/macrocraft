@@ -11,7 +11,7 @@ public partial class GuideUnit : GuidePage
 
     public override void _Ready()
     {
-        _w = UnitGuide.Of(_k, Profile.Tuning); var s = Profile.Tuning[_k]; Stand.Doing = null; Stand.Show((_k, 0, Flag.None)); var p = GuideScreen.Picture; AddChild(Ui.Label(s.Name, 46).At(p.Position.X + 24, p.Position.Y + 12)); AddChild(Ui.Label($"{s.Cost:0} minerals", 18, new("b4bfc7")).At(p.Position.X + 26, p.Position.Y + 70)); Caption(_w.Role, "");
+        _w = UnitGuide.Of(_k, Profile.Tuning); var s = Profile.Tuning[_k]; Stand.Doing = null; Stand.Show((_k, 0, Flag.None)); var p = GuideScreen.Picture; AddChild(Ui.Label(s.Name, 46).At(p.Position.X + 24, p.Position.Y + 12)); AddChild(Ui.Label($"{s.Cost:0} minerals", 18, new("b4bfc7")).At(p.Position.X + 26, p.Position.Y + 76)); Caption(_w.Role, "");
         var v = Words(); Head(v, "Next to the others"); v.AddChild(new GuideBars(_k, Say) { CustomMinimumSize = new(0, 122) }); Space(v, 14); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
         bool active = AbilityBar.Active([_k]) != null; Head(v, active ? "Its ability" : "What sets it apart"); var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; title.AddThemeConstantOverride("separation", 10); if (active) title.AddChild(Key(Game.Keys.Map.Cap("ability"))); title.AddChild(Ui.Label(_w.Trick, 20)); v.AddChild(title); Space(v, 2); var what = Ui.Label(_w.What, 18, new("c9d2d9"), true); what.AddThemeConstantOverride("line_spacing", 0); v.AddChild(what); Space(v, 14);
         Head(v, "By hand"); foreach (var line in _w.Hand) { Point(v, Game.Keys.Map.InWords(line)); Space(v, 2); } Space(v, 12); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
