@@ -142,7 +142,8 @@ public static class Campaign
         Id = "stop-running", Title = "Stop running", Width = 54, Height = 36, Table = TableTop.Desert, CanEdit = true, SurviveFor = 35, Gates = [new(0, 3, 2, 10)], LetPast = 1, Rally = new(6, 8),
         Brief = "Your squad is caught in the open, a long way from its gate, with a pack at its heels. Runners are racing for that gate. Be home before they are.",
         Hint = "Q walks on between shots. W stands and fights. You'll hear a horn just before the pack charges.",
-        Lesson = "Send them home on Q. When the horn sounds, hold W until he lowers it: he only charges people who run. Or shoot the man with the flag first. Without him nobody charges.", Answers = [Fault.Horn, Fault.Goal, Fault.Far, Fault.Walk, Fault.Package, Fault.Planted],
+        Nudge = "First comes the horn, then the charge. The moment between them is yours. What could your soldiers do with it?",
+        Lesson = "Send them home on Q. When their captain blows his horn, hold W until he lowers it: he only charges people who run. Or shoot him first, and nobody charges.", Answers = [Fault.Horn, Fault.Goal, Fault.Far, Fault.Walk, Fault.Package, Fault.Planted],
         Given = { Packages.KeepMoving(), Packages.HoldTheLine() },
         Squads =
         {

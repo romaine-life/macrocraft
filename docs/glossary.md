@@ -223,3 +223,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Quiet gun** (package of the enemy): a gunner that holds its fire until somebody comes within 8.5.
 - **Gun guard** (package of the enemy): waits by the guns and runs at whoever comes within 10.
 - **Canvas** (package of the enemy): a decoy that stands in a row of guns and does nothing. Every rule takes it for a badly hurt lobber that is shooting.
+- **Keep moving**: a package that shoots and walks on between shots, to wherever you sent it. A Kite does the same, but goes straight back.
+- **Caught out** (`Scenario.CaughtOut`): a squad that starts far from the gate it has to look after. It belongs at the fight's rally point.
