@@ -91,7 +91,7 @@ public partial class SquadTabs : Drawn
     static string Doing(List<UnitFrame> us)
     {
         Span<int> n = stackalloc int[Orders]; int top = 0; foreach (var u in us) { int k = (int)(u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order); if (++n[k] > n[top]) top = k; }
-        return (OrderKind)top switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => "with a friend", _ => "no orders" };
+        return (OrderKind)top switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => us[0].Kind == UnitKind.Keg ? "sent ahead" : "with a friend", _ => "no orders" };
     }
     /// <summary>The package this squad will change to once it gets where it is going.</summary>
     string? Then(List<UnitFrame> us)

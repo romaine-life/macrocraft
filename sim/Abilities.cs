@@ -17,6 +17,8 @@ public sealed partial class UnitStats
 public sealed partial class Tuning
 {
     public float HookSpeed = 17f, HookWidth = 0.3f, HookDamage = 15f, HookDrag = 13f, HookDaze = 1f, FeintRest = 0.8f;
+    /// <summary>How close to where it was sent a keg gets before its package takes over.</summary>
+    public float KegTakeover = 6f;
     public float MendSlow = 2f, MendFast = 28f, MendWarmUp = 2.5f, FieldWalk = 0.8f;
 
     void AddAbilityUnits()
@@ -31,7 +33,7 @@ public sealed partial class Tuning
     {
         void S(UnitKind k, string label, float min, float max, float step, string field) { var f = typeof(UnitStats).GetField(field)!; var s = Units[(int)k]; list.Add(new(s.Name, label, min, max, step, () => (float)f.GetValue(s)!, v => f.SetValue(s, v), (float)f.GetValue(Defaults.Units[(int)k])!)); }
         void G(UnitKind k, string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new(Units[(int)k].Name, label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
-        S(UnitKind.Keg, "Fuse (seconds)", 0, 2, 0.05f, "Prepare");
+        S(UnitKind.Keg, "Fuse (seconds)", 0, 2, 0.05f, "Prepare"); G(UnitKind.Keg, "Sent: package takes over within", 0, 15, 0.5f, "KegTakeover");
         S(UnitKind.Harpooner, "Rope length", 2, 14, 0.25f, "Reach"); S(UnitKind.Harpooner, "Hook reload", 1, 20, 0.5f, "Rest"); S(UnitKind.Harpooner, "Hook aim time", 0.1f, 2, 0.05f, "Prepare");
         G(UnitKind.Harpooner, "Hook flight speed", 5, 40, 1, "HookSpeed"); G(UnitKind.Harpooner, "Hook width", 0.1f, 1.5f, 0.05f, "HookWidth"); G(UnitKind.Harpooner, "Hook damage", 0, 60, 1, "HookDamage"); G(UnitKind.Harpooner, "Drag speed", 4, 30, 1, "HookDrag"); G(UnitKind.Harpooner, "Daze after a hook (seconds)", 0, 3, 0.05f, "HookDaze"); G(UnitKind.Harpooner, "Rest after a fake throw", 0, 7, 0.1f, "FeintRest");
         S(UnitKind.Medic, "Beam length", 1, 10, 0.25f, "Reach"); G(UnitKind.Medic, "Mending when it starts (per second)", 0, 30, 0.5f, "MendSlow"); G(UnitKind.Medic, "Mending at its best (per second)", 0, 60, 0.5f, "MendFast"); G(UnitKind.Medic, "Seconds on one friend to reach its best", 0.1f, 8, 0.1f, "MendWarmUp");
@@ -70,12 +72,17 @@ public sealed partial class World
 
     void UseAbility(List<Unit> us, Command c)
     {
-        // One hook per key press, from whoever is best placed, so a squad does not throw them all at once.
-        Unit? thrower = null; foreach (var u in us) if (u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0 && !u.Helpless && (thrower == null || Vector2.DistanceSquared(u.Pos, c.Point) < Vector2.DistanceSquared(thrower.Pos, c.Point))) thrower = u;
-        if (thrower != null && c.Point != thrower.Pos) AimHook(thrower, c.Point);
+        // One press throws one hook or sends one keg, from whoever is best placed, so a squad does not spend them all at once.
+        Unit? Nearest(Func<Unit, bool> can) { Unit? best = null; foreach (var u in us) if (can(u) && (best == null || Vector2.DistanceSquared(u.Pos, c.Point) < Vector2.DistanceSquared(best.Pos, c.Point))) best = u; return best; }
+        if (Nearest(u => u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0 && !u.Helpless) is { } thrower && c.Point != thrower.Pos) AimHook(thrower, c.Point);
+        // A keg that is already rolling is only turned round when there is no other.
+        if ((Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0 && u.Order.Kind != OrderKind.Ability) ?? Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0)) is { } keg)
+        {
+            keg.Queue.Clear(); keg.Phase = Phase.Ready; Ordered(keg, OrderKind.Ability); if (Vector2.DistanceSquared(keg.Pos, c.Point) < 0.25f) Light(keg);
+            keg.Order = new() { Kind = OrderKind.Ability, Group = _nextGroup++, Spot = c.Point, Point = Map.PushOut(c.Point, keg.S.Radius), Target = Get(c.Target) is { } foe && foe.Team != keg.Team ? foe.Id : 0 };
+        }
         foreach (var u in us) switch (u.Kind)
         {
-            case UnitKind.Keg: Light(u); break;
             case UnitKind.Jammer: u.Queue.Clear(); u.Order = default; u.FieldWanted = !u.FieldWanted; Ordered(u, c.Kind); break;
             case UnitKind.Medic: if (Get(c.Target) is { } f && f.Team == u.Team && f != u) { u.Queue.Clear(); u.Order = new() { Kind = OrderKind.Ability, Target = f.Id }; Ordered(u, c.Kind); } break;
         }
@@ -85,6 +92,16 @@ public sealed partial class World
     void CallOff(Unit u) { if (u.HookAim > 0) { u.HookAim = 0; u.AbilityLeft = T.FeintRest; } }
 
     void AimHook(Unit u, Vector2 at) { u.HookAim = MathF.Max(Dt, u.S.Prepare); u.HookDir = Dir(at - u.Pos); u.Phase = Phase.Ready; u.MoveTo = null; Events.Add(new(EvKind.HookAimed, u.Pos, at, u.Id, 0, u.S.Reach)); }
+    /// <summary>A keg that was sent goes off at the first enemy it touches, or once it is there and somebody is near enough to be hurt. Until then it waits.</summary>
+    void Roll(Unit u)
+    {
+        if (Get(u.Order.Target) is { } prey && Sees(u, prey)) u.Order.Point = prey.Pos;
+        if (PickDefault(u, u.S.Range) is { } by && CanHit(u, by)) { u.Target = by.Id; u.Fire = by; return; }
+        float d = Vector2.Distance(u.Pos, u.Order.Point);
+        // The person says how many, when and where. The last few steps, whom to pick in the crowd and when to go off, are the package's.
+        if (d < T.KegTakeover && !u.Jammed && u.Package is { Attack.Count: > 0 } && NearestSeen(u, T.KegTakeover) != null) { u.Order.Kind = OrderKind.Attack; u.MoveTo = u.Order.Point; return; }
+        if (d >= 0.35f && !Settled(u, d)) u.MoveTo = u.Order.Point; else if (NearestSeen(u, u.S.Splash * 0.85f) != null) Light(u);
+    }
     void Light(Unit u) { if (u.Fuse <= 0) { u.Fuse = MathF.Max(Dt, u.S.Prepare); Events.Add(new(EvKind.FuseLit, u.Pos, u.Pos, u.Id, 0, u.Fuse)); } }
 
     // ---------------------------------------------------------------- every tick
@@ -216,6 +233,7 @@ public sealed partial class World
     bool OwnTrade(Unit u)
     {
         if (u.Kind == UnitKind.Jammer) return u.FieldWanted && u.Order.Kind is OrderKind.Idle or OrderKind.Hold;
+        if (u.Kind == UnitKind.Keg && u.Order.Kind == OrderKind.Ability) { Roll(u); return true; }
         if (u.Kind != UnitKind.Medic) return false;
         if (u.Order.Kind == OrderKind.Ability) { var f = Get(u.Order.Target); if (f == null) { Finish(u); return false; } if (u.MendId != f.Id) { u.MendId = f.Id; u.MendFor = 0; } if (Gap(u, f) > u.S.Reach * 0.7f) u.MoveTo = f.Pos; return true; }
         if (u.Order.Kind == OrderKind.Move) return false;

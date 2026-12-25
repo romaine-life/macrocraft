@@ -78,7 +78,7 @@ public partial class Overlay : Control
                 if (o.Kind is OrderKind.Idle or OrderKind.Hold) return; var goal = o.Kind is OrderKind.AttackUnit or OrderKind.Ability && _b.World.Get(o.Target) is { } t ? t.Pos : o.Point; var to = _b.View.Screen(goal);
                 // Each order is drawn once, however far along the way each unit is. A patrol's way back has the same number, so it goes by its place in the list.
                 spot = o.Loop && leg > 0 ? -o.Group * 8 - leg : o.Group; var was = _legs.GetValueOrDefault(spot); bool first = leg > was.Leg || was.N == 0; if (first) (was.From, was.Froms) = (default, 0); if (leg >= was.Leg) { was.From += from; was.Froms++; }
-                _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
+                _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, u.Kind == UnitKind.Keg && o.Kind == OrderKind.Ability ? OrderKind.Attack : o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
             }
         }
         foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)

@@ -90,12 +90,12 @@ public class HandTests(ITestOutputHelper log)
         Assert.InRange(hand, rule + 5, 24);
     }
 
-    /// <summary>Two kegs for each group that comes close. The rest wait.</summary>
+    /// <summary>Two kegs for each group that comes close, with two presses of the ability key. The rest wait.</summary>
     static void TwoAtATime(World w, List<Unit> us, Random r, Dictionary<int, int> memo)
     {
         var kegs = us.Where(u => u.Kind == K.Keg).ToList(); if (kegs.Count == 0) return; if (memo.TryAdd(0, 1)) w.Issue(new(0, OrderKind.Hold, Ids(kegs)));
-        var rifles = us.Where(u => u.Kind != K.Keg).ToList(); var home = rifles.Count > 0 ? Mid(rifles) : Mid(kegs); var close = w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, home) < 9).ToList(); if (close.Count < 3 || w.Tick - memo.GetValueOrDefault(1, -999) < 120) return;
-        var go = kegs.Where(k => k.Order.Kind == OrderKind.Hold).OrderBy(k => Vector2.Distance(k.Pos, close[0].Pos)).Take(2).ToList(); if (go.Count == 0) return; w.Issue(new(0, OrderKind.Attack, Ids(go), Mid(close))); memo[1] = w.Tick;
+        var rifles = us.Where(u => u.Kind != K.Keg).ToList(); var home = rifles.Count > 0 ? Mid(rifles) : Mid(kegs); var close = w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, home) < 9).ToList(); bool again = memo.Remove(2); if (close.Count < (again ? 1 : 3) || !again && w.Tick - memo.GetValueOrDefault(1, -999) < 120) return;
+        var on = close.MinBy(e => Vector2.Distance(e.Pos, Mid(close)))!; w.Issue(new(0, OrderKind.Ability, Ids(kegs), on.Pos, on.Id)); if (!again) { memo[1] = w.Tick; memo[2] = 1; }
     }
     [Fact] public void SavingKegsForLaterWavesBeatsSpendingThemAll()
     {

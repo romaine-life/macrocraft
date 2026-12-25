@@ -39,6 +39,7 @@ public partial class BattleView
             {
                 case UnitKind.Keg:
                     if (u.Fuse > 0) _fx.Flat(Shape.Danger, at + new Vector3(0, .05f, 0), u.Reach, mine ? Calm : Alarm, u.Fuse, .35f, 1.35f); else if (chosen) _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Calm with { A = .16f }, .03f, .3f, 1);
+                    if (mine && u.Fuse <= 0 && u.Order == OrderKind.Ability) _fx.Flat(Shape.Danger, W(u.OrderPoint, .05f), u.Reach, Calm with { A = .7f }, .2f, .3f, 1);
                     _fx.Facing(Shape.Glow, at + new Vector3(0, .95f + MathF.Sin(now * 31 + u.Id) * .02f, 0), .16f + .3f * u.Fuse, Fire, 0, 1, 1.4f + u.Fuse * 2); if (u.Fuse > 0 && _fx.R() < .6f) _fx.Chip(at + new Vector3(0, 1, 0), new(_fx.R(-2, 2), _fx.R(1, 3), _fx.R(-2, 2)), Fire, .04f, .25f); break;
                 case UnitKind.Harpooner:
                     if (u.HookAim > 0) Line(at, W(u.HookDir), u.Reach, mine ? Calm : Alarm, u.HookAim); else if (chosen && u.AbilityLeft <= 0 && !ringed) { ringed = true; _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Calm with { A = .2f }, .012f, .3f, 1); } break;

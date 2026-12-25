@@ -26,11 +26,12 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Varied start**: everybody a small step from their usual place, always the same step for the same number. A result that only holds from the usual place is luck.
 - **Band**: enemy squads that come at about the same time from about the same place. The result names it by what is in it: "the rifles", "the second runners". (A wave, on the top bar, only goes by time.)
 - **Version** (lab): every squad's package as it stood after one change, kept with its score so the player can go back.
-- **Ability**: what a keg, harpooner, medic or jammer does on the F key: light the fuse, throw a hook, stay with a friend, raise the field.
+- **Ability**: what a keg, harpooner, medic or jammer does on the F key: roll off and blow up, throw a hook, stay with a friend, raise the field.
 - **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
 - **Jammed**: standing in a raised jammer's field, so its package is off. It still obeys orders.
 - **Warming up** (medic): the beam mends slowly at first, and faster the longer it stays on one friend. On a friend you name by hand it starts before they are hurt.
 - **Fuse**: the short wait between lighting a keg and the blast.
+- **Send (a keg)**: one press of F rolls the nearest selected keg to the mouse. It goes off there as soon as an enemy is near enough to be hurt.
 - **Why** (lab, pauses and replays): a picked unit's rules at one moment, each condition marked true or false with the value it looked at.
 - **What if** (lab): holding a run at one moment, changing a rule, and seeing the rest play out next to what really happened.
 - **Unattended**: a fight played with one attack order per squad and no hands after that. Squads that stand idle are sent at the next enemy they can see, or the next place enemies start.

@@ -16,6 +16,29 @@ public class AbilityTests(ITestOutputHelper log)
         var w = Field(); var keg = w.Spawn(UnitKind.Keg, 0, new(10, 16)); var foe = Still(w, UnitKind.Worker, 1, 14, 16); w.Issue(new(0, OrderKind.Attack, [keg.Id], foe.Pos)); Run(w, 2); Assert.Null(w.Get(keg.Id)); Assert.True(foe.Hp <= 0);
         var other = Still(w, UnitKind.Keg, 0, 30, 16); Use(w, other, other.Pos); w.Step(); Assert.NotNull(w.Get(other.Id)); Run(w, .5f); Assert.Null(w.Get(other.Id));
     }
+    [Fact] public void OnePressSendsOneKegToWhereItWasPointed()
+    {
+        var w = Field(); var kegs = Enumerable.Range(0, 3).Select(i => Still(w, UnitKind.Keg, 0, 10, 10 + i * 5)).ToList(); void Press() => w.Issue(new(0, OrderKind.Ability, kegs.Select(k => k.Id).ToArray(), new(16, 20)));
+        Press(); Run(w, .5f); Assert.True(kegs[2].Pos.X > 10.8f); Assert.Equal(10, kegs[1].Pos.X, .01f); Assert.Equal(10, kegs[0].Pos.X, .01f);
+        Press(); Run(w, .5f); Assert.True(kegs[1].Pos.X > 10.5f); Assert.Equal(10, kegs[0].Pos.X, .01f);
+        // They wait there until somebody comes near enough to be hurt, and go off without being touched.
+        Run(w, 3); Assert.InRange(System.Numerics.Vector2.Distance(kegs[2].Pos, new(16, 20)), 0, .5f); Assert.NotNull(w.Get(kegs[1].Id)); var foe = Still(w, UnitKind.Worker, 1, 17.6f, 20); Run(w, .6f); Assert.Null(w.Get(kegs[2].Id)); Assert.True(foe.Hp < foe.S.Hp); Assert.NotNull(w.Get(kegs[0].Id));
+    }
+    [Fact] public void ASentKegGoesOffAtTheFirstEnemyItTouchesAndGoesAfterTheOnePointedAt()
+    {
+        var w = Field(); var keg = Still(w, UnitKind.Keg, 0, 10, 16); var inTheWay = Still(w, UnitKind.Worker, 1, 14, 16); Use(w, keg, new(20, 16)); Run(w, 2.5f); Assert.Null(w.Get(keg.Id)); Assert.True(keg.Pos.X < 14); Assert.True(inTheWay.Hp < inTheWay.S.Hp);
+        keg = Still(w, UnitKind.Keg, 0, 30, 10); var prey = w.Spawn(UnitKind.Worker, 1, new(34, 10)); w.Issue(new(1, OrderKind.Move, [prey.Id], new(34, 24))); Use(w, keg, prey.Pos, prey.Id); Run(w, 8); Assert.Null(w.Get(keg.Id)); Assert.True(prey.Hp < prey.S.Hp); Assert.True(keg.Pos.Y > 12);
+    }
+    [Fact] public void NearTheEnemyASentKegsPackageTakesOverButNotBefore()
+    {
+        var w = Field(); var keg = Still(w, UnitKind.Keg, 0, 10, 16, Packages.RollIn()); var foes = Enumerable.Range(0, 4).Select(i => Still(w, UnitKind.Worker, 1, 24, 14.8f + i * .8f)).ToList(); Use(w, keg, foes[1].Pos, foes[1].Id);
+        Run(w, 1); Assert.Equal(OrderKind.Ability, keg.Order.Kind); Assert.Equal(-1, keg.RuleIndex); while (w.Get(keg.Id) != null && keg.Order.Kind == OrderKind.Ability && w.Tick < 300) w.Step();
+        Assert.Equal(OrderKind.Attack, keg.Order.Kind); Assert.InRange(foes[1].Pos.X - keg.Pos.X, 4, w.T.KegTakeover + .5f); Run(w, 3); Assert.Null(w.Get(keg.Id)); Assert.True(foes.Count(f => f.Hp < f.S.Hp) >= 3);
+    }
+    [Fact] public void AnyOtherOrderCallsASentKegBack()
+    {
+        var w = Field(); var keg = Still(w, UnitKind.Keg, 0, 10, 16); Use(w, keg, new(16, 16)); Run(w, .5f); Assert.True(keg.Pos.X > 10.8f); w.Issue(new(0, OrderKind.Hold, [keg.Id])); Run(w, 4); Assert.NotNull(w.Get(keg.Id)); Assert.True(keg.Pos.X < 13);
+    }
 
     [Fact] public void AHookDragsWhoeverStandsStill()
     {

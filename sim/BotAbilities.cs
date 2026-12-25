@@ -27,8 +27,9 @@ public sealed partial class HumanBot
             }
             case UnitKind.Keg:
             {
-                var there = q.Us.Where(u => { int n = 0; foreach (var f in _v.Foes) if (Vector2.Distance(Now(f), Now(u)) < s.Splash * .8f) n++; return n >= 3; }).Select(u => u.Id).ToArray();
-                return there.Length == 0 ? null : new(3.8f, new(0, OrderKind.Ability, there), n => q.UseAt = n + Ticks(.4f));
+                // Points at a keg itself, once enough of them are round it.
+                foreach (var u in q.Us) { int n = 0; foreach (var f in _v.Foes) if (Vector2.Distance(Now(f), Now(u)) < s.Splash * .8f) n++; if (n >= 3) return new(3.8f, new(0, OrderKind.Ability, [u.Id], Now(u)), t => q.UseAt = t + Ticks(.4f)); }
+                return null;
             }
             case UnitKind.Medic:
             {

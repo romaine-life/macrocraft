@@ -9,12 +9,13 @@ public partial class BattleScreen
     {
         if (Replaying || Over) return; var own = OwnKind(); if (own.Length == 0) { Nobody(); return; }
         var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) { No("Nobody you selected has an ability."); return; }
-        var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0;
+        var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0; // or, for a keg, the enemy to go after
         // A press that cannot do anything says so, instead of sounding like an order that was taken.
         if (kind == UnitKind.Medic && (friend = Patient(ids, at)) == 0) { No("Point at the friend they should stay with."); return; }
+        if (kind == UnitKind.Keg && Under(_mouse, 1) is { } prey) friend = prey;
         if (kind == UnitKind.Harpooner && ids.All(id => World.Get(id)!.AbilityLeft > 0)) { No("No hook is ready yet."); return; }
         if (!Started) Begin();
-        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
+        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
     }
     void No(string why) { _hud.Say(why); Sfx.Play("manual", .6f); }
 
@@ -53,7 +54,7 @@ public static class AbilityBar
         int ready = us.Count(u => u.AbilityLeft <= 0);
         return k switch
         {
-            UnitKind.Keg => us.Count == 1 ? "Light the fuse" : $"Light all {us.Count} fuses",
+            UnitKind.Keg => us.Count == 1 ? "Roll to the mouse and go off there" : $"Send one keg to the mouse, to go off there ({us.Count(u => u.Order != OrderKind.Ability && u.Fuse <= 0)} left)",
             UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? "Throwing. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Ceiling(us.Min(u => u.AbilityLeft) * us[0].Rest):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
             UnitKind.Medic => "Stay with the friend nearest the mouse",
             _ => us.Any(u => u.Field > 0) ? "Lower the field" : "Raise the field",
