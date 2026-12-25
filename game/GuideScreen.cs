@@ -64,13 +64,8 @@ public partial class GuideScreen : CanvasLayer
         Modal.Ask(this, "Leave this fight?", "It ends here, and nothing about it is kept.", "Leave", "Stay", Go);
     }
 
-    bool _tuning; string _numbers = "";
-    /// <summary>The tuning panel opens on top of the guide. If a number was changed there, the page is written anew.</summary>
-    public override void _Process(double d)
-    {
-        if (TuningPanel.Showing) { if (!_tuning) { _tuning = true; _numbers = Profile.Tuning.ToJson(); } return; }
-        if (!_tuning) return; _tuning = false; if (_numbers != Profile.Tuning.ToJson()) { int at = _at; _at = -1; Turn(at); }
-    }
+    /// <summary>The numbers of the game have changed, so the page is written anew.</summary>
+    public static void Retuned() { if (_open is not { } g) return; int at = g._at; g._at = -1; g.Turn(at); }
 
     public override void _Input(InputEvent e)
     {

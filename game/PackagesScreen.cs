@@ -54,6 +54,8 @@ public partial class PackagesScreen : CanvasLayer
     }
     /// <summary>Plays the fight on show and the whole table again, a moment after the last change.</summary>
     void Again(bool score = true) { _ask = .2f; _score |= score; }
+    /// <summary>The numbers of the game have changed.</summary>
+    public static void Retuned() => _open?.Again();
     void Work()
     {
         _ask = -1; _go.Visible = _battle != null || !EveryFightCard.On || EveryFightCard.Any; if (EveryFightCard.On) { if (_every.Visible = _now != null) _every.Take(_now!); return; } if (_now is not { } p) { _side.Visible = false; return; } _side.Visible = true;
@@ -96,6 +98,11 @@ public partial class PackagesScreen : CanvasLayer
 
     /// <summary>The run being made for the picture ends before the page, or the game, is gone.</summary>
     public override void _ExitTree() { try { _job?.Wait(2000); } catch (AggregateException) { } }
-    void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); (Main.I.Current as RivalScreen)?.Reread(); QueueFree(); }
-    public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
+    void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) b.Afresh(); (Main.I.Current as LabScreen)?.Reread(); (Main.I.Current as RivalScreen)?.Reread(); QueueFree(); }
+    public override void _Input(InputEvent e)
+    {
+        if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true, Echo: false } k) return;
+        // As in the field guide: that and the controls take its place instead of opening behind it, and tuning opens on top.
+        if (k.Keycode is Key.F1 or Key.F9) { Shut(); return; } if (k.Keycode is not (Key.F10 or Key.F4 or Key.Escape)) return; GetViewport().SetInputAsHandled(); if (k.Keycode == Key.F10) TuningPanel.Toggle(); else Shut();
+    }
 }

@@ -35,7 +35,7 @@ public partial class ByHand : BattleScreen
         base._UnhandledInput(e);
     }
 
-    public override void Retry() => Main.I.Show(new ByHand(_d, _from) { Again = true });
+    public override void Afresh(bool again = false) => Main.I.Show(new ByHand(_d, _from) { Again = again });
     /// <summary>The drill this came from, with the package it was left with.</summary>
     public LabScreen Drill() => new(_d, _from);
     /// <summary>Enter keeps what was written down, if it is worth keeping, and otherwise goes for another try.</summary>

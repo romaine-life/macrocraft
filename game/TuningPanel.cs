@@ -41,6 +41,7 @@ public partial class TuningPanel : CanvasLayer
     // Refreshing the group list alone keeps the slider under the mouse alive.
     void Heads() { var all = Profile.Tuning.Entries().GroupBy(e => e.Group).ToList(); for (int i = 0; i < all.Count && i < _groups.GetChildCount(); i++) { int n = all[i].Count(IsChanged); var b = (Button)_groups.GetChild(i); b.Text = all[i].Key + (n > 0 ? $"  ({n})" : ""); if (n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); else if (all[i].Key != _group) b.RemoveThemeColorOverride("font_color"); } }
 
-    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (Profile.Tuning.ToJson() != _before && Main.I.Current is LabScreen lab) lab.Retuned(); QueueFree(); }
+    /// <summary>Whatever behind this panel shows a fight or a number shows it as it is now.</summary>
+    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); QueueFree(); if (Profile.Tuning.ToJson() == _before) return; (Main.I.Current as LabScreen)?.Retuned(); PackagesScreen.Retuned(); GuideScreen.Retuned(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F10 }) { GetViewport().SetInputAsHandled(); Shut(); } }
 }
