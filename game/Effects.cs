@@ -52,7 +52,7 @@ public partial class Effects : Node3D
         Add(new() { Shape = Shape.Scorch, Lie = Lie.Flat, At = at, C = new(.15f, .125f, .1f, .8f), From = r, To = r, Life = life, Hold = .6f, Param = R(), Rot = R() * 6, Energy = 1 });
     }
     /// <summary>Whether this much smoke already hangs around a spot.</summary>
-    public bool Hazy(Vector3 at, float r, int most) { int n = 0; foreach (var b in _bits) if (b.Shape == Shape.Smoke && b.Life > 1.1f && b.Add == 0 && (b.At - at).LengthSquared() < r * r && ++n >= most) return true; return false; }
+    public bool Hazy(Vector3 at, float r, int most) { int n = 0; foreach (var b in _bits) if (b.Shape == Shape.Smoke && b.Life > .85f && b.Add == 0 && (b.At - at).LengthSquared() < r * r && ++n >= most) return true; return false; }
     /// <summary>A curved streak facing along an angle: a swing, or a shield taking a hit.</summary>
     public void Arc(Vector3 at, float yaw, Color c, float r, float half, float life, float energy = 1.4f) => Add(new() { Shape = Shape.Arc, Lie = Lie.Flat, At = at, C = c, From = r, To = r * 1.12f, Rot = yaw, Life = life, Param = half, Add = .7f, Energy = energy });
     public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Spare(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
@@ -121,7 +121,7 @@ public partial class Effects : Node3D
             b.Vel.Y -= b.Fall * dt; b.Vel *= MathF.Max(0, 1 - b.Drag * dt); b.At += b.Vel * dt; b.Rot += b.Spin * dt; if (b.Chip && b.At.Y < b.From * .3f) { b.At.Y = b.From * .3f; b.Vel = new(b.Vel.X * .45f, MathF.Abs(b.Vel.Y) * .3f, b.Vel.Z * .45f); b.Spin *= .4f; } _bits[i] = b;
         }
         for (int i = 0; i < _lights.Length; i++) { var (l, e) = _lights[i]; if (!l.Visible) continue; e -= dt * 26; l.LightEnergy = MathF.Max(0, e); if (e <= 0) l.Visible = false; _lights[i] = (l, e); }
-        if (_z > 1) _paint.SetShaderParameter("zones", _zones); _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
+        if (_z > 1) _paint.SetShaderParameter(Names.Zones, _zones); _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
         _markMesh.VisibleInstanceCount = _m; if (_m > 0) _markMesh.Buffer = _mark; _m = 0;
     }
 }

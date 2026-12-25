@@ -54,7 +54,7 @@ public partial class Banner : Node3D
     public void Step(Vector3 at, float dt, float horn, bool charging, bool worn)
     {
         float To(float v, float to, float rate) => Mathf.Lerp(v, to, 1 - MathF.Exp(-dt * rate)); bool up = Horn = horn > 0; _lit = To(_lit, up ? 1 : charging ? .22f : 0, up ? 16 : 5); _up = To(_up, up ? 1 : charging ? .35f : worn ? -.8f : 0, up ? 18 : 7); _limp = To(_limp, worn && Down <= 0 ? 1 : 0, worn ? 4 : 6);
-        _phase += dt * (1 - Down) * (up ? 17 : charging ? 15 : worn ? 1.2f : _h == Flag.Hound ? 7.5f : 4.2f); _m.SetShaderParameter("phase", _phase); _m.SetShaderParameter("limp", _limp * (_h == Flag.Hound ? 1 : .6f)); _m.SetShaderParameter("lit", _lit); _m.SetShaderParameter("thin", Thin); _m.SetShaderParameter("fallen", Down);
+        _phase += dt * (1 - Down) * (up ? 17 : charging ? 15 : worn ? 1.2f : _h == Flag.Hound ? 7.5f : 4.2f); _m.SetShaderParameter(Names.Phase, _phase); _m.SetShaderParameter(Names.Limp, _limp * (_h == Flag.Hound ? 1 : .6f)); _m.SetShaderParameter(Names.Lit, _lit); _m.SetShaderParameter(Names.Thin, Thin); _m.SetShaderParameter(Names.Fallen, Down);
         // It topples faster and faster, hits the ground and gives a little.
         float shake = up ? MathF.Sin(_phase * 3.1f) * .03f : 0, fall = Down < .8f ? Down * Down * 1.5625f : 1 - .05f * MathF.Sin((Down - .8f) * 5 * MathF.PI); if (Down > 0) { Lift = To(Lift, 0, 9); Thin = To(Thin, 0, 9); } Position = at + new Vector3(0, Mathf.Lerp(.35f + _up * .55f, .11f, fall), 0);
         float dip = Turn <= 0 ? 0 : 1 - MathF.Abs(2 * Turn - 1); dip = dip * dip * (3 - 2 * dip); if (Turn > .5f) _lit = MathF.Max(_lit, .8f * Turn);

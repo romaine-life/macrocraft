@@ -38,7 +38,7 @@ public partial class SquadFlags : Node3D
     void Arrange(Frame f, float dt)
     {
         // Pixels from the middle of the screen, worked out here because it is asked for every unit in every picture.
-        _hung.Clear(); if (_all.Count == 0) return; var cam = _b.View.Cam.GlobalTransform; float lens = GetViewport().GetVisibleRect().Size.Y / 2 / MathF.Tan(Mathf.DegToRad(_b.View.Cam.Fov / 2)); Vector2 Px(Vector3 p) { p -= cam.Origin; float k = lens / MathF.Max(1, -p.Dot(cam.Basis.Z)); return new(p.Dot(cam.Basis.X) * k, -p.Dot(cam.Basis.Y) * k); }
+        _hung.Clear(); if (_all.Count == 0) return; _b.View.Hung(_hung); var cam = _b.View.Cam.GlobalTransform; float lens = GetViewport().GetVisibleRect().Size.Y / 2 / MathF.Tan(Mathf.DegToRad(_b.View.Cam.Fov / 2)); Vector2 Px(Vector3 p) { p -= cam.Origin; float k = lens / MathF.Max(1, -p.Dot(cam.Basis.Z)); return new(p.Dot(cam.Basis.X) * k, -p.Dot(cam.Basis.Y) * k); }
         _stand.Clear(); for (int i = 0; i < f.Units.Length; i++) if ((_b.View.ShowsAll || f.Seen[i]) && _b.View.At(f.Units[i].Id) is { } at) _stand.Add((Px(at + new Vector3(0, .65f, 0)), f.Units[i].Id));
         foreach (var x in _all.Values)
         {
@@ -77,18 +77,18 @@ public partial class SquadFlag : Node3D
     public void Step(Vector3 at, float dt, bool runs, PackageSign s, Color tint, bool jam, bool held)
     {
         static float To(float v, float to, float by) => Mathf.Lerp(v, to, 1 - MathF.Exp(-by)); bool swap = _known && (s != _sign || tint != _tint);
-        if (swap) { _om.SetShaderParameter("cloth", Cloth(_sign, _tint, _grey)); _om.SetShaderParameter("limp", _limp); _om.SetShaderParameter("phase", _phase); _t = 0; } if (swap || !_known || jam != _grey) { (_sign, _tint, _grey, _known) = (s, tint, jam, true); _m.SetShaderParameter("cloth", Cloth(s, tint, jam)); }
+        if (swap) { _om.SetShaderParameter("cloth", Cloth(_sign, _tint, _grey)); _om.SetShaderParameter(Names.Limp, _limp); _om.SetShaderParameter(Names.Phase, _phase); _t = 0; } if (swap || !_known || jam != _grey) { (_sign, _tint, _grey, _known) = (s, tint, jam, true); _m.SetShaderParameter("cloth", Cloth(s, tint, jam)); }
         // The old cloth drops while the new one snaps open, all within a third of a second, also while the clock stands still.
-        _t += dt; if (_old.Visible = _t < .3f) { _old.Position = new(.1f * _t, Low - 7 * _t * _t, .05f); _old.Rotation = new(0, 0, -1.6f * _t); _om.SetShaderParameter("shown", 1 - _t / .3f); } _m.SetShaderParameter("open", PackageFlag.Unrolled(_t)); _m.SetShaderParameter("gust", _t > 1.5f ? 0 : MathF.Exp(-_t * 5));
+        _t += dt; if (_old.Visible = _t < .3f) { _old.Position = new(.1f * _t, Low - 7 * _t * _t, .05f); _old.Rotation = new(0, 0, -1.6f * _t); _om.SetShaderParameter(Names.Shown, 1 - _t / .3f); } _m.SetShaderParameter(Names.Open, PackageFlag.Unrolled(_t)); _m.SetShaderParameter(Names.Gust, _t > 1.5f ? 0 : MathF.Exp(-_t * 5));
         if (_pass < 1) { _pass = MathF.Min(1, _pass + dt * 3); float q = _pass * _pass * (3 - 2 * _pass); at = _from.Lerp(at, q) + new Vector3(0, -.35f * MathF.Sin(q * MathF.PI), 0); } var go = at - _last; _last = at; _pace = To(_pace, runs && dt > 0 && go.LengthSquared() < 1 ? MathF.Min(4, go.Length() / dt) : 0, dt * 6);
-        if (runs) _phase += dt * (3.4f + 1.3f * _pace); _limp = To(_limp, jam ? 1 : 0, dt * 9); _out = To(_out, held ? 1 : 0, dt * 14); _m.SetShaderParameter("phase", _phase); _m.SetShaderParameter("limp", _limp);
+        if (runs) _phase += dt * (3.4f + 1.3f * _pace); _limp = To(_limp, jam ? 1 : 0, dt * 9); _out = To(_out, held ? 1 : 0, dt * 14); _m.SetShaderParameter(Names.Phase, _phase); _m.SetShaderParameter(Names.Limp, _limp);
         // It leans toward the camera like a captain's, never turns with its bearer, and is held out at an angle for as long as a package is only borrowed.
         Position = at + new Vector3(0, .3f, 0); _staff.Rotation = new(-.61f, 0, .52f * _out + .012f * _pace * MathF.Sin(_phase * 1.3f)); _staff.Position = _staff.Basis.Y * _lift;
     }
     /// <summary>Two opposite corners of the cloth, for finding out what it covers.</summary>
     public (Vector3 A, Vector3 B) Corners(float lift) { var b = _staff.Basis; return (Position + b * new Vector3(0, Tall + lift, 0), Position + b * new Vector3(Big.X * .92f, Tall + lift - Big.Y * .74f, 0)); }
-    public void Settle(float lift, bool hides, float dt) { _lift = Mathf.Lerp(_lift, lift, 1 - MathF.Exp(-dt * 7)); _shown = Mathf.Lerp(_shown, hides ? .3f : 1, 1 - MathF.Exp(-dt * 8)); _m.SetShaderParameter("shown", _shown); }
+    public void Settle(float lift, bool hides, float dt) { _lift = Mathf.Lerp(_lift, lift, 1 - MathF.Exp(-dt * 7)); _shown = Mathf.Lerp(_shown, hides ? .3f : 1, 1 - MathF.Exp(-dt * 8)); _m.SetShaderParameter(Names.Shown, _shown); }
 
     /// <summary>The squad is gone: its flag goes over, lies there for a moment and sinks away.</summary>
-    public void Fall(float t) { float q = MathF.Min(1, t / .5f); q *= q; _old.Visible = false; _staff.Rotation = new(Mathf.Lerp(-.61f, -1.5f, q), 0, -1.05f * q); _staff.Position = new(0, -.22f * q - MathF.Max(0, t - 2) * .8f, 0); _m.SetShaderParameter("shown", _shown * (1 - .45f * q) * MathF.Min(1, (2.6f - t) * 2)); }
+    public void Fall(float t) { float q = MathF.Min(1, t / .5f); q *= q; _old.Visible = false; _staff.Rotation = new(Mathf.Lerp(-.61f, -1.5f, q), 0, -1.05f * q); _staff.Position = new(0, -.22f * q - MathF.Max(0, t - 2) * .8f, 0); _m.SetShaderParameter(Names.Shown, _shown * (1 - .45f * q) * MathF.Min(1, (2.6f - t) * 2)); }
 }

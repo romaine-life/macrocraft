@@ -63,18 +63,20 @@ public partial class BattleView
     }
 
     readonly List<(Banner B, int Captain)> _flags = new(); readonly List<(Vector2 At, Vector2 Half)> _hung = new();
+    /// <summary>Where the captains' flags hang, in pixels from the middle of the screen, downward. The small flags of the squads keep clear of them.</summary>
+    public void Hung(List<Rect2> into) { foreach (var (at, half) in _hung) into.Add(new(at.X - half.X, -at.Y - half.Y, half.X * 2, half.Y * 2)); }
     /// <summary>
     /// Keeps the flags readable and out of the way: none leaves the top of the screen, none covers another, and the cloth lets show whoever stands behind it.
     /// They slide along their poles, so they stay where their captains are.
     /// </summary>
     void Arrange(float dt)
     {
-        if (_flags.Count == 0) return; var cam = Cam.GlobalTransform; var view = GetViewport().GetVisibleRect().Size; float lens = view.Y / 2 / MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)), ease = 1 - MathF.Exp(-dt * 7);
+        _hung.Clear(); if (_flags.Count == 0) return; var cam = Cam.GlobalTransform; var view = GetViewport().GetVisibleRect().Size; float lens = view.Y / 2 / MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)), ease = 1 - MathF.Exp(-dt * 7);
         // Pixels from the middle of the screen, upward, and the size of one unit there.
         (Vector2 P, float K) Px(Vector3 p) { p -= cam.Origin; float k = lens / MathF.Max(1, -p.Dot(cam.Basis.Z)); return (new(p.Dot(cam.Basis.X) * k, p.Dot(cam.Basis.Y) * k), k); }
         // The lowest first. Whoever would cover one that is already up goes above it, and stays the upper one until he is clearly the lower.
         float Order(Banner f) { var (p, k) = Px(f.Rest); return p.Y + f.Lift * .35f * k; }
-        _flags.Sort((a, b) => Order(a.B).CompareTo(Order(b.B))); _hung.Clear();
+        _flags.Sort((a, b) => Order(a.B).CompareTo(Order(b.B)));
         foreach (var (f, id) in _flags)
         {
             var (at, k) = Px(f.Rest); float step = MathF.Max(1, Px(f.Rest + f.Way).P.Y - at.Y), top = view.Y / 2 - 48; var half = f.Half * k; float cap = MathF.Min(2.6f, (top - half.Y - at.Y) / step);

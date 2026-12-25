@@ -33,7 +33,7 @@ public partial class FogView : MeshInstance3D
         if (first || Math.Abs((long)f.Tick - _tick) >= 3) { _see.Look(f); _tick = f.Tick; _moving = true; }
         _amount = first ? (on ? 1 : 0) : Mathf.MoveToward(_amount, on && dark > 0 ? 1 : 0, dt * 2.5f); Visible = _amount > .002f && dark > 0; if (!Visible) return;
         if (_moving || on != was) Blend(first ? 1 : 1 - MathF.Exp(-dt * 9), f.Tick, dark);
-        _mat.SetShaderParameter("amount", _amount); _mat.SetShaderParameter("dark", dark);
+        _mat.SetShaderParameter(Names.Amount, _amount); _mat.SetShaderParameter(Names.Dark, dark);
     }
 
     /// <summary>Slides the picture toward what is seen now, so the edge of sight glides instead of stepping.</summary>

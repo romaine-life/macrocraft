@@ -263,7 +263,7 @@ public partial class BattleView : Node3D
             // Dirt thrown low and outward, a short hot core, then dark smoke that hangs and thins.
             _fx.Smoke(at + d * r * .2f, d * r * _fx.R(1.8f, 3f) + new Vector3(0, _fx.R(.4f, 1.6f), 0), new(.15f, .12f, .09f, .6f), .25f, _fx.R(.5f, .75f), _fx.R(.45f, .7f));
             if (i % 3 != 2) _fx.Smoke(at + d * r * .15f + new Vector3(0, .25f, 0), d * r * _fx.R(.8f, 1.8f) + new Vector3(0, _fx.R(1.5f, 3.4f), 0), i % 2 == 0 ? new("ff9a34") : new("f0561a"), .3f, .5f, _fx.R(.13f, .22f), 2.2f, .7f);
-            if (i % 3 == 0 && !thick) _fx.Smoke(at + d * r * .3f + new Vector3(0, .4f, 0), d * .4f + new Vector3(.25f, _fx.R(.9f, 1.6f), 0), new(.09f, .085f, .08f, .34f), .45f, _fx.R(.9f, 1.25f), _fx.R(1.3f, 2.1f));
+            if (i % 3 == 0 && !thick) _fx.Smoke(at + d * r * .3f + new Vector3(0, .4f, 0), d * .4f + new Vector3(.25f, _fx.R(.9f, 1.6f), 0), new(.09f, .085f, .08f, .34f), .45f, _fx.R(.9f, 1.25f), _fx.R(.9f, 1.4f));
             _fx.Chip(at, d * r * _fx.R(.8f, 2.6f) + new Vector3(0, _fx.R(3.5f, 7.5f), 0), i % 2 == 0 ? new("2e261c") : new("54452f"), _fx.R(.08f, .2f), _fx.R(.7f, 1.1f));
         }
         for (int i = 0; i < 6; i++) { float an = _fx.R(0, MathF.Tau); var d = new Vector3(MathF.Cos(an), _fx.R(.3f, 1), MathF.Sin(an)).Normalized(); _fx.Beam(at + d * .3f, at + d * r * _fx.R(.7f, 1.2f), new("ffc070"), .035f, .1f, 2.2f); }

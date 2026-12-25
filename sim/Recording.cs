@@ -20,9 +20,13 @@ public sealed partial class Frame
     /// <summary>How many enemies had got away or through a gate by now.</summary>
     public int GotPast;
 
-    public static Frame Of(World w)
+    /// <summary>
+    /// The world as it stands. Thirty of these a second are kept for as long as a fight lasts, and the units are most of it, so for those (kept) the units lie where the memory's cleaning never moves them.
+    /// Moving half a minute of a big battle held everything up for 20 to 40 ms.
+    /// </summary>
+    public static Frame Of(World w, bool kept = false)
     {
-        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count], Strength0 = w.AwayStrength[0], Strength1 = w.AwayStrength[1], GotPast = w.GotAway[1] };
+        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = kept ? GC.AllocateUninitializedArray<UnitFrame>(w.Units.Count, pinned: true) : new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count], Strength0 = w.AwayStrength[0], Strength1 = w.AwayStrength[1], GotPast = w.GotAway[1] };
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = w.Units[i];
