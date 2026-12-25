@@ -239,7 +239,7 @@ public sealed class WhileAway
         }
         float had = MathF.Max(1, went[0].With.Had); int more = went.Min(x => x.Not.Through - x.With.Through), fewer = went.Min(x => x.Not.Lost - x.With.Lost); var kept = went.Select(x => (x.With.Left - x.Not.Left) / had).ToList(); var harm = went.Select(x => x.With.Dealt <= 0 ? 1 : x.Not.Dealt / x.With.Dealt).ToList();
         if (gate && more >= 1) { p.Credit = Credit.Gate; p.Without = went[0].With.Through > 0 ? "" : $"Without that rule, {AwayWords.Count(more)} would have."; }
-        else if (kept.Min() >= .05f && kept.Average() >= .15f) { p.Credit = Credit.Alive; p.Without = fewer < 1 ? "" : $"Without that rule, {AwayWords.Count(fewer)}{(went.Any(x => x.With.Lost > 0) ? " more" : "")} would have died."; }
+        else if (kept.Min() >= .05f && kept.Average() >= .15f) { p.Credit = Credit.Alive; p.Without = fewer < 1 ? "" : $"Without that rule, {AwayWords.Count(fewer)}{(p.Lost > 0 ? " more" : "")} would have died."; }
         else if (harm.Max() <= .8f && harm.Average() <= .7f) { p.Credit = Credit.Harm; p.Without = harm.Max() <= .5f ? "Without that rule, it would have done less than half the harm." : ""; }
         else if (Shots(p) >= .6f) p.Credit = Credit.Shots;
     }
@@ -282,8 +282,8 @@ public sealed class WhileAway
         var q = p.Q; var a = new Away { Squad = q.G, Members = q.Ids, From = p.From, To = p.To, Seen = q.SeenFrom(p.From, p.To), SeenInAll = q.Share, Eye = Somebody(q, p.From, p.To), Package = p.Pack, Rule = p.Rule, Aim = p.Aim, Credit = p.Credit, Killed = q.Killed[p.To + 1] - q.Killed[p.From], Lost = q.Lost[p.To + 1] - q.Lost[p.From], Through = _through[p.To + 1] - _through[p.From], Without = p.Without };
         a.Lead = a.Seen <= NotLooking ? "You weren't looking." : a.Seen <= Partly ? "You only saw part of this." : "";
         var us = _f[p.From].Units.Where(u => q.Ids.Contains(u.Id) && u.Kind.IsSoldier()).ToList(); bool close = us.Count(u => Words.Close(u.Kind, _t)) * 2 > us.Count;
-        // That nobody got through is only said of a squad that stood at a gate, with somebody there to stop, and only when it has nothing better to show.
-        bool held = a.Through == 0 && (p.Credit == Credit.Gate || _s.Gates.Length > 0 && a.Killed == 0 && a.Lost == 0 && AtGate(q, p)); string end = held ? "Nobody got through." : AwayWords.Result(a.Killed, a.Lost, us.Count); if (p.Credit == Credit.Gate && !held) a.Without = "";
+        // That nobody got through is only said of a squad that stood at a gate, with somebody there to stop, and only when it has nothing better to show. In a fight that lets a few past it is only said when nobody got through in all of it, because the result above it tells of the others.
+        bool held = _through[^1] == 0 && (p.Credit == Credit.Gate || _s.Gates.Length > 0 && a.Killed == 0 && a.Lost == 0 && AtGate(q, p)); string end = held ? "Nobody got through." : AwayWords.Result(a.Killed, a.Lost, us.Count); if (p.Credit == Credit.Gate && !held) a.Without = "";
         a.Line = $"Squad {q.G}, {Story.Clock(p.From)}: {(p.Rule == null ? "" : AwayWords.Say(p.Rule, p.Aim, close) + ". ")}{(p.Rule == null && end.Length > 0 ? char.ToLowerInvariant(end[0]) + end[1..] : end)}"; return a;
     }
     /// <summary>Most of the squad was near a gate in the middle of it, and so was an enemy.</summary>
