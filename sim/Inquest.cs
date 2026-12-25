@@ -88,6 +88,8 @@ public sealed partial class Inquest
 {
     /// <summary>How many varied starts there are to a round, how many of the best suspects get to the first round, and how many of those to the second. The gain can differ a lot from start to start, so one round is not enough to be sure.</summary>
     const int Copies = 8, Finalists = 7, Last = 3; const float Shift = .3f;
+    /// <summary>In a very big fight fewer suspects are tried, so the answer still comes within a few seconds, and in a huge one none. This is how much may be played again before that starts, counted in units times moments. It goes by the size of the fight and not by the clock, so the answer is the same on every PC.</summary>
+    const long Work = 24_000_000; const int BigFinalists = 4, BigLast = 2, Fewest = 24;
     /// <summary>How much better the fight must go without it, for a cause to be worth naming.</summary>
     const float Clear = .2f;
     /// <summary>A cause that matters at least this much of what the biggest one does is about as good an answer, so then the most exact one is told.</summary>
@@ -243,17 +245,24 @@ public sealed partial class Inquest
 
     (Suspect S, float Gain)? Test(List<Suspect> all, Run was)
     {
+        int room = (int)Math.Min(100_000, Work / Math.Max(1, _rec.Frames.Sum(f => (long)f.Units.Length))), finalists = Finalists, lasts = Last;
+        if (all.Sum(s => s.Ways.Length) + (Finalists + Last + 2) * Copies > room)
+        {
+            // Those with the most harm to answer for come first. What isn't about being hit is always tried.
+            finalists = BigFinalists; lasts = BigLast; int rounds = (finalists + lasts + 2) * Copies; if (Fewest + rounds > 2 * room) return null; int left = Math.Max(Fewest, room - rounds);
+            float Harm(Suspect s) => s.Kind is Fault.Unused or Fault.Late or Fault.Alone or Fault.Goal or Fault.Minerals ? float.MaxValue : was.F.Sum(s.Tag, s.Band).Taken; all = all.OrderByDescending(Harm).TakeWhile(s => (left -= s.Ways.Length) >= 0).ToList();
+        }
         var tries = all.SelectMany(s => s.Ways.Select(c => (S: s, C: c))).ToList(); var first = new float[tries.Count];
         SideWork.For(tries.Count, i => { var r = Play(0, tries[i].C); var m = tries[i].S.Much; first[i] = m != null && m(r.F) > .7f * m(was.F) ? -9 : r.Score - was.Score; }, _stop);
         // Each suspect goes on with whichever way of taking it away helped most.
-        var best = Enumerable.Range(0, tries.Count).GroupBy(i => tries[i].S).Select(g => g.MaxBy(i => first[i])).Where(i => first[i] >= Clear * .6f).OrderByDescending(i => first[i] + .04f * Exact(tries[i].S)).Take(Finalists).ToList();
+        var best = Enumerable.Range(0, tries.Count).GroupBy(i => tries[i].S).Select(g => g.MaxBy(i => first[i])).Where(i => first[i] >= Clear * .6f).OrderByDescending(i => first[i] + .04f * Exact(tries[i].S)).Take(finalists).ToList();
         if (best.Count == 0) return null; var plain = new float[2 * Copies]; var gain = new float[best.Count, 2 * Copies]; float Mean(int b, int copies) { float sum = 0; for (int c = 0; c < copies; c++) sum += gain[b, c]; return sum / copies; }
         void Round(int from, List<int> who)
         {
             SideWork.For(Copies, i => plain[from + i] = Play(from + i + 1, null).Score, _stop);
             SideWork.For(who.Count * Copies, i => { int b = who[i / Copies], c = from + i % Copies; gain[b, c] = Play(c + 1, tries[best[b]].C).Score - plain[c]; }, _stop);
         }
-        Round(0, Enumerable.Range(0, best.Count).ToList()); var last = Enumerable.Range(0, best.Count).Where(b => Mean(b, Copies) >= Clear * .7f).OrderByDescending(b => Mean(b, Copies) + .1f * Exact(tries[best[b]].S)).Take(Last).ToList(); if (last.Count > 0) Round(Copies, last);
+        Round(0, Enumerable.Range(0, best.Count).ToList()); var last = Enumerable.Range(0, best.Count).Where(b => Mean(b, Copies) >= Clear * .7f).OrderByDescending(b => Mean(b, Copies) + .1f * Exact(tries[best[b]].S)).Take(lasts).ToList(); if (last.Count > 0) Round(Copies, last);
         var proven = new List<(Suspect S, float Gain)>();
         for (int b = 0; b < best.Count; b++)
         {

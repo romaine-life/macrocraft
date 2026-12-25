@@ -23,9 +23,9 @@ public sealed class Take
     /// <summary>What decided it, once that has been worked out, and the moment it turned.</summary>
     public Story? Why; public int Turn => Why?.TurnedAt ?? _turn;
     /// <summary>One reason for how it ended, or nothing when none stands out. The same words the result of a real fight has.</summary>
-    public string Reason => Why == null ? _plain : Why.Cause?.Short ?? Why.Lines.Find(l => l.Contains("did the most harm")) ?? "";
+    public string Reason => Why == null ? _plain : Why.Cause?.Short ?? Why.Lines.Find(l => l.Contains("did the most harm")) ?? TurnWords.Say(Rec, Turn, 0);
     /// <summary>What to say at the moment it turned.</summary>
-    public string AtTurn => Why?.AtTurn ?? _plain;
+    public string AtTurn => Why is { AtTurn: not "" } w ? w.AtTurn : Reason;
     /// <summary>Which of the fight's packages a unit is running at a frame, or minus one for none of them.</summary>
     public int SeatOf(in UnitFrame u) { if (u.Package is not { } p) return SquadOf.TryGetValue(u.Id, out int q) && Fight.Packages[q] == null && _was[q] == null ? q : -1; int at = Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p)); return at >= 0 ? at : Array.FindIndex(_was, x => ReferenceEquals(x, p)); }
     /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>
