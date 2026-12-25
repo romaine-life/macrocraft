@@ -34,5 +34,12 @@ public static class Champions
         P("Champion 9", [R(Act.Dodge, Shell, C(Cond.EnemiesSeen, 3, null, 12))], R(Act.AimWeakest, Near(UnitKind.Shieldbearer, 4.25f)), V(Act.Chase, 1.5f, Near(UnitKind.Shieldbearer, 5), Reload), V(Act.BackAway, 1, Reload), R(Act.Shoot, Near(UnitKind.Shieldbearer, 5)), V(Act.BackAway, 5.25f, Reload)),
         P("Champion 10", Always, T(Act.AimType, UnitKind.Rifle), V(Act.BackAway, 5.75f, Reload)),
         P("Champion 11", [R(Act.Dodge, Shell), R(Act.HoldStill, Shell, Reload)], V(Act.BackAway, 5.5f, Near(UnitKind.Brawler, 12), Reload), R(Act.AimWeakest), V(Act.Chase, 1.75f, Reload), V(Act.BackAway, 1.5f, Reload)),
+        // From hunts partway through the unfinished retune. On its final numbers they win 7 and 8 of 12 shifted fights.
+        P("Champion 12", [], V(Act.BackAway, 4.5f, Near(UnitKind.Runner, 6), Reload), R(Act.Shoot, Near(UnitKind.Runner, 6)), R(Act.AimWeakest, C(Cond.EnemyWithin, 1)), V(Act.BackAway, 4, Reload), V(Act.BackAway, 1), V(Act.Chase, 1.5f, Reload)),
+        P("Champion 13", [V(Act.BackAway, 1.5f, Near(UnitKind.Brawler, 6.75f)), R(Act.Dodge, C(Cond.EnemyAimedStraightInARow, 1))], V(Act.BackAway, 4.5f, Reload), T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 1.25f, Reload)),
+        // Against main at 5:39 PM: 10 and 9 of 12. The second hovers between 2 and 3.5 away, and comes closest to winning both
+        // the fight where brawlers chase you and the rebuilt one where they go for a depot.
+        P("Champion 14", Always, R(Act.AimWeakest), R(Act.Surround), V(Act.BackAway, 6, Reload)),
+        P("Champion 15", [], V(Act.BackAway, 3.5f, Reload), R(Act.AimWeakest), V(Act.Chase, 2, Reload)),
     ];
 }
