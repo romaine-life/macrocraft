@@ -422,15 +422,12 @@ public partial class RivalBattle : BattleScreen
 
     // ---- a round that has started counts: trying it again until it is won would be no match
 
-    bool Free => Over || !Started || TookOverAt != null;
+    public override bool Counts => Started && !Over && TookOverAt == null;
     public override string? AgainSays => Over || TookOverAt != null ? "Back to the match" : Started ? "Give up this round" : null;
     public override Action Home => () => Main.I.Show(new RivalScreen());
-    public override void Retry() { if (Free) base.Retry(); else GiveUp("Give up this round?", "Give it up", Home); }
-    public override void Depart(Action go) { if (Free) go(); else GiveUp("Leave this round?", "Leave", go); }
-    void GiveUp(string ask, string yes, Action go)
-    {
-        bool was = Paused; Paused = true; Modal.Ask(this, ask, $"{Them} takes it{(RivalScreen.MatchPoint ? ", and the match with it" : "")}.", yes, "Keep fighting", () => { RivalScreen.Finished(this, 1); go(); }).Closed += () => Paused = was;
-    }
+    public override void Retry() { if (Counts) GiveUp("Give up this round?", "Give it up", Home); else base.Retry(); }
+    public override void Depart(Action go) { if (Counts) GiveUp("Leave this round?", "Leave", go); else go(); }
+    void GiveUp(string ask, string yes, Action go) => AskFirst(ask, $"{Them} takes it{(RivalScreen.MatchPoint ? ", and the match with it" : "")}.", yes, () => { RivalScreen.Finished(this, 1); go(); });
 
     /// <summary>Squads that were wiped out without hurting anybody: the plainest reason there is for losing a round.</summary>
     string Wasted() => RivalWords.List(Story!.Squads.Where(q => q.Left == 0 && q.Dealt < 1 && q.Size > 0 && q.Kind is not (UnitKind.Decoy or UnitKind.Medic or UnitKind.Jammer)).Select(q => $"your {(q.Size == 1 ? RuleText.TypeNoun(q.Kind) : $"{q.Size} {RuleText.TypeNames(q.Kind)}")}").ToList()) is { Length: > 0 } s ? RivalWords.Cap(s) + " died without hurting anybody." : "";

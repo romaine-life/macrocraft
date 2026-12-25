@@ -59,8 +59,8 @@ public partial class GuideScreen : CanvasLayer
     void Leave(Action go)
     {
         var from = Main.I.Current; void Go() { Shut(); foreach (var p in from?.GetChildren().OfType<PausePanel>().ToList() ?? []) p.Close(); if (from is BattleScreen b) b.Depart(go); else go(); }
-        // A round against a rival asks by itself.
-        if (from is not BattleScreen { Started: true, Over: false, Replaying: false } || from is RivalBattle) { Go(); return; }
+        // A fight that counts asks by itself, and says what leaving costs.
+        if (from is not BattleScreen { Started: true, Over: false, Replaying: false, Counts: false }) { Go(); return; }
         Modal.Ask(this, "Leave this fight?", "It ends here, and nothing about it is kept.", "Leave", "Stay", Go);
     }
 

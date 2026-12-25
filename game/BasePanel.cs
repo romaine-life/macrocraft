@@ -11,6 +11,8 @@ public partial class BasePanel : Control
     public static BasePanel? Now;
     /// <summary>The buttons on the card: five big ones for what can be made, and the smaller row under them.</summary>
     public List<BaseButton> Cells = new(), Extras = new();
+    /// <summary>The building in the player's hand, looking for its place.</summary>
+    public UnitKind? Placing => _placing;
     World W => _b.World; bool Full => W.FullBase; bool Live => !_b.Replaying && !_b.Over; public float Money => W.Minerals[0];
     /// <summary>Whether the base has taken the place of the command card, and of the unit portraits.</summary>
     /// <summary>For the tips above the panels.</summary>

@@ -146,11 +146,12 @@ public partial class EndlessBattle : BattleScreen
     bool Done => Over && World.Winner == 0 || TookOverAt != null || Over && Run.Over;
     public override string? AgainSays => Done ? "Back to the run" : null;
     /// <summary>After the round: on with the run. In the middle of it, starting over costs the try, so it asks.</summary>
-    public override void Retry()
-    {
-        if (!Started) return; if (Done) { Main.I.Show(new EndlessScreen()); return; } if (Over) { Main.I.Fight(Sc, true); return; }
-        bool was = Paused; Paused = true; var ask = Modal.Ask(this, "Start this round over?", Run.Over ? "This was your last try, so the run would end here." : $"That costs the try. {Left} would be left.", Run.Over ? "End the run" : "Start over", "Keep fighting", () => { if (Run.Over) Main.I.Show(new EndlessScreen()); else Main.I.Fight(Sc, true); }); ask.Closed += () => Paused = was;
-    }
+    public override void Retry() { if (Done) ToRun(); else if (Counts) GiveUp("Start this round over?", "Start over", () => { if (Run.Over) ToRun(); else Afresh(true); }); else if (Started) Afresh(true); }
+    static void ToRun() => Main.I.Show(new EndlessScreen());
+    /// <summary>The try is spent, and winning is the only way to get it back.</summary>
+    public override bool Counts => _spent && !Over && TookOverAt == null;
+    public override void Depart(Action go) { if (Counts) GiveUp("Leave this round?", "Leave", go); else go(); }
+    void GiveUp(string ask, string yes, Action go) => AskFirst(ask, Run.Over ? "This was your last try, so the run ends." : $"That costs the try. {Left} would be left.", Run.Over ? "End the run" : yes, go);
     static string Left => Run.Tries == 1 ? "1 try" : $"{Run.Tries} tries";
 
     protected override void End()

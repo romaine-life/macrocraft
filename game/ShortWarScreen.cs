@@ -213,10 +213,10 @@ public partial class ShortWarBattle : BattleScreen
     static ShortWar War => Profile.I.War!; Control? _end; CanvasLayer _layer = null!; public ShortWarBattle(Scenario s) : base(s) { }
     public override void _Ready() { base._Ready(); AddChild(_layer = new CanvasLayer { Layer = 5 }); }
     public override void _Process(double dt) { base._Process(dt); if (_end != null) _end.Visible = !Replaying && Over; }
-    static void Back() => Main.I.Show(new ShortWarScreen()); bool Free => Over || !Started || TookOverAt != null; public override Action Home => Back;
-    public override void Retry() { if (TookOverAt != null || Over && (World.Winner == 0 || War.Over)) Back(); else if (Over) Main.I.Fight(Sc, true); else if (Started) GiveUp("Start this fight over?", "Start over", () => { if (War.Over) Back(); else Main.I.Fight(Sc, true); }); }
-    public override void Depart(Action go) { if (Free) go(); else GiveUp("Leave this fight?", "Leave", go); }
-    void GiveUp(string ask, string yes, Action go) { bool was = Paused; Paused = true; Modal.Ask(this, ask, War.Left > 0 ? "It counts as lost and costs a second chance." : "It counts as lost, and that would end the war.", yes, "Keep fighting", () => { War.Lose(Rec, Profile.Tuning); Profile.Save(); go(); }).Closed += () => Paused = was; }
+    static void Back() => Main.I.Show(new ShortWarScreen()); public override bool Counts => Started && !Over && TookOverAt == null; public override Action Home => Back;
+    public override void Retry() { if (TookOverAt != null || Over && (World.Winner == 0 || War.Over)) Back(); else if (Over) Afresh(true); else if (Started) GiveUp("Start this fight over?", "Start over", () => { if (War.Over) Back(); else Afresh(true); }); }
+    public override void Depart(Action go) { if (Counts) GiveUp("Leave this fight?", "Leave", go); else go(); }
+    void GiveUp(string ask, string yes, Action go) => AskFirst(ask, War.Left > 0 ? "It counts as lost and costs a second chance." : "It counts as lost, and that would end the war.", yes, () => { War.Lose(Rec, Profile.Tuning); Profile.Save(); go(); });
 
     protected override void End()
     {

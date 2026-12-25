@@ -65,15 +65,21 @@ public partial class BattleScreen : Node3D
     public int ClockTick => _endAt >= 0 ? Math.Min(Now.Tick, _endAt) : Now.Tick;
     /// <summary>What the bar at the top counts. It stops with the clock, so that it says the same as the result, whoever still falls in the last clash.</summary>
     public Frame Counted => _endAt >= 0 && Now.Tick > _endAt ? Rec.Frames[_endAt] : Now;
-    public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
+    public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{Hands()}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
+
+    /// <summary>For scripted runs: what the hands are in the middle of, what whoever is selected was told to do, and the money.</summary>
+    string Hands() => (Started ? "" : " briefing") + (Replaying ? $" showing={Now.Tick * World.Dt:0.0}" : "") + (Aim == Cursor.None ? "" : $" aim={Aim}") + (_base?.Placing is { } k ? $" placing={k}" : "") + (Sc.Economy ? $" minerals={World.Minerals[0]:0}" : "") + $" orders={string.Join(",", World.Units.Where(u => Sel.Contains(u.Id)).Select(u => u.Order.Kind).Distinct())} given={World.Log.Count}";
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     /// <summary>Another go from the start. A whole game is too much to lose to one key, so there it asks first.</summary>
     public virtual void Retry()
     {
-        if (!Sc.FullBase || !Started || Over) { Main.I.Fight(Sc, true); return; }
-        bool was = Paused; Paused = true; Modal.Ask(this, "Start this game over?", $"You are {Hud.Clock(World.Time)} into it, and everything you built would be gone.", "Start over", "Keep playing", () => Main.I.Fight(Sc, true)).Closed += () => Paused = was;
+        if (!Sc.FullBase || !Started || Over) Afresh(true); else AskFirst("Start this game over?", $"You are {Hud.Clock(World.Time)} into it, and everything you built would be gone.", "Start over", () => Afresh(true), "Keep playing");
     }
+    /// <summary>The same fight from the beginning: with its briefing, or for another go with the clock running at once.</summary>
+    public virtual void Afresh(bool again = false) => Main.I.Fight(Sc, again);
+    /// <summary>Stops the clock and asks before something that can't be taken back.</summary>
+    protected void AskFirst(string what, string cost, string yes, Action go, string no = "Keep fighting") { bool was = Paused; Paused = true; Modal.Ask(this, what, cost, yes, no, go).Closed += () => Paused = was; }
     /// <summary>Once this fight has been won from the start: the one after it in its list, or that it was the last.</summary>
     (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : Profile.Onward(Sc, all, at); } }
     public Scenario? Next => After.Next; public bool WonLast => After.Last;
@@ -83,8 +89,10 @@ public partial class BattleScreen : Node3D
     public virtual bool Remembers => !Sc.FullBase;
     /// <summary>What starting over is called here, if it means something else.</summary>
     public virtual string? AgainSays => null;
-    /// <summary>Goes to another screen in the middle of things. A fight that counts can ask first.</summary>
+    /// <summary>Goes to another screen in the middle of things. A fight that counts asks first.</summary>
     public virtual void Depart(Action go) => go();
+    /// <summary>A round of something bigger is under way: leaving it costs more than this one fight, and Depart says what.</summary>
+    public virtual bool Counts => false;
     /// <summary>Where the lab leads back to, if not to its own front page.</summary>
     public virtual Action? Home => null;
     bool Running => Started && !Paused && !Covered && !Held;
