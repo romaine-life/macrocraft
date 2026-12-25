@@ -12,7 +12,7 @@ public struct ShellFrame { public Vector2 Src, Impact, VictimAt; public int Team
 public sealed partial class Frame
 {
     public int Tick; public UnitFrame[] Units = []; public ShellFrame[] Shells = []; public Ev[] Events = []; public int Winner = -1;
-    /// <summary>Total fighting strength left on each side.</summary>
+    /// <summary>Total fighting strength left on each side, counting units that got away.</summary>
     public float Strength0, Strength1;
     public bool[] Seen = []; public float Minerals;
     /// <summary>Share left of each mineral patch, or null when they never run out.</summary>
@@ -20,7 +20,7 @@ public sealed partial class Frame
 
     public static Frame Of(World w)
     {
-        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count] };
+        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count], Strength0 = w.AwayStrength[0], Strength1 = w.AwayStrength[1] };
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = w.Units[i];

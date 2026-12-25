@@ -352,4 +352,11 @@ public class RuleTests
         var renamed = d.Answer.Clone(); renamed.Name = "My own"; Assert.False(d.Counts(d.Fight(renamed).Packages));
         for (int i = 0; i < f.Packages.Length; i++) if (d.Scenario.Squads[i].Team == 1) { var was = f.Packages[i]; f.Packages[i] = new() { Attack = [new(Act.Shoot), new(Act.Shoot), new(Act.Shoot)] }; Assert.False(d.Counts(f.Packages)); f.Packages[i] = was; }
     }
+
+    [Fact] public void EnemiesWhoGetAwayAreNotCountedAsBeaten()
+    {
+        var w = Challenges.All.First(x => x.Id == "stop-thief").Build(new Tuning()); var rec = new Recording(); rec.Add(w); int left = 0;
+        while (w.Winner < 0) { int away = w.GotAway[1]; w.Step(); rec.Add(w); if (w.GotAway[1] > away && w.Events.All(e => e.Kind is not (EvKind.Hit or EvKind.Blocked))) { left++; Assert.Equal(rec.Frames[^2].Strength1, rec.Frames[^1].Strength1, 2f); } }
+        Assert.Equal(1, w.Winner); Assert.True(left > 0); Assert.True(rec.TurningPoint() > 0, "the fight seemed to turn before it began");
+    }
 }
