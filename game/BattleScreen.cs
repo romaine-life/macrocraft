@@ -196,7 +196,7 @@ public partial class BattleScreen : Node3D
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was, World.Log); // The last chance gives the orders of that moment itself.
         World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
-        Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
+        Groups.Forget(id => w.GetAny(id) != null); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
         DealKeys();

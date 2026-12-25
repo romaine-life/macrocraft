@@ -36,6 +36,8 @@ public sealed class ControlGroups
     public void Prune(Func<int, bool> alive) { foreach (var s in _all.Values) s.RemoveWhere(id => !alive(id)); }
     /// <summary>Back to everyone who was ever in, for going back to a moment when they were alive.</summary>
     public void Revive(Func<int, bool> alive) { foreach (var (g, s) in _all) { s.Clear(); s.UnionWith(_ever[g].Where(alive)); } }
+    /// <summary>The game goes on from an earlier moment. Whoever was trained after it is forgotten, since somebody else will get that number.</summary>
+    public void Forget(Func<int, bool> born) { foreach (int g in _all.Keys.ToList()) { _all[g].RemoveWhere(id => !born(id)); _ever[g].RemoveWhere(id => !born(id)); if (_ever[g].Count == 0) { _all.Remove(g); _ever.Remove(g); } } }
     public bool Any(int id) { foreach (var s in _all.Values) if (s.Contains(id)) return true; return false; }
 }
 
