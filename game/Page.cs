@@ -12,7 +12,13 @@ public partial class Page : Control
     public override void _Ready() { this.Full(); _it.TreeExited += QueueFree; AddChild(_it.Full()); _it.SetAnchorsPreset(LayoutPreset.TopLeft); Fit(); }
     // At once when the window or the size of the words changes, even while the game is stopped. Pages that line things up with pixels do it after this.
     public override void _Notification(int what) { if (what == NotificationResized && IsNodeReady()) Fit(); }
-    public override void _Process(double d) => Fit();
+    public override void _Process(double d) { Fit(); Settle(); }
+    /// <summary>While the words on a new page are still finding their width, a part that is stretched over it can be far too tall for a moment, and it may stay that way. Laying the page out once more puts that right.</summary>
+    void Settle()
+    {
+        if (!IsInstanceValid(_it) || _it is Container) return; var s = _it.Size;
+        foreach (var k in _it.GetChildren()) if (k is Control { Visible: true, AnchorTop: 0, AnchorBottom: 1 } g && g.Position.Y + g.Size.Y > s.Y + g.OffsetBottom + 1 && g.GetCombinedMinimumSize().Y < g.Size.Y - 1) { _it.Size = s + Vector2.One; _it.Size = s; return; }
+    }
     void Fit()
     {
         if (!IsInstanceValid(_it)) return; var need = Need(_it); if (need == _need && Size == _room) return; (_need, _room) = (need, Size); if (Size.X < 1 || Size.Y < 1) return;
