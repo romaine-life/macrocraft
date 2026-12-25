@@ -128,7 +128,9 @@ public static class Score
 
     static readonly int[] Dm = [2, 5, 9], Bb = [10, 2, 5], F = [5, 9, 0], C = [0, 4, 7], Gm = [7, 10, 2], BbM = [10, 2, 5, 9], Asus = [9, 2, 4], A = [9, 1, 4], D = [2, 6, 9];
 
-    public static IEnumerable<Piece> All() { yield return TableRoom(); yield return Menu(); yield return Pulse(); yield return Drums(); yield return BrassLayer(); yield return Won(); yield return Lost(); }
+    public static IEnumerable<Piece> All() => Rows.SelectMany(row => row).Select(write => write());
+    /// <summary>The same pieces in three rows that can be written side by side, because no piece needs another one. What is heard first stands first.</summary>
+    public static readonly Func<Piece>[][] Rows = [[TableRoom, Menu, Won, Lost], [Pulse, Drums], [BrassLayer]];
 
     /// <summary>The menu: slow strings, a horn tune that climbs by step, and a few plucked notes. The second half leaves the tune out.</summary>
     static Piece Menu()

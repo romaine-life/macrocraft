@@ -13,7 +13,7 @@ public partial class Music : Node
 
     sealed class Track { public AudioStreamPlayer P = null!; public float Now, Want, Up = .5f, Down = .8f, Level = 1; /* Where it begins, in seconds. */ public Func<double> From = () => 0; }
     readonly Track _menu = new() { Up = .35f, Down = .9f }, _battle = new() { Up = .9f, Down = 1.4f }, _room = new() { Up = .3f, Down = .5f }; AudioStreamPlayer _phrase = null!; readonly Dictionary<string, AudioStreamWav> _ready = new();
-    readonly System.Collections.Concurrent.ConcurrentQueue<(string Name, AudioStreamWav Sound)> _written = new(); System.Threading.Thread? _writer; AudioStreamSynchronized? _layers;
+    readonly System.Collections.Concurrent.ConcurrentQueue<(string Name, AudioStreamWav Sound)> _written = new(); readonly List<System.Threading.Thread> _writers = new(); AudioStreamSynchronized? _layers;
     /// <summary>The part of the battle music the next fight begins with. Two further each time: no two fights in a row begin alike, and none with what was playing when the last one ended.</summary>
     int _part = new Random().Next(Score.Begins.Length);
     float _busy, _din, _hard, _heat, _best0, _hush, _since, _dip, _dipFor; readonly Queue<(float T, float S)> _strength = new(); float _clock; readonly float[] _layer = new float[2];
@@ -25,22 +25,25 @@ public partial class Music : Node
     {
         _it = this; ProcessMode = ProcessModeEnum.Always; AudioStreamPlayer New() { var p = new AudioStreamPlayer { VolumeDb = -80, Bus = "Music" }; AddChild(p); return p; }
         _battle.From = () => { double at = Score.Begins[_part]; _part = (_part + 2) % Score.Begins.Length; return at; }; _menu.P = New(); _battle.P = New(); _room.P = New(); _phrase = New(); _try = New();
-        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready. Handing 50 MB over to the mixer is done there too: it would cost a frame.
-        Score.Stop = false; _writer = new(() =>
+        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready. Three writers have the battle ready in about half the time of one. Handing 50 MB over to the mixer is done there too: it would cost a frame.
+        Score.Stop = false; foreach (var row in Score.Rows)
         {
-            foreach (var p in Score.All())
+            var writer = new System.Threading.Thread(() =>
             {
-                // Three minutes of battle music in three layers would take 100 MB. It has next to nothing above 8 kHz, so half as many samples hold it just as well.
-                if (Score.Stop) return; bool half = p.Name.StartsWith("battle"); float[] left = half ? Halved(p.L) : p.L, right = half ? Halved(p.R) : p.R; var d = new byte[left.Length * 4]; for (int i = 0; i < left.Length; i++) { short l = (short)(left[i] * 32767), r = (short)(right[i] * 32767); int o = i * 4; d[o] = (byte)l; d[o + 1] = (byte)(l >> 8); d[o + 2] = (byte)r; d[o + 3] = (byte)(r >> 8); }
-                _written.Enqueue((p.Name, new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = half ? Score.Hz / 2 : Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = left.Length }));
-            }
-        }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "music" }; _writer.Start();
+                foreach (var write in row)
+                {
+                    // Three minutes of battle music in three layers would take 100 MB. It has next to nothing above 8 kHz, so half as many samples hold it just as well.
+                    var p = write(); if (Score.Stop) return; bool half = p.Name.StartsWith("battle"); float[] left = half ? Halved(p.L) : p.L, right = half ? Halved(p.R) : p.R; var d = new byte[left.Length * 4]; for (int i = 0; i < left.Length; i++) { short l = (short)(left[i] * 32767), r = (short)(right[i] * 32767); int o = i * 4; d[o] = (byte)l; d[o + 1] = (byte)(l >> 8); d[o + 2] = (byte)r; d[o + 3] = (byte)(r >> 8); }
+                    _written.Enqueue((p.Name, new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = half ? Score.Hz / 2 : Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = left.Length }));
+                }
+            }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "music" }; _writers.Add(writer); writer.Start();
+        }
     }
     /// <summary>A loop with every second sample left out, after taking away what fewer samples cannot hold.</summary>
     static float[] Halved(float[] x) { int n = x.Length; float At(int i) => x[(i + n) % n]; var r = new float[n / 2]; for (int i = 0; i < r.Length; i++) { int j = i * 2; r[i] = .5f * x[j] + .28125f * (At(j - 1) + At(j + 1)) - .03125f * (At(j - 3) + At(j + 3)); } return r; }
     public override void _ExitTree()
     {
-        Score.Stop = true; _writer?.Join(1500); if (_it == this) _it = null;
+        Score.Stop = true; foreach (var t in _writers) t.Join(1500); if (_it == this) _it = null;
         // The mixer lets go of a sound a moment after it is stopped, and there is no next frame to do it in. Fight sounds still ringing are let go here too.
         foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase, _try }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase, _try }) p.Stream = null; _ready.Clear(); _written.Clear(); _layers = null;
     }
