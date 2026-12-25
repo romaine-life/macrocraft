@@ -216,7 +216,7 @@ public partial class TableGuest : Node3D
     /// <summary>The view goes down to the edge of the table, to where the fight ended, with them straight across from it.</summary>
     void Fall()
     {
-        Room(); _part = Part.Staying; _t = _lean = _step = 0; _b.Moved(); _left = View.Focus; var f = _b.Now; _clash = Story.Action(_b.Rec, _b.Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y));
+        Room(); _part = Part.Staying; _t = _lean = _step = 0; _b.Moved(); _left = View.Focus; var f = _b.Now; _clash = _b.Stand ?? Story.Action(_b.Rec, _b.Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y));
         foreach (var l in _b.GetChildren().OfType<CanvasLayer>()) foreach (var c in l.GetChildren()) if (c is Overlay or FlagWords or GoalMarks or GoalBar) _quiet.Add((CanvasItem)c); else if (c is Hud h) foreach (var part in h.GetChildren()) if (part is TopBar or Minimap) _quiet.Add((CanvasItem)part);
         var c0 = BattleView.W(new(Math.Clamp(_clash.X, 7, _b.Sc.Width - 7), _clash.Y)); float size = K["endSize"] * (c0.Z + K["endBack"] + K["endOut"]) / 42; var at = new Vector3(c0.X + K["endOff"], -.6f - K["sink"] * size, -K["endOut"]); var eye = new Vector3(c0.X - K["endOff"], K["endHigh"], c0.Z + K["endBack"]);
         Seat(at, eye, size); float down = K["endPitch"] * MathF.PI / 180; var ahead = ((at - eye) with { Y = 0 }).Normalized(); float far = ((at - eye) with { Y = 0 }).Length();
@@ -246,7 +246,7 @@ public partial class TableGuest : Node3D
     public override void _Process(double d)
     {
         Linger((float)d); if (_frozen || _part == Part.Away) return; _t += (float)Math.Min(d, .05);
-        if (_part is Part.Waiting or Part.Staying && (_b.Replaying || !_b.Over)) { Leave(); return; } if (_part == Part.Waiting) { if (_b.LastBlow) _t = 0; else if (_t > .3f) Fall(); return; } // The last blow is seen out first.
+        if (_part is Part.Waiting or Part.Staying && (_b.Replaying || !_b.Over)) { Leave(); return; } if (_part == Part.Waiting) { if (_b.LastBlow) _t = 0; else if (_t > (_b.Stand != null ? 1.9f : .3f)) Fall(); return; } // The last blow is seen out first, and so are the winners.
         // Whoever moves the view wants to see the table.
         if (_part == Part.Staying) { if (_won == false && _t > 1.3f && View.Focus.DistanceTo(_left) > .4f) { _won = null; _t = 1.25f; } _left = View.Focus; Stay(_t, (float)Math.Min(d, .05)); return; }
         if (_b.Started) { Close(); return; } if (_part == Part.Opening && _t >= Hold) { _part = Part.Rising; _t = 0; } if (_part == Part.Rising && _t >= Rise) { Close(); if (!_brief) Echo(); return; } if (_part is Part.Opening or Part.Rising) Show_(_t);

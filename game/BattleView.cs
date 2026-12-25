@@ -75,7 +75,7 @@ public partial class BattleView : Node3D
         return _room = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = ImageTexture.CreateFromImage(i) }, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality };
     }
 
-    /// <summary>How far the camera has sunk towards the table for the last look at a fight, from 0 to 1.</summary>
+    /// <summary>How far the camera has sunk towards the table: 0 as in a fight, 1 for the last look at one, and 2 and more to see faces instead of helmets.</summary>
     public float Low;
     /// <summary>The nearest place to look at that does not show mostly bare table.</summary>
     public Vector2 Kept(Vector2 at)
@@ -124,7 +124,7 @@ public partial class BattleView : Node3D
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
     {
         _before.Clear(); if (k < 0 && older != null) foreach (var u in older.Units) _before[u.Id] = u;
-        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); bool live = !showAll; showAll &= !OnlySeen; ShowsAll = showAll; Fog.Show(b, !showAll && !_clearDay, live, _jumped ? 9 : real);
+        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); if (Parading) _paradeFor += real; bool live = !showAll; showAll &= !OnlySeen; ShowsAll = showAll; Fog.Show(b, !showAll && !_clearDay, live, _jumped ? 9 : real);
         if (b.Ore != null) for (int i = 0; i < _ore.Count; i++) { _ore[i].Visible = b.Ore[i] > 0; _ore[i].Scale = Vector3.One * (.45f + .55f * b.Ore[i]); }
         _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
@@ -134,11 +134,13 @@ public partial class BattleView : Node3D
             var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind.IsBuilding();
             // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
             if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = PackageTint?.Invoke(f.Package) ?? (f.Package == null ? new("e8eef2") : Ui.Accent); }
-            v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
-            v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
-            if (!building) { Pose(v, f, moving, dt); PoseHeart(v, f, moving, dt); } else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
+            v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); bool winner = Parading && f.Team == 0 && f.Kind.IsSoldier(); float face = f.Facing, step = dt; if (winner) { face = March(v, ref moving); step = real; } // the clock may stand still by now
+            v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
+            v.Yaw = Mathf.LerpAngle(v.Yaw, face, Math.Min(1, step * (winner ? 14 : 24))); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + step * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, step * 20);
+            if (!building) { Pose(v, f, moving, step); PoseHeart(v, f, moving, step); if (winner) Cheer(v); } else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
             if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash * Options.Flash : v.Tired > 0 ? -.5f * v.Tired : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
+            if (winner) { v.Mark(0); continue; }
             bool picked = Selected.Contains(f.Id); v.Mark(picked ? 1 : 0);
             // One ring and never a second one: in the colour of his package, so that squads can be told apart by what they are running. It is thin and quiet, and broad and bright on whoever is selected.
             bool near = !picked && (Preview.Contains(f.Id) || Hovered == f.Id); Color? runs = f.Team == 0 && !building ? PackageTint?.Invoke(f.Package) : null;

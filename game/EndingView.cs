@@ -35,5 +35,31 @@ public partial class BattleView
         float on = Math.Clamp((_decidedFor - 1.9f) * 3, 0, 1); if (on > 0) _fx.Mark(Shape.Ring, spot, 1.3f, c with { A = on * (.7f + .2f * MathF.Sin(_decidedFor * 3)) }, .1f, 0, 1.7f);
     }
 
-    void ClearEnding() { foreach (var s in _staying) s.V.M.Root.QueueFree(); _staying.Clear(); _ended = _deciding = false; Decided = null; _decidedFor = Low = 0; }
+    // ---- the winners
+
+    readonly Dictionary<int, Vector3> _parade = new(); float _paradeFor = -1;
+    /// <summary>The fight is won, and whoever is left has the table to himself: no rings and no bars, and everybody looks at the player.</summary>
+    public bool Parading => _paradeFor >= 0;
+    /// <summary>Sends the winners to their places. They walk there, turn round to the player and cheer. Whoever has no place cheers where he stands.</summary>
+    public void Parade(IEnumerable<(int Id, V2 Spot)> places, bool there) { _parade.Clear(); foreach (var (id, p) in places) _parade[id] = W(p); _paradeFor = there ? 1 : 0; }
+
+    /// <summary>One of the winners on his way, or in his place.</summary>
+    /// <returns>Which way he looks: where he is going, and then at the player.</returns>
+    float March(UnitView v, ref bool moving)
+    {
+        var to = _parade.GetValueOrDefault(v.F.Id, v.At); var d = to - v.At; float k = Math.Min(1, _paradeFor / Arrives(d.Length())); moving = k < 1 && d.LengthSquared() > .1f; v.At = v.At.Lerp(to, k * k * (3 - 2 * k)); return moving ? MathF.Atan2(d.Z, d.X) : MathF.PI / 2;
+    }
+    static float Arrives(float far) => Math.Clamp(far / 8, .15f, 1);
+
+    /// <summary>Two hops with the weapon up, not quite all at once.</summary>
+    void Cheer(UnitView v)
+    {
+        float since = _paradeFor - (_parade.ContainsKey(v.F.Id) ? 1 : .2f) - v.F.Id * 7 % 5 * .05f; if (since <= 0) return; float hop = since < 1.1f ? MathF.Abs(MathF.Sin(since / 1.1f * MathF.Tau)) : 0, up = Math.Clamp(since * 6, 0, 1) * (since > 1.3f ? .55f : 1);
+        v.M.Body.Position = new(0, hop * .34f, 0); v.M.Base.Position = new(0, hop * .2f, 0); v.M.Arm.Rotation = new(0, 0, up * .8f);
+    }
+
+    /// <summary>How many of the fallen lie in a stretch of ground.</summary>
+    public int Lying(V2 from, V2 to) => _fallen.Count(f => f.V.At.X > from.X && f.V.At.X < to.X && f.V.At.Z > from.Y && f.V.At.Z < to.Y);
+
+    void ClearEnding() { _parade.Clear(); _paradeFor = -1; foreach (var s in _staying) s.V.M.Root.QueueFree(); _staying.Clear(); _ended = _deciding = false; Decided = null; _decidedFor = Low = 0; }
 }

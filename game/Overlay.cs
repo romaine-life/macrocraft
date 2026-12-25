@@ -17,7 +17,7 @@ public partial class Overlay : Control
         if (!all) Orders();
         for (int i = 0; i < f.Units.Length; i++)
         {
-            var u = f.Units[i]; if (!_b.View.ShowsAll && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
+            var u = f.Units[i]; if (!_b.View.ShowsAll && !f.Seen[i] || _b.View.Parading && u.Team == 0 && u.Kind.IsSoldier()) continue; if (_b.View.At(u.Id) is not { } at) continue;
             var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : Models.Above, 0)); float w = 20 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id), low = u.Team == 0 && share < .35f;
             if (sel || share < .999f || u.Captain || _b.Hovered == u.Id || _b.Preview.Contains(u.Id)) Health(p, w, share, u.Team, low ? blink : 0); if (u.Kind == UnitKind.Medic && (sel || u.Bandages < .999f)) Bandages(p, w, u.Bandages, blink); if (u.Captain) FlagArt.Small(this, p + new Vector2(w / 2 + 5, 6), u.Flag, 24, u.Team); if (u.Watches && u.Team == 1) DrawEye(p, u, NearestOfUs(u.Pos));
             if (u.ShellComing && u.Team == 0) { var q = p + new Vector2(0, -9); DrawColoredPolygon([q + new Vector2(-6, -11), q + new Vector2(6, -11), q], Ui.Bad); }

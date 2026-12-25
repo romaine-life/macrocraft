@@ -41,7 +41,7 @@ public partial class MenuStage : Node3D
     void SetUp(Scenario s, int squad, World w)
     {
         var t = AutoPlay.Clock; if (_table != null) { RemoveChild(_table); _table.QueueFree(); } _runs = s == _now ? _runs + 1 : 1; _now = s; _again = false; _over = 0; _acc = 0; _w = w; _squad = squad; _in.Clear(); AddChild(_table = new Node3D());
-        _a = _b = Frame.Of(_w); _table.AddChild(_view = new BattleView()); _view.SetUp(s); AutoPlay.Cost("the table in the picture", t); Watch(); var (at, zoom) = Aim(); _view.Zoom = zoom * 1.12f; _view.Focus = new(at.X, at.Y); Caption = Words(s); Shift(); // Starts a little far back and closes in.
+        _a = _b = Frame.Of(_w); _table.AddChild(_view = new BattleView()); _view.SetUp(s); _view.Low = 1.7f; /* low enough to see soldiers instead of helmets */ AutoPlay.Cost("the table in the picture", t); Watch(); var (at, zoom) = Aim(); _view.Zoom = zoom * 1.12f; _view.Focus = new(at.X, at.Y); Caption = Words(s); Shift(); // Starts a little far back and closes in.
         // A lamp hangs over whoever is being watched, and the room round it is darker than in a fight.
         foreach (var sun in _view.GetChildren().OfType<DirectionalLight3D>()) sun.LightEnergy *= .58f; _table.AddChild(_lamp = new SpotLight3D { SpotRange = 30, SpotAngle = 33, SpotAngleAttenuation = 1.1f, SpotAttenuation = .35f, LightEnergy = 5.5f, LightColor = new("ffdcae"), RotationDegrees = new(-76, 0, 0), Position = Over(at) }); AutoPlay.Cost("the whole picture", t);
     }
