@@ -30,15 +30,5 @@ public partial class Sheet : CanvasLayer
         }
     }
 
-    public static Sheet Settings()
-    {
-        var v = new VBoxContainer { CustomMinimumSize = new(460, 0) }; v.AddThemeConstantOverride("separation", 16);
-        HBoxContainer Loudness(string name, float now, Action<float> set)
-        {
-            var l = Ui.Label(name); l.CustomMinimumSize = new(76, 0); var h = new HSlider { MinValue = 0, MaxValue = 1, Step = .05, Value = now, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None }.Fill(); h.ValueChanged += x => { set((float)x); Sfx.Play("click"); }; h.DragEnded += _ => Profile.Save(); return new HBoxContainer().With(l, h);
-        }
-        var edge = new CheckButton { Text = "Move the view when the mouse touches the edge", ButtonPressed = Profile.I.EdgeScroll, FocusMode = Control.FocusModeEnum.None }; edge.Toggled += on => { Profile.I.EdgeScroll = on; Profile.Save(); };
-        var full = new CheckButton { Text = "Full screen", ButtonPressed = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen, FocusMode = Control.FocusModeEnum.None }; full.Toggled += on => { DisplayServer.WindowSetMode(on ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized); Profile.I.FullScreen = on; Profile.Save(); };
-        return new Sheet("Settings", v.With(Loudness("Effects", Sfx.Volume, x => Sfx.Volume = x), Loudness("Music", Music.Volume, x => Music.Volume = x), edge, full, Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()))));
-    }
+    public static Sheet Settings() => new SettingsPage();
 }

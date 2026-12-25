@@ -26,20 +26,20 @@ public partial class BattleView : Node3D
     public void SetUp(Scenario s)
     {
         _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2); Look = TableLook.Of(s.Table);
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment
+        var air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("070606"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Look.Air, AmbientLightEnergy = Look.AirPower,
             Sky = Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.05f, SsaoEnabled = true, SsaoRadius = .8f, SsaoIntensity = 3f, SsaoPower = 1.5f,
             GlowEnabled = true, GlowIntensity = .5f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.2f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
-        } });
+        }; AddChild(new WorldEnvironment { Environment = air });
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
-        AddChild(new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
+        var sun = new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f }; AddChild(sun);
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
         Terrain.Build(this, _w, _h, s.Walls, s.Table, GatesOf(s).Select(g => new Vector2(g.At.X + g.Size.X / 2, g.At.Y + g.Size.Y / 2)).ToArray()); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
-        AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); AddChild(new Dresser(air, sun));
     }
 
     /// <summary>What the player's side cannot see. Its Map can be drawn over a minimap.</summary>
@@ -71,10 +71,10 @@ public partial class BattleView : Node3D
         // Stop before the view is mostly bare table.
         static float Keep(float v, float lo, float hi, float mid) => lo < hi ? Math.Clamp(v, lo, hi) : mid;
         Focus = new(Keep(Focus.X, Zoom * .4f, _w - Zoom * .4f, _w / 2), Keep(Focus.Y, Zoom * .26f, _h - Zoom * .2f + Slack, _h / 2)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
-        var off = new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
+        var off = Profile.I.Set.Calm ? Vector3.Zero : new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
         // A screen taller than 16:9 shows more ground above and below, not the same ground larger with its sides cut off.
-        const float angle = 38; Cam.Fov = GetViewport() is Window w ? Mathf.RadToDeg(2 * MathF.Atan(MathF.Tan(Mathf.DegToRad(angle / 2)) * w.GetVisibleRect().Size.Y / 1080)) : angle;
+        const float angle = 38; Cam.Fov = GetViewport() is Window w ? Mathf.RadToDeg(2 * MathF.Atan(MathF.Tan(Mathf.DegToRad(angle / 2)) * w.GetVisibleRect().Size.Y * w.ContentScaleFactor / 1080)) : angle;
     }
 
     /// <summary>The point on the table under a screen position.</summary>

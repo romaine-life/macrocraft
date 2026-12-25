@@ -218,7 +218,7 @@ public partial class BattleScreen : Node3D
             var v = GetViewport().GetVisibleRect().Size; const int e = 4; var m = _mouse;
             if (m.X >= -e && m.Y >= -e && m.X <= v.X + e && m.Y <= v.Y + e) { if (m.X <= e) d.X--; if (m.Y <= e) d.Y--; if (m.X >= v.X - e) d.X++; if (m.Y >= v.Y - e) d.Y++; }
         }
-        if (d != Vector2.Zero) { Moved(); View.Focus += d.LimitLength(1) * dt * View.Zoom * 1.35f; }
+        if (d != Vector2.Zero) { Moved(); View.Focus += d.LimitLength(1) * dt * View.Zoom * 1.35f * Profile.I.Set.Scroll; }
         if (Replaying && Watching && (_sinceLook += dt) > .25f) { _sinceLook = 0; LookAtAction(false); }
         // Once a fight is over its last clash sits in the space between the top bar and the result.
         if (_clash is { } c) _glide = FocusFor(c, (60 + _hud.EndTop) / 2);

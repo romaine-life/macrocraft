@@ -8,7 +8,7 @@ public partial class GoalMarks : Control
     readonly IStage _b; readonly List<(int Team, V2[] Route)> _routes; readonly bool _burn;
     public GoalMarks(IStage b) { _b = b; _routes = b.Sc.Routes.ToList(); _burn = b.Sc.Squads.Any(q => q.Target); MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Color Tint(int team) => team == 0 ? Ui.Good : Ui.Bad;
-    static float Beat => .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .004f);
+    static float Beat => Options.Beat(.004f);
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
     public override void _Process(double d) { if (_b.Sc.HasObjective || _b.Guarded != 0) QueueRedraw(); }
 

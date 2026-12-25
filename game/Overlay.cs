@@ -11,7 +11,7 @@ public partial class Overlay : Control
 
     public override void _Draw()
     {
-        var f = _b.Now; bool all = _b.Replaying || _b.Over, rules = _b.ShowRules || _b.Replaying, any = _b.Sel.Count > 0; float blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .012f); _taken.Clear(); _says.Clear();
+        var f = _b.Now; bool all = _b.Replaying || _b.Over, rules = _b.ShowRules || _b.Replaying, any = _b.Sel.Count > 0; float blink = Options.Beat(.012f); _taken.Clear(); _says.Clear();
         if (!all) Orders();
         for (int i = 0; i < f.Units.Length; i++)
         {

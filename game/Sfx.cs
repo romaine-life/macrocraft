@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public static class Sfx
 {
     static readonly Dictionary<string, List<AudioStreamWav>> Bank = new(); static readonly List<AudioStreamPlayer> Fight = new(), Desk = new(); static readonly Dictionary<string, ulong> Last = new(); static readonly Random Rng = new();
-    static int _fight, _desk; public static float Volume = 0.7f;
+    static int _fight, _desk; /* Of the battle, and of buttons, orders and warnings. */ public static float Volume = .7f, Buttons = .7f;
     static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"], OverAll = ["horn", "hound", "ram", "gate"]; const int Sides = 5;
 
     public static void Init(Node host)
@@ -34,11 +34,11 @@ public static class Sfx
     {
         // The end of a fight gets a phrase of music. Without music the short sound stands in for it.
         if (gain >= 1 && name is ("win" or "lose") && Music.Phrase(name == "win")) return;
-        if (Fight.Count == 0 || Volume <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
+        bool desk = Array.IndexOf(OnDesk, name) >= 0; float loud = desk ? Buttons : Volume; if (Fight.Count == 0 || loud <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
         // The same sound many times at once is just loud, so thin it out.
         if (Last.TryGetValue(name, out var l) && now - l < 26) return; Last[name] = now;
-        bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : (Array.IndexOf(OverAll, name) >= 0 ? "Over" : "Side") + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
-        p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
+        var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : (Array.IndexOf(OverAll, name) >= 0 ? "Over" : "Side") + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
+        p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * loud); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
     /// <summary>Stops everything that is still ringing, when the game closes.</summary>
     internal static void Hush() { foreach (var p in Fight.Concat(Desk)) if (GodotObject.IsInstanceValid(p)) p.Stop(); }

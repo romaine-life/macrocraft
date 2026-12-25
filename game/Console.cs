@@ -78,7 +78,7 @@ public partial class SquadTabs : Drawn
     public override void _Draw()
     {
         Spots.Clear(); var f = B.Now; var keys = B.Groups.Keys.Where(k => B.Groups.Ever(k).Count > 0).OrderBy(k => k == 0 ? 10 : k).ToList(); var loose = _loose; loose.Clear();
-        if (!B.Replaying) foreach (var u in f.Units) if (u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)) loose.Add(u); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(216, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
+        if (!B.Replaying) foreach (var u in f.Units) if (u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)) loose.Add(u); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(216, (Size.X - (n - 1) * 6) / n), x = 0, blink = Options.Beat(.011f);
         foreach (int g in keys)
         {
             var ids = B.Groups.Ever(g); var us = _us; us.Clear(); foreach (var u in f.Units) if (ids.Contains(u.Id)) us.Add(u); var s = B.Watches.TryGetValue(g, out var watch) ? watch.State : default;
@@ -196,7 +196,7 @@ public partial class CommandCard : Drawn
             Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0 && !B.Lent(id)) Text(r.Position + new Vector2(Grid.Cell - 9, 27), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right);
             if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);
             Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
-            if (B.PressThis == slot) { float beat = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
+            if (B.PressThis == slot) { float beat = Options.Beat(.006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
             Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, !Over(r) ? null : new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
         }
         (string Id, string Name, bool On, Action Go, string Tip)[] orders = [("attack", "Attack", B.Aim == BattleScreen.Cursor.Attack, () => B.StartAim(BattleScreen.Cursor.Attack, true), "Then click. Units go there and do whatever their package says."), ("move", "Move", B.Aim == BattleScreen.Cursor.Move, () => B.StartAim(BattleScreen.Cursor.Move, true), "Then click. Right-clicking does the same."), ("patrol", "Patrol", B.Aim == BattleScreen.Cursor.Patrol, () => B.StartAim(BattleScreen.Cursor.Patrol, true), "Then click. Back and forth between here and there, attacking on the way."), ("stop", "Stop", false, () => B.OrderNow(OrderKind.Idle), "Forget every order."), ("hold", "Hold", sel.Count > 0 && sel.All(u => u.Order == OrderKind.Hold), () => B.OrderNow(OrderKind.Hold), "Stand here and shoot what comes in range.")];
@@ -242,7 +242,7 @@ public partial class Minimap : Drawn
         var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
         GoalMarks.OnMap(this, B, P, _k); FlagArt.OnMap(this, B, P);
         var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
-        float beat = Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
+        float beat = Profile.I.Set.Calm ? .45f : Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
         if (B.Alert is { } a && !B.OnScreen(a)) DrawArc(P(a), 5 + 8 * beat, 0, MathF.Tau, 24, Ui.Bad with { A = 1 - beat }, 2, true);
     }
 }

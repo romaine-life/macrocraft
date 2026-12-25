@@ -40,9 +40,11 @@ public partial class Effects : Node3D
     // ---- lasting effects
 
     void Add(in Bit b) { if (_bits.Count < Cap - 200) _bits.Add(b); }
-    public void Glow(Vector3 at, Color c, float size, float life, float energy = 2, Shape shape = Shape.Glow) => Add(new() { Shape = shape, At = at, C = c, From = size, To = size * .5f, Life = life, Add = 1, Energy = energy, Rot = R() * 3 });
+    /// <summary>For dust and debris, which a slower PC gets less of.</summary>
+    void Spare(in Bit b) { if (Quality.Dust >= 1 || R() < Quality.Dust) Add(b); }
+    public void Glow(Vector3 at, Color c, float size, float life, float energy = 2, Shape shape = Shape.Glow) => Add(new() { Shape = shape, At = at, C = c, From = size, To = size * .5f, Life = life, Add = 1, Energy = energy * Options.Flash, Rot = R() * 3 });
     public void Ring(Vector3 at, Color c, float from, float to, float life, float thick = .12f, float energy = 1.2f) => Add(new() { Shape = Shape.Ring, Lie = Lie.Flat, At = at, C = c, From = from, To = to, Life = life, Param = thick, Add = .8f, Energy = energy });
-    public void Smoke(Vector3 at, Vector3 vel, Color c, float from, float to, float life, float energy = 1, float add = 0) => Add(new() { Shape = Shape.Smoke, At = at, Vel = vel, Drag = 3, C = c, From = from, To = to, Life = life, Param = R(), Rot = R() * 6, Spin = R(-1, 1), Add = add, Energy = energy });
+    public void Smoke(Vector3 at, Vector3 vel, Color c, float from, float to, float life, float energy = 1, float add = 0) => Spare(new() { Shape = Shape.Smoke, At = at, Vel = vel, Drag = 3, C = c, From = from, To = to, Life = life, Param = R(), Rot = R() * 6, Spin = R(-1, 1), Add = add, Energy = energy });
     /// <summary>Burnt earth. Blast after blast on one spot keeps the same mark fresh, so it never turns into a black hole.</summary>
     public void Scorch(Vector3 at, float r, float life)
     {
@@ -53,12 +55,12 @@ public partial class Effects : Node3D
     public bool Hazy(Vector3 at, float r, int most) { int n = 0; foreach (var b in _bits) if (b.Shape == Shape.Smoke && b.Life > 1.1f && b.Add == 0 && (b.At - at).LengthSquared() < r * r && ++n >= most) return true; return false; }
     /// <summary>A curved streak facing along an angle: a swing, or a shield taking a hit.</summary>
     public void Arc(Vector3 at, float yaw, Color c, float r, float half, float life, float energy = 1.4f) => Add(new() { Shape = Shape.Arc, Lie = Lie.Flat, At = at, C = c, From = r, To = r * 1.12f, Rot = yaw, Life = life, Param = half, Add = .7f, Energy = energy });
-    public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Add(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
+    public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Spare(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
     /// <summary>A shot. It spans the whole distance on its first frame and then burns away from the shooter's end.</summary>
     public void Beam(Vector3 a, Vector3 b, Color c, float width, float life, float energy = 2) { if (_beams.Count < 200) _beams.Add((a, b, c, width, 0, life, energy)); }
     /// <summary>Light thrown on the ground by a flash. Painted on, so hundreds cost nothing.</summary>
-    public void GroundLight(Vector3 at, Color c, float r, float life, float energy) => Add(new() { Shape = Shape.Glow, Lie = Lie.Flat, At = at, C = c, From = r, To = r, Life = life, Add = 1, Energy = energy });
-    public void Light(Vector3 at, float energy) { var l = _lights[_light].L; l.Position = at; l.LightEnergy = energy; l.Visible = true; _lights[_light] = (l, energy); _light = (_light + 1) % _lights.Length; }
+    public void GroundLight(Vector3 at, Color c, float r, float life, float energy) => Add(new() { Shape = Shape.Glow, Lie = Lie.Flat, At = at, C = c, From = r, To = r, Life = life, Add = 1, Energy = energy * Options.Flash });
+    public void Light(Vector3 at, float energy) { energy *= Options.Flash; var l = _lights[_light].L; l.Position = at; l.LightEnergy = energy; l.Visible = true; _lights[_light] = (l, energy); _light = (_light + 1) % _lights.Length; }
 
     // ---- marks painted on the table for one frame. Anyone may add them at any time; they show the next time the table is drawn
 

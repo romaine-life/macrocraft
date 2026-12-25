@@ -48,7 +48,7 @@ public partial class BattleScreen
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
         if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
-        if (World != null && what == NotificationApplicationFocusOut && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
+        if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
     void LetGo()
     {
