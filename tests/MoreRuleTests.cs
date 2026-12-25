@@ -259,6 +259,20 @@ public class MoreRuleTests(ITestOutputHelper log)
         }
     }
 
+    [Fact] public void StandGuardGoesForWhoeverShellsItAndComesBack()
+    {
+        // The guns stand farther off than the 8 that it keeps clear around its post.
+        var w = Field(80); w.NoFog = true; var us = Enumerable.Range(0, 10).Select(i => Us(w, 20 + i % 2, 15 + i, UnitKind.Rifle, Packages.StandGuard())).ToArray(); var post = Mid(us);
+        var guns = Enumerable.Range(0, 3).Select(i => Foe(w, 31, 17 + 3 * i, UnitKind.Lobber, Do(R(Act.ShootInRange), R(Act.HoldStill)))).ToArray(); Run(w, 25); Assert.All(guns, g => Assert.False(g.Alive)); Run(w, 8); Assert.InRange(Vector2.Distance(Mid(us.Where(u => u.Alive).ToArray()), post), 0, 2);
+    }
+
+    [Fact] public void NotFallingForItIsNoReasonToBeShotWithoutAnAnswer()
+    {
+        // Rifles that back off and shoot do not only lead them on.
+        var w = Field(90); w.NoFog = true; var us = Enumerable.Range(0, 7).Select(i => Us(w, 20, 17 + i, UnitKind.Brawler, Packages.NotFooled())).ToArray(); var foes = Enumerable.Range(0, 4).Select(i => Foe(w, 34, 17 + 2 * i, UnitKind.Rifle, Packages.Kite())).ToArray();
+        w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), new(34, 20))); Run(w, 40); Assert.InRange(foes.Count(f => !f.Alive), 2, 4);
+    }
+
     [Fact] public void ThePanelIsRightInTheStepAnOrderEnds()
     {
         // Its target dies and a move is next.

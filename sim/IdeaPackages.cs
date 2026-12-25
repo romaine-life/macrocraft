@@ -12,13 +12,13 @@ public static partial class Packages
         p.Reflexes.Add(R(Act.ShootInRange, C(Cond.WeaponReady))); return p;
     }
 
-    /// <summary>If anything comes near my base or my spot, drop everything and deal with it.</summary>
-    public static Package StandGuard() => P("Stand guard", "Deals with whoever comes near your base or the spot you sent it to, then goes back there.", 14,
-        R(Act.AimNearBase, C(Cond.EnemyNearBase, 10)), R(Act.AimNearSpot), R(Act.Shoot, C(Cond.EnemyNearBase, 10)), R(Act.Shoot, C(Cond.EnemyNearSpot, 8)), R(Act.ShootInRange), R(Act.BackToSpot));
+    /// <summary>If anything comes near my base or my spot, or shoots at us from farther off, drop everything and deal with it.</summary>
+    public static Package StandGuard() => P("Stand guard", "Deals with whoever comes near your base or the spot you sent it to, or hurts your units there. Then it goes back.", 14,
+        R(Act.AimNearBase, C(Cond.EnemyNearBase, 10)), R(Act.AimAttackers), R(Act.AimNearSpot), R(Act.Shoot, C(Cond.EnemyNearBase, 10)), R(Act.Shoot, C(Cond.EnemyNearSpot, 8)), R(Act.Shoot, C(Cond.FriendAttacked, 8)), R(Act.ShootInRange), R(Act.BackToSpot));
 
-    /// <summary>If they have backed off three times, stop chasing.</summary>
-    public static Package NotFooled() => P("Not falling for it", "Stops chasing enemies who keep backing away, and goes back to where you sent it.", 14,
-        R(Act.AimNearest), Keep(4, R(Act.BackToSpot, C(Cond.TheyBackedOff, 3))), R(Act.Shoot));
+    /// <summary>If they have backed off three times, stop chasing. But whoever backs off and shoots does not only lead us on.</summary>
+    public static Package NotFooled() => P("Not falling for it", "Stops chasing enemies who only lead it on, and goes back to where you sent it. If they hurt it, it fights.", 14,
+        R(Act.AimNearest), R(Act.Shoot, C(Cond.FriendAttacked, 14)), Keep(4, R(Act.BackToSpot, C(Cond.TheyBackedOff, 3))), R(Act.Shoot));
 
     /// <summary>When hurt, get out and stay out for a few seconds.</summary>
     public static Package CatchBreath() => P("Catch your breath", "When hurt and pressed, gets out and stays out for a few seconds.", 14,
