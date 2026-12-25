@@ -44,7 +44,7 @@ public static class Runner
     /// Nobody at the keyboard: every squad is told to attack the nearest known enemy and, whenever it stands idle, the next one.
     /// It sees only what the side sees, plus where enemies start.
     /// </summary>
-    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0)
+    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null)
     {
         Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick(q) : q.Package); var (a, b) = Strengths(s, t);
         var places = s.Squads.Where(q => q.Team == 1).Select(q => new Vector2(q.X, q.Y)).ToList(); var idle = new Dictionary<int, List<Unit>>();
@@ -66,7 +66,7 @@ public static class Runner
                     w.Issue(new(0, OrderKind.Attack, l.Select(u => u.Id).ToArray(), goal ?? new Vector2(w.Rand() * s.Width, w.Rand() * s.Height)));
                 }
             }
-            w.Step();
+            w.Step(); watch?.Invoke(w);
         }
         return Outcome.Of(w, a, b);
     }
