@@ -33,7 +33,7 @@ public partial class GoalMarks : Control
             if (burn && u.Team == 1 && u.Kind == UnitKind.Depot) Ring(u.Pos, u.Radius + .7f + .25f * Beat, Ui.Bad, 0, 3);
             if (u.Id == _b.Guarded) Ring(u.Pos, u.Radius + .6f, Ui.Good, 0, 2);
             // A marker over the porter, so it can be found in a crowd.
-            if (_b.Sc.BringHome > 0 && u.Team == 0 && u.Kind == UnitKind.Worker && Spot(u.Pos, 2.1f) is { } p) { p.Y -= 4 * Beat; DrawColoredPolygon([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2)], Ui.Good); DrawPolyline([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2), p + new Vector2(-10, -13)], new(0, 0, 0, .7f), 1.5f, true); }
+            if (_b.Sc.BringHome > 0 && u.Team == 0 && u.Kind == UnitKind.Worker && Spot(u.Pos, 2.1f) is { } p) { p.Y -= 4 * Beat; this.Sign(Ui.Good, p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2)); DrawPolyline([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2), p + new Vector2(-10, -13)], new(0, 0, 0, .7f), 1.5f, true); }
         }
     }
 

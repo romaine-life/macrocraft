@@ -78,7 +78,7 @@ public partial class AwayCard : VBoxContainer
                 {
                     if (u.Kind.IsBuilding() || view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, Models.Above, 0)); float w = 10 + u.Radius * 18, share = u.Hp / u.MaxHp;
                     // Whoever is following the rule in the line right now.
-                    if (a.Members.Contains(u.Id) && Follows(u, a)) { now++; DrawColoredPolygon([new(p.X - 5, p.Y - 11), new(p.X + 5, p.Y - 11), new(p.X, p.Y - 4)], Ui.Accent); }
+                    if (a.Members.Contains(u.Id) && Follows(u, a)) { now++; this.Sign(Ui.Accent, new(p.X - 5, p.Y - 11), new(p.X + 5, p.Y - 11), new(p.X, p.Y - 4)); }
                     if (share >= .999f) continue; DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 5), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 3), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs);
                 }
                 var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; if (now > 0) { string s = $"{Words.Short(a.Rule!, _p._close)}  ×{now}"; float sw = font.GetStringSize(s, HorizontalAlignment.Left, -1, Grid.Small).X; DrawRect(new(8, Size.Y - 34, sw + 12, 23), new(0, 0, 0, .6f)); DrawString(font, new(14, Size.Y - 17), s, HorizontalAlignment.Left, -1, Grid.Small, Ui.Accent); }

@@ -107,5 +107,9 @@ public static class Ui
     public static T With<T>(this T parent, params Node[] kids) where T : Node { foreach (var k in kids) parent.AddChild(k); return parent; }
     public static T Fill<T>(this T c) where T : Control { c.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; return c; }
     public static T Full<T>(this T c) where T : Control { c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); return c; }
+    /// <summary>A small sign at a place on the table. Tens of thousands of pixels outside the picture its corners all fall on one spot, which the engine can't draw, so it is left out there.</summary>
+    public static void Sign(this CanvasItem on, Color c, params Vector2[] corners) { if (Near(on, corners[0])) on.DrawColoredPolygon(corners, c); }
+    /// <summary>Whether something small at this place can be seen, or nearly.</summary>
+    public static bool Near(this CanvasItem on, Vector2 at) => on.GetViewportRect().Grow(60).HasPoint(at);
     public static void Clear(this Node n) { foreach (var k in n.GetChildren()) { n.RemoveChild(k); k.QueueFree(); } }
 }

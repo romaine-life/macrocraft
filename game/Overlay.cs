@@ -20,7 +20,7 @@ public partial class Overlay : Control
             var u = f.Units[i]; if (!_b.View.ShowsAll && !f.Seen[i] || _b.View.Parading && u.Team == 0 && u.Kind.IsSoldier()) continue; if (_b.View.At(u.Id) is not { } at) continue;
             var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : Models.Above, 0)); float w = 20 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id), low = u.Team == 0 && share < .35f;
             if (sel || share < .999f || u.Captain || _b.Hovered == u.Id || _b.Preview.Contains(u.Id)) Health(p, w, share, u.Team, low ? blink : 0); if (u.Kind == UnitKind.Medic && (sel || u.Bandages < .999f)) Bandages(p, w, u.Bandages, blink); if (u.Captain) FlagArt.Small(this, p + new Vector2(w / 2 + 5, 6), u.Flag, 24, u.Team); if (u.Watches && u.Team == 1) DrawEye(p, u, NearestOfUs(u.Pos));
-            if (u.ShellComing && u.Team == 0) { var q = p + new Vector2(0, -9); DrawColoredPolygon([q + new Vector2(-6, -11), q + new Vector2(6, -11), q], Ui.Bad); }
+            if (u.ShellComing && u.Team == 0) { var q = p + new Vector2(0, -9); this.Sign(Ui.Bad, q + new Vector2(-6, -11), q + new Vector2(6, -11), q); }
             // Whoever is selected shows what it is doing, or everyone if nobody is.
             if (rules && (!any || sel) && Words.Doing(u, _b.World.T) is { Length: > 0 } does) Says(p, does, u.Team);
         }
@@ -89,11 +89,11 @@ public partial class Overlay : Control
                 _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, u.Kind == UnitKind.Keg && o.Kind == OrderKind.Ability ? OrderKind.Attack : o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
             }
         }
-        var seen = GetViewportRect().Grow(40); foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
+        foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
             var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : kind == OrderKind.Build ? Ui.Accent : loop ? Patrol : Ui.Bad) with { A = leg == 0 || loop ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8);
-            // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot. Tens of thousands of pixels away an arrow's corners all fall on one spot, which the engine can't draw.
-            if (!seen.HasPoint(b)) continue; if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; DrawColoredPolygon([b, b - d * 14 + side, b - d * 14 - side], c with { A = .95f }); } else DrawCircle(b, 4, c with { A = .9f });
+            // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot.
+            if (!this.Near(b)) continue; if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; this.Sign(c with { A = .95f }, b, b - d * 14 + side, b - d * 14 - side); } else DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
         // Where a package will change: its flag stands on the spot, with its key beside it.

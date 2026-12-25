@@ -11,6 +11,6 @@ public partial class Overlay
         // Most of a squad was sent to the same spot. Ten circles for ten spots would say nothing.
         var spot = spots.GroupBy(s => new V2(MathF.Round(s.X), MathF.Round(s.Y))).MaxBy(g => g.Count())!.First(); var mid = _b.View.Screen(spot, .05f);
         foreach (var (far, tint) in _b.SpotRulers) Ring(new UnitFrame { Pos = spot }, far, tint, $"{far:0.##}", true);
-        DrawLine(mid + new Vector2(0, -22), mid, Colors.White, 2, true); DrawColoredPolygon([mid + new Vector2(0, -22), mid + new Vector2(15, -17), mid + new Vector2(0, -12)], Colors.White); Label(mid + new Vector2(0, 26), "sent here", Colors.White);
+        DrawLine(mid + new Vector2(0, -22), mid, Colors.White, 2, true); this.Sign(Colors.White, mid + new Vector2(0, -22), mid + new Vector2(15, -17), mid + new Vector2(0, -12)); Label(mid + new Vector2(0, 26), "sent here", Colors.White);
     }
 }

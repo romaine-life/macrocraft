@@ -47,12 +47,12 @@ public partial class MakerMarks : Control
 
     void Arrow(V2 a, V2 b, Color c)
     {
-        if (V2.Distance(a, b) < 2) return; var d = V2.Normalize(b - a); var p = _m.Screen(a + d * 1.6f, .05f); var q = _m.Screen(b - d * .5f, .05f); DrawLine(p, q, c, 2.2f, true); var u = (q - p).Normalized(); var n = u.Orthogonal(); DrawColoredPolygon([q + u * 4, q - u * 9 + n * 6.5f, q - u * 9 - n * 6.5f], c);
+        if (V2.Distance(a, b) < 2) return; var d = V2.Normalize(b - a); var p = _m.Screen(a + d * 1.6f, .05f); var q = _m.Screen(b - d * .5f, .05f); DrawLine(p, q, c, 2.2f, true); var u = (q - p).Normalized(); var n = u.Orthogonal(); this.Sign(c, q + u * 4, q - u * 9 + n * 6.5f, q - u * 9 - n * 6.5f);
     }
     /// <summary>The end of the picked squad's arrow, big enough to take hold of.</summary>
     void Tip(V2 from, V2 to, Color c)
     {
-        var p = _m.Screen(to, .05f); DrawCircle(p, 13, new(0, 0, 0, .5f), true, -1, true); DrawArc(p, 13, 0, MathF.Tau, 32, c, 2.6f, true); if (V2.Distance(from, to) < .5f) return; var u = (p - _m.Screen(from, .05f)).Normalized(); var n = u.Orthogonal(); DrawColoredPolygon([p + u * 7, p - u * 5 + n * 6, p - u * 5 - n * 6], c);
+        var p = _m.Screen(to, .05f); DrawCircle(p, 13, new(0, 0, 0, .5f), true, -1, true); DrawArc(p, 13, 0, MathF.Tau, 32, c, 2.6f, true); if (V2.Distance(from, to) < .5f) return; var u = (p - _m.Screen(from, .05f)).Normalized(); var n = u.Orthogonal(); this.Sign(c, p + u * 7, p - u * 5 + n * 6, p - u * 5 - n * 6);
     }
     void Grip(V2 at, Color c) { var p = _m.Screen(at, .05f); DrawRect(new(p - Vector2.One * 6.5f, Vector2.One * 13), new(0, 0, 0, .75f)); DrawRect(new(p - Vector2.One * 4.5f, Vector2.One * 9), c); }
 

@@ -18,6 +18,7 @@ public partial class Overlay
         if (MathF.Abs(e.Aim - u.Belief) > .01f) { e.Aim = u.Belief; e.Jolt = 0; } e.Open = Mathf.MoveToward(e.Open, e.Aim, dt * 5);
         var at = p + new Vector2(0, -15); float s = 1 + .45f * MathF.Exp(-e.Jolt * 7), a = 15 * s, up = 10.5f * s, down = 7.5f * s, open = e.Open; const int n = 16;
         e.Look = e.Look.Lerp(near is { } q ? (q - at).LimitLength(1) : Vector2.Zero, 1 - MathF.Exp(-dt * 12));
+        if (!this.Near(p)) return;
         // The upper lid comes down to meet the lower one.
         float Top(float x) => at.Y + Mathf.Lerp(down * .82f, -up, open) * (1 - x * x); float Low(float x) => at.Y + down * (1 - x * x);
         void Almond(float grow, Color c, bool lid) { for (int i = 0; i <= n; i++) { float x = i / (n / 2f) - 1; _lid[i] = new(at.X + x * (a + grow), (lid ? at.Y - up * (1 - x * x) : Top(x)) - grow); _lid[n * 2 + 1 - i] = new(at.X + x * (a + grow), Low(x) + grow); } DrawColoredPolygon(_lid, c); }
