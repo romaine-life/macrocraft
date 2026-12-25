@@ -14,7 +14,7 @@ public partial class Music : Node
     sealed class Track { public AudioStreamPlayer P = null!; public float Now, Want, Up = .5f, Down = .8f, Level = 1; }
     readonly Track _menu = new() { Up = .35f, Down = .9f }, _battle = new() { Up = .9f, Down = 1.4f }, _room = new() { Up = .3f, Down = .5f }; AudioStreamPlayer _phrase = null!; readonly Dictionary<string, AudioStreamWav> _ready = new();
     readonly System.Collections.Concurrent.ConcurrentQueue<(string Name, AudioStreamWav Sound)> _written = new(); System.Threading.Thread? _writer; AudioStreamSynchronized? _layers;
-    float _busy, _hard, _heat, _best0, _hush, _since; readonly Queue<(float T, float S)> _strength = new(); float _clock; readonly float[] _layer = new float[2];
+    float _busy, _hard, _heat, _best0, _hush, _since, _dip, _dipFor; readonly Queue<(float T, float S)> _strength = new(); float _clock; readonly float[] _layer = new float[2];
 
     /// <summary>How hard the fight is right now, from 0 to 1.</summary>
     public static float Heat => _it?._heat ?? 0;
@@ -50,6 +50,8 @@ public partial class Music : Node
     public static void Feel(Frame f)
     {
         if (_it is not { } m) return; float n = 0; foreach (var e in f.Events) n += e.Kind switch { EvKind.Hit => 1, EvKind.Shot or EvKind.Melee or EvKind.Blocked => .5f, EvKind.ShellLanded or EvKind.Blast or EvKind.Hooked => 3, EvKind.Death => 5, _ => 0 };
+        // It steps back while a horn is up, so nothing covers the horn, and comes in hard with the charge.
+        foreach (var e in f.Events) if (e.Kind == EvKind.HornRaised) m._dipFor = 1.1f; else if (e.Kind == EvKind.HornBlown) { n += 60; m._hard = MathF.Max(m._hard, .8f); }
         const float dt = World.Dt; m._clock += dt; m._busy += (n / dt - m._busy) * dt / 1.4f; m._best0 = MathF.Max(m._best0, f.Strength0);
         // Hard means outnumbered, or losing a lot quickly. A walkover stays calm however loud it is.
         m._strength.Enqueue((m._clock, f.Strength0)); while (m._strength.Count > 0 && m._clock - m._strength.Peek().T > 4) m._strength.Dequeue(); float lost = m._best0 > 0 ? MathF.Max(0, m._strength.Peek().S - f.Strength0) / m._best0 : 0, share = f.Strength0 + f.Strength1 > 0 ? f.Strength0 / (f.Strength0 + f.Strength1) : .5f;
@@ -73,7 +75,7 @@ public partial class Music : Node
         _battle.Want = !fight ? 0 : !b!.Started ? .55f : b.Paused ? .4f : 1; _menu.Want = fight ? 0 : talk ? (_hush > 0 ? 0 : .45f) : Main.I.Current is LabScreen ? .55f : 1; _room.Want = fight && b!.Started ? .5f : 1;
         // A phrase needs silence around it.
         if (_hush > 5 && b is { Over: true }) _battle.Now = Mathf.MoveToward(_battle.Now, 0, dt * 2);
-        Fade(_menu, dt, Volume); Fade(_battle, dt, Volume); Fade(_room, dt, Sfx.Volume);
+        _dipFor = MathF.Max(0, _dipFor - dt); _dip = Mathf.MoveToward(_dip, _dipFor > 0 ? 1 : 0, dt * (_dipFor > 0 ? 12 : .9f)); Fade(_menu, dt, Volume); Fade(_battle, dt, Volume * (1 - .6f * _dip)); Fade(_room, dt, Sfx.Volume);
         for (int i = 0; i < 2; i++) { float to = i == 0 ? Step(.10f, .38f, _heat) : Step(.40f, .72f, _heat); _layer[i] = Mathf.MoveToward(_layer[i], to, dt * .8f); _layers?.SetSyncStreamVolume(i + 1, Mathf.LinearToDb(MathF.Max(.001f, _layer[i]))); }
     }
     static float Step(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }

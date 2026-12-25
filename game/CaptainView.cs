@@ -25,14 +25,14 @@ public partial class BattleView
 
     void DrawCaptains(Frame b, float dt)
     {
-        float now = Time.GetTicksMsec() * .001f;
+        float now = Time.GetTicksMsec() * .001f; _flags.Clear();
         for (int i = 0; i < b.Units.Length; i++)
         {
             ref var u = ref b.Units[i]; if (!_views.TryGetValue(u.Id, out var v)) continue; bool seen = v.M.Root.Visible; var at = v.At; bool mine = u.Team == 0;
             if (u.Captain)
             {
                 var c = v.Lead ??= Promote(v, u); c.Flag.Visible = seen; c.Lift = Mathf.MoveToward(c.Lift, u.Horn > 0 ? 1 : 0, dt * (u.Horn > 0 ? 7 : 2.2f)); Models.Blow(c.Horn, u.Kind, c.Lift * c.Lift * (3 - 2 * c.Lift)); if (c.Lift > 0) v.M.Body.Rotation = v.M.Body.Rotation with { Z = v.M.Body.Rotation.Z + .26f * c.Lift };
-                c.Flag.Step(at, dt, u.Horn, u.Charging > 0, u.WornOut > 0); if (!seen) continue;
+                c.Flag.Step(at, dt, u.Horn, u.Charging > 0, u.WornOut > 0); if (!seen) continue; _flags.Add((c.Flag, u.Id));
                 // A second, brass ring round his base: he is the one to kill.
                 _fx.Flat(Shape.Ring, at + new Vector3(0, .028f, 0), u.Radius * 1.7f, new("e8b95a"), .13f, .25f, 1.15f);
                 if (u.Horn > 0) Warn(at, u, mine, now);
@@ -47,7 +47,31 @@ public partial class BattleView
                 if ((v.Gasp -= dt) < 0) { v.Gasp = _fx.R(.38f, .62f); var fwd = new Vector3(MathF.Cos(v.Yaw), 0, MathF.Sin(v.Yaw)); _fx.Smoke(at + fwd * .42f + new Vector3(0, .82f, 0), fwd * .9f + new Vector3(0, .5f, 0), new(.96f, .97f, 1, .55f), .07f, .34f, .5f); }
             }
         }
-        for (int i = _lost.Count - 1; i >= 0; i--) { var (f, at, t) = _lost[i]; t += dt; if (t > 1.7f) { f.QueueFree(); _lost.RemoveAt(i); continue; } f.Down = MathF.Min(1, t / .55f); f.Step(at - new Vector3(0, MathF.Max(0, t - 1.3f) * 1.5f, 0), dt, 0, false, false); _lost[i] = (f, at, t); }
+        Arrange(dt); for (int i = _lost.Count - 1; i >= 0; i--) { var (f, at, t) = _lost[i]; t += dt; if (t > 1.7f) { f.QueueFree(); _lost.RemoveAt(i); continue; } f.Down = MathF.Min(1, t / .55f); f.Step(at - new Vector3(0, MathF.Max(0, t - 1.3f) * 1.5f, 0), dt, 0, false, false); _lost[i] = (f, at, t); }
+    }
+
+    readonly List<(Banner B, int Captain)> _flags = new(); readonly List<(Vector2 At, Vector2 Half)> _hung = new();
+    /// <summary>
+    /// Keeps the flags readable and out of the way: none leaves the top of the screen, none covers another, and the cloth lets show whoever stands behind it.
+    /// They slide along their poles, so they stay where their captains are.
+    /// </summary>
+    void Arrange(float dt)
+    {
+        if (_flags.Count == 0) return; var cam = Cam.GlobalTransform; var view = GetViewport().GetVisibleRect().Size; float lens = view.Y / 2 / MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)), ease = 1 - MathF.Exp(-dt * 7);
+        // Pixels from the middle of the screen, upward, and the size of one unit there.
+        (Vector2 P, float K) Px(Vector3 p) { p -= cam.Origin; float k = lens / MathF.Max(1, -p.Dot(cam.Basis.Z)); return (new(p.Dot(cam.Basis.X) * k, p.Dot(cam.Basis.Y) * k), k); }
+        // The lowest first. Whoever would cover one that is already up goes above it.
+        _flags.Sort((a, b) => Px(a.B.Rest).P.Y.CompareTo(Px(b.B.Rest).P.Y)); _hung.Clear();
+        foreach (var (f, id) in _flags)
+        {
+            var (at, k) = Px(f.Rest); float step = MathF.Max(1, Px(f.Rest + f.Way).P.Y - at.Y), top = view.Y / 2 - 48; var half = f.Half * k; float want = 0;
+            foreach (var (p, h) in _hung) if (MathF.Abs(at.X - p.X) < half.X + h.X - 4 && at.Y + want * step - half.Y < p.Y + h.Y + 5 && at.Y + want * step + half.Y > p.Y - h.Y) want = MathF.Max(want, (p.Y + h.Y + 5 + half.Y - at.Y) / step);
+            want = MathF.Min(want, 2.6f); if (at.Y + want * step + half.Y > top) want = MathF.Max(-f.Room, (top - half.Y - at.Y) / step); f.Lift = f.Hung ? Mathf.Lerp(f.Lift, want, ease) : want; f.Hung = true; _hung.Add((new(at.X, at.Y + want * step), half));
+            // Somebody behind the cloth: a point at chest height that falls inside it.
+            var now = new Rect2(new Vector2(at.X, at.Y + f.Lift * step) - half - new Vector2(7, 7), half * 2 + new Vector2(14, 14)); bool hides = false; if (!f.Horn) foreach (var v in _views.Values) if (v.M.Root.Visible && v.F.Id != id && now.HasPoint(Px(v.At + new Vector3(0, .65f, 0)).P)) { hides = true; break; }
+            f.Thin = Mathf.Lerp(f.Thin, hides ? 1 : 0, 1 - MathF.Exp(-dt * (hides ? 8 : 4)));
+            if (f.Horn) { var (g, gk) = Px(f.Ghost); var stay = new Vector2(Math.Clamp(g.X, 80 - view.X / 2, view.X / 2 - 80), Math.Clamp(g.Y, 210 - view.Y / 2, view.Y / 2 - 100)); f.Nudge = (cam.Basis.X * (stay.X - g.X) + cam.Basis.Y * (stay.Y - g.Y)) / gk; }
+        }
     }
 
     Command Promote(UnitView v, in UnitFrame u) { var c = new Command { Horn = Models.Promote(v.M, u.Kind, u.Team, u.Flag), Flag = new Banner(u.Flag, u.Team) }; AddChild(c.Flag); return c; }
