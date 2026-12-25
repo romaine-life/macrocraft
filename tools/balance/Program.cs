@@ -7,6 +7,7 @@ switch (args.FirstOrDefault())
     case "campaign": CampaignReport.Run(Num(0, 60), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return rest.ElementAtOrDefault(2) == "late" ? Play.Late(rest[0], rest[1], Num(3, 3)) : Play.Run(rest[0], rest[1], Num(2, 1));
     case "lastchance": if (rest.Length < 2) { Console.WriteLine(Chances.Help); return 1; } return Chances.Run(rest[0], rest[1], rest.Length > 2 ? rest[2] : "");
+    case "lazy": return LazyReport.Run(rest);
     case "march": return March.Run(rest);
     case "judge": return Judge.Run(rest);
     case "ship": Search.Ship(rest); return 0;
@@ -29,6 +30,7 @@ switch (args.FirstOrDefault())
     default: 
         Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
         Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
+        Console.WriteLine("lazy <fight> [tries]                 the best that somebody does who never opens the package editor; lazy alone explains, also how to try an edit");
         Console.WriteLine("march [names...]                    how squads move: time, distance, jams, how close together; march film NAME FILE [every] [pictures] draws one");
         Console.WriteLine("judge [fight ids... or a line]      what the player's own fights would say about it: too easy, too hard or right");
         Console.WriteLine("ship [quick] [fight ids...]         simple, shipped and past-champion packages against each fight, unattended; quick: only what the fights hand out");
