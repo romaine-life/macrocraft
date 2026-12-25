@@ -74,17 +74,22 @@ public static class Campaign
 
     // ---- 5 to 8: you edit
 
+    /// <summary>
+    /// One straight road out of the gate, walled in by rock, and a side road that joins it a little way off. The guards have their orders when the fight begins, so whatever package they
+    /// run they go after the carts, up to the far end; the hammers come out of the side road behind their backs. Only the leash in the package brings them home.
+    /// </summary>
     static Scenario ShortLeash() => new()
     {
-        Id = "short-leash", Title = "Short leash", Width = 48, Height = 32, Table = TableTop.Desert, CanEdit = true, Walls = [new(20, 11, 10, 10)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
-        Brief = "Two roads lead to the gate behind you. Someone will try to walk you up one of them while the rest use the other. The package you're given strays too far. Open it and change one number.",
-        Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
-        Lesson = "Lower the distance in \"I have strayed more than\". Your rules can't see the gate. Only you know what they're guarding, so you have to tell them how far they may go.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
+        Id = "short-leash", Title = "Short leash", Width = 48, Height = 36, Table = TableTop.Desert, CanEdit = true, Walls = [new(0, 0, 48, 10.5f), new(0, 21.5f, 13, 14.5f), new(19, 21.5f, 29, 14.5f)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
+        Brief = "Your guards have orders to hold the road, and decoys are dancing in front of them. They will fall for it with any package you know. Long leash can call them back, but one number in it is wrong.",
+        Hint = "Press F4 and open Long leash. Every number in it can be changed.",
+        Nudge = "One line in Long leash says how far your guards may go. Press F4 and find it. Would you let them go that far?",
+        Lesson = "Lower the number in \"I have strayed more than\". Your guards count from the last spot you sent them to, so don't send them up the road. No rule can see a gate: only you know what they are guarding.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
         Given = { Packages.LongLeash() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 9, 12, 16) { Group = 1 },
-            new(1, UnitKind.Decoy, 2, 34, 6) { Attack = new(12, 14), Package = Packages.Lure() }, new(1, UnitKind.Brawler, 5, 45, 26) { Attack = new(1, 16), Delay = 8, Package = Packages.Raider() },
+            new(0, UnitKind.Rifle, 9, 10, 16) { Group = 1, Attack = new(10, 16) },
+            new(1, UnitKind.Decoy, 2, 19, 16) { Attack = new(44, 16), Package = Packages.ComeAlong() }, new(1, UnitKind.Brawler, 6, 16, 33) { Attack = new(1, 16), Delay = 13.5f, Package = Packages.Raider() },
         },
     };
 

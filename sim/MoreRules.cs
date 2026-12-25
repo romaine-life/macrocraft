@@ -31,7 +31,7 @@ public sealed partial class Unit
 {
     /// <summary>Where its player last sent it: the spot that was clicked, the same for its whole squad, and its own place there. Before any order, where it started.</summary>
     public Vector2 Spot, Place; internal bool Sent;
-    /// <summary>The nearest it has been to its place since it was sent there. Until it has been there it cannot have strayed from it.</summary>
+    /// <summary>The nearest it has been to its place since it was sent there. Until it has been there, straying counts from here.</summary>
     public float SpotNearest;
 
     /// <summary>The rule it is keeping up, where that rule stands, the seconds left, and whom it was about.</summary>
@@ -184,7 +184,8 @@ public sealed partial class World
         switch (c.Kind)
         {
             case Cond.EnemyNearSpot: foreach (var e in _seen[u.Team]) if (e.Alive && (c.Type == null || e.Looks == c.Type) && NearSpot(u, e) <= v) return true; return false;
-            case Cond.FarFromSpot: return u.SpotNearest <= v && Vector2.Distance(u.Pos, u.Place) > v;
+            // On its way there it may still be led off by no more than this, counted from the nearest it has got.
+            case Cond.FarFromSpot: return Vector2.Distance(u.Pos, u.Place) > (u.SpotNearest <= v ? v : u.SpotNearest + v);
             case Cond.EnemyNearBase: if (!HasBase(u.Team)) return false; foreach (var e in _seen[u.Team]) if (e.Alive && (c.Type == null || e.Looks == c.Type) && NearBase(u.Team, e) <= v) return true; return false;
             case Cond.FriendWithin: foreach (var o in Units) if (Mine(u, o, c.Type) && Gap(u, o) <= v) return true; return false;
             case Cond.FriendAttacked: return FriendInTrouble(u, v, c.Type) != null;
@@ -204,7 +205,7 @@ public sealed partial class World
         switch (c.Kind)
         {
             case Cond.EnemyNearSpot: return Closest(u, c.Type, false) is { } e ? $"the closest is {D(NearSpot(u, e))} from there" : "none in sight";
-            case Cond.FarFromSpot: { float d = Vector2.Distance(u.Pos, u.Place); return u.SpotNearest > c.Value ? $"it's {D(d)} away, but it hasn't been there yet" : $"it's {D(d)} from there"; }
+            case Cond.FarFromSpot: { float d = Vector2.Distance(u.Pos, u.Place); return u.SpotNearest > c.Value ? $"it's {D(d)} away and hasn't been there yet, but it has been as near as {D(u.SpotNearest)}" : $"it's {D(d)} from there"; }
             case Cond.EnemyNearBase: return !HasBase(u.Team) ? "there is no base here" : Closest(u, c.Type, true) is { } b ? $"the closest is {D(NearBase(u.Team, b))} from it" : "none in sight";
             case Cond.FriendWithin: return NearestFriend(u, c.Type) is { } f ? $"the nearest is {D(Gap(u, f))} away" : "there are none";
             case Cond.FriendAttacked: return FriendInTrouble(u, c.Value, c.Type) is { } h ? $"one {D(Gap(u, h))} away is" : NearestFriend(u, c.Type) == null ? "there are none" : "nobody that near is";

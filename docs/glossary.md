@@ -209,3 +209,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Eyes** and **belief** (code: `UnitFrame.Belief`): how much a watcher still believes that you will come. Wide open is all of it, shut is none.
 - **Red line**: the dashed edge of what the watchers who are awake can reach.
 - **Clear day** (code: `Scenario.ClearDay`): a fight without fog, where everybody sees everybody and the view starts with both sides in it.
+- **Come along** (enemy package): runs home when somebody comes close and waits for them on the way, so that they follow it up the road. The decoys of Short leash have it. **Lure** backs straight off instead.
