@@ -56,7 +56,7 @@ public partial class PackageEditor : VBoxContainer
         if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; change(P); Copied?.Invoke(old, P); }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
-        if (rebuild) Rebuild(); else if (copied) Head(); if (copied) Say($"The original is untouched. This is your copy, {P.Name}.");
+        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied) Head(); } if (copied) Say($"The original is untouched. This is your copy, {P.Name}.");
     }
     void Commit() { string now = P!.ToJson(); if (now != _last) { _undo.Add(_last); _redo.Clear(); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);
@@ -181,7 +181,7 @@ public partial class PackageEditor : VBoxContainer
 
     sealed partial class Card : PanelContainer
     {
-        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint, _edge; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly Label _worth = Ui.Label("", 16, Ui.Dim); Worth.Of? _of; readonly bool _on; bool _near; static Vector2 _pointer = new(-1, -1); readonly List<Control> _offs = new(); RuleTruth? _truth; readonly VBoxContainer _conds = new(); int _lit = -1; float? _share = -1; bool _drag; float _dragY;
+        readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint, _edge; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly Label _worth = Ui.Label("", 16, Ui.Dim), _slip = Ui.Label("", 16, Ui.Accent, true); Worth.Of? _of; readonly bool _on; bool _near; static Vector2 _pointer = new(-1, -1); readonly List<Control> _offs = new(); RuleTruth? _truth; readonly VBoxContainer _conds = new(); int _lit = -1; float? _share = -1; bool _drag; float _dragY;
         Rule R => _e.P![_part][_i];
         public Card(PackageEditor e, Part part, int i, Rule r, string lead, string unused, string slip)
         {
@@ -190,7 +190,7 @@ public partial class PackageEditor : VBoxContainer
             var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Glyph.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
             var kind = Ui.Label(r.IsAim ? "Aim" : "Do", 17, _tint); kind.CustomMinimumSize = new(34, 0); row.AddChild(kind);
             var mid = new VBoxContainer().Fill(); mid.AddThemeConstantOverride("separation", 2); row.AddChild(mid); var flow = new HFlowContainer().Fill(); flow.AddThemeConstantOverride("h_separation", 5); flow.AddThemeConstantOverride("v_separation", 4); mid.AddChild(flow); if (!_on) flow.Modulate = new(1, 1, 1, .4f);
-            Words(flow, r, lead); if (unused != "" && _on) mid.AddChild(Ui.Label(unused, 16, Ui.Bad)); if (slip != "") mid.AddChild(Ui.Label(slip, 16, Ui.Accent, true)); _conds.AddThemeConstantOverride("separation", 1); _conds.Visible = false; mid.AddChild(_conds); _use.Visible = e.ShowsUse; _use.Text = " "; _use.AutowrapMode = TextServer.AutowrapMode.WordSmart; _use.CustomMinimumSize = new(300, 0); mid.AddChild(_use); MinimumSizeChanged += Settle;
+            Words(flow, r, lead); if (unused != "" && _on) mid.AddChild(Ui.Label(unused, 16, Ui.Bad)); _slip.CustomMinimumSize = new(300, 0); _slip.Visible = slip != ""; _slip.Text = slip; mid.AddChild(_slip); _conds.AddThemeConstantOverride("separation", 1); _conds.Visible = false; mid.AddChild(_conds); _use.Visible = e.ShowsUse; _use.Text = " "; _use.AutowrapMode = TextServer.AutowrapMode.WordSmart; _use.CustomMinimumSize = new(300, 0); mid.AddChild(_use); MinimumSizeChanged += Settle;
             var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); var side = new VBoxContainer(); side.AddThemeConstantOverride("separation", 0); row.AddChild(side.With(tools, _worth)); _worth.SizeFlagsVertical = SizeFlags.Expand | SizeFlags.ShrinkEnd; tools.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _worth.HorizontalAlignment = HorizontalAlignment.Right; _worth.MouseFilter = MouseFilterEnum.Pass; _worth.Visible = e.ShowsUse; _worth.Text = " "; var up = new IconBtn(Glyph.Up, "Move up", () => Move(_i - 1), 28) { Disabled = i == 0 }; var down = new IconBtn(Glyph.Down, "Move down", () => Move(_i + 1), 28) { Disabled = i == last };
             tools.With(new IconBtn(_on ? Glyph.On : Glyph.Off, _on ? "Turn this rule off" : "Turn this rule on", () => _e.Edit(p => p[_part][_i].On = !p[_part][_i].On), 34), up, down, new IconBtn(Glyph.Copy, "Copy this rule", () => _e.Edit(p => p[_part].Insert(_i + 1, p[_part][_i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this rule", () => _e.Edit(p => p[_part].RemoveAt(_i)), 28));
         }
@@ -207,6 +207,8 @@ public partial class PackageEditor : VBoxContainer
             if (t.Conds.Length > 0) foreach (var row in WhyPanel.Rows(R, t)) { _conds.AddChild(row); _conds.Visible = true; }
             Style(t.Verdict is Verdict.Followed or Verdict.Picked); _use.Text = t.Why == "" ? " " : t.Why; _use.AddThemeColorOverride("font_color", WhyPanel.Tint(t.Verdict));
         }
+        /// <summary>A number was changed without building the list again, so what was said about it may be old.</summary>
+        public void Check() { string s = Slips.Of(_e.P!, _part, _i, _e.For, Profile.Tuning); if (s == _slip.Text) return; _slip.Text = s; _slip.Visible = s != ""; }
         /// <summary>What the fight looks like without this rule.</summary>
         public void Show(Worth.Of? x, bool goal)
         {

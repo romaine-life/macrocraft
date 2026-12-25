@@ -37,7 +37,7 @@ public static partial class Drills
         ("Distance", "How far to stand, and who gets to choose.", ["step-back", "catch-kiter", "cannot-outrun", "shield-wall"]),
         ("Choosing", "Whom to shoot, whom to run from, and when to wait.", ["decoy", "focus", "fight-or-run", "wait-for-the-rest"]),
         ("Together", "Where everyone stands matters more than how hard they hit.", ["every-side", "split", "lead-them-on"]),
-        ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside"]),
+        ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside", "stand-for-a-hound", "back-from-a-ram"]),
         ("Specialists", "Units with a trick of their own.", ["past-the-shield", "kegs-apart", "one-patient", "lights-out"]),
     ];
     static List<Drill> Sorted() { var all = Make().Concat(Abilities()).ToList(); var order = Chapters.SelectMany(c => c.Ids).ToList(); return all.OrderBy(d => order.IndexOf(d.Id) is var i and >= 0 ? i : 999).ToList(); }
@@ -47,7 +47,7 @@ public static partial class Drills
     [
         new("step-back", "Step back between shots", "A rifle that stands still reloads slowly. Moving between shots fixes that and keeps the brawlers off you.",
             ["What should a rifle do while its weapon is reloading?", "Add the Do rule \"back away\", then give it the condition \"my weapon is reloading\".", "Try a distance of about 4.5: too far for them to hit you, near enough to keep shooting."],
-            S("step-back", "Step back between shots", 40, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Brawler, 5, 28, 13)), new(6),
+            S("step-back", "Step back between shots", 40, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Brawler, 5, 28, 13)), new(6, 30),
             P("Stand and shoot", "Shoots the nearest enemy and never moves.", R(Act.AimNearest), R(Act.Shoot)),
             P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))),
 
