@@ -8,7 +8,7 @@ public partial class BattleScreen
     public virtual string LeaveSays => "Leave (Esc)";
     protected void HudSays(string s, float secs) => _hud.Say(s, secs);
     /// <summary>A card of the base is open and closes on this key.</summary>
-    protected bool BaseTakes(InputEventKey k) => _base?.Press(k) == true;
+    protected bool BaseCloses() => _base?.PutAway() == true;
 }
 
 /// <summary>A fight the player made, being tried out. It starts at once, Escape goes back to the drawing, and it leaves no mark on the campaign.</summary>
@@ -24,7 +24,7 @@ public partial class MakerBattle : BattleScreen
     public override void Retry() => Main.I.Show(new MakerBattle(Sc) { Again = true });
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } k && Modal.Top == null && Aim == Cursor.None) { GetViewport().SetInputAsHandled(); if (Replaying || !BaseTakes(k)) Main.I.Show(new MakerScreen()); return; }
+        if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } k && Modal.Top == null && Aim == Cursor.None) { GetViewport().SetInputAsHandled(); if (Replaying || !BaseCloses()) Main.I.Show(new MakerScreen()); return; }
         base._UnhandledInput(e);
     }
     protected override void End() { base.End(); Profile.I.Won.Remove(Sc.Id); Profile.I.LostTo.Remove(Sc.Id); Profile.I.Best.Remove(Sc.Id); Profile.Save(); }

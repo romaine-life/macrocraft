@@ -189,6 +189,16 @@ public class KeyTests
     }
     [Fact] public void OneKeyCanDoOneThingInAFightAndAnotherInAReplay() { var k = new KeyMap(); Assert.Equal("alert", k.Find("Space", false, false, false, KeyWhen.Fight).Id); Assert.Equal("play", k.Find("Space", false, false, false, KeyWhen.Replay).Id); }
     [Fact] public void AModifierLeftDownDoesNotEatAnOrder() { var k = new KeyMap(); Assert.Equal(("package1", "Ctrl+"), k.Find("Q", true, false, false, KeyWhen.Fight)); k.Put("stop", "Ctrl+Q"); Assert.Equal("stop", k.Find("Q", true, false, false, KeyWhen.Fight).Id); }
+    [Fact] public void AnOrderWithCtrlGoesBeforeTheBaseOnTheSameKeyWithoutIt()
+    {
+        var k = new KeyMap(); const KeyWhen both = KeyWhen.Fight | KeyWhen.Base; k.Put("hold", "Ctrl+Z"); Assert.Empty(k.Clashes("hold"));
+        Assert.Equal("hold", k.Find("Z", true, false, false, both).Id); Assert.False(KeyMap.ForBase("hold")); Assert.Equal("train1", k.Find("Z", false, false, false, both).Id); Assert.True(KeyMap.ForBase("train1"));
+    }
+    [Fact] public void EnterCannotBeGivenToAnythingInAFight()
+    {
+        // It starts the fight and leads on after it, so an order on it would never be heard. A replay hears it.
+        var k = new KeyMap(); foreach (string key in new[] { "Enter", "Kp Enter", "Shift+Enter" }) foreach (var a in KeyMap.Actions) { string was = k[a.Id]; k.Put(a.Id, key); Assert.Equal(a.When == KeyWhen.Replay ? key : was, k[a.Id]); k.Changed.Clear(); }
+    }
     [Fact] public void TextsNameTheKeysThePlayerHasNow()
     {
         var k = new KeyMap(); const string kite = "Press A, then click, to attack. A package does it: Kite. Press Q to give it to your squad.", squads = "Press 1 or 2 to pick a squad of 8, and press the number twice. Space jumps to where you're being hit.", train = "Click a barracks and press Z, X, C or V to train. F3 shows your build plan, F4 your packages.";

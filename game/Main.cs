@@ -28,7 +28,7 @@ public partial class Main : Node
         if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && !Wanted(k) && OpenPanel(k)) GetViewport().SetInputAsHandled();
     }
     /// <summary>In a fight the player's own keys come first: whoever puts an order on F1 wants the order, and the menu leads to the panels.</summary>
-    bool Wanted(InputEventKey k) => _screen is BattleScreen b && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, b.Replaying ? KeyWhen.Replay : b.Sc.Economy ? KeyWhen.Fight | KeyWhen.Base : KeyWhen.Fight).Id != null;
+    bool Wanted(InputEventKey k) => _screen is BattleScreen b && b.Means(k) != null;
     /// <summary>The menu in a fight answers to these keys as well.</summary>
     public bool OpenPanel(InputEventKey k)
     {

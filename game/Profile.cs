@@ -48,7 +48,7 @@ public sealed partial class Profile
         Found = SaveFile.Open<Profile>(File); if (Found.How != Opened.New) I = Found.It; _written = "";
         Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
         (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); _were.Clear(); _once.Clear(); MakerScreen.Forget(); Follow(); LoadPlans(); if (I.Four == null) CarryKeys(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
-        Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
+        Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key) && KeyMap.Fits(k.Key, k.Value)).ToDictionary();
         // One that was not whole is put right at once: the copy is already made, and the next start should find a good one.
         if (Found.How == Opened.Fine) _written = Text(); else if (Found.How is Opened.Partly or Opened.Older or Opened.Damaged) { GD.PushWarning($"The save could not be read ({Found.How}). It is kept as {Found.Copy}."); Save(); }
         if (Found.Trouble is { } why) { _written = ""; Failed(why); }

@@ -42,7 +42,13 @@ public sealed class KeyMap
     public Dictionary<string, string> Changed = new();
     public string this[string id] => Changed.TryGetValue(id, out var k) ? k : ById[id].Default;
 
-    public void Put(string id, string key) { if (ById[id].Fixed) return; if (key == ById[id].Default) Changed.Remove(id); else Changed[id] = key; }
+    public void Put(string id, string key) { if (!Fits(id, key)) return; if (key == ById[id].Default) Changed.Remove(id); else Changed[id] = key; }
+    /// <summary>Whether this action can have this key. In a fight Enter starts it and leads on after it, so an order on it would never be heard, or would skip the result.</summary>
+    public static bool Fits(string id, string key) => ById[id] is { Fixed: false } a && (a.When == KeyWhen.Replay || Bare(key) is not ("Enter" or "Kp Enter"));
+    /// <summary>Whatever names keys on screen is out of date once this is another.</summary>
+    public string Print => Changed.Count == 0 ? "" : string.Join(' ', Changed.Select(c => $"{c.Key}={c.Value}"));
+    /// <summary>This is something the base does.</summary>
+    public static bool ForBase(string id) => ById[id].When == KeyWhen.Base;
     /// <summary>Gives the action this key, and whatever had the key gets this action's old one.</summary>
     public void Swap(string id, string other) { string a = this[id], b = this[other]; Put(id, b); Put(other, a); }
 

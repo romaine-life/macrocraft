@@ -36,8 +36,6 @@ public partial class BattleScreen : Node3D
     public bool Again;
     /// <summary>The squads the player makes, for the next try.</summary>
     public SquadNumbers Numbers = null!;
-    /// <summary>This fight has only just appeared, and with which key. Pressed twice by accident, that key must not start the fight as well: the briefing would be gone before anybody had read a word.</summary>
-    bool JustHere => _drawn < 2 || Clock - _shownAt < .4; int _drawn; double _shownAt; Key[] _cameWith = [];
     /// <summary>The enemy's waves, if this fight has them.</summary>
     public WaveWatch Waves = null!;
 
@@ -53,7 +51,7 @@ public partial class BattleScreen : Node3D
         Sel.UnionWith(Groups[Groups.Keys.OrderBy(g => (g + 9) % 10).FirstOrDefault(g => World.Units.Any(u => u.Kind.IsSoldier() && Groups[g].Contains(u.Id)), 1)]); Look(); // the first squad there is, with 0 as the tenth
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
-        FindMouse(); _cameWith = new[] { Key.Enter, Key.KpEnter, Key.Space }.Where(Input.IsKeyPressed).ToArray(); Invite(); if (Again) Begin();
+        FindMouse(); Invite(); if (Again) Begin();
     }
     public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
@@ -99,7 +97,7 @@ public partial class BattleScreen : Node3D
 
     public override void _Process(double delta)
     {
-        if (_drawn < 2 && ++_drawn == 2) _shownAt = Clock; float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); else FindMouse(); } HoldMouse(); if (!_covered) Camera(dt);
+        float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); else FindMouse(); } HoldMouse(); if (!_covered) Camera(dt);
         float speed = _speed * Profile.Tuning.GameSpeed * Ending(dt); bool run = Running && !Settled;
         if (run) _acc += dt * speed;
         // An order does not wait for the next step: the step is brought forward to this frame, and the clock pays the time back after.

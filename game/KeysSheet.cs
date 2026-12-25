@@ -41,7 +41,7 @@ public partial class KeysSheet : VBoxContainer
     public override void _Input(InputEvent e)
     {
         if (_waiting == null || e is not InputEventKey { Pressed: true, Echo: false } k || k.Keycode is Key.Ctrl or Key.Shift or Key.Alt or Key.Meta) return; GetViewport().SetInputAsHandled();
-        if (k.Keycode != Key.Escape) { _last = _waiting; _old = Keys.Map[_waiting]; string mod = k.CtrlPressed ? "Ctrl+" : k.AltPressed ? "Alt+" : k.ShiftPressed ? "Shift+" : ""; bool plain = KeyMap.Actions.First(a => a.Id == _waiting).Mods || _waiting is "left" or "right" or "up" or "down"; Keys.Map.Put(_waiting, (plain ? "" : mod) + Keys.Name(k)); Profile.Save(); Sfx.Play("click"); }
+        if (k.Keycode != Key.Escape) { _last = _waiting; _old = Keys.Map[_waiting]; string mod = k.CtrlPressed ? "Ctrl+" : k.AltPressed ? "Alt+" : k.ShiftPressed ? "Shift+" : ""; bool plain = KeyMap.Actions.First(a => a.Id == _waiting).Mods || _waiting is "left" or "right" or "up" or "down"; string key = (plain ? "" : mod) + Keys.Name(k); if (!KeyMap.Fits(_waiting, key)) { _note.Text = "Enter starts a fight and leads on after it, so it can't do anything else there. Press another key, or Esc."; return; } Keys.Map.Put(_waiting, key); Profile.Save(); Sfx.Play("click"); }
         _waiting = null; Show_();
     }
 }

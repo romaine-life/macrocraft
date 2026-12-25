@@ -26,8 +26,6 @@ public partial class BattleScreen
     public override void _Input(InputEvent ev)
     {
         if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return; Hurry(ev);
-        // The second half of a double-click on "Retry" or "Next fight" still belongs to that button.
-        if (JustHere && ev is InputEventMouseButton { DoubleClick: true }) { GetViewport().SetInputAsHandled(); return; }
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
@@ -192,15 +190,17 @@ public partial class BattleScreen
         if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Calls.Back(SideOf(was.Keys)); }
     }
 
+    /// <summary>What is listening for keys. Fight and base are asked together, because a key with Ctrl, Shift or Alt goes before the same one without, whoever has it.</summary>
+    KeyWhen Listening => Replaying ? KeyWhen.Replay : Sc.Economy ? KeyWhen.Fight | KeyWhen.Base : KeyWhen.Fight;
+    /// <summary>What this key does here, as the player has set it, or null.</summary>
+    public string? Means(InputEventKey k) => Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Listening).Id;
     void Press(InputEventKey k)
     {
         var key = k.Keycode;
-        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.Press(k) != true) _hud.OpenMenu(); return; }
-        if (!Started && JustHere && _cameWith.Contains(key)) return;
+        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.PutAway() != true) _hud.OpenMenu(); return; }
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
-        if (_base != null && !Replaying && _base.Press(k)) return;
-        var (id, mod) = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Replaying ? KeyWhen.Replay : KeyWhen.Fight); if (id == null) return; Touch(id);
+        if (Means(k) is not { } id || !Replaying && _base?.Press(id, k.ShiftPressed) == true) return; Touch(id);
         if (id.StartsWith("squad")) { Squad(id[^1] - '0', k); return; }
         if (id == "manual" || id.StartsWith("package")) { int slot = id == "manual" ? -1 : id[^1] - '1'; if (k.ShiftPressed) UsePackage(slot, true); else Lend(id, slot); return; }
         if (id.StartsWith("spot")) { Spot(id[^1] - '0', k.CtrlPressed); return; }

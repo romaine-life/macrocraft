@@ -197,11 +197,12 @@ public partial class BasePanel : Control
 
     // ------------------------------------------------------------------ keys
 
-    public bool Press(InputEventKey k)
+    /// <summary>Escape: puts away what is in the hand, or else what is open. Says whether there was anything.</summary>
+    public bool PutAway() { if (_menu || _learning || _placing != null) { Stop(); return true; } if (!_open || !Live) return false; Toggle(); return true; }
+    /// <summary>Does what a key stands for, if that is the base's business.</summary>
+    public bool Press(string id, bool shift)
     {
-        if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) { if (!_open || !Live) return false; Toggle(); return true; } Stop(); return true; }
-        if (Live && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id == "kind" && NextKind(k.ShiftPressed)) return true;
-        if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
+        if (id == "kind") return Live && NextKind(shift); if (!KeyMap.ForBase(id)) return false;
         if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id == "byhand") { Use(-1); return true; } if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
         if (id == "build") { if (_b.Waits()) return true; if (!Full) { No("Nothing can be built in this fight."); return true; } bool was = _menu; Stop(); _menu = !was; return true; }
         // Orders can be given faster than the screen is drawn, so the card is brought up to date first.
