@@ -25,6 +25,8 @@ public sealed partial class Unit
     public Doctrine? Learning; public float LearnLeft;
     /// <summary>Ordered by hand: twice as fast for a moment, and a depot is paid more for what is brought in. Then it has to rest.</summary>
     public float OvertimeLeft, OvertimeWait;
+    /// <summary>Somebody decided what soldiers from this building start with, even if that is nothing.</summary>
+    public bool Chosen;
     /// <summary>The squad a build plan put it in, and whether that squad's orders have it out fighting.</summary>
     public int Squad; public PlanAct? Mission;
 }
@@ -44,7 +46,9 @@ public sealed class Side
     /// <summary>When a worker last left to look at the enemy, and when one last got there.</summary>
     public int ScoutLeft = -99999, ScoutSaw = -99999;
     /// <summary>For the summary at the end.</summary>
-    public float Mined, Spent; public int WorkersLost, UnitsMade;
+    public float Mined, Spent; public int WorkersLost, SoldiersLost, UnitsMade;
+    /// <summary>Whether new soldiers start with a package that suits them when nobody chose one.</summary>
+    public bool Suits; public readonly Dictionary<UnitKind, Package> Suited = new();
 }
 
 public sealed partial class World
@@ -70,7 +74,7 @@ public sealed partial class World
 
     public void SetUpEconomy(Scenario s)
     {
-        FullBase = s.FullBase; BaseSites = s.Sites; MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; NodeSize = s.NodeSize; _miner = new int[s.Minerals.Count]; _crowd = new int[2, s.Minerals.Count];
+        FullBase = Bases[0].Suits = s.FullBase; BaseSites = s.Sites; MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; NodeSize = s.NodeSize; _miner = new int[s.Minerals.Count]; _crowd = new int[2, s.Minerals.Count];
         if (NodeSize > 0) NodeLeft = s.Minerals.Select(_ => NodeSize).ToArray();
         if (s.StandingOrders.Count > 0) SetPlan(0, BuildPlan.From(s.StandingOrders));
         if (FullBase)
@@ -266,7 +270,7 @@ public sealed partial class World
         if (u.Making.Count == 0 || (u.MakeLeft -= dt) > 0) return;
         var k = u.Making[0]; u.Making.RemoveAt(0); if (u.Making.Count > 0) u.MakeLeft = T[u.Making[0]].BuildTime;
         var dir = Dir(u.Rally - u.Pos); if (dir == default) dir = new(1, 0);
-        var n = Spawn(k, u.Team, u.Pos + dir * (u.S.Radius + T[k].Radius + 0.1f), k == UnitKind.Worker ? null : u.Package, MathF.Atan2(dir.Y, dir.X)); n.Tag = u.Tag; Bases[u.Team].UnitsMade++;
+        var n = Spawn(k, u.Team, u.Pos + dir * (u.S.Radius + T[k].Radius + 0.1f), StartsWith(u, k), MathF.Atan2(dir.Y, dir.X)); n.Tag = u.Tag; Bases[u.Team].UnitsMade++;
         if (k == UnitKind.Worker) n.Job = 1;
         else
         {
@@ -274,6 +278,12 @@ public sealed partial class World
             if (Vector2.Distance(u.Rally, u.Pos) > 1) n.Order = new() { Kind = OrderKind.Attack, Point = Map.PushOut(u.Rally, n.S.Radius) };
         }
         Events.Add(new(EvKind.Spawn, n.Pos, n.Pos, n.Id, n.Team, 1));
+    }
+
+    /// <summary>What a new unit starts with. Until somebody chooses a package for the building, a side run by hand gets the one that suits each kind.</summary>
+    Package? StartsWith(Unit b, UnitKind k)
+    {
+        var s = Bases[b.Team]; if (k == UnitKind.Worker) return null; if (b.Chosen || !s.Suits) return b.Package; if (!s.Suited.TryGetValue(k, out var p)) s.Suited[k] = p = Packages.Usual(k, false); return p;
     }
 
     /// <summary>Sending a worker to minerals, or to a building that is not finished, puts it to work there.</summary>
@@ -332,7 +342,7 @@ public sealed partial class World
             if (u.Plot is not { } p) { u.Job = 1; return; }
             if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
             u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); u.Job = 1; return; }
-            var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; b.Package = Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind)?.Package;
+            var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; if (Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind) is { } like) { b.Package = like.Package; b.Chosen = like.Chosen; }
             u.Site = b.Id; u.Job = 5; return;
         }
         if (Get(u.Site) is not { } site || site.Ready) { u.Site = 0; u.Job = 1; return; }

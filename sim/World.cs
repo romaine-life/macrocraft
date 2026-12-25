@@ -108,7 +108,7 @@ public sealed partial class World
         BlowDeadKegs();
         for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].Alive)
         {
-            var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i); _march.Remove(u.Id);
+            var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; else if (u.Kind.IsSoldier()) Bases[u.Team].SoldiersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i); _march.Remove(u.Id);
         }
         Tick++;
         Judge();
@@ -139,6 +139,7 @@ public sealed partial class World
         if (c.SetsPackage)
         {
             // Queued behind other orders, the change waits for its turn: go there, then switch.
+            foreach (var u in us) u.Chosen |= u.S.Building;
             foreach (var u in us) if (c.Queue && u.Order.Kind != OrderKind.Idle) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
             int now = c.Queue ? us.Count(u => u.Order.Kind == OrderKind.Idle) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
         }

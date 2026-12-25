@@ -104,7 +104,7 @@ public partial class SquadTabs : Drawn
         {
             bool jam = AbilityBar.Off(us);
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
-            var by = us.GroupBy(u => u.Package, ReferenceEqualityComparer.Instance).Select(q => (P: (Package?)q.Key, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
+            var by = us.GroupBy(u => u.Package?.Name).Select(q => (P: q.First().Package, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
             if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
             else if (pk != null || !building) Text(p + new Vector2(right, 43), jam ? "off" : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, jam ? Models.Violet : tint, -1, HorizontalAlignment.Right);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
@@ -182,7 +182,7 @@ public partial class CommandCard : Drawn
                 bool open = B.Sc.CanEdit && !B.Started; if (open) Cell(r, false); Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, open ? Ui.Text : Ui.Quiet with { A = .7f }); if (open) Text(r.Position + new Vector2(10, 88), "Choose", 17, Over(r) ? Colors.White : Grid.Soft); Glow(r, id);
                 Spots.Add((r, _ => { B.Touch(id); B.ChooseFor(slot); }, open ? new("Choose a package", "Click or press the key, then pick what should be on it.", Keys.Map.Cap(id)) : new("Nothing on this key", B.Sc.CanEdit ? "You can fill it before a fight starts." : "This fight hands you its packages.", Keys.Map.Cap(id)))); continue;
             }
-            var tint = BattleScreen.SlotTint(slot); int using_ = sel.Count(u => ReferenceEquals(u.Package, p)), all = army.Count(u => ReferenceEquals(u.Package, p)); bool on = using_ > 0 && using_ == sel.Count;
+            var tint = BattleScreen.SlotTint(slot); bool Runs(UnitFrame u) => slot < 0 ? u.Package == null : B.SlotOf(u.Package) == slot; int using_ = sel.Count(Runs), all = army.Count(Runs); bool on = using_ > 0 && using_ == sel.Count;
             Cell(r, on); if (on) DrawRect(r.Grow(-1), Ui.Accent, false, 1);
             Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0 && !B.Lent(id)) Text(r.Position + new Vector2(Grid.Cell - 9, 27), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right);
             if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);

@@ -123,6 +123,8 @@ public static class Skirmish
             if (l.Do == PlanAct.Train && l.Make.IsSoldier()) l.UpTo = MathF.Max(1, MathF.Round(l.UpTo * .6f));
             if (l.Do != PlanAct.March) continue; foreach (var w in l.When) { if (w.Kind == PlanCond.Waiting) w.Value = MathF.Max(5, w.Value * .35f); if (w.Kind == PlanCond.Before) w.Value = 480; } l.When.Add(After(o == Opening.Rush ? 240 : 330));
         }
+        // Smaller numbers can make two lines say the same.
+        var said = new HashSet<string>(); p.Lines.RemoveAll(l => l.Do is PlanAct.Train or PlanAct.Build && !said.Add(PlanText.Describe(l)));
     }
     /// <summary>Sends a worker to look, and answers what it finds: towers and rifles against a rush, an early attack on greed, a quick second depot when they are hiding behind towers.</summary>
     static void Sharpen(BuildPlan p, Opening o)

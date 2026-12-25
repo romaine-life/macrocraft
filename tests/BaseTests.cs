@@ -33,6 +33,17 @@ public class BaseTests
     [Fact] public void EveryDepotSiteHasMineralsAndFits() { var w = Empty(); foreach (var p in w.BaseSites) { Assert.Equal(6, w.MineralNodes.Count(m => Vector2.Distance(m, p) < 10)); if (!w.Units.Any(u => u.Kind == UnitKind.Depot && u.Pos == p)) Assert.True(w.CanPlace(UnitKind.Depot, 0, p)); } }
     [Fact] public void AWorkshopNeedsABarracks() { var w = Empty(500); Place(w, UnitKind.Workshop); w.Step(); Assert.Equal(500, w.Minerals[0]); Assert.Empty(w.Bases[0].Plots); }
 
+    [Fact] public void SoldiersStartWithAPackageThatSuitsThemUntilYouChooseOne()
+    {
+        var w = Empty(2000); Place(w, UnitKind.Barracks); Run(w, 40); var b = w.Units.First(u => u.Kind == UnitKind.Barracks && u.Team == 0); void Go(UnitKind k) { w.Issue(new(0, OrderKind.Idle, [b.Id], Train: k)); Run(w, 25); }
+        Go(UnitKind.Brawler); Assert.Equal(Packages.Usual(UnitKind.Brawler, false).Name, w.Units.Single(u => u.Kind == UnitKind.Brawler).Package!.Name);
+        w.Issue(new(0, OrderKind.Idle, [b.Id], SetsPackage: true)); Go(UnitKind.Rifle); Assert.Null(w.Units.Single(u => u.Kind == UnitKind.Rifle).Package);
+        var kite = Packages.Kite(); w.Issue(new(0, OrderKind.Idle, [b.Id], SetsPackage: true, Package: kite)); Go(UnitKind.Runner); Assert.Same(kite, w.Units.Single(u => u.Kind == UnitKind.Runner).Package);
+        // A second barracks does as the first one was told.
+        Place(w, UnitKind.Barracks); Run(w, 40); Assert.All(w.Units.Where(u => u.Kind == UnitKind.Barracks && u.Team == 0), x => Assert.Same(kite, x.Package));
+    }
+    [Fact] public void TheEnemysPlansSayEverythingOnce() { foreach (var l in Enum.GetValues<Level>()) foreach (var o in Enum.GetValues<Opening>()) { var p = Skirmish.Enemy(l, o); var bought = p.Lines.Where(x => x.Do is PlanAct.Train or PlanAct.Build).Select(PlanText.Describe).ToList(); if (l == Level.Recruit) Assert.Equal(bought.Distinct().Count(), bought.Count); } }
+
     // ---- limits and money
 
     [Fact] public void DepotsLimitHowManyPeopleThereCanBe() { var w = Planned(9999, Train(UnitKind.Worker, 60)); w.T.PeoplePerDepot = 10; Run(w, 60); Assert.Equal(10, w.People(0)); Assert.Equal(LineState.Full, w.Bases[0].States[0]); }
