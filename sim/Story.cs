@@ -187,7 +187,7 @@ public sealed class Story
                 bool main = ever >= .6f * field.Foes.Values.Count(u => a.Reachers.Contains(u.Kind)); string alive = there < ever ? $"{there} of {ever}" : ever == 2 ? "both" : $"all {ever}";
                 yield return (a.Reached / taken * .55f, "reached", $"{kinds} {(!main ? $"got close enough to do {Pct(share)} of the damage to {low}" : $"reached {low} at {Clock(a.ReachedAt)}{(ever > 1 ? $" with {alive} still alive" : "")}{(share < .95f ? $", and did {Pct(share)} of the damage" : "")}")}. {Backs(q, frames, many)}");
             }
-            if (a.Shots == 0 && !many && Squads.Count > 1 && Squads.Any(x => x.Shots > 0) && q.Kind != UnitKind.Decoy) yield return (.65f, "unused", $"{who} never attacked anything.");
+            if (a.Shots == 0 && !many && Squads.Count > 1 && Squads.Any(x => x.Shots > 0) && q.Kind != UnitKind.Decoy && t[q.Kind].Damage > 0) yield return (.65f, "unused", $"{who} never attacked anything.");
         }
     }
     static string Owned(string name) => name.EndsWith('s') ? name + "'" : name + "'s";
