@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class TipPanel : Drawn
 {
     const float Wait = .28f, Line = 23; readonly Drawn[] _over; Tip? _tip; Rect2 _spot; Drawn? _from; float _for, _warm; readonly List<(string Text, int Size, Color Tint, float In, float Down)> _lines = new();
-    public TipPanel(BattleScreen b, params Drawn[] over) : base(b) { _over = over; MouseFilter = MouseFilterEnum.Ignore; Visible = false; }
+    public TipPanel(BattleScreen b, params Drawn[] over) : base(b) { _over = over; MouseFilter = MouseFilterEnum.Ignore; Visible = false; ZIndex = 1; /* In front of the briefing, which reaches down to the card. */ }
     /// <summary>The package whose tip is up, if it is one.</summary>
     public Package? Reading => Visible ? _tip?.Rules : null;
 

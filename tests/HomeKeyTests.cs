@@ -148,4 +148,13 @@ public class HomeKeyTests(ITestOutputHelper log)
         Assert.Equal("Encircle. Press E.", HomeKeys.Spell("Encircle. Press {Encircle}.", Early)); Assert.Equal("R is Guard, Q is Kite.", HomeKeys.Spell("{Guard} is Guard, {Kite} is Kite.", Fronts)); Assert.Equal("{Press}", HomeKeys.Spell("{Press}", Early)); Assert.Equal("Press W", HomeKeys.Spell("Press {Press}", Bet));
         Assert.Contains("Press E", Early.Lesson); var k = new KeyMap(); k.Put("package3", "Mouse"); Assert.Contains("Press Mouse, then attack", k.InWords(Early.Lesson));
     }
+
+    /// <summary>A base run by hand: whoever comes out of the barracks starts with the player's version, and the same orders still give the same fight.</summary>
+    [Fact] public void SoldiersTrainedByHandStartWithThePlayersVersion()
+    {
+        var mine = Packages.Kite().Clone(); mine.Name = "My kite"; var s = Skirmish.Make(new BuildPlan(), "test"); s.StartMinerals = 2000; s.Suited = new() { [UnitKind.Rifle] = mine }; var w = s.Build(new Tuning(), 1); void Run(int secs) { for (int i = 0; i < secs * World.Rate; i++) w.Step(); }
+        w.Issue(new(0, OrderKind.Idle, [], w.FindSpot(UnitKind.Barracks, 0, Macrocraft.Sim.Place.NearHome)!.Value, Build: UnitKind.Barracks)); Run(40); var b = w.Units.First(u => u.Kind == UnitKind.Barracks && u.Team == 0);
+        foreach (var k in new[] { UnitKind.Rifle, UnitKind.Brawler }) w.Issue(new(0, OrderKind.Idle, [b.Id], Train: k)); Run(45); Package? Has(World x, UnitKind k) => x.Units.Single(u => u.Team == 0 && u.Kind == k).Package;
+        Assert.Same(mine, Has(w, UnitKind.Rifle)); Assert.Equal("Encircle", Has(w, UnitKind.Brawler)!.Name); Assert.Same(mine, Has(World.Rerun(s, w.T, w.Log, w.Tick), UnitKind.Rifle));
+    }
 }

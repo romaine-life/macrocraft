@@ -80,7 +80,7 @@ public sealed partial class World
 
     public void SetUpEconomy(Scenario s)
     {
-        FullBase = Bases[0].Suits = s.FullBase; BaseSites = s.Sites; MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; NodeSize = s.NodeSize; _miner = new int[s.Minerals.Count]; _crowd = new int[2, s.Minerals.Count];
+        FullBase = Bases[0].Suits = s.FullBase; foreach (var (k, p) in s.Suited ?? []) Bases[0].Suited[k] = p; BaseSites = s.Sites; MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; NodeSize = s.NodeSize; _miner = new int[s.Minerals.Count]; _crowd = new int[2, s.Minerals.Count];
         if (NodeSize > 0) NodeLeft = s.Minerals.Select(_ => NodeSize).ToArray();
         if (s.StandingOrders.Count > 0) SetPlan(0, BuildPlan.From(s.StandingOrders));
         if (FullBase)

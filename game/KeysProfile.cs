@@ -50,6 +50,9 @@ public sealed partial class Profile
 
     /// <summary>The player's version of one of the game's packages.</summary>
     public static Package Yours(Package p, Scenario s) => Hand.Yours(p, Known(s), Home);
+    /// <summary>What soldiers start with that are trained by hand: the player's version of the package that suits their kind. What is on a key is the very package that the key gives.</summary>
+    public static Dictionary<UnitKind, Package> Suited(Scenario s, List<Package> onKeys) => Enum.GetValues<UnitKind>().Where(k => k.IsSoldier()).Select(k => (Kind: k, Was: Packages.Usual(k, false))).Select(x => (x.Kind, x.Was, Now: Yours(x.Was, s))).Where(x => x.Now.Name != x.Was.Name)
+        .ToDictionary(x => x.Kind, x => onKeys.Find(p => p.Name == x.Now.Name) ?? x.Now.Clone());
     /// <summary>A plan ready to run: where it names one of the game's packages, new units get the player's version of it.</summary>
     public static BuildPlan Ready(BuildPlan plan, Scenario s)
     {
@@ -74,7 +77,7 @@ public sealed partial class Profile
     public static string? NewKeys(Scenario s) => s.Id == Campaign.All.FirstOrDefault(x => x.CanEdit)?.Id && !I.Won.Contains(s.Id) && !I.LostTo.Contains(s.Id)
         ? $"From now on these four keys are yours in every fight: {Cap(0)} gives ground, {Cap(1)} stands, {Cap(2)} goes round them, and {Cap(3)} is what the fight lends you." : null;
     /// <summary>For scripted runs: what is on the keys in one fight, and in all of them.</summary>
-    public static string KeyLine(Scenario s) => Keyed(s) is var d ? $"{s.Id}: {string.Join(", ", d.Keys.Select((p, i) => $"{Cap(i)} {p?.Name ?? "-"}"))}{(d.Spare.Count == 0 ? "" : " spare " + string.Join(", ", d.Spare.Select(p => p.Name)))}" : "";
+    public static string KeyLine(Scenario s) => Keyed(s) is var d ? $"{s.Id}: {string.Join(", ", d.Keys.Select((p, i) => $"{Cap(i)} {p?.Name ?? "-"}"))}{(d.Spare.Count == 0 ? "" : " spare " + string.Join(", ", d.Spare.Select(p => p.Name)))}{(s.Suited is { Count: > 0 } n ? " new ones " + string.Join(", ", n.Select(x => $"{x.Key} {x.Value.Name}")) : "")}" : "";
     public static string KeyTable() => string.Join("\n", Campaign.All.Concat(Challenges.All).Append(EndlessRounds.Make(1, Tuning)).Append(Skirmish.Make(Level.Sergeant, Opening.Steady)).Append(Anywhere).Select(s => "keys: " + KeyLine(s)));
     static string Cap(int key) => Game.Keys.Map.Cap("package" + (key + 1));
 

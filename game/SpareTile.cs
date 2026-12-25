@@ -11,6 +11,7 @@ public partial class BattleScreen
     void DealKeys()
     {
         var d = Profile.Keyed(Sc); Slots = d.Keys.Select((p, i) => Same(Slots[i], p)).ToArray(); var was = Spare; Spare = d.Spare.Select(p => Same(was.Find(x => x.Name == p.Name), p)!).ToList();
+        if (World == null && Sc.FullBase) Sc.Suited = Profile.Suited(Sc, [.. Slots.OfType<Package>(), .. Spare]);
         static Package? Same(Package? had, Package? now) => had?.ToJson() == now?.ToJson() ? had : now?.Clone();
     }
     /// <summary>Which of the four keys a package is on, or a place after them if it is a click away, or -1. For finding it again in the next try.</summary>
@@ -38,7 +39,7 @@ public partial class CommandCard
     void SpareTile(Rect2 r, List<UnitFrame> sel)
     {
         var p = B.SpareFor(sel); bool on = sel.Count > 0 && sel.TrueForAll(u => u.Package?.Name == p.Name), ready = B.Sc.CanEdit && !B.Started; string cap = Keys.Map.Cap("package" + (HomeKeys.Lent + 1)); Cell(r, on); if (on) DrawRect(r.Grow(-1), Ui.Accent, false, 1);
-        Text(r.Position + new Vector2(10, 21), p.Name, Grid.Small, on || Over(r) ? Colors.White : Grid.Soft, r.Size.X - 18); Glow(r, "spare");
+        int size = Grid.Small; while (size > 13 && Wide(p.Name, size) > r.Size.X - 18) size--; Text(r.Position + new Vector2(10, 21), p.Name, size, on || Over(r) ? Colors.White : Grid.Soft, r.Size.X - 18); Glow(r, "spare");
         Spots.Add((r, b => { B.Touch("spare"); if (b.ButtonIndex == MouseButton.Right && ready) B.SwapSpare(p); else B.UseSpare(p, b.ShiftPressed); }, !Over(r) ? null : new(p.Name, $"{p.Note}\n{(ready ? $"Click to give it, right-click to have it on {cap}." : "Click to give it to whoever is selected.")}", "", p)));
     }
 }
