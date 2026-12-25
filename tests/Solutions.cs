@@ -31,7 +31,7 @@ public static class Solutions
         ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, RiflesFirst)],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
         ["three-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(Packages.Press(), DodgeStraight))],
-        ["home-fire"] = [new(0, 4, StandForRunners), new(0, 1, StandForRunners)],
+        ["home-fire"] = [new(0, 4, Packages.Kite()), new(0, 1, Packages.Kite())],
     };
 
     /// <summary>Plays a fight unattended: attack toward the enemy, and again toward whatever is left once idle.</summary>
@@ -39,7 +39,7 @@ public static class Solutions
     {
         var w = s.Build(tuning ?? new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
         var todo = (steps ?? []).ToList();
-        if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = 10 }, new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 40 }]));
+        if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         while (w.Winner < 0)
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
@@ -54,7 +54,8 @@ public static class Solutions
                 {
                     var us = g.Select(w.Get).Where(u => u != null && !u.S.Building && u.Order.Kind == OrderKind.Idle).ToList(); if (us.Count == 0) continue;
                     var mid = us.Aggregate(Vector2.Zero, (a, u) => a + u!.Pos) / us.Count; var e = w.Units.Where(u => u.Team == 1).OrderBy(u => Vector2.Distance(u.Pos, mid)).FirstOrDefault();
-                    if (e != null) w.Issue(new(0, OrderKind.Attack, us.Select(u => u!.Id).ToArray(), e.Pos));
+                    var goal = s.Rally ?? e?.Pos; // with a base to guard, hold the gap instead of wandering off
+                    if (goal is { } at) w.Issue(new(0, OrderKind.Attack, us.Select(u => u!.Id).ToArray(), at));
                 }
             w.Step();
         }

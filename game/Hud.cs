@@ -92,7 +92,7 @@ public partial class Hud : Control
     public void ToggleMenu()
     {
         if (_menu != null) { _menu.QueueFree(); _menu = null; _b.Paused = false; return; }
-        if (_b.Over && !_b.Replaying) return; var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), Ui.Btn("Carry on", ToggleMenu), Ui.Btn("Start over (F5)", _b.Retry), Ui.Btn("Packages (F4)", PackagesScreen.Toggle), Ui.Btn("Tuning (F10)", TuningPanel.Toggle), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b))), Ui.Btn("Leave", Main.I.ShowMenu)); _menu = new PanelContainer(); _center.AddChild(_menu.With(v));
+        if (_b.Over && !_b.Replaying) return; var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), Ui.Btn("Carry on", ToggleMenu), Ui.Btn("Start over (F5)", _b.Retry), Ui.Btn("Packages (F4)", PackagesScreen.Toggle), Ui.Btn("Tuning (F10)", TuningPanel.Toggle), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b))), Ui.Btn("Controls (F1)", () => Main.I.OpenSheet(Sheet.Controls())), Ui.Btn("Settings", () => Main.I.OpenSheet(Sheet.Settings())), Ui.Btn("Leave", Main.I.ShowMenu)); _menu = new PanelContainer(); _center.AddChild(_menu.With(v));
     }
 }
 

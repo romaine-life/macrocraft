@@ -11,7 +11,7 @@ public sealed class Profile
     public Dictionary<string, string[]> Slots { get; set; } = new();
     /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
     public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
-    public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; }
+    public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
 
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
     /// <summary>Scripted runs use their own save so they never touch the player's.</summary>

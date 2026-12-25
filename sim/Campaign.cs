@@ -171,10 +171,10 @@ public static class Campaign
             new(0, UnitKind.Rifle, 8, 25, 21) { Group = 1, PerRow = 4 },
             new(1, UnitKind.Brawler, 2, 62, 21) { At = 12, Attack = new(9, 21), Package = Packages.Chaser() },
             new(1, UnitKind.Runner, 5, 64, 21) { At = 38, Attack = new(9, 21), Package = Packages.Chaser() },
-            new(1, UnitKind.Brawler, 4, 62, 21) { At = 62, Attack = new(9, 21), Package = Packages.Chaser() },
-            new(1, UnitKind.Shieldbearer, 2, 62, 21) { At = 92, Attack = new(9, 21), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 4, 65, 21) { At = 93, Attack = new(9, 21), Package = Packages.Behind(), PerRow = 6 },
-            new(1, UnitKind.Runner, 8, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
-            new(1, UnitKind.Brawler, 5, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 2, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
+            new(1, UnitKind.Brawler, 5, 62, 21) { At = 62, Attack = new(9, 21), Package = Packages.Chaser() },
+            new(1, UnitKind.Shieldbearer, 3, 62, 21) { At = 92, Attack = new(9, 21), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 5, 65, 21) { At = 93, Attack = new(9, 21), Package = Packages.Behind(), PerRow = 6 },
+            new(1, UnitKind.Runner, 10, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 8, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 3, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
         },
     };
 }
