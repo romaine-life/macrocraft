@@ -32,6 +32,8 @@ public sealed record BotPlan
     public bool Swing { get; init; } = true;
     public bool Dodge { get; init; } = true;
     public bool Fallback { get; init; }
+    /// <summary>Use the ability key by hand.</summary>
+    public bool Abilities { get; init; } = true;
     /// <summary>Drive all units of one kind as one squad, whatever group they started in.</summary>
     public bool Merge { get; init; }
     /// <summary>Send everyone at the same enemy instead of each squad at its nearest.</summary>
@@ -82,7 +84,7 @@ public sealed record BotPlan
 /// has a limited number of actions a minute, orders whole squads, and can only order squads near where it is looking.
 /// Call <see cref="Act"/> once before each World.Step.
 /// </summary>
-public sealed class HumanBot
+public sealed partial class HumanBot
 {
     /// <summary>Squads farther than this from where the player is looking cannot be given orders.</summary>
     public const float Screen = 20;
@@ -94,13 +96,13 @@ public sealed class HumanBot
     public readonly List<Deed> Deeds = new();
     public Vector2 Focus { get; private set; }
 
-    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled; public Package? Pkg; }
+    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled, Aiming, FieldUp; public float Rest; public Vector2 AimDir; public Package? Pkg; }
     struct ShellSight { public Vector2 Src, At; public int Fired, Lands; }
     sealed class View { public int Tick; public float Minerals; public readonly List<Sight> Mine = new(), Foes = new(); public readonly List<ShellSight> Shells = new(); }
     sealed class Squad
     {
         public int Key; public UnitKind Kind; public readonly List<Sight> Us = new(); public Vector2 Mid; public float Share;
-        public int NextAt, AttackAt = -999, ShotAt = -999, SwungAt = -999, FellAt = -999, SwapAt = -999, LookedAt, Pkg = -1, Target; public bool MoveNext, Attacking, Ordered; public Vector2 Home; public int DodgeOf = -1; public bool WillDodge;
+        public int NextAt, AttackAt = -999, ShotAt = -999, SwungAt = -999, FellAt = -999, SwapAt = -999, UseAt, LookedAt, Pkg = -1, Target; public bool MoveNext, Attacking, Ordered; public Vector2 Home; public int DodgeOf = -1; public bool WillDodge;
     }
     readonly record struct Want(float Priority, Command Cmd, Action<int> Done);
 
@@ -141,9 +143,9 @@ public sealed class HumanBot
     void Record(World w)
     {
         var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Minerals = w.Minerals[0]; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear();
-        foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null, Pkg = u.Package });
+        foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null, Pkg = u.Package, Rest = u.AbilityLeft, FieldUp = u.FieldWanted });
         // Rules are fooled by decoys; a person can see they are cloth.
-        foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare });
+        foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Aiming = u.HookAim > 0, AimDir = u.HookDir });
         foreach (var s in w.Shells) if (s.Team == 1) v.Shells.Add(new() { Src = s.Src, At = s.VictimAt, Fired = s.Fired, Lands = s.Lands });
     }
 
@@ -271,6 +273,8 @@ public sealed class HumanBot
         }
 
         if (_p.Dodge && Shell(q) is { } dodge) return dodge;
+        if (_p.Dodge && HookDodge(q) is { } step) return step;
+        if (Ability(q, near) is { } use2) return use2;
         if (t < q.NextAt) return null;
 
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be

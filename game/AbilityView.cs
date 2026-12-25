@@ -21,7 +21,7 @@ public partial class BattleView
             // The barrel turns as far as it has rolled.
             case UnitKind.Keg: v.Raise = 0; v.Puff = (v.Puff - (moving ? f.Vel.Length() * dt / .38f : 0)) % MathF.Tau; arm.Rotation = new(0, 0, v.Puff); arm.Scale = Vector3.One * (1 + .14f * f.Fuse * MathF.Abs(MathF.Sin(f.Fuse * 22))); break;
             // Draws the harpoon back while aiming. It is gone from his hand while it is out.
-            case UnitKind.Harpooner: arm.Position = new(.02f - f.HookAim * .45f + v.Kick * .35f, .95f, .3f); arm.Rotation = new(0, 0, f.HookAim > 0 ? .08f : .35f - v.Kick * .5f); break;
+            case UnitKind.Harpooner: arm.Visible = !f.Thrown; arm.Position = new(.02f - f.HookAim * .45f + v.Kick * .35f, .95f, .3f); arm.Rotation = new(0, 0, f.HookAim > 0 ? .08f : .35f - v.Kick * .5f); break;
             case UnitKind.Medic: arm.Rotation = new(0, 0, Mathf.MoveToward(arm.Rotation.Z, f.Mends != 0 ? -.45f : 0, dt * 5)); break;
             case UnitKind.Jammer: v.Puff += dt * (f.Field >= 1 ? 7 : f.Field * 5); arm.Rotation = new(MathF.Sin(v.Puff * 1.7f) * .05f * f.Field, -v.Puff, 0); arm.Scale = Vector3.One * (.82f + .18f * f.Field); break;
         }
@@ -29,7 +29,7 @@ public partial class BattleView
 
     void DrawAbilities(Frame b, float k)
     {
-        float now = Time.GetTicksMsec() * .001f;
+        float now = Time.GetTicksMsec() * .001f; bool ringed = false;
         for (int i = 0; i < b.Units.Length; i++)
         {
             var u = b.Units[i]; if (!_views.TryGetValue(u.Id, out var v) || !v.M.Root.Visible) continue; var at = v.At; bool mine = u.Team == 0, chosen = Selected.Contains(u.Id);
@@ -39,7 +39,7 @@ public partial class BattleView
                     if (u.Fuse > 0) _fx.Flat(Shape.Danger, at + new Vector3(0, .05f, 0), u.Reach, mine ? Calm : Alarm, u.Fuse, .35f, 1.35f); else if (chosen) _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Calm with { A = .16f }, .03f, .3f, 1);
                     _fx.Facing(Shape.Glow, at + new Vector3(0, .95f + MathF.Sin(now * 31 + u.Id) * .02f, 0), .16f + .3f * u.Fuse, Fire, 0, 1, 1.4f + u.Fuse * 2); if (u.Fuse > 0 && _fx.R() < .6f) _fx.Chip(at + new Vector3(0, 1, 0), new(_fx.R(-2, 2), _fx.R(1, 3), _fx.R(-2, 2)), Fire, .04f, .25f); break;
                 case UnitKind.Harpooner:
-                    if (u.HookAim > 0) Line(at, W(u.HookDir), u.Reach, mine ? Calm : Alarm, u.HookAim); else if (chosen && u.AbilityLeft <= 0) _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Calm with { A = .22f }, .02f, .3f, 1); break;
+                    if (u.HookAim > 0) Line(at, W(u.HookDir), u.Reach, mine ? Calm : Alarm, u.HookAim); else if (chosen && u.AbilityLeft <= 0 && !ringed) { ringed = true; _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Calm with { A = .2f }, .012f, .3f, 1); } break;
                 case UnitKind.Medic when u.Mends != 0 && _views.TryGetValue(u.Mends, out var f):
                 {
                     var from = at + new Vector3(0, 1.15f, 0); var to = f.At + new Vector3(0, .7f, 0); int n = (int)(from.DistanceTo(to) / .16f) + 2; float w = .10f + .16f * u.Warmth; var c = Models.Healing;

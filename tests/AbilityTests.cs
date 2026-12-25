@@ -87,4 +87,29 @@ public class AbilityTests(ITestOutputHelper log)
         var t = new Tuning(); float a = ours.Sum(e => t[e.Kind].Cost * e.Count), b = theirs.Sum(e => t[e.Kind].Cost * e.Count); Assert.InRange(a / b, .88f, 1.12f);
         var x = new Batch(new Matchup { Ours = ours.ToList(), Theirs = theirs.ToList() }.Build(), t, 60); x.Work.Wait(); log.WriteLine($"{what}: {x.WinRate:0%} ({a:0} against {b:0})"); return x.WinRate;
     }
+    const float Beats = .6f, LosesTo = .35f;
+    [Fact] public void KegsBeatCrowdsAndLoseToSpacingAndShields()
+    {
+        Matchup.Entry[] kegs = [E(UnitKind.Keg, 10, Packages.RollIn())];
+        Assert.True(Rate("kegs v brawlers", kegs, [E(UnitKind.Brawler, 6, Packages.Chaser())]) >= Beats); Assert.True(Rate("kegs v runners", kegs, [E(UnitKind.Runner, 11, Packages.Chaser())]) >= Beats);
+        Assert.True(Rate("kegs v rifles in loose order", kegs, [E(UnitKind.Rifle, 9, Packages.LooseOrder())]) <= LosesTo); Assert.True(Rate("kegs v shieldbearers", [E(UnitKind.Keg, 9, Packages.RollIn())], [E(UnitKind.Shieldbearer, 4, Packages.Chaser())]) <= LosesTo);
+        Assert.True(Rate("kegs at the nearest thing v idle rifles", [E(UnitKind.Keg, 10, Packages.ShortFuse())], [E(UnitKind.Rifle, 9, null)]) + .3f < Rate("kegs at the crowd v idle rifles", kegs, [E(UnitKind.Rifle, 9, null)]));
+    }
+    [Fact] public void HarpoonersBeatLobbersAndKitersAndLoseToSidestepsAndShields()
+    {
+        Matchup.Entry[] hooks = [E(UnitKind.Harpooner, 4, Packages.HookAndHaul())];
+        Assert.True(Rate("harpooners v lobbers", hooks, [E(UnitKind.Lobber, 3, Packages.Gunner())]) >= Beats); Assert.True(Rate("harpooners v kiting rifles", hooks, [E(UnitKind.Rifle, 7, Packages.Kite())]) >= Beats);
+        Assert.True(Rate("harpooners v rifles that sidestep", hooks, [E(UnitKind.Rifle, 7, Packages.LooseOrder())]) <= LosesTo); Assert.True(Rate("harpooners v shieldbearers", hooks, [E(UnitKind.Shieldbearer, 4, Packages.Chaser())]) <= LosesTo);
+    }
+    [Fact] public void MedicsHelpInLongFightsAndLoseToFocusedDamage()
+    {
+        Matchup.Entry[] With(Package p) => [E(UnitKind.Shieldbearer, 4, Packages.Chaser()), E(UnitKind.Medic, 2, p)]; Matchup.Entry[] brawlers = [E(UnitKind.Brawler, 8, Packages.Chaser())];
+        Assert.True(Rate("shieldbearers and medics v brawlers", With(Packages.PatchUp()), brawlers) >= Beats); Assert.True(Rate("shieldbearers and medics v encircling brawlers", With(Packages.PatchUp()), [E(UnitKind.Brawler, 8, Packages.Encircle())]) <= LosesTo);
+    }
+    [Fact] public void JammersBeatPackagesAndDoNothingAgainstUnitsThatNeedNone()
+    {
+        Matchup.Entry[] kiters = [E(UnitKind.Rifle, 10, Packages.Kite())];
+        float with = Rate("four shieldbearers and a jammer v kiting rifles", [E(UnitKind.Shieldbearer, 4, Packages.Chaser()), E(UnitKind.Jammer, 1, Packages.Blackout())], kiters), without = Rate("five shieldbearers v kiting rifles", [E(UnitKind.Shieldbearer, 5, Packages.Chaser())], kiters);
+        Assert.True(with >= Beats && without <= LosesTo, $"{with:0%} with, {without:0%} without"); Assert.True(Rate("kiting rifles and their own jammer v brawlers", [E(UnitKind.Rifle, 8, Packages.Kite()), E(UnitKind.Jammer, 1, Packages.Blackout())], [E(UnitKind.Brawler, 7, Packages.Chaser())]) <= LosesTo);
+    }
 }

@@ -287,11 +287,11 @@ public sealed partial class World
 public partial struct UnitFrame
 {
     /// <summary>The friend being mended, or zero.</summary>
-    public int Mends; public float Warmth, Field, Reach, AbilityLeft, Rest, HookAim, Fuse; public bool Jammed, Dazed; public Vector2 HookDir;
+    public int Mends; public float Warmth, Field, Reach, AbilityLeft, Rest, HookAim, Fuse; public bool Jammed, Dazed, Thrown; public Vector2 HookDir;
     static float Share(float a, float b) => b <= 0 ? 0 : Math.Clamp(a / b, 0, 1);
     internal void Fill(Unit u, World w)
     {
-        Mends = u.Mending ? u.MendId : 0; Warmth = Share(u.MendFor, w.T.MendWarmUp); Field = u.Field; Reach = u.Kind == UnitKind.Keg ? u.S.Splash : u.S.Reach; AbilityLeft = Share(u.AbilityLeft, u.S.Rest); HookDir = u.HookDir; Rest = u.S.Rest;
+        Mends = u.Mending ? u.MendId : 0; Warmth = Share(u.MendFor, w.T.MendWarmUp); Field = u.Field; Reach = u.Kind == UnitKind.Keg ? u.S.Splash : u.S.Reach; AbilityLeft = Share(u.AbilityLeft, u.S.Rest); HookDir = u.HookDir; Rest = u.S.Rest; Thrown = u.Rope != null;
         HookAim = u.HookAim > 0 ? 1 - Share(u.HookAim, u.S.Prepare) * .99f : 0; Fuse = u.Fuse > 0 ? 1 - Share(u.Fuse, u.S.Prepare) * .99f : 0; Jammed = u.Jammed; Dazed = u.HookedBy != 0 || u.Dazed > 0;
     }
 }
