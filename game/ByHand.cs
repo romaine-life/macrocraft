@@ -88,6 +88,8 @@ public partial class ByHand : BattleScreen
     {
         if (n.Plain) return !copy.Passed ? n.Word : (me.Passed ? "Standing and shooting is enough here." : "To stand and shoot is all I could make of it, and here that does better than your hands did.") + " See how it does in 100 runs.";
         string next = n.Package!.Attack.Find(x => x.Do is Act.BackAway or Act.Chase && x.Value > 0) is { } r ? $"The {r.Value:0.##} is my guess. Change it in the drill and watch the 100 runs." : "Try it in the drill, then change one thing and look again.";
+        // Without this the rules would pass for everything the hands did.
+        if (!copy.Passed && n.Facts.Unsaid != "") return $"{n.Facts.Unsaid}, so it isn't in these rules. {next}";
         return (copy.Passed ? me.Passed ? "It works by hand and it works written down, with your hands free for the rest of the battle. " : "Written down, the same idea works: a package does it for every one of them, every time. " :
             me.Passed ? "You did something that isn't in these rules yet. What was it? Add it as a rule. " : copy.Won ? me.Won ? "It wins written down too, and it misses the goal just the same. " : "Written down it already wins. Only the goal is still missing. " : "It copies your mistakes as faithfully as your good ideas, and this one doesn't work yet. ") + next;
     }

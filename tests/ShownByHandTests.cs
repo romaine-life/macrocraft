@@ -68,9 +68,9 @@ public class ShownByHandTests
     public void WalkingThroughTheEnemyIsNotSteppingBack(string id, float walk)
     {
         var d = D(id); var x = Circle(d.ByHand(), walk, .5f, MathF.PI, 6); var n = Write(x, d.Fight); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move); string says = $"sent {sent} times, {n.Facts.Through} through, {n.Facts.Pulled} back, {n.Facts.Pushed} in: {string.Join(" ", n.Rules.Select(r => $"{r.Says} [{r.Seen}]"))} {n.Word}";
-        Assert.True(n.Facts.Through >= 3 && n.Facts.Through > n.Facts.Pulled, says); Assert.False(n.Package!.Attack.Exists(r => r.Do is Act.BackAway or Act.Chase), says); if (n.Plain) Assert.StartsWith($"You sent them straight through the enemy {n.Facts.Through} times. ", n.Word);
+        Assert.True(n.Facts.Through >= 3 && n.Facts.Through > n.Facts.Pulled, says); Assert.False(n.Package!.Attack.Exists(r => r.Do is Act.BackAway or Act.Chase), says); Assert.StartsWith($"You sent them straight through the enemy {n.Facts.Through} times. ", n.Facts.Unsaid); if (n.Plain) Assert.StartsWith(n.Facts.Unsaid, n.Word);
         // The same hands, clicking away from them.
-        var back = Write(Circle(d.ByHand(), walk, .5f, 0, 6), d.Fight); Assert.Equal(0, back.Facts.Through); Assert.Contains(back.Package!.Attack, r => r.Do == Act.BackAway); Assert.Contains($"you pulled them back {back.Facts.Pulled} times", back.Rules.Select(r => r.Seen));
+        var back = Write(Circle(d.ByHand(), walk, .5f, 0, 6), d.Fight); Assert.Equal(0, back.Facts.Through); Assert.Equal("", back.Facts.Unsaid); Assert.Contains(back.Package!.Attack, r => r.Do == Act.BackAway); Assert.Contains($"you pulled them back {back.Facts.Pulled} times", back.Rules.Select(r => r.Seen));
     }
 
     [Fact] public void GoingRoundAShieldIsWrittenDown()

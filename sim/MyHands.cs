@@ -17,6 +17,8 @@ public sealed class HandFacts
     public int Through;
     /// <summary>That is what the player did most, so whoever they walk away from is only somebody they have just passed.</summary>
     public bool WentThrough => Through >= MyHands.Meant && Through >= Math.Max(Pulled, Pushed);
+    /// <summary>What they did that no rule can say. It is told whatever else could be written down, or the copy would pass for all of it.</summary>
+    public string Unsaid => WentThrough ? $"You sent {(Count == 1 ? "it" : "them")} straight through the enemy {Through} times. I don't know how to write that down yet" : "";
     /// <summary>With shields among those near: how often the player sent them to another side of the enemy.</summary>
     public int Rounded;
     /// <summary>Of their shots or blows at somebody with a shield, the share it did not stop. -1 if there were hardly any.</summary>
@@ -233,7 +235,7 @@ public static class MyHands
         bool one = f.Count == 1; string they = one ? "It" : "They", them = one ? "it" : "them", reload = one ? "it reloads" : "they reload";
         // "The whole time" is only said of somebody who never sent them anywhere. The shares are of the moments right after a shot, which is where a step would count.
         float stood = f.Spent(HandFacts.Going.Nowhere), aside = f.Spent(HandFacts.Going.Aside); string after = $"Right after {(one ? "its" : "their")} shots {they.ToLowerInvariant()}";
-        string did = f.WentThrough ? $"You sent {them} straight through the enemy {f.Through} times. I don't know how to write that down yet, so stand and shoot is all there is." : f.Between.Count == 0 || stood >= .95f && f.Pulled + f.Pushed + f.Rounded == 0 ? $"{they} stood and shot the whole time, so that is all I can write." : stood >= .5f || aside < .2f ? $"{after} stood still {Pct(stood)} of the time, so stand and shoot is all I can write." :
+        string did = f.WentThrough ? $"{f.Unsaid}, so stand and shoot is all there is." : f.Between.Count == 0 || stood >= .95f && f.Pulled + f.Pushed + f.Rounded == 0 ? $"{they} stood and shot the whole time, so that is all I can write." : stood >= .5f || aside < .2f ? $"{after} stood still {Pct(stood)} of the time, so stand and shoot is all I can write." :
             $"{after} moved sideways {Pct(aside)} of the time. I don't know how to write that down yet, so stand and shoot is all there is.";
         if (s.Squads.Any(q => q.Team == 1 && t[q.Kind].ShellSpeed > 0) && h.Dodge <= .6f) return $"{did} Get {them} out of the way of the shells and I will see it.";
         if (s.Squads.Any(q => q.Team == 1 && t[q.Kind].FrontBlock > 0)) return $"{did} Get {them} round behind the shields and I will see it.";
