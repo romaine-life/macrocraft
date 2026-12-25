@@ -80,7 +80,7 @@ public partial class SeenBar : Drawn
     public override void _Draw()
     {
         Spots.Clear(); var w = B.World; var seen = w.Bases[0].Met; var by = w.Units.Where(u => u.Team == 1 && seen.ContainsKey(u.Id)).GroupBy(u => u.Kind).ToDictionary(g => g.Key, g => g.Count()); const float face = 30;
-        if (by.Count == 0) { const string none = "You haven't seen any of them yet"; float nw = Wide(none, 17); Back(new(Size.X / 2 - nw / 2 - 14, 0, nw + 28, 38)); Text(new(Size.X / 2, 25), none, 17, Grid.Soft, -1, HorizontalAlignment.Center); return; }
+        if (by.Count == 0) { string none = seen.Count == 0 ? "You haven't seen any of them yet" : "Everyone you saw of them is gone"; float nw = Wide(none, 17); Back(new(Size.X / 2 - nw / 2 - 14, 0, nw + 28, 38)); Text(new(Size.X / 2, 25), none, 17, Grid.Soft, -1, HorizontalAlignment.Center); return; }
         var show = Kinds.Where(by.ContainsKey).ToList(); const string head = "Seen of them"; float wide = 28 + Wide(head, 17) + 12 + show.Sum(k => face + 5 + Wide(by[k].ToString(), 18) + 14), x = Size.X / 2 - wide / 2; Back(new(x, 0, wide, 38)); x += 14; x += Text(new(x, 25), head, 17, Grid.Soft) + 12;
         foreach (var k in show)
         {
