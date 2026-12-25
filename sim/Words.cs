@@ -21,7 +21,7 @@ public static class Words
     /// <summary>What this unit is up to: the rule it is following, or what it was told if no rule is in charge. Empty when there is nothing worth saying.</summary>
     public static string Doing(UnitFrame u, Tuning t)
     {
-        if (u.Kind.IsBuilding()) return "";
+        if (u.Kind.IsBuilding() || u.Kind == UnitKind.Worker && u.Order == OrderKind.Idle) return ""; // Workers with no orders are mining.
         if (u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
         {
             var act = u.Package[u.Part][u.Rule].Do;

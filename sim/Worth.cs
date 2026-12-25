@@ -53,10 +53,12 @@ public sealed class Worth
         int up = 0, down = 0; for (int i = 0; i < now.Count; i++) if (now[i].Passed != other[i].Passed) { if (other[i].Passed) up++; else down++; }
         // For a rule that is on, doing better with it off means it hurts. For a rule that is off, doing better with it on means it would help.
         if (Sweep.MoreThanLuck(up, down)) return Say(true, true); if (Sweep.MoreThanLuck(down, up)) return Say(false, true);
-        var d = now.Zip(other, (a, b) => Margin(b) - Margin(a)).ToArray(); float mean = d.Average(), spread = MathF.Sqrt(d.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, d.Length - 1)); if (MathF.Abs(mean) >= .04f && MathF.Abs(mean) > 3 * spread / MathF.Sqrt(d.Length)) return Say(mean > 0, false);
+        var d = now.Zip(other, (a, b) => Margin(b) - Margin(a)).ToArray(); float mean = d.Average(), spread = MathF.Sqrt(d.Sum(x => (x - mean) * (x - mean)) / Math.Max(1, d.Length - 1)); if (MathF.Abs(mean) >= Notable && MathF.Abs(mean) > 3 * spread / MathF.Sqrt(d.Length)) return Say(mean > 0, false);
         o.Verdict = Side.Nothing; return o;
         Of Say(bool switched, bool clear) { o.Verdict = switched == on ? Side.Hurts : Side.Helps; o.Clear = clear; return o; }
     }
+    /// <summary>The smallest difference worth a word: a tenth of an army, or about one unit out of ten. Less is true but only distracts.</summary>
+    const float Notable = .1f;
     /// <summary>How far ahead we ended, from minus one to one.</summary>
     static float Margin(LabResult r) => (float)r.Left / Math.Max(1, r.Started) - (float)r.EnemyLeft / Math.Max(1, r.EnemyStarted);
     static float Avg(IReadOnlyList<LabResult> l, Func<LabResult, float> f) => l.Count == 0 ? 0 : l.Average(f);

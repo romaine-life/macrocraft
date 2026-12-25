@@ -158,8 +158,8 @@ public static class RuleText
         [Act.Shoot] = new("move in and attack"),
         [Act.ShootAhead] = new("shoot where they will dodge"),
         [Act.ShootStraight] = new("shoot straight at them"),
-        [Act.Chase] = new("close in", 0, 12, 0.25f, 0) { Far = true, Needs = [new("my target is farther than {v}")] },
-        [Act.BackAway] = new("back away", 1, 14, 0.25f, 6) { Far = true, Needs = [new("any enemy is closer than {v}")] },
+        [Act.Chase] = new("close in", 0, 12, 0.25f, 2) { Far = true, Needs = [new("my target is farther than {v}")] },
+        [Act.BackAway] = new("back away", 1, 14, 0.25f, 4.5f) { Far = true, Needs = [new("any enemy is closer than {v}")] },
         [Act.BackToSquad] = new("fall back to it") { Needs = [new("I'm away from my squad")], Alone = "fall back to my squad" },
         [Act.BackToStart] = new("run back there") { Needs = [new("I'm away from where I started")], Alone = "run back to where I started" },
         [Act.HoldStill] = new("hold still"),
@@ -196,7 +196,7 @@ public static class RuleText
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();
     public static string TypeNoun(UnitKind? t) => t is null ? "enemy" : t.ToString()!.ToLowerInvariant();
     public static string TypeNames(UnitKind? t) => t switch { null => "enemies", UnitKind.Barracks => "barracks", _ => t.ToString()!.ToLowerInvariant() + "s" };
-    static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     static string Fill(string s, float v, float w, UnitKind? t) => Kinds(s.Replace("{v}", Num(v)).Replace("{w}", Num(w)), t);
     /// <summary>Puts a kind of unit into a phrase wherever it has room for one.</summary>
     public static string Kinds(string s, UnitKind? t)
@@ -210,7 +210,7 @@ public static class RuleText
         "ts" => TypeNames(t), "n" => TypeNoun(t), "f" => t is null ? "a friend" : "a friendly " + TypeNoun(t), "fs" => t is null ? "friends" : "friendly " + TypeNames(t), "ks" => t is null ? "friends" : TypeNames(t), _ => TypeName(t),
     };
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
-    static string Up(string s) => s == "" ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    internal static string Up(string s) => s == "" ? s : char.ToUpperInvariant(s[0]) + s[1..];
     /// <summary>The action by itself, without saying when.</summary>
     public static string DescribeAct(Rule r) { var i = Acts[r.Do]; return Fill(i.Alone != "" ? i.Alone : i.Text, r.Value, 0, r.Type) + Kept(r); }
     static string Kept(Rule r) => r.For > 0 ? ", " + Fill(Keep.Text, r.For, 0, null) : "";

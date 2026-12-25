@@ -262,9 +262,29 @@ public class LabTests(ITestOutputHelper log)
     }
 
     /// <summary>Text shared today must still mean the same tomorrow, so new pieces may only be added at the end of these lists.</summary>
+    [Fact] public void MistakesAreSeenBeforeTheFightAndNobodyIsWronglyAccused()
+    {
+        static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; string Of(Package p, int i, UnitKind k = UnitKind.Rifle) => Slips.Of(p, Part.Attack, i, k, T); Package P(params Rule[] r) => new() { Name = "Try", Attack = [new(Act.AimNearest), .. r, new(Act.Shoot)] };
+        Assert.Equal("Rifles reach 5. Backing off at 6, they hardly ever get to shoot.", Of(P(V(Act.BackAway, 6)), 1)); Assert.Equal("Brawlers have to get close to hit. With this they hardly ever do.", Of(P(V(Act.BackAway, 6)), 1, UnitKind.Brawler));
+        Assert.Equal("", Of(P(V(Act.BackAway, 4.5f)), 1)); Assert.Equal("", Of(P(V(Act.BackAway, 6, new Condition(Cond.Reloading))), 1)); Assert.Equal("", Of(P(V(Act.BackAway, 6)), 1, UnitKind.Lobber)); Assert.Equal("", Of(P(new Rule(Act.Shoot, new Condition(Cond.WeaponReady)), V(Act.BackAway, 6)), 2));
+        const string clash = "These can't both be true, so this rule is never followed."; Assert.Equal(clash, Of(P(new Rule(Act.HoldStill, new(Cond.WeaponReady), new(Cond.Reloading))), 1)); Assert.Equal(clash, Of(P(V(Act.BackAway, 3, new Condition(Cond.NoEnemyWithin, 4))), 1)); Assert.Equal("", Of(P(V(Act.BackAway, 6, new Condition(Cond.NoEnemyWithin, 4), new Condition(Cond.Reloading))), 1));
+        // The claim about never shooting, measured: a handful of shots, where the same rifles fire dozens once the distance is right.
+        int Shots(float back) { var m = new Matchup { Ours = { new() { Kind = UnitKind.Rifle, Count = 8, Package = P(V(Act.BackAway, back)) } }, Theirs = { new() { Kind = UnitKind.Brawler, Count = 5 } } }; var r = new LabRun(m.Build().Snapshot(), T, 0); int n = 0; while (!r.Over && r.W.Tick < 30 * 20) { r.Step(); n += r.W.Events.Count(e => e.Kind == EvKind.Shot); } return n; }
+        int never = Shots(6), fine = Shots(4.5f); log.WriteLine($"shots in 20 seconds: {never} backing off at 6, {fine} at 4.5"); Assert.True(never * 5 < fine, $"{never} against {fine}");
+        // Nothing the game itself hands out may be marked.
+        foreach (var k in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier())) foreach (bool enemy in new[] { false, true }) Clean(Packages.Usual(k, enemy), k); foreach (var d in Drills.All) { Clean(d.Answer, d.Scenario.Squads.First(s => s.Team == 0 && s.Package == null).Kind); Clean(d.Starter, d.Scenario.Squads.First(s => s.Team == 0 && s.Package == null).Kind); }
+        foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (var q in s.Squads) if (q.Package is { } p) Clean(p, q.Kind); foreach (var p in Packages.IdeasShipped()) Clean(p, UnitKind.Rifle);
+        static void Clean(Package? p, UnitKind k) { if (p != null) foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < p[part].Count; i++) Assert.True(Slips.Of(p, part, i, k, T) == "", $"{p.Name} for {k}: {RuleText.Describe(p[part][i])}: {Slips.Of(p, part, i, k, T)}"); }
+    }
+
+    [Fact] public void EveryPieceHasItsOwnNumberInSharedText()
+    {
+        foreach (var all in new[] { Enum.GetValues<Cond>().Cast<Enum>(), Enum.GetValues<Act>().Cast<Enum>(), Enum.GetValues<UnitKind>().Cast<Enum>() }) { var n = all.Select(ShareText.Number).ToList(); Assert.All(all, x => Assert.True(ShareText.Number(x) >= 0, $"{x} needs a place at the end of the list in ShareText.cs, or packages that use it can't be shared.")); Assert.Equal(n.Count, n.Distinct().Count()); }
+    }
+
     [Fact] public void SharedTextKeepsItsMeaning()
     {
-        Assert.Equal((28, 35, 20, 31, 12), ((int)Cond.NearWall, (int)Cond.MendingAbove, (int)Act.Continue, (int)Act.LowerField, (int)UnitKind.Jammer)); Assert.Equal((44, 37), ((int)Cond.NoSquadFighting, (int)Act.AimNearBase));
+        int N(Enum x) => ShareText.Number(x); Assert.Equal((28, 35, 45, 47), (N(Cond.NearWall), N(Cond.MendingAbove), N(Cond.NoSquadFighting), N(Cond.TargetWorn))); Assert.Equal((20, 31, 37, 12), (N(Act.Continue), N(Act.LowerField), N(Act.AimNearBase), N(UnitKind.Jammer)));
         var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }

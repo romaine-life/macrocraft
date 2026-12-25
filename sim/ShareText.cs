@@ -3,11 +3,19 @@ namespace Macrocraft.Sim;
 
 /// <summary>
 /// A package as one short line of text, such as "Kite [M1:BEtpdGUD...]", and back again. The name is only there for people; the code holds everything.
-/// Rule pieces are stored by their place in the lists in Package.cs and Kinds.cs, so those lists may only ever grow at the end.
+/// Rule pieces are stored by their place in the three lists below, so those may only ever grow at the end.
 /// </summary>
 public static class ShareText
 {
     const string Mark = "[M1:"; public const int NameLength = 28; const int MostRules = 40, MostConditions = 12;
+
+    // A new piece goes at the end. One that is taken out of the game stays here, so that lines people have kept never change their meaning.
+    static readonly string[] Conds = ("Always WeaponReady Reloading MovedSinceShot HealthBelow HealthAbove TargetedBy EnemyWithin NoEnemyWithin TargetWithin TargetBeyond TargetIs TargetHealthBelow TargetComingAtMe EnemiesSeen FewerEnemiesThan AlliesNear FewerAlliesThan WeOutnumber TheyOutnumber SurroundedOn ShellComing EnemyDodgedInARow EnemyHeldInARow EnemyLedInARow EnemyAimedStraightInARow Chance FightingFor NearWall AbilityReady TargetClear HookComing HooksSpent TargetCrowd FriendHurt MendingAbove EnemyNearSpot FarFromSpot EnemyNearBase FriendWithin FriendAttacked FewerOnTarget TheyBackedOff TheyChased SquadFighting NoSquadFighting EnemyCharging TargetWorn").Split(' ');
+    static readonly string[] Acts = ("AimNearest AimWeakest AimMostDangerous AimType AimWithSquad AimFarthest AimFinishable Shoot ShootAhead ShootStraight Chase BackAway BackToSquad BackToStart HoldStill Dodge Surround Regroup Spread Flank Continue AimCrowd ThrowHook ThrowHookAhead Sidestep LightFuse MendWorst MendNearest MendType MendSame RaiseField LowerField ShootInRange BackToSpot AimAttackers AimShared AimNearSpot AimNearBase").Split(' ');
+    static readonly string[] Kinds = "Rifle Brawler Lobber Runner Shieldbearer Decoy Worker Depot Barracks Keg Harpooner Medic Jammer Workshop Tower".Split(' ');
+    /// <summary>The number of a piece in shared text. A piece without one can't be shared, and a test makes sure there is none.</summary>
+    public static int Number(Enum piece) => Array.IndexOf(piece is Cond ? Conds : piece is Act ? Acts : Kinds, piece.ToString());
+    static T? Named<T>(string[] all, int n) where T : struct, Enum => n < all.Length && Enum.TryParse<T>(all[n], out var v) ? v : null;
 
     public static string Write(Package p)
     {
@@ -17,17 +25,17 @@ public static class ShareText
             b.Add((byte)p[part].Count);
             foreach (var r in p[part])
             {
-                Piece((byte)r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece((byte)c.Kind, c.Value, c.Within, c.Type, true);
+                Piece(r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece(c.Kind, c.Value, c.Within, c.Type, true);
             }
         }
         ushort sum = Sum(b); b.Add((byte)(sum >> 8)); b.Add((byte)sum);
         return $"{Clean(p.Name)} {Mark}{Convert.ToBase64String(b.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')}]";
         // One byte says which of the numbers follow, so plain rules stay short.
-        void Piece(byte kind, float value, float within, UnitKind? type, bool on, float keep = 0)
+        void Piece(Enum kind, float value, float within, UnitKind? type, bool on, float keep = 0)
         {
-            b.Add(kind); b.Add((byte)((on ? 1 : 0) | (value != 0 ? 2 : 0) | (within != 0 ? 4 : 0) | (type != null ? 8 : 0) | (keep > 0 ? 16 : 0))); if (value != 0) Number(value); if (within != 0) Number(within); if (type is { } t) b.Add((byte)t); if (keep > 0) Number(keep);
+            b.Add((byte)Number(kind)); b.Add((byte)((on ? 1 : 0) | (value != 0 ? 2 : 0) | (within != 0 ? 4 : 0) | (type != null ? 8 : 0) | (keep > 0 ? 16 : 0))); if (value != 0) Amount(value); if (within != 0) Amount(within); if (type is { } t) b.Add((byte)Number(t)); if (keep > 0) Amount(keep);
         }
-        void Number(float v) { int n = Math.Clamp((int)MathF.Round(v * 100), 0, ushort.MaxValue); b.Add((byte)(n >> 8)); b.Add((byte)n); }
+        void Amount(float v) { int n = Math.Clamp((int)MathF.Round(v * 100), 0, ushort.MaxValue); b.Add((byte)(n >> 8)); b.Add((byte)n); }
     }
 
     /// <summary>Finds a package in whatever was pasted. When there is none, the second value says what is wrong in words for the player.</summary>
@@ -48,8 +56,8 @@ public static class ShareText
                 int rules = Next(); if (rules > MostRules) return (null, cut);
                 for (int r = 0; r < rules; r++)
                 {
-                    var (kind, value, _, type, on, keep) = Piece(); if (!Enum.IsDefined((Act)kind) || !Fine(type)) return (null, Newer); var a = (Act)kind; var rule = new Rule(a) { On = on, Value = Fit(value, RuleText.Acts[a]), Type = type }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; if (keep > 0 && RuleText.CanKeep(a)) rule.For = Fit(keep, RuleText.Keep); int conds = Next(); if (conds > MostConditions) return (null, cut);
-                    for (int c = 0; c < conds; c++) { var (ck, v, w, t, _, _) = Piece(); if (!Enum.IsDefined((Cond)ck) || !Fine(t)) return (null, Newer); var info = RuleText.Conds[(Cond)ck]; rule.When.Add(new((Cond)ck, Fit(v, info), t, info.WithinDefault > 0 ? Math.Clamp(w, 1, 14) : 0)); }
+                    var (kind, value, _, type, on, keep) = Piece(); if (Named<Act>(Acts, kind) is not { } a) return (null, kind < Acts.Length ? Gone : Newer); if (!Fine(type)) return (null, Newer); var rule = new Rule(a) { On = on, Value = Fit(value, RuleText.Acts[a]), Type = Kind(type) }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; if (keep > 0 && RuleText.CanKeep(a)) rule.For = Fit(keep, RuleText.Keep); int conds = Next(); if (conds > MostConditions) return (null, cut);
+                    for (int c = 0; c < conds; c++) { var (ck, v, w, t, _, _) = Piece(); if (Named<Cond>(Conds, ck) is not { } cond) return (null, ck < Conds.Length ? Gone : Newer); if (!Fine(t)) return (null, Newer); var info = RuleText.Conds[cond]; rule.When.Add(new(cond, Fit(v, info), Kind(t), info.WithinDefault > 0 ? Math.Clamp(w, 1, 14) : 0)); }
                     if (part != Part.Reflexes || !rule.IsAim) p[part].Add(rule);
                 }
             }
@@ -57,12 +65,12 @@ public static class ShareText
         }
         catch (FormatException) { return (null, cut); }
 
-        (byte Kind, float Value, float Within, UnitKind? Type, bool On, float Keep) Piece() { byte k = Next(), f = Next(); float v = (f & 2) != 0 ? Number() : 0, w = (f & 4) != 0 ? Number() : 0; UnitKind? t = (f & 8) != 0 ? (UnitKind)Next() : null; return (k, v, w, t, (f & 1) != 0, (f & 16) != 0 ? Number() : 0); }
-        float Number() => (Next() << 8 | Next()) / 100f;
-        static bool Fine(UnitKind? t) => t is not { } k || Enum.IsDefined(k);
+        (byte Kind, float Value, float Within, int Type, bool On, float Keep) Piece() { byte k = Next(), f = Next(); float v = (f & 2) != 0 ? Amount() : 0, w = (f & 4) != 0 ? Amount() : 0; int t = (f & 8) != 0 ? Next() : -1; return (k, v, w, t, (f & 1) != 0, (f & 16) != 0 ? Amount() : 0); }
+        float Amount() => (Next() << 8 | Next()) / 100f;
+        static UnitKind? Kind(int t) => t < 0 ? null : Named<UnitKind>(Kinds, t); static bool Fine(int t) => t < 0 || Kind(t) != null;
         static float Fit(float v, RuleText.Info i) => i.Max <= i.Min ? 0 : Math.Clamp(v, i.Min, i.Max);
     }
-    const string Newer = "That package comes from a newer version of the game, so it can't be read here.";
+    const string Newer = "That package comes from a newer version of the game, so it can't be read here.", Gone = "That package uses a rule that is no longer in the game.";
 
     static string Clean(string s) { s = new string(s.Where(c => !char.IsControl(c) && c is not ('[' or ']')).ToArray()).Trim(); return s.Length > NameLength ? s[..NameLength].TrimEnd() : s; }
     /// <summary>Notices a missing or changed letter.</summary>
