@@ -68,11 +68,15 @@ public static class Sfx
         if (_held && name is ("win" or "lose")) { _phrase = name; return; }
         // The end of a fight gets a phrase of music. Without music the short sound stands in for it.
         if (gain >= 1 && name is ("win" or "lose") && Music.Phrase(name == "win")) return;
+        // The same warning is not given twice at once, and a warning waits for its turn.
+        bool alarm = Array.IndexOf(Alarms, name) >= 0; if (alarm && (Warning == name || Calls.First(name, gain))) return;
         ulong now = Time.GetTicksMsec(); if (Last.TryGetValue(name, out var l) && now - l < 26) return; Last[name] = now;
-        if (Array.IndexOf(Alarms, name) >= 0) { if (Calls.First(name, gain)) return; Music.StepBack(.8f); Start(_desk, name, gain * Buttons, pitch, "Alarm", 0, 9); }
+        if (alarm) { Music.StepBack(.8f); Start(_desk, name, gain * Buttons, pitch, "Alarm", 0, 9); }
         else if (Synth.OfBattle(name)) { bool signal = Array.IndexOf(Signals, name) >= 0; Start(signal ? _signal : _fight, name, gain * Volume, pitch * Vary(), (signal ? "Over" : "Side") + Place(pan), 0, signal ? 9 : Worth(name)); }
         else Start(_desk, name, gain * Buttons, pitch, "Desk", 0, 9);
     }
+    /// <summary>The warning that is being given at this moment, or null.</summary>
+    internal static string? Warning { get { foreach (var v in _desk) if (v.P.Playing && Array.IndexOf(Alarms, v.Name) >= 0 && v.P.GetPlaybackPosition() < Lead + .6f) return v.Name; return null; } }
     static float Vary() => .94f + (float)Rng.NextDouble() * .12f;
     static int Place(float pan) => Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
     /// <summary>What a sound is worth when there are more of them than voices.</summary>

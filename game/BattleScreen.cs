@@ -156,7 +156,7 @@ public partial class BattleScreen : Node3D
         if (!_hints.Knows(KeyHints.Walk)) _hud.Hint(_hints.Walking(World.Dt, Groups.Keys.Count(g => WalksIntoFire(g) && Watches[g].State.Hit) > 0, Keys.Map.Cap("attack")));
         HearSwaps(now);
         // Workers and buildings have no number, but still need looking after.
-        foreach (var e in Now.Events) if (e.Kind is EvKind.Hit && World.GetAny(e.Unit) is { Team: 0 } u && !Groups.Any(u.Id) && !OnScreen(e.A)) { Alert = e.A; if (now - _saidAt > 6) { _saidAt = now; Sfx.Play("trouble", .6f); } }
+        foreach (var e in Now.Events) if (e.Kind is EvKind.Hit && World.GetAny(e.Unit) is { Team: 0 } u && !Groups.Any(u.Id) && !OnScreen(e.A)) { Alert = e.A; if (now - _saidAt > 6) { _saidAt = now; bool home = (u.S.Building || u.Kind == UnitKind.Worker && !u.Scouting) && World.UnderAttack(0); Sfx.Play(home ? "besieged" : "trouble", home ? .85f : .6f); } }
     }
 
     protected virtual void BeforeStep() { }

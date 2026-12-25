@@ -72,8 +72,8 @@ public partial class Calls : Node
         if (_it is not { } c) return; foreach (var v in c._all) if (v.Going && v.Key != null && (key == null || v.Key == key)) { v.Key = null; if (v.Wav != null) v.Wav.LoopMode = AudioStreamWav.LoopModeEnum.Disabled; if (v.T >= HeldPackages.HoldFor) v.Falling = true; c.Note("off", v, ""); }
     }
 
-    /// <summary>A warning that comes while a call has just begun waits for it: each takes about half a second, and of two at once neither is understood. False when it can be given now.</summary>
-    internal static bool First(string warning, float gain) { if (_it is not { } c || c._waited > Patience || !c.Blowing) return false; c._warning = (warning, gain); return true; }
+    /// <summary>A warning that comes while a call has just begun, or while another warning is being given, waits for it: each takes about half a second, and of two at once neither is understood. Of two that wait, the more urgent stays. False when it can be given now.</summary>
+    internal static bool First(string warning, float gain) { if (_it is not { } c || c._waited > Patience || !c.Blowing && Sfx.Warning == null) return false; if (c._warning is not { } w || gain >= w.Gain) c._warning = (warning, gain); return true; }
     const float Patience = .6f; (string Name, float Gain)? _warning; float _waited; bool Blowing => _all.Any(v => v.Going && v.Cut < 0 && v.T < PackageCall.Ends);
 
     // ---------------------------------------------------------------- making it sound
@@ -104,7 +104,7 @@ public partial class Calls : Node
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta; var b = Main.I.Current as BattleScreen; if (_warning is { } w && ((_waited += dt) > Patience || !Blowing)) { _warning = null; Sfx.Play(w.Name, w.Gain); } if (_warning == null) _waited = 0; foreach (var v in _all)
+        float dt = (float)delta; var b = Main.I.Current as BattleScreen; if (_warning is { } w && ((_waited += dt) > Patience || !Blowing && Sfx.Warning == null)) { _warning = null; Sfx.Play(w.Name, w.Gain); } if (_warning == null) _waited = 0; foreach (var v in _all)
         {
             if (!v.Going) continue; v.T += dt; if (v.Cut >= 0 && (v.Cut += dt) > Gone || !v.Horn.Playing) { v.Horn.Stop(); v.Going = false; v.Key = null; continue; } if (v.Cut >= 0) continue;
             // A note never outlives the finger that holds it, whatever became of the key.
