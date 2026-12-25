@@ -96,7 +96,7 @@ public class BaseTests
     [Fact] public void ComparingArmiesTakesSomebodyWhoLooked()
     {
         var w = Planned(0, Train(UnitKind.Rifle, 9, new PlanWhen(PlanCond.Outnumbered, 1)), Train(UnitKind.Rifle, 9, new PlanWhen(PlanCond.Stronger, 1.5f))); LineState[] S() { Run(w, 1); return w.Bases[0].States; } var at = w.Bases[0].Front; var mine = w.Spawn(UnitKind.Rifle, 0, at, null); var far = w.Spawn(UnitKind.Rifle, 1, w.Bases[1].Front);
-        Assert.Equal([LineState.NotYet, LineState.NotYet], S()); var foes = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Rifle, 1, at + new Vector2(7, i))).ToList(); foreach (var f in foes) f.S = w.T[UnitKind.Rifle].Clone(); Assert.NotEqual(LineState.NotYet, S()[0]); Assert.Equal(LineState.NotYet, S()[1]);
+        Assert.Equal([LineState.NotYet, LineState.NotYet], S()); var foes = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Rifle, 1, at + new Vector2(i, -6))).ToList(); foreach (var f in foes) f.S = w.T[UnitKind.Rifle].Clone(); Assert.NotEqual(LineState.NotYet, S()[0]); Assert.Equal(LineState.NotYet, S()[1]);
     }
     [Fact] public void WorkersRunFromSoldiersAndGoBackWhenItIsQuiet()
     {
@@ -137,6 +137,48 @@ public class BaseTests
         Run(early, 25); Assert.Equal(out_.Units.Select(u => (u.Id, u.Pos)), early.Units.Select(u => (u.Id, u.Pos)));
     }
 
+[Fact] public void AnArmyLedByAPlanCanFollowACaptain()
+    {
+        World Go(ulong seed, int men, float after)
+        {
+            var w = Skirmish.Make(new BuildPlan(), "test").Build(new Tuning(), seed); w.SetPlan(0, new() { Lines = { new(PlanAct.March, new PlanWhen(PlanCond.Waiting, 1)), new(PlanAct.Captain, new PlanWhen(PlanCond.After, after)) } });
+            for (int i = 0; i < men; i++) w.Spawn(UnitKind.Rifle, 0, w.Bases[0].Front + new Vector2(i % 4, i / 4)).Squad = 1; return Run(w, 2);
+        }
+        Assert.Empty(Go(1, 8, 300).Horns); Assert.Empty(Go(1, 4, 0).Horns); var h = Assert.Single(Go(1, 8, 0).Horns); Assert.Equal(8, h.Men.Count); Assert.NotEqual(Flag.None, h.Flag); Assert.Contains(h.Men, m => m.IsCaptain);
+        // Which flag it is cannot be known before it comes into view.
+        Assert.Equal(2, Enumerable.Range(1, 12).Select(i => Go((ulong)i, 8, 0).Horns[0].Flag).Distinct().Count());
+        // Once he has fallen, the next to march out follow a new one.
+        var g = Go(1, 8, 0); g.Get(g.Horns[0].Captain)!.Hp = 0; for (int i = 0; i < 7; i++) g.Spawn(UnitKind.Rifle, 0, g.Bases[0].Front + new Vector2(i % 4, i / 4)).Squad = 1; Run(g, 2); Assert.Contains(g.Horns, x => g.Get(x.Captain) != null && x.Men.Count == 7);
+    }
+    [Fact] public void OnlyAnEnemysPlanCallsOvertime()
+    {
+        var w = Planned(0, new PlanLine(PlanAct.Overtime) { UpTo = 60 }); Run(w, 1); var d = w.Units.First(u => u.Team == 0 && u.Kind == UnitKind.Depot); Assert.True(d.OvertimeLeft > 0); Run(w, 40); Assert.True(d.OvertimeLeft <= 0); Run(w, 22); Assert.True(d.OvertimeLeft > 0);
+        Assert.Contains(PlanAct.Overtime, Skirmish.Enemy(Level.General, Opening.Steady).Lines.Select(l => l.Do)); Assert.DoesNotContain(PlanAct.Overtime, Skirmish.Enemy(Level.Sergeant, Opening.Steady).Lines.Select(l => l.Do));
+    }
+    [Fact] public void APlansKeyNeverStopsThatPlan()
+    {
+        for (int runs = -1; runs < 3; runs++) for (int key = 0; key < 3; key++)
+        {
+            var (now, what) = PlanKeys.Press(runs, key, true); Assert.Equal(key, now); Assert.Equal(runs == key ? PlanPress.AlreadyRuns : PlanPress.Starts, what);
+            Assert.Equal((key, PlanPress.AlreadyRuns), PlanKeys.Press(now, key, true)); Assert.Equal((runs, PlanPress.NothingThere), PlanKeys.Press(runs, key, false));
+        }
+        // Stopping is a key of its own.
+        Assert.Equal((-1, PlanPress.Stops), PlanKeys.Press(1, -1, false)); Assert.Equal((-1, PlanPress.NoneRuns), PlanKeys.Press(-1, -1, false));
+        var keys = new KeyMap(); Assert.DoesNotContain(keys["byhand"], Enumerable.Range(1, 3).Select(i => keys["plan" + i])); Assert.Empty(keys.Clashes("byhand"));
+    }
+    [Fact] public void MineralsNobodySpendsAreNoticed()
+    {
+        // A base that nobody runs is noticed long before the first rush arrives.
+        var w = Empty(100); Assert.Equal(Slack.None, w.Unspent(0)); while (w.Unspent(0) == Slack.None && w.Time < 200) w.Step(); Assert.Equal(Slack.NobodyRuns, w.Unspent(0)); Assert.InRange(w.Time, 15, 75);
+        // Somebody in training is enough, until there is far too much.
+        var d = w.Units.First(u => u.Team == 0 && u.Kind == UnitKind.Depot); w.Issue(new(0, OrderKind.Idle, [d.Id], Train: UnitKind.Worker)); w.Minerals[0] = 400; w.Step(); Assert.Equal(Slack.None, w.Unspent(0)); w.Minerals[0] = 900; Assert.Equal(Slack.TooSlow, w.Unspent(0));
+        // So is a plan, even while it holds on to its money.
+        w = Empty(300); w.SetPlan(0, new() { Lines = { Build(UnitKind.Depot, 2) } }); Assert.Equal(Slack.None, w.Unspent(0));
+        // Nobody more can be fed, unless a depot is on its way.
+        w = Empty(300); for (int i = 0; w.People(0) < w.Room(0); i++) w.Spawn(UnitKind.Rifle, 0, w.Bases[0].Front + new Vector2(i % 5, i / 5)); Assert.Equal(Slack.DepotsFull, w.Unspent(0)); w.Minerals[0] = 1000; Place(w, UnitKind.Depot); w.Step(); w.Minerals[0] = 300; Assert.Equal(Slack.None, w.Unspent(0));
+        // Without anything that trains people there is nothing to say.
+        var f = new Scenario { Id = "t", Width = 40, Height = 30 }; f.Squads.Add(new(0, UnitKind.Rifle, 3, 10, 10)); var x = f.Build(new Tuning()); x.Minerals[0] = 900; Assert.Equal(Slack.None, x.Unspent(0));
+    }
     [Fact] public void ASaveFromBeforeSergeantsHadThatNameStillCounts()
     {
         Assert.Equal("Sergeant", Skirmish.Renamed("Captain")); Assert.Equal(Skirmish.Id(Level.Sergeant), Skirmish.Renamed("skirmish-captain")); foreach (var o in Enum.GetValues<Opening>()) Assert.Equal(Skirmish.Enemy(Level.Sergeant, o).Name, Skirmish.Renamed($"Captain's {o.ToString().ToLowerInvariant()}"));

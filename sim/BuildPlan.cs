@@ -3,7 +3,7 @@ namespace Macrocraft.Sim;
 
 public enum PlanCond { Minerals, After, Before, Have, HaveFewer, Seen, UnderAttack, Quiet, Waiting, FewLeft, Stronger, Dry, BeatenOff, Crowded, Outnumbered }
 /// <summary>From March on, orders move whole squads. Only the enemy's plans have those: the player's army answers to the player.</summary>
-public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, Scout, March, Raid, BringHome }
+public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, Scout, March, Raid, BringHome, Overtime, Captain }
 public enum Place { NearHome, Front, AtMinerals, Spot }
 /// <summary>A side can learn one of these and never another.</summary>
 public enum Doctrine { LongBarrels, HeavyPlates, QuickLoaders }
@@ -99,6 +99,8 @@ public static class PlanText
         [PlanAct.March] = new("squad {s} marches on their nearest base", "", 0, 0),
         [PlanAct.Raid] = new("squad {s} goes after their workers", "", 0, 0),
         [PlanAct.BringHome] = new("squad {s} comes home to defend", "", 0, 0),
+        [PlanAct.Overtime] = new("every building works overtime, once every {n} seconds", "", 10, 300, 5, 60),
+        [PlanAct.Captain] = new("a captain with a flag leads squad {s} whenever it marches", "", 0, 0),
     };
     public static string Name(Doctrine d) => d switch { Doctrine.LongBarrels => "Long barrels", Doctrine.HeavyPlates => "Heavy plates", _ => "Quick loaders" };
     public static string Help(Doctrine d, Tuning t) => d switch { Doctrine.LongBarrels => $"Rifles reach {Num(t.LongBarrels)} farther.", Doctrine.HeavyPlates => $"Brawlers and shieldbearers have {t.HeavyPlates * 100:0}% more health.", _ => $"Lobbers reload {t.QuickLoaders * 100:0}% faster." };
@@ -113,5 +115,6 @@ public static class PlanText
     /// <summary>The building a line cannot do without.</summary>
     static string Lacks(PlanLine l) => l.Do == PlanAct.Learn || World.Trainable.SkipWhile(k => k != UnitKind.Lobber).Contains(l.Make) ? "a workshop" : l.Do == PlanAct.Build || l.Make != UnitKind.Worker ? "a barracks" : "a depot";
     public static string Say(LineState s, PlanLine l) => s switch { LineState.Off => "off", LineState.NotYet => "not yet", LineState.Done => "done", LineState.Saving => "saving up", LineState.Busy => "building is busy", LineState.NoBuilding => "needs " + Lacks(l), LineState.Full => "needs another depot", LineState.Active => "on it", _ => "waiting its turn" };
+    /// <summary>What a player does by hand. Only an enemy's plan has these lines.</summary>
     public static bool IsArmyOrder(PlanAct a) => a >= PlanAct.March;
 }

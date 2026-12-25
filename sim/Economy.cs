@@ -47,6 +47,8 @@ public sealed class Side
     public int DangerTick = -99999; public Vector2 Danger; public int[] LookedAt = [];
     /// <summary>When a worker last left to look at the enemy, and when one last got there.</summary>
     public int ScoutLeft = -99999, ScoutSaw = -99999;
+    /// <summary>When a plan last called overtime.</summary>
+    public int OvertimeTick = -99999;
     /// <summary>For the summary at the end.</summary>
     public float Mined, Spent; public int WorkersLost, SoldiersLost, UnitsMade;
     /// <summary>Whether new soldiers start with a package that suits them when nobody chose one.</summary>

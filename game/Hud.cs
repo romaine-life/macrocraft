@@ -79,6 +79,6 @@ public partial class TopBar : Drawn
     }
     void Money(float e)
     {
-        if (B.Sc.Economy) { string m = BasePanel.Summary(B); float mw = Wide(m, 20); Back(new(Size.X - e - mw - 28, 10, mw + 28, 38)); Text(new(Size.X - e - 14, 36), m, 20, Ui.Accent, -1, HorizontalAlignment.Right); }
+        if (B.Sc.Economy) { string m = BasePanel.Summary(B); float mw = Wide(m, 20); Back(new(Size.X - e - mw - 28, 10, mw + 28, 38)); Text(new(Size.X - e - 14, 36), m, 20, Ui.Accent, -1, HorizontalAlignment.Right); if (BasePanel.MoneyTint(B) is var c && c != Ui.Accent) Text(new(Size.X - e - 14 - mw, 36), m.Split("    ")[0], 20, c); }
     }
 }

@@ -76,6 +76,7 @@ public sealed partial class World
                 }
                 case PlanAct.HideWorkers: Hide(team); break;
                 case PlanAct.Scout: s.States[i] = Scout(team, i); break;
+                case PlanAct.Overtime: if (Tick - s.OvertimeTick >= l.UpTo * Rate) { s.OvertimeTick = Tick; foreach (var b in Units) if (b.Team == team && b.S.Building && (b.Making.Count > 0 || b.Kind == UnitKind.Depot)) Overtime(b); } break;
                 case PlanAct.March: case PlanAct.Raid: case PlanAct.BringHome: if ((ordered & 1 << l.Squad) == 0) { ordered |= 1 << l.Squad; SendSquad(team, l); } break;
             }
         }
@@ -156,7 +157,15 @@ public sealed partial class World
             if (us.Count > 0) Apply(new(team, OrderKind.Attack, us.ToArray(), at)); return;
         }
         Vector2 mid = default; foreach (var u in Units) if (u.Team == team && u.Squad == l.Squad && u.Mission == null) { u.Mission = l.Do; us.Add(u.Id); mid += u.Pos; }
-        if (us.Count > 0) Apply(new(team, OrderKind.Attack, us.ToArray(), l.Do == PlanAct.Raid ? RaidSpot(team, mid / us.Count) : MarchSpot(team, mid / us.Count)));
+        if (us.Count == 0) return; var goal = l.Do == PlanAct.Raid ? RaidSpot(team, mid / us.Count) : MarchSpot(team, mid / us.Count); Apply(new(team, OrderKind.Attack, us.ToArray(), goal)); if (l.Do == PlanAct.March && Led(team, l.Squad)) RaiseFlag(team, us, goal);
+    }
+    bool Led(int team, int squad) { foreach (var l in Bases[team].Plan!.Lines) if (l.On && l.Do == PlanAct.Captain && l.Squad == squad && Holds(team, l)) return true; return false; }
+    /// <summary>One of those marching, near the back, takes a flag and a horn, and the rest follow him. Nobody can tell which flag it will be until it comes into view.</summary>
+    void RaiseFlag(int team, List<int> ids, Vector2 goal)
+    {
+        var men = ids.Select(Get).OfType<Unit>().Where(u => u.Horn == null || Get(u.Horn.Captain) == null).ToList(); if (men.Count < 6) return;
+        var h = new Horn { Team = team, Flag = Rand() < .5f ? Flag.Hound : Flag.Ram }; h.Captain = men.OrderBy(u => u.Kind == UnitKind.Rifle ? 0 : 1).ThenByDescending(u => Vector2.Distance(u.Pos, goal)).ThenBy(u => u.Id).First().Id;
+        foreach (var u in men) { u.Horn?.Men.Remove(u); u.Horn = h; h.Men.Add(u); } Horns.RemoveAll(x => x.Men.Count == 0); Horns.Add(h);
     }
 
     /// <summary>Squads that are out keep going: wait for the slow ones on the way, and find the next thing to break once there.</summary>

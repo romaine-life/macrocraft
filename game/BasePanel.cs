@@ -24,7 +24,7 @@ public partial class BasePanel : Control
 
     public override void _Ready()
     {
-        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; this.With(_faces, _marks.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces), _seen = new(_b, _faces)); _card.Visible = _info.Visible = _seen.Visible = false;
+        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; _purse = new(this); this.With(_faces, _marks.Full(), _purse.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces), _seen = new(_b, _faces)); _card.Visible = _info.Visible = _seen.Visible = false;
         _planBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 10, 0, Ui.Line)); _planBox.Position = new(Grid.Edge, 54); _plan.AddThemeConstantOverride("separation", 4); AddChild(_planBox.With(_plan)); Send();
         // Every building answers to one number, so a base can be run without the mouse.
         if (Full) foreach (var u in W.Units) if (u.Team == 0) _placed.Add(u.Id);
@@ -46,12 +46,27 @@ public partial class BasePanel : Control
         if (Using is { } p) W.Issue(new(0, OrderKind.Idle, [], Plan: p.Clone().With(Profile.Available(_b.Sc)), StandingOn: true)); else W.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); _planFor = "?";
     }
     /// <summary>Plans were edited or moved to other keys.</summary>
-    public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; _using = Profile.PlanOn(_b.Sc); Send(); }
-    /// <summary>Starts a plan. The key of the plan that is running stops it.</summary>
+    public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; if (!_b.Started) _using = Profile.PlanOn(_b.Sc); Send(); }
+    /// <summary>Starts a plan, or with -1 hands the base to the player. The key of the plan that is running never stops it.</summary>
     public void Use(int i)
     {
-        if (!Live) return; if (i >= 0 && _plans[i] == null) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
-        if (i == _using) i = -1; _using = i; Profile.SetPlanOn(_b.Sc, i); Send(); Sfx.Play(i < 0 ? "manual" : "package"); Say(i < 0 ? "Build plan stopped. The base waits for you." : $"Build plan: {_plans[i]!.Name}");
+        if (!Live) return; var (runs, what) = PlanKeys.Press(Using == null ? -1 : _using, i, i >= 0 && _plans[i] != null); string name = runs < 0 ? "" : _plans[runs]!.Name;
+        if (what == PlanPress.NothingThere) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
+        if (what is PlanPress.AlreadyRuns or PlanPress.NoneRuns) { Say(what == PlanPress.AlreadyRuns ? $"{name} is already running. {Cap("byhand")} stops it." : "No plan is running. The base is yours."); Sfx.Play("click"); return; }
+        // What is stopped or swapped in the middle of a game is for that game only. The next one starts as it was set up.
+        if (!_b.Started || (runs >= 0 && !Full)) Profile.SetPlanOn(_b.Sc, runs); _last = Math.Max(runs, _using); _using = runs; Send(); Sfx.Play(runs < 0 ? "manual" : "package"); Say(runs < 0 ? "Plan stopped. The base is yours." : $"{name} runs your base now.");
+    }
+    /// <summary>The plan to offer when none is running: the one that ran last, or the first there is.</summary>
+    int Offer => _last >= 0 && _last < _plans.Length && _plans[_last] != null ? _last : Array.FindIndex(_plans, p => p != null); int _last = -1;
+    string? StartsPlan => Offer is >= 0 and var i ? $"{Cap("plan" + (i + 1))} starts {_plans[i]!.Name}." : null;
+    /// <summary>What the running plan is holding its money for, or nothing.</summary>
+    string? SavingFor
+    {
+        get
+        {
+            if (!W.Bases[0].PlanOn || Using is not { } p) return null; int i = Array.FindIndex(W.Bases[0].States, s => s == LineState.Saving); if (i < 0 || i >= p.Lines.Count) return null;
+            return p.Lines[i].Do switch { PlanAct.Train or PlanAct.Build => RuleText.TypeName(p.Lines[i].Make), PlanAct.Learn => PlanText.Name(p.Lines[i].Doctrine).ToLowerInvariant(), _ => null };
+        }
     }
     public void Toggle() { _open = !_open; _planFor = "?"; Sfx.Play("click"); }
 
@@ -62,12 +77,12 @@ public partial class BasePanel : Control
         {
             _planFor = id; _plan.Clear(); _lines.Clear(); 
             _head = Ui.Label("", 16, null, true); _head.CustomMinimumSize = new(_open ? 400 : 260, 0); _head.SizeFlagsVertical = SizeFlags.ShrinkCenter; var top = new HBoxContainer(); top.With(_head.Fill(), Ui.Btn(_open ? $"Hide ({Cap("orders")})" : Cap("orders"), Toggle, 14, "Show the build plan")); _plan.AddChild(top); if (!_open) return;
-            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{Cap("plan" + (i + 1))}  {p.Name}", () => Use(k), 15, i == _using ? "Running. Click or press again to stop it." : "Run this plan instead."); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
+            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{Cap("plan" + (i + 1))}  {p.Name}", () => Use(k), 15, i == _using ? "This one is running." : "Let this plan run the base."); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
+            var hand = Ui.Btn($"{Cap("byhand")}  By hand", () => Use(-1), 15, "Stop the plan and run the base yourself."); if (Using == null) hand.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(hand);
             if (Using is { } u) for (int i = 0; i < u.Lines.Count; i++) { var l = Ui.Label("", 15, null, true); l.CustomMinimumSize = new(400, 0); _plan.AddChild(l); _lines.Add((l, i)); }
             _plan.AddChild(Ui.Btn("Change plans", () => PlanScreen.Open(), 16));
         }
-        string Line(int i) => Using!.Lines[i].Do switch { PlanAct.Train or PlanAct.Build => RuleText.TypeName(Using.Lines[i].Make), PlanAct.Learn => PlanText.Name(Using.Lines[i].Doctrine).ToLowerInvariant(), _ => "" };
-        int now = run ? Array.FindIndex(st, s => s == LineState.Saving) : -1; _head.Text = !run ? "No build plan is running" : now >= 0 && now < Using!.Lines.Count ? $"{Using.Name}: saving for {Line(now)}" : $"{Using!.Name}: under way"; _head.AddThemeColorOverride("font_color", run ? Ui.Text : Ui.Dim);
+        _head.Text = !run ? $"Base by hand. {StartsPlan}" : SavingFor is { } what ? $"{Using!.Name}: saving for {what}" : $"{Using!.Name}: under way"; _head.AddThemeColorOverride("font_color", run ? Ui.Text : Lazy != Slack.None ? Ui.Accent : Ui.Dim);
         // Finished lines step aside so the list shows what is still to come.
         int shown = 0; foreach (var (l, i) in _lines)
         {
@@ -174,7 +189,7 @@ public partial class BasePanel : Control
         if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) return false; Stop(); return true; }
         if (Live && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id == "kind" && NextKind(k.ShiftPressed)) return true;
         if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
-        if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
+        if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id == "byhand") { Use(-1); return true; } if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
         if (id == "build" && Full) { bool was = _menu; Stop(); _menu = !was; return true; }
         // Orders can be given faster than the screen is drawn, so the card is brought up to date first.
         DrawCard(); if (!CardUp) return false; int n = id.StartsWith("train") ? id[^1] - '1' : -1; if (n >= 0) { if (n < Cells.Count) Do(Cells[n]); return true; }
@@ -189,23 +204,63 @@ public partial class BasePanel : Control
 
     public override void _Process(double d)
     {
-        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
+        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); Watch(); if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
         foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
         bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
     }
 
-    World? _known; readonly HashSet<int> _up = new(); bool _learned; int _fullAt = -9999, _dull = -1, _dullAt = -9999; readonly HashSet<int> _empty = new();
-    /// <summary>Says once when something is finished, when the depots can feed no more, and when a patch runs out.</summary>
+    /// <summary>Why minerals are lying about, once they have been for a moment.</summary>
+    public Slack Lazy; Slack _slack; int _slackAt, _rang = -9999; Purse _purse = null!;
+    void Watch()
+    {
+        var now = Live && _b.Started ? W.Unspent(0) : Slack.None; if (now != _slack || W.Tick < _slackAt) { _slack = now; _slackAt = W.Tick; } var was = Lazy; Lazy = _slack == Slack.None || W.Tick - _slackAt >= 1.5f * World.Rate ? _slack : Lazy;
+        if (Lazy != Slack.None && (was == Slack.None && W.Tick - _rang > 5 * World.Rate || W.Tick - _rang > 25 * World.Rate || W.Tick < _rang)) { _rang = W.Tick; Sfx.Play("alert"); } _purse.QueueRedraw();
+    }
+    /// <summary>What is wrong and which key puts it right.</summary>
+    string Trouble() => Lazy switch
+    {
+        Slack.NobodyRuns => $"{Money:0} minerals and nobody building. {StartsPlan ?? $"{Cap("squad5")} picks your base."}", Slack.DepotsFull => $"Your depots can't feed any more people. {Cap("build")}, then {Cap("train1")}, puts up another.",
+        Slack.TooSlow when Full => $"{Money:0} minerals unspent. {Cap("build")}, then {Cap("train2")}, puts up another barracks.", Slack.TooSlow => $"{Money:0} minerals unspent. {Cap("squad5")} picks your base.", _ => "",
+    };
+    /// <summary>The colour of trouble with money: amber, and beating red once there is a lot of it.</summary>
+    Color Alarm => W.Minerals[0] < W.T.IdleMoney * 2 ? Ui.Accent : Ui.Bad.Lerp(Colors.White, .45f * (.5f + .5f * MathF.Sin(Godot.Time.GetTicksMsec() * .008f)));
+    /// <summary>How the mineral count is drawn: calm, or in the colour of the warning under it.</summary>
+    public static Color MoneyTint(BattleScreen b) => Now is { } p && p._b == b && p.Lazy != Slack.None ? p.Alarm : Ui.Accent;
+    /// <summary>Whether the warning about money is on screen, so that other warnings keep clear of it.</summary>
+    public static bool Warns(BattleScreen b) => Now is { } p && p._b == b && p.Lazy != Slack.None;
+    /// <summary>What a numbered group of buildings is doing, for its tab.</summary>
+    public static string Doing(BattleScreen b, List<UnitFrame> us) { int n = us.Count(u => u.Making > 0); return n > 0 ? n == us.Count ? "training" : $"{n} training" : Rests(b); }
+    /// <summary>Why nobody is in training: the plan is putting money aside, or nothing at all is going on.</summary>
+    public static string Rests(BattleScreen b, bool first = false) => (first ? "S" : "s") is var c && Now is { } p && p._b == b && p.SavingFor is { } s ? $"{c}aving for {s}" : first ? "Doing nothing" : "doing nothing";
+    /// <summary>These buildings have the money and the room to train somebody, no plan is seeing to it, and still they do nothing.</summary>
+    public static bool CouldTrain(BattleScreen b, List<UnitFrame> us)
+    {
+        if (Now is not { } p || p._b != b || !p.Live || us.Any(u => u.Making > 0)) return false; var w = b.World; if (p.Lazy != Slack.None) return true; if (p.Using != null && w.Bases[0].PlanOn) return false;
+        return b.Started && w.People(0) < w.Room(0) && us.Any(u => w.Get(u.Id) is { Ready: true } x && w.MadeBy(x.Kind).Any(k => w.T[k].Cost <= w.Minerals[0]));
+    }
+
+    /// <summary>Under the mineral count: money that is lying about, and what to do about it.</summary>
+    sealed partial class Purse : Control
+    {
+        readonly BasePanel _p; public Purse(BasePanel p) { _p = p; MouseFilter = MouseFilterEnum.Ignore; }
+        public override void _Draw()
+        {
+            if (_p.Lazy == Slack.None || _p._b.Over || _p._b.Replaying) return; string s = _p.Trouble(); var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float w = font.GetStringSize(s, HorizontalAlignment.Left, -1, 19).X + 50; var r = new Rect2(Size.X - Grid.Edge - w, 54, w, 38); var c = _p.Alarm;
+            DrawRect(r, Ui.Panel with { A = .96f }); DrawRect(r, c with { A = .12f }); DrawRect(r, c, false, 2); var at = r.Position + new Vector2(18, 19); DrawColoredPolygon([at + new Vector2(0, -10), at + new Vector2(10, 8), at + new Vector2(-10, 8)], c); DrawString(font, at + new Vector2(-2.5f, 6), "!", HorizontalAlignment.Left, -1, 14, Ui.Ink); DrawString(font, r.Position + new Vector2(38, 26), s, HorizontalAlignment.Left, -1, 19, Colors.White);
+        }
+    }
+
+    World? _known; readonly HashSet<int> _up = new(); bool _learned; readonly HashSet<int> _empty = new(), _led = new(); readonly HashSet<Flag> _flags = new();
+    /// <summary>Says once when something is finished, when a captain comes into view, and when a patch runs out.</summary>
     void News()
     {
         // Taking over a replay swaps the whole world, and what was finished long ago is no news.
-        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); } string? s = null;
+        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); _led.Clear(); } string? s = null;
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
+        // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
+        foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
-        // Plenty of money, and not one building at work.
-        if (Money > 400 && W.People(0) < W.Room(0) && !W.Units.Any(u => u.Team == 0 && (u.Making.Count > 0 || u.Learning != null))) { if (_dull < 0) _dull = W.Tick; if (W.Tick - _dull > 10 * World.Rate && W.Tick - _dullAt > 75 * World.Rate) { _dullAt = W.Tick; _b.Say($"{Money:0} minerals and nobody in training. {Cap("squad5")} picks your base.", 3.5f); Sfx.Play("alert"); } } else _dull = -1;
-        if (W.People(0) >= W.Room(0) && Money > 150 && W.Tick - _fullAt > 45 * World.Rate) { _fullAt = W.Tick; _b.Say("Your depots can't feed any more people. Build another one.", 3.5f); Sfx.Play("alert"); }
     }
 
     /// <summary>What the clock panel says about the base.</summary>

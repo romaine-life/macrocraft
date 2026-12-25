@@ -143,8 +143,8 @@ public static class Skirmish
         // A greedy opening is in danger from the first soldier it sees. Others can wait for two.
         PlanWhen[] Rushed() => [Seen(o == Opening.Greedy ? 1 : 2), Early(240)]; PlanWhen Towers() => Seen(1, UnitKind.Tower);
         var top = new List<PlanLine> { Train(UnitKind.Rifle, 10, Attacked) }; top.Add(new(PlanAct.Scout, After(o switch { Opening.Greedy => 60, Opening.Steady => 75, _ => 80 })));
-        // Somebody who hides behind towers is not coming soon, so this is the moment to grow: a depot, two towers where the army stands, and workers to pay for the rest.
-        top.AddRange([Train(UnitKind.Worker, 12, Towers()), Build(UnitKind.Depot, 2, Place.NearHome, Towers(), Have(3)), Build(UnitKind.Tower, 3, Place.Front, Have(2, UnitKind.Depot)), Train(UnitKind.Worker, 18, Have(2, UnitKind.Depot)), Build(UnitKind.Tower, 4, Place.Front, Have(2, UnitKind.Depot))]);
+        // Somebody who hides behind towers is not coming soon, so this is the moment to grow: a depot, workers for it, and a second barracks for what they bring in.
+        top.AddRange([Train(UnitKind.Worker, 12, Towers()), Build(UnitKind.Depot, 2, Place.NearHome, Towers(), Have(3)), Train(UnitKind.Worker, 17, Towers(), Have(2, UnitKind.Depot)), Build(UnitKind.Barracks, 2, Place.NearHome, Towers(), Have(2, UnitKind.Depot)), Train(UnitKind.Worker, 23, Towers(), Have(2, UnitKind.Depot))]);
         if (o != Opening.Rush) top.AddRange([Build(UnitKind.Tower, 1, Place.Front, Rushed()), Build(UnitKind.Barracks, 1, Place.NearHome, Rushed()), Train(UnitKind.Rifle, 4, Rushed()), Build(UnitKind.Tower, 2, Place.Front, Rushed()), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.Front, Attacked, Early(300))]);
         top.Add(Train(UnitKind.Rifle, 8, Seen(2, UnitKind.Depot), Early(270)));
         // A tower helps most beside the soldiers it fights with.
@@ -154,8 +154,10 @@ public static class Skirmish
         int orders = p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do)); var go = new List<PlanLine> { Squad(PlanAct.March, 1, Seen(2, UnitKind.Depot), Early(300), Waiting(6)) };
         if (o == Opening.Rush) go.Insert(0, Squad(PlanAct.BringHome, 1, Seen(1, UnitKind.Tower), Early(330)));
         p.Lines.InsertRange(orders, go);
-        // With an army at home, a third depot long before the first one runs dry.
-        if (o != Opening.Greedy) { int at = p.Lines.FindIndex(l => l.Do == PlanAct.Learn); p.Lines.InsertRange(at, [Build(UnitKind.Depot, 3, Place.NearHome, Have(12)), Train(UnitKind.Worker, 28, Have(3, UnitKind.Depot)), Build(UnitKind.Barracks, 4, Place.NearHome, Have(3, UnitKind.Depot))]); }
+        // A player can call overtime by hand, and nobody else has hands. So a General's plan does it, about as often as a busy person would.
+        p.Lines.Add(new(PlanAct.Overtime) { UpTo = 120 });
+        // Its later attacks have something to read: which flag the captain carries decides whether to stand or to step back.
+        p.Lines.Add(Squad(PlanAct.Captain, 1, After(360)));
         // Late in the game, a few runners go after workers while the armies look at each other.
         p.Lines.Insert(army, Train(UnitKind.Runner, 5, After(420))); p.Lines.Add(Join(UnitKind.Runner, 2, Raider())); p.Lines.Add(Squad(PlanAct.Raid, 2, Waiting(5)));
     }
@@ -173,7 +175,7 @@ public static class Skirmish
         Name = "Raider", Note = "Goes for workers first.", Attack = { new(Act.AimType) { Type = UnitKind.Worker }, new(Act.AimWeakest), new(Act.Shoot) }, LeftAlone = { new(Act.AimWeakest), new(Act.Shoot, new Condition(Cond.EnemyWithin, 7)) },
     };
 
-    public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Sergeant => "Sound plans and simple packages.", _ => "Better packages. Sends a worker to look at your base and changes its plan." };
+    public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Sergeant => "Sound plans and simple packages.", _ => "Better packages and overtime, a look at your base before it decides, and later a captain with a flag." };
     public static string Describe(Opening o) => o switch { Opening.Rush => "Soldiers at your door in under three minutes.", Opening.Greedy => "A second depot first. Weak early, strong late.", _ => "Guards itself, then grows, then comes in force." };
 
     static Package? Hand(UnitKind k) => Packages.Usual(k, false);

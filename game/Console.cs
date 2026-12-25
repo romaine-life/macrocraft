@@ -100,7 +100,6 @@ public partial class SquadTabs : Drawn
     {
         if (!B.Replaying) foreach (var u in us) if (B.World.Get(u.Id) is { } w) foreach (var o in w.Queue) if (o.Kind == OrderKind.Swap) return $"then {o.Package?.Name ?? "Manual"}"; return null;
     }
-    static string Busy(List<UnitFrame> us) { int n = us.Count(u => u.Making > 0); return n == 0 ? "doing nothing" : n == us.Count ? "training" : $"{n} training"; }
     void Tab(Rect2 r, string key, List<UnitFrame> us, SquadState s, bool on, int g, float blink)
     {
         bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on || Over(r)) DrawRect(r.Grow(-1), on ? Ui.Hover : Ui.Raised);
@@ -113,7 +112,7 @@ public partial class SquadTabs : Drawn
             bool jam = AbilityBar.Off(us);
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
             var by = _by; Tally(us, by); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
-            if (!small) { float room = right - cw - 8 - tx; int size = 17; while (size > 14 && Wide(name, size) > room) size--; Text(p + new Vector2(tx, 22), name, size, tint, room); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
+            if (!small) { float room = right - cw - 8 - tx; int size = 17; while (size > 14 && Wide(name, size) > room) size--; Text(p + new Vector2(tx, 22), name, size, tint, room); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? BasePanel.Doing(B, us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : building && BasePanel.CouldTrain(B, us) ? Ui.Accent : Grid.Soft, right - tx); }
             else if (pk != null || !building) Text(p + new Vector2(right, 43), jam ? "off" : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, jam ? Models.Violet : tint, -1, HorizontalAlignment.Right);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
         }

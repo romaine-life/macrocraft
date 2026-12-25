@@ -113,6 +113,7 @@ public sealed partial class Tuning
         G("Overtime lasts (seconds)", 0, 30, 1, "OvertimeFor");
         G("From one overtime to the next (seconds)", 5, 90, 1, "OvertimeRest");
         G("Minerals brought in during overtime count this many times", 1, 4, 0.1f, "OvertimePay");
+        G("Warn about minerals nobody spends from", 50, 2000, 25, "IdleMoney");
         G("Doctrine cost", 0, 500, 25, "DoctrineCost");
         G("Doctrine time (seconds)", 5, 120, 5, "DoctrineTime");
         G("Long barrels: extra reach", 0, 4, 0.1f, "LongBarrels");

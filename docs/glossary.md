@@ -80,7 +80,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Fire as you go**: a package that shoots while you steer: walk, stop for the shot, walk on.
 - **Usual pieces**: the conditions and actions the list shows at first. The rest are behind "Show everything".
 - **Skirmish**: a whole game against an enemy with a base of its own. It ends when one side has no depot left.
-- **Build plan**: what a base does by itself, as an ordered list of sentences. The first line that is due gets the money. Three plans sit on keys (Y, U, I) and can be swapped in a fight.
+- **Build plan**: what a base does by itself, as an ordered list of sentences. The first line that is due gets the money. Three plans sit on keys (Y, U, I) and can be swapped in a fight. Those keys only ever start a plan. J stops it.
+- **By hand**: no build plan runs, so nothing is built or trained unless you order it. If minerals pile up meanwhile, a warning under the mineral count says which key helps.
 - **Opening**: how a side starts a skirmish. **Rush** makes soldiers at once, **Greedy** puts up a second depot first, **Steady** guards itself first.
 - **Level**: how good a skirmish enemy is: **Recruit**, **Sergeant** or **General**.
 - **Overtime**: ten seconds of double speed for a building, ordered by hand. At a depot, minerals brought in meanwhile count for more. Then it needs a rest.
