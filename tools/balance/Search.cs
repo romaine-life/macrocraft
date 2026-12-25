@@ -118,28 +118,32 @@ public static class Search
     public static void Ship()
     {
         var t = new Tuning(); Console.WriteLine($"{"package",-18}{"wins",5}   W is a win; columns are fights 1 to {Campaign.All.Count}: {string.Join(", ", Campaign.All.Select(s => s.Id))}\n");
-        foreach (var (p, got) in Shipped().Select(p => (p, Runner.Map(Campaign.All, s => Runner.Alone(s, t, _ => p).Win))).OrderByDescending(x => x.Item2.Count(w => w))) Console.WriteLine($"{p.Name,-18}{got.Count(w => w),5}   {string.Concat(got.Select(w => w ? " W" : " ."))}");
+        foreach (var (p, got) in Shipped().Concat(Champions.All).Select(p => (p, Runner.Map(Campaign.All, s => Runner.Alone(s, t, _ => p).Win))).OrderByDescending(x => x.Item2.Count(w => w))) Console.WriteLine($"{p.Name,-18}{got.Count(w => w),5}   {string.Concat(got.Select(w => w ? " W" : " ."))}");
     }
 
     sealed record Rated(Package P, Outcome[] Got, float V) { public readonly int Wins = Got.Count(o => o.Win); public readonly string Key = string.Concat(Got.Select(o => o.Win ? '1' : '0')); }
 
-    public static void Run(double seconds)
+    static void Answers(List<Scenario> fights, Tuning t, double seconds, List<Answer> answers)
     {
-        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = Campaign.All.ToList();
-        Console.WriteLine($"Part 1: the best answer to each fight, unattended with a plain attack order ({seconds * .45:0}s of searching)\n");
+        Console.WriteLine($"The best answer to each fight, unattended with a plain attack order ({seconds:0}s of searching)\n");
         Console.WriteLine($"{"fight",-18}{"solved",-8}{"sturdy",7}  {"one package",-12}{"different answers",18}  best answer");
-        var answers = new List<Answer>();
         foreach (var s in fights)
         {
-            var a = Solve(s, t, seconds * .45 / fights.Count); answers.Add(a);
+            var a = Solve(s, t, seconds / fights.Count); answers.Add(a);
             Console.WriteLine($"{s.Id,-18}{(a.Wins ? "yes" : "NO"),-8}{a.Sturdy,7:P0}  {(a.SingleWins ? "enough" : "not found"),-12}{a.Styles.Count,18}  {(a.Styles.Count > 0 ? a.Styles[0].Style : "-")}");
         }
         foreach (var a in answers) { Console.WriteLine($"\n{a.Fight.Id}: {a.Styles.Count} different answers from {a.Tried} tried"); foreach (var (style, x, st) in a.Styles.Take(3)) { Console.WriteLine($"  {style} ({st:P0} of shifted copies)"); foreach (var g in x.Groups.Zip(x.Packs).DistinctBy(z => z.Second)) { if (!x.Single) Console.WriteLine($"    group {g.First}:"); foreach (var l in Genes.Words(g.Second, "      ")) Console.WriteLine(l); } } }
         Console.WriteLine("\nsturdy: share of slightly shifted copies the best answer also wins. different answers: winners whose units spend their time on different things and that win at least half the shifted copies.\none package: whether giving every squad the same package was enough to win.");
 
+    }
+
+    public static void Run(double seconds, bool answersToo = true)
+    {
+        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = Campaign.All.ToList();
+        var answers = new List<Answer>(); if (answersToo) Answers(fights, t, seconds * .45, answers); else seconds /= .55;
         // Every idea found so far seeds the hunt, and so do the worked answers and Kites of every length.
-        var known = Shipped().Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
-        Console.WriteLine($"\nPart 2: one package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
+        var known = Shipped().Concat(Champions.All).Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
+        Console.WriteLine($"\nOne package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
         // Hardest fights first, so a candidate that cannot reach the worst of the pool is dropped early.
         int nc = fights.Count; var lost = new int[nc]; var order = Enumerable.Range(0, nc).ToArray(); var pool = new List<Rated>(); int tried = 0; float bar = 0; var gate = new object(); var queue = new Queue<Package>(known);
         Rated? Rate(Package p)
@@ -185,6 +189,6 @@ public static class Search
         }
         Console.WriteLine("How often each fight beat a package that got as far as it: " + string.Join(", ", fights.Select((s, i) => $"{s.Id} {lost[i]}")));
         Console.WriteLine(best.Wins < nc ? $"PASS: no single package won all {nc} fights; the best won {best.Wins}. {tried} packages tried." : $"FAIL: one package won all {nc} fights.");
-        Console.WriteLine($"{answers.Count(a => a.Wins)} of {nc} fights solved unattended. {Runner.Fights} fights in {sw.Elapsed.TotalSeconds:0}s on {Runner.Threads} threads.");
+        Console.WriteLine($"{(answersToo ? $"{answers.Count(a => a.Wins)} of {nc} fights solved unattended. " : "")}{Runner.Fights} fights in {sw.Elapsed.TotalSeconds:0}s on {Runner.Threads} threads.");
     }
 }
