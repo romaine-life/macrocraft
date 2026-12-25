@@ -52,8 +52,8 @@ public class BetTests
     {
         Shell Fire(float value, Vector2 to)
         {
-            var w = new World(new Map(60, 40, []), new Tuning()) { TimeLimit = 99 }; w.Spawn(UnitKind.Lobber, 0, new(20, 20), new() { Attack = { new(Act.ShootAhead) { Value = value } }, AloneWithin = 11 }); var f = w.Spawn(UnitKind.Rifle, 1, new(32, 20), null);
-            w.Issue(new(1, OrderKind.Move, [f.Id], to)); while (w.Shells.Count == 0) w.Step(); return w.Shells[0];
+            var w = new World(new Map(60, 40, []), new Tuning()) { TimeLimit = 99 }; w.Spawn(UnitKind.Lobber, 0, new(20, 20), new() { Attack = { new(Act.ShootAhead) { Value = value } }, AloneWithin = Packages.Guesser().AloneWithin }); var f = w.Spawn(UnitKind.Rifle, 1, new(32, 20), null);
+            w.Issue(new(1, OrderKind.Move, [f.Id], to)); while (w.Shells.Count == 0) { Assert.True(w.Time < 20, "the lobber never fires"); w.Step(); } return w.Shells[0];
         }
         var guess = Fire(1, new(22, 20)); Assert.True(guess.Ahead && guess.Impact.X > guess.VictimAt.X + 2);
         var lead = Fire(0, new(22, 20)); Assert.True(lead.Ahead && lead.Impact.X < lead.VictimAt.X - 2);
