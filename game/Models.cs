@@ -47,9 +47,14 @@ public static partial class Models
         if (k == UnitKind.Worker) u.Body.AddChild(u.Load = new() { Mesh = Chunk, Position = new(-.24f, .98f, 0), Visible = false }); return u;
     }
 
-    static readonly P Ice = new(new("3fc3c9"), .18f, .05f, .3f, .5f);
+    // Deep and dark at the foot, clear above, almost white at the point: that is what makes it read as crystal and not as plastic.
+    static readonly P IceFoot = new(new("0f4a5c"), .30f, .05f, 0, .2f), Ice = new(new("1f93a6"), .14f, .05f, .05f, .5f), IceTip = new(new("7fe6ea"), .10f, 0, .16f, .6f);
     static ArrayMesh? _chunk; static ArrayMesh Chunk { get { if (_chunk != null) return _chunk; var s = new Sculpt(); Shard(s, new(0, -.12f, 0), new(.05f, .3f, .03f), .13f); Shard(s, new(.05f, -.1f, .1f), new(.15f, .16f, .14f), .09f); Shard(s, new(-.03f, -.1f, -.1f), new(-.08f, .18f, -.16f), .09f); return _chunk = s.Mesh(Paint); } }
-    static void Shard(Sculpt s, Vector3 a, Vector3 b, float r) { var m = a.Lerp(b, .68f); s.Bar(a, m, r * .8f, r, Ice, 6).Bar(m, b, r, .004f, Ice, 6); }
+    static void Shard(Sculpt s, Vector3 a, Vector3 b, float r)
+    {
+        var d = b - a; float h = d.Length(); d /= h; var side = (MathF.Abs(d.Y) > .99f ? Vector3.Right : Vector3.Up.Cross(d)).Normalized(); var old = s.At; s.At = old * new Transform3D(new Basis(d.Cross(side).Normalized(), d, side), a);
+        s.Spin([new(0, 0), new(r * .72f, 0), new(r * .92f, h * .3f)], Vector3.Zero, IceFoot, default, 6, true).Spin([new(r * .92f, h * .3f), new(r, h * .66f)], Vector3.Zero, Ice, default, 6, true).Spin([new(r, h * .66f), new(r * .1f, h * .97f), new(0, h)], Vector3.Zero, IceTip, default, 6, true); s.At = old;
+    }
     /// <summary>A cluster of crystals for workers to mine.</summary>
     public static MeshInstance3D Crystals(int seed)
     {

@@ -210,7 +210,7 @@ public partial class BasePanel : Control
     /// <summary>Progress bars, rally lines and the outline of a building about to be placed.</summary>
     sealed partial class Marks : Control
     {
-        readonly BasePanel _p; public Marks(BasePanel p) { _p = p; MouseFilter = MouseFilterEnum.Ignore; }
+        readonly BasePanel _p; public Marks(BasePanel p) { _p = p; ZIndex = -1; MouseFilter = MouseFilterEnum.Ignore; } // Below every panel of the battle display.
         void Ring(V2 at, float r, Color c, float width = 2) { var v = _p._b.View; var pts = new Vector2[33]; for (int i = 0; i <= 32; i++) pts[i] = v.Screen(at + new V2(MathF.Cos(i * MathF.Tau / 32), MathF.Sin(i * MathF.Tau / 32)) * r, .05f); DrawPolyline(pts, c, width, true); }
         public override void _Draw()
         {
