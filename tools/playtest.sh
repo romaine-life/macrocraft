@@ -8,7 +8,7 @@
 #   SHOW=1     use a normal window with sound
 #   WINDOW=1920x1008  how big the game's window is, instead of 1600x900
 #   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
-#   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics memory is nearly full
+#   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while less than 2.3 GB of graphics memory is free
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
 #   SAY=200    print up to that many lines instead of 40
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
@@ -25,8 +25,11 @@ if [ -n "${SHOW:-}" ]; then
 else
   t0=$SECONDS
   until for i in $(seq 1 "${AT_ONCE:-${LOW:+9}}" 2>/dev/null || seq 1 7); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
-  # The player's own programs need graphics memory too, so leave them some.
-  for i in $(seq 1 90); do free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $free =~ ^[0-9]+$ ]] && (( free < 1100 )) || break; sleep 2; done
+  # The player's own programs need graphics memory too, so a game starts only where enough is left over for them. One at a time: the next one looks after this one has taken its share.
+  room() { local free total; IFS=', ' read -r free total < <(nvidia-smi --query-gpu=memory.free,memory.total --format=csv,noheader,nounits 2>/dev/null); ! [[ $free$total =~ ^[0-9]+$ ]] || (( free >= 2300 || free * 4 >= total )); }
+  exec 8>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.door"; flock 8
+  until room; do (( SECONDS - t0 > 540 )) && { echo "Nothing was started: for nine minutes other programs needed the graphics memory"; exit 1; }; sleep 2; done
+  sleep 6 9>&- >/dev/null 2>&1 & exec 8>&-
   (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
   game+=(--audio-driver Dummy)
   if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
