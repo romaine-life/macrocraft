@@ -28,14 +28,14 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 24. **Editing a package that comes with the game makes a copy named "My ..."** and puts it wherever the original was in use. The originals stay as a reference and for the campaign's lessons.
 25. **Rules read as sentences whose words are the controls.** One form for reading and writing, in the editor, the inspector and the lab.
 26. **A fight "turned" at the last moment the losing side was still nearly as strong as it ever was.** The steepest drop, used before, was usually the final rout, too late to learn from.
-- **Fights are tuned against a simulated player, not by feel.** In fights 1 to 4, a well-practised player must win under 35% by hand and over 65% with the package.
-- **"False face" can be mastered by hand.** Decoys fool rules, not eyes, so hands are meant to do well there; most players still need a package to hold both roads.
-27. **Each miniature is one painted mesh, and all flashes, tracers, rings and debris are two draws.** Big fights stay smooth, and a new effect costs no new objects.
-28. **The ground is dark and dull; only units, orders and danger are bright.** Units must be the first thing the eye finds.
-29. **Enemy shells show a filled red circle that closes in; your own show a thin blue ring.** One means move, the other only informs.
-30. **The sides differ in shape and trim as well as colour** (spiked helmets, horns, dark trim for the enemy), so colour is not the only cue.
-31. **The decoy copies the lobber's outline and gives itself away in its materials:** wooden wheels, a plugged barrel, a straw gunner. It fools a glance but not a look.
-32. **A rifle dips while it reloads and comes up when ready.** The reload is the thing players are micromanaging, so it is on the unit instead of in a bar.
-33. **Swapping a package pulses a gold ring under each unit that changed.** The hotkey is confirmed where the player is already looking.
-34. **Buttons sound on the press, not the release, and visibly drop.** The thud has to land with the finger.
-35. **Sounds are generated in code with no Godot in it, and `tools/sfxcheck` measures them.** Levels, clipping and clicks can be checked without ears; taste cannot.
+27. **Fights are tuned against a simulated player, not by feel.** In fights 1 to 4, a well-practised player must win under 35% by hand and over 65% with the package.
+28. **"False face" can be mastered by hand.** Decoys fool rules, not eyes, so hands are meant to do well there; most players still need a package to hold both roads.
+29. **Each miniature is one painted mesh, and all flashes, tracers, rings and debris are two draws.** Big fights stay smooth, and a new effect costs no new objects.
+30. **The ground is dark and dull; only units, orders and danger are bright.** Units must be the first thing the eye finds.
+31. **Enemy shells show a filled red circle that closes in; your own show a thin blue ring.** One means move, the other only informs.
+32. **The sides differ in shape and trim as well as colour** (spiked helmets, horns, dark trim for the enemy), so colour is not the only cue.
+33. **The decoy copies the lobber's outline and gives itself away in its materials:** wooden wheels, a plugged barrel, a straw gunner. It fools a glance but not a look.
+34. **A rifle dips while it reloads and comes up when ready.** The reload is the thing players are micromanaging, so it is on the unit instead of in a bar.
+35. **Swapping a package pulses a gold ring under each unit that changed.** The hotkey is confirmed where the player is already looking.
+36. **Buttons sound on the press, not the release, and visibly drop.** The thud has to land with the finger.
+37. **Sounds are generated in code with no Godot in it, and `tools/sfxcheck` measures them.** Levels, clipping and clicks can be checked without ears; taste cannot.

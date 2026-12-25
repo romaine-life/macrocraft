@@ -51,7 +51,7 @@ public static class Ui
         {
             float px = x + .5f, py = y + .5f, outer = Edge(px, py, 0, 0, n, n), inner = Edge(px, py, 0, top, n, n - bottom); var c = new Color(.05f, .035f, .025f, Math.Clamp(.5f - outer, 0, 1));
             float on = Math.Clamp(.5f - inner, 0, 1), rim = Math.Clamp(inner + 2, 0, 1), t = Math.Clamp((py - top) / (n - top - bottom), 0, 1);
-            var f = face.Lightened(state == 0 ? .09f * (1 - t) : 0).Darkened(state == 1 ? .25f * (1 - t) : .12f * t); if (state == 0 && inner > -3.2f && inner < -1.6f && py < n / 2f) f = f.Lightened(.16f);
+            var f = face.Lightened(state == 0 ? .09f * (1 - t) : 0).Darkened(state == 1 ? .25f * (1 - t) : .12f * t); if (state == 0 && inner > -3.2f && inner < -1.6f && py < 4) f = f.Lightened(.16f);
             f = f.Lerp(border, rim); f.A = 1; img.SetPixel(x, y, c.Lerp(f, on) with { A = MathF.Max(c.A, on * c.A) });
         }
         var b = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) }; b.SetTextureMarginAll(14); b.ContentMarginLeft = b.ContentMarginRight = 16; b.ContentMarginTop = 7 + (state == 1 ? 3 : 0); b.ContentMarginBottom = 11 - (state == 1 ? 3 : 0); return Keys[(face, border, state)] = b;

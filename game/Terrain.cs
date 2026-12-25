@@ -21,18 +21,36 @@ public static class Terrain
     static float ToWalls(Wall[] ws, float x, float y) { float d = 99; foreach (var w in ws) d = MathF.Min(d, Outside(w, x, y)); return d; }
     static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
+    static readonly List<(string Key, Node3D Made)> Kept = new();
+    /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant.</summary>
     public static void Build(Node3D into, float w, float h, Wall[] walls)
+    {
+        string key = $"{w} {h} {string.Join(' ', walls)}"; int i = Kept.FindIndex(x => x.Key == key);
+        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls); Kept.Add((key, n)); if (Kept.Count > 6) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
+        else { Kept.Add(Kept[i]); Kept.RemoveAt(i); i = Kept.Count - 1; }
+        into.AddChild(Kept[i].Made.Duplicate());
+    }
+    public static void Forget() { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); }
+
+    static void Make(Node3D into, float w, float h, Wall[] walls)
     {
         int seed = (int)(w * 31 + h * 57) + walls.Length * 101; foreach (var q in walls) seed = seed * 17 + (int)(q.X * 3 + q.Y * 5 + q.W * 7 + q.H * 11);
         using var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
         var paths = Paths(w, h, walls, n, seed);
 
         const int res = 6; int iw = (int)(w * res), ih = (int)(h * res); var px = new byte[iw * ih * 4];
-        for (int y = 0; y < ih; y++) for (int x = 0; x < iw; x++)
+        // Broad noise is sampled on a coarse grid; the shader adds the fine detail.
+        int nw = (int)(w * 2) + 2, nh = (int)(h * 2) + 2; var tone = new float[nw * nh]; var width = new float[nw * nh];
+        for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++) { tone[y * nw + x] = n.GetNoise2D(x / 2f, y / 2f); width[y * nw + x] = n.GetNoise2D(x * .85f, y * .85f + 700); }
+        float Mix(float[] f, float x, float y) { int x0 = (int)(x *= 2), y0 = (int)(y *= 2); x -= x0; y -= y0; int o = y0 * nw + x0; return Mathf.Lerp(Mathf.Lerp(f[o], f[o + 1], x), Mathf.Lerp(f[o + nw], f[o + nw + 1], x), y); }
+        System.Threading.Tasks.Parallel.For(0, ih, y =>
         {
-            float gx = (x + .5f) / res, gy = (y + .5f) / res, d = PathAt(paths, gx, gy), rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
-            float wide = .75f + n.GetNoise2D(gx * 1.7f, gy * 1.7f + 700) * .9f; px[o] = B(1 - Smooth(wide * .25f, wide + .75f, d)); px[o + 1] = B(1 - Smooth(.1f, 1.5f, rock)); px[o + 2] = B(.5f + n.GetNoise2D(gx, gy) * .75f); px[o + 3] = B(1 - Smooth(.05f, .3f, edge));
-        }
+            for (int x = 0; x < iw; x++)
+            {
+                float gx = (x + .5f) / res, gy = (y + .5f) / res, d = PathAt(paths, gx, gy), rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
+                float wide = .75f + Mix(width, gx, gy) * .9f; px[o] = B(1 - Smooth(wide * .25f, wide + .75f, d)); px[o + 1] = B(1 - Smooth(.1f, 1.5f, rock)); px[o + 2] = B(.5f + Mix(tone, gx, gy) * .75f); px[o + 3] = B(1 - Smooth(.05f, .3f, edge));
+            }
+        });
         static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255);
         var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
         using var control = Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, px); ground.SetShaderParameter("control", ImageTexture.CreateFromImage(control)); ground.SetShaderParameter("soft", Soft); ground.SetShaderParameter("grit", Grit); ground.SetShaderParameter("size", new Vector2(w, h));

@@ -8,7 +8,7 @@ public partial class BattleView : Node3D
     public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21;
     readonly Dictionary<int, UnitView> _views = new(); readonly List<Fallen> _fallen = new(); readonly List<(V2 P, Color C, float T)> _pings = new();
     readonly Dictionary<int, UnitFrame> _old = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
-    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(); Effects _fx = null!;
+    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(); Effects _fx = null!; bool _jumped;
 
     sealed class UnitView
     {
@@ -60,7 +60,7 @@ public partial class BattleView : Node3D
     public Vector3? At(int id) => _views.TryGetValue(id, out var v) ? v.At : null;
 
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
-    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; }
+    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
 
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll)
     {
@@ -72,7 +72,7 @@ public partial class BattleView : Node3D
             if (!_views.TryGetValue(f.Id, out var v)) { v = _views[f.Id] = new() { M = Models.Build(f.Kind, f.Team, f.Radius), Yaw = f.Facing, F = f }; AddChild(v.M.Root); }
             var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind >= UnitKind.Depot;
             // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
-            if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
+            if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
             v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 9); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
             if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
@@ -81,7 +81,7 @@ public partial class BattleView : Node3D
             if (Selected.Contains(f.Id)) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
-        _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
+        _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
         Topple(dt); DrawShells(b, k); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
         _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
     }

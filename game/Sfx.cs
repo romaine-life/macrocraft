@@ -45,5 +45,5 @@ public static class Sfx
 /// </summary>
 public partial class Tidy : Node
 {
-    public override void _ExitTree() { for (int i = 0; i < 2; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); } }
+    public override void _ExitTree() { Terrain.Forget(); for (int i = 0; i < 2; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); } }
 }
