@@ -20,7 +20,7 @@ public static class MakerList
             var bin = new IconBtn(Glyph.Trash, "Throw this fight away", () => Ask(on, m, n, f.Title), 34); bin.SetMeta("says", "Throw away"); c.AddChild(bin); bin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight); bin.OffsetLeft = -44; bin.OffsetTop = -44; bin.OffsetRight = -8; bin.OffsetBottom = -8;
         }
         if (shut.Count > 0) { var note = Ui.Label($"{string.Join(" and ", shut)} can't be opened with this version of the game. {(shut.Count == 1 ? "It stays" : "They stay")} in your save.", 17, Ui.Dim, true).Fill(); note.CustomMinimumSize = new(200, 0); mine.AddChild(note); }
-        var game = Side("Start from one of the game's", 3, 1.5f); foreach (var s in Campaign.All.Concat(Challenges.All)) game.AddChild(Card(s.Title, s.GoalName, s, () => Go(() => MakerScreen.Add(FightMaker.From(s))))); m.On(on);
+        var game = Side("Start from one of the game's", 3, 1.5f); var all = Campaign.All.Concat(Challenges.All).ToList(); foreach (var s in all.Where(Locks.Open)) game.AddChild(Card(s.Title, s.GoalName, s, () => Go(() => MakerScreen.Add(FightMaker.From(s))))); if (!all.All(Locks.Open)) { var more = Ui.Label("The others are here once the campaign has opened them.", 17, Ui.Dim, true).Fill(); more.CustomMinimumSize = new(200, 0); game.AddChild(more); } m.On(on);
     }
 
     /// <param name="less">Room kept free at the right of the words.</param>

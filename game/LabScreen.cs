@@ -65,9 +65,22 @@ public partial class LabScreen : Control
     public static LabScreen FromBattle(BattleScreen b)
     {
         if (b is RivalBattle { Started: false } next) return RivalScreen.InLab(next);
-        var have = Profile.Available(b.Sc);
+        var have = Profile.Available(b.Sc); if (!b.Started && b.TookOverAt == null) return Unfought(b, have);
         // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
         var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b is OwnFight ? OwnFight.Beyond : b.Home, _told = b.Asking || b.Rec.Names != null /* The lab calls the squads by their numbers in the fight. */ ? null : b.Story, _toldPrint = f.Fingerprint() };
+    }
+
+    /// <summary>Opened from the briefing: nothing was played yet, so there is nothing to play as it was. The squads have on what they have on there, and get the lab's one order.</summary>
+    static LabScreen Unfought(BattleScreen b, List<Package> have)
+    {
+        var set = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), 0, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); var f = Fight(b.Sc); for (int i = 0; i < b.Sc.Squads.Count; i++) f.Packages[i] = set.Packages[i]; f.Plan = set.PlanPlayed; return new(f) { Home = b is OwnFight ? OwnFight.Beyond : b.Home, _early = true };
+    }
+    bool _early;
+    /// <summary>What is played here, in place of the fight's own words, where somebody could take it for something else.</summary>
+    string Runs()
+    {
+        if (_fight.FollowsPlayer) return _fight.Played!.Log.Any(x => x.Cmd is { Team: 0, SetsPackage: false, Group: 0, Units.Length: > 0 }) ? "The fight you played, with your orders at the moments you gave them. Change a rule, or drag an order under the timeline, and see what it would have changed." : "The fight you played. You gave no orders in it, so your packages were on their own. Change a rule and see what it would have changed.";
+        return $"This try hasn't started, so there are no orders of yours yet. {(_fight.Order == LabOrder.Attack ? "Everybody attacks" : "Everybody stays where they are")}, with the package they have on now.";
     }
 
     public static string GoalText(Drill d) => d.Goal.Words;
@@ -141,7 +154,7 @@ public partial class LabScreen : Control
     Control Strip()
     {
         var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Pane); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 16); p.AddChild(row); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 3); row.AddChild(words);
-        var about = Ui.Label("", 19, null, true); void About() => about.Text = Macrocraft.Game.Keys.Map.InWords(_drill?.Idea ?? (_fight.FollowsPlayer ? "The fight you played, with your orders at the moments you gave them. Change a rule, or drag an order under the timeline, and see what it would have changed." : Sc.Id == Matchup.Id ? $"{Side(0)} against {Side(1)}." : Sc.Economy ? $"{(Sc.SurviveFor > 0 ? $"Hold out for {Sc.SurviveFor:0} seconds. " : "")}Your base trains by its standing orders, and new units {(_fight.Trained.Any() ? "get the packages named there. You can change those here too." : "run the package of the building that made them.")}" : Sc.HasObjective ? $"{(Sc.Id == FightMaker.Id ? MakerScreen.Goal(Sc) : Profile.Spelled(Sc, Sc.Brief))} Packages can't see that goal. Fight it yourself once, and your own orders come along." : Sc.Id == FightMaker.Id ? MakerScreen.Goal(Sc) : Profile.Spelled(Sc, Sc.Brief))); About(); words.AddChild(about); words.AddChild(new OnKeys(About)); if (_drill != null) words.AddChild(_goal = Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, Ui.Text, true); _hint.Visible = false; words.AddChild(_hint);
+        var about = Ui.Label("", 19, null, true); void About() => about.Text = Macrocraft.Game.Keys.Map.InWords(_drill?.Idea ?? (_fight.FollowsPlayer || _early ? Runs() : Sc.Id == Matchup.Id ? $"{Side(0)} against {Side(1)}." : Sc.Economy ? $"{(Sc.SurviveFor > 0 ? $"Hold out for {Sc.SurviveFor:0} seconds. " : "")}Your base trains by its standing orders, and new units {(_fight.Trained.Any() ? "get the packages named there. You can change those here too." : "run the package of the building that made them.")}" : Sc.HasObjective ? $"{(Sc.Id == FightMaker.Id ? MakerScreen.Goal(Sc) : Profile.Spelled(Sc, Sc.Brief))} Packages can't see that goal. Fight it yourself once, and your own orders come along." : Sc.Id == FightMaker.Id ? MakerScreen.Goal(Sc) : Profile.Spelled(Sc, Sc.Brief))); About(); words.AddChild(about); words.AddChild(new OnKeys(About)); if (_drill != null) words.AddChild(_goal = Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, Ui.Text, true); _hint.Visible = false; words.AddChild(_hint);
         var act = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; row.AddChild(act);
         if (_drill != null)
         {

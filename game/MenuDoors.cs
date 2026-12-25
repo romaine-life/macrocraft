@@ -111,8 +111,8 @@ public partial class MenuScreen
     static string The(Mode m) => m.Name == Doors.Lab ? "The lab" : m.Name;
     /// <summary>A name in the plural takes other words.</summary>
     static bool Many(Mode m) => m.Name.EndsWith("fights");
-    static string After(Mode m) => $"after fight {Profile.DoorsNow().After(m.After)}";
-    static string Opens(Mode m) => $"{The(m)} {(Many(m) ? "open" : "opens")} {After(m)}";
+    internal static string After(Mode m) => $"after fight {Profile.DoorsNow().After(m.After)}";
+    internal static string Opens(Mode m) => $"{The(m)} {(Many(m) ? "open" : "opens")} {After(m)}";
     static string Closed(Mode m) => $"{The(m)}. {m.Help} {(Many(m) ? "They open" : "It opens")} {After(m)}, or right now if you want.";
     /// <summary>What a way to play is for, on the evening it opens.</summary>
     static string News(Mode m) => m.Name == Doors.Lab ? "The lab is open: write your own rules and try them a hundred times." : $"{The(m)} {(Many(m) ? "are" : "is")} open. {m.Help}";
@@ -121,13 +121,15 @@ public partial class MenuScreen
 
     // ------------------------------------------------------------------ opening it early
 
-    void AskDoor(Mode m)
+    void AskDoor(Mode m) => AskDoor(this, m, () => GoIn(m), OpenAll);
+    internal static void AskDoor(Node on, Mode m, Action open, Action all)
     {
         string it = Many(m) ? "them" : "it"; var card = new Modal($"{Opens(m)}. Open {it} now?", $"{m.Help} The campaign teaches you what you need for {it}.", 560);
-        card.Body.AddChild(new HBoxContainer().With(MenuParts.GoSmall($"Open {it} now", () => { card.Close(); GoIn(m); }, "Enter", null, 45), Ui.Btn("Open everything", () => { card.Close(); OpenAll(); }, 20), Ui.Btn("Not yet (Esc)", card.Close, 20))); card.On(this);
+        card.Body.AddChild(new HBoxContainer().With(MenuParts.GoSmall($"Open {it} now", () => { card.Close(); open(); }, "Enter", null, 45), Ui.Btn("Open everything", () => { card.Close(); all(); }, 20), Ui.Btn("Not yet (Esc)", card.Close, 20))); card.On(on);
     }
     /// <summary>Somebody wants to fight a fight that is still locked.</summary>
-    void AskFight(string opens) => Modal.Ask(this, "This fight is still locked. Open everything?", $"{opens} In order is easier, because each fight builds on the one before. Everything means every fight and every way to play, and it stays open.", "Open everything", "Not yet", OpenAll);
+    void AskFight(string opens) => AskFight(this, opens, OpenAll);
+    internal static void AskFight(Node on, string opens, Action all) => Modal.Ask(on, "This fight is still locked. Open everything?", $"{opens} In order is easier, because each fight builds on the one before. Everything means every fight and every way to play, and it stays open.", "Open everything", "Not yet", all);
     /// <summary>The big button is out of use while a locked fight is chosen, but a click on it is still a question.</summary>
     void Knock() { if (_knocks) return; _knocks = true; _go.GuiInput += e => { if (_go.Disabled && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Enter(); }; }
 

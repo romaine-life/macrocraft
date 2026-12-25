@@ -11,7 +11,7 @@ public sealed partial class Profile
 
     /// <summary>Scripted games go through the menu on their way somewhere, so they find every door open unless a script asks for the player's own menu.</summary>
     public static bool Propped = true;
-    static bool Held => Propped && Main.Auto != null; static bool AllOpen => I.UnlockAll || Held;
+    internal static bool Held => Propped && Main.Auto != null; static bool AllOpen => I.UnlockAll || Held;
 
     public static Doors DoorsNow()
     {

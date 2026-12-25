@@ -50,6 +50,9 @@ later=(
   "won 4;lab;press matchup;wait .6;press Run it;wait 4;slide 1 .3;wait 3;expect versions=2;expect package=My kite;press brawlers: Chaser|harpooners: Hook and haul;wait .3;key F4;wait .8;press My kite;wait .3;slide 1 .8;wait .4;key F4;wait 3;press rifles: My kite;wait .3;expect versions=3;press Change the matchup;wait .6;expect My kite;key Escape;wait .3"
   # Whoever changes an enemy's package in the lab keeps what is on their keys.
   "lab catch-kiter;wait 1;press More;wait 1;press rifles: Kite;wait .4;slide 1 .1;wait 1;expect for the enemy"
+  # A fight the campaign has not opened is locked in the lab too, and the question about it is the menu's. Before the first start there is no fight that was played.
+  "doors new;lab;wait .5;press False face;wait .5;expect This fight is still locked;key Escape;wait .3;expect LabHome;press Dead air;wait .5;expect Open them now;key Enter;wait .8;expect not They open after;menu"
+  "fight false-face;wait .5;key Escape;wait .3;press Open in lab;wait 1;expect This try hasn't started;expect not The fight you played;menu"
   # A package that changed since the fight stands beside the version that was played, and Ctrl+Z takes back whatever was done last, also a moved order.
   "speed 4;fight short-leash;key Space;wait .2;key 1;key Q;attackall;until;wait 1.5;key F4;wait .8;press My kite;wait .3;slide 1 .5;wait .4;key F4;wait .6;press Open in lab;wait 5;expect since this fight;expect versions=2;mark 0 5;wait 2.5;expect versions=3;expect now=3;key Ctrl+Z;wait 2.5;expect My kite, 1.;expect now=2;speed 1"
 )
