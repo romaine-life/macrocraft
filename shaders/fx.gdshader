@@ -1,0 +1,30 @@
+shader_type spatial;
+// Every flat effect in one draw call. INSTANCE_CUSTOM: shape, its parameter, how additive it is, brightness.
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+varying flat vec4 k;
+varying flat vec4 tint;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void vertex() { k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a); }
+void fragment() {
+	vec2 p = clamp(UV, 0.0, 1.0) * 2.0 - 1.0; // edge pixels can extrapolate outside the quad
+	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0;
+	int shape = int(k.x + 0.5);
+	if (shape == 0) { a = pow(max(0.0, 1.0 - r), 2.0); }
+	else if (shape == 1) { float s = max(0.0, 1.0 - r); vec2 q = abs(p); a = clamp(pow(s, 3.0) * 1.5 + s * max(0.0, 1.0 - min(q.x, q.y) * 14.0), 0.0, 1.0); hot = pow(s, 4.0); }
+	else if (shape == 2) { a = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(1.0 - k.y - w, 1.0 - k.y, r); }
+	else if (shape == 3) { float n = noise(p * 2.2 + k.y * 37.0) * 0.6 + noise(p * 5.0 + k.y * 11.0) * 0.4; a = smoothstep(1.0, 0.45, r + (n - 0.4) * 0.75); hot = (0.5 - UV.y) * 0.3; }
+	else if (shape == 4) { float y = max(0.0, 1.0 - abs(p.y)); a = y * y * smoothstep(k.y - 0.25, k.y + 0.25, UV.x) * (1.0 - smoothstep(0.96, 1.0, UV.x)); hot = pow(y, 6.0) * 0.8; }
+	else if (shape == 5) {
+		float rim = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(0.93 - w, 0.93, r);
+		float inside = 1.0 - smoothstep(1.0 - w, 1.0, r);
+		float edge = smoothstep(0.04, 0.0, abs(r - (1.0 - k.y)));
+		a = max(rim, inside * (0.10 + 0.28 * smoothstep(1.0 - k.y - w, 1.0 - k.y, r) + edge * 0.7));
+	}
+	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
+	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }
+	else { a = 1.0 - smoothstep(0.55, 1.0, r); }
+	a *= tint.a;
+	ALBEDO = (tint.rgb + vec3(hot)) * a * k.w;
+	ALPHA = a * (1.0 - k.z);
+}

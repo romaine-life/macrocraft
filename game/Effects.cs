@@ -1,0 +1,93 @@
+using Godot;
+namespace Macrocraft.Game;
+
+/// <summary>
+/// All flat effects and flying debris. Everything is rebuilt each frame into two instance buffers,
+/// so any number of shots and blasts costs two draws and allocates nothing.
+/// </summary>
+public partial class Effects : Node3D
+{
+    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc }
+    enum Lie { Facing, Flat }
+    struct Bit
+    {
+        public Shape Shape; public Lie Lie; public bool Chip; public Vector3 At, Vel; public float Fall, Drag, From, To, Rot, Spin, Life, T, Param, Add, Energy, Hold; public Color C;
+    }
+    const int Cap = 1400, ChipCap = 500, Stride = 20;
+    readonly List<Bit> _bits = new(Cap); readonly float[] _flat = new float[Cap * Stride], _chip = new float[ChipCap * Stride]; int _n, _c;
+    readonly List<(Vector3 A, Vector3 B, Color C, float W, float T, float Life, float Energy)> _beams = new();
+    MultiMesh _flatMesh = null!, _chipMesh = null!; Vector3 _right, _up, _look; readonly Random _rng = new(3);
+    readonly (OmniLight3D L, float T)[] _lights = new (OmniLight3D, float)[4]; int _light;
+    public int Alive => _bits.Count + _beams.Count;
+    public float R() => (float)_rng.NextDouble(); public float R(float a, float b) => a + (b - a) * R();
+
+    public override void _Ready()
+    {
+        MultiMesh Make(Mesh m, Material mat, int cap)
+        {
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = m, InstanceCount = cap, VisibleInstanceCount = 0, CustomAabb = new(new(-200, -10, -200), new(500, 60, 500)) };
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return mm;
+        }
+        _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
+        var s = new Sculpt(); s.Rock(new(1, .8f, .9f), Vector3.Zero, new(Colors.White, .9f), new Random(2), 0, 5); _chipMesh = Make(s.Mesh(), Models.Paint, ChipCap);
+        for (int i = 0; i < _lights.Length; i++) { var l = new OmniLight3D { LightColor = new("ff9a4a"), OmniRange = 7, LightEnergy = 0, Visible = false }; AddChild(l); _lights[i] = (l, 0); }
+    }
+
+    public void Clear() { _bits.Clear(); _beams.Clear(); }
+
+    // ---- lasting effects
+
+    void Add(in Bit b) { if (_bits.Count < Cap - 200) _bits.Add(b); }
+    public void Glow(Vector3 at, Color c, float size, float life, float energy = 2, Shape shape = Shape.Glow) => Add(new() { Shape = shape, At = at, C = c, From = size, To = size * .5f, Life = life, Add = 1, Energy = energy, Rot = R() * 3 });
+    public void Ring(Vector3 at, Color c, float from, float to, float life, float thick = .12f, float energy = 1.2f) => Add(new() { Shape = Shape.Ring, Lie = Lie.Flat, At = at, C = c, From = from, To = to, Life = life, Param = thick, Add = .8f, Energy = energy });
+    public void Smoke(Vector3 at, Vector3 vel, Color c, float from, float to, float life, float energy = 1, float add = 0) => Add(new() { Shape = Shape.Smoke, At = at, Vel = vel, Drag = 3, C = c, From = from, To = to, Life = life, Param = R(), Rot = R() * 6, Spin = R(-1, 1), Add = add, Energy = energy });
+    public void Scorch(Vector3 at, float r, float life) => Add(new() { Shape = Shape.Scorch, Lie = Lie.Flat, At = at, C = new(.05f, .04f, .03f, .85f), From = r, To = r, Life = life, Hold = .6f, Param = R(), Rot = R() * 6, Energy = 1 });
+    /// <summary>A curved streak facing along an angle: a swing, or a shield taking a hit.</summary>
+    public void Arc(Vector3 at, float yaw, Color c, float r, float half, float life, float energy = 1.4f) => Add(new() { Shape = Shape.Arc, Lie = Lie.Flat, At = at, C = c, From = r, To = r * 1.12f, Rot = yaw, Life = life, Param = half, Add = .7f, Energy = energy });
+    public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Add(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
+    /// <summary>A shot. It spans the whole distance on its first frame and then burns away from the shooter's end.</summary>
+    public void Beam(Vector3 a, Vector3 b, Color c, float width, float life, float energy = 2) { if (_beams.Count < 200) _beams.Add((a, b, c, width, 0, life, energy)); }
+    public void Light(Vector3 at, float energy) { var l = _lights[_light].L; l.Position = at; l.LightEnergy = energy; l.Visible = true; _lights[_light] = (l, energy); _light = (_light + 1) % _lights.Length; }
+
+    // ---- one-frame drawing, called between Begin and End
+
+    public void Begin(Camera3D cam) { var b = cam.GlobalBasis; _right = b.X; _up = b.Y; _look = -b.Z; _n = _c = 0; }
+    public void Flat(Shape s, Vector3 at, float r, Color c, float param = 0, float add = 0, float energy = 1, float yaw = 0)
+    {
+        float cs = MathF.Cos(yaw) * r, sn = MathF.Sin(yaw) * r; Put(_flat, ref _n, Cap, new(cs, 0, sn), new(-sn, 0, cs), Vector3.Up, at, c, (float)s, param, add, energy);
+    }
+    public void Facing(Shape s, Vector3 at, float r, Color c, float param = 0, float add = 1, float energy = 1, float rot = 0)
+    {
+        float cs = MathF.Cos(rot) * r, sn = MathF.Sin(rot) * r; Put(_flat, ref _n, Cap, _right * cs + _up * sn, _up * cs - _right * sn, -_look, at, c, (float)s, param, add, energy);
+    }
+
+    static void Put(float[] f, ref int n, int cap, Vector3 x, Vector3 y, Vector3 z, Vector3 o, Color c, float k0, float k1, float k2, float k3)
+    {
+        if (n >= cap) return; int i = n++ * Stride;
+        f[i] = x.X; f[i + 1] = y.X; f[i + 2] = z.X; f[i + 3] = o.X; f[i + 4] = x.Y; f[i + 5] = y.Y; f[i + 6] = z.Y; f[i + 7] = o.Y; f[i + 8] = x.Z; f[i + 9] = y.Z; f[i + 10] = z.Z; f[i + 11] = o.Z;
+        f[i + 12] = c.R; f[i + 13] = c.G; f[i + 14] = c.B; f[i + 15] = c.A; f[i + 16] = k0; f[i + 17] = k1; f[i + 18] = k2; f[i + 19] = k3;
+    }
+
+    public void End(float dt)
+    {
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < _bits.Count; i++)
+        {
+            // Marks on the ground go in first so that sparks and smoke cover them.
+            var b = _bits[i]; if ((b.Lie == Lie.Flat) != (pass == 0)) continue; float t = b.T / b.Life, e = 1 - (1 - t) * (1 - t), size = Mathf.Lerp(b.From, b.To, e);
+            if (b.Chip) { float s = size * MathF.Min(1, (1 - t) * 4); var bs = new Basis(new Vector3(b.Param, .5f, 1 - b.Param).Normalized(), b.Rot).Scaled(Vector3.One * s); Put(_chip, ref _c, ChipCap, bs.X, bs.Y, bs.Z, b.At, b.C, 0, 0, 0, 0); continue; }
+            var c = b.C; c.A *= b.Hold > 0 ? MathF.Min(1, (1 - t) / (1 - b.Hold)) : 1 - t * t; if (b.Lie == Lie.Flat) Flat(b.Shape, b.At, size, c, b.Param, b.Add, b.Energy, b.Rot); else Facing(b.Shape, b.At, size, c, b.Param, b.Add, b.Energy, b.Rot);
+        }
+        for (int i = _beams.Count - 1; i >= 0; i--)
+        {
+            var (a, b, c, w, t, life, en) = _beams[i]; var d = b - a; var side = d.Cross(_look).Normalized() * w; float k = t / life; c.A *= 1 - k * .6f; var mid = (a + b) / 2;
+            Put(_flat, ref _n, Cap, d / 2, side, -_look, mid, c, (float)Shape.Beam, k * 1.1f, 1, en); t += dt; if (t >= life) _beams.RemoveAt(i); else _beams[i] = (a, b, c, w, t, life, en);
+        }
+        for (int i = _bits.Count - 1; i >= 0; i--)
+        {
+            var b = _bits[i]; b.T += dt; if (b.T >= b.Life) { _bits[i] = _bits[^1]; _bits.RemoveAt(_bits.Count - 1); continue; }
+            b.Vel.Y -= b.Fall * dt; b.Vel *= MathF.Max(0, 1 - b.Drag * dt); b.At += b.Vel * dt; b.Rot += b.Spin * dt; if (b.Chip && b.At.Y < b.From * .3f) { b.At.Y = b.From * .3f; b.Vel = new(b.Vel.X * .45f, MathF.Abs(b.Vel.Y) * .3f, b.Vel.Z * .45f); b.Spin *= .4f; } _bits[i] = b;
+        }
+        for (int i = 0; i < _lights.Length; i++) { var (l, e) = _lights[i]; if (!l.Visible) continue; e -= dt * 26; l.LightEnergy = MathF.Max(0, e); if (e <= 0) l.Visible = false; _lights[i] = (l, e); }
+        _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
+    }
+}

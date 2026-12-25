@@ -1,18 +1,24 @@
 using Godot; using Macrocraft.Sim;
-using V2 = System.Numerics.Vector2;
+using V2 = System.Numerics.Vector2; using Shape = Macrocraft.Game.Effects.Shape;
 namespace Macrocraft.Game;
 
 /// <summary>Draws recorded frames as a war table. Knows nothing about input or rules.</summary>
 public partial class BattleView : Node3D
 {
     public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21;
-    readonly Dictionary<int, UnitView> _views = new(); readonly List<Fx> _fx = new(); readonly List<(Node3D N, MeshInstance3D Shadow)> _shells = new(); readonly List<MeshInstance3D> _rings = new();
-    float _w, _h, _shake; public HashSet<int> Selected = new(); Node3D _dead = null!;
-    static readonly QuadMesh Quad = new() { Size = Vector2.One };
+    readonly Dictionary<int, UnitView> _views = new(); readonly List<Fallen> _fallen = new(); readonly List<(V2 P, Color C, float T)> _pings = new();
+    readonly Dictionary<int, UnitFrame> _old = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
+    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(); Effects _fx = null!;
 
-    sealed class UnitView { public Models.Mini M = null!; public MeshInstance3D Ring = null!; public float Yaw, Walk, Kick, Flash; public UnitFrame F; public Vector3 At; }
-    sealed class Fx { public Node3D N = null!; public float T, Life; public Action<Node3D, float> Go = null!; }
+    sealed class UnitView
+    {
+        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse; public Color PulseC; public Vector3 Push = Vector3.Right;
+        public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; M.Body.SetInstanceShaderParameter("flash", f); M.Arm.SetInstanceShaderParameter("flash", f); M.Base.SetInstanceShaderParameter("flash", MathF.Min(f, 0)); }
+    }
+    sealed class Fallen { public UnitView V = null!; public float T; public Vector3 From, Axis; public Basis Start; }
 
+    static readonly Color Fire = new("ffb257"), Dust = new("8a7a5e"), Danger = new("ff4a26");
+    static bool Shoots(UnitKind k) => k is UnitKind.Rifle or UnitKind.Lobber or UnitKind.Decoy;
     public static Vector3 W(V2 p, float y = 0) => new(p.X, y, p.Y);
 
     public void SetUp(Scenario s)
@@ -20,31 +26,21 @@ public partial class BattleView : Node3D
         _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2);
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("171b1e"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("b9c8d6"), AmbientLightEnergy = .55f,
-            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 5f, SsaoEnabled = true, SsaoIntensity = 1.6f, GlowEnabled = true, GlowIntensity = .5f, GlowHdrThreshold = 1.1f,
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("0b0908"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("a9bfda"), AmbientLightEnergy = .5f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4f, TonemapExposure = 1f, SsaoEnabled = true, SsaoRadius = .7f, SsaoIntensity = 2.4f, SsaoPower = 1.4f,
+            GlowEnabled = true, GlowIntensity = .55f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.25f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         } });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-52, -38, 0), LightEnergy = 1.35f, LightColor = new("fff0d8"), ShadowEnabled = true, DirectionalShadowMaxDistance = 90, ShadowBlur = 1.2f });
-        var noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = .012f, FractalOctaves = 5 };
-        var ramp = new Gradient { Colors = [new("77805a"), new("8d9166"), new("a09d73")], Offsets = [0, .5f, 1] };
-        AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(_w, _h) }, Position = new(_w / 2, 0, _h / 2), MaterialOverride = new StandardMaterial3D { AlbedoTexture = new NoiseTexture2D { Noise = noise, ColorRamp = ramp, Width = 1024, Height = 1024, Seamless = true }, Roughness = .95f } });
-        // The table's wooden frame.
-        var wood = Models.Mat(new("4a3526"), .6f);
-        foreach (var (x, z, sx, sz) in new[] { (_w / 2, -.6f, _w + 2.4f, 1.2f), (_w / 2, _h + .6f, _w + 2.4f, 1.2f), (-.6f, _h / 2, 1.2f, _h), (_w + .6f, _h / 2, 1.2f, _h) })
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(sx, .7f, sz) }, Position = new(x, .05f, z), MaterialOverride = wood });
-        var rock = Models.Mat(new("6f6c66"), .9f); var top = Models.Mat(new("8b8779"), .9f);
-        foreach (var w in s.Walls)
-        {
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(w.W, 1.1f, w.H) }, Position = new(w.X + w.W / 2, .55f, w.Y + w.H / 2), MaterialOverride = rock });
-            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(MathF.Max(.2f, w.W - .25f), .14f, MathF.Max(.2f, w.H - .25f)) }, Position = new(w.X + w.W / 2, 1.15f, w.Y + w.H / 2), MaterialOverride = top });
-        }
-        AddChild(_dead = new Node3D());
-        AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent();
+        // A warm lamp over the table, and a cool light from a window behind it.
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-54, -42, 0), LightEnergy = 1.55f, LightColor = new("ffe6c0"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .9f, LightAngularDistance = .6f, ShadowOpacity = .88f });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-32, 140, 0), LightEnergy = .35f, LightColor = new("9fc0ff") });
+        Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects());
+        AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
     }
 
     void PlaceCamera(float dt)
     {
-        Focus = new(Mathf.Clamp(Focus.X, 0, _w), Mathf.Clamp(Focus.Y, 0, _h)); _shake = MathF.Max(0, _shake - dt * 1.6f);
-        var off = new Vector3(MathF.Sin(Time.GetTicksMsec() * .07f), MathF.Cos(Time.GetTicksMsec() * .09f), 0) * _shake * .16f;
+        Focus = new(Mathf.Clamp(Focus.X, 0, _w), Mathf.Clamp(Focus.Y, 0, _h)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
+        var off = new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
     }
 
@@ -57,95 +53,131 @@ public partial class BattleView : Node3D
     public Vector3? At(int id) => _views.TryGetValue(id, out var v) ? v.At : null;
 
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
-    public void Reset() { foreach (var f in _fx) f.N.QueueFree(); _fx.Clear(); }
+    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; }
 
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll)
     {
-        PlaceCamera(dt);
-        var old = new Dictionary<int, UnitFrame>(a.Units.Length); foreach (var u in a.Units) old[u.Id] = u;
-        var live = new HashSet<int>();
+        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime());
+        _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
         {
-            var f = b.Units[i]; live.Add(f.Id);
-            if (!_views.TryGetValue(f.Id, out var v))
-            {
-                v = _views[f.Id] = new() { M = Models.Build(f.Kind, f.Team, f.Radius), Yaw = f.Facing };
-                v.Ring = new() { Mesh = new TorusMesh { InnerRadius = f.Radius + .05f, OuterRadius = f.Radius + .13f, Rings = 40, RingSegments = 6 }, MaterialOverride = Models.Glow(new("fff3b8"), 1.2f), Position = new(0, .06f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                v.M.Root.AddChild(v.Ring); AddChild(v.M.Root);
-            }
-            var p0 = old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; var p = V2.Lerp(p0, f.Pos, k); bool moving = (f.Pos - p0).LengthSquared() > 1e-5f;
-            v.F = f; v.At = W(p); v.M.Root.Position = v.At; v.M.Root.Visible = showAll || b.Seen[i]; v.Ring.Visible = Selected.Contains(f.Id);
-            v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 22)); v.Kick = MathF.Max(0, v.Kick - dt * 7); v.Walk = moving ? v.Walk + dt * 15 : Mathf.MoveToward(v.Walk % MathF.Tau, 0, dt * 20);
-            // Miniatures hop along like pieces being walked across a table.
-            v.M.Body.Rotation = new(0, -v.Yaw, 0); v.M.Body.Position = new Vector3(MathF.Cos(v.Yaw), 0, MathF.Sin(v.Yaw)) * (f.Kind is UnitKind.Rifle or UnitKind.Lobber ? -.09f : .22f) * v.Kick + new Vector3(0, moving ? MathF.Abs(MathF.Sin(v.Walk)) * .09f : 0, 0);
-            v.M.Arm.Rotation = f.Kind is UnitKind.Rifle or UnitKind.Lobber ? new(0, 0, v.Kick * .25f) : new(0, 0, f.Phase == Phase.Windup ? .9f : -v.Kick * 1.1f);
+            var f = b.Units[i]; _live.Add(f.Id);
+            if (!_views.TryGetValue(f.Id, out var v)) { v = _views[f.Id] = new() { M = Models.Build(f.Kind, f.Team, f.Radius), Yaw = f.Facing, F = f }; AddChild(v.M.Root); }
+            var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind >= UnitKind.Depot;
+            // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
+            if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
+            v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
+            v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 9); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
+            if (!building) Pose(v, f, moving, dt); v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
+            _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
+            if (Selected.Contains(f.Id)) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
+            if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
-        foreach (var id in _views.Keys.Where(x => !live.Contains(x)).ToList()) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
-        DrawShells(b, k); for (int i = _fx.Count - 1; i >= 0; i--) { var f = _fx[i]; f.T += dt; if (f.T >= f.Life) { f.N.QueueFree(); _fx.RemoveAt(i); } else f.Go(f.N, f.T / f.Life); }
+        _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
+        Topple(dt); DrawShells(b, k); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
+        _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
+    }
+
+    static void Pose(UnitView v, in UnitFrame f, bool moving, float dt)
+    {
+        // Miniatures hop along like pieces being walked across a table.
+        float hop = MathF.Abs(MathF.Sin(v.Walk)), lean = moving ? MathF.Sin(v.Walk) * .07f : 0; var fwd = new Vector3(MathF.Cos(v.Yaw), 0, MathF.Sin(v.Yaw)); var body = v.M.Body; var arm = v.M.Arm;
+        v.M.Base.Position = new(0, hop * .05f, 0); body.Position = fwd * (Shoots(f.Kind) ? -.1f : .24f) * v.Kick + new Vector3(0, hop * (f.Kind == UnitKind.Runner ? .13f : .09f), 0); body.Rotation = new(lean, -v.Yaw, 0);
+        v.Raise = Mathf.MoveToward(v.Raise, f.Phase == Phase.Windup ? 1 : 0, dt * (f.Phase == Phase.Windup ? 9 : 14));
+        arm.Rotation = f.Kind switch
+        {
+            // A rifle dips while it reloads and comes up when it is ready to fire.
+            UnitKind.Rifle => new(0, 0, v.Kick * .22f - Math.Clamp(f.Reload * 2.5f, 0, 1) * (1 - v.Kick) * .38f),
+            UnitKind.Lobber or UnitKind.Decoy => new(0, 0, v.Kick * .2f + v.Raise * .1f), UnitKind.Shieldbearer => new(0, 0, v.Raise * .15f),
+            UnitKind.Runner => new(0, v.Kick * MathF.Sin(v.Kick * 6) * .6f, v.Raise * .5f - v.Kick * .4f), _ => new(0, 0, v.Raise * .95f - v.Kick * 1.15f),
+        };
+        if (f.Kind == UnitKind.Shieldbearer) arm.Position = new(-.1f - v.Raise * .25f + v.Kick * .4f, .92f, .5f);
+    }
+
+    /// <summary>Knocked-over miniatures lie on the table for a moment before they are taken away.</summary>
+    void Topple(float dt)
+    {
+        for (int i = _fallen.Count - 1; i >= 0; i--)
+        {
+            var f = _fallen[i]; f.T += dt; var root = f.V.M.Root; if (f.T > 2.6f) { root.QueueFree(); _fallen.RemoveAt(i); continue; }
+            float q = MathF.Min(1, f.T / .28f), fall = q * q, bounce = f.T > .28f ? MathF.Max(0, MathF.Sin((f.T - .28f) * 14)) * .14f * MathF.Exp(-(f.T - .28f) * 7) : 0, away = MathF.Max(0, (f.T - 2) / .6f);
+            root.Basis = new Basis(f.Axis, fall * 1.5f - bounce) * f.Start; root.Scale = Vector3.One * (1 - away * away * .98f); root.Position = f.From + f.Axis.Cross(Vector3.Up) * -fall * .25f + new Vector3(0, f.V.F.Radius * .5f * fall, 0); f.V.Tint(f.T < .1f ? 1 - f.T * 10 : -MathF.Min(1, f.T * 3));
+        }
     }
 
     void DrawShells(Frame f, float k)
     {
-        while (_shells.Count < f.Shells.Length)
+        for (int i = 0; i < f.Shells.Length; i++)
         {
-            var n = new Node3D(); n.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = .2f, Height = .4f }, MaterialOverride = Models.Glow(new("ffb14a"), 2.5f) }); AddChild(n);
-            var sh = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = .02f, RadialSegments = 40 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Models.Glow(new(1, .3f, .15f, .35f), .6f) }; AddChild(sh); _shells.Add((n, sh));
-        }
-        for (int i = 0; i < _shells.Count; i++)
-        {
-            var (n, sh) = _shells[i]; if (i >= f.Shells.Length) { n.Visible = sh.Visible = false; continue; }
-            var s = f.Shells[i]; float t = Math.Clamp((f.Tick - 1 + k - s.Fired) / Math.Max(1, s.Lands - s.Fired), 0, 1);
+            var s = f.Shells[i]; float span = Math.Max(1, s.Lands - s.Fired), t = Math.Clamp((f.Tick - 1 + k - s.Fired) / span, 0, 1), secs = span / World.Rate, high = Math.Clamp(secs * 2.6f, 1.4f, 4.2f);
             // Until it is revealed, the shell appears to head for the unit it was fired at.
-            var end = s.Revealed ? s.Impact : s.VictimAt; var p = V2.Lerp(s.Src, end, t); n.Visible = true; n.Position = W(p, .7f + MathF.Sin(t * MathF.PI) * 4.2f);
-            sh.Visible = s.Revealed; sh.Position = W(s.Impact, .03f); sh.Scale = new(s.Splash, 1, s.Splash);
+            var end = s.Revealed ? s.Impact : s.VictimAt; Vector3 Path(float x) => W(V2.Lerp(s.Src, end, x), .8f * (1 - x) + MathF.Sin(x * MathF.PI) * high);
+            if (s.Revealed && s.Team == 1) _fx.Flat(Shape.Danger, W(s.Impact, .045f), s.Splash, Danger, t, .35f, 1.35f);
+            else if (s.Revealed) _fx.Flat(Shape.Ring, W(s.Impact, .04f), s.Splash, new Color("8fc4ff") with { A = .6f }, .05f, .3f, 1);
+            var p = Path(t); _fx.Flat(Shape.Disc, new(p.X, .035f, p.Z), .34f, new(0, 0, 0, .5f)); var trail = s.Team == 0 ? new Color("b8d4ee") : new Color("f0b89a");
+            for (int j = 7; j >= 1; j--) { float back = t - j * .045f / secs; if (back <= 0) continue; _fx.Facing(Shape.Glow, Path(back), .2f + j * .025f, trail with { A = .5f * (1 - j / 8f) }, 0, .3f, 1); }
+            _fx.Facing(Shape.Glow, p, .34f, s.Team == 0 ? new("6fb4ff") : new("ff7a3a"), 0, 1, .9f); _fx.Facing(Shape.Disc, p, .22f, new(.13f, .12f, .12f), 0, 0, 1); _fx.Facing(Shape.Glow, p + new Vector3(-.03f, .07f, 0), .15f, Fire, 0, 1, 2.6f);
         }
     }
 
-    void AddFx(Node3D n, float life, Action<Node3D, float> go) { AddChild(n); _fx.Add(new() { N = n, Life = life, Go = go }); go(n, 0); }
+    bool OnScreen(V2 p, out float pan) { var v = GetViewport().GetVisibleRect(); var q = Screen(p); pan = Math.Clamp(q.X / v.Size.X * 2 - 1, -1, 1) * .7f; return v.Grow(60).HasPoint(q); }
+    void Say(string s, V2 at, float gain, float pitch = 1) { bool near = OnScreen(at, out float pan); Sfx.Play(s, gain * (near ? 1 : .35f), pitch, pan); }
 
     public void Play(Frame f, bool sound)
     {
-        var seen = new HashSet<int>(); for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i]) seen.Add(f.Units[i].Id);
         foreach (var e in f.Events) switch (e.Kind)
         {
             case EvKind.Shot:
             {
-                var a = W(e.A, .72f); var b = W(e.B, .6f); var d = b - a; float len = d.Length(); if (len < .1f) break; a += d / len * .5f;
-                var m = new MeshInstance3D { Mesh = new BoxMesh { Size = new(.05f, .05f, 1) }, MaterialOverride = Models.Glow(new("ffe9a8"), 3), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                AddFx(m, .09f, (n, t) => { if (!n.IsInsideTree()) return; float s0 = t * .7f, s1 = Math.Min(1, t + .35f); n.LookAtFromPosition(a.Lerp(b, (s0 + s1) / 2), b + new Vector3(0, .001f, 0)); n.Scale = new(1, 1, len * (s1 - s0)); });
-                Spark(a, new("ffd27a"), .28f, .07f); if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1; if (sound) Sfx.Play("shot", .4f); break;
+                _views.TryGetValue(e.Unit, out var v); var a = W(e.A, .82f); var b = W(e.B, .72f); var d = b - a; float len = d.Length(); if (len < .1f) break; d /= len; int team = v?.F.Team ?? 0; var c = team == 0 ? new Color("bfe2ff") : new Color("ffd0a0");
+                a += d * MathF.Min(.85f, len * .4f); _fx.Beam(a, b - d * .25f, c, .045f, .085f, 2.2f); _fx.Glow(a, new("ffdf9e"), .42f, .055f, 2.6f, Shape.Star); if (v != null) v.Kick = 1;
+                if (sound) { Say("shot", e.A, .22f + .2f * _shotGain, team == 0 ? 1 : .88f); _shotGain *= .6f; } break;
             }
-            case EvKind.Melee: if (_views.TryGetValue(e.Unit, out var mv)) mv.Kick = 1; if (sound) Sfx.Play("melee", .5f); break;
-            case EvKind.Hit: Spark(W(e.A, .7f), new("fff2dc"), .3f, .1f); break;
-            case EvKind.Blocked: Spark(W(e.A + (e.B - e.A) / MathF.Max(.1f, (e.B - e.A).Length()) * .5f, .7f), new("9fd4ff"), .34f, .12f); if (sound) Sfx.Play("block", .35f); break;
-            case EvKind.ShellFired: if (_views.TryGetValue(e.Unit, out var lv)) lv.Kick = 1.6f; Spark(W(e.A, 1.1f), new("ffb14a"), .6f, .14f); if (sound) Sfx.Play("lob", .7f); break;
-            case EvKind.ShellLanded:
+            case EvKind.Melee:
             {
-                float r = e.Value; _shake = Math.Min(1, _shake + .45f); var at = W(e.A, .1f); if (sound) Sfx.Play("boom", .75f);
-                var ball = new MeshInstance3D { Mesh = new SphereMesh { Radius = 1, Height = 2 }, MaterialOverride = Models.Glow(new("ffb45a"), 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                AddFx(ball, .3f, (n, t) => { n.Position = at; float s = r * (.35f + .65f * MathF.Sqrt(t)); n.Scale = new(s, s * .6f, s); Fade(n, new("ffb45a"), .75f * (1 - t)); });
-                for (int i = 0; i < 9; i++)
-                {
-                    float an = i * .7f + e.Value; var dir = new Vector3(MathF.Cos(an), 0, MathF.Sin(an)); var chip = new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * .16f }, MaterialOverride = Models.Mat(new("6b6144")) };
-                    AddFx(chip, .55f, (n, t) => { n.Position = at + dir * r * 1.2f * t + new Vector3(0, 6 * t * (1 - t) * (.6f + i % 3 * .3f), 0); n.Rotation = new(t * 9, i, t * 7); });
-                }
-                break;
+                if (!_views.TryGetValue(e.Unit, out var v)) break; v.Kick = 1; bool heavy = v.F.Kind is UnitKind.Brawler or UnitKind.Shieldbearer; var d = e.B - e.A;
+                _fx.Arc(W(e.A, .75f), MathF.Atan2(d.Y, d.X), new("fff4e0"), v.F.Radius + (heavy ? .75f : .5f), heavy ? 1.1f : .8f, .13f, heavy ? 1.3f : .9f); if (sound) Say(heavy ? "melee" : "slash", e.A, heavy ? .5f : .3f); break;
             }
+            case EvKind.Hit:
+            {
+                if (_views.TryGetValue(e.Unit, out var v)) { v.Flash = 1; if ((e.A - e.B).LengthSquared() > .01f) v.Push = W(e.A - e.B).Normalized(); } var push = v?.Push ?? Vector3.Right; var at = W(e.A, .75f) - push * .2f; _fx.Glow(at, new("fff0d0"), .3f, .08f, 1.8f, Shape.Star);
+                for (int i = 0; i < 2; i++) _fx.Chip(at, push * _fx.R(.5f, 2) + new Vector3(_fx.R(-1, 1), _fx.R(1.5f, 3), _fx.R(-1, 1)), v?.F.Team == 0 ? Ui.Mine : Ui.Theirs, .07f, .35f); break;
+            }
+            case EvKind.Blocked:
+            {
+                var d = e.B - e.A; if (d.LengthSquared() < .01f) break; var n = d / d.Length(); float r = _views.TryGetValue(e.Unit, out var v) ? v.F.Radius : .5f; var at = W(e.A + n * (r + .1f), .8f);
+                _fx.Arc(W(e.A, .7f), MathF.Atan2(d.Y, d.X), new("a8dcff"), r + .3f, .75f, .16f, 1.7f); _fx.Glow(at, new("d8f0ff"), .32f, .08f, 2, Shape.Star); for (int i = 0; i < 2; i++) _fx.Chip(at, W(n) * _fx.R(1, 3) + new Vector3(_fx.R(-1.5f, 1.5f), _fx.R(1, 3), _fx.R(-1.5f, 1.5f)), new("ffe7a0"), .045f, .3f); if (sound) Say("block", e.A, .32f); break;
+            }
+            case EvKind.ShellFired:
+            {
+                if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1.5f; var d = W(e.B - e.A).Normalized(); var at = W(e.A, 1.15f) + d * .5f; _fx.Glow(at, Fire, .75f, .09f, 2.4f, Shape.Star);
+                for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.72f, .68f, .62f, .5f), .14f, .42f, _fx.R(.4f, .7f)); if (sound) Say("lob", e.A, .55f); break;
+            }
+            case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
             case EvKind.Death:
             {
-                if (!_views.TryGetValue(e.Unit, out var dv)) break; _views.Remove(e.Unit); var root = dv.M.Root; dv.Ring.Visible = false; float yaw = -dv.Yaw; var start = root.Position; RemoveChild(root);
-                // A knocked-over miniature, left on the table for a moment.
-                AddFx(root, 1.6f, (n, t) => { float f1 = Math.Min(1, t * 5); n.Position = start + new Vector3(0, -MathF.Max(0, t - .7f) * 2.2f, 0); n.Rotation = new(f1 * f1 * 1.5f, yaw * .3f, 0); }); if (sound) Sfx.Play("death", .4f); break;
+                if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind >= UnitKind.Depot;
+                _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized() }); int n = big ? 40 : 7;
+                for (int i = 0; i < n; i++) _fx.Chip(v.At + new Vector3(0, .6f, 0), new Vector3(_fx.R(-2, 2), _fx.R(2, 4.5f), _fx.R(-2, 2)) + v.Push * 1.2f, c, _fx.R(.07f, .13f), _fx.R(.5f, .9f));
+                for (int i = 0; i < (big ? 14 : 4); i++) _fx.Smoke(v.At + new Vector3(0, .15f, 0), new(_fx.R(-1.6f, 1.6f), _fx.R(.1f, .5f), _fx.R(-1.6f, 1.6f)), Dust with { A = .45f }, .2f, big ? 1.5f : .5f, .5f); if (big) { Explode(e.A, 2.4f); }
+                if (sound) Say("death", e.A, .5f, v.F.Radius > .42f ? .85f : 1.05f); break;
             }
         }
     }
 
-    static void Fade(Node3D n, Color c, float a) { if (((MeshInstance3D)n).MaterialOverride is StandardMaterial3D m) m.AlbedoColor = new(c.R, c.G, c.B, a); }
-    void Spark(Vector3 at, Color c, float size, float life)
+    void Explode(V2 where, float r)
     {
-        var m = new MeshInstance3D { Mesh = new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 8, Rings = 4 }, MaterialOverride = Models.Glow(c, 2.5f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddFx(m, life, (n, t) => { n.Position = at; n.Scale = Vector3.One * size * (1 - t * .7f); });
+        var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .4f); _fx.Light(at + new Vector3(0, 1.3f, 0), 5); _fx.Scorch(W(where, .02f), r * .85f, 7);
+        _fx.Ring(W(where, .06f), new("ffe2b0"), r * .3f, r, .17f, .07f, 1.5f); _fx.Glow(at + new Vector3(0, .5f, 0), new("fff0c8"), r * 1.15f, .09f, 2.4f);
+        for (int i = 0; i < 8; i++)
+        {
+            float an = i * MathF.Tau / 8 + _fx.R(-.3f, .3f); var d = new Vector3(MathF.Cos(an), 0, MathF.Sin(an));
+            _fx.Smoke(at + d * r * .2f, d * r * _fx.R(1.6f, 2.6f) + new Vector3(0, _fx.R(.8f, 2.2f), 0), new(.30f, .25f, .2f, .5f), .3f, _fx.R(.55f, .8f), _fx.R(.5f, .8f));
+            _fx.Smoke(at + d * r * .15f + new Vector3(0, .2f, 0), d * r * _fx.R(1f, 2.2f) + new Vector3(0, _fx.R(1, 3), 0), i % 2 == 0 ? new("ffa23c") : new("ff6a22"), .32f, .5f, _fx.R(.16f, .26f), 1.9f, .75f);
+            _fx.Chip(at, d * r * _fx.R(.8f, 2.4f) + new Vector3(0, _fx.R(3, 6.5f), 0), i % 2 == 0 ? new("5b4a33") : new("7c6a4c"), _fx.R(.09f, .19f), _fx.R(.6f, 1f));
+        }
     }
+
     /// <summary>A brief ring where an order was given.</summary>
-    public void Ping(V2 p, Color c) => AddFx(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = .42f, OuterRadius = .5f }, MaterialOverride = Models.Glow(c, 1.6f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, .35f, (n, t) => { n.Position = W(p, .08f); n.Scale = Vector3.One * (1.5f - t * 1.2f); });
+    public void Ping(V2 p, Color c) => _pings.Add((p, c, 0));
 }

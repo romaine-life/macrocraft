@@ -38,11 +38,11 @@ public static class Sfx
         }
         Bank[name] = new AudioStreamWav { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Hz };
     }
-    public static void Play(string name, float gain = 1, float pitch = 1)
+    public static void Play(string name, float gain = 1, float pitch = 1, float pan = 0)
     {
         if (Pool.Count == 0 || Volume <= 0) return; ulong now = Time.GetTicksMsec();
         // The same sound many times at once is just loud, so thin it out.
         if (Last.TryGetValue(name, out var l) && now - l < 28) return; Last[name] = now;
-        var p = Pool[_next++ % Pool.Count]; p.Stream = Bank[name]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (0.95f + (now % 11) * .01f); p.Play();
+        var p = Pool[_next++ % Pool.Count]; p.Stream = Bank[name == "slash" ? "melee" : name]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (0.95f + (now % 11) * .01f); p.Play();
     }
 }
