@@ -149,9 +149,10 @@ public partial class EveryFightCard : VBoxContainer
         // It starts shortly before the squad in the picture meets somebody.
         int meet = t.Rec.Frames.FindIndex(f => f.Units.Any(u => u.Team == 0 && (near < 0 || t.SquadOf.GetValueOrDefault(u.Id, -1) == near) && f.Units.Any(e => e.Team == 1 && System.Numerics.Vector2.Distance(e.Pos, u.Pos) < 11))); _view.Seek(Math.Max(0, meet - 30));
     }
-    string End(LabResult r)
+    /// <summary>How a fight in the picture ended, in one line.</summary>
+    public static string End(Take t)
     {
-        var s = _take!.Fight.Scenario; if (!r.Won && EveryFight.NeedsOrders(s)) return "Lost. This one needs your orders."; if (r.Won) return $"Won, with {r.Left} of {r.Started} left."; int past = _take.Rec.Frames[^1].GotPast; if (past > s.LetPast && s.Gates.Length > 0) return past == 1 ? "Lost. One got through the gate." : $"Lost. {past} got through the gate.";
+        var r = t.Result; var s = t.Fight.Scenario; if (!r.Won && EveryFight.NeedsOrders(s) && !t.Fight.FollowsPlayer) return "Lost. This one needs your orders."; if (r.Won) return $"Won, with {r.Left} of {r.Started} left."; int past = t.Rec.Frames[^1].GotPast; if (past > s.LetPast && s.Gates.Length > 0) return past == 1 ? "Lost. One got through the gate." : $"Lost. {past} got through the gate.";
         return r.Left > 0 ? s.Squads.Any(q => q.Protect) ? "Lost. Your depot fell." : "Ran out of time." : $"Lost. {r.EnemyLeft} of theirs left.";
     }
 
@@ -167,7 +168,7 @@ public partial class EveryFightCard : VBoxContainer
         if (_ask >= 0 && (_ask -= (float)dt) < 0 && Set()?.Snapshot() is { } f) { var tune = Profile.Tuning.Clone(); ulong seed = Typical(); BattleView.Ready(); _job = Task.Run(() => { BattleView.Ready(f.Scenario); return new Take(f, tune, seed); }); }
         if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else { bool same = _take?.Fight.Scenario == j.Result.Fight.Scenario; _take = j.Result; if (!same) _round = 0; else if (_round > 0) _round--; _view.Load(_take); Begin(); } }
         if (_take == null || Modal.Top != null || TuningPanel.Showing) return; _acc += Math.Min(dt, .1); bool on = true; while (_acc >= World.Dt) { _acc -= World.Dt; if (on = _view.Step()) continue; if ((_hold += World.Dt) > 2) Begin(); }
-        _view.Render(on ? (float)(_acc / World.Dt) : 1, on ? (float)dt : 0, (float)dt); var r = _take.Result; string say = on ? $"{_p?.Name} in {_take.Fight.Scenario.Title}" : End(r); if (_caption.Text != say) { _caption.Text = say; _caption.AddThemeColorOverride("font_color", on ? Colors.White : r.Won ? Ui.Good : Ui.Bad); }
+        _view.Render(on ? (float)(_acc / World.Dt) : 1, on ? (float)dt : 0, (float)dt); var r = _take.Result; string say = on ? $"{_p?.Name} in {_take.Fight.Scenario.Title}" : End(_take); if (_caption.Text != say) { _caption.Text = say; _caption.AddThemeColorOverride("font_color", on ? Colors.White : r.Won ? Ui.Good : Ui.Bad); }
     }
     /// <summary>A start that goes the way most of them do, once that is known.</summary>
     ulong Typical() { if (_shown?.R is not { Done: true } r) return 1; bool won = r.Won >= EveryFight.Enough; var wins = r.Wins; for (int i = 0; i < EveryFight.Starts; i++) if ((wins >> i & 1) != 0 == won) return (ulong)i + 1; return 1; }

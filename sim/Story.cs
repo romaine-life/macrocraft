@@ -24,6 +24,8 @@ public sealed class Story
     public List<string> Lines = new(); public List<SquadStory> Squads = new(); public int TurnedAt, Lost, Killed; public bool Won;
     /// <summary>What decided the fight, once it has been proven. Null when nothing was.</summary>
     public Cause? Cause;
+    /// <summary>After a loss, the line of a package that the proven cause comes down to. Null where no line was to blame. See <see cref="Inquest"/>.</summary>
+    public FollowedLine? Line;
     /// <summary>What to try next. Only there when it answers a proven mistake.</summary>
     public string? Advice;
     /// <summary>When two mistakes together lost the fight and none is told as the reason: the one of them that the advice is about, tried like any cause.</summary>

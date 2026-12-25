@@ -51,6 +51,20 @@ public partial class PackageEditor : VBoxContainer
         if (ReferenceEquals(p, P) && p != null) return; P = p; _undo.Clear(); _redo.Clear(); _last = p?.ToJson() ?? ""; if (IsInsideTree()) { Rebuild(); _scroll.ScrollVertical = 0; }
     }
 
+    // The line that a squad was following when a fight went wrong. It stands out for as long as this page is open, also after it was changed or moved.
+    FollowedLine? _mark; Package? _markOn; Rule? _marked;
+    /// <summary>Goes to a line of the package on show and marks it.</summary>
+    public void Mark(FollowedLine l) { if (P == null || l.In(P) is not { } at) return; (_mark, _markOn, _marked) = (l, P, P[at.Part][at.Rule]); Rebuild(); Bring(at); }
+    (Part Part, int Rule)? Marked()
+    {
+        if (_mark == null || !ReferenceEquals(_markOn, P)) return null; foreach (var part in Enum.GetValues<Part>()) if (P![part].FindIndex(r => ReferenceEquals(r, _marked)) is var i and >= 0) return (part, i); if (_mark.In(P!) is not { } at) return null; _marked = P![at.Part][at.Rule]; return at;
+    }
+    /// <summary>Scrolls to a line once the page has been laid out, and lets it light up.</summary>
+    async void Bring((Part, int) at)
+    {
+        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || !IsInsideTree() || !_cards.TryGetValue(at, out var c)) return; _scroll.ScrollVertical = (int)Math.Max(0, c.Position.Y - 120); c.Modulate = new(1.7f, 1.6f, 1.4f); c.CreateTween().TweenProperty(c, "modulate", Colors.White, .7f);
+    }
+
     /// <summary>Draws the package again if it was changed somewhere else, so no card is left pointing at a rule that has moved or gone.</summary>
     public bool Reread() { if (P is not { } p || p.ToJson() == _last) return false; P = null; Show(p); return true; }
 
@@ -63,7 +77,7 @@ public partial class PackageEditor : VBoxContainer
         if (!Owned(P))
         {
             // Keys and plans go by names. Where the player has a package of this name, they mean that one and not the copy in this fight, and nobody who changes an enemy's package wants it for themselves.
-            var old = P; bool uses = !Theirs && Profile.Mine.All(m => m.Name != old.Name); P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; if (uses) Profile.Replaced(old, P); change(P); Copied?.Invoke(old, P);
+            var old = P; bool uses = !Theirs && Profile.Mine.All(m => m.Name != old.Name); var mark = Marked(); P = old.Clone(); if (mark is { } at) (_markOn, _marked) = (P, P[at.Part][at.Rule]); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; if (uses) Profile.Replaced(old, P); change(P); Copied?.Invoke(old, P);
         }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
@@ -145,11 +159,11 @@ public partial class PackageEditor : VBoxContainer
 
     void Section(Part part)
     {
-        var list = P![part]; var top = new VBoxContainer(); top.AddThemeConstantOverride("separation", 0); _rules.AddChild(new Control { CustomMinimumSize = new(0, 6) }); _rules.AddChild(new HSeparator()); _rules.AddChild(top.With(Ui.Label(RuleGuide.PartTitle(part), 23), Ui.Label(RuleGuide.PartHelp(part), 17, Ui.Dim, true)));
+        var list = P![part]; var mark = Marked(); var top = new VBoxContainer(); top.AddThemeConstantOverride("separation", 0); _rules.AddChild(new Control { CustomMinimumSize = new(0, 6) }); _rules.AddChild(new HSeparator()); _rules.AddChild(top.With(Ui.Label(RuleGuide.PartTitle(part), 23), Ui.Label(RuleGuide.PartHelp(part), 17, Ui.Dim, true)));
         if (part == Part.LeftAlone && P.AloneLikeAttack) { AloneLine(); return; }
         for (int i = 0; i < list.Count; i++)
         {
-            var c = new Card(this, part, i, list[i], RuleText.Lead(list, i), RuleText.Reached(list, i) ? "" : list[i].IsAim ? "Never used: an Aim rule above always finds a target." : "Never reached: a rule above always goes ahead.", Slips.Of(P!, part, i, For, Profile.Tuning)); _rules.AddChild(c); _cards[(part, i)] = c;
+            var c = new Card(this, part, i, list[i], RuleText.Lead(list, i), RuleText.Reached(list, i) ? "" : list[i].IsAim ? "Never used: an Aim rule above always finds a target." : "Never reached: a rule above always goes ahead.", Slips.Of(P!, part, i, For, Profile.Tuning)); _rules.AddChild(c); _cards[(part, i)] = c; if (mark == (part, i)) c.Mark($"{_mark!.Who} following this at {Hud.Clock(_mark.At * World.Dt)}.");
         }
         bool full = list.Count >= ShareText.Most; var add = new HBoxContainer(); if (part != Part.Reflexes) add.AddChild(Add("+ Aim rule", AimTint, () => Pick(RuleGuide.Aims, "Which target?", null, a => Kind(a, (asked, t) => Insert(part, a, asked, t))), full)); add.AddChild(Add("+ Do rule", DoTint, () => Pick(RuleGuide.Actions, "What should the unit do?", null, a => Kind(a, (asked, t) => Insert(part, a, asked, t))), full));
         if (part == Part.LeftAlone) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => p.Alone()))); _rules.AddChild(add);
@@ -239,6 +253,8 @@ public partial class PackageEditor : VBoxContainer
             if (t.Conds.Length > 0) foreach (var row in WhyPanel.Rows(R, t)) { _conds.AddChild(row); _conds.Visible = true; }
             Style(t.Verdict is Verdict.Followed or Verdict.Picked); _use.Text = t.Why == "" ? " " : t.Why; _use.AddThemeColorOverride("font_color", WhyPanel.Tint(t.Verdict));
         }
+        /// <summary>Shows that this is the line a squad was following when it went wrong.</summary>
+        public void Mark(string said) { Style(true); _use.Visible = true; _use.Text = said; _use.AddThemeColorOverride("font_color", Ui.Accent); }
         /// <summary>A number was changed without building the list again, so what was said about it may be old.</summary>
         public void Check() { string s = Slips.Of(_e.P!, _part, _i, _e.For, Profile.Tuning); if (s == _slip.Text) return; _slip.Text = s; _slip.Visible = s != ""; }
         /// <summary>What the fight looks like without this rule.</summary>

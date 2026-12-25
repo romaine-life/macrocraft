@@ -41,6 +41,6 @@ public partial class WhyLines : VBoxContainer
     void Tell()
     {
         if (_b.Story is not { } s) return; this.Clear(); _waiting = _b.Asking; if (_waiting && !s.Won) { AddChild(Ui.Label("Playing it again to see what decided it...", 21, Ui.Dim)); return; }
-        for (int i = 0; i < s.Lines.Count; i++) AddChild(Ui.Label(s.Lines[i], i == 0 ? 22 : 19, null, true)); if (!_waiting) Known?.Invoke();
+        for (int i = 0; i < s.Lines.Count; i++) AddChild(Ui.Label(s.Lines[i], i == 0 ? 22 : 19, null, true)); if (!_waiting && s.Line is { } line) AddChild(new FollowedPlate(_b, line)); if (!_waiting) Known?.Invoke();
     }
 }

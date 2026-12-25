@@ -12,7 +12,7 @@ long=(PickTargetTests.TheCardNamesTheRunners WhileAwayTests.WhatItSaysIsTrue Cha
   GuideTests.A_package_played_on_the_spot OrderMarkTests.TheRightMoment OrderMarkTests.WithNothingMoved ChallengeTests.HasAWorkedAnswer FightMakerTests.TheJudge ShortLeashTests.EverythingYouKnow ShortLeashTests.TheCardPoints
   ShortLeashTests.AnyShorterLeash ShortLeashTests.SendingThemHome EndingTests.EveryFightLost LabNumbersTests.AValueThatIsJustAsGood LabShelfTests.FailedRuns EveryFightTests.KitesNumbers EveryFightTests.WhatIsKnown EveryFightTests.TheLabShows
   OverrunTests.KiteWins StopRunningTests.OnePackage StopRunningTests.StandingFirst LeftAloneTests.OneEditIsEnough EndlessTests.EveryRoundIsSound WatcherTests.TheLossStory BetTests.OnePackageForEverybody BetTests.TheRightPackage BetTests.ChangingBoth
-  RivalPromiseTests.TheNextRound BaseTests.TheSameGameTwice BaseTests.ARushIsAtTheDoor WhyNumbersTests.ADistanceNever LastWinTests.AWinComesOut)
+  LineTests.TheLineOnTheCard LineTests.NothingIsShown RivalPromiseTests.TheNextRound BaseTests.TheSameGameTwice BaseTests.ARushIsAtTheDoor WhyNumbersTests.ADistanceNever LastWinTests.AWinComesOut)
 t0=$SECONDS
 out=$(dotnet build tests -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; echo "The tests do not build"; exit 1; }
 quick=; more=; left=()

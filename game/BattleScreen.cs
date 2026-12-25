@@ -109,7 +109,7 @@ public partial class BattleScreen : Node3D
             {
                 if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (!_ended) Deeds.See(World); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World, kept: true); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
-                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); Rec.Names = Numbers.Names(World, Groups); End(); Profile.Ended(this); }
+                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); Rec.Names = Numbers.Names(World, Groups); End(); Profile.Ended(this); if (!Sc.FullBase) ThisFightCard.Last = new(Sc, World.Log.ToArray(), EndTick, World.T.Clone()); }
             }
         }
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown(); NoteLooks();

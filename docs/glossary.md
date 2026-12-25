@@ -210,6 +210,8 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Red line**: the dashed edge of what the watchers who are awake can reach.
 - **Clear day** (code: `Scenario.ClearDay`): a fight without fog, where everybody sees everybody and the view starts with both sides in it.
 - **Come along** (enemy package): runs home when somebody comes close and waits for them on the way, so that they follow it up the road. The decoys of Short leash have it. **Lure** backs straight off instead.
+- **This fight** (code: `ThisFightCard`): the first tab on the packages page when a fight waits behind it. It plays the last try again, the same orders at the same moments, with the package as it is now.
+- **The line they were following** (code: `FollowedLine`): the one sentence of a package that a squad was on when a lost fight went wrong. The card shows it word for word, as what happened and not as advice.
 - **Every fight**: the list on the packages page that plays one package in all the fights you have finished, a hundred starts each, with nobody steering.
 - **The dare**: the number at the top of "Every fight": how many fights one package wins, next to the best that was ever reached. Whoever wins them all has proved that one package can beat everything.
 - **Needs your orders**: what "Every fight" says about a fight with a goal that rules can't see, such as a ring to stand in or somebody to walk home. It doesn't count for the dare.

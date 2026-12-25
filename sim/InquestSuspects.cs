@@ -79,7 +79,7 @@ public sealed partial class Inquest
         // It fought without one for only part of the time, so the sentence has to say so.
         bool mixed = a.Ticks < .97f * f.Sum(tag, band).Ticks; string pack = p != null ? Called(f, tag, p) : mixed ? "Without a package, " + Story.Lower(who) : who, low = p == null ? (mixed ? "without a package, " : "") + Story.Lower(who) : many || f.Tags.Count == 1 ? p.Name : $"{Story.Owned(Story.Lower(who))} {p.Name}";
         Change To(Func<Package?, Package?>? swap, Hand h = 0) => new(tag, band, swap, h) { From = p, Any = false };
-        void Add(Fault kind, Func<Facts, float>? much, Func<string> say, params Change[] ways) => all.Add(new() { Kind = kind, Tag = tag, Band = band, Pack = p, Much = much, Say = say, Ways = ways });
+        Suspect Add(Fault kind, Func<Facts, float>? much, Func<string> say, params Change[] ways) { var x = new Suspect { Kind = kind, Tag = tag, Band = band, Pack = p, Much = much, Say = say, Ways = ways }; all.Add(x); return x; }
         Func<Facts, float> Now(Func<Tally, float> of) => x => of(x.Sum(tag, band, p, false));
 
         // The package itself: would another one that was to hand, or none at all, have done better here?
@@ -95,7 +95,7 @@ public sealed partial class Inquest
         {
             var kinds = Kinds(f, tag, band);
             foreach (var k in kinds) if (a.HitKind[(int)k] is var n && n >= (k == UnitKind.Decoy ? .25f : .4f) * a.Hits && kinds.Count > 1)
-                Add(Fault.Aim, Now(x => k == UnitKind.Decoy ? x.HitKind[(int)k] / (float)Math.Max(1, x.Hits) : x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
+                Add(Fault.Aim, Now(x => k == UnitKind.Decoy ? x.HitKind[(int)k] / (float)Math.Max(1, x.Hits) : x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()).Into = k; // what harpooners did wrong with canvas is told by Fooled
         }
 
         // What the units did between shots.
@@ -147,7 +147,7 @@ public sealed partial class Inquest
     string Hunters(Facts f, int tag, int band) => string.Join(" and ", Kinds(f, tag, band).Where(k => _t[k].ChaseBonus > 0).Select(k => RuleText.TypeNames(k)));
 
     /// <summary>The rules that really ran, each with its own part and its own number.</summary>
-    void Rules(Facts f, int tag, int band, Package p, Tally a, string vs, string pack, string low, Func<Func<Package?, Package?>?, Hand, Change> to, Action<Fault, Func<Facts, float>?, Func<string>, Change[]> add)
+    void Rules(Facts f, int tag, int band, Package p, Tally a, string vs, string pack, string low, Func<Func<Package?, Package?>?, Hand, Change> to, Func<Fault, Func<Facts, float>?, Func<string>, Change[], Suspect> add)
     {
         foreach (var g in a.Ran.Where(x => x.Key.Rule < p[x.Key.Part].Count).GroupBy(x => RuleText.Describe(p[x.Key.Part][x.Key.Rule])))
         {
@@ -157,11 +157,11 @@ public sealed partial class Inquest
             Change Set(float v) => to(q => Edit(q, c => { foreach (var x in at) c[x.Part][x.Rule].Value = v; }), 0); Change off = to(q => Edit(q, c => { foreach (var x in at) c[x.Part][x.Rule].On = false; }), 0);
             if (r.Do == Act.BackAway)
             {
-                add(Fault.Close, null, () => $"{part} let {them} come within {Num(r.Value)} before backing off.", [Set(r.Value + 1.5f), Set(r.Value + 3)]);
-                if (ran > .2f * a.Ticks) add(Fault.Far, null, () => $"{part} spent {share}{vs} backing away from anyone closer than {Num(r.Value)}. It fired {a.Shots} {(a.Shots == 1 ? "shot" : "shots")}.", [Set(r.Value * .5f), off]);
+                add(Fault.Close, null, () => $"{part} let {them} come within {Num(r.Value)} before backing off.", [Set(r.Value + 1.5f), Set(r.Value + 3)]).Lines = at;
+                if (ran > .2f * a.Ticks) add(Fault.Far, null, () => $"{part} spent {share}{vs} backing away from anyone closer than {Num(r.Value)}. It fired {a.Shots} {(a.Shots == 1 ? "shot" : "shots")}.", [Set(r.Value * .5f), off]).Lines = at;
             }
-            else if (r.Do == Act.Chase && ran > .08f * a.Ticks) add(Fault.Chaser, null, () => $"{part} spent {share}{vs} closing in on anyone farther than {Num(r.Value)}.", [Set(r.Value + 2.5f), off]);
-            else if (ran > .15f * a.Ticks) add(Fault.Rule, null, () => $"{part} spent {share}{vs} on one rule: \"{RuleText.Describe(r)}\".", [off]);
+            else if (r.Do == Act.Chase && ran > .08f * a.Ticks) add(Fault.Chaser, null, () => $"{part} spent {share}{vs} closing in on anyone farther than {Num(r.Value)}.", [Set(r.Value + 2.5f), off]).Lines = at;
+            else if (ran > .15f * a.Ticks) add(Fault.Rule, null, () => $"{part} spent {share}{vs} on one rule: \"{RuleText.Describe(r)}\".", [off]).Lines = at;
         }
     }
     static int Ran(Package p, Tally a, Act act) => a.Ran.Where(x => x.Key.Rule < p[x.Key.Part].Count && p[x.Key.Part][x.Key.Rule].Do == act).Sum(x => x.Value);

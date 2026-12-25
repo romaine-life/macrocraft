@@ -137,7 +137,7 @@ public sealed partial class Inquest
         if (_s.HasObjective) { var goal = new Story(); was.W.TellGoal(goal); if (goal.Lines.Count > 0) story.Status = goal.Lines[0]; was.W.TellGoal(story); }
         bool close = story.Won && Close(); if (story.Won && !close) return story;
         var found = Test(Suspects(was.F).ToList(), was); Cause? cause = null; if (found is { } x) cause = new(x.S.Kind, x.S.Tag, x.S.Band, x.S.Pack?.Name ?? "", x.S.Say(), x.Gain);
-        Tell(story, was.F, found?.S, cause, close); return story;
+        Tell(story, was.F, found?.S, cause, close); if (found is { } y && !story.Won) story.Line = Followed(was.F, y.S, story.TurnedAt); return story;
     }
     /// <summary>Won, but with little left.</summary>
     bool Close() { float all = MathF.Max(1, _rec.Frames.Max(f => f.Strength0)); return _rec.Frames[^1].Strength0 < .35f * all; }
@@ -251,6 +251,9 @@ public sealed partial class Inquest
         public int? At;
         /// <summary>It has nothing to do with which package was carried.</summary>
         public bool Common;
+        /// <summary>The rules of its package that it is about, if it is about rules, and the kind of enemy that was hit, if it is about that.</summary>
+        public List<(Part Part, int Rule)> Lines = []; public UnitKind? Into; /// <summary>It is about a squad that had left its gate.</summary>
+        public bool Strayed;
         /// <summary>How much of the trouble there was. It has to drop in the changed fight, or something else made the difference.</summary>
         public Func<Facts, float>? Much;
     }
@@ -279,7 +282,7 @@ public sealed partial class Inquest
         for (int b = 0; b < best.Count; b++)
         {
             var s = tries[best[b]].S; int copies = last.Contains(b) ? 2 * Copies : Copies; float mean = Mean(b, copies); int up = Enumerable.Range(0, copies).Count(c => gain[b, c] > .03f);
-            bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add(new(new(s.Kind, s.Tag, s.Band, s.Pack?.Name ?? "", s.Say(), mean), first[best[b]], ok)); if (ok) proven.Add((s, mean));
+            bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add(new(new(s.Kind, s.Tag, s.Band, s.Pack?.Name ?? "", s.Say(), mean), first[best[b]], ok)); if (ok) proven.Add((s, mean)); if (last.Contains(b)) _tested.Add((s, mean, ok));
         }
         if (proven.Count == 0) return null; float most = proven.Max(x => x.Gain); return proven.Where(x => x.Gain >= Near * most).OrderByDescending(x => Exact(x.S)).ThenByDescending(x => _s.LessonSquad > 0 && x.S.Tag == _s.LessonSquad).ThenByDescending(x => x.Gain).First();
     }
