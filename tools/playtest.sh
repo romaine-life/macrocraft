@@ -1,14 +1,37 @@
 #!/usr/bin/env bash
-# Plays the game on screen from a script (steps are listed in game/AutoPlay.cs).
+# Plays the game from a script (steps are listed in game/AutoPlay.cs) on an invisible display, silently and at low priority.
 # Usage: tools/playtest.sh "fight overrun; key Q; ..." [seconds before giving up]
-# Uses its own save file. FRESH=1 starts as a brand new player. Fails on a build error, any game error, or a timeout.
+# Uses its own save file. Fails on a build error, any game error, or a timeout.
+#   FRESH=1    start as a brand new player
+#   NOBUILD=1  skip the build
+#   SHOW=1     use a normal window with sound
+#   AT_ONCE=3  how many scripted games may run at the same time on this PC; the rest wait their turn
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${NOBUILD:-}" ]; then
-  out=$(dotnet build macrocraft.csproj -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
+  out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
 fi
-log=$(mktemp); timeout "${2:-45}" godot --path . --disable-vsync --max-fps 60 --resolution 1600x900 -- --play "$1; quit" ${FRESH:+--fresh} >"$log" 2>&1; code=$?
-grep -vE '^\s*$|Vulkan|Godot Engine|macrocraft: boot' "$log" | head -40
-[ $code -eq 124 ] && echo "TIMED OUT"
-if grep -qE 'ERROR|Exception' "$log"; then rm "$log"; exit 1; fi
-rm "$log"; exit $code
+tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
+game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps 60 --resolution 1600x900)
+play=(--play "$1; quit" ${FRESH:+--fresh})
+if [ -n "${SHOW:-}" ]; then
+  "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
+else
+  t0=$SECONDS
+  until for i in $(seq 1 "${AT_ONCE:-3}"); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
+  (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
+  game+=(--audio-driver Dummy)
+  if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
+    # A private desktop of its own: no window on the player's screen, no stolen keyboard, no slowing down when hidden.
+    { echo '#!/usr/bin/env bash'; printf '%q ' "${game[@]}" --display-driver wayland -- "${play[@]}"; printf '>%q 2>&1\necho $? >%q\n' "$log" "$tmp/code"; } >"$tmp/go"; chmod +x "$tmp/go"
+    nice -n 10 dbus-run-session -- kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1600 --height 900 --socket "macrocraft-$$" --exit-with-session "$tmp/go" >/dev/null 2>&1 9>&-
+    code=$(cat "$tmp/code" 2>/dev/null || echo 1)
+  else
+    nice -n 10 "${game[@]}" -- "${play[@]}" >"$log" 2>&1 9>&-; code=$?
+  fi
+fi
+[ -s "$log" ] || { echo "The game did not start"; exit 1; }
+grep -vE '^\s*$|Vulkan|Godot Engine|macrocraft: boot|dbind-WARNING' "$log" | head -40
+[ "$code" -eq 124 ] && echo "TIMED OUT"
+grep -qE 'ERROR|Exception' "$log" && exit 1
+exit "$code"
