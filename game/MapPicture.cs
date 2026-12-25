@@ -5,7 +5,9 @@ namespace Macrocraft.Game;
 /// <summary>A fight's ground drawn small: walls, where your squads start with their numbers, and what the fight is about. Enemies are left out, or it would give the surprise away.</summary>
 public partial class MapPicture : Control
 {
-    Scenario _s; public MapPicture(Scenario s) { _s = s; MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
+    Scenario _s; /// <summary>Shows where the enemy comes from as well, and when.</summary>
+    public bool Them;
+    public MapPicture(Scenario s) { _s = s; MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
     public void Show(Scenario s) { _s = s; QueueRedraw(); }
     public override void _Draw()
     {
@@ -25,12 +27,18 @@ public partial class MapPicture : Control
         }
         foreach (var q in _s.Squads)
         {
-            var at = P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
+            var at = P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them) Enemy(q, at, font); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
             if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
             if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
             DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
         }
         DrawRect(all, Ui.Line, false, 1);
+    }
+
+    void Enemy(Squad q, Vector2 at, Font font)
+    {
+        float r = 8 + 2.2f * MathF.Sqrt(q.Count); var c = Ui.Theirs with { A = q.At > 0 ? .55f : .95f }; DrawCircle(at, r, c); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = q.Count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
+        string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
     }
 
     /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>

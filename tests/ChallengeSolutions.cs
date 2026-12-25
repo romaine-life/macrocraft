@@ -21,6 +21,8 @@ public static class ChallengeSolutions
     /// <summary>The same, but nothing distracts it from the runners.</summary>
     public static readonly Package Gatekeeper = P(T(Act.AimType, UnitKind.Runner), R(Act.AimNearest), V(Act.Chase, 0.5f, C(Cond.Reloading), C(Cond.TargetWithin, 6)), R(Act.Shoot, C(Cond.TargetWithin, 7)), R(Act.HoldStill));
     public static readonly Package FarPost = P(R(Act.AimNearest), R(Act.ShootStraight, C(Cond.TargetWithin, 10)), R(Act.HoldStill));
+    /// <summary>Fills a gap: hits whoever is right in front of it and takes no step for anyone.</summary>
+    public static readonly Package Cork = P(R(Act.AimNearest), R(Act.Shoot, C(Cond.TargetWithin, 1.2f)), R(Act.HoldStill));
     /// <summary>Goes for whoever can hurt the porter and walks on past the bait.</summary>
     public static readonly Package Bodyguard = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 9, UnitKind.Runner)), T(Act.AimType, UnitKind.Brawler, C(Cond.EnemyWithin, 9, UnitKind.Brawler)), V(Act.Chase, 3f, C(Cond.Reloading), C(Cond.TargetWithin, 8)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Runner)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Brawler)), R(Act.Continue));
 
@@ -33,8 +35,8 @@ public static class ChallengeSolutions
         ["you-know-this-one"] = [new(0, 1, Packages.Kite(), Move: new(30, 24)), new(24, 1, LobberKiller)],
         ["nobody-gets-past"] = [new(0, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(0, 2, Gatekeeper, Move: new(9, 22), Stay: true), new(0, 3, Gatekeeper, Move: new(6.5f, 20), Stay: true), .. new[] { 15, 24, 34 }.SelectMany(t => new Step[] { new(t, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(t, 2, Gatekeeper, Move: new(9, 22), Stay: true) })],
         ["stop-thief"] = [new(0, 1, Packages.Kite()), new(0, 2, ThiefCatcher, Move: new(47, 22))],
-        ["the-stopper"] = [new(0, 1, Packages.Bulwark(), Move: new(27.5f, 17), Stay: true), new(0, 2, Post, Move: new(23.5f, 17), Stay: true), new(0, 3, FarPost, Move: new(19, 17), Stay: true)],
-        ["mind-the-corners"] = [new(0, 1, Packages.Press(), Stay: true), new(0, 2, null, Move: new(23, 14), Stay: true), new(0, 3, null, Move: new(12, 15), Stay: true), new(0, 4, null, Move: new(12, 17), Stay: true), new(9, 3, null, Move: new(38, 16), Stay: true), new(9, 4, null, Move: new(24, 15), Stay: true), new(14, 1, Packages.Press(), Move: new(24, 15), Stay: true), new(20, 4, null, Move: new(53, 14), Stay: true), new(26, 1, Packages.Press(), Move: new(40, 15), Stay: true), new(35, 1, Packages.Press())],
+        ["the-stopper"] = [new(0, 1, Cork, Move: new(27.5f, 17), Stay: true), new(0, 2, Post, Move: new(23.5f, 17), Stay: true), new(0, 3, FarPost, Move: new(19, 17), Stay: true), .. new[] { 20, 33 }.Select(t => new Step(t, 1, Cork, Move: new(27.5f, 17), Stay: true))],
+        ["mind-the-corners"] = [new(0, 1, Packages.Press(), Stay: true), new(0, 2, null, Move: new(23, 14), Stay: true), new(0, 3, null, Move: new(8, 15), Stay: true), new(0, 4, null, Stay: true), new(11, 3, null, Move: new(38, 16), Stay: true), new(13, 1, Packages.Press(), Move: new(17, 15), Stay: true), new(14, 4, null, Move: new(21, 15), Stay: true), new(25, 4, null, Move: new(53, 14), Stay: true), new(27, 1, Packages.Press(), Move: new(30, 15), Stay: true), new(39, 1, Packages.LooseOrder())],
         ["the-slow-walk"] = [new(0, 1, Bodyguard, With: new(2, 0)), new(0, 2, Bodyguard, With: new(-2, 0))],
         ["before-the-bell"] = [new(0, 1, Packages.Sidestep(), Move: new(41, 32), Stay: true), new(0, 2, Packages.Pack(), Move: new(61, 27)), new(13, 1, Packages.Sidestep()), new(35, 1, Packages.Press(), Stay: true)],
         ["dead-air"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, JammerFirst), new(9, 1, Packages.Kite())],

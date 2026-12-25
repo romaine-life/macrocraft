@@ -7,9 +7,9 @@ namespace Macrocraft.Sim;
 /// </summary>
 public static class Challenges
 {
-    static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), YouKnowThisOne(), TheSlowWalk(), BeforeTheBell(), FourGates() });
+    static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), TheSlowWalk(), NobodyGetsPast(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheWayOut(), FourGates() });
     public static IReadOnlyList<Scenario> All => _all.Value;
-    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { TheStopper(), NobodyGetsPast(), MindTheCorners(), DeadAir(), TheWayOut(), TheBigOne() });
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { TheBigOne() });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
     public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
@@ -187,8 +187,8 @@ public static class Challenges
         Given = { Packages.Kite(), Packages.Bombard(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 12, 14, 18) { Group = 1, PerRow = 6 }, new(0, UnitKind.Lobber, 2, 9, 18) { Group = 2, PerRow = 2 },
-            new(1, UnitKind.Jammer, 1, 47, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 16, 49, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Chaser(), PerRow = 8 },
+            new(0, UnitKind.Rifle, 10, 14, 18) { Group = 1, PerRow = 5 }, new(0, UnitKind.Lobber, 3, 9, 18) { Group = 2, PerRow = 3 },
+            new(1, UnitKind.Jammer, 1, 47, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 18, 49, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Chaser(), PerRow = 9 },
         },
     };
 

@@ -4,8 +4,8 @@ namespace Macrocraft.Balance;
 /// <summary>The later fights, judged: lost by plain attack-move, winnable with the worked answer, and not all beaten by the best single package.</summary>
 public static class ChallengeReport
 {
-    /// <summary>The worked answer to one fight (or plain attack-move), told every few seconds: who is left, where, and how the objective stands.</summary>
-    public static void Trace(string id, int every, bool plain)
+    /// <summary>The worked answer to one fight (or plain attack-move), told every few seconds: who is left, where, and how the objective stands. With a number, one of the slightly shifted copies.</summary>
+    public static void Trace(string id, int every, bool plain, ulong shifted = 0)
     {
         var s = Challenges.All.Concat(Challenges.Drafts).First(x => x.Id == id); var clock = Stopwatch.StartNew();
         void Say(World w)
@@ -14,7 +14,7 @@ public static class ChallengeReport
             if (Environment.GetEnvironmentVariable("DETAIL") != null) foreach (var u in w.Units) Console.WriteLine($"      {u.Team} {u.Kind} {u.Pos.X:0.0},{u.Pos.Y:0.0} {u.Order.Kind} to {u.Order.Point.X:0.0},{u.Order.Point.Y:0.0} rule {u.RulePart} {u.RuleIndex} {(u.RuleIndex >= 0 && u.Package != null ? u.Package[u.RulePart][u.RuleIndex].Do : null)}");
             Console.WriteLine($"{w.Time,4:0}s {w.GoalText()}\n   us:   {Side(0)}\n   them: {Side(1)}");
         }
-        var end = ChallengeSolutions.Run(s, plain ? [] : ChallengeSolutions.For[id], watch: w => { if (w.Tick % (every * World.Rate) == 1 || w.Winner >= 0) Say(w); }); Console.WriteLine($"{(end.Winner == 0 ? "WON" : "LOST")}, {clock.Elapsed.TotalMilliseconds / end.Tick:0.00} ms a step");
+        var end = ChallengeSolutions.Run(s, plain ? [] : ChallengeSolutions.For[id], shifted == 0 ? 1 : shifted, shifted == 0 ? 0 : .4f, watch: w => { if (w.Tick % (every * World.Rate) == 1 || w.Winner >= 0) Say(w); }); Console.WriteLine($"{(end.Winner == 0 ? "WON" : "LOST")}, {clock.Elapsed.TotalMilliseconds / end.Tick:0.00} ms a step");
     }
 
     const int Tries = 8;

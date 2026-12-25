@@ -1,0 +1,148 @@
+using System.Numerics; using System.Text.Json.Serialization;
+namespace Macrocraft.Sim;
+
+/// <summary>So many units of one kind.</summary>
+public sealed record Troop(UnitKind Kind, int Count)
+{
+    public override string ToString() => $"{Count} {(Count == 1 ? RuleText.TypeNoun(Kind) : RuleText.TypeNames(Kind))}";
+    public static string List(IEnumerable<Troop> all) { var x = all.Select(a => a.ToString()).ToList(); return x.Count < 2 ? string.Concat(x) : string.Join(", ", x[..^1]) + " and " + x[^1]; }
+}
+
+/// <summary>
+/// One army against round after round of enemies, kept in the save. The dead stay dead, survivors are patched up, and a few units join after each round.
+/// The rounds are the same every time, so whatever a lost run taught still counts in the next one.
+/// </summary>
+public sealed class EndlessRun
+{
+    public const int MaxTries = 3, Relief = 5;
+    public int Round { get; set; } = 1; public int Tries { get; set; } = MaxTries;
+    public List<Troop> Army { get; set; } = new();
+    /// <summary>The last round was won and nobody has been picked to join yet.</summary>
+    public bool Owed { get; set; }
+    /// <summary>Losing the round now being fought, or walking out of it, ends the run.</summary>
+    [JsonIgnore] public bool Over => Tries <= 0;
+    [JsonIgnore] public int Beaten => Round - 1;
+
+    public static readonly (string Name, string Help, Troop[] Army)[] Starts =
+    [
+        ("The line", "Guns behind shields. Good at keeping people away, slow to go anywhere.", [new(UnitKind.Rifle, 12), new(UnitKind.Shieldbearer, 3)]),
+        ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 8), new(UnitKind.Runner, 4), new(UnitKind.Medic, 2)]),
+        ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 7), new(UnitKind.Lobber, 3), new(UnitKind.Harpooner, 2)]),
+    ];
+    public static EndlessRun New(int start) => new() { Army = Starts[start].Army.ToList() };
+
+    /// <summary>A try is spent when the fight starts, not when it is lost, so leaving halfway is no way out. Winning gives it back.</summary>
+    public void Begin() => Tries--;
+    public void Win(World w)
+    {
+        Army = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => new Troop(g.Key, g.Count())).ToList();
+        Tries = Math.Min(MaxTries, Tries + (Round % Relief == 0 ? 2 : 1)); Round++; Owed = true;
+    }
+    public void Take(int offer, Tuning t)
+    {
+        if (!Owed) return; Owed = false;
+        foreach (var o in Offers(t)[offer]) { int i = Army.FindIndex(a => a.Kind == o.Kind); if (i < 0) Army.Add(o); else Army[i] = o with { Count = Army[i].Count + o.Count }; }
+    }
+
+    static readonly UnitKind[][] Guns = [[UnitKind.Rifle], [UnitKind.Rifle, UnitKind.Lobber], [UnitKind.Rifle, UnitKind.Harpooner], [UnitKind.Lobber]];
+    static readonly UnitKind[][] Bulk = [[UnitKind.Brawler], [UnitKind.Shieldbearer], [UnitKind.Brawler, UnitKind.Medic], [UnitKind.Shieldbearer, UnitKind.Medic], [UnitKind.Brawler]];
+    static readonly UnitKind[][] Odd = [[UnitKind.Keg], [UnitKind.Runner], [UnitKind.Harpooner], [UnitKind.Runner, UnitKind.Jammer], [UnitKind.Keg], [UnitKind.Medic]];
+    /// <summary>Who would join now: some guns, some muscle, or something odd. Worth about the same.</summary>
+    public List<Troop[]> Offers(Tuning t)
+    {
+        int n = Math.Max(0, Round - 2); float worth = t.EndlessHelp + t.EndlessHelpGrowth * n;
+        Troop[] Of(UnitKind[] k) { if (k.Length == 1) return [new(k[0], Many(k[0], worth))]; int second = 1 + (int)(worth / 450); return [new(k[0], Many(k[0], worth - second * t[k[1]].Cost)), new(k[1], second)]; }
+        int Many(UnitKind k, float money) => Math.Max(1, (int)MathF.Round(money / t[k].Cost));
+        return [Of(Guns[n % Guns.Length]), Of(Bulk[n % Bulk.Length]), Of(Odd[n % Odd.Length])];
+    }
+
+    /// <summary>The order the army stands in, from the front.</summary>
+    static readonly UnitKind[] Ranks = [UnitKind.Shieldbearer, UnitKind.Brawler, UnitKind.Keg, UnitKind.Rifle, UnitKind.Harpooner, UnitKind.Jammer, UnitKind.Lobber, UnitKind.Medic, UnitKind.Decoy];
+    /// <summary>Every kind is one squad with the same number in every round, so fingers can learn it.</summary>
+    public static int Number(UnitKind k) => k switch { UnitKind.Rifle => 1, UnitKind.Brawler => 2, UnitKind.Shieldbearer => 3, UnitKind.Lobber => 4, UnitKind.Runner => 5, UnitKind.Harpooner => 6, UnitKind.Medic => 7, UnitKind.Keg => 8, _ => 9 };
+
+    /// <summary>The round about to be fought, with the army as it stands.</summary>
+    public Scenario Fight(Tuning t)
+    {
+        var s = EndlessRounds.Make(Round, t); var (x, y) = s.Muster; float front = x;
+        foreach (var k in Ranks)
+        {
+            int n = Army.Where(a => a.Kind == k).Sum(a => a.Count); if (n == 0) continue; int row = EndlessRounds.PerRow(n); float deep = (n + row - 1) / row * (t[k].Radius * 2 + .25f);
+            s.Squads.Add(new(0, k, n, front - deep / 2, y) { Group = Number(k), PerRow = row }); front -= deep + .4f;
+        }
+        int fast = Army.Where(a => a.Kind == UnitKind.Runner).Sum(a => a.Count); if (fast > 0) s.Squads.Add(new(0, UnitKind.Runner, fast, x - 4, y + 8) { Group = Number(UnitKind.Runner), PerRow = 4 });
+        return s;
+    }
+}
+
+public sealed partial class Scenario
+{
+    /// <summary>Where the front of an army that carries over lines up.</summary>
+    public (float X, float Y) Muster;
+}
+
+public sealed partial class Tuning
+{
+    /// <summary>What the enemy may spend in round 1, how much more each round, and how much that grows by itself. Then what joins the player after a round.</summary>
+    public float EndlessStart = 480, EndlessMore = 130, EndlessFaster = 8, EndlessHelp = 170, EndlessHelpGrowth = 10;
+    public float EndlessBudget(int round) { float n = round - 1; return EndlessStart + EndlessMore * n + EndlessFaster * n * n; }
+}
+
+/// <summary>The rounds of the endless mode: ten kinds of trouble in a fixed order, each on its own ground, that come back bigger and with company.</summary>
+public static class EndlessRounds
+{
+    public const int Kinds = 10;
+    public static int PerRow(int n) => Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(n * 2.2f)), 3, 10);
+
+    public static Scenario Make(int round, Tuning t)
+    {
+        float money = t.EndlessBudget(round); int again = (round - 1) / Kinds; var s = new Scenario { Id = "endless", CanEdit = true, Width = 60, Height = 36, Muster = (18, 18), TimeLimit = 240, Given = { Packages.Kite(), Packages.Press(), Packages.Bulwark(), Packages.Encircle() } };
+        void Send(UnitKind k, float share, float x, float y, Vector2? to = null, float at = 0, Package? p = null, float delay = 1.5f)
+        {
+            int n = Math.Max(1, (int)MathF.Round(money * share / t[k].Cost)); s.Squads.Add(new(1, k, n, x, y) { At = at, Attack = to, Delay = delay, Package = p ?? Packages.Usual(k, true), PerRow = PerRow(n) });
+        }
+        var home = new Vector2(12, 18);
+        switch ((round - 1) % Kinds)
+        {
+            case 0:
+                Say("Straight at you", "Brawlers, straight at you.", "Nothing clever. They only have to reach you."); s.Walls = [new(28, 5, 4, 6), new(28, 25, 4, 6)];
+                Send(UnitKind.Brawler, .6f, 48, 14, home); Send(UnitKind.Brawler, .4f, 48, 24, home); break;
+            case 1:
+                Say("Both ends", "Runners, round both ends of the wall at once.", "They tear up whoever backs away from them."); s.Walls = [new(27, 9, 3, 18)];
+                Send(UnitKind.Runner, .5f, 50, 4, home); Send(UnitKind.Runner, .5f, 50, 32, home); break;
+            case 2:
+                Say("Hold the ring", "Rifles and brawlers, one lot after another. Hold the ring while they come.", "The ring moves. Only the ring counts."); s.Walls = [new(26, 16, 4, 4)]; s.Muster = (18, 10);
+                s.Spots = [new(15, 10), new(15, 26)]; s.SpotEvery = 18; s.HoldFor = 32; s.TimeLimit = 70;
+                Send(UnitKind.Brawler, .3f, 50, 10, new(15, 10)); Send(UnitKind.Rifle, .3f, 55, 26, new(15, 26), 10); Send(UnitKind.Brawler, .4f, 55, 14, new(15, 10), 26); break;
+            case 3:
+                Say("Behind the shields", "Rifles behind a row of shieldbearers, through the gap.", "Shots at the front of a shield do next to nothing."); s.Walls = [new(28, 0, 3, 12), new(28, 24, 3, 12)];
+                Send(UnitKind.Shieldbearer, .45f, 46, 18, home); Send(UnitKind.Rifle, .55f, 51, 18, home); break;
+            case 4:
+                Say("Rolling in", "Kegs, and brawlers right behind them.", "A keg goes off when it touches somebody, or when it's shot."); s.Walls = [new(26, 14, 3, 8)];
+                Send(UnitKind.Keg, .22f, 44, 11, home); Send(UnitKind.Keg, .22f, 44, 25, home); Send(UnitKind.Brawler, .56f, 52, 18, home, 0, null, 3); break;
+            case 5:
+                Say("Nobody in", "They want the red ring behind you and don't care about you.", "They come down three roads, one lot after another."); s.Height = 40; s.Walls = [new(22, 9, 22, 5), new(22, 26, 22, 5)]; s.Muster = (17, 20); s.Gate = new(4, 20); s.LetPast = 2 + 2 * again;
+                var gate = new Vector2(4, 20); Send(UnitKind.Runner, .25f, 56, 20, gate, 0, Challenges.SlipPast()); Send(UnitKind.Brawler, .3f, 56, 5, gate, 5, Challenges.SlipPast()); Send(UnitKind.Runner, .2f, 56, 35, gate, 14, Challenges.SlipPast()); Send(UnitKind.Brawler, .25f, 56, 20, gate, 22, Challenges.SlipPast()); break;
+            case 6:
+                Say("Dug in", "Lobbers and harpooners behind walls, with brawlers to guard them. They'll wait for you.", "You have to go to them. Waiting won't help."); s.Walls = [new(36, 8, 3, 7), new(36, 21, 3, 7), new(22, 16, 3, 4)]; s.Muster = (15, 18);
+                Send(UnitKind.Lobber, .4f, 48, 18, null, 0, Challenges.Nest()); Send(UnitKind.Harpooner, .25f, 43, 11); Send(UnitKind.Brawler, .35f, 44, 24); break;
+            case 7:
+                Say("Dead air", "Brawlers around a jammer. Inside its field your packages do nothing.", "The field reaches 7 or so. A lobber reaches 10."); s.Walls = [new(27, 7, 3, 5), new(27, 24, 3, 5)];
+                { int jam = 1 + again + (int)(money / 2500); s.Squads.Add(new(1, UnitKind.Jammer, jam, 46, 18) { Attack = home, Delay = 1.5f, Package = Packages.Smother(), PerRow = 1 }); money -= jam * t[UnitKind.Jammer].Cost; } Send(UnitKind.Brawler, 1, 48, 18, home); break;
+            case 8:
+                Say("The slow walk", "Runners and rifles, all after the porter. Get it to the green ring.", "The porter won't hurry and won't stop for anyone."); s.Width = 64; s.Walls = [new(24, 0, 8, 10), new(24, 26, 8, 10), new(42, 14, 3, 8)]; s.Muster = (19, 18); s.BringHome = 1;
+                s.Squads.Add(new(0, UnitKind.Worker, 1, 9, 18) { March = [new(38, 18), new(43.5f, 26), new(56, 18)], Porter = true }); var road = new Vector2(20, 18);
+                Send(UnitKind.Runner, .2f, 28, 13, road, 4, Challenges.Robber()); Send(UnitKind.Rifle, .3f, 59, 10, new(40, 18), 8); Send(UnitKind.Runner, .25f, 50, 33, new(42, 24), 20, Challenges.Robber()); Send(UnitKind.Brawler, .25f, 60, 20, new(46, 22), 26, Challenges.Robber()); break;
+            default:
+                Say("Everybody", "Everything they have, from three sides.", "If you get past this one, it all comes back bigger."); s.Width = 64; s.Height = 40; s.Walls = [new(8, 5, 12, 7), new(8, 28, 12, 7), new(44, 5, 12, 7), new(44, 28, 12, 7)]; s.Muster = (34, 20); var mid = new Vector2(31, 20);
+                Send(UnitKind.Brawler, .25f, 59, 20, mid); Send(UnitKind.Rifle, .2f, 32, 3.5f, mid); Send(UnitKind.Runner, .15f, 32, 37, mid); Send(UnitKind.Shieldbearer, .15f, 4, 20, mid, 6); Send(UnitKind.Lobber, .25f, 61, 20, mid, 6); break;
+        }
+        // Whoever comes back brings company: medics, then a jammer as well.
+        if (again > 0) { s.Squads.Add(new(1, UnitKind.Medic, 1 + again, s.Width - 4, s.Height / 2) { Attack = new(s.Muster.X, s.Muster.Y), Delay = 3, Package = Packages.Usual(UnitKind.Medic, true), PerRow = 2 }); if (again > 1 && (round - 1) % Kinds != 7) s.Squads.Add(new(1, UnitKind.Jammer, again - 1, s.Width - 6, s.Height / 2 - 3) { Attack = new(s.Muster.X, s.Muster.Y), Delay = 2, Package = Packages.Smother() }); }
+        return s;
+        void Say(string title, string brief, string hint) { s.Title = $"Round {round}: {title}"; s.Brief = brief; s.Hint = hint; }
+    }
+
+    /// <summary>Everyone who will come, added up by kind.</summary>
+    public static List<Troop> Enemies(Scenario s) => s.Squads.Where(q => q.Team == 1).GroupBy(q => q.Kind).Select(g => new Troop(g.Key, g.Sum(q => q.Count))).OrderByDescending(x => x.Count).ToList();
+}
