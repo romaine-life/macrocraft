@@ -22,7 +22,10 @@ public partial class PageBar : Control
     public PageBar(float tall, string name, float left, float right, Control[] about, params Button[] tools)
     {
         CustomMinimumSize = new(0, tall); SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetBottom = tall; var mark = MenuParts.Title(name, tall > 70 ? 34 : 26); mark.SizeFlagsVertical = SizeFlags.ShrinkCenter; /* What the page is about starts under the fourth column, as on the main menu. */ if (tall > 70) mark.CustomMinimumSize = new(3 * (MenuScreen.Cell + MenuScreen.Gap) - 24, 0); _row.AddThemeConstantOverride("separation", 2);
-        AddChild(_row.Full()); _row.OffsetLeft = left; _row.OffsetRight = -right + 12; _row.OffsetBottom = -2; _row.With(mark, new Control { CustomMinimumSize = new(20, 0) }); foreach (var a in about) { a.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddChild(a); } _row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill()); _row.With(tools); MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(_row.Full()); _row.OffsetLeft = left; _row.OffsetRight = -right + 12; _row.OffsetBottom = -2;
+        // Such a page stands in the middle of a window of another shape, and its name stands over it.
+        if (tall > 70) { AnchorTop = AnchorBottom = .5f; OffsetTop = -MenuScreen.Tall / 2; OffsetBottom = OffsetTop + tall; _row.AnchorLeft = _row.AnchorRight = .5f; _row.OffsetLeft -= MenuScreen.Wide / 2; _row.OffsetRight += MenuScreen.Wide / 2; }
+        _row.With(mark, new Control { CustomMinimumSize = new(20, 0) }); foreach (var a in about) { a.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddChild(a); } _row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill()); _row.With(tools); MouseFilter = MouseFilterEnum.Ignore;
     }
     public override void _Draw() { Color a = new("1a2127"), b = new("0f1418"); float w = Size.X, h = Size.Y; DrawPolygon([new(0, 0), new(w, 0), new(w, h), new(0, h)], [a, a, b, b]); DrawLine(new(0, h - .5f), new(w, h - .5f), Ui.Line); DrawLine(new(0, h + .5f), new(w, h + .5f), new(0, 0, 0, .5f)); }
 }
