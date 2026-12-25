@@ -13,11 +13,27 @@ public partial class Page : Control
     // At once when the window or the size of the words changes, even while the game is stopped. Pages that line things up with pixels do it after this.
     public override void _Notification(int what) { if (what == NotificationResized && IsNodeReady()) Fit(); }
     public override void _Process(double d) { Fit(); Settle(); }
-    /// <summary>While the words on a new page are still finding their width, a part that is stretched over it can be far too tall for a moment, and it may stay that way. Laying the page out once more puts that right.</summary>
+    /// <summary>
+    /// While the words on a new page are still finding their width, a part of it can be far too tall for a moment, and it may stay that way: the engine only lays things out again when somebody asks for
+    /// another size than the last time it looked, and by then the words ask for the old one. So whatever is taller than its place, and does not need to be, is laid out once more.
+    /// </summary>
     void Settle()
     {
-        if (!IsInstanceValid(_it) || _it is Container) return; var s = _it.Size;
-        foreach (var k in _it.GetChildren()) if (k is Control { Visible: true, AnchorTop: 0, AnchorBottom: 1 } g && g.Position.Y + g.Size.Y > s.Y + g.OffsetBottom + 1 && g.GetCombinedMinimumSize().Y < g.Size.Y - 1) { _it.Size = s + Vector2.One; _it.Size = s; return; }
+        if (!IsInstanceValid(_it)) return; if (_it is Container all) { Settle(all, _it.Size.Y / 2); return; } var s = _it.Size;
+        foreach (var k in _it.GetChildren()) if (k is Control { Visible: true, AnchorTop: 0, AnchorBottom: 1 } g)
+        {
+            if (g.Position.Y + g.Size.Y > s.Y + g.OffsetBottom + 1 && g.GetCombinedMinimumSize().Y < g.Size.Y - 1) { _it.Size = s + Vector2.One; _it.Size = s; return; }
+            if (g is Container c) Settle(c, s.Y / 2);
+        }
+    }
+    /// <summary>The same for everything in a container. Only what is tall can stand out of the page, so nothing else is looked at.</summary>
+    static void Settle(Container c, float tall)
+    {
+        if (c is ScrollContainer or SubViewportContainer) return; float room = c.Size.Y;
+        for (int i = 0, n = c.GetChildCount(); i < n; i++) if (c.GetChild(i) is Control { Visible: true, TopLevel: false } g && g.Size.Y > tall)
+        {
+            if (g.Position.Y + g.Size.Y > room + 1 && g.GetCombinedMinimumSize().Y < g.Size.Y - 1) { c.QueueSort(); return; } if (g is Container inner) Settle(inner, tall);
+        }
     }
     void Fit()
     {
