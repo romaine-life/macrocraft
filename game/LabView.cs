@@ -158,30 +158,38 @@ public partial class Timeline : Control
 /// <summary>A hundred small squares, one per varied run. Red ones can be clicked to watch.</summary>
 public partial class RunGrid : Control
 {
-    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20; readonly int Sq; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
-    public RunGrid(int size = 17) { Sq = size; CustomMinimumSize = new(Cols * Sq, 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20, Gap = 10, Big = 50, RealOne = Cols * 5; readonly int Sq; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100; readonly bool _has;
+    /// <param name="real">Leaves room for the start of the real fight, which is none of the hundred. It stands beside them, bigger and with its name on it.</param>
+    public RunGrid(int size = 17, bool real = false) { Sq = size; _has = real; CustomMinimumSize = new(Cols * Sq + (real ? Gap + Big : 0), 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    LabResult? _real; public LabResult? Real { get => _real; set { if (_real == value) return; _real = value; QueueRedraw(); } }
     static Color Good => Ui.Good.Darkened(.35f); static Color Half => Ui.Accent.Darkened(.3f); static Color Bad => Ui.Theirs.Darkened(.15f);
+    /// <summary>A lost run is darker the farther it was from being won.</summary>
+    static Color Lost(float near) => Bad.Darkened(.62f).Lerp(Bad.Lightened(.1f), near * near);
+    static Color Of(LabResult r) => r.Passed ? Good : r.Won ? Half : Lost(r.Near.Share);
     /// <summary>What the colours of the squares mean.</summary>
     public static Control Key(bool goal)
     {
-        (string S, Color C)[] all = goal ? [("goal met", Good), ("won only", Half), ("lost", Bad)] : [("won", Good), ("lost", Bad)]; var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6);
+        (string S, Color C)[] all = [.. goal ? [("goal met", Good), ("won only", Half)] : new[] { ("won", Good) }, ("nearly", Lost(1)), ("lost", Lost(.25f))]; var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6);
         foreach (var (s, c) in all) { row.AddChild(new ColorRect { Color = c, CustomMinimumSize = new(11, 11), SizeFlagsVertical = SizeFlags.ShrinkCenter }); var l = Ui.Label(s, 15, Ui.Dim); l.CustomMinimumSize = new(l.GetMinimumSize().X + 10, 0); row.AddChild(l); } return row;
     }
     public void Show(IReadOnlyList<LabResult> r) { _r = r; QueueRedraw(); }
     HashSet<ulong>? _lit;
     /// <summary>Lights up some of the runs, by their start, and dims the others. Null lights them all.</summary>
     public void Light(IReadOnlyList<ulong>? runs) { if (runs == null && _lit == null) return; _lit = runs == null ? null : [.. runs]; QueueRedraw(); }
-    int Hit(Vector2 p) { int i = (int)(p.Y / Sq) * Cols + (int)(p.X / Sq); return p.X < 0 || p.X >= Cols * Sq || i < 0 || i >= _r.Count ? -1 : i; }
+    Rect2 RealAt => new(Cols * Sq + Gap, 0, Big, Big); LabResult? At(int i) => i == RealOne ? _real : i >= 0 && i < _r.Count ? _r[i] : null;
+    int Hit(Vector2 p) { if (_has && _real != null && RealAt.HasPoint(p)) return RealOne; int i = (int)(p.Y / Sq) * Cols + (int)(p.X / Sq); return p.X < 0 || p.X >= Cols * Sq || i < 0 || i >= _r.Count ? -1 : i; }
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion m) { _over = Hit(m.Position); MouseDefaultCursorShape = _over >= 0 ? CursorShape.PointingHand : CursorShape.Arrow; TooltipText = _over < 0 ? "" : $"{(_r[_over].Passed ? "Success" : _r[_over].Won ? "Won, but missed the goal" : "Lost")}: {_r[_over].Left} of yours left after {_r[_over].Seconds:0} seconds. Click to watch."; QueueRedraw(); }
-        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b && Hit(b.Position) is var i and >= 0) { AcceptEvent(); Sfx.Play("click"); Clicked?.Invoke(_r[i].Seed); }
+        if (e is InputEventMouseMotion m)
+        {
+            _over = Hit(m.Position); MouseDefaultCursorShape = _over >= 0 ? CursorShape.PointingHand : CursorShape.Arrow; TooltipText = At(_over) is not { } r ? "" : $"{(_over == RealOne ? "The real fight always begins like this. " : "")}{(r.Passed ? "Success" : r.Won ? "Won, but missed the goal" : "Lost")}: {(r.Won ? $"{r.Left} of yours left after {r.Seconds:0} seconds" : r.Near.At(r.Seconds))}. Click to watch."; QueueRedraw();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b && At(Hit(b.Position)) is { } to) { AcceptEvent(); Sfx.Play("click"); Clicked?.Invoke(to.Seed); }
     }
     public override void _Draw()
     {
-        for (int i = 0; i < Total; i++)
-        {
-            int gap = Sq > 24 ? 5 : 3; var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - gap, Sq - gap); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Good : _r[i].Won ? Half : Bad; if (_lit != null && i < _r.Count && !_lit.Contains(_r[i].Seed)) c = c.Lerp(Ui.Raised, .8f); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
-        }
+        void Square(Rect2 r, int i, LabResult? x) { var c = x == null ? Ui.Raised : Of(x); if (_lit != null && x != null && !_lit.Contains(x.Seed)) c = c.Lerp(Ui.Raised, .8f); DrawRect(r, i == _over && x != null ? c.Lightened(.3f) : c); if (x != null && x.Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2); }
+        int gap = Sq > 24 ? 5 : 3; for (int i = 0; i < Total; i++) Square(new(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - gap, Sq - gap), i, At(i)); if (!_has) return;
+        var big = RealAt.Grow(-1); Square(big, RealOne, _real); var f = ThemeDB.FallbackFont; DrawString(f, new(big.Position.X, big.End.Y + 17), "real", HorizontalAlignment.Center, Big - 2, 15, Ui.Dim);
     }
 }

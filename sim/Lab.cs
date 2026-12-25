@@ -24,6 +24,8 @@ public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int 
 {
     /// <summary>What went wrong, if it did.</summary>
     public Mishap Mishap { get; init; }
+    /// <summary>How near it came to the goal.</summary>
+    public Near Near { get; init; }
 }
 
 /// <summary>What a drill asks for beyond winning.</summary>
@@ -159,7 +161,7 @@ public sealed class LabFight
 }
 
 /// <summary>One lab fight in progress. The same fight, tuning and seed always play out the same, so any moment can be reached again by replaying up to it.</summary>
-public sealed class LabRun
+public sealed partial class LabRun
 {
     public LabFight Fight { get; private set; } public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next; readonly int _home;
     /// <summary>Which of the scenario's squads each unit came with, and which of the fight's packages it was handed last. A trained unit belongs with the building that made it. A package that waits behind an order is not the one in use yet: see <see cref="Runs"/>.</summary>
@@ -241,7 +243,7 @@ public sealed class LabRun
     public LabResult Result()
     {
         var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy);
-        var r = new LabResult(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost); return r with { Mishap = _blame.Say(r, Fight.Goal, Fight.Scenario.TimeLimit) };
+        var r = new LabResult(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost); return r with { Mishap = _blame.Say(r, Fight.Goal, Fight.Scenario.TimeLimit), Near = HowNear() };
     }
     static bool Soldier(Unit u) => u.Kind.IsSoldier();
 
@@ -276,7 +278,7 @@ public sealed class LabRun
 }
 
 /// <summary>Many varied runs of one fight, played on background threads.</summary>
-public sealed class Batch
+public sealed partial class Batch
 {
     /// <summary>Leaves a few cores for drawing.</summary>
     public static int Threads = Math.Max(1, Environment.ProcessorCount - 3);

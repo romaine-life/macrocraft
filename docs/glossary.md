@@ -94,7 +94,8 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Raid**: an attack on workers instead of soldiers.
 - **Scout** (build plan): a worker sent once to look at the enemy's base.
 - **By hand**: fighting with no package, so that every order is yours. In a drill, see **show it by hand**.
-- **Usual start**: the exact starting places a drill or fight has on paper. The run on screen uses it; the 100 varied runs shift everybody a little.
+- **Usual start**: the exact starting places a drill or fight has on paper. The run on screen uses it; the 100 varied runs shift everybody a little. In a fight that is really played it is called the **real start**, because the real fight always begins like that.
+- **Closest**: of a hundred runs that hardly ever win, the lost one that came nearest to the goal. **Nearer** and **less near** compare two versions by the average of all hundred. In the code: `Near`.
 - **Dependable** (of a package in a drill): it meets the goal in at least 80 of 100 varied runs.
 - **Worth** (of a rule): how the same varied starts go with that one rule turned off, shown on its card as "Without it: 36%".
 - **Against everyone**: a test of one package, run by one kind of unit, against eleven sorts of enemy that cost about the same.
