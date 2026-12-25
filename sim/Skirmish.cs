@@ -141,10 +141,12 @@ public static class Skirmish
         // A greedy opening is in danger from the first soldier it sees. Others can wait for two.
         PlanWhen[] Rushed() => [Seen(o == Opening.Greedy ? 1 : 2), Early(240)]; PlanWhen Towers() => Seen(1, UnitKind.Tower);
         var top = new List<PlanLine> { Train(UnitKind.Rifle, 10, Attacked) }; top.Add(new(PlanAct.Scout, After(o switch { Opening.Greedy => 60, Opening.Steady => 75, _ => 80 })));
-        // Somebody who hides behind towers is not coming soon, so this is the moment to grow, and then to guard what has grown.
-        top.Add(Train(UnitKind.Worker, 12, Towers())); top.Add(Build(UnitKind.Depot, 2, Place.NearHome, Towers(), Have(3))); if (o == Opening.Rush) top.Add(Build(UnitKind.Tower, 2, Place.AtMinerals, Towers(), Have(2, UnitKind.Depot)));
-        if (o != Opening.Rush) top.AddRange([Build(UnitKind.Tower, 1, Place.AtMinerals, Rushed()), Build(UnitKind.Barracks, 1, Place.NearHome, Rushed()), Train(UnitKind.Rifle, 4, Rushed()), Build(UnitKind.Tower, 2, Place.AtMinerals, Rushed()), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.AtMinerals, Attacked, Early(300))]);
+        // Somebody who hides behind towers is not coming soon, so this is the moment to grow: a depot, two towers where the army stands, and workers to pay for the rest.
+        top.AddRange([Train(UnitKind.Worker, 12, Towers()), Build(UnitKind.Depot, 2, Place.NearHome, Towers(), Have(3)), Build(UnitKind.Tower, 3, Place.Front, Have(2, UnitKind.Depot)), Train(UnitKind.Worker, 18, Have(2, UnitKind.Depot)), Build(UnitKind.Tower, 4, Place.Front, Have(2, UnitKind.Depot))]);
+        if (o != Opening.Rush) top.AddRange([Build(UnitKind.Tower, 1, Place.Front, Rushed()), Build(UnitKind.Barracks, 1, Place.NearHome, Rushed()), Train(UnitKind.Rifle, 4, Rushed()), Build(UnitKind.Tower, 2, Place.Front, Rushed()), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.Front, Attacked, Early(300))]);
         top.Add(Train(UnitKind.Rifle, 8, Seen(2, UnitKind.Depot), Early(270)));
+        // A tower helps most beside the soldiers it fights with.
+        foreach (var l in p.Lines) if (l.Make == UnitKind.Tower) l.Where = Place.Front;
         if (p.Lines[0].Do != PlanAct.HideWorkers) p.Lines.Insert(0, new(PlanAct.HideWorkers)); p.Lines.InsertRange(1, top);
         int army = p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Rifle && l.UpTo == 12); p.Lines.Insert(army, Train(UnitKind.Brawler, 6, Seen(3, UnitKind.Lobber)));
         int orders = p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do)); var go = new List<PlanLine> { Squad(PlanAct.March, 1, Seen(2, UnitKind.Depot), Early(300), Waiting(6)) };

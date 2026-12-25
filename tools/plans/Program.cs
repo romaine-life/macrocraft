@@ -9,8 +9,26 @@ Func<BuildPlan> Find(string n) => all.First(x => x.Name.StartsWith(n, StringComp
 var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
 BuildPlan Led(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
 var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => Led(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => Led(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => Led(p, Back(), Go(20)), 15) };
-// "me2-Steady" is the second of them with the Steady plan.
-Func<BuildPlan> Someone(string n) => n.StartsWith("me") ? () => people[n[2] - '1'].Make(ours.First(p => p.Name == n[4..])) : Find(n);
+PlanWhen Seen(float k, UnitKind? t = null) => new(PlanCond.Seen, k, t); PlanWhen After(float s) => new(PlanCond.After, s); PlanWhen Early(float s) => new(PlanCond.Before, s); PlanWhen Have(float k, UnitKind? t = null) => new(PlanCond.Have, k, t); PlanWhen Waiting(int k) => new(PlanCond.Waiting, k);
+PlanLine Train(UnitKind k, int up, params PlanWhen[] w) => new(PlanAct.Train, w) { Make = k, UpTo = up }; PlanLine Build(UnitKind k, int up, Place at, params PlanWhen[] w) => new(PlanAct.Build, w) { Make = k, UpTo = up, Where = at };
+int Workshop(BuildPlan p) => p.Lines.FindIndex(l => l.Do == PlanAct.Build && l.Make == UnitKind.Workshop); int Orders(BuildPlan p) => p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do));
+void Packs(BuildPlan p, Func<UnitKind, Package?> f) { foreach (var l in p.Lines) if (l.Do == PlanAct.SendNew) { l.Pack = f(l.Make); l.Package = l.Pack?.Name ?? ""; } }
+// Small changes to an enemy's plan, to see what they do.
+var variants = new (string Name, Action<BuildPlan> Do)[]
+{
+    ("as it is", p => { }), ("workers before tower 3", p => { int t = p.Lines.FindIndex(l => l.Make == UnitKind.Tower && l.UpTo == 3), w = p.Lines.FindIndex(l => l.Make == UnitKind.Worker && l.UpTo == 18); (p.Lines[t], p.Lines[w]) = (p.Lines[w], p.Lines[t]); }), ("22 workers", p => p.Lines.First(l => l.Make == UnitKind.Worker && l.UpTo == 18).UpTo = 22),
+    ("no fourth tower", p => p.Lines.RemoveAll(l => l.Make == UnitKind.Tower && l.UpTo == 4)), ("strikes", p => Strike(p)), ("keeps up", p => KeepUp(p)), ("5 before the depot", p => Before(p, 5)), ("workshop later", p => { var w = p.Lines[Workshop(p)]; p.Lines.Remove(w); p.Lines.Insert(p.Lines.FindIndex(l => l.Do == PlanAct.Learn), w); }),
+    ("rifles 10 before workshop", p => p.Lines.Insert(Workshop(p), Train(UnitKind.Rifle, 10))),
+};
+void Front(BuildPlan p) { foreach (var l in p.Lines) if (l.Make == UnitKind.Tower) l.Where = Place.Front; }
+void Four(BuildPlan p) => p.Lines.Insert(p.Lines.FindIndex(l => l.Do == PlanAct.Build && l.Make == UnitKind.Tower), Build(UnitKind.Tower, 4, Place.Front, Have(2, UnitKind.Depot)));
+void NoDepot(BuildPlan p) => p.Lines.RemoveAll(l => l.Make == UnitKind.Depot && l.UpTo == 2 && l.When.Any(w => w.Kind == PlanCond.Seen));
+void Before(BuildPlan p, int n) { foreach (var l in p.Lines) if (l.Make == UnitKind.Depot && l.UpTo == 2) foreach (var w in l.When) if (w.Kind == PlanCond.Have) w.Value = n; }
+void KeepUp(BuildPlan p) { p.Lines.Insert(2, Train(UnitKind.Rifle, 16, new PlanWhen(PlanCond.Outnumbered, 1), After(150))); foreach (int t in new[] { 175, 270, 365, 460 }) p.Lines.Insert(2, new(PlanAct.Scout, After(t))); }
+void Retreat(BuildPlan p) => p.Lines.Insert(Orders(p), new(PlanAct.BringHome, new PlanWhen(PlanCond.Outnumbered, 2)) { Squad = 1 });
+void Strike(BuildPlan p) => p.Lines.Insert(Orders(p) + 2, new(PlanAct.March, new PlanWhen(PlanCond.Stronger, 1.5f), Waiting(8)) { Squad = 1 });
+// "me2-Steady" is the second of them with the Steady plan, "Steady-General+3" is a General's with the third change below.
+Func<BuildPlan> Someone(string n) => n.Contains('+') ? () => { var p = Find(n.Split('+')[0])(); variants[int.Parse(n.Split('+')[1])].Do(p); return p; } : n.StartsWith("me") ? () => people[n[2] - '1'].Make(ours.First(p => p.Name == n[4..])) : Find(n);
 switch (args.FirstOrDefault())
 {
     case "brief":
@@ -85,19 +103,26 @@ switch (args.FirstOrDefault())
     {
         // Small changes to a General's plans, each played against four make-believe people. The numbers are how often the General wins.
         int n = args.Length > 1 ? int.Parse(args[1]) : 12; var which = args.Length > 2 ? args[2].Split(',') : ["Rush", "Greedy", "Steady"]; var foes = new[] { "me1-Steady", "me2-Steady", "me2-Rush", "me3-Steady" };
-        PlanWhen Seen(float k, UnitKind? t = null) => new(PlanCond.Seen, k, t); PlanWhen After(float s) => new(PlanCond.After, s); PlanWhen Early(float s) => new(PlanCond.Before, s); PlanWhen Have(float k, UnitKind? t = null) => new(PlanCond.Have, k, t); PlanWhen Waiting(int k) => new(PlanCond.Waiting, k);
-        PlanLine Train(UnitKind k, int up, params PlanWhen[] w) => new(PlanAct.Train, w) { Make = k, UpTo = up }; PlanLine Build(UnitKind k, int up, Place at, params PlanWhen[] w) => new(PlanAct.Build, w) { Make = k, UpTo = up, Where = at };
-        int Workshop(BuildPlan p) => p.Lines.FindIndex(l => l.Do == PlanAct.Build && l.Make == UnitKind.Workshop); int Orders(BuildPlan p) => p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do));
-        void Packs(BuildPlan p, Func<UnitKind, Package?> f) { foreach (var l in p.Lines) if (l.Do == PlanAct.SendNew) { l.Pack = f(l.Make); l.Package = l.Pack?.Name ?? ""; } }
-        var variants = new (string Name, Action<BuildPlan> Do)[]
-        {
-            ("as it is", p => { }), ("keeps up with what it sees", p => KeepUp(p)), ("and retreats", p => { KeepUp(p); Retreat(p); }), ("and strikes when stronger", p => { KeepUp(p); Retreat(p); Strike(p); }), ("strikes, no retreat", p => { KeepUp(p); Strike(p); }),
-            ("all, 6 before the depot", p => { KeepUp(p); Retreat(p); Strike(p); foreach (var l in p.Lines) if (l.Make == UnitKind.Depot && l.UpTo == 2) foreach (var w in l.When) if (w.Kind == PlanCond.Have) w.Value = 6; }), ("all, no third depot early", p => { KeepUp(p); Retreat(p); Strike(p); p.Lines.RemoveAll(l => l.Make == UnitKind.Depot && l.UpTo == 3 && l.When.Any(w => w.Kind == PlanCond.Have)); }),
-        };
-        void KeepUp(BuildPlan p) { p.Lines.Insert(2, Train(UnitKind.Rifle, 16, new PlanWhen(PlanCond.Outnumbered, 1), After(150))); foreach (int t in new[] { 175, 270, 365, 460 }) p.Lines.Insert(2, new(PlanAct.Scout, After(t))); }
-        void Retreat(BuildPlan p) => p.Lines.Insert(Orders(p), new(PlanAct.BringHome, new PlanWhen(PlanCond.Outnumbered, 2)) { Squad = 1 });
-        void Strike(BuildPlan p) => p.Lines.Insert(Orders(p) + 2, new(PlanAct.March, new PlanWhen(PlanCond.Stronger, 1.5f), Waiting(8)) { Squad = 1 });
         foreach (var o in which.Select(Enum.Parse<Opening>)) { Console.WriteLine($"General's {o} against {string.Join(", ", foes)}"); foreach (var (name, change) in variants) { Console.Write($"  {name,-28}"); int sum = 0; foreach (var f in foes) { var (won, mins, _) = Play(n, () => { var p = Skirmish.Enemy(Level.General, o); change(p); return p; }, Someone(f), 0, -people[f[2] - '1'].Every); sum += won; Console.Write($" {won * 100 / n,3}%"); } Console.WriteLine($"   {sum * 100 / n / foes.Length,3}% in all"); } }
+        return 0;
+    }
+    case "siege":
+    {
+        // The same army marches on a base where the same army stands ready. Who is left, in minerals, for each pair of package sets.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; var army = new (UnitKind K, int N)[] { (UnitKind.Rifle, 9), (UnitKind.Brawler, 2), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 1), (UnitKind.Medic, 1) };
+        var sets = new (string Name, Func<UnitKind, Package?> F)[] { ("player's", k => Packages.Usual(k, false)), ("Captain's", k => Packages.Usual(k, true)), ("General's", k => Skirmish.Enemy(Level.General, Opening.Steady).Lines.First(l => l.Do == PlanAct.SendNew && l.Make == k).Pack), ("none", _ => null) };
+        foreach (var (towers, where) in new[] { (0, Place.Front), (3, Place.AtMinerals), (2, Place.Front), (3, Place.Front) }) foreach (var (an, af) in sets.Take(3)) foreach (var (dn, df) in sets.Take(3))
+        {
+            float a = 0, d = 0; int broke = 0; var gate = new object(); Parallel.For(0, n, opt, i =>
+            {
+                var w = Skirmish.Make(new BuildPlan()).Build(new Tuning(), (ulong)i + 1, .6f); w.SetPlan(0, new() { Lines = { new(PlanAct.March, new PlanWhen(PlanCond.Waiting, 1)) } }); w.SetPlan(1, new() { Lines = { new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)), new(PlanAct.March, new PlanWhen(PlanCond.Waiting, 99)) } }); foreach (var u in w.Units.Where(u => u.Team == 1)) w.Bases[0].Met[u.Id] = 0;
+                foreach (int t in new[] { 0, 1 }) { int j = 0; foreach (var (k, c) in army) for (int q = 0; q < c; q++, j++) { var u = w.Spawn(k, t, w.Bases[t].Front + new System.Numerics.Vector2(j % 4 - 1.5f, j / 4 - 1.5f) * 1.1f, (t == 0 ? af : df)(k)); u.Squad = 1; } }
+                for (int q = 0; q < towers; q++) w.Spawn(UnitKind.Tower, 1, w.FindSpot(UnitKind.Tower, 1, where)!.Value);
+                while (w.Winner < 0 && w.Time < 200 && Enumerable.Range(0, 2).All(t => w.Units.Any(u => u.Team == t && u.Kind.IsSoldier()))) w.Step(); float Left(int t) => w.Units.Where(u => u.Team == t && u.Kind.IsSoldier()).Sum(u => u.S.Cost * u.HpShare);
+                lock (gate) { a += Left(0) / n; d += Left(1) / n; if (Left(0) > Left(1)) broke++; }
+            });
+            Console.WriteLine($"{towers} towers {PlanText.Name(where),-15}  {an,-10} attack {dn,-10} attackers win {broke * 100 / n,3}%  left {a,4:0} against {d,4:0}");
+        }
         return 0;
     }
     case "memory":

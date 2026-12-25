@@ -220,7 +220,7 @@ public sealed partial class World
             float least = float.MaxValue; foreach (var d in Depots(team)) { float n = Units.Count(u => u.Team == team && u.Kind == UnitKind.Tower && Vector2.Distance(u.Pos, d.Pos) < 11) * 100 + Vector2.Distance(d.Pos, home); if (n < least) { least = n; home = d.Pos; } }
         }
         var toward = Dir(new Vector2(Map.Width, Map.Height) / 2 - home); var near = MineralNodes.Where(m => Vector2.Distance(m, home) < 10).ToList(); var ore = near.Count > 0 ? near.Aggregate(Vector2.Zero, (a, m) => a + m) / near.Count : home - toward * 6;
-        var c = where switch { Place.Spot => spot, Place.Front => home + toward * 9, Place.AtMinerals => home + Dir(home - ore) * 1.5f + Rotate(Dir(ore - home), MathF.PI / 2) * 4.5f, _ => home + Dir(home - ore) * 5 };
+        var c = where switch { Place.Spot => spot, Place.Front => Depots(team).Count() > 1 ? Post(team) : home + toward * 9, Place.AtMinerals => home + Dir(home - ore) * 1.5f + Rotate(Dir(ore - home), MathF.PI / 2) * 4.5f, _ => home + Dir(home - ore) * 5 };
         for (int ring = 0; ring < 14; ring++) for (int i = 0; i < Math.Max(1, ring * 6); i++)
         {
             var p = c + Rotate(new(1, 0), MathF.Atan2(toward.Y, toward.X) + i * MathF.Tau / Math.Max(1, ring * 6)) * ring * 1.1f; if (!CanPlace(k, team, p)) continue;

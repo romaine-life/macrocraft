@@ -79,6 +79,25 @@ public class BaseTests
     {
         var w = Empty(); Assert.False(w.UnderAttack(0)); var foe = w.Spawn(UnitKind.Brawler, 1, Skirmish.Home + new Vector2(8, 0)); Run(w, 1); Assert.True(w.UnderAttack(0)); Assert.False(w.BeatenOff(0)); foe.Hp = 0; Run(w, 6); Assert.False(w.UnderAttack(0)); Assert.True(w.BeatenOff(0)); Run(w, 40); Assert.False(w.BeatenOff(0));
     }
+    [Fact] public void AScoutInTroubleIsNoAttackOnTheBase()
+    {
+        // It used to be, and every soldier ran to the enemy's base one at a time to save the scout.
+        var w = Planned(0, new PlanLine(PlanAct.Scout), new PlanLine(PlanAct.March, new PlanWhen(PlanCond.Waiting, 50)), new PlanLine(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack))); var home = w.Bases[0].Front; var mine = w.Spawn(UnitKind.Rifle, 0, home, null); mine.Squad = 1;
+        for (int i = 0; i < 3; i++) w.Spawn(UnitKind.Rifle, 1, w.Bases[1].Front + new Vector2(0, i)); w.Step(); var scout = w.Units.Single(u => u.Scouting); bool met = false;
+        for (int i = 0; i < 60 * 30; i++) { w.Step(); Assert.False(w.UnderAttack(0)); met |= w.Sees(0, w.Units.First(u => u.Team == 1 && u.Kind == UnitKind.Rifle)); } Assert.True(met); Assert.True(Vector2.Distance(mine.Pos, home) < 9);
+        // A worker who is shot at beside the minerals is another matter.
+        w.Spawn(UnitKind.Rifle, 1, w.MineralNodes[0] + new Vector2(0, 2)); Run(w, 1); Assert.True(w.UnderAttack(0));
+    }
+    [Fact] public void AnArmyLedByAPlanStandsBetweenItsDepots()
+    {
+        var w = Planned(400, Build(UnitKind.Depot, 2), new PlanLine(PlanAct.March, new PlanWhen(PlanCond.Waiting, 50))); var us = Enumerable.Range(0, 4).Select(i => { var u = w.Spawn(UnitKind.Rifle, 0, w.Bases[0].Front + new Vector2(i, 0), null); u.Squad = 1; return u; }).ToList(); Run(w, 5); Assert.All(us, u => Assert.True(Vector2.Distance(u.Pos, w.Bases[0].Front) < 9));
+        Run(w, 90); var depots = w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Depot).ToList(); Assert.Equal(2, depots.Count); float[] far = depots.Select(d => us.Average(u => Vector2.Distance(u.Pos, d.Pos))).ToArray(); Assert.True(MathF.Abs(far[0] - far[1]) < 9, $"{far[0]} and {far[1]}"); Assert.True(far.Max() < 26);
+    }
+    [Fact] public void ComparingArmiesTakesSomebodyWhoLooked()
+    {
+        var w = Planned(0, Train(UnitKind.Rifle, 9, new PlanWhen(PlanCond.Outnumbered, 1)), Train(UnitKind.Rifle, 9, new PlanWhen(PlanCond.Stronger, 1.5f))); LineState[] S() { Run(w, 1); return w.Bases[0].States; } var at = w.Bases[0].Front; var mine = w.Spawn(UnitKind.Rifle, 0, at, null); var far = w.Spawn(UnitKind.Rifle, 1, w.Bases[1].Front);
+        Assert.Equal([LineState.NotYet, LineState.NotYet], S()); var foes = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Rifle, 1, at + new Vector2(7, i))).ToList(); foreach (var f in foes) f.S = w.T[UnitKind.Rifle].Clone(); Assert.NotEqual(LineState.NotYet, S()[0]); Assert.Equal(LineState.NotYet, S()[1]);
+    }
     [Fact] public void WorkersRunFromSoldiersAndGoBackWhenItIsQuiet()
     {
         var w = Planned(0, new PlanLine(PlanAct.HideWorkers)); var foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1); Assert.Contains(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker); foe.Hp = 0; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);

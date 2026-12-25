@@ -10,11 +10,13 @@ public sealed partial class World
         var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; }
         float near = 11; foreach (var b in Units)
         {
-            if (b.Team != team || (!b.S.Building && b.Kind != UnitKind.Worker)) continue; float reach = b.S.Building ? 11 : 5;
+            // A worker who is out looking, or far from home for any other reason, is not the base.
+            if (b.Team != team || (!b.S.Building && (b.Kind != UnitKind.Worker || b.Scouting || !NearHome(b)))) continue; float reach = b.S.Building ? 11 : 5;
             foreach (var e in _seen[team]) if (e.Alive && !e.S.Building && e.Fights && e.Kind != UnitKind.Worker) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
         }
         for (int i = 0; i < s.LookedAt.Length; i++) foreach (var u in Units) if (u.Team == team && Vector2.DistanceSquared(u.Pos, BaseSites[i]) < 64) { s.LookedAt[i] = Tick; break; }
     }
+    bool NearHome(Unit w) { foreach (var b in Units) if (b.Team == w.Team && b.S.Building && Vector2.DistanceSquared(b.Pos, w.Pos) < 14 * 14) return true; return false; }
     public bool UnderAttack(int team) => Tick - Bases[team].DangerTick < 5 * Rate;
     /// <summary>The half minute after an attack on the base has ended.</summary>
     public bool BeatenOff(int team) => !UnderAttack(team) && Tick - Bases[team].DangerTick < 35 * Rate;
@@ -81,7 +83,20 @@ public sealed partial class World
         if (Tick % 45 == 0) foreach (var u in Units) if (u.Team == team && u.Hiding && NearestSeen(u, 11, null, true) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; }
         // Someone has to finish what a dead or distracted worker left behind.
         if (Tick % 30 == 0) foreach (var b in Units) if (b.Team == team && b.S.Building && !b.Ready && !Units.Any(w => w.Site == b.Id && w.Job == 5) && SpareWorker(team, b.Pos) is { } spare) { spare.Site = b.Id; spare.Job = 5; break; }
-        if (Tick % 45 == 0) KeepMarching(team);
+        if (Tick % 45 == 0) { KeepMarching(team); StandReady(team); }
+    }
+
+    /// <summary>In front of the only depot, or between all of them, a little toward the enemy.</summary>
+    Vector2 Post(int team)
+    {
+        Vector2 mid = default; int n = 0; foreach (var d in Units) if (d.Team == team && d.Kind == UnitKind.Depot) { mid += d.Pos; n++; } if (n < 2) return Bases[team].Front;
+        mid /= n; return Map.PushOut(mid + Dir(new Vector2(Map.Width, Map.Height) / 2 - mid) * 9, 1);
+    }
+    /// <summary>A side whose plan leads its army keeps it in front of all its depots, so whichever one is attacked is not far away.</summary>
+    void StandReady(int team)
+    {
+        if (UnderAttack(team) || !Bases[team].Plan!.Lines.Any(l => l.On && l.Do == PlanAct.March)) return; var at = Post(team);
+        var go = Units.Where(u => u.Team == team && u.Squad > 0 && u.Mission == null && u.Order.Kind == OrderKind.Idle && Vector2.Distance(u.Pos, at) > 9).Select(u => u.Id).ToArray(); if (go.Length > 0) Apply(new(team, OrderKind.Attack, go, at));
     }
 
     LineState Buy(int team, PlanLine l, bool spent, out bool holds)
@@ -136,7 +151,7 @@ public sealed partial class World
         if (l.Do == PlanAct.BringHome)
         {
             // Called back to defend, anyone nearer to the enemy's base than to home carries on: turning back would help nobody.
-            bool needed = UnderAttack(team); var at = needed ? s.Danger : s.Front; var there = MarchSpot(team, at);
+            bool needed = UnderAttack(team); var at = needed ? s.Danger : Post(team); var there = MarchSpot(team, at);
             foreach (var u in Units) if (u.Team == team && u.Squad == l.Squad && ((u.Mission != null && (!needed || Vector2.Distance(u.Pos, at) < Vector2.Distance(u.Pos, there))) || (u.Mission == null && u.Order.Kind == OrderKind.Idle && Vector2.Distance(u.Pos, at) > 9))) { u.Mission = null; us.Add(u.Id); }
             if (us.Count > 0) Apply(new(team, OrderKind.Attack, us.ToArray(), at)); return;
         }
