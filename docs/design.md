@@ -50,7 +50,7 @@ Packages cost nothing and may be as long as you like. Their limit is what a rule
 - **Lures.** A few enemies come close and back off, to lead a squad away from its gate.
 - **Clocks.** Where waiting would be safe, time is short.
 - **Captains.** A captain's flag shows what sets off a charge: under a hound, giving ground, and under a ram, standing. You can read the flag, and a rule cannot. The horn leaves you about a second to react. ("A captain's flag is a bet no package can make for you.")
-- **Bets.** Some gunners aim at you and some ahead of you. Dodging beats the first, standing still beats the second. Some remember what you did, so you can teach them something false.
+- **Bets.** Some gunners aim at you and some ahead of you. Dodging beats the first and walks into the second. Some remember what you did, so you can teach them something false.
 - **Things that fool a rule.** A canvas decoy looks like a badly hurt gun. A jammer switches off every package near it, on both sides.
 
 "Every fight" on the packages page puts this to the test: it plays one package in all the fights you have finished and says how many it wins.

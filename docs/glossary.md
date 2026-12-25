@@ -218,5 +218,3 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Ring, as a formation** (code: `Squad.Ring`): a squad that starts in a circle and faces outward, instead of in rows.
 - **Always dodge / Never dodge** (packages): the two halves of the bet in "Dodge or hold". The same package, with and without the reflex that dodges shells.
 - **Straight guns / guessing guns** (code: `Packages.Straight`, `Packages.Guesser`): lobbers that shell the spot you stand on, and lobbers that shell the spot you would jump back to. Jumping beats the first, walking on beats the second.
-- **Back to back** (code: `Packages.BackToBack`): the package of the ring in All sides. Nobody moves until an enemy is near, and then all of them go for him.
-- **Ring, as a formation** (code: `Squad.Ring`): a squad that starts in a circle and faces outward, instead of in rows.
