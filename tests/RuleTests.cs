@@ -137,13 +137,25 @@ public class RuleTests
 
     [Fact] public void AimRules()
     {
-        var w = Field(); var u = Us(w, 20, 20); var near = Foe(w, 23, 20, UnitKind.Brawler); var weak = Foe(w, 24, 18); weak.Hp = 8; var gun = Foe(w, 24, 22, UnitKind.Lobber); var dying = Foe(w, 24.5f, 21, UnitKind.Shieldbearer); dying.Hp = 5; dying.S = dying.S.Clone(); var far = Foe(w, 25.4f, 20, UnitKind.Runner);
+        var w = Field(); var u = Us(w, 20, 20); var near = Foe(w, 23, 20, UnitKind.Brawler); var weak = Foe(w, 24, 18); weak.Hp = 8; var gun = Foe(w, 24, 22, UnitKind.Lobber); var dying = Foe(w, 24.5f, 21, UnitKind.Shieldbearer); dying.Hp = 5; dying.S = dying.S.Clone(); dying.Facing = 0; /* His shield is on the far side. */ var far = Foe(w, 25.4f, 20, UnitKind.Runner);
         Assert.Same(near, AimedAt(w, u, new(Act.AimNearest)));
         Assert.Same(gun, AimedAt(w, u, new(Act.AimMostDangerous)));
         Assert.Same(gun, AimedAt(w, u, new(Act.AimType) { Type = UnitKind.Lobber }));
         Assert.Same(dying, AimedAt(w, u, new(Act.AimFinishable)));
         Assert.Same(far, AimedAt(w, u, new(Act.AimFarthest)));
         Assert.Same(dying, AimedAt(w, u, new(Act.AimWeakest)));
+    }
+
+    [Fact] public void AShotThatAShieldTakesFinishesNobody()
+    {
+        // One shot is all it takes, unless a shield is in the way: his own, or that of somebody in front of him. Then he is no reason to leave the nearest one alone, and the explanation says so.
+        (bool Him, bool Said, string Now) Told(bool behind, bool facing)
+        {
+            var w = Field(); var u = Us(w, 20, 20); var shield = Foe(w, 24, 20, UnitKind.Shieldbearer); shield.Facing = facing ? MathF.PI : 0; var hurt = behind ? Foe(w, 25.2f, 20) : shield; hurt.Hp = 5; Foe(w, 20, 23);
+            Thinking? th = null; w.Watching = (x, near) => { if (x == u) th = w.Think(x, near, x.Package); }; bool him = AimedAt(w, u, new(Act.AimFinishable)) == hurt; var said = th![Part.Attack][0].Conds.Single(); return (him, said.Holds, said.Now);
+        }
+        Assert.Equal((true, true, "the shieldbearer has 5 health left"), Told(false, false)); Assert.Equal((true, true, "the rifle has 5 health left"), Told(true, false));
+        Assert.Equal((false, false, "a shield covers whoever is that hurt"), Told(false, true)); Assert.Equal((false, false, "a shield covers whoever is that hurt"), Told(true, true));
     }
 
     [Fact] public void AimWithSquad()

@@ -308,15 +308,7 @@ public sealed partial class World
         if (Gap(u, t) > u.S.Range + 1.2f) return; // slipped away during the swing
         if (u.S.Range >= 2)
         {
-            var hit = t; bool blocked = false; var dir = Dir(t.Pos - u.Pos); float len = Vector2.Distance(u.Pos, t.Pos), best = float.MaxValue;
-            // A shieldbearer facing the shooter catches shots meant for whoever stands behind it.
-            foreach (var g in Units)
-            {
-                if (g.Team == u.Team || g.S.FrontBlock <= 0) continue;
-                var r = g.Pos - u.Pos; float along = Vector2.Dot(r, dir);
-                if (along <= 0 || along > len + 0.01f || MathF.Abs(r.X * dir.Y - r.Y * dir.X) > g.S.Radius + 0.1f || !Shielded(g, u.Pos)) continue;
-                if (along < best) { best = along; hit = g; blocked = true; }
-            }
+            var (hit, blocked) = InTheWay(u, t, Units);
             Events.Add(new(EvKind.Shot, u.Pos, hit.Pos, u.Id, hit.Id, 0));
             Hurt(hit, u, u.S.Damage * (blocked ? 1 - hit.S.FrontBlock : 1) * (u.Charge > 0 ? Fury(u, hit) : 1), blocked);
             return;
@@ -327,6 +319,26 @@ public sealed partial class World
         Events.Add(new(EvKind.Melee, u.Pos, t.Pos, u.Id, t.Id, 0));
         bool front = t.S.FrontBlock > 0 && Shielded(t, u.Pos);
         Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * Fury(u, t), front);
+    }
+
+    /// <summary>Whom a shot straight at somebody hits, and whether a shield takes it. A shieldbearer facing the shooter catches shots meant for whoever stands behind it.</summary>
+    (Unit Hit, bool Blocked) InTheWay(Unit u, Unit t, List<Unit> among)
+    {
+        var hit = t; bool blocked = false; var dir = Dir(t.Pos - u.Pos); float len = Vector2.Distance(u.Pos, t.Pos), best = float.MaxValue;
+        foreach (var g in among)
+        {
+            if (g.Team == u.Team || g.S.FrontBlock <= 0) continue;
+            var r = g.Pos - u.Pos; float along = Vector2.Dot(r, dir);
+            if (along <= 0 || along > len + 0.01f || MathF.Abs(r.X * dir.Y - r.Y * dir.X) > g.S.Radius + 0.1f || !Shielded(g, u.Pos)) continue;
+            if (along < best) { best = along; hit = g; blocked = true; }
+        }
+        return (hit, blocked);
+    }
+    /// <summary>What the next shot or blow at somebody would take off him, as far as this unit's side can see. Nothing, if somebody else's shield would catch it. Shells and kegs come over any shield.</summary>
+    float Takes(Unit u, Unit t)
+    {
+        if (u.S.ShellSpeed > 0 || u.Kind == UnitKind.Keg) return u.S.Damage; var (hit, blocked) = u.S.Range >= 2 ? InTheWay(u, t, _seen[u.Team]) : (t, t.S.FrontBlock > 0 && Shielded(t, u.Pos));
+        return hit != t ? 0 : u.S.Damage * (blocked ? 1 - t.S.FrontBlock : 1);
     }
 
     /// <summary>Drops blows older than a second and a half, and any from this one attacker, who is about to strike again.</summary>

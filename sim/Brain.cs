@@ -173,6 +173,8 @@ public sealed partial class World
         return HoldsMore(u, c, t) || HoldsWords(u, c, t) || HoldsHorns(u, c, t);
     }
 
+    /// <summary>For aiming, somebody a step away counts as in range.</summary>
+    static float AimReach(Unit u) => MathF.Max(u.S.Range, 1.5f) + 1f;
     Unit? PickAim(Unit u, Rule r)
     {
         if (r.Do == Act.AimCrowd) return PickCrowd(u); if (r.Do >= Act.AimAttackers) return PickMore(u, r);
@@ -186,7 +188,7 @@ public sealed partial class World
             }
             WipeHunters(u, 10); return tn > 0 ? top : null;
         }
-        Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f; var seen = _seen[u.Team]; var gaps = Gaps(u);
+        Unit? best = null; float bs = float.MaxValue; float reach = AimReach(u); var seen = _seen[u.Team]; var gaps = Gaps(u);
         for (int i = 0; i < gaps.Length; i++)
         {
             var e = seen[i]; if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind) || TooFar(u, e)) continue; float d = gaps[i], s;
@@ -199,7 +201,7 @@ public sealed partial class World
                 case Act.AimMostDangerous: s = far - e.S.Threat * 5 + d * 0.1f; break;
                 case Act.AimType: if (r.Type != null && e.Looks != r.Type) continue; s = d; break;
                 case Act.AimFarthest: if (d > reach) continue; s = -d; break;
-                case Act.AimFinishable: if (d > reach || e.LooksHp > u.S.Damage) continue; s = d; break;
+                case Act.AimFinishable: if (d > reach || e.LooksHp > u.S.Damage || e.LooksHp > Takes(u, e)) continue; s = d; break;
                 default: continue;
             }
             if (e.Id == u.Target) s -= 0.35f; // a little loyalty stops flicking between equals

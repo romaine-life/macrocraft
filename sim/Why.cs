@@ -137,7 +137,7 @@ public sealed partial class World
             case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99, r.Type) is { } x && TooFar(u, x) ? "too far from the spot it guards" : "none in sight" : $"the nearest is {Away(e)}"); }
             case Act.AimWithSquad: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is yet" : $"most are on the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
             case Act.AimFarthest: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight" : $"the farthest is {Away(e)}"); }
-            case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
+            case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? _seen[u.Team].Exists(x => x.Alive && !x.S.Building && !TooFar(u, x) && x.LooksHp <= u.S.Damage && Gap(u, x) <= AimReach(u)) ? "a shield covers whoever is that hurt" : "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
             case Act.Chase: return t == null ? new(false, "it has no target") : new(Gap(u, t) > MathF.Max(0.05f, r.Value), $"it's {Away(t, MathF.Max(0.05f, r.Value))}");
             case Act.BackAway: { var e = NearestSeen(u, 99, null, true); return new(e != null && Gap(u, e) <= r.Value, e == null ? "none in sight" : $"the nearest is {Away(e, r.Value)}"); }
             case Act.BackToSquad:
