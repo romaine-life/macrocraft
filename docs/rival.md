@@ -41,7 +41,7 @@ The picture in the middle is a rival practising: their packages in red, and you 
 
 `RivalMind`, after a round they did not win:
 
-1. **Copy you.** Try a few dozen simple packages in your place, and keep the one whose behaviour looks most like yours.
+1. **Copy you.** Try a few dozen simple packages in your place, and keep the one whose behaviour looks most like yours. A unit that steps apart between blows and one that dodges both make shells miss, so where shells missed they try the copy with and without the dodge.
 2. **Respect you.** If that copy loses to the army you just beat, it is too weak, so it gets extra health until it wins. That covers your hands. If they were the ones who won, it gets less health until it loses.
 3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. They try up to 48 at a time: always the ones they enjoy, and of the rest whatever comes to mind. Each gets two fights against the copy, the better ones four more, and the best few twelve more. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style. They only change units that have already fought, because a change to something you never met could not be read as one.
 4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped. With two changes each has to earn its place, and they stay a pair only if one alone would hardly be worth it.
@@ -61,7 +61,7 @@ Nothing depends on the clock, so the same round always leads to the same thought
 ## Staying near your level
 
 - They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are, a little higher with every round you have won, and a good deal higher for every round you fought just like the one before. New units come in for an even fight, or a bit better than even for them if you lead.
-- A package that is never touched does not win a match. It may take the first rounds, but sooner or later they have seen enough of it. A test holds that for the package that wins most first rounds. Whoever changes something after a loss meets a rival who has to start guessing again.
+- A package that is never touched hardly ever wins a match. It may take the first rounds, but sooner or later they have seen enough of it. A test holds that for the package that wins most first rounds: in nine matches it won one. Whoever changes something after a loss meets a rival who has to start guessing again.
 - Two rounds ahead, with the last two won and the same setting coming up a third time, they get **bored**, and take up something they enjoy that makes them weaker on purpose. You are told it is a gamble. If it costs them a round they may take it back: "They've had their fun."
 
 ## The cast

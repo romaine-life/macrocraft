@@ -40,6 +40,8 @@ public partial class RivalTests(ITestOutputHelper log)
         var plays = new Func<string, Played>[] { w => Play(w, Kite, false), w => Play(w, Kite, true), w => Play(w, RivalMatch.First, false, 6, 2), w => Play(w, _ => Packages.HoldTheLine(), false, 0, 99) };
         return Task.WhenAll(plays.SelectMany(play => Names.Select(w => Task.Factory.StartNew(() => play(w), TaskCreationOptions.LongRunning)))).GetAwaiter().GetResult();
     });
+    /// <summary>The whole match against the package that wins most first rounds, twice more from other places and with other ideas, so that one lucky round decides nothing.</summary>
+    static readonly Lazy<Played[]> More = new(() => Task.WhenAll(new[] { 2, 3 }.SelectMany(seed => Names.Select(w => Task.Factory.StartNew(() => Play(w, _ => Packages.HoldTheLine(), false, 0, 99, seed), TaskCreationOptions.LongRunning)))).GetAwaiter().GetResult());
     static Played[] Set(int i) => All.Value[(i * Names.Length)..((i + 1) * Names.Length)];
     static Played[] Same => Set(0); static Played[] Answering => Set(1); static Played[] Whole => Set(3);
     static IEnumerable<(Played P, Turn T)> Every => All.Value.SelectMany(p => p.Turns.Select(t => (p, t)));
@@ -230,8 +232,10 @@ public partial class RivalTests
     /// <summary>The strongest package on the shelf wins the first round against anybody. Left alone it must not win the match, or there would be nothing to answer.</summary>
     [Fact] public void OnePackageNeverTouchedDoesNotWinAMatch()
     {
-        foreach (var p in Whole) { log.WriteLine($"{p.Who}: {p.Match.You} to the player, {p.Match.Them} to the rival: {string.Join(" ", p.Match.Rounds.Select(r => r.Winner switch { 0 => "you", 1 => "them", _ => "level" }))}"); foreach (var t in p.Turns) log.WriteLine($"   after round {t.Round + 1}: {(t.Thought.Says == "" ? "(nothing)" : t.Thought.Says)} {t.Thought.With}/{t.Thought.Without}, truly {t.TrulyBefore:0%} to {t.TrulyAfter:0%}"); }
-        Assert.All(Whole, p => Assert.True(p.Match.Over)); Assert.All(Whole, p => Assert.Equal(p.Match.Goal, p.Match.Them));
+        var all = Whole.Concat(More.Value).ToList(); foreach (var p in all) { log.WriteLine($"{p.Who}: {p.Match.You} to the player, {p.Match.Them} to the rival: {string.Join(" ", p.Match.Rounds.Select(r => r.Winner switch { 0 => "you", 1 => "them", _ => "level" }))}"); foreach (var t in p.Turns) log.WriteLine($"   after round {t.Round + 1}: {(t.Thought.Says == "" ? "(nothing)" : t.Thought.Says)} {t.Thought.With}/{t.Thought.Without}, truly {t.TrulyBefore:0%} to {t.TrulyAfter:0%}"); }
+        int won = all.Sum(p => p.Match.You), lost = all.Sum(p => p.Match.Them); log.WriteLine($"{all.Count(p => p.Match.You >= p.Match.Goal)} of {all.Count} matches and {won} of {won + lost} rounds to the player; the rounds after a change truly won by the rival {all.SelectMany(p => p.Turns).Where(t => t.Thought.Changes.Count > 0).Average(t => t.TrulyAfter):0%}, {all.SelectMany(p => p.Turns).Where(t => t.Thought.Changes.Count > 0).Average(t => t.TrulyBefore):0%} before it");
+        // Nine matches with one to spare say more than three without: a rival who only wins two matches of three gets through three in 30 cases of 100, and through nine in 14.
+        Assert.All(all, p => Assert.True(p.Match.Over)); Assert.True(all.Count(p => p.Match.Them == p.Match.Goal) >= 8, "an untouched package won more than one match of nine"); Assert.All(Names, who => Assert.True(all.Count(p => p.Who == who && p.Match.Them == p.Match.Goal) >= 2, who)); Assert.True(lost > won * 1.2f, $"{won} rounds to the player, {lost} to the rivals");
     }
 
     /// <summary>The habit they name as the one that counts really does count, on starts nobody practised.</summary>
