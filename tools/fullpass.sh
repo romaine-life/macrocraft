@@ -38,6 +38,12 @@ once=(
   "skirmish Recruit Steady;key Space;key F3;wait .3;expect Hide (F3);bind orders L;bind plan1 F6;wait .3;expect Hide (L);expect F6  Steady;bind menu2 F10;key Escape;key Escape;wait .3;expect Paused;expect not Tuning (F10);bind orders F3;bind plan1 Y;bind menu2 None;wait .2;expect Tuning (F10)"
   # The wheel beside a card doesn't close it. A click does.
   "press Settings;wait .5;wheel 20,500 1;wait .3;expect SettingsPage;click 20,500;wait .4;expect not SettingsPage"
+  # The lab tests again when a package of its fight changes on the Packages page, also one that isn't on show, and "Change the matchup" goes on from there.
+  "won 4;lab;press matchup;wait .6;press Run it;wait 4;slide 1 .3;wait 3;expect versions=2;expect package=My kite;press brawlers: Chaser;wait .3;key F4;wait .8;press My kite;wait .3;slide 1 .8;wait .4;key F4;wait 3;press rifles: My kite;wait .3;expect versions=3;press Change the matchup;wait .6;expect My kite;key Escape;wait .3"
+  # Whoever changes an enemy's package in the lab keeps what is on their keys.
+  "lab catch-kiter;wait 1;press More;wait 1;press rifles: Kite;wait .4;slide 1 .1;wait 1;expect for the enemy"
+  # A package that changed since the fight stands beside the version that was played, and Ctrl+Z takes back whatever was done last, also a moved order.
+  "speed 4;fight short-leash;key Space;wait .2;key 1;key Q;attackall;until;wait 1.5;key F4;wait .8;press My kite;wait .3;slide 1 .5;wait .4;key F4;wait .6;press Open in lab;wait 5;expect since this fight;expect versions=2;mark 0 5;wait 2.5;expect versions=3;expect now=3;key Ctrl+Z;wait 2.5;expect My kite, 1.;expect now=2;speed 1"
 )
 part once "$(printf '%s;' "${once[@]}")"
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
