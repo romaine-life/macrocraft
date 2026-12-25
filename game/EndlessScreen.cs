@@ -62,7 +62,7 @@ public partial class EndlessScreen : FightRoom
     void Pick(int n)
     {
         _choice = n; for (int i = 0; i < _plates.Count; i++) { MenuParts.Stand(_plates[i].B, i == n, false); _plates[i].Face.QueueRedraw(); }
-        if (!_ahead.TryGetValue(n, out var s)) { var r = Picking ? new EndlessRun { Army = Run!.Army.ToList(), Round = Run.Round, Owed = true } : EndlessRun.New(n); r.Take(n, Profile.Tuning); _ahead[n] = s = Ahead(r.Army, r.Round); }
+        if (!_ahead.TryGetValue(n, out var s)) { var r = Picking ? new EndlessRun { Army = Run!.Army.ToList(), Round = Run.Round, Owed = true, Quiet = Run.Quiet } : EndlessRun.New(n); r.Take(n, Profile.Tuning); _ahead[n] = s = Ahead(r.Army, r.Round); }
         Show(s); Words.Clear(); if (Picking) Won(Run!, s); else Begin(s); Armies(s);
     }
 
@@ -73,7 +73,7 @@ public partial class EndlessScreen : FightRoom
     {
         int best = Profile.I.EndlessBest; string name = EndlessRun.Starts[_choice].Name;
         if (Run is { Over: true } was) { bool top = was.Beaten >= best && was.Beaten > 0; Title("The run is over", top ? Ui.Good : Ui.Bad, Record(was.Beaten), $"You beat {Rounds(was.Beaten)}", ""); Tell($"Go again with {char.ToLowerInvariant(name[0])}{name[1..]}, or pick another army on the left. The same rounds come, but not under the same flags."); }
-        else { Title("New run", Ui.Accent, Record(0), name, _choice == 0 ? "The easiest army to start with." : "Harder to start with than the line."); Tell("Pick an army on the left. It has to last you."); }
+        else { Title("New run", Ui.Accent, Record(0), name, _choice == 0 ? "A good army for a first run." : ""); Tell("Pick an army on the left. It has to last you."); }
         Rule(); Row("1", "Beat a round, and everybody still standing is patched up.", 24, Ui.Accent, 9); Row("2", "Then pick who joins you for the next one.", 24, Ui.Accent, 9); Row("3", $"You have {MenuText.Number(EndlessRun.MaxTries)} tries. A lost round costs one, and every {EndlessRun.Relief}th round you beat gives one back.", 24, Ui.Accent, 9);
     }
 
@@ -81,7 +81,7 @@ public partial class EndlessScreen : FightRoom
 
     static readonly string[] Kinds = ["Guns, for hurting them from far off.", "Muscle, to stand in front of the rest.", "Something odd, for a trick or two."];
     void Offers(EndlessRun r) { var three = r.Offers(Profile.Tuning); Choices(three.Select((who, i) => (Troop.List(who), Kinds[i], who))); Track(r.Army, r.Round); Pick(_choice); }
-    void Won(EndlessRun r, Scenario s) { Title($"Round {r.Beaten} won", Ui.Good, Record(r.Beaten), "Who joins you?", "Your wounded are patched up."); Tell("Pick one group on the left. Whoever you lose from now on stays lost."); Rule(); Row("Next", $"Round {r.Round}. {Name(s)}"); Row("Tries", $"{Tries(r.Tries)}, of {MenuText.Number(EndlessRun.MaxTries)}"); Row("Army", $"{MenuText.Everyone(s, 0)}"); }
+    void Won(EndlessRun r, Scenario s) { Title($"Round {r.Beaten} won", Ui.Good, Record(r.Beaten), "Who joins you?", "Your wounded are patched up."); Tell(r.Quiet ? "Not a single horn was blown, so a bigger group can join. Pick one on the left." : "Pick one group on the left. Whoever you lose from now on stays lost."); Rule(); Row("Next", $"Round {r.Round}. {Name(s)}"); Row("Tries", $"{Tries(r.Tries)}, of {MenuText.Number(EndlessRun.MaxTries)}"); Row("Army", $"{MenuText.Everyone(s, 0)}"); }
 
     void Camp(EndlessRun r)
     {
@@ -94,7 +94,7 @@ public partial class EndlessScreen : FightRoom
 
         var s = _fight = r.Fight(Profile.Tuning); Show(Ahead(r.Army, r.Round)); Title($"Round {r.Round}", Ui.Accent, Record(r.Beaten), Name(s), ""); Tell(s.Brief); Space(6); Tell(s.Hint, 17, Ui.Dim.Lightened(.12f)); Rule();
         // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
-        if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come.", 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } }
+        if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come.", 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } Space(6); Tell("If no horn is blown at all, a bigger group can join you afterwards.", 17); }
         Armies(s);
     }
 

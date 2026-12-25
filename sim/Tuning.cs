@@ -126,6 +126,7 @@ public sealed partial class Tuning
         G("And that grows each round by", 0, 60, 1, "EndlessFaster");
         G("Who joins you is worth", 0, 1000, 10, "EndlessHelp");
         G("And grows each round by", 0, 100, 1, "EndlessHelpGrowth");
+        G("More joins when no enemy horn was blown", 0, 400, 10, "EndlessQuiet");
         for (int i = endless; i < list.Count; i++) list[i] = list[i] with { Group = "Endless" };
         for (int i = 0; i < Units.Length; i++)
         {

@@ -7,9 +7,9 @@ public class EndlessTests
 
     [Fact] public void TheDeadStayDeadAndTheRestAreHealed()
     {
-        var run = EndlessRun.New(0); var w = run.Fight(T).Build(T); var mine = w.Units.Where(u => u.Team == 0).ToList(); Assert.Equal(15, mine.Count);
+        var run = EndlessRun.New(0); int Had(UnitKind k) => EndlessRun.Starts[0].Army.Single(a => a.Kind == k).Count; var w = run.Fight(T).Build(T); var mine = w.Units.Where(u => u.Team == 0).ToList(); Assert.Equal(EndlessRun.Starts[0].Army.Sum(a => a.Count), mine.Count);
         foreach (var u in mine.Where(u => u.Kind == UnitKind.Rifle).Take(4)) w.Units.Remove(u); mine[^1].Hp = 1; run.Begin(); run.Win(w); run.Take(2, T);
-        Assert.Equal(2, run.Round); Assert.Equal(8, run.Army.Single(a => a.Kind == UnitKind.Rifle).Count); Assert.Equal(3, run.Army.Single(a => a.Kind == UnitKind.Shieldbearer).Count);
+        Assert.Equal(2, run.Round); Assert.Equal(Had(UnitKind.Rifle) - 4, run.Army.Single(a => a.Kind == UnitKind.Rifle).Count); Assert.Equal(Had(UnitKind.Shieldbearer), run.Army.Single(a => a.Kind == UnitKind.Shieldbearer).Count);
         var next = run.Fight(T).Build(T); Assert.All(next.Units.Where(u => u.Team == 0), u => Assert.Equal(1, u.HpShare, 3)); Assert.Equal(run.Army.Sum(a => a.Count), next.Units.Count(u => u.Team == 0));
     }
     [Fact] public void WhoeverIsPickedJoinsOnce()
@@ -79,5 +79,11 @@ public class EndlessTests
     {
         var run = EndlessRun.New(0); run.Army = Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k != UnitKind.Decoy).Select(k => new Troop(k, 2)).ToList();
         for (int round = 1; round <= 10; round++) { run.Round = round; var groups = run.Fight(T).Squads.Where(q => q.Team == 0 && q.Group > 0).ToList(); Assert.All(groups, q => Assert.Equal(EndlessRun.Number(q.Kind), q.Group)); Assert.Equal(groups.Count, groups.Select(q => q.Group).Distinct().Count()); }
+    }
+
+    [Fact] public void MoreJoinWhenNoEnemyHornWasBlown()
+    {
+        var run = EndlessRun.New(0, 3); var w = run.Fight(T).Build(T); Assert.Contains(w.Horns, h => h.Team == 1); int Offered(bool blown) { foreach (var h in w.Horns) h.Blown = blown ? 1 : 0; var r = EndlessRun.New(0, 3); r.Begin(); r.Win(w); Assert.Equal(!blown, r.Quiet); int n = r.Offers(T).Sum(o => o.Sum(x => x.Count)); r.Take(0, T); Assert.False(r.Quiet); return n; }
+        Assert.True(Offered(false) > Offered(true));
     }
 }

@@ -171,3 +171,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Looks** (code: `Looks`): which ground was on screen during a fight, noted three times a second.
 - **Credit** (code: `Credit`): how it is known that a rule did the work: nobody got through the gate, the squad came out better, it did more harm, or most hits were its shots.
 - **Details**: the thin line on the result of a win that unfolds the table about each squad.
+- **Quiet round** (endless): a round won without one enemy horn blown. A bigger group can join after it.

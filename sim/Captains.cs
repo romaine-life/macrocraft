@@ -59,6 +59,8 @@ public sealed class Horn
     public int Team, Captain, Band; public Flag Flag; public readonly List<Unit> Men = new();
     /// <summary>How long your men have been near; seconds until a raised horn sounds; seconds until it can be raised again.</summary>
     public float Watched, Raise, Rest;
+    /// <summary>How often it was blown.</summary>
+    public int Blown;
     /// <summary>Which share of your men near him is giving ground, as he sees it now.</summary>
     public float Giving;
     public bool Raised => Raise > 0;
@@ -122,7 +124,7 @@ public sealed partial class World
 
     void Sound(Horn h, Unit c)
     {
-        h.Rest = T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
+        h.Blown++; h.Rest = T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
         foreach (var m in h.Men) { m.Charge = T.ChargeTime; m.Worn = 0; }
     }
 

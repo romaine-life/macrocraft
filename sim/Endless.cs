@@ -19,6 +19,8 @@ public sealed class EndlessRun
     public List<Troop> Army { get; set; } = new();
     /// <summary>The last round was won and nobody has been picked to join yet.</summary>
     public bool Owed { get; set; }
+    /// <summary>The last round was won without a single enemy horn blown, so more can join. This is what reading the flags pays.</summary>
+    public bool Quiet { get; set; }
     /// <summary>What the flags of this run are drawn from, and how many fights it has begun. A flag stays the same until the clock starts, and the next try draws again.</summary>
     public int Seed { get; set; } public int Fought { get; set; }
     /// <summary>From this round on every group draws its own flag. Before that they all carry the same one.</summary>
@@ -29,9 +31,9 @@ public sealed class EndlessRun
 
     public static readonly (string Name, string Help, Troop[] Army)[] Starts =
     [
-        ("The line", "Guns behind shields. Good at keeping people away, slow to go anywhere.", [new(UnitKind.Rifle, 12), new(UnitKind.Shieldbearer, 3)]),
-        ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 9), new(UnitKind.Runner, 5), new(UnitKind.Medic, 2)]),
-        ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 8), new(UnitKind.Lobber, 3), new(UnitKind.Harpooner, 2)]),
+        ("The line", "Guns behind shields. Good at keeping people away, slow to go anywhere.", [new(UnitKind.Rifle, 10), new(UnitKind.Shieldbearer, 3)]),
+        ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 11), new(UnitKind.Runner, 5), new(UnitKind.Medic, 3)]),
+        ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 9), new(UnitKind.Lobber, 4), new(UnitKind.Harpooner, 2)]),
     ];
     public static EndlessRun New(int start, int seed = 0) => new() { Army = Starts[start].Army.ToList(), Seed = seed };
 
@@ -40,12 +42,12 @@ public sealed class EndlessRun
     public void Win(World w)
     {
         Army = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => new Troop(g.Key, g.Count())).ToList();
-        Tries = Math.Min(MaxTries, Tries + (Round % Relief == 0 ? 2 : 1)); Round++; Owed = true;
+        Tries = Math.Min(MaxTries, Tries + (Round % Relief == 0 ? 2 : 1)); Round++; Owed = true; Quiet = w.NoHornBlown(1);
     }
     public void Take(int offer, Tuning t)
     {
-        if (!Owed) return; Owed = false;
-        foreach (var o in Offers(t)[offer]) { int i = Army.FindIndex(a => a.Kind == o.Kind); if (i < 0) Army.Add(o); else Army[i] = o with { Count = Army[i].Count + o.Count }; }
+        if (!Owed) return; Owed = false; var offers = Offers(t); Quiet = false;
+        foreach (var o in offers[offer]) { int i = Army.FindIndex(a => a.Kind == o.Kind); if (i < 0) Army.Add(o); else Army[i] = o with { Count = Army[i].Count + o.Count }; }
     }
 
     static readonly UnitKind[][] Guns = [[UnitKind.Rifle], [UnitKind.Rifle, UnitKind.Lobber], [UnitKind.Rifle, UnitKind.Harpooner], [UnitKind.Lobber]];
@@ -54,7 +56,7 @@ public sealed class EndlessRun
     /// <summary>Who would join now: some guns, some muscle, or something odd. Worth about the same.</summary>
     public List<Troop[]> Offers(Tuning t)
     {
-        int n = Math.Max(0, Round - 2); float worth = t.EndlessHelp + t.EndlessHelpGrowth * n;
+        int n = Math.Max(0, Round - 2); float worth = t.EndlessHelp + t.EndlessHelpGrowth * n + (Quiet ? t.EndlessQuiet : 0);
         Troop[] Of(UnitKind[] k) { if (k.Length == 1) return [new(k[0], Many(k[0], worth))]; int second = 1 + (int)(worth / 450); return [new(k[0], Many(k[0], worth - second * t[k[1]].Cost)), new(k[1], second)]; }
         int Many(UnitKind k, float money) => Math.Max(1, (int)MathF.Round(money / t[k].Cost));
         return [Of(Guns[n % Guns.Length]), Of(Bulk[n % Bulk.Length]), Of(Odd[n % Odd.Length])];
@@ -107,10 +109,16 @@ public sealed partial class Scenario
     public (float X, float Y) Muster;
 }
 
+public sealed partial class World
+{
+    /// <summary>This side had captains and none of them ever got to blow.</summary>
+    public bool NoHornBlown(int team) => Horns.Any(h => h.Team == team) && Horns.All(h => h.Team != team || h.Blown == 0);
+}
+
 public sealed partial class Tuning
 {
-    /// <summary>What the enemy may spend in round 1, how much more each round, and how much that grows by itself. Then what joins the player after a round.</summary>
-    public float EndlessStart = 380, EndlessMore = 130, EndlessFaster = 8, EndlessHelp = 170, EndlessHelpGrowth = 10;
+    /// <summary>What the enemy may spend in round 1, how much more each round, and how much that grows by itself. Then what joins the player after a round, and how much more when no enemy horn was blown.</summary>
+    public float EndlessStart = 700, EndlessMore = 60, EndlessFaster = 8, EndlessHelp = 170, EndlessHelpGrowth = 10, EndlessQuiet = 150;
     public float EndlessBudget(int round) { float n = round - 1; return EndlessStart + EndlessMore * n + EndlessFaster * n * n; }
 }
 
