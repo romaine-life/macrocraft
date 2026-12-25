@@ -64,7 +64,7 @@ public static partial class Drills
             P("First steps", "Backs off while reloading, but only at the last moment.", R(Act.AimNearest), V(Act.BackAway, 1, C(Cond.Reloading)), R(Act.Shoot)),
             P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))) { Knob = (Part.Attack, 1) },
 
-        new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots. If you only stand and shoot, they choose the distance and it drags on. Close in while you reload.",
+        new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots, so they choose the distance and it drags on. Yours close in while they reload, but only on somebody very far away.",
             ["Watch the gap between the two lines. Who decides how wide it is?", "Your rifles only close in on somebody farther away than this number, and nobody ever is. Bring it down.", "Their own number is 4.5: when you are closer than that, they give way. Get inside it, to about 4."],
             S("catch-kiter", "Catch a unit that keeps backing off", 44, 26, [], Us(UnitKind.Rifle, 9, 12.5f, 13), Foe(UnitKind.Rifle, 8, 31.5f, 13, Packages.Kite())), new(4, 12),
             P("Follow them", "Closes in while reloading, but only on somebody very far away.", R(Act.AimNearest), V(Act.Chase, 12, C(Cond.Reloading)), R(Act.Shoot)),
