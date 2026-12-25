@@ -88,7 +88,7 @@ public static class Play
                 case "card": case "why":
                     if (!talk) break; if (w.Winner < 0) { Console.WriteLine("         The card comes at the end of the fight."); break; }
                     var q = new Inquest(s, t, w.Log, rec, rec.Frames.Count - 1, w.Log.Select(l => l.Cmd.Package)); var clock = System.Diagnostics.Stopwatch.StartNew(); var story = q.Hold(); foreach (var l in story.Lines) Console.WriteLine("         " + l); if (story.Advice != null) Console.WriteLine("         > " + story.Advice);
-                    if (verb == "why") { Console.WriteLine($"         turned at {story.TurnedAt / 30f:0.0}s. {q.Runs} replays in {clock.ElapsedMilliseconds} ms.{(q.Matched ? "" : " The replay did not match.")}"); foreach (var (kind, text, first, mean, ok) in q.Tried.OrderByDescending(x => x.Mean)) Console.WriteLine($"           {(ok ? "yes" : "no "),-4}{kind,-9} first {first:+0.00;-0.00} mean {mean:+0.00;-0.00}  {text}"); }
+                    if (verb == "why") { Console.WriteLine($"         turned at {story.TurnedAt / 30f:0.0}s. {q.Runs} replays in {clock.ElapsedMilliseconds} ms.{(q.Matched ? "" : " The replay did not match.")}"); foreach (var x in q.Tried.OrderByDescending(x => x.Mean)) Console.WriteLine($"           {(x.Passed ? "yes" : "no "),-4}{x.Kind,-9} first {x.First:+0.00;-0.00} mean {x.Mean:+0.00;-0.00}  {x.Text}"); }
                     break;
                 case "away":
                 {

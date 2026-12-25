@@ -10,7 +10,8 @@ namespace Macrocraft.Tests;
 /// <summary>
 /// Plays many varied fights, badly, and checks every sentence on every card against the recording.
 /// Nothing here uses the card's own counting: numbers are counted again from the frames, and a cause is tried out by playing the fight again with other orders.
-/// CARDS=500 plays that many instead of the usual handful, and SEED=1234 looks at one of them.
+/// Then every number on every card is changed in turn, and the same checks have to notice.
+/// CARDS=500 plays that many instead of the usual hundred or so, and SEED=1234 looks at one of them.
 /// </summary>
 public class HonestCardTests(ITestOutputHelper log)
 {
@@ -22,17 +23,26 @@ public class HonestCardTests(ITestOutputHelper log)
         Assert.All(Campaign.All.Concat(Challenges.All), s => Assert.True(s.Lesson == "" == (s.Answers.Length == 0), $"{s.Id}: say which mistakes its lesson answers, or the player never gets to read it"));
     }
 
+    [Fact] public void ANewFightLeavesTheOtherGamesAsTheyWere()
+    {
+        // This once drew 24 other games with every fight that was added, and among those there could be too few causes by bad luck.
+        int most = 0; foreach (var s in Game.Fights) { var before = Game.Fights.Where(x => x != s).ToList(); var other = Enumerable.Range(0, 120).Where(i => Game.Drawn(i, Game.Fights, x => x.Id) != Game.Drawn(i, before, x => x.Id)).ToList(); Assert.All(other, i => Assert.Same(s, Game.Drawn(i, Game.Fights, x => x.Id))); most = Math.Max(most, other.Count); }
+        log.WriteLine($"{Game.Fights.Count} fights, and the one played most takes {most} of 120 games"); Assert.InRange(most, 1, 8);
+    }
+
     [Fact] public void EveryCardIsTrueAndNamesWhatMattered()
     {
-        int one = Env("SEED", -1), n = one >= 0 ? 1 : Env("CARDS", 24); var said = new string[n]; var wrong = new List<string>[n]; int lost = 0, named = 0;
+        int one = Env("SEED", -1), n = one >= 0 ? 1 : Env("CARDS", 120); var said = new string[n]; var wrong = new List<string>[n]; var missed = new List<string>[n]; int lost = 0, named = 0, told = 0, blamed = 0, believed = 0;
         Parallel.For(0, n, new() { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
         {
-            var g = Game.Play(one >= 0 ? one : i); wrong[i] = new Check(g).All(); if (!g.Card.Won) Interlocked.Increment(ref lost); if (g.Card.Cause != null) Interlocked.Increment(ref named);
-            said[i] = $"{g}\n      {string.Join("\n      ", g.Card.Lines)}{(g.Card.Advice != null ? "\n      > " + g.Card.Advice : "")}{string.Concat(g.Q.Tried.OrderByDescending(x => x.Mean).Take(4).Select(x => $"\n         {(x.Passed ? "yes" : "no ")} {x.Kind} {x.First:+0.00;-0.00} {x.Mean:+0.00;-0.00} {x.Text}"))}{string.Concat(wrong[i].Select(x => "\n   ** " + x))}";
+            var g = Game.Play(one >= 0 ? one : i); wrong[i] = new Check(g).All(); (int lies, missed[i]) = new Check(g).Lies(); Interlocked.Add(ref told, lies); if (new Check(g).Blame() is { } lie) { Interlocked.Increment(ref blamed); if (!lie.Noticed) { Interlocked.Increment(ref believed); missed[i].Add("believed: " + lie.Told); } } if (!g.Card.Won) Interlocked.Increment(ref lost); if (g.Card.Cause != null) Interlocked.Increment(ref named);
+            said[i] = $"{g}\n      {string.Join("\n      ", g.Card.Lines)}{(g.Card.Advice != null ? "\n      > " + g.Card.Advice : "")}{string.Concat(g.Q.Tried.OrderByDescending(x => x.Mean).Take(4).Select(x => $"\n         {(x.Passed ? "yes" : "no ")} {x.Kind} {x.First:+0.00;-0.00} {x.Mean:+0.00;-0.00} {x.Text}"))}{string.Concat(wrong[i].Select(x => "\n   ** " + x))}{string.Concat(missed[i].Select(x => "\n   ?? " + x))}";
         });
-        foreach (var s in said) log.WriteLine(s); log.WriteLine($"{n} fights, {lost} lost, {named} with a cause.");
+        foreach (var s in said) log.WriteLine(s); log.WriteLine($"{n} fights, {lost} lost, {named} with a cause. {missed.Sum(m => m.Count) - believed} of {told} changed numbers went unnoticed, and {believed} of {blamed} wrong reasons.");
         Assert.True(wrong.All(w => w.Count == 0), string.Join("\n", Enumerable.Range(0, n).Where(i => wrong[i].Count > 0).Select(i => $"seed {(one >= 0 ? one : i)}: {string.Join("; ", wrong[i])}")));
         if (one < 0) { Assert.True(lost >= n / 2, "too few of these fights are lost to learn anything"); Assert.True(named >= n / 4, "hardly any card names a cause"); }
+        // Now and then a changed sentence is true as well, and a reason that made no difference from other starts did in this one. More than that, and whoever checks here has gone blind.
+        int slipped = missed.Sum(m => m.Count) - believed; Assert.True(slipped * 50 <= told, $"{slipped} of {told} changed numbers went unnoticed"); Assert.True(believed * 2 <= blamed + 1, $"{believed} of {blamed} wrong reasons were believed");
     }
 }
 
@@ -42,12 +52,18 @@ sealed class Game
     public int Seed; public Scenario S = null!; public Recording R = new(); public World W = null!; public List<Package> Offer = new(); public Story Card = null!; public Inquest Q = null!; public string How = "";
     public override string ToString() => $"#{Seed} {S.Id} {(W.Winner == 0 ? "WON" : "LOST")} {W.Time:0.0}s, {How}";
     static readonly List<Package> Shipped = typeof(Package).Assembly.GetTypes().SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static)).Where(m => m.ReturnType == typeof(Package) && m.GetParameters().All(p => p.HasDefaultValue)).OrderBy(m => m.DeclaringType!.Name + m.Name).Select(m => (Package)m.Invoke(null, m.GetParameters().Select(p => p.DefaultValue).ToArray())!).Where(p => p.Name != "").DistinctBy(p => p.Name).ToList();
-    static readonly List<Scenario> Fights = Campaign.All.Concat(Challenges.All).Concat(Drills.All.Select(d => d.Scenario)).ToList();
+    public static readonly List<Scenario> Fights = Campaign.All.Concat(Challenges.All).Concat(Drills.All.Select(d => d.Scenario)).ToList();
+
+    /// <summary>
+    /// Everything there is draws a number for this game, and the highest is played. So a new fight or package only takes over the few games it wins,
+    /// and all the others stay the games they were. Counting through a list would turn every game into another one.
+    /// </summary>
+    public static T Drawn<T>(int game, List<T> all, Func<T, string> name) => all.MaxBy(x => { ulong h = 14695981039346656037; foreach (char c in $"{game}/{name(x)}") h = (h ^ c) * 1099511628211; h = (h ^ h >> 33) * 0xff51afd7ed558ccd; return h ^ h >> 33; })!;
 
     public static Game Play(int seed)
     {
-        var r = new Random(seed * 7919 + 17); var g = new Game { Seed = seed, S = seed % 4 == 3 ? Field(r, seed) : Fights[r.Next(Fights.Count)] }; var s = g.S; if (s.FullBase) g.S = s = Field(r, seed);
-        g.Offer = s.Given.Concat(Enumerable.Range(0, 2).Select(_ => Shipped[r.Next(Shipped.Count)])).DistinctBy(p => p.Name).ToList(); for (int i = 0, n = g.Offer.Count; i < n; i++) if (r.Next(2) == 0) g.Offer.Add(Edited(g.Offer[i], r, i + 2));
+        var r = new Random(seed * 7919 + 17); var g = new Game { Seed = seed, S = seed % 4 == 3 ? Field(r, seed) : Drawn(seed, Fights, s => s.Id) }; var s = g.S; if (s.FullBase) g.S = s = Field(r, seed);
+        g.Offer = s.Given.Concat(Enumerable.Range(1, 2).Select(k => Drawn(seed * 3 + k, Shipped, p => p.Name))).DistinctBy(p => p.Name).ToList(); for (int i = 0, n = g.Offer.Count; i < n; i++) if (r.Next(2) == 0) g.Offer.Add(Edited(g.Offer[i], r, i + 2));
         var w = g.W = s.Build(new Tuning()); g.R.Add(w); int hands = r.Next(5); g.How = hands switch { 0 => "left alone", 1 => "by hand", 2 => "one order", 3 => "keeps changing", _ => "a plan" };
         if (hands == 1) { var bot = new HumanBot(s, BotSkill.All[r.Next(3)], new() { Step = (StepWay)r.Next(3), Focus = (FocusOn)r.Next(3), Room = 1 + 6 * r.NextSingle(), Together = r.Next(2) == 0, Wait = r.Next(2) == 0 }, seed); while (w.Winner < 0) { bot.Act(w); w.Step(); g.R.Add(w); } }
         else
@@ -167,14 +183,43 @@ sealed class Check(Game g)
     void Bad(string s) => _bad.Add(s);
     void Near(string what, float shown, float real, float slack) { if (MathF.Abs(shown - real) > slack) Bad($"{what}: the card says {shown:0.##}, the recording {real:0.##}"); }
 
-    public List<string> All()
+    /// <param name="prove">Whether to play the fight again to see that the cause matters, which takes most of the time.</param>
+    public List<string> All(bool prove = true)
     {
         var c = g.Card; if (!g.Q.Matched) Bad("the same orders did not give the same fight"); if (c.Lines.Count is < 1 or > 3) Bad($"{c.Lines.Count} lines");
-        foreach (var l in c.Lines) { if (l.Contains("  ") || l.Contains("..") || !l.EndsWith('.') || Regex.IsMatch(l, ", (Squad \\d|Your squad|Both squads|New units|All \\d)")) Bad($"untidy: \"{l}\""); if (!Known(l.StartsWith("That was close. ") ? l[16..] : l)) Bad($"no idea what this means: \"{l}\""); }
+        foreach (var l in c.Lines) { if (l.Contains("  ") || l.Contains("..") || !l.EndsWith('.') || Regex.IsMatch(l, ", (Squad \\d|Your squad|Both squads|New units|All \\d)")) Bad($"untidy: \"{l}\""); Read(l.StartsWith("That was close. ") ? l[16..] : l); }
         if (c.TurnedAt < 0 || c.TurnedAt >= _f.Count) Bad("it turned outside the fight"); else if (c.Lines.Any(l => l.Contains("It turned"))) Turned(c);
-        if (c.Cause is { } why) { if (!c.Lines.Any(l => l.Contains(why.Text))) Bad("the cause is not on the card"); if (_bad.Count == 0) new Trial(g, _e).Run(why, c.Lines.First(l => l.Contains(why.Text)), Bad); } else if (c.Advice != null) Bad("advice without a cause");
+        if (c.Cause is { } why) { if (!c.Lines.Any(l => l.Contains(why.Text))) Bad("the cause is not on the card"); if (_bad.Count == 0 && prove) new Trial(g, _e).Run(why, c.Lines.First(l => l.Contains(why.Text)), Bad); }
+        // Two mistakes at once lose fights that putting right only one of them does not win. The advice may still show then, but only about one of them, and that one has to do half as much as a cause.
+        else if (c.Advice != null)
+        {
+            if (c.Advice != g.S.Lesson || !g.S.HasObjective || c.Half is not { } half || !g.S.Answers.Contains(half.Kind)) Bad("advice without a cause"); else { Read(half.Text); if (_bad.Count == 0 && prove) new Trial(g, _e).Run(half, half.Text, Bad, .5f); }
+        }
         return _bad;
     }
+
+    /// <summary>
+    /// Names a mistake as the reason that made no difference: of those the inquest tried and dropped, the one that helped least from other starts. It is the hardest lie there is, because
+    /// all of those looked good in this very fight. Returns the sentence, and whether anybody noticed. Null when nothing like it was tried.
+    /// </summary>
+    public (string Told, bool Noticed)? Blame() { if (g.Q.Tried.Where(x => !x.Passed && x.Mean < .04f).MinBy(x => x.Mean) is not { } x) return null; bool no = false; new Trial(g, _e).Run(x.Of, x.Text, _ => no = true); return ($"{x.Text} ({x.First:+0.00;-0.00} here, {x.Mean:+0.00;-0.00} on average)", no); }
+
+    /// <summary>Changes every number on the card in turn and returns the changed sentences that nobody would have noticed.</summary>
+    public (int Told, List<string> Missed) Lies()
+    {
+        var c = g.Card; int told = 0; var missed = new List<string>();
+        for (int i = 0; i < c.Lines.Count; i++) foreach (Match m in Regex.Matches(c.Lines[i], @"\d+:\d\d|\d+(?:\.\d+)?%?"))
+        {
+            string was = c.Lines[i], n = m.Value, lie = n.Contains(':') ? Later(n) : n.EndsWith('%') ? $"{(int.Parse(n[..^1]) is var p && p > 60 ? p - 25 : p + 25)}%" : n.Contains('.') ? (float.Parse(n, CultureInfo.InvariantCulture) + 3).ToString("0.0#", CultureInfo.InvariantCulture) : $"{int.Parse(n) + 3}"; var why = c.Cause;
+            string now = c.Lines[i] = was[..m.Index] + lie + was[(m.Index + n.Length)..]; if (why != null && was.IndexOf(why.Text, StringComparison.Ordinal) is >= 0 and var at) c.Cause = why with { Text = now[at..(at + why.Text.Length + now.Length - was.Length)] };
+            told++; _bad.Clear(); if (All(false).Count == 0) missed.Add($"\"{now}\" (it was {n})"); (c.Lines[i], c.Cause) = (was, why);
+        }
+        return (told, missed);
+        static string Later(string t) { int s = int.Parse(t.Split(':')[0]) * 60 + int.Parse(t.Split(':')[1]) + 7; return $"{s / 60}:{s % 60:00}"; }
+    }
+
+    /// <summary>A sentence about somebody who was never there, or about something nobody did, leaves nothing to count.</summary>
+    void Read(string s) { try { if (!Known(s)) Bad($"no idea what this means: \"{s}\""); } catch (InvalidOperationException) { Bad($"nothing like it happened: \"{s}\""); } }
 
     bool Known(string s)
     {
@@ -263,8 +308,38 @@ sealed class Check(Game g)
         if (Is(@"(?<who>.+?) had gone (?<d>\d+) away from the gate(?:, after (?:a )?(?<kind>\w+))?\."))
         {
             var w = Subject(G("who")); int first = _f.FindIndex(f => f.Units.Length > 0 && f.Events.Any(e => e.Kind == EvKind.Through)); if (first < 0) { Bad("nobody got through"); return true; } bool Its(UnitFrame u) => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag);
-            float Off(int i) => _f[i].Units.Where(Its).Average(u => g.S.Gates.Min(x => { float dx = MathF.Max(0, MathF.Max(x.X - u.Pos.X, u.Pos.X - x.X - x.W)), dy = MathF.Max(0, MathF.Max(x.Y - u.Pos.Y, u.Pos.Y - x.Y - x.H)); return MathF.Sqrt(dx * dx + dy * dy); })); Near("away from the gate", N("d"), Off(first), g.S.Gates.Length > 1 ? 99 : .6f); if (Off(first) < Off(0) + 3) Bad("it was still about where it started");
+            static float To(Gate x, Vector2 p) { float dx = MathF.Max(0, MathF.Max(x.X - p.X, p.X - x.X - x.W)), dy = MathF.Max(0, MathF.Max(x.Y - p.Y, p.Y - x.Y - x.H)); return MathF.Sqrt(dx * dx + dy * dy); }
+            var post = _f[0].Units.Where(Its).Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / Math.Max(1, _f[0].Units.Count(Its)); var its = g.S.Gates.MinBy(x => To(x, post)); float Off(int i) => _f[i].Units.Where(Its).Average(u => To(its, u.Pos)); Near("away from the gate", N("d"), Off(first), .6f); if (Off(first) < Off(0) + 3) Bad("it was still about where it started");
             if (Has("kind") && !_f.Take(first + 1).Any(f => f.Units.Any(u => Its(u) && f.Units.Any(x => x.Id == u.Target && x.Team == 1 && (RuleText.TypeNoun(x.Kind) == G("kind") || RuleText.TypeNames(x.Kind) == G("kind")))))) Bad($"it never went after a {G("kind")}"); return true;
+        }
+        // A gate that is too long to look after from one spot.
+        if (Is(@"(?:They came through at the (?<end>\w+) end of the gate\. )?(?<who>.+?) was (?<d>\d+) away from (?:there|where they came through)\."))
+        {
+            var w = Subject(G("who")); if (Hole() is not { } hole) { Bad("no more got through than may"); return true; } Near("away from where they came through", N("d"), From(hole.Place, w, hole.At), .6f);
+            var x = g.S.Gates.MinBy(x => Vector2.Distance(hole.Place, new(Math.Clamp(hole.Place.X, x.X, x.X + x.W), Math.Clamp(hole.Place.Y, x.Y, x.Y + x.H)))); bool tall = x.H > x.W; float part = tall ? (hole.Place.Y - x.Y) / x.H : (hole.Place.X - x.X) / x.W; string end = part < 1 / 3f ? tall ? "north" : "west" : part > 2 / 3f ? tall ? "south" : "east" : "";
+            if (MathF.Max(x.W, x.H) <= 16) Bad("one spot is enough to look after that gate"); if (G("end") != end) Bad($"they came through at the {(end == "" ? "middle" : end + " end")}"); return true;
+        }
+        if (Is(@"(?<who>.+?) had nobody left to fight from (?<t>\d+:\d\d) on, and was (?<d>\d+) away when they came through\."))
+        {
+            var w = Subject(G("who")); if (Hole() is not { } hole) { Bad("no more got through than may"); return true; } Near("away when they came through", N("d"), From(hole.Place, w, hole.At), .6f); int last = _e.Blows.Where(b => _e.All[b.On].Team == 1 ? Is2(w, b.At, b.By) : Is2(w, b.At, b.On)).Max(b => b.At);
+            if (Clock(last) != G("t")) Bad($"its last blow was at {Clock(last)}"); if (last >= hole.At) Bad("it was still fighting when they came through"); return true;
+        }
+
+        // Gunners who watch.
+        if (Is(@"Their eyes were open when you went in\. (?<a>\d+) of the (?<b>\d+) shells they fired hit somebody(?:, up to (?<m>\d+) at once)?\."))
+        {
+            var eyes = Eyelids(); if (eyes.Band < 0) { Bad("nobody there watches"); return true; } if (eyes.Shut >= 0) Bad($"their eyes were shut at {Clock(eyes.Shut)}"); var flew = Shells(eyes.Band);
+            Near("shells that hit", N("a"), flew.Count(x => x.Caught > 0), 0); Near("shells fired", N("b"), _e.Shots.Count(x => x.Kind == EvKind.ShellFired && Theirs(x.By, eyes.Band, null)), 0); if (Has("m")) Near("most at once", N("m"), flew.Max(x => x.Caught), 0); return true;
+        }
+        if (Is(@"Their eyes were shut from (?<t>\d+:\d\d) to (?<u>\d+:\d\d)\. (?:All (?<b>\d+)|(?<a>\d+) of the (?<b>\d+)) guns were still standing when they opened\."))
+        {
+            var eyes = Eyelids(); if (eyes.Shut < 0 || eyes.Open < 0) { Bad("their eyes never shut, or never opened again"); return true; } if (Clock(eyes.Shut) != G("t") || Clock(eyes.Open) != G("u")) Bad($"their eyes were shut from {Clock(eyes.Shut)} to {Clock(eyes.Open)}");
+            Near("guns before", N("b"), eyes.Had, 0); Near("guns after", Has("a") ? N("a") : N("b"), eyes.Left, 0); return true;
+        }
+        if (Is(@"Your harpooners hooked (?<n>\d+) enemies, and (?:every one of them was|(?<c>\d+) of them were) canvas\. The real guns fired (?<s>\d+) shells\."))
+        {
+            var hooks = _f.SelectMany(f => f.Events.Where(e => e.Kind == EvKind.Hooked && Mine(e.Other))).ToList(); Near("hooked", N("n"), hooks.Count, 0); Near("canvas", Has("c") ? N("c") : N("n"), hooks.Count(e => _e.All[e.Unit].Kind == UnitKind.Decoy), 0);
+            Near("shells", N("s"), _e.Shots.Count(x => x.Kind == EvKind.ShellFired && _e.All[x.By].Team == 1), 0); return true;
         }
         if (Is(@"(?<who>.+?) (?:was|were) outside the ring for (?<p>\d+)% of the time\."))
         {
@@ -288,13 +363,27 @@ sealed class Check(Game g)
         // What went well.
         if (Is(@"(?<who>.+?) did (?<p>\d+)% of the damage(?: with (?<pack>.+?))? and lost (?:(?<none>nobody)|(?<a>\d+) of (?<b>\d+))\."))
         {
-            var w = Subject(G("who")); var all = _e.Blows.Where(b => _e.All[b.On].Team == 1 && Mine(b.By)).ToList(); Near("share of the damage", N("p"), 100 * all.Where(b => w.Tags.Contains(_e.All[b.By].Tag)).Sum(b => b.Value) / MathF.Max(1, all.Sum(b => b.Value)), 4); Near("lost", Has("a") ? N("a") : 0, _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag) && u.DiedAt >= 0), 0);
+            var w = Subject(G("who")); var all = _e.Blows.Where(b => _e.All[b.On].Team == 1 && Mine(b.By)).ToList(); Near("share of the damage", N("p"), 100 * all.Where(b => w.Tags.Contains(_e.All[b.By].Tag)).Sum(b => b.Value) / MathF.Max(1, all.Sum(b => b.Value)), 4); Near("lost", Has("a") ? N("a") : 0, _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag) && u.DiedAt >= 0), 0); if (Has("b")) Near("size", N("b"), _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag)), 0);
             if (Has("pack")) foreach (var u in _f.SelectMany(f => f.Units).Where(u => u.Team == 0 && w.Tags.Contains(u.Tag) && u.Package != null && u.Package.Name != G("pack")).Take(1)) Bad($"it used {u.Package!.Name} as well"); return true;
         }
         if (Is(@"(?<who>.+?) kept its distance: (?<a>\d+) damage dealt for (?<b>\d+) taken\.")) { var w = Subject(G("who")); Near("dealt", N("a"), Ours(w, -1).Sum(b => b.Value), 1); Near("taken", N("b"), On(w, -1).Sum(b => b.Value), 1); return true; }
         if (Is(@"(?:Only (?<a>[1-9]\d*)|None) of the (?<b>\d+) shells they fired hit anybody\.")) { var s2 = Shells(-1); Near("shells that hit", Has("a") ? N("a") : 0, s2.Count(x => x.Caught > 0), 0); Near("shells fired", N("b"), _e.Shots.Count(x => x.Kind == EvKind.ShellFired && _e.All[x.By].Team == 1), 0); return true; }
         if (Is(@"You took down all (?<b>\d+) without losing anybody\.") || Is(@"You lost (?<a>\d+|nobody) and took down (?<b>\d+|nobody)\.")) { Near("lost", Has("a") ? N("a") : 0, _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && u.DiedAt >= 0), 0); Near("took down", N("b"), _e.All.Values.Count(u => u.Team == 1 && u.DiedAt >= 0), 0); return true; }
         return false;
+    }
+
+    /// <summary>Where and when the one came through who was one too many.</summary>
+    (int At, Vector2 Place)? Hole() { foreach (var e in _f.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Through).Select(e => (At: i, Place: e.A))).Skip(g.S.LetPast)) return e; return null; }
+    float From(Vector2 place, Who w, int at) => _f[at].Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag)).Select(u => Vector2.Distance(u.Pos, place)).DefaultIfEmpty(-1).Average();
+    /// <summary>The gunners who shut their eyes now and then: which attack they are, when half of them first rested while half of the player's men still stood, and when all who were left were awake again.</summary>
+    (int Band, int Shut, int Had, int Open, int Left) Eyelids()
+    {
+        int band = -1, shut = -1, had = 0, most = 0; for (int i = 0; i < _f.Count; i++)
+        {
+            var guns = _f[i].Units.Where(u => u.Team == 1 && u.Watches).ToList(); int ours = Heads(i, 0), rest = guns.Count(u => u.WornOut > 0); most = Math.Max(most, ours); if (guns.Count == 0) continue; band = _e.All[guns[^1].Id].Band;
+            if (shut < 0) { if (rest * 2 >= guns.Count && ours * 2 >= most) (shut, had) = (i, guns.Count); } else if (rest == 0) return (band, shut, had, i, guns.Count);
+        }
+        return (band, shut, had, -1, 0);
     }
 
     /// <summary>
@@ -326,11 +415,12 @@ sealed class Check(Game g)
         if (low == "your squad") { if (!one) Bad("there are more squads than one"); return new(_e.Tags, !bare, null); }
         if (low == "both squads") { if (_e.Tags.Count != 2) Bad("not two squads"); return new(_e.Tags, !bare, null); }
         if (Regex.Match(low, @"^all (\d+) squads$") is { Success: true } a) { if (_e.Tags.Count != int.Parse(a.Groups[1].Value)) Bad("not that many squads"); return new(_e.Tags, !bare, null); }
-        if (low == "new units") return new([0], !bare, null);
-        if (Regex.Match(low, @"^squad (\d+)$") is { Success: true } q) { if (one) Bad("there is only one squad"); return new([int.Parse(q.Groups[1].Value)], !bare, null); }
-        var tags = _e.Tags; if (Regex.Match(x, @"^(?:[Ss]quad (\d+)'s|[Nn]ew units') (.+)$") is { Success: true } p) { tags = [p.Groups[1].Success ? int.Parse(p.Groups[1].Value) : 0]; x = p.Groups[2].Value; }
+        if (low == "new units") return new([There(0)], !bare, null);
+        if (Regex.Match(low, @"^squad (\d+)$") is { Success: true } q) { if (one) Bad("there is only one squad"); return new([There(int.Parse(q.Groups[1].Value))], !bare, null); }
+        var tags = _e.Tags; if (Regex.Match(x, @"^(?:[Ss]quad (\d+)'s|[Nn]ew units') (.+)$") is { Success: true } p) { tags = [There(p.Groups[1].Success ? int.Parse(p.Groups[1].Value) : 0)]; x = p.Groups[2].Value; }
         if (!_f.Any(f => f.Units.Any(u => u.Team == 0 && tags.Contains(u.Tag) && u.Package?.Name == x))) Bad($"nobody carried \"{x}\""); return new(tags, false, x);
     }
+    int There(int tag) { if (!_e.Tags.Contains(tag)) Bad(tag == 0 ? "there were no new units" : $"there is no squad {tag}"); return tag; }
     bool Mine(int id) => _e.All.TryGetValue(id, out var u) && u.Team == 0 && u.Kind.IsSoldier();
     bool Is2(Who w, int at, int id) => Mine(id) && w.Tags.Contains(_e.All[id].Tag) && (w.Any || _e.See(at, id) is { } u && u.Package?.Name == w.Pack);
     static readonly string[] Nth = ["first", "second", "third", "fourth", "fifth", "sixth"];
@@ -423,20 +513,26 @@ sealed class Check(Game g)
 /// </summary>
 sealed class Trial(Game g, Eyes e)
 {
-    const int Starts = 6;
+    /// <summary>How many varied starts there are at first. From <see cref="Hair"/> on everybody starts where he did, give or take a hair's breadth.</summary>
+    const int Starts = 6, Hair = 1000;
     /// <param name="Order">Changes an order the player gave.</param>
     /// <param name="Hands">Gives orders the player did not.</param>
     sealed record Else(Func<Package?, Package?>? Swap = null, Func<World, Command, Command>? Order = null, Action<World, List<Unit>>? Hands = null);
 
-    public void Run(Cause c, string line, Action<string> bad)
+    /// <param name="part">How much of what a cause has to do is enough.</param>
+    public void Run(Cause c, string line, Action<string> bad, float part = 1)
     {
         var tags = c.Squad >= 0 ? [c.Squad] : e.Tags; var plain = new Dictionary<int, float>(); float Plain(int i) => plain.TryGetValue(i, out float p) ? p : plain[i] = Worth(Again(i, null, tags, -1));
-        List<float> Gains(Else way, int band, int from, int to) => Enumerable.Range(from, to - from).Select(i => Worth(Again(i, way, tags, band)) - Plain(i)).ToList(); static bool Better(List<float> g) => g[0] > .05f && g.Average() >= .1f && g.Count(x => x > .02f) * 2 > g.Count;
+        List<float> Gains(Else way, int band, int from, int to) => Enumerable.Range(from, to - from).Select(i => Worth(Again(i, way, tags, band)) - Plain(i)).ToList(); bool Better(List<float> g) => g[0] > .05f * part && g.Average() >= .1f * part && g.Count(x => x > .02f * part) * 2 > g.Count;
         var tried = new List<(Else Way, int Band, List<float> Gain)>(); foreach (var way in Ways(c)) foreach (int band in c.Band >= 0 ? new[] { c.Band, -1 } : [-1]) { var g = Gains(way, band, 0, Starts + 1); if (Better(g)) return; tried.Add((way, band, g)); }
         // A handful of starts can miss by luck, one way or the other. Those that came nearest get four times as many before the card is called wrong.
-        foreach (var (way, band, g) in tried.Where(x => x.Gain[0] > .05f).OrderByDescending(x => x.Gain.Average()).Take(3)) { g.AddRange(Gains(way, band, Starts + 1, 5 * Starts + 1)); if (Better(g)) return; }
+        foreach (var (way, band, g) in tried.Where(x => x.Gain[0] > .05f * part).OrderByDescending(x => x.Gain.Average()).Take(3)) { g.AddRange(Gains(way, band, Starts + 1, 5 * Starts + 1)); if (Better(g)) return; }
+        // The fight itself is a single throw of the dice too, and other hands than the inquest's can have bad luck in it. What helps elsewhere has to help in six fights that begin a hair's breadth from this one.
+        foreach (var (way, band, g) in tried.Where(x => x.Gain[0] <= .05f * part && x.Gain.Skip(1).Average() >= .1f * part && x.Gain.Skip(1).Count(y => y > .02f * part) * 2 > x.Gain.Count - 1).OrderByDescending(x => x.Gain.Average()).Take(2)) { var here = Gains(way, band, Hair, Hair + 6); g.AddRange(here); if (here.Average() > .1f * part && here.Count(x => x > .02f * part) > 3) return; }
         bad($"doing it otherwise is no better ({string.Join("; ", tried.Select(x => $"{x.Gain[0]:+0.00;-0.00} here, {x.Gain.Average():+0.00;-0.00} on average over {x.Gain.Count}"))}): \"{line}\"");
     }
+
+    (int At, Vector2 Place)? Hole { get { for (int i = 0, n = 0; i < g.R.Frames.Count; i++) foreach (var x in g.R.Frames[i].Events) if (x.Kind == EvKind.Through && n++ == g.S.LetPast) return (i, x.A); return null; } }
 
     IEnumerable<Else> Ways(Cause c)
     {
@@ -455,6 +551,13 @@ sealed class Trial(Game g, Eyes e)
             case Fault.Chaser: { float d = Said(@"farther than ([\d.]+)\."); yield return Rules(r => { if (r.Do == Act.Chase && r.Value == d) r.Value += 2.5f; }); yield return Rules(r => { if (r.Do == Act.Chase && r.Value == d) r.On = false; }); break; }
             case Fault.Rule: yield return Rules(r => { if (text.Contains(RuleText.Describe(r))) r.On = false; }); break;
             case Fault.Led: yield return Rules(r => { if (r.Do == Act.Dodge) r.On = false; }); break;
+            // Rules can't tell canvas from a real gun, and eyes can: the player points at the real ones himself, and whoever has a hook throws it at them.
+            case Fault.Aim when text.Contains("decoys") || text.Contains("canvas"):
+                Action<World, List<Unit>> point = (w, us) =>
+                {
+                    if (w.Tick % 8 != 3) return; var real = w.SeenBy(0).Where(x => x.Alive && x.Kind.IsSoldier() && x.Kind != UnitKind.Decoy).ToList(); if (real.Count == 0) return;
+                    foreach (var u in us) { var to = real.MinBy(x => Vector2.Distance(x.Pos, u.Pos))!; if (u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0 && Vector2.Distance(to.Pos, u.Pos) < u.S.Reach) w.Issue(new(0, OrderKind.Ability, [u.Id], to.Pos)); else if (!u.Helpless && w.Get(u.Target) is not { Kind: not UnitKind.Decoy }) w.Issue(new(0, OrderKind.AttackUnit, [u.Id], Target: to.Id)); }
+                }; yield return new(Hands: point); yield return new(_ => null, Hands: point); break;
             case Fault.Aim: foreach (var k in e.All.Values.Where(u => u.Team == 1 && u.Kind != UnitKind.Decoy).Select(u => u.Kind).Distinct()) { yield return First(new Rule(Act.AimType) { Type = k }); yield return new(p => { var x = p?.Clone() ?? new Package(); x.Attack.Insert(0, new(Act.AimType) { Type = k }); x.LeftAlone.Insert(0, new(Act.AimType) { Type = k }); return x; }, Free); } break;
             case Fault.Shield: yield return Between(new Rule(Act.AimWithSquad), new Rule(Act.Surround)); yield return Between(new Rule(Act.Surround)); yield return Between(new Rule(Act.Flank, new Condition(Cond.TargetIs, 0, UnitKind.Shieldbearer))); break;
             // The player's own orders stay as they were: whom to shoot is not what the card is about.
@@ -474,16 +577,24 @@ sealed class Trial(Game g, Eyes e)
             case Fault.Horn: yield return new(Hands: (w, _) => { foreach (var h in w.Horns) if (w.GetAny(h.Captain) is { Team: 1 }) (h.Raise, h.Rest) = (0, 9); }); break;
             // They rest once when somebody first comes near, or sleep on, whichever the card is about.
             case Fault.Awake: { bool on = text.Contains("shut from"); yield return new(Hands: (w, _) => w.Lull(1, on)); break; }
+            case Fault.Goal when (text.Contains("came through")) && Hole is { } hole:
+                // Being where they came through: all the time, or from shortly before. Or where the next of them will, once anybody sees him.
+                Action<World, List<Unit>, Vector2> stand = (w, us, to) => { if (us.Where(u => u.Order.Kind != OrderKind.Attack || Vector2.Distance(u.Order.Point, to) > 2).Select(u => u.Id).ToArray() is { Length: > 0 } ids) w.Issue(new(0, OrderKind.Attack, ids, to)); }; var inside = Vector2.Lerp(hole.Place, new Vector2(g.S.Width, g.S.Height) / 2, .12f);
+                foreach (int early in new[] { 99, 15, 8 }) yield return new(Hands: (w, us) => { if (w.Tick % 12 == 5 && w.Tick > hole.At - early * World.Rate) stand(w, us, inside); });
+                yield return new(Hands: (w, us) => { if (w.Tick % 6 != 5 || us.Count == 0) return; var gate = g.S.Gates.MaxBy(x => MathF.Max(x.W, x.H)); Vector2 At(Vector2 p) => new(Math.Clamp(p.X, gate.X, gate.X + gate.W), Math.Clamp(p.Y, gate.Y, gate.Y + gate.H)); if (w.SeenBy(0).Where(x => x.Alive && x.Kind.IsSoldier() && x.Kind != UnitKind.Decoy && Vector2.Distance(At(x.Pos), x.Pos) < 30).MinBy(x => Vector2.Distance(At(x.Pos), x.Pos)) is { } first) stand(w, us, Vector2.Lerp(At(first.Pos + first.Vel * 2), first.Pos, .2f)); }); break;
             case Fault.Goal:
                 Action<World, List<Unit>> mind = (w, us) =>
                 {
                     if (w.Tick % 12 != 5 || us.Count == 0) return; void Do(OrderKind kind, List<Unit> who, Vector2 to, int target = 0) { if (who.Count > 0) w.Issue(new(0, kind, who.Select(u => u.Id).ToArray(), to, target)); }
                     if (g.S.Holds) { var spot = g.S.SpotAt(w.Time); Do(OrderKind.Move, us.Where(u => Vector2.Distance(u.Pos, spot) > .7f * g.S.SpotSize).ToList(), spot); Do(OrderKind.Attack, us.Where(u => u.Order.Kind == OrderKind.Move && Vector2.Distance(u.Pos, spot) <= .7f * g.S.SpotSize).ToList(), spot); return; }
                     var goals = w.Units.Where(u => u.Team == 1 && (w.IsMarching(u.Id) || w.IsTarget(u.Id))).ToList(); if (goals.Count > 0) { foreach (var x in us.GroupBy(u => goals.MinBy(e => Vector2.Distance(e.Pos, u.Pos))!)) Do(OrderKind.AttackUnit, x.Where(u => u.Order.Target != x.Key.Id).ToList(), default, x.Key.Id); return; }
-                    if (w.Units.Find(u => u.Team == 0 && w.IsMarching(u.Id)) is { } ward) Do(OrderKind.Attack, us, w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, ward.Pos) < 9).OrderBy(e => Vector2.Distance(e.Pos, ward.Pos)).Select(e => (Vector2?)e.Pos).FirstOrDefault() ?? ward.Pos);
+                    if (w.Units.Find(u => u.Team == 0 && w.IsMarching(u.Id)) is { } ward) Do(OrderKind.Attack, us, w.Units.Where(e => e.Team == 1 && e.Kind != UnitKind.Decoy && Vector2.Distance(e.Pos, ward.Pos) < 9).OrderBy(e => Vector2.Distance(e.Pos, ward.Pos)).Select(e => (Vector2?)e.Pos).FirstOrDefault() ?? ward.Pos);
                     // Nobody to go after or to look after, so it is about the gate behind them.
                     else { Do(OrderKind.Attack, us.Where(u => u.Order.Kind == OrderKind.Move && Vector2.Distance(u.Pos, u.Start) <= 3).ToList(), us.Aggregate(Vector2.Zero, (a, u) => a + u.Start) / us.Count); foreach (var u in us) if (Vector2.Distance(u.Pos, u.Start) > 5) Do(OrderKind.Move, [u], u.Start); }
-                }; yield return new(Hands: mind); yield return new(_ => null, Hands: mind); if (text.Contains(" from the gate")) foreach (var o in g.Offer.Concat(g.S.Given)) yield return new(_ => o.Clone()); break;
+                }; yield return new(Hands: mind); yield return new(_ => null, Hands: mind); if (!text.Contains(" from the gate")) break;
+                // Nobody leaves the gate, whatever else he was told, and everybody fights from there.
+                Action<World, List<Unit>> post = (w, us) => { if (w.Tick % 10 == 5) foreach (var u in us) { var want = Vector2.Distance(u.Pos, u.Start) > 5 ? OrderKind.Move : OrderKind.Attack; if (u.Order.Kind != want || u.Order.Point != u.Start) w.Issue(new(0, want, [u.Id], u.Start)); } };
+                yield return new(Hands: post); yield return new(_ => null, Hands: post); foreach (var o in g.Offer.Concat(g.S.Given)) yield return new(_ => o.Clone()); break;
             default: throw new InvalidOperationException("No way to try out " + c.Kind);
         }
         static Package Edit(Package? p, Action<Package> f) { var x = p?.Clone() ?? new Package(); f(x); return x; } static void Shoots(List<Rule> l) { if (!l.Any(r => r.On && r.Do is Act.Shoot or Act.ShootStraight or Act.ShootAhead)) l.Add(new(Act.Shoot, new Condition(Cond.EnemyWithin, 8))); }
@@ -491,7 +602,7 @@ sealed class Trial(Game g, Eyes e)
 
     World Again(int start, Else? way, List<int> tags, int band)
     {
-        var w = g.S.Build(new Tuning(), start == 0 ? 1 : (ulong)(300 + start), start == 0 ? 0 : .25f); int at = 0, end = g.R.Frames.Count - 1, cap = Math.Max(end + 40 * World.Rate, (int)(g.S.SurviveFor * World.Rate) + 2); var log = g.W.Log; var given = new Dictionary<int, Package?>(); var ours = new Dictionary<Package, Package?>(ReferenceEqualityComparer.Instance); var made = new HashSet<object>(ReferenceEqualityComparer.Instance); Package? bare = null; bool bareMade = false;
+        var w = g.S.Build(new Tuning(), start == 0 ? 1 : (ulong)(300 + start), start == 0 ? 0 : start >= Hair ? .02f : .25f); int at = 0, end = g.R.Frames.Count - 1, cap = Math.Max(end + 40 * World.Rate, (int)(g.S.SurviveFor * World.Rate) + 2); var log = g.W.Log; var given = new Dictionary<int, Package?>(); var ours = new Dictionary<Package, Package?>(ReferenceEqualityComparer.Instance); var made = new HashSet<object>(ReferenceEqualityComparer.Instance); Package? bare = null; bool bareMade = false;
         while (w.Winner < 0 && w.Tick < cap)
         {
             bool now = way != null && (band < 0 || w.Units.Any(x => x.Team == 1 && e.All.TryGetValue(x.Id, out var l) && l.Band == band && w.Units.Any(u => u.Team == 0 && tags.Contains(u.Tag) && Vector2.Distance(u.Pos, x.Pos) < 15)));

@@ -81,6 +81,9 @@ public sealed record Cause(Fault Kind, int Squad, int Band, string Package, stri
     public string Short => Text.Split(". ")[0].TrimEnd('.') + ".";
 }
 
+/// <summary>A suspected cause that was played again without: how much better the same fight went, and whether it was enough to name it. <see cref="Mean"/> is the average over the varied starts.</summary>
+public sealed record Tryout(Cause Of, float First, bool Passed) { public Fault Kind => Of.Kind; public string Text => Of.Text; public float Mean => Of.Gain; }
+
 /// <summary>
 /// Finds out what decided a fight by playing it again. The same orders always give the same fight, so a suspected cause can be tested:
 /// take away that one thing, keep everything else, and see whether the result changes. A cause that makes no clear difference is not named,
@@ -100,7 +103,7 @@ public sealed partial class Inquest
     readonly Scenario _s; readonly Tuning _t; readonly List<(int Tick, Command Cmd)> _log = new(); readonly LabFight? _lab; readonly ulong _seed; readonly Recording _rec = new(); readonly int _protect, _winner, _end;
     readonly List<Package> _offer; readonly bool[] _raider; readonly float _raiders; readonly List<Band> _bands; readonly int[] _bandOfSquad; readonly float _theirs; CancellationToken _stop;
     /// <summary>What was tested and how much better it went, best first. For tests and for finding out why a card says what it says.</summary>
-    public readonly List<(Fault Kind, string Text, float First, float Mean, bool Passed)> Tried = new(); public int Runs; public bool Matched;
+    public readonly List<Tryout> Tried = new(); public int Runs; public bool Matched;
 
     /// <summary>A fight played with orders. Everything it needs is copied here, so it can be worked out on another thread while the game goes on.</summary>
     /// <param name="end">The frame the fight ended on.</param>
@@ -276,7 +279,7 @@ public sealed partial class Inquest
         for (int b = 0; b < best.Count; b++)
         {
             var s = tries[best[b]].S; int copies = last.Contains(b) ? 2 * Copies : Copies; float mean = Mean(b, copies); int up = Enumerable.Range(0, copies).Count(c => gain[b, c] > .03f);
-            bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add((s.Kind, s.Say(), first[best[b]], mean, ok)); if (ok) proven.Add((s, mean));
+            bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add(new(new(s.Kind, s.Tag, s.Band, s.Pack?.Name ?? "", s.Say(), mean), first[best[b]], ok)); if (ok) proven.Add((s, mean));
         }
         if (proven.Count == 0) return null; float most = proven.Max(x => x.Gain); return proven.Where(x => x.Gain >= Near * most).OrderByDescending(x => Exact(x.S)).ThenByDescending(x => _s.LessonSquad > 0 && x.S.Tag == _s.LessonSquad).ThenByDescending(x => x.Gain).First();
     }

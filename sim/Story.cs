@@ -23,6 +23,8 @@ public sealed class Story
     public Cause? Cause;
     /// <summary>What to try next. Only there when it answers a proven mistake.</summary>
     public string? Advice;
+    /// <summary>When two mistakes together lost the fight and none is told as the reason: the one of them that the advice is about, tried like any cause.</summary>
+    public Cause? Half;
     /// <summary>What to say at the moment it turned.</summary>
     public string AtTurn = "";
     /// <summary>How the fight ended, when that was not simply by everybody dying.</summary>
