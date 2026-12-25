@@ -66,6 +66,8 @@ public enum Fault
     Minerals,
     /// <summary>In a fight about something else than killing everyone: did not go for that, or was not where it had to be.</summary>
     Goal,
+    /// <summary>Did what an enemy captain was waiting for, and was charged for it.</summary>
+    Horn,
 }
 
 /// <summary>What decided a fight, proven by playing it again without it.</summary>
@@ -141,7 +143,7 @@ public sealed partial class Inquest
 
     sealed class Run { public World W = null!; public Facts F = null!; public float Score; }
 
-    [Flags] enum Hand { None, /* walking under fire turns into attacking */ Fight = 1, /* a squad that stands there being hit hits back */ Answer = 2, /* a squad with nothing to do joins the fight */ Join = 4, /* minerals are spent */ Spend = 8, /* the squad goes for the jammer once it is jammed */ Unjam = 16, /* clicks on one enemy become a plain attack */ Free = 32, /* the squad goes for whoever the fight is about, or guards them, or stays in the ring */ Goal = 64 }
+    [Flags] enum Hand { None, /* walking under fire turns into attacking */ Fight = 1, /* a squad that stands there being hit hits back */ Answer = 2, /* a squad with nothing to do joins the fight */ Join = 4, /* minerals are spent */ Spend = 8, /* the squad goes for the jammer once it is jammed */ Unjam = 16, /* clicks on one enemy become a plain attack */ Free = 32, /* the squad goes for whoever the fight is about, or guards them, or stays in the ring */ Goal = 64, /* the enemy's horns stay silent */ Hush = 128 }
 
     /// <summary>One thing taken away from a fight. Everything else, every order included, stays as it was.</summary>
     sealed record Change(int Tag, int Band, Func<Package?, Package?>? Swap, Hand Hands = 0)
@@ -192,6 +194,7 @@ public sealed partial class Inquest
                 else if (Near(u.Pos, e => e.Team == 1 && (w.IsMarching(e.Id) || w.IsTarget(e.Id))) is { } goal) { if (u.Order.Kind != OrderKind.AttackUnit || u.Order.Target != goal.Id) u.Order = new() { Kind = OrderKind.AttackUnit, Target = goal.Id }; }
                 else if (Near(u.Pos, e => e.Team == 0 && w.IsMarching(e.Id)) is { } ward) u.Order = new() { Kind = OrderKind.Attack, Point = Near(ward.Pos, e => e.Team == 1 && e.Fights) is { } foe && Vector2.Distance(foe.Pos, ward.Pos) < 9 ? foe.Pos : ward.Pos };
             }
+            if (ch.Hands.HasFlag(Hand.Hush)) w.Hush(1);
             if (ch.Hands.HasFlag(Hand.Spend) && w.Tick % 15 == 2) foreach (var b in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Barracks && u.Making.Count < 2).ToList()) w.Issue(new(0, OrderKind.Idle, [b.Id], Train: f.Favourite));
         }
         Package? Into(Package? p) { if (p == null) return bare ??= ch!.Swap!(null); return into.TryGetValue(p, out var x) ? x : into[p] = ch!.Swap!(p); }

@@ -10,7 +10,7 @@ public struct Order { public OrderKind Kind; public Vector2 Point; /* What was c
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
 public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Overtime = false, Doctrine? Learn = null, int Group = 0);
 
-public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built, HornRaised, HornBlown }
+public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built, HornRaised, HornLowered, HornBlown }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
 
 public sealed partial class Unit
@@ -292,7 +292,7 @@ public sealed partial class World
                 if (along < best) { best = along; hit = g; blocked = true; }
             }
             Events.Add(new(EvKind.Shot, u.Pos, hit.Pos, u.Id, hit.Id, 0));
-            Hurt(hit, u, u.S.Damage * (blocked ? 1 - hit.S.FrontBlock : 1), blocked);
+            Hurt(hit, u, u.S.Damage * (blocked ? 1 - hit.S.FrontBlock : 1) * (u.Charge > 0 ? Fury(u, hit) : 1), blocked);
             return;
         }
         float ang = MathF.Atan2(u.Pos.Y - t.Pos.Y, u.Pos.X - t.Pos.X);
@@ -300,7 +300,7 @@ public sealed partial class World
         t.MeleeFrom.Add((ang, Tick, u.Id));
         Events.Add(new(EvKind.Melee, u.Pos, t.Pos, u.Id, t.Id, 0));
         bool front = t.S.FrontBlock > 0 && Shielded(t, u.Pos);
-        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * (ChaseHurt(u) > 0 && Fleeing(t, u) ? 1 + ChaseHurt(u) : 1), front);
+        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * Fury(u, t), front);
     }
 
     /// <summary>Drops blows older than a second and a half, and any from this one attacker, who is about to strike again.</summary>

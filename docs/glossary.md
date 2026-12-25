@@ -99,7 +99,10 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **New units** (lab): the packages a base plan hands to what it trains, listed beside the squads.
 - **Captain**: a soldier who leads his squad with a flag and a horn. He is bigger, wears a great helm, and stands on a second, brass ring.
 - **Flag**: what a captain carries over his men, and what he is waiting for. **Hound**: a long torn pale pennant with a running hound; he charges when you give ground. **Ram**: a heavy dark square with a ram's skull; he charges when you stand your ground.
-- **Horn**: what a captain lifts to his mouth half a second before he charges. His animal stands in the air over him while it is up. It dies with him.
-- **Charge**: a few seconds in which a captain's whole squad runs and strikes much faster.
-- **Worn out**: what a squad is after a charge: slow, bent and grey. A yellow ring round each of them runs down like a clock.
+- **Horn**: what a captain lifts to his mouth 1.2 seconds before he charges. He stands still for it, and his animal stands in the air over him while it is up. He looks once more before he blows: change your stance in time and he lowers it again. It dies with him.
+- **Giving ground**: moving away from a captain's men. He judges by how many of your units within 7 have been doing it over the last second or so: 40% or more is giving ground, less than 25% is standing your ground, and in between he can't tell.
+- **Charge**: three seconds in which a captain's whole squad runs twice as fast, strikes harder and takes half the damage.
+- **Worn out**: what a squad is for three seconds after a charge: slow, bent and grey, and the best moment to hit it. A yellow ring round each of them runs down like a clock.
+- **Bait** (against a captain): a unit that does what the flag is waiting for while everybody else stays out of the captain's sight, so that the charge goes after it alone. Not the decoy, and not the package called Bait.
+- **Band** (code): squads that follow one captain. Those with the same number share him.
 - **Plan** (main menu): a fight drawn as marks on a small map: your units in blue, theirs in red, where they are heading, and a stroke for each wave still to come.

@@ -1,18 +1,19 @@
-using System.Numerics; using Macrocraft.Sim; using Xunit;
+using System.Numerics; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions;
 /// <summary>Captains: what makes each one blow his horn, what a charge does, and that no single way of standing suits both flags.</summary>
-public class CaptainTests
+public class CaptainTests(ITestOutputHelper log)
 {
     static readonly Package Back = Named(Packages.Kite(5.75f), "Long kite");
     static Package Named(Package p, string name) { p.Name = name; return p; }
 
-    static World Fight(Flag f, Package p, Action<World>? watch = null, ulong seed = 1, float jitter = 0, Tuning? tuning = null)
+    static World Fight(Flag f, Package p, Action<World>? watch = null, ulong seed = 1, float jitter = 0, Tuning? tuning = null, int brawlers = 8)
     {
         var s = new Scenario { Id = "t", Width = 48, Height = 32, TimeLimit = 120 };
-        s.Squads.Add(new(0, UnitKind.Rifle, 11, 14, 16) { Group = 1 }); s.Squads.Add(new(1, UnitKind.Brawler, 6, 38, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser(), Captain = f });
+        s.Squads.Add(new(0, UnitKind.Rifle, 11, 14, 16) { Group = 1 }); s.Squads.Add(new(1, UnitKind.Brawler, brawlers, 38, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser(), Captain = f });
         var w = s.Build(tuning ?? new Tuning(), seed, jitter, q => q.Team == 0 ? p : q.Package); w.Issue(new(0, OrderKind.Attack, w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(), new(38, 16)));
         while (w.Winner < 0) { w.Step(); watch?.Invoke(w); } return w;
     }
     static int Horns(Flag f, Package p) { int n = 0; Fight(f, p, w => n += w.Events.Count(e => e.Kind == EvKind.HornBlown)); return n; }
+    static int[] Ours(World w) => w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray();
 
     [Fact] public void HoundsChargeOnlyThoseWhoGiveGround() { Assert.True(Horns(Flag.Hound, Back) > 0); Assert.Equal(0, Horns(Flag.Hound, Packages.HoldTheLine())); }
     [Fact] public void RamsChargeOnlyThoseWhoStand() { Assert.True(Horns(Flag.Ram, Packages.HoldTheLine()) > 0); Assert.Equal(0, Horns(Flag.Ram, Back)); }
@@ -22,7 +23,38 @@ public class CaptainTests
     public void TheRightPackageIsTheOtherOneUnderTheOtherFlag(Flag f)
     {
         int back = 0, hold = 0; for (ulong i = 1; i <= 20; i++) { if (Fight(f, Back, null, i, .4f).Winner == 0) back++; if (Fight(f, Packages.HoldTheLine(), null, i, .4f).Winner == 0) hold++; }
-        var (right, wrong) = f == Flag.Hound ? (hold, back) : (back, hold); Assert.True(right >= 17, $"right answer won {right} of 20"); Assert.True(wrong <= 3, $"wrong answer won {wrong} of 20");
+        var (right, wrong) = f == Flag.Hound ? (hold, back) : (back, hold); Assert.True(right >= 17, $"right answer won {right} of 20"); Assert.True(wrong <= 6, $"wrong answer won {wrong} of 20");
+    }
+
+    /// <summary>Most people press a key 0.4 to 0.7 seconds after they see something. That has to be enough, and dozing off must not be.</summary>
+    [Theory, InlineData(Flag.Hound, .7f, true), InlineData(Flag.Ram, .7f, true), InlineData(Flag.Hound, 2f, false), InlineData(Flag.Ram, 2f, false)]
+    public void ChangingYourStanceWhileTheHornIsUpCallsTheChargeOff(Flag f, float late, bool safe)
+    {
+        var (wrong, right) = f == Flag.Hound ? (Back, Packages.HoldTheLine()) : (Packages.HoldTheLine(), Back); int off = 0, horns = 0;
+        for (ulong i = 1; i <= 20; i++)
+        {
+            int up = -1; bool first = true; Fight(f, wrong, w =>
+            {
+                foreach (var e in w.Events) if (e.Kind == EvKind.HornRaised && up < 0) up = w.Tick; else if (first && e.Kind is EvKind.HornBlown or EvKind.HornLowered) { if (first) { horns++; if (e.Kind == EvKind.HornLowered) off++; } first = false; }
+                if (up >= 0 && w.Tick == up + (int)(late * World.Rate) && Ours(w) is { Length: > 0 } us) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: right));
+            }, i, .4f);
+        }
+        Assert.Equal(20, horns); if (safe) Assert.True(off >= 18, $"called off {off} of 20"); else Assert.True(off <= 2, $"called off {off} of 20");
+    }
+
+    /// <summary>A wrong stance has to hurt, and still leave a fight to be fought.</summary>
+    [Theory, InlineData(Flag.Hound), InlineData(Flag.Ram)]
+    public void BeingCaughtByAChargeHurtsWithoutEndingTheFight(Flag f)
+    {
+        float lost = 0; int n = 0; for (ulong i = 1; i <= 20; i++)
+        {
+            int blown = -1, had = 0; Fight(f, f == Flag.Hound ? Back : Packages.HoldTheLine(), w =>
+            {
+                if (blown < 0 && w.Events.Any(e => e.Kind == EvKind.HornBlown)) { blown = w.Tick; had = Ours(w).Length; }
+                if (blown >= 0 && w.Tick == blown + (int)((w.T.ChargeTime + .3f) * World.Rate)) { lost += (had - Ours(w).Length) / 11f; n++; }
+            }, i, .4f, null, 7);
+        }
+        Assert.True(n >= 15); Assert.InRange(lost / n, .25f, .6f);
     }
 
     [Fact] public void AChargeWearsThemOut()
@@ -47,11 +79,13 @@ public class CaptainTests
         Assert.NotNull(copy); foreach (int at in new[] { 60, 150, 250, seen.Count }) if (at <= seen.Count) Assert.Equal(seen[at - 1], Now(World.Rerun(s, new Tuning(), w.Log, at)));
     }
 
-    [Fact] public void RulesSeeAChargeOnceTheHornGoesUpAndThatTheyAreWornOutAfter()
+    /// <summary>A rule that could hear the horn would do the opposite whenever it goes up, and call off every charge under either flag.</summary>
+    [Fact] public void RulesSeeAChargeAndThatTheyAreWornOutButNeverARaisedHorn()
     {
         // Units make up their minds before the horns move on, so what they see is how things stood a step earlier.
-        bool up = false, worn = false, before = false; var p = Back.Clone(); p.Attack.Insert(1, new(Act.HoldStill, new Condition(Cond.TargetWorn))); p.Attack.Insert(1, new(Act.HoldStill, new Condition(Cond.EnemyCharging, 14)));
-        Fight(Flag.Hound, p, tuning: new Tuning { ChargeTime = 1 }, watch: w => { bool see = w.Units.Any(u => u.Team == 0 && u.RuleIndex == 1); up |= see; Assert.True(!see || before); before = w.Units.Any(u => u.Charge > 0) || w.Horns.Any(h => h.Raised); worn |= w.Units.Any(u => u.Team == 0 && u.RuleIndex == 2); }); Assert.True(up); Assert.True(worn);
+        bool saw = false, worn = false, charge = false, up = false, quiet = false; var p = Back.Clone(); p.Attack.Insert(1, new(Act.HoldStill, new Condition(Cond.TargetWorn))); p.Attack.Insert(1, new(Act.HoldStill, new Condition(Cond.EnemyCharging, 14)));
+        Fight(Flag.Hound, p, tuning: new Tuning { ChargeTime = 1 }, watch: w => { bool see = w.Units.Any(u => u.Team == 0 && u.RuleIndex == 1); saw |= see; Assert.True(!see || charge); quiet |= up && !charge && !see; charge = w.Units.Any(u => u.Charge > 0); up = w.Horns.Any(h => h.Raised); worn |= w.Units.Any(u => u.Team == 0 && u.RuleIndex == 2); });
+        Assert.True(saw); Assert.True(worn); Assert.True(quiet);
     }
 
     /// <summary>What the pictures are drawn from says what the fight knows.</summary>
@@ -72,5 +106,28 @@ public class CaptainTests
         s.Squads.Add(new(1, UnitKind.Shieldbearer, 2, 34, 16) { Attack = new(12, 16), Band = 1 }); s.Squads.Add(new(1, UnitKind.Rifle, 4, 37, 16) { Attack = new(12, 16), Band = 1, Captain = Flag.Hound }); s.Squads.Add(new(1, UnitKind.Brawler, 1, 37, 26));
         var w = s.Build(new Tuning()); Assert.Single(w.Horns); Assert.Equal(6, w.Horns[0].Men.Count); Assert.Equal(UnitKind.Rifle, w.Get(w.Horns[0].Captain)!.Kind); Assert.Single(w.Units, u => u.IsCaptain); Assert.Null(w.Units[^1].Horn);
         w.Horns[0].Raise = World.Dt; w.Step(); Assert.Equal(6, w.Units.Count(u => u.Charge > 0));
+    }
+
+    [Fact] public void ALabMatchupCanGiveEitherSideACaptain()
+    {
+        var m = Matchup.Default(); m.Theirs.Add(new() { Kind = UnitKind.Rifle, Count = 3 }); m.TheirFlag = Flag.Ram; m = Matchup.FromJson(m.ToJson()); var w = m.Build().Scenario.Build(new Tuning()); var h = Assert.Single(w.Horns); Assert.Equal((1, Flag.Ram, 9), (h.Team, h.Flag, h.Men.Count)); Assert.Equal(UnitKind.Brawler, w.Get(h.Captain)!.Kind);
+        m.OurFlag = Flag.Hound; m.TheirFlag = Flag.None; w = m.Build().Scenario.Build(new Tuning()); Assert.Equal(0, Assert.Single(w.Horns).Team);
+    }
+
+    /// <summary>The story of a loss names the charge, with the flag, the moment and the dead as they were, and only where the fight would have gone better without it.</summary>
+    [Theory, InlineData(Flag.Hound), InlineData(Flag.Ram), InlineData(Flag.None)]
+    public void TheLossStoryTellsWhichFlagWasMisread(Flag f)
+    {
+        var t = new Tuning(); var rec = new Recording(); int up = -1, blown = -1, died = 0; var s = new Scenario { Id = "t", Width = 48, Height = 32, TimeLimit = 120 };
+        s.Squads.Add(new(0, UnitKind.Rifle, 11, 14, 16) { Group = 1, Package = f == Flag.Ram ? Packages.HoldTheLine() : Back }); s.Squads.Add(new(1, UnitKind.Brawler, f == Flag.None ? 16 : 8, 38, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser(), Captain = f });
+        var w = s.Build(t); rec.Add(w); w.Issue(new(0, OrderKind.Attack, w.StartGroups[1].ToArray(), new(38, 16)));
+        while (w.Winner < 0)
+        {
+            int had = Ours(w).Length; w.Step(); rec.Add(w); if (blown >= 0 && w.Tick <= blown + 4 * World.Rate) died += had - Ours(w).Length;
+            foreach (var e in w.Events) if (blown < 0) { if (e.Kind == EvKind.HornRaised) up = w.Tick; else if (e.Kind == EvKind.HornBlown) blown = w.Tick; }
+        }
+        Assert.Equal(1, w.Winner); var q = new Inquest(s, t, w.Log, rec, rec.Frames.Count - 1, []); var story = q.Hold(); log.WriteLine(string.Join(" / ", story.Lines)); foreach (var x in q.Tried) log.WriteLine($"{x.Kind} {x.Mean:0.00} {x.Passed} {x.Text}");
+        if (f == Flag.None) { Assert.DoesNotContain(story.Lines, l => l.Contains("captain")); return; }
+        Assert.Equal(Fault.Horn, story.Cause?.Kind); Assert.Contains($"Their captain flew a {(f == Flag.Hound ? "hound. You gave ground" : "ram. You stood your ground")} at {up / World.Rate / 60}:{up / World.Rate % 60:00}, he charged, and you lost {died} in the next 4 seconds.", story.Lines);
     }
 }

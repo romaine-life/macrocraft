@@ -30,6 +30,7 @@ public sealed partial class Inquest
                 foreach (var s in Look(f, -1, -1, p)) if (each.All(m => m.Any(x => !x.Common && x.Kind == s.Kind && ReferenceEquals(x.Pack, p)))) yield return s;
         }
         if (_s.HasObjective) { var goal = f.Tags.Select(t => Aside(f, t)).OfType<Suspect>().ToList(); foreach (var s in goal) yield return s; if (goal.Count > 1 && goal.Count == f.Tags.Count && Aside(f, -1) is { } nobody) yield return nobody; }
+        if (Charged(f) is { } horn) yield return horn;
         if (_s.Economy && _rec.Frames[^1].Minerals is var left && left >= 3 * _t[f.Favourite].Cost) yield return new() { Kind = Fault.Minerals, Tag = -1, Band = -1, Ways = [new(-1, -1, null, Hand.Spend)], Say = () => $"You still had {left:0} minerals to spend when it ended." };
     }
     /// <summary>The bands a squad traded blows with.</summary>
@@ -64,7 +65,7 @@ public sealed partial class Inquest
     /// Of the causes that mattered about as much, the one that says most exactly what went wrong is told. What the player's hands left undone comes first, and a whole package
     /// last: "Kite against the rifles" is all there is to say in a fight where its rules can't be changed, but otherwise the rule itself says more.
     /// </summary>
-    int Exact(Suspect s) => s.Kind switch { Fault.Goal => 7, Fault.Unused or Fault.Late or Fault.Still or Fault.Walk => 6, Fault.Chase when !s.Common => 5, Fault.Alone => 3, Fault.Package => Edits || s.Pack == null ? 1 : 3, Fault.Rule => 2, Fault.Planted or Fault.Led when !Edits && s.Pack != null => 2, _ => 4 };
+    int Exact(Suspect s) => s.Kind switch { Fault.Goal => 7, Fault.Unused or Fault.Late or Fault.Still or Fault.Walk => 6, Fault.Horn => 5, Fault.Chase when !s.Common => 5, Fault.Alone => 3, Fault.Package => Edits || s.Pack == null ? 1 : 3, Fault.Rule => 2, Fault.Planted or Fault.Led when !Edits && s.Pack != null => 2, _ => 4 };
 
     /// <summary>What may have gone wrong between a squad and a band because of the package it carried, or for want of one.</summary>
     List<Suspect> Look(Facts f, int tag, int band, Package? p)

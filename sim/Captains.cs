@@ -19,17 +19,20 @@ public sealed partial class Tuning
 {
     /// <summary>How near your men have to be before a captain judges them, and for how long he watches first.</summary>
     public float HornReach = 7f, HornPatience = 1.4f;
-    /// <summary>Seconds the horn is up before the charge starts, and seconds before it can sound again.</summary>
-    public float HornRaise = 0.5f, HornRest = 9f;
-    /// <summary>You are giving ground when, over the last second or so, this share of your men there were moving away.</summary>
-    public float GivingGround = 0.4f, GroundMemory = 0.8f;
-    public float ChargeTime = 3.6f, ChargeSpeed = 2f, ChargeReload = 3f, ChargeChase = 5f, ChargeGuard = 0.5f;
+    /// <summary>Seconds the horn is up before the charge starts, long enough to see it and press a key, and seconds before it can sound again.</summary>
+    public float HornRaise = 1.2f, HornRest = 9f;
+    /// <summary>Your men there are giving ground when at least the first share of them were moving away over the last second or so, and standing when fewer than the second were. In between he can't tell, and leaves things as they are.</summary>
+    public float GivingGround = 0.4f, StandingGround = 0.25f;
+    /// <summary>How far back he remembers how you moved, and how far once the horn is up, when he looks closer.</summary>
+    public float GroundMemory = 0.8f, HornMemory = 0.27f;
+    /// <summary>What a charge does, and what it costs them afterwards.</summary>
+    public float ChargeTime = 3f, ChargeSpeed = 2f, ChargeReload = 1.5f, ChargeChase = 1.5f, ChargeGuard = 0.5f;
     public float WornTime = 3f, WornSpeed = 0.5f, WornReload = 0.4f;
 
     static readonly (string Label, float Min, float Max, float Step, string Field)[] HornFields =
     [
         ("Judges your men within", 2, 14, 0.5f, "HornReach"), ("Watches for (seconds)", 0, 5, 0.1f, "HornPatience"), ("Horn up before the charge (seconds)", 0, 3, 0.05f, "HornRaise"), ("From one horn to the next (seconds)", 2, 40, 0.5f, "HornRest"),
-        ("Share moving back that counts as giving ground", 0.1f, 0.9f, 0.05f, "GivingGround"), ("Remembers how you moved for (seconds)", 0.1f, 4, 0.1f, "GroundMemory"),
+        ("Giving ground: share moving back, at least", 0.1f, 0.9f, 0.05f, "GivingGround"), ("Standing your ground: share moving back, under", 0.05f, 0.9f, 0.05f, "StandingGround"), ("Remembers how you moved for (seconds)", 0.1f, 4, 0.1f, "GroundMemory"), ("The same while the horn is up", 0.03f, 4, 0.03f, "HornMemory"),
         ("Charge: how long (seconds)", 0.1f, 8, 0.1f, "ChargeTime"), ("Charge: speed", 1, 4, 0.1f, "ChargeSpeed"), ("Charge: reload speed", 1, 5, 0.1f, "ChargeReload"), ("Charge: extra damage to units running away", 0, 8, 0.25f, "ChargeChase"), ("Charge: share of damage shrugged off", 0, 1, 0.05f, "ChargeGuard"),
         ("Worn out: how long (seconds)", 0, 10, 0.1f, "WornTime"), ("Worn out: speed", 0.1f, 1, 0.05f, "WornSpeed"), ("Worn out: reload speed", 0.1f, 1, 0.05f, "WornReload"),
     ];
@@ -56,6 +59,8 @@ public sealed class Horn
     public int Team, Captain, Band; public Flag Flag; public readonly List<Unit> Men = new();
     /// <summary>How long your men have been near; seconds until a raised horn sounds; seconds until it can be raised again.</summary>
     public float Watched, Raise, Rest;
+    /// <summary>Which share of your men near him is giving ground, as he sees it now.</summary>
+    public float Giving;
     public bool Raised => Raise > 0;
 }
 
@@ -63,8 +68,8 @@ public sealed class Horn
 public static class Flags
 {
     public static string Name(Flag f) => f switch { Flag.Hound => "Hound", Flag.Ram => "Ram", _ => "No flag" };
-    /// <summary>The whole of it in one sentence: "Hound: charges when you give ground."</summary>
-    public static string Says(Flag f) => f switch { Flag.Hound => "Hound: charges when you give ground.", Flag.Ram => "Ram: charges when you stand your ground.", _ => "" };
+    /// <summary>The whole of it in one sentence: "Hound: charges when you give ground." A captain of your own waits for the enemy instead.</summary>
+    public static string Says(Flag f, bool ours = false) => f switch { Flag.Hound => $"Hound: charges when {(ours ? "they" : "you")} give ground.", Flag.Ram => $"Ram: charges when {(ours ? "they stand their" : "you stand your")} ground.", _ => "" };
 }
 
 public sealed partial class World
@@ -86,12 +91,18 @@ public sealed partial class World
         foreach (var u in Units) if (u.Charge > 0) { if ((u.Charge -= Dt) <= 0) { u.Charge = 0; u.Worn = T.WornTime; } } else if (u.Worn > 0) u.Worn = MathF.Max(0, u.Worn - Dt);
         foreach (var h in Horns)
         {
-            h.Men.RemoveAll(m => !m.Alive); if (h.Rest > 0) h.Rest -= Dt; if (h.Flag == Flag.None || Get(h.Captain) is not { } c) { h.Raise = 0; continue; }
-            var (near, giving) = Ground(h);
-            if (h.Raised) { if ((h.Raise -= Dt) <= 0) Sound(h, c); continue; }
+            h.Men.RemoveAll(m => Get(m.Id) == null); if (h.Rest > 0) h.Rest -= Dt; if (h.Flag == Flag.None || Get(h.Captain) is not { } c) { h.Raise = 0; continue; }
+            var (near, giving) = Ground(h); h.Giving = giving;
+            // He stops to blow it, so there is a moment to pick him out.
+            if (h.Raised)
+            {
+                c.MoveTo = null; c.Fire = null; if ((h.Raise -= Dt) > 0) continue; h.Raise = 0; h.Watched = 0;
+                // He looks once more before he blows. Whoever changed their stance in time has called the charge off.
+                if (near > 0 && (h.Flag == Flag.Hound ? giving < T.StandingGround : giving >= T.GivingGround)) Events.Add(new(EvKind.HornLowered, c.Pos, c.Pos, c.Id, (int)h.Flag, giving)); else Sound(h, c); continue;
+            }
             if (near == 0) { h.Watched = MathF.Max(0, h.Watched - Dt); continue; }
             h.Watched += Dt; if (h.Watched < T.HornPatience || h.Rest > 0) continue;
-            if (giving >= T.GivingGround != (h.Flag == Flag.Hound)) continue;
+            if (h.Flag == Flag.Hound ? giving < T.GivingGround : giving >= T.StandingGround) continue;
             h.Raise = MathF.Max(Dt, T.HornRaise); Events.Add(new(EvKind.HornRaised, c.Pos, c.Pos, c.Id, (int)h.Flag, h.Raise));
         }
     }
@@ -104,34 +115,37 @@ public sealed partial class World
         {
             if (u.Team == h.Team || !u.Kind.IsSoldier()) continue; Unit? m = null; float bd = T.HornReach; foreach (var x in h.Men) { float g = Gap(u, x); if (g <= bd) { bd = g; m = x; } }
             if (m == null) continue; bool back = u.Vel.LengthSquared() > .5f && Vector2.Dot(Dir(u.Vel), Dir(u.Pos - m.Pos)) > .3f;
-            u.Giving += ((back ? 1 : 0) - u.Giving) * MathF.Min(1, Dt / MathF.Max(Dt, T.GroundMemory)); giving += u.Giving; near++;
+            u.Giving += ((back ? 1 : 0) - u.Giving) * MathF.Min(1, Dt / MathF.Max(Dt, h.Raised ? T.HornMemory : T.GroundMemory)); giving += u.Giving; near++;
         }
         return (near, near == 0 ? 0 : giving / near);
     }
 
     void Sound(Horn h, Unit c)
     {
-        h.Raise = 0; h.Rest = T.HornRest; h.Watched = 0; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
+        h.Rest = T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
         foreach (var m in h.Men) { m.Charge = T.ChargeTime; m.Worn = 0; }
     }
+
+    /// <summary>Keeps one side's horns down for the next step. For working out what a charge was worth.</summary>
+    public void Hush(int team) { foreach (var h in Horns) if (h.Team == team) { h.Raise = 0; h.Rest = MathF.Max(h.Rest, .5f); } }
 
     float Vigour(Unit u) => u.Charge > 0 ? T.ChargeSpeed : u.Worn > 0 ? T.WornSpeed : 1;
     float Hands(Unit u) => u.Charge > 0 ? T.ChargeReload : u.Worn > 0 ? T.WornReload : 1;
     /// <summary>Swings without breaking stride: runners always, anyone else with a blade while charging.</summary>
     static bool OnTheRun(Unit u) => u.S.HitsOnTheRun || (u.Charge > 0 && u.S.Range < 2);
-    float ChaseHurt(Unit u) => u.S.ChaseBonus + (u.Charge > 0 ? T.ChargeChase : 0);
-    /// <summary>What anyone can see, rules included: this unit is charging, or its horn has just gone up.</summary>
-    static bool Charging(Unit e) => e.Charge > 0 || e.Horn is { Raised: true };
+    /// <summary>How much harder one unit hits another that is running from it. Runners always punish running, and so does anyone who is charging.</summary>
+    float Fury(Unit u, Unit t) { float more = u.S.ChaseBonus + (u.Charge > 0 ? T.ChargeChase : 0); return more > 0 && Fleeing(t, u) ? 1 + more : 1; }
 
+    // A rule sees a charge once it has begun. A raised horn is for people: it only goes up against the wrong stance, so "do the opposite when it goes up" would call off every charge under either flag.
     bool HoldsHorns(Unit u, Condition c, Unit? t)
     {
         if (c.Kind == Cond.TargetWorn) return t is { Worn: > 0 };
-        if (c.Kind == Cond.EnemyCharging) foreach (var e in _seen[u.Team]) if (e.Alive && Charging(e) && Gap(u, e) <= c.Value) return true; return false;
+        if (c.Kind == Cond.EnemyCharging) foreach (var e in _seen[u.Team]) if (e is { Alive: true, Charge: > 0 } && Gap(u, e) <= c.Value) return true; return false;
     }
     string NowHorns(Unit u, Condition c, Unit? t)
     {
         if (c.Kind == Cond.TargetWorn) return t == null ? "it has no target" : t.Worn > 0 ? $"for {MathF.Max(.1f, t.Worn):0.0} more seconds" : "it still has its breath";
-        Unit? near = null; float bd = float.MaxValue; foreach (var e in _seen[u.Team]) if (e.Alive && Charging(e) && Gap(u, e) < bd) { bd = Gap(u, e); near = e; } return near == null ? "nobody is charging" : $"the nearest is {D(bd)} away";
+        Unit? near = null; float bd = float.MaxValue; foreach (var e in _seen[u.Team]) if (e is { Alive: true, Charge: > 0 } && Gap(u, e) < bd) { bd = Gap(u, e); near = e; } return near == null ? "nobody is charging" : $"the nearest is {D(bd)} away";
     }
 }
 
@@ -154,6 +168,8 @@ public partial struct UnitFrame
     public Flag Flag;
     /// <summary>He is the captain, who carries the flag and the horn.</summary>
     public bool Captain;
+    /// <summary>The captain this unit follows while he lives, by id, or 0.</summary>
+    public int Leader;
     /// <summary>The horn of this unit's squad is up. It runs from just above 0 to 1, when the charge starts, and is 0 when no horn is up.</summary>
     public float Horn;
     /// <summary>Seconds of the charge left, and seconds it stays worn out after one. Zero when it isn't.</summary>
@@ -161,7 +177,7 @@ public partial struct UnitFrame
     internal void FillHorn(Unit u, World w)
     {
         Charging = u.Charge; WornOut = u.Worn; if (u.Horn is not { } h || w.Get(h.Captain) == null) return;
-        Flag = h.Flag; Captain = h.Captain == u.Id; Horn = h.Raised ? 1 - Share(h.Raise, w.T.HornRaise) * .99f : 0;
+        Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; Horn = h.Raised ? 1 - Share(h.Raise, w.T.HornRaise) * .99f : 0;
     }
 }
 

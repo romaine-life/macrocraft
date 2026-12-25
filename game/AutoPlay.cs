@@ -84,10 +84,10 @@ public partial class AutoPlay : Node
             default: GD.PushError("Unknown step " + s); break;
         }
     }
-    /// <summary>"Harpooner 3,Rifle 6 v Lobber 3": a fight on open ground, both sides with their usual packages, the enemy attacking.</summary>
+    /// <summary>"Harpooner 3,Rifle 6 v Lobber 3 Hound": a fight on open ground, both sides with their usual packages, the enemy attacking. A flag after a squad gives its side a captain.</summary>
     static Scenario Match(string s)
     {
-        var m = new Matchup(); var sides = s.Split(" v "); for (int t = 0; t < 2; t++) foreach (var q in sides[t].Split(',')) { var w = q.Trim().Split(' '); var k = Enum.Parse<UnitKind>(w[0]); (t == 0 ? m.Ours : m.Theirs).Add(new() { Kind = k, Count = int.Parse(w[1]), Package = Packages.Usual(k, t == 1) }); }
+        var m = new Matchup(); var sides = s.Split(" v "); for (int t = 0; t < 2; t++) foreach (var q in sides[t].Split(',')) { var w = q.Trim().Split(' '); var k = Enum.Parse<UnitKind>(w[0]); (t == 0 ? m.Ours : m.Theirs).Add(new() { Kind = k, Count = int.Parse(w[1]), Package = Packages.Usual(k, t == 1) }); if (w.Length > 2) { var f = Enum.Parse<Flag>(w[2]); if (t == 0) m.OurFlag = f; else m.TheirFlag = f; } }
         return m.Build().Scenario;
     }
     /// <summary>Gives orders at odd moments and reports how long each took to be acted on and to be drawn.</summary>

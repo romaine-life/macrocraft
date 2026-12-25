@@ -47,7 +47,7 @@ public static partial class Drills
         ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside", "stand-for-a-hound", "back-from-a-ram"]),
         ("Specialists", "Units with a trick of their own.", ["past-the-shield", "kegs-apart", "one-patient", "lights-out"]),
     ];
-    static List<Drill> Sorted() { var all = Make().Concat(Abilities()).ToList(); var order = Chapters.SelectMany(c => c.Ids).ToList(); return all.OrderBy(d => order.IndexOf(d.Id) is var i and >= 0 ? i : 999).ToList(); }
+    static List<Drill> Sorted() { var all = Make().Concat(Abilities()).Concat(Captains()).ToList(); var order = Chapters.SelectMany(c => c.Ids).ToList(); return all.OrderBy(d => order.IndexOf(d.Id) is var i and >= 0 ? i : 999).ToList(); }
     public static readonly IReadOnlyList<Drill> All = Sorted();
 
     static List<Drill> Make() =>

@@ -15,6 +15,7 @@ switch (args.FirstOrDefault())
     case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
     case "hunt": Search.Run(Num(0, 40), false, rest.Contains("harder")); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
+    case "captains": CaptainProbe.Run(rest); return 0;
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1), rest.ElementAtOrDefault(2) ?? "", (int)Num(3, -1)); return 0;
     default: 
         Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
@@ -26,5 +27,6 @@ switch (args.FirstOrDefault())
         Console.WriteLine("trace fight [seconds] [plain]       tells one later fight every few seconds");
         Console.WriteLine("hunt [seconds] [harder]             one package that wins every fight, of the campaign or of the harder ones");
         Console.WriteLine("search [seconds]                    solve, then hunt");
+        Console.WriteLine("captains [us=11] [them=6] [react] [Name=value...]   the same two armies under each flag");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }

@@ -9,6 +9,8 @@ public sealed class Matchup
     public sealed class Entry { public UnitKind Kind { get; set; } public int Count { get; set; } = 6; public Package? Package { get; set; } }
     public List<Entry> Ours { get; set; } = new(); public List<Entry> Theirs { get; set; } = new();
     public Ground Ground { get; set; } public LabOrder OurOrder { get; set; } public LabOrder TheirOrder { get; set; }
+    /// <summary>The flag each side's captain flies, if it has one. The whole side follows him.</summary>
+    public Flag OurFlag { get; set; } public Flag TheirFlag { get; set; }
     public const int MaxSquads = 3, MaxCount = 20; public const string Id = "own-matchup";
 
     public static Matchup Default() => new() { Ours = { new() { Kind = UnitKind.Rifle, Count = 8, Package = Packages.Kite() } }, Theirs = { new() { Kind = UnitKind.Brawler, Count = 6, Package = Packages.Chaser() } } };
@@ -35,6 +37,11 @@ public sealed class Matchup
                 s.Squads.Add(new(team, e.Kind, e.Count, team == 0 ? x : w - x, h / 2) { Package = e.Package, PerRow = most, Group = team == 0 ? group++ : 0, Attack = team == 1 && TheirOrder == LabOrder.Attack ? new Vector2(front - 3, h / 2) : null });
                 x -= deep / 2 + 0.8f;
             }
+        }
+        // He walks with the biggest squad.
+        foreach (var (team, flag) in new[] { (0, OurFlag), (1, TheirFlag) })
+        {
+            if (flag == Flag.None) continue; int with = s.Squads.IndexOf(s.Squads.Where(q => q.Team == team).MaxBy(q => q.Count)!); for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i].Team == team) s.Squads[i] = s.Squads[i] with { Band = 1, Captain = i == with ? flag : Flag.None };
         }
         return new(s, null, OurOrder);
     }

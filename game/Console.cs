@@ -166,6 +166,7 @@ public partial class SelectionPanel : Drawn
         Text(new(x, 38), st.Name, 24, u.Team == 0 ? Ui.Text : new("ffb59e")); Text(new(x, 62), $"{MathF.Ceiling(u.Hp):0} / {u.MaxHp:0} health", 17, Grid.Soft); Bar(new(x, 72, 260, 6), share, u.Team == 1 ? Ui.Theirs : HealthTint(share));
         if (st.Damage > 0) Text(new(x, 104), $"Damage {st.Damage:0.#}   Reach {st.Range:0.#}   Speed {st.Speed:0.#}", 17, Grid.Soft);
         if (u.Team == 0 && !u.Kind.IsBuilding()) Text(new(x, 130), u.Package == null ? "Manual: does only what you say" : $"Running {u.Package.Name}", 17, B.Tint(u.Package)); else if (u.Team == 1 && u.Package != null && (B.Replaying || Profile.Knows(B.Sc))) Text(new(x, 130), $"Running {u.Package.Name}: {u.Package.Note}", 17, Grid.Soft, Size.X - x - 16);
+        if (u.Flag != Flag.None) Text(new(x, 156), FlagWords.Of(u), 17, Ui.Accent, Size.X - x - 16);
     }
 }
 
