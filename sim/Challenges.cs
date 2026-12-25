@@ -227,14 +227,14 @@ public static class Challenges
     static Scenario TheFlag() => new()
     {
         Id = "the-flag", Title = "The one with the flag", About = "Take out their captain", Width = 98, Height = 40, CanEdit = true, Walls = [new(41, 12, 7, 3), new(41, 25, 7, 3)],
-        Brief = "Twelve brawlers under a hound flag. There are too many to stand against, and if you give ground they charge. All of that hangs on one captain, and he keeps well behind them.",
+        Brief = "Fifteen brawlers under a hound flag. There are too many to stand against, and if you give ground they charge. All of that hangs on one captain, and he keeps well behind them.",
         Hint = "When the captain falls, nobody blows the horn. F throws a hook at the mouse and drags over the first one it hits.",
         Lesson = "Hide the harpooners behind the wall and let the brawlers walk past. The captain comes last, all alone. Pull him over, kill him, and backing off is safe again.", Answers = [Fault.Package, Fault.Far, Fault.Close, Fault.Chase, Fault.Aim],
         Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.HookAndHaul() },
         Squads =
         {
             new(0, UnitKind.Rifle, 11, 32, 20) { Group = 1, PerRow = 6 }, new(0, UnitKind.Harpooner, 3, 34, 11) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Brawler, 12, 76, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Chaser(), PerRow = 4, Band = 1 },
+            new(1, UnitKind.Brawler, 15, 76, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Chaser(), PerRow = 5, Band = 1 },
             new(1, UnitKind.Rifle, 1, 94, 20) { Attack = new(18, 20), Delay = 2, Package = Packages.Behind(), Captain = Flag.Hound, Band = 1 },
         },
     };
