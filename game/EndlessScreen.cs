@@ -36,6 +36,8 @@ public partial class EndlessScreen : Control
         left.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, new HBoxContainer().With(Ui.Label("Tries left", 20).Fill(), new TryMarks(r.Tries)), Ui.Label($"Losing a round costs one, and so does walking out. Every {EndlessRun.Relief}th round you beat gives one back.", 17, Ui.Dim, true), new HSeparator(), Ui.Label($"Rounds beaten: {r.Beaten}. Best so far: {best}.", 19), Ui.Btn("Give up this run", GiveUp, 17));
 
         var s = r.Fight(Profile.Tuning); var right = Col(12); cols.AddChild(Plate(right).Fill()); right.With(Ui.Label(s.Title, 38), Ui.Label(s.Brief, 22, null, true), Ui.Label(s.Hint, 19, Ui.Dim, true));
+        // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
+        if (s.Squads.Any(q => q.Captain != Flag.None)) right.AddChild(Ui.Label($"Their captains carry flags, and you'll only see which when they come. {Flags.Says(Flag.Hound)} {Flags.Says(Flag.Ram)}", 19, null, true));
         var them = new HBoxContainer(); them.AddThemeConstantOverride("separation", 26); them.AddChild(Middle(Ui.Label("They bring", 20, Ui.Dim))); foreach (var t in EndlessRounds.Enemies(s)) them.AddChild(Face(t, 1, 60)); right.AddChild(them);
         right.AddChild(new MapPicture(s) { SizeFlagsVertical = SizeFlags.ExpandFill, Them = true });
         if (r.Owed)
@@ -49,11 +51,11 @@ public partial class EndlessScreen : Control
 
     void Choose(EndlessRun? was, int best)
     {
-        if (was != null) _page.AddChild(Plate(Col(6).With(Ui.Label($"The run is over. You beat {Rounds(was.Beaten)}.", 34), Ui.Label(was.Beaten >= best && was.Beaten > 0 ? "That's your best yet. The rounds are always the same, so you know what's waiting." : $"Your best is {Rounds(best)}. The rounds are always the same, so you know what's waiting.", 20, Ui.Dim, true)))); else if (best > 0) _page.AddChild(Ui.Label($"Your best is {Rounds(best)}.", 22));
+        if (was != null) _page.AddChild(Plate(Col(6).With(Ui.Label($"The run is over. You beat {Rounds(was.Beaten)}.", 34), Ui.Label(was.Beaten >= best && was.Beaten > 0 ? "That's your best yet. The same rounds come every time, but not under the same flags." : $"Your best is {Rounds(best)}. The same rounds come every time, but not under the same flags.", 20, Ui.Dim, true)))); else if (best > 0) _page.AddChild(Ui.Label($"Your best is {Rounds(best)}.", 22));
         _page.AddChild(Ui.Label("Pick an army to start with", 26)); var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; row.AddThemeConstantOverride("separation", 26); _page.AddChild(row);
         for (int i = 0; i < EndlessRun.Starts.Length; i++)
         {
-            var (name, help, army) = EndlessRun.Starts[i]; int n = i; void Go() { Profile.I.Endless = EndlessRun.New(n); Profile.Save(); Build(); } _pick.Add(Go); var v = Col(14); v.With(Ui.Label(name, 34), Ui.Label(help, 20, Ui.Dim, true)); foreach (var a in army) v.AddChild(Row(a, 84));
+            var (name, help, army) = EndlessRun.Starts[i]; int n = i; void Go() { Profile.I.Endless = EndlessRun.New(n, (int)(GD.Randi() >> 1)); Profile.Save(); Build(); } _pick.Add(Go); var v = Col(14); v.With(Ui.Label(name, 34), Ui.Label(help, 20, Ui.Dim, true)); foreach (var a in army) v.AddChild(Row(a, 84));
             var go = Ui.Btn($"Start with {name.ToLowerInvariant()} ({i + 1})", Go, 22); go.CustomMinimumSize = new(0, 58); v.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, go); row.AddChild(Plate(v).Fill());
         }
     }

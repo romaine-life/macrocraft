@@ -33,6 +33,25 @@ public class EndlessTests
         var run = EndlessRun.New(2); run.Begin(); run.Win(run.Fight(T).Build(T)); var back = JsonSerializer.Deserialize<EndlessRun>(JsonSerializer.Serialize(run))!;
         Assert.Equal(run.Round, back.Round); Assert.Equal(run.Tries, back.Tries); Assert.Equal(run.Army, back.Army); Assert.True(back.Owed); Assert.Equal(run.Offers(T).Select(Troop.List), back.Offers(T).Select(Troop.List));
     }
+    static List<(float At, Flag Flag)> Raised(EndlessRun run) => run.Fight(T).Squads.Where(q => q.Captain != Flag.None).Select(q => (q.At, q.Captain)).ToList();
+    [Fact] public void TheFlagsStayPutUntilTheClockStartsAndChangeWithTheNextTry()
+    {
+        // What the page between the rounds is made from and what is then fought are one and the same.
+        var run = EndlessRun.New(0, 5); Assert.NotEmpty(Raised(run)); Assert.Equal(Raised(run), Raised(run)); var back = JsonSerializer.Deserialize<EndlessRun>(JsonSerializer.Serialize(run))!; Assert.Equal(Raised(run), Raised(back));
+        var seen = new HashSet<Flag>(); for (int i = 0; i < 20; i++) { seen.Add(Raised(run)[0].Flag); run.Fought++; } Assert.Equal(2, seen.Count);
+        int fought = run.Fought; run.Begin(); Assert.Equal(fought + 1, run.Fought); back = JsonSerializer.Deserialize<EndlessRun>(JsonSerializer.Serialize(run))!; Assert.Equal(run.Fought, back.Fought); Assert.Equal(run.Seed, back.Seed);
+    }
+    [Fact] public void EveryRoundHasAFlagAndWhoeverComesTogetherFollowsOne()
+    {
+        bool mixed = false;
+        for (int seed = 0; seed < 12; seed++) for (int round = 1; round <= 20; round++)
+        {
+            var run = EndlessRun.New(0, seed); run.Round = round; var s = run.Fight(T); var raised = Raised(run); Assert.NotEmpty(raised); Assert.DoesNotContain(s.Squads, q => q.Team == 0 && (q.Captain != Flag.None || q.Band != 0));
+            Assert.Equal(raised.Count, s.Squads.Where(q => q.Band > 0).Select(q => q.Band).Distinct().Count()); Assert.Equal(raised.Count, s.Build(T).Horns.Count(h => h.Flag != Flag.None && h.Captain != 0) + s.Squads.Where(q => q.Captain != Flag.None && q.At > 0).Count());
+            if (round < EndlessRun.Mixed) Assert.Single(raised.Select(r => r.Flag).Distinct()); else mixed |= raised.Select(r => r.Flag).Distinct().Count() > 1;
+        }
+        Assert.True(mixed);
+    }
     [Fact] public void EveryRoundIsSoundAndBiggerThanTheOneBefore()
     {
         float last = 0;

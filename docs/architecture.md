@@ -13,7 +13,7 @@
 - `tests/`: `dotnet test`. `tools/balance`: simulated players and package search. `tools/playtest.sh`: plays the real game from a script.
 
 - Fights about more than killing: `sim/Objectives.cs` (the rules and the one line on screen), `game/GoalMarks.cs` (marks on the ground and the small map), `sim/BotGoals.cs` (how the simulated player handles them). The fights after the campaign are in `sim/Challenges.cs` and `game/ChallengesScreen.cs`; `dotnet run -c Release --project tools/balance -- challenges` proves them again in seconds.
-- Endless: `sim/Endless.cs` (the run that is saved, who may join, the ten kinds of round) and `game/EndlessScreen.cs`. `dotnet run -c Release --project tools/balance -- endless` plays whole runs with nobody steering and says how many rounds each starting army and package beats; `endless trace` shows one run round by round.
+- Endless: `sim/Endless.cs` (the run that is saved, who may join, the ten kinds of round) and `game/EndlessScreen.cs`. `dotnet run -c Release --project tools/balance -- endless` plays whole runs with nobody steering and says how many rounds each starting army and package beats; `endless flagruns` compares fixed packages with somebody who reads the flags, and `endless trace` shows one run round by round.
 
 **Adding a rule piece.** Put it at the end of `Cond` or `Act`, then: its words in `RuleText` (and in `Needs` everything the action waits for by itself, or later rules will wrongly be shown as never reached), its group in `RuleGuide`, what it says about a live unit in `Why.cs`, one or two words in `Words.Short`, and its name at the end of the list in `ShareText.cs`. The tests fail for any of these that is missing, and compare every explanation with what the unit really did.
 

@@ -10,7 +10,7 @@ public sealed record Troop(UnitKind Kind, int Count)
 
 /// <summary>
 /// One army against round after round of enemies, kept in the save. The dead stay dead, survivors are patched up, and a few units join after each round.
-/// The rounds are the same every time, so whatever a lost run taught still counts in the next one.
+/// The rounds come in the same order every time, so whatever a lost run taught still counts in the next one. The flags their captains carry are chance, so no package answers a round for good.
 /// </summary>
 public sealed class EndlessRun
 {
@@ -19,6 +19,10 @@ public sealed class EndlessRun
     public List<Troop> Army { get; set; } = new();
     /// <summary>The last round was won and nobody has been picked to join yet.</summary>
     public bool Owed { get; set; }
+    /// <summary>What the flags of this run are drawn from, and how many fights it has begun. A flag stays the same until the clock starts, and the next try draws again.</summary>
+    public int Seed { get; set; } public int Fought { get; set; }
+    /// <summary>From this round on every group draws its own flag. Before that they all carry the same one.</summary>
+    public const int Mixed = 4;
     /// <summary>Losing the round now being fought, or walking out of it, ends the run.</summary>
     [JsonIgnore] public bool Over => Tries <= 0;
     [JsonIgnore] public int Beaten => Round - 1;
@@ -29,10 +33,10 @@ public sealed class EndlessRun
         ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 9), new(UnitKind.Runner, 5), new(UnitKind.Medic, 2)]),
         ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 8), new(UnitKind.Lobber, 3), new(UnitKind.Harpooner, 2)]),
     ];
-    public static EndlessRun New(int start) => new() { Army = Starts[start].Army.ToList() };
+    public static EndlessRun New(int start, int seed = 0) => new() { Army = Starts[start].Army.ToList(), Seed = seed };
 
     /// <summary>A try is spent when the fight starts, not when it is lost, so leaving halfway is no way out. Winning gives it back.</summary>
-    public void Begin() => Tries--;
+    public void Begin() { Tries--; Fought++; }
     public void Win(World w)
     {
         Army = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => new Troop(g.Key, g.Count())).ToList();
@@ -56,6 +60,17 @@ public sealed class EndlessRun
         return [Of(Guns[n % Guns.Length]), Of(Bulk[n % Bulk.Length]), Of(Odd[n % Odd.Length])];
     }
 
+    /// <summary>Everybody who fights on foot follows a captain. The odd ones, shells and hooks have none.</summary>
+    void RaiseFlags(Scenario s)
+    {
+        var r = new Random(unchecked(Seed * 7919 + Fought * 104729 + Round * 31)); Flag Draw() => r.Next(2) == 0 ? Flag.Hound : Flag.Ram; var all = Draw();
+        // Whoever turns up together follows one captain, so they all charge at once.
+        int band = 0; float last = -99; foreach (int i in Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i] is { Team: 1, Count: >= 3, Kind: UnitKind.Brawler or UnitKind.Shieldbearer or UnitKind.Rifle or UnitKind.Runner }).OrderBy(i => s.Squads[i].At).ToList())
+        {
+            var q = s.Squads[i]; bool first = q.At > last + 3; if (first) { band++; last = q.At; } s.Squads[i] = q with { Band = band, Captain = first ? Round < Mixed ? all : Draw() : Flag.None };
+        }
+    }
+
     /// <summary>The order the army stands in, from the front. Kinds in one row stand side by side.</summary>
     static readonly UnitKind[][] Ranks = [[UnitKind.Shieldbearer], [UnitKind.Brawler, UnitKind.Keg], [UnitKind.Rifle], [UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer, UnitKind.Decoy], [UnitKind.Lobber]];
     /// <summary>Every kind is one squad with the same number in every round, so fingers can learn it.</summary>
@@ -64,7 +79,7 @@ public sealed class EndlessRun
     /// <summary>The round about to be fought, with the army as it stands.</summary>
     public Scenario Fight(Tuning t)
     {
-        var s = EndlessRounds.Make(Round, t); var (x, y) = s.Muster; int Have(UnitKind k) => Army.Where(a => a.Kind == k).Sum(a => a.Count); float Step(UnitKind k) => t[k].Radius * 2 + .25f;
+        var s = EndlessRounds.Make(Round, t); RaiseFlags(s); var (x, y) = s.Muster; int Have(UnitKind k) => Army.Where(a => a.Kind == k).Sum(a => a.Count); float Step(UnitKind k) => t[k].Radius * 2 + .25f;
         // The bigger the army, the wider it stands, so that it never needs more ground behind it than there is. It stops at the last width that still fits between the edges.
         float widest = 0; var line = new List<Squad>();
         for (float wide = 1; ; wide += .25f)
@@ -95,7 +110,7 @@ public sealed partial class Scenario
 public sealed partial class Tuning
 {
     /// <summary>What the enemy may spend in round 1, how much more each round, and how much that grows by itself. Then what joins the player after a round.</summary>
-    public float EndlessStart = 480, EndlessMore = 130, EndlessFaster = 8, EndlessHelp = 170, EndlessHelpGrowth = 10;
+    public float EndlessStart = 380, EndlessMore = 130, EndlessFaster = 8, EndlessHelp = 170, EndlessHelpGrowth = 10;
     public float EndlessBudget(int round) { float n = round - 1; return EndlessStart + EndlessMore * n + EndlessFaster * n * n; }
 }
 
@@ -107,7 +122,7 @@ public static class EndlessRounds
 
     public static Scenario Make(int round, Tuning t)
     {
-        float money = t.EndlessBudget(round); int again = (round - 1) / Kinds; var s = new Scenario { Id = "endless", CanEdit = true, Width = 60, Height = 36, Muster = (18, 18), TimeLimit = 240, Given = { Packages.Kite(), Packages.Press(), Packages.Bulwark(), Packages.Encircle() } };
+        float money = t.EndlessBudget(round); int again = (round - 1) / Kinds; var s = new Scenario { Id = "endless", CanEdit = true, Width = 60, Height = 36, Muster = (18, 18), TimeLimit = 240, Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.Bulwark(), Packages.Encircle() } };
         void Send(UnitKind k, float share, float x, float y, Vector2? to = null, float at = 0, Package? p = null, float delay = 1.5f)
         {
             int n = Math.Max(1, (int)MathF.Round(money * share / t[k].Cost)); s.Squads.Add(new(1, k, n, x, y) { At = at, Attack = to, Delay = delay, Package = p ?? Packages.Usual(k, true), PerRow = PerRow(n) });

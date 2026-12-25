@@ -41,8 +41,56 @@ public static class EndlessReport
         return run.Beaten;
     }
 
+    /// <summary>Two keys and a pair of eyes: every half second each squad of rifles gets Hold the line if the nearest captain in sight carries a hound, and a Kite that backs off further if it is a ram. Everybody else keeps the usual package.</summary>
+    static void ReadFlags(World w)
+    {
+        if (w.Tick % 15 != 2) return; var seen = w.SeenBy(0).Where(u => u.IsCaptain).ToList(); if (seen.Count == 0) return;
+        foreach (var g in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Rifle).GroupBy(u => u.Tag))
+        {
+            var mid = g.Aggregate(System.Numerics.Vector2.Zero, (a, u) => a + u.Pos) / g.Count(); var c = seen.MinBy(u => System.Numerics.Vector2.Distance(u.Pos, mid))!; var p = c.Horn!.Flag == Flag.Hound ? Packages.HoldTheLine() : Packages.Kite(5.75f); if (c.Horn.Flag == Flag.Ram) p.Name = "Long kite";
+            if (g.First().Package?.Name != p.Name) w.Issue(new(0, OrderKind.Idle, g.Select(u => u.Id).ToArray(), SetsPackage: true, Package: p));
+        }
+    }
+
+    /// <summary>The first ten rounds, each under many draws of the flags, with an army that never lost anybody: how often does one package win, and how often does somebody who reads the flags?</summary>
+    static void FlagTable(int start, int draws, float more)
+    {
+        var t = new Tuning(); t.EndlessStart *= more; t.EndlessMore *= more; t.EndlessFaster *= more; var clock = Stopwatch.StartNew(); Func<UnitKind, Package?> With(Package p) => k => k == UnitKind.Rifle ? p : Packages.Usual(k, false);
+        var ways = new List<(string Name, Func<UnitKind, Package?> Pick, Action<World>? Eyes)> { ("Kite, whatever comes", With(Packages.Kite()), null), ("Hold the line, whatever comes", With(Packages.HoldTheLine()), null), ("reads the flags", With(Packages.Kite()), ReadFlags) };
+        ways.AddRange(Champions.All.Take(4).Select((p, i) => ($"all-round package {i + 1}", (Func<UnitKind, Package?>)(_ => p), (Action<World>?)null)));
+        var jobs = ways.SelectMany((w, i) => Enumerable.Range(1, 10).SelectMany(r => Enumerable.Range(1, draws).Select(d => (W: i, Round: r, Draw: d)))).ToList();
+        var got = Runner.Map(jobs, j => { var run = EndlessRun.New(start, j.Draw); while (run.Round < j.Round) { run.Round++; run.Owed = true; run.Take(run.Round % 3, t); } return Runner.Alone(run.Fight(t), t, q => ways[j.W].Pick(q.Kind), (ulong)j.Draw, .3f, ways[j.W].Eyes).Win; });
+        Console.WriteLine($"{EndlessRun.Starts[start].Name}: share of {draws} draws won in each round, with nobody lost before it, against {more:0.0#} times the enemies\n{"",-32}{string.Concat(Enumerable.Range(1, 10).Select(r => $"{r,5}"))}{"all",7}");
+        for (int i = 0; i < ways.Count; i++) { var mine = jobs.Zip(got).Where(x => x.First.W == i).ToList(); Console.WriteLine($"{ways[i].Name,-32}{string.Concat(Enumerable.Range(1, 10).Select(r => $"{mine.Where(x => x.First.Round == r).Average(x => x.Second ? 100 : 0),5:0}"))}{mine.Average(x => x.Second ? 100 : 0),7:0}"); }
+        Console.WriteLine($"{clock.Elapsed.TotalSeconds:0}s");
+    }
+
+    /// <summary>Whole runs, each with its own flags, and the same runs with every flag taken away: how many rounds does each way of playing beat?</summary>
+    static void FlagRuns(int start, int runs, float money)
+    {
+        var t = new Tuning(); if (money > 0) t.EndlessStart = money; Console.WriteLine($"first round worth {t.EndlessStart:0}"); var clock = Stopwatch.StartNew(); Func<UnitKind, Package?> With(Package p) => k => k == UnitKind.Rifle ? p : Packages.Usual(k, false);
+        var ways = new List<(string Name, Func<UnitKind, Package?> Pick, Action<World>? Eyes)> { ("Kite, whatever comes", With(Packages.Kite()), null), ("Long kite, whatever comes", With(Packages.Kite(5.75f)), null), ("Hold the line, whatever comes", With(Packages.HoldTheLine()), null), ("reads the flags", With(Packages.Kite()), ReadFlags) };
+        ways.AddRange(Champions.All.Take(3).Select((p, i) => ($"all-round package {i + 1}", (Func<UnitKind, Package?>)(_ => p), (Action<World>?)null)));
+        int One((int W, bool Flags, int Seed) j)
+        {
+            var run = EndlessRun.New(start, j.Seed); ulong n = (ulong)j.Seed * 100;
+            while (!run.Over && run.Round <= 25)
+            {
+                var s = run.Fight(t); if (!j.Flags) for (int i = 0; i < s.Squads.Count; i++) s.Squads[i] = s.Squads[i] with { Captain = Flag.None, Band = 0 };
+                World? end = null; run.Begin(); var o = Runner.Alone(s, t, q => ways[j.W].Pick(q.Kind), n++, .3f, w => { ways[j.W].Eyes?.Invoke(w); end = w; }); if (o.Win) { run.Win(end!); run.Take(run.Round % 3, t); }
+            }
+            return run.Beaten;
+        }
+        var jobs = ways.SelectMany((_, i) => new[] { true, false }.SelectMany(f => Enumerable.Range(1, runs).Select(s => (W: i, Flags: f, Seed: s)))).ToList(); var got = jobs.Zip(Runner.Map(jobs, One)).ToList();
+        Console.WriteLine($"{EndlessRun.Starts[start].Name}: rounds beaten in a run of three tries, average of {runs} (fewest to most)\n{"",-32}{"with flags",18}{"without",18}");
+        for (int i = 0; i < ways.Count; i++) { string Col(bool f) { var x = got.Where(g => g.First.W == i && g.First.Flags == f).Select(g => g.Second).ToList(); return $"{x.Average():0.0} ({x.Min()} to {x.Max()})"; } Console.WriteLine($"{ways[i].Name,-32}{Col(true),18}{Col(false),18}"); }
+        Console.WriteLine($"{clock.Elapsed.TotalSeconds:0}s");
+    }
+
     public static void Run(string[] args)
     {
+        if (args.Contains("flagruns")) { FlagRuns(int.TryParse(args.FirstOrDefault(a => a.Length == 1 && char.IsDigit(a[0])), out int with) ? with : 0, 12, float.TryParse(args.FirstOrDefault(a => a.StartsWith('s'))?[1..], out float money) ? money : 0); return; }
+        if (args.Contains("flags")) { FlagTable(int.TryParse(args.FirstOrDefault(a => a.Length == 1 && char.IsDigit(a[0])), out int army) ? army : 0, 12, float.TryParse(args.FirstOrDefault(a => a.StartsWith('x'))?[1..], out float more) ? more : 1); return; }
         if (args.Contains("player"))
         {
             // One starting army per run of the tool, since a whole run takes a while: "endless player 0", 1 or 2.
