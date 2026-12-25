@@ -18,7 +18,7 @@ public sealed class Digest
     /// <summary>One whole fight at one instant: every unit, shell, hook and event, what each side sees, and the random state.</summary>
     public static ulong Of(World w)
     {
-        var d = new Digest(); WorldFields(w, d); foreach (var u in w.Units) UnitFields(u, d);
+        var d = new Digest(); WorldFields(w, d); d.Mix(w.HeldSeconds); foreach (var u in w.Units) UnitFields(u, d);
         for (int team = 0; team < 2; team++) { var seen = w.SeenBy(team); d.Add((ulong)seen.Count); foreach (var u in seen) { d.Add((ulong)u.Id); d.Add(u.Alive ? 1ul : 0); } }
         foreach (var f in HiddenFields) d.Add(Convert.ToUInt64(f.GetValue(w))); return d.H;
     }

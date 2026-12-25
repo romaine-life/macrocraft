@@ -8,19 +8,21 @@ public static class Fights
 {
     static readonly UnitKind[] Kinds = Enum.GetValues<UnitKind>(), Soldiers = Kinds.Where(k => k.IsSoldier()).ToArray();
     static readonly Tuning Plain = new();
+    /// <summary>Every fight with a map of its own: the campaign, the ones after it, and the drafts.</summary>
+    static readonly List<Scenario> Made = [.. Campaign.All, .. Challenges.All, .. Challenges.Drafts];
 
     /// <param name="share">Below 1, only that share of each group, for a quick look.</param>
     public static List<Fight> All(float share = 1)
     {
         var l = new List<Fight>(); int N(int n) => Math.Max(1, (int)(n * share)); var ship = Packages.Starter().Concat([Packages.Chaser(), Packages.Wall(), Packages.Behind(), Packages.Gunner(), Packages.Straight(), Packages.Guesser(), Packages.Pack(), Packages.Bait()]).ToList();
 
-        // Every campaign fight, unattended: no package, every shipped one, and random ones; the fixed fight and shifted ones.
-        foreach (var s in Campaign.All)
+        // Every such fight, unattended: no package, every shipped one, and random ones; the fixed fight and shifted ones.
+        foreach (var s in Made)
         {
             foreach (var p in ship.Take(N(ship.Count)).Prepend(null)) for (int seed = 0; seed < 2; seed++) { int k = seed; l.Add(new($"campaign {s.Id}, {p?.Name ?? "no package"}, start {k}", x => Unattended(s, Plain, _ => p, k, x))); }
-            for (int i = 0; i < N(24); i++) { int k = i; l.Add(new($"campaign {s.Id}, random packages {k}", x => { var r = new Random(k * 77 + s.Id.Length); var packs = s.Squads.Select(q => Random(r, q.Kind)).ToList(); Unattended(s, Plain, q => packs[s.Squads.IndexOf(q)], k % 5, x); })); }
+            for (int i = 0; i < N(16); i++) { int k = i; l.Add(new($"campaign {s.Id}, random packages {k}", x => { var r = new Random(k * 77 + s.Id.Length); var packs = s.Squads.Select(q => Random(r, q.Kind)).ToList(); Unattended(s, Plain, q => packs[s.Squads.IndexOf(q)], k % 5, x); })); }
             // The same with a person at the keyboard.
-            foreach (var skill in BotSkill.All) for (int i = 0; i < N(6); i++) { int k = i; l.Add(new($"hands {s.Id}, {skill.Name} {k}", x => Hands(s, skill, k, x))); }
+            foreach (var skill in BotSkill.All) for (int i = 0; i < N(4); i++) { int k = i; l.Add(new($"hands {s.Id}, {skill.Name} {k}", x => Hands(s, skill, k, x))); }
         }
         // Every drill in the lab, with its first package and its answer.
         foreach (var d in Drills.All) foreach (bool answer in new[] { false, true }) for (int seed = 0; seed < N(8); seed++) { ulong k = (ulong)seed; l.Add(new($"drill {d.Id}, {(answer ? "answer" : "starter")}, start {k}", x => Lab(d.Fight(answer ? d.Answer : d.Starter), Plain, k, x))); }
@@ -36,7 +38,7 @@ public static class Fights
         // Whole games with two bases, half of them with somebody meddling.
         foreach (var level in Enum.GetValues<Level>()) foreach (var a in Enum.GetValues<Opening>()) for (int i = 0; i < N(2); i++) { int k = i; l.Add(new($"whole game {level} {a} {k}", x => WholeGame(level, a, k, x))); }
         // What the screen gets to see: frames, fog, the story at the end, and the reasons units give.
-        foreach (var s in Campaign.All) l.Add(new($"screen {s.Id}", x => Screen(s, x)));
+        foreach (var s in Made) l.Add(new($"screen {s.Id}", x => Screen(s, x)));
         for (int i = 0; i < N(60); i++) { int k = i; l.Add(new($"reasons {k}", x => Reasons(k, x))); }
         for (int i = 0; i < N(60); i++) { int k = i; l.Add(new($"ground {k}", x => Ways(k, x))); }
         return l;
