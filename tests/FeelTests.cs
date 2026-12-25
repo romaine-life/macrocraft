@@ -164,6 +164,20 @@ public class KeyTests
     }
     [Fact] public void OneKeyCanDoOneThingInAFightAndAnotherInAReplay() { var k = new KeyMap(); Assert.Equal("alert", k.Find("Space", false, false, false, KeyWhen.Fight).Id); Assert.Equal("play", k.Find("Space", false, false, false, KeyWhen.Replay).Id); }
     [Fact] public void AModifierLeftDownDoesNotEatAnOrder() { var k = new KeyMap(); Assert.Equal(("package1", "Ctrl+"), k.Find("Q", true, false, false, KeyWhen.Fight)); k.Put("stop", "Ctrl+Q"); Assert.Equal("stop", k.Find("Q", true, false, false, KeyWhen.Fight).Id); }
+    [Fact] public void TextsNameTheKeysThePlayerHasNow()
+    {
+        var k = new KeyMap(); const string kite = "Press A, then click, to attack. A package does it: Kite. Press Q to give it to your squad.", squads = "Press 1 or 2 to pick a squad of 8, and press the number twice. Space jumps to where you're being hit.", train = "Click a barracks and press Z, X, C or V to train. F3 shows your build plan, F4 your packages.";
+        Assert.Equal(kite, k.InWords(kite)); k.Put("package1", "F"); k.Put("attack", "Mouse"); Assert.Equal("Press Mouse, then click, to attack. A package does it: Kite. Press F to give it to your squad.", k.InWords(kite));
+        k.Put("squad2", "Comma"); k.Put("alert", "Tab"); Assert.Equal("Press 1 or , to pick a squad of 8, and press the number twice. Tab jumps to where you're being hit.", k.InWords(squads));
+        k.Put("train2", "J"); k.Put("orders", "F9"); Assert.Equal("Click a barracks and press Z, J, C or V to train. F9 shows your build plan, F4 your packages.", k.InWords(train));
+    }
+    [Fact] public void NoTextOfAFightLosesAWordToAKey()
+    {
+        // Every key is moved, so whatever is taken for a key shows up in brackets.
+        var k = new KeyMap(); foreach (var a in KeyMap.Actions) k.Put(a.Id, "[" + a.Id + "]"); var seen = new HashSet<string>();
+        foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (string t in new[] { s.Brief, s.Hint, s.Lesson }) foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(k.InWords(t), @"\[(\w+)\]")) seen.Add(m.Groups[1].Value);
+        Assert.Equal(["alert", "attack", "orders", "package1", "package2", "squad1", "squad2", "train1", "train2", "train3", "train4"], seen.Order());
+    }
 }
 
 public class WordsTests

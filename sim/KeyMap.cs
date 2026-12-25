@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 namespace Macrocraft.Sim;
 
 /// <summary>When a key does something. Two actions may share a key if they are never listening at the same time.</summary>
@@ -64,5 +65,9 @@ public sealed class KeyMap
 
     /// <summary>Short text for a key cap.</summary>
     public string Cap(string id) => Show(this[id]);
+    // A and I are words too, and so are numbers, so those are keys only right after "press".
+    static readonly Regex Named = new(@"(?<=\b[Pp]ress (?:\w(?:,| or| and) )*)[A-Z0-9]\b|\b(?:[B-HK-Z]|F\d\d?|Space|Tab)\b", RegexOptions.Compiled);
+    /// <summary>Texts name keys as they come out of the box. This puts in the ones the player has now.</summary>
+    public string InWords(string text) => Changed.Count == 0 ? text : Named.Replace(text, m => Actions.FirstOrDefault(a => !a.Fixed && a.Default == m.Value && (Whole(a.When) & KeyWhen.Fight) != 0) is { } a ? Cap(a.Id) : m.Value);
     public static string Show(string key) => key.Replace("Comma", ",").Replace("Period", ".").Replace("Minus", "-").Replace("Equal", "=").Replace("Escape", "Esc");
 }

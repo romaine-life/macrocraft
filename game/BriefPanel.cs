@@ -10,7 +10,7 @@ public partial class BriefPanel : MarginContainer
     readonly BattleScreen _b; readonly PanelContainer _full = new(), _small = new(); readonly string _tip; readonly bool _advice; float _left;
     public BriefPanel(BattleScreen b)
     {
-        _b = b; string lesson = Profile.Advice(b.Sc); _advice = lesson != ""; _tip = _advice ? lesson : b.Sc.Hint;
+        _b = b; string lesson = Profile.Advice(b.Sc); _advice = lesson != ""; _tip = Keys.Map.InWords(_advice ? lesson : b.Sc.Hint);
         // Slow readers get about twelve letters a second, and time to look up first.
         _left = b.Again && _tip != "" && !Profile.I.Won.Contains(b.Sc.Id) ? 5 + _tip.Length / 12f : 0;
     }
