@@ -53,7 +53,7 @@ Packages cost nothing and may be as long as you like. Their limit is what a rule
 - **Bets.** Some gunners aim at you and some ahead of you. Dodging beats the first and walks into the second. Some remember what you did, so you can teach them something false.
 - **Things that fool a rule.** A canvas decoy looks like a badly hurt gun. A jammer switches off every package near it, on both sides.
 
-"Every fight" on the packages page puts this to the test: it plays one package in all the fights you have finished and says how many it wins.
+"Every fight" on the packages page puts this to the test: it plays one package in all the fights you have finished and counts its wins.
 
 The basic units are poor until somebody steers them: a rifle that stands still reloads at less than half speed.
 
@@ -75,7 +75,7 @@ Twelve fights in three parts, each commanded by one of the three rivals.
 2. **Now you write the rules.** First one number is wrong. Then it is about whom to aim at, about reflexes, and about unlearning what the first part taught.
 3. **Enemies that play you.** Decoys, gunners who learn, three roads at once, and at the end a base that has to grow while captains come at it.
 
-The same orders give the same fight, so a loss can be explained. The result names a cause only after playing the fight again without it, and never says what the better number would be. It can also say when one key press would still have won. ("The result only names a cause it has tried out.") From the second try on, the top of the screen says whether you stand better than your best try did at that second. Three losses open the next fight too.
+The same orders give the same fight, so a loss can be explained. The result names a cause only after playing the fight again without it, and never says what the better number would be. It can also say when one key press would still have won. ("The result only names a cause it has tried out.") From the second try on you race your own best try. Three losses open the next fight too.
 
 ## The lab
 
@@ -85,13 +85,13 @@ A drill gives one order at the start and none after it, so the result is the pac
 
 ## Other ways to play
 
-The menu starts with the campaign alone. The lab and the rival open with the fifth fight, endless with the ninth, the other two after the last. Any of them can be opened early. ("The main menu begins with one way to play, and the campaign opens the others.")
+The menu starts with the campaign alone. It opens the lab and the rival with the fifth fight and the others later, or earlier if you ask. ("The main menu begins with one way to play, and the campaign opens the others.")
 
 - **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their package to beat you. See [rival.md](rival.md).
 - **Endless**: one army, round after round. The dead stay dead.
-- **Harder fights**: for after the campaign. Each is about something different, and has a catch.
+- **Harder fights**: for after the campaign, each about something different.
 - **Skirmish**: a whole game with bases. A build plan is a package for the base: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
-- **Your own fights** (in the lab): drag squads, walls, gates and rings onto a table and play it. The game says whether it is fair. A fight can be sent to somebody as one line of text.
+- **Your own fights** (in the lab): draw one on a table and play it. The game says whether it is fair, and you can send it to somebody as one line of text.
 
 ## Left out on purpose
 
@@ -103,9 +103,9 @@ The menu starts with the campaign alone. The lab and the rival open with the fif
 
 ## Still open
 
-- **No person has played it.** What is known about difficulty comes from simulated players, who practise a fight hundreds of times. Agents judged how it looks and reads.
+- **No person has played it.** What is known about difficulty comes from simulated players, who practise a fight hundreds of times. Agents judged how it looks.
 - **No person has listened to it.** Loudness, pitch and clicks were measured, taste was not.
 - **How much good hands add on top of good packages.** Next to nothing before gates and captains came in, and not shown for every fight since.
 - **How hard running a base by hand should be.** The owner likes it very hard. Today a build plan does nearly all of it, and only overtime needs hands.
-- **The short war.** Seven even fights in a row. It is built, and no menu leads to it yet. ("The short war stays off the menu until its numbers hold.")
+- **The short war**, seven even fights in a row, is built, and no menu leads to it yet. ("The short war stays off the menu until its numbers hold.")
 - **Other people.** You only play against the computer. Whether that stays so is not decided.
