@@ -203,7 +203,7 @@ public partial class LabScreen : Control
     string OtherName() => _other == Other.Chosen ? _chosen?.Name ?? "No package" : _before != null ? $"Version {_before.No}" : "No earlier version";
     /// <summary>The fight to compare with: everything as it was at the earlier version, or a chosen package in the squad being edited.</summary>
     LabFight OtherFight() => _fight.With(Enumerable.Range(0, _fight.Packages.Length).Select(i => _other == Other.Before && _before != null ? _before.All.ElementAtOrDefault(i) : i == _sel ? OtherPackage() : _fight.Packages[i]).ToArray(), _other == Other.Before && _before != null ? _before.Plan : _fight.Plan).Snapshot();
-    void ChooseOther() => PackagePicker.Open(this, "Compare with", "Only the squad you're editing changes. Everything else stays the same.", OtherPackage(), p => { _other = Other.Chosen; _chosen = p?.Clone(); Compare(true); }, Here(), ("The version before my last change", "Shows what your last change did.", () => { _other = Other.Before; Compare(true); }));
+    void ChooseOther() => PackagePicker.Open(this, "Compare with", "Only the squad you're editing changes. Everything else stays the same.", OtherPackage(), p => { _other = Other.Chosen; _chosen = p?.Clone(); Compare(true); }, Here(), ("The version before my last change", _before == null ? "There is none yet. Change a rule first." : "Shows what your last change did.", _before == null ? null : () => { _other = Other.Before; Compare(true); }));
     void Compare(bool on)
     {
         if (on && _other == Other.Before && _before == null) { ChooseOther(); return; } EndFork(); _side = on; _wrapB.Visible = on; _testB = null; _runningB?.B.Cancel(); _runningB = null; _dirty = true; Rerun(_seed);

@@ -8,7 +8,7 @@ public static class PackagePicker
     public static List<(Package P, string From)> Enemies() => Campaign.All.Concat(Challenges.All).Where(Profile.Knows).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (P: q.Package!, From: s.Title))).DistinctBy(x => x.P.Name).ToList();
     public static List<Package> Shipped() => Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).DistinctBy(p => p.Name).ToList();
 
-    public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action Go)? extra = null)
+    public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action? Go)? extra = null)
     {
         var m = new Modal(title, sub, 1320); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 20); void Done(Package? p) { m.Close(); got(p); }
         VBoxContainer Col(string name)
@@ -17,7 +17,7 @@ public static class PackagePicker
             outer.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 600), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad)); row.AddChild(outer); return v;
         }
         Button One(Package p, string help) { var b = Modal.Choice(p.Name, help, () => Done(p), p.Name == now?.Name); b.TooltipText = Text(p); return b; }
-        var mine = Col("Yours"); if (extra is { } x) mine.AddChild(Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go(); }));
+        var mine = Col("Yours"); if (extra is { } x) { var b = Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go!(); }); mine.AddChild(b); if (x.Go == null) { b.Disabled = true; b.Modulate = new(1, 1, 1, .6f); } }
         mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); mine.AddChild(Modal.Choice("+ Paste a package", "From text that someone sent you.", () => ShareCard.Paste(host, Done), false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
         var known = Enemies(); var ship = Col("From the game"); foreach (var p in (here ?? []).Concat(Shipped()).DistinctBy(p => p.Name).Where(p => known.All(k => k.P.Name != p.Name))) ship.AddChild(One(p, p.Note)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null));
         var foes = Col("Learned from enemies"); foreach (var (p, from) in known) foes.AddChild(One(p, $"{p.Note} From {from}.")); if (known.Count == 0) foes.AddChild(Ui.Label("Finish a campaign fight, won or lost, and the packages its enemies used show up here.", 17, Ui.Dim, true));
