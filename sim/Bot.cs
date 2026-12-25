@@ -38,6 +38,8 @@ public sealed record BotPlan
     public bool Fallback { get; init; }
     /// <summary>Looks at the enemy captain's flag: gives no ground to a hound whose horn is ready, and keeps backing off from a ram.</summary>
     public bool ReadsFlags { get; init; } = true;
+    /// <summary>Sends one unit ahead to waste a captain's charge, and strikes with the rest while the enemy is worn out.</summary>
+    public bool Baits { get; init; }
     /// <summary>Use the ability key by hand.</summary>
     public bool Abilities { get; init; } = true;
     /// <summary>Hold the kegs back and send them one at a time with the ability key, with or without a package.</summary>
@@ -66,11 +68,11 @@ public sealed record BotPlan
         if (economy && r.Next(3) == 0) return r.Next(3) switch { 0 => this with { Workers = 6 + r.Next(7) }, 1 => this with { Train = World.FromBarracks[r.Next(4)] }, _ => this with { BaseFirst = !BaseFirst } };
         var p = this; int n = 1 + r.Next(3); if (keys.Any(k => k % 100 == (int)UnitKind.Keg) && r.Next(4) == 0) p = p with { Ration = !p.Ration };
         if (HornCount > 0 && r.Next(3) == 0) p = p with { HornCount = 1 + r.Next(5) * 2, HornNear = 2 + r.Next(3) };
-        for (int i = 0; i < n; i++) p = r.Next(packages > 0 ? 17 : 12) switch
+        for (int i = 0; i < n; i++) p = r.Next(packages > 0 ? 18 : 13) switch
         {
             0 => p with { Wait = !p.Wait }, 1 => p with { Step = (StepWay)r.Next(3) }, 2 => p with { Room = 3 + r.Next(9) * .5f },
             3 => p with { Focus = (FocusOn)r.Next(4) }, 4 => p with { Swing = !p.Swing }, 5 => p with { Dodge = !p.Dodge }, 6 => p with { Fallback = !p.Fallback },
-            7 => p with { Merge = !p.Merge }, 8 => p with { Together = !p.Together }, 9 => p with { Lead = r.Next(5) * .75f }, 10 => p with { Linger = r.Next(7) * .05f }, 11 => p with { ReadsFlags = !p.ReadsFlags },
+            7 => p with { Merge = !p.Merge }, 8 => p with { Together = !p.Together }, 9 => p with { Lead = r.Next(5) * .75f }, 10 => p with { Linger = r.Next(7) * .05f }, 11 => p with { ReadsFlags = !p.ReadsFlags }, 12 => p with { Baits = !p.Baits },
             _ => p with { Use = Reassign(p.Use, r, keys, packages) },
         };
         return p;
@@ -85,7 +87,7 @@ public sealed record BotPlan
     {
         string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
         var s = new List<string> { Goal ? "goes for the objective" : "fights whoever is there", Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
-        if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (ReadsFlags) s.Add("reads flags"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
+        if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (ReadsFlags) s.Add("reads flags"); if (Baits) s.Add("baits captains"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
         if (Standing) s.Add($"standing orders for {Workers} workers and {Train.ToString().ToLowerInvariant()}s");
         foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
         return string.Join(", ", s);
@@ -169,7 +171,7 @@ public sealed partial class HumanBot
         foreach (ref readonly var m in Each(v.Mine))
         {
             if (m.Kind == UnitKind.Worker || (m.Kind.IsBuilding() && !_s.Economy)) continue;
-            int key = m.Kind.IsBuilding() ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
+            int key = m.Kind.IsBuilding() ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : m.Id == _bait ? BaitKey + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
             if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = Post() ?? _s.Rally ?? m.Pos };
             q.Us.Add(m); q.Mid += m.Pos; q.Share += m.Share;
         }
@@ -189,7 +191,7 @@ public sealed partial class HumanBot
         _tokens = MathF.Min(Burst, _tokens + _k.Apm / 60 * World.Dt);
         if (w.Tick == 0) Open(w);
         if (w.Tick < _busyUntil || w.Tick < _blindUntil || _tokens < 1) return;
-        _v = _views[Math.Max(0, w.Tick - _lag) % _views.Length]; Group(_v);
+        _v = _views[Math.Max(0, w.Tick - _lag) % _views.Length]; PickBait(); Group(_v);
 
         Want? best = null; Squad? who = null; Squad? away = null; float awayNeed = 0;
         foreach (var q in _squads.Values)
@@ -280,7 +282,7 @@ public sealed partial class HumanBot
         }
         bool contact = near < MathF.Max(11, s.Range + 1);
 
-        if (Use(q) is { } use && t - q.SwapAt > 45)
+        if (Use(q) is { } use && t - q.SwapAt > 45 && _bait == 0)
         {
             bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, SwapWhen.FacingHound => contact && nf.Flag == Flag.Hound && nf.HornReady, SwapWhen.FacingRam => contact && nf.Flag == Flag.Ram && nf.HornReady, SwapWhen.HornUp => nf.Flag != Flag.None && (nf.HornUp || nf.Charging), _ => false };
             int want = swap ? use.Then : use.First;
@@ -289,6 +291,7 @@ public sealed partial class HumanBot
 
         if (_p.Dodge && t >= q.Throwing && (Shell(q) ?? HookDodge(q)) is { } dodge) return dodge;
         if ((Ability(q, near) ?? Unjam(q)) is { } use2) return use2;
+        if (Luring(q, contact, nf, out var lure)) return lure;
         if (t < q.NextAt) return null;
         if (OwnWay(q, contact, nf, out var own)) return own;
 

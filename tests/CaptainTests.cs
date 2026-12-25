@@ -57,6 +57,31 @@ public class CaptainTests(ITestOutputHelper log)
         Assert.True(n >= 15); Assert.InRange(lost / n, .25f, .6f);
     }
 
+    static World Baited(ulong seed, int brawlers, Action<World>? watch = null)
+    {
+        var s = new Scenario { Id = "t", Width = 48, Height = 32, TimeLimit = 120 };
+        s.Squads.Add(new(0, UnitKind.Rifle, 11, 14, 16) { Group = 1 }); s.Squads.Add(new(1, UnitKind.Brawler, brawlers, 38, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser(), Captain = Flag.Hound });
+        return Baiter.Play(s.Build(new Tuning(), seed, .4f, q => q.Team == 0 ? null : q.Package), Back, Packages.HoldTheLine(), watch);
+    }
+
+    /// <summary>One rifle gives ground under his nose while the others stay out of his sight: he blows for that one alone.</summary>
+    [Fact] public void ABaitWastesTheWholeChargeOnOneRifle()
+    {
+        int horns = 0, lost = 0; for (ulong i = 1; i <= 20; i++)
+        {
+            int blown = -1; Baited(i, 10, w => { if (blown < 0 && w.Events.Any(e => e.Kind == EvKind.HornBlown)) { blown = w.Tick; horns++; } if (blown >= 0 && w.Tick == blown + (int)((w.T.ChargeTime + .3f) * World.Rate)) lost += 11 - Ours(w).Length; });
+        }
+        log.WriteLine($"{horns} charges cost {lost} rifles"); Assert.Equal(20, horns); Assert.True(lost <= 30, $"20 charges cost {lost} rifles");
+    }
+
+    /// <summary>Too many to stand against and a flag that punishes backing off: none of these packages wins more than now and then. Somebody who sends a bait and strikes while they are worn out does.</summary>
+    [Fact] public void ACarefulPersonWhoBaitsWinsWhatThePackagesLose()
+    {
+        int by = 0; for (ulong i = 1; i <= 20; i++) if (Baited(i, 10).Winner == 0) by++;
+        var best = CaptainWays.All.Select(p => (p.Name, Won: Enumerable.Range(1, 20).Count(i => Fight(Flag.Hound, p, null, (ulong)i, .4f, null, 10).Winner == 0))).MaxBy(x => x.Won);
+        log.WriteLine($"baited {by} of 20, best package {best.Name} {best.Won} of 20"); Assert.True(by >= 17, $"baiting won {by} of 20"); Assert.True(best.Won <= 6, $"{best.Name} won {best.Won} of 20");
+    }
+
     [Fact] public void AChargeWearsThemOut()
     {
         // A short charge, so the fight is still going when it ends.

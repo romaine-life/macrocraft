@@ -4,24 +4,7 @@ namespace Macrocraft.Balance;
 /// <summary>The same two armies under each flag: which ways of fighting a captain punishes, how hard, and how much a person who looks at him gains.</summary>
 public static class CaptainProbe
 {
-    static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
-    static Rule R(Act a, params Condition[] w) => new(a, w);
-    static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
-    static Package P(string name, params Rule[] attack) => new() { Name = name, Attack = attack.ToList() };
-    static Condition Reload => C(Cond.Reloading);
-
-    public static readonly List<Package> Ways =
-    [
-        P("Stand", R(Act.AimNearest), R(Act.Shoot)), Packages.Press(), Packages.HoldTheLine(), P("Kite 3", R(Act.AimNearest), V(Act.BackAway, 3, Reload), R(Act.Shoot)), Packages.Kite(), P("Kite 5.75", R(Act.AimNearest), V(Act.BackAway, 5.75f, Reload), R(Act.Shoot)), P("Kite 8", R(Act.AimNearest), V(Act.BackAway, 8, Reload), R(Act.Shoot)),
-        // One package for both flags, written by hand.
-        P("Kite, run at horn", R(Act.AimNearest), V(Act.BackAway, 14, C(Cond.EnemyCharging, 14)), V(Act.BackAway, 5.75f, Reload), R(Act.Shoot)),
-        P("Kite, stand at horn", R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyCharging, 14)), V(Act.BackAway, 5.75f, Reload), R(Act.Shoot)),
-        P("Hold, run at horn", R(Act.AimWeakest), V(Act.BackAway, 14, C(Cond.EnemyCharging, 14)), V(Act.Chase, 1.5f, Reload), V(Act.Spread, 2, Reload), R(Act.Shoot)),
-        P("Hold, hit the worn", R(Act.AimWeakest), V(Act.BackAway, 5.75f, C(Cond.TargetWorn), Reload), V(Act.Chase, 1.5f, Reload), V(Act.Spread, 2, Reload), R(Act.Shoot)),
-        P("Only the chased run", R(Act.AimNearest), V(Act.BackAway, 5.75f, Reload, C(Cond.TargetedBy, 1)), V(Act.Spread, 2, Reload), R(Act.Shoot)),
-        P("Kite by coin", R(Act.AimNearest), V(Act.BackAway, 5.75f, Reload, C(Cond.Chance, 50)), V(Act.Spread, 2, Reload), R(Act.Shoot)),
-        P("Kite 2 s, then hold", R(Act.AimWeakest), V(Act.Chase, 1.5f, Reload, C(Cond.FightingFor, 4)), V(Act.Spread, 2, Reload, C(Cond.FightingFor, 4)), V(Act.BackAway, 5.75f, Reload), R(Act.Shoot)),
-    ];
+    static List<Package> Ways => CaptainWays.All;
 
     public static Tuning Tuned(IEnumerable<string> args)
     {
@@ -87,11 +70,56 @@ public static class CaptainProbe
         }
     }
 
+    /// <summary>The best single package a search can find for this one fight, on starts it was not chosen on.</summary>
+    static void Hunt(Tuning t, UnitKind ours, int us, UnitKind theirs, int[] them, int tries, float seconds)
+    {
+        foreach (int n in them) foreach (var f in new[] { Flag.Hound, Flag.Ram })
+        {
+            var found = Search.Solve(Make(ours, us, theirs, n, f), t, seconds); var p = found.Best!.For(1)!; var l = Runner.Map(Enumerable.Range(1001, tries).ToList(), k => One(Make(ours, us, theirs, n, f), t, p, null, -1, (ulong)k));
+            Console.WriteLine($"{us} v {n} {f,-6} best of {found.Tried} packages: {Pct(l.Average(x => x.Win ? 1f : 0))} won, {Pct(l.Average(x => x.Left))} left, a charge in {Pct(l.Average(x => x.Horn ? 1f : 0))}\n{string.Join("\n", Genes.Words(p, "    "))}");
+        }
+    }
+
+    /// <summary>The same fight for a careful person who baits, and for the packages, with everybody carrying them.</summary>
+    static void Bait(Tuning t, UnitKind ours, int us, UnitKind theirs, int[] them, int tries, bool trace)
+    {
+        var kite = Packages.Kite(5.75f); var strike = theirs is UnitKind.Brawler or UnitKind.Shieldbearer ? kite : Packages.HoldTheLine(); Package After(Flag f) => f == Flag.Hound ? Packages.HoldTheLine() : kite; World New(int n, Flag f, int k) => Make(ours, us, theirs, n, f).Build(t, (ulong)k, .4f, q => q.Team == 0 ? null : q.Package);
+        if (trace) foreach (var f in new[] { Flag.Hound, Flag.Ram }) foreach (bool bot in new[] { false, true })
+        {
+            Console.WriteLine($"{f}, {(bot ? "the simulated player" : "bait and strike")}"); int lone = 0; string S(World w, int team) { var l = w.Units.Where(u => u.Team == team && u.Id != lone).ToList(); return l.Count == 0 ? "-" : $"{l.Count} at {l.Average(u => u.Pos.X):0},{l.Average(u => u.Pos.Y):0} hp {l.Sum(u => u.Hp):0}"; }
+            void Say(World w)
+            {
+                foreach (var e in w.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown or EvKind.HornLowered) Console.WriteLine($"  {w.Time,5:0.0} {e.Kind}");
+                if (w.Tick % 30 == 0) Console.WriteLine($"  {w.Time,5:0.0} us {S(w, 0)}{(w.Get(lone) is { } b ? $", bait at {b.Pos.X:0},{b.Pos.Y:0} {b.Order.Kind}" : "")} | them {S(w, 1)} {(w.Units.Any(u => u.Charge > 0) ? "charging" : w.Units.Any(u => u.Worn > 0) ? "worn" : "")}");
+            }
+            World end;
+            if (!bot) end = Baiter.Play(New(them[0], f, 1), strike, After(f), Say);
+            else
+            {
+                var s = Make(ours, us, theirs, them[0], f); s.Given.Add(kite); s.Given.Add(Packages.HoldTheLine()); end = s.Build(t, 1, 0, q => q.Team == 0 ? null : q.Package);
+                var man = new HumanBot(s, BotSkill.Good, new() { Baits = true, Wait = true, Use = new Dictionary<int, PackageUse> { [HumanBot.KeyOf(1, ours, false)] = f == Flag.Hound ? new(0, 1, SwapWhen.FacingHound) : new(1, 0, SwapWhen.FacingRam) } }, 1);
+                while (end.Winner < 0) { int before = end.Log.Count; man.Act(end); end.Step(); foreach (var x in end.Log.Skip(before)) Console.WriteLine($"        {end.Time,5:0.0} {x.Cmd.Kind} {(x.Cmd.SetsPackage ? x.Cmd.Package?.Name ?? "no package" : $"{x.Cmd.Point.X:0},{x.Cmd.Point.Y:0}")} for {x.Cmd.Units.Length}"); lone = man.Bait; Say(end); }
+            }
+            Console.WriteLine(end.Winner == 0 ? "  won" : "  lost");
+        }
+        foreach (int n in them) foreach (var f in new[] { Flag.Hound, Flag.Ram })
+        {
+            var all = Runner.Map(Enumerable.Range(1, tries).ToList(), k => { var w = Baiter.Play(New(n, f, k), strike, After(f)); return (Win: w.Winner == 0, Left: w.Units.Count(u => u.Team == 0) / (float)us); });
+            // The simulated player with good hands: with the right key for the flag, and by hand, each without and with a bait.
+            var sc = Make(ours, us, theirs, n, f); sc.Given.Add(kite); sc.Given.Add(Packages.HoldTheLine()); int key = HumanBot.KeyOf(1, ours, false); var keys = new Dictionary<int, PackageUse> { [key] = f == Flag.Hound ? new(0, 1, SwapWhen.FacingHound) : new(1, 0, SwapWhen.FacingRam) };
+            string Bot(BotPlan p) => Pct(Runner.Map(Enumerable.Range(1, tries).ToList(), k => HumanBot.Play(sc, t, BotSkill.Good, p, k).Winner == 0 ? 1f : 0).Average());
+            var best = Ways.Select(p => (p.Name, L: Runner.Map(Enumerable.Range(1, tries).ToList(), k => One(Make(ours, us, theirs, n, f), t, p, null, -1, (ulong)k)))).OrderByDescending(x => x.L.Average(l => l.Win ? 1f : 0)).ThenByDescending(x => x.L.Average(l => l.Left)).Take(3).ToList();
+            Console.WriteLine($"{us} v {n} {f,-6} bait and strike: {Pct(all.Average(x => x.Win ? 1f : 0)),5} won, {Pct(all.Average(x => x.Left))} left | good player: right key {Bot(new() { Use = keys })}, and a bait {Bot(new() { Use = keys, Baits = true, Wait = true })}, by hand {Bot(new())}, and a bait {Bot(new() { Baits = true, Wait = true })} | best packages: {string.Join(", ", best.Select(b => $"{b.Name} {Pct(b.L.Average(l => l.Win ? 1f : 0))} ({Pct(b.L.Average(l => l.Left))} left)"))}");
+        }
+    }
+
     public static void Run(string[] args)
     {
         var t = Tuned(args); int us = 11; int[] them = [6]; UnitKind ours = UnitKind.Rifle, theirs = UnitKind.Brawler; int tries = 24; string[]? rows = null;
         foreach (var a in args) if (a.Split('=') is [var n, var v]) switch (n) { case "us": us = int.Parse(v); break; case "them": them = v.Split(',').Select(int.Parse).ToArray(); break; case "ours": ours = Enum.Parse<UnitKind>(v); break; case "theirs": theirs = Enum.Parse<UnitKind>(v); break; case "tries": tries = int.Parse(v); break; case "rows": rows = v.Split(','); break; }
         Console.WriteLine($"{us} {ours}s against {string.Join(", ", them)} {theirs}s, {tries} shifted starts each. {string.Join(" ", args.Where(a => typeof(Tuning).GetField(a.Split('=')[0]) != null))}");
+        if (args.Contains("hunt")) { Hunt(t, ours, us, theirs, them, tries, float.TryParse(args.FirstOrDefault(a => a.StartsWith("for="))?[4..], out float secs) ? secs : 25); return; }
+        if (args.Contains("bait")) { Bait(t, ours, us, theirs, them, tries, args.Contains("trace")); return; }
         if (args.Contains("eyes")) { Eyes(t, ours, us, theirs, them[0], tries); return; }
         if (args.Contains("sweep")) { Sweep(args.Where(a => a.Contains(' ') || a == "" || typeof(Tuning).GetField(a.Split('=')[0]) != null).ToArray(), ours, us, theirs, them[0], tries); return; }
         if (args.Contains("react")) { React(t, ours, us, theirs, them[0], tries); return; }

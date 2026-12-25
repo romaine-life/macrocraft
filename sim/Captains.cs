@@ -195,6 +195,8 @@ public struct HornFrame
     /// <summary>Seconds until the charge while the horn is up, seconds of the charge left, and seconds until he can raise the horn again. Zero when there is nothing to wait for.</summary>
     public float Raise, Charge, Rest; /// <summary>Seconds until the other flag is up while he is changing it, or 0.</summary>
     public float Turning;
+    /// <summary>How many seconds the charge has lasted so far.</summary>
+    public float Charged;
     /// <summary>How long he has been watching the men near him, from 0 to 1, when he has seen enough to judge them.</summary>
     public float Watched;
 }
@@ -205,7 +207,7 @@ public sealed partial class Frame
     void AddHorns(World w)
     {
         if (w.Horns.Count == 0) return; var all = new List<HornFrame>();
-        foreach (var h in w.Horns) if (w.Get(h.Captain) is { } c) all.Add(new() { Captain = c.Id, Team = h.Team, Flag = h.Flag, Pos = c.Pos, Raise = MathF.Max(0, h.Raise), Charge = c.Charge, Rest = MathF.Max(0, h.Rest), Turning = h.Turning, Watched = Math.Clamp(h.Watched / MathF.Max(World.Dt, w.T.HornPatience), 0, 1) });
+        foreach (var h in w.Horns) if (w.Get(h.Captain) is { } c) all.Add(new() { Captain = c.Id, Team = h.Team, Flag = h.Flag, Pos = c.Pos, Raise = MathF.Max(0, h.Raise), Charge = c.Charge, Charged = c.Charge > 0 ? w.T.ChargeTime - c.Charge : 0, Rest = MathF.Max(0, h.Rest), Turning = h.Turning, Watched = Math.Clamp(h.Watched / MathF.Max(World.Dt, w.T.HornPatience), 0, 1) });
         Horns = all.ToArray();
     }
 }
