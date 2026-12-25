@@ -38,6 +38,8 @@ public sealed class Plot { public int Team, Worker; public UnitKind Kind; public
 public sealed class Side
 {
     public BuildPlan? Plan; public bool PlanOn = true; public LineState[] States = [];
+    /// <summary>The lines of the plan whose scout has gone, since each goes only once. Kept here because replays and copies of a fight share the plan itself.</summary>
+    public readonly HashSet<int> Scouted = new();
     public Doctrine? Doctrine; public Vector2 Home, Front;
     public readonly List<Plot> Plots = new(); public UnitStats[]? Stats;
     /// <summary>Every enemy ever seen, and when it was last in view.</summary>
@@ -92,7 +94,7 @@ public sealed partial class World
     }
 
     UnitStats StatsFor(UnitKind k, int team) => Bases[team].Stats?[(int)k] ?? T[k];
-    public void SetPlan(int team, BuildPlan? p) { Bases[team].Plan = p; Bases[team].States = new LineState[p?.Lines.Count ?? 0]; }
+    public void SetPlan(int team, BuildPlan? p) { Bases[team].Plan = p; Bases[team].States = new LineState[p?.Lines.Count ?? 0]; Bases[team].Scouted.Clear(); }
 
     public int CountOf(UnitKind k, int team)
     {

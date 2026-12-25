@@ -73,7 +73,7 @@ public sealed partial class World
                     s.States[i] = Buy(team, l, spent, out bool holds); spent |= holds; break;
                 }
                 case PlanAct.HideWorkers: Hide(team); break;
-                case PlanAct.Scout: s.States[i] = Scout(team, l); break;
+                case PlanAct.Scout: s.States[i] = Scout(team, i); break;
                 case PlanAct.March: case PlanAct.Raid: case PlanAct.BringHome: if ((ordered & 1 << l.Squad) == 0) { ordered |= 1 << l.Squad; SendSquad(team, l); } break;
             }
         }
@@ -107,10 +107,10 @@ public sealed partial class World
     }
 
     /// <summary>One worker walks to the edge of the enemy's base, along it, and home again.</summary>
-    LineState Scout(int team, PlanLine l)
+    LineState Scout(int team, int line)
     {
-        var s = Bases[team]; if (l.Sent) return LineState.Done; if (Tick - s.ScoutLeft < 90 * Rate) { l.Sent = true; return LineState.Done; } if (SpareWorker(team, s.Front) is not { } w) return LineState.Busy;
-        var them = Bases[1 - team].Home; var out_ = Dir(new Vector2(Map.Width, Map.Height) / 2 - them); l.Sent = true; s.ScoutLeft = Tick; Drop(w); w.Job = 0; w.Scouting = true; bool first = true;
+        var s = Bases[team]; if (s.Scouted.Contains(line)) return LineState.Done; if (Tick - s.ScoutLeft < 90 * Rate) { s.Scouted.Add(line); return LineState.Done; } if (SpareWorker(team, s.Front) is not { } w) return LineState.Busy;
+        var them = Bases[1 - team].Home; var out_ = Dir(new Vector2(Map.Width, Map.Height) / 2 - them); s.Scouted.Add(line); s.ScoutLeft = Tick; Drop(w); w.Job = 0; w.Scouting = true; bool first = true;
         // To the edge of the main base first, since a rush shows there, then past the place where a second depot would go.
         var next = BaseSites.Where(p => Vector2.Distance(p, them) > 5).OrderBy(p => Walk(them, p)).FirstOrDefault(them);
         foreach (var p in new[] { them + out_ * 9, them + Rotate(out_, .9f) * 9, them + out_ * 9, next + Dir(new Vector2(Map.Width, Map.Height) / 2 - next) * 6, s.Home + Dir(s.Front - s.Home) * 3 }) { Apply(new(team, OrderKind.Move, [w.Id], Map.PushOut(p, w.S.Radius), Queue: !first)); first = false; }

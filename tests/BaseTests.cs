@@ -111,7 +111,10 @@ public class BaseTests
     [Fact] public void TheLastDepotDecides() { var w = Empty(); w.Units.First(u => u.Kind == UnitKind.Depot && u.Team == 0).Hp = 0; w.Step(); Assert.Equal(1, w.Winner); }
     [Fact] public void TakingOverAReplayOfAWholeGameLandsOnTheSameMoment()
     {
-        var s = Skirmish.Make(Level.Captain, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: Skirmish.ForPlayer()[0].Clone(), StandingOn: true)); Run(w, 90); var at = w.Units.Select(u => (u.Id, u.Pos)).ToList(); int tick = w.Tick; Run(w, 5);
-        var again = World.Rerun(s, w.T, w.Log, tick); Assert.Equal(at, again.Units.Select(u => (u.Id, u.Pos)));
+        // Somebody goes to scout: a plan that kept in mind by itself that they have left would not send them the second time.
+        var plan = Skirmish.ForPlayer()[0].Clone(); plan.Lines.Insert(0, new(PlanAct.Scout, new PlanWhen(PlanCond.After, 30)));
+        var s = Skirmish.Make(Level.Captain, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: plan, StandingOn: true)); Run(w, 20); var early = w.Fork(); Run(w, 25); Assert.Contains(w.Units, u => u.Scouting); var out_ = Frame.Of(w); Run(w, 45); var later = Frame.Of(w); Run(w, 5);
+        foreach (var f in new[] { out_, later }) { var again = World.Rerun(s, w.T, w.Log, f.Tick); Assert.Equal(f.Units.Select(u => (u.Id, u.Pos)), again.Units.Select(u => (u.Id, u.Pos))); Assert.NotNull(Moment.Of(s, w.T, w.Log, f)); }
+        Run(early, 25); Assert.Equal(out_.Units.Select(u => (u.Id, u.Pos)), early.Units.Select(u => (u.Id, u.Pos)));
     }
 }

@@ -34,8 +34,6 @@ public sealed class PlanLine
     /// <summary>The package itself, looked up by name before a fight.</summary>
     [JsonIgnore] public Package? Pack { get; set; }
     public Doctrine Doctrine { get; set; }
-    /// <summary>A scout only goes once.</summary>
-    [JsonIgnore] public bool Sent { get; set; }
     public bool On { get; set; } = true;
     public PlanLine() { }
     public PlanLine(PlanAct a, params PlanWhen[] when) { Do = a; When = when.ToList(); }
