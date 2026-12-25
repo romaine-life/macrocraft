@@ -117,8 +117,7 @@ public partial class BattleScreen : Node3D
             if (s.Hit) _wasHit.Add(g); else _wasHit.Remove(g); if (s.Losing) _wasLosing.Add(g); else _wasLosing.Remove(g);
         }
         if (!_hints.Knows(KeyHints.Walk)) _hud.Hint(_hints.Walking(World.Dt, Groups.Keys.Count(g => WalksIntoFire(g) && Watches[g].State.Hit) > 0, Keys.Map.Cap("attack")));
-        // A change of package that was waiting its turn is heard when it happens. The squad's own colours show where.
-        if (Now.Events.Any(e => e.Kind == EvKind.PackageSet && e.Value > 0 && World.GetAny(e.Unit) is { Team: 0 }) && now - _switchedAt > .4) { _switchedAt = now; Sfx.Play("package", .6f); }
+        HearSwaps(now);
         // Workers and buildings have no number, but still need looking after.
         foreach (var e in Now.Events) if (e.Kind is EvKind.Hit && World.GetAny(e.Unit) is { Team: 0 } u && !Groups.Any(u.Id) && !OnScreen(e.A)) { Alert = e.A; if (now - _saidAt > 6) { _saidAt = now; Sfx.Play("alert", .6f); } }
     }

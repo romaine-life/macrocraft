@@ -21,6 +21,8 @@ public sealed class Options
     /// <summary>Which set of colours.</summary>
     public Eyes Eyes { get; set; }
     public float Loud { get; set; } = 1; /* Buttons, orders and warnings. Below zero until chosen: as loud as the battle was. */ public float Desk { get; set; } = -1;
+    /// <summary>The horn that says which package a squad was given. At 0 there is only the thud of the key.</summary>
+    public float Calls { get; set; } = .7f;
     /// <summary>How fast the view moves, as a share of normal.</summary>
     public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true;
     /// <summary>Settings that only a newer version of the game knows. They are kept in the save.</summary>

@@ -25,7 +25,7 @@ public static class Sfx
             Bus("Over", "Master"); for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Over" + i, "Over"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .5f });
             AudioServer.AddBusEffect(f, new AudioEffectCompressor { Sidechain = "Over", Threshold = -26, Ratio = 1.6f, AttackUs = 3000, ReleaseMs = 260 });
         }
-        host.AddChild(new Tidy()); host.AddChild(new Music()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
+        host.AddChild(new Tidy()); host.AddChild(new Music()); host.AddChild(new Calls()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
     }
     static int Bus(string name, string to) { AudioServer.AddBus(); int i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, name); AudioServer.SetBusSend(i, to); return i; }
 
@@ -41,11 +41,12 @@ public static class Sfx
         p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * loud); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
     /// <summary>Stops everything that is still ringing, when the game closes.</summary>
-    internal static void Hush() { foreach (var p in Fight.Concat(Desk)) if (GodotObject.IsInstanceValid(p)) p.Stop(); }
+    internal static void Hush() { foreach (var p in Fight.Concat(Desk)) if (GodotObject.IsInstanceValid(p)) p.Stop(); Calls.Hush(); }
     static AudioEffectRecord? _tape; static string _file = "";
     /// <summary>Records what the player would hear, for checking the mix. An empty name stops and saves.</summary>
     public static void Record(string file)
     {
+        Calls.Log(file);
         if (file != "") { _file = file; if (_tape == null) AudioServer.AddBusEffect(0, _tape = new AudioEffectRecord()); _tape.SetRecordingActive(true); }
         else if (_tape != null) { _tape.SetRecordingActive(false); _tape.GetRecording()?.SaveToWav(_file); }
     }

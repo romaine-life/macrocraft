@@ -30,6 +30,7 @@ public partial class SettingsPage : Sheet
         var b = Col(); Part(b, "Sound");
         b.AddChild(Slide("All sound", () => "", () => S.Loud, x => S.Loud = x, Usual.Loud, 0, 1)); b.AddChild(Slide("Music", () => "", () => Music.Volume, x => Music.Volume = x, .5f, 0, 1));
         b.AddChild(Slide("Battle", () => "Shots, blasts and horns.", () => Sfx.Volume, x => Sfx.Volume = x, .7f, 0, 1)); b.AddChild(Slide("Buttons and warnings", () => "Clicks, orders, and squads being hit.", () => S.Desk, x => S.Desk = x, Usual.Desk, 0, 1));
+        b.AddChild(Slide("Package calls", () => S.Calls > 0 ? "A horn says what a squad was just told to do." : "Off. A package key only makes its thud.", () => S.Calls, x => S.Calls = x, Usual.Calls, 0, 1, () => Calls.Blow(Macrocraft.Sim.Packages.Kite())));
         Part(b, "Playing");
         b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side of the screen.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
@@ -56,10 +57,10 @@ public partial class SettingsPage : Sheet
         return Row(name, says, keys, () => !same.Equals(now(), usual), () => set(usual), line);
     }
     Control Flip(string name, Func<string> says, Func<bool> now, Action<bool> set, bool usual) => Pick(name, says, [("Off", false), ("On", true)], now, set, usual);
-    Control Slide(string name, Func<string> says, Func<float> now, Action<float> set, float usual, float lo, float hi)
+    Control Slide(string name, Func<string> says, Func<float> now, Action<float> set, float usual, float lo, float hi, Action? heard = null)
     {
         var h = new HSlider { MinValue = lo, MaxValue = hi, Step = .05, Value = now(), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None }.Fill(); var n = Ui.Label("", 17); n.CustomMinimumSize = new(58, 0); n.HorizontalAlignment = HorizontalAlignment.Right; bool quiet = false;
-        h.ValueChanged += x => { if (quiet) return; set((float)x); Options.Apply(); Sfx.Play("click"); Show_(); }; h.DragEnded += _ => Did(); _show.Add(() => { quiet = true; h.Value = now(); quiet = false; n.Text = $"{now() * 100:0}%"; });
+        h.ValueChanged += x => { if (quiet) return; set((float)x); Options.Apply(); if (heard != null) heard(); else Sfx.Play("click"); Show_(); }; h.DragEnded += _ => Did(); _show.Add(() => { quiet = true; h.Value = now(); quiet = false; n.Text = $"{now() * 100:0}%"; });
         var both = new HBoxContainer { CustomMinimumSize = new(Knob, 0) }; both.AddThemeConstantOverride("separation", 10); return Row(name, says, both.With(h, n), () => MathF.Abs(now() - usual) > .01f, () => set(usual));
     }
 

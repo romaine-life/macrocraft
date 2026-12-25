@@ -10,7 +10,7 @@ public static class PackagePicker
 
     public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action? Go)? extra = null)
     {
-        var m = new Modal(title, sub, 1320); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 20); void Done(Package? p) { m.Close(); got(p); }
+        var m = new Modal(title, sub, 1320); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 20); void Done(Package? p) { m.Close(); Calls.Show(p); got(p); }
         VBoxContainer Col(string name)
         {
             var outer = new VBoxContainer().Fill(); outer.AddChild(Skin.Cap(name)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);

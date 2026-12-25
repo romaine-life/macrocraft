@@ -3,6 +3,7 @@ using Macrocraft.Game;
 // Usage: dotnet run --project tools/sfxcheck [folder to write .wav files to]
 //        dotnet run --project tools/sfxcheck -- mix FILE.wav   the level of a recording made with the "hear" step of tools/playtest.sh, second by second
 if (args.Length == 2 && args[0] == "mix") return Mix(args[1]);
+if (args.Length > 0 && args[0] == "calls") return CallCheck.Calls(args.Length > 1 ? args[1] : ""); if (args.Length == 2 && args[0] == "heard") return CallCheck.Heard(args[1]); // The calls of packages: see Calls.cs.
 int bad = 0; Console.WriteLine($"{"sound",-10}{"ms",6}{"peak",7}{"loud",7}{"aim",6}{"start",8}{"end",8}{"offset",9}{"<150Hz",8}{"-600",6}{"-2.5k",7}{">2.5k",7}{"tail ms",9}");
 foreach (var s in Synth.All())
 {

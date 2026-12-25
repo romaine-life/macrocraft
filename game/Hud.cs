@@ -28,6 +28,8 @@ public partial class Hud : Control
     /// <summary>A line worth reading that can wait until nothing more urgent is being said.</summary>
     public void Hint(string? s) { if (s != null) { _hint = s; _hintFor = 7; } }
     string _hint = ""; float _hintFor;
+    /// <summary>Nothing is being said, so there is room for something that can wait for another day.</summary>
+    public bool Quiet => _sayFor <= 0 && _hintFor <= 0;
 
     public void Tick(float dt)
     {

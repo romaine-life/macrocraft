@@ -52,7 +52,7 @@ public partial class BattleScreen
     }
     void LetGo()
     {
-        foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
+        Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
         if (_chain) Aim = Cursor.None; _chain = false; _grab = null; _dragFrom = null; Preview.Clear();
     }
     /// <summary>The player went to another window. A fight never goes on without them, and the click that brings them back is not an order.</summary>
@@ -170,18 +170,19 @@ public partial class BattleScreen
     public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
 
     /// <summary>Queued, the change waits until the orders already given are done: fall back there, then switch.</summary>
-    public void UsePackage(int slot, bool queue = false)
+    /// <param name="key">The key a finger is on: its call then sounds for as long as it is held.</param>
+    public void UsePackage(int slot, bool queue = false, string? key = null)
     {
         if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
         _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
-        Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Sfx.Play(slot < 0 ? "manual" : "package"); }
+        Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, key); }
     }
     /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
     void GiveBack(string id, Dictionary<int, Package?> was)
     {
         if (Replaying || Over) return; bool any = false; var borrowed = id == "manual" ? null : Slots[id[^1] - '1'];
         foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key)); any = true; }
-        if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Sfx.Play("package", .7f); }
+        if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Calls.Back(SideOf(was.Keys)); }
     }
 
     void Press(InputEventKey k)
@@ -215,7 +216,7 @@ public partial class BattleScreen
     {
         if (k.Keycode == Key.Shift) { if (_chain) Aim = Cursor.None; _chain = false; return; }
         string? id = Keys.Map.Find(Keys.Name(k), false, false, false, Replaying ? KeyWhen.Replay : KeyWhen.Fight).Id; if (id == null) return;
-        if (id == "manual" || id.StartsWith("package")) { if (_borrow.Up(id, Clock) is { } was) GiveBack(id, was); }
+        if (id == "manual" || id.StartsWith("package")) { Calls.LetGo(id); if (_borrow.Up(id, Clock) is { } was) GiveBack(id, was); }
         else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
     }
     /// <summary>After a squad's number was held for an order, back to whoever was selected before.</summary>
@@ -224,7 +225,7 @@ public partial class BattleScreen
     /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
     void Lend(string id, int slot)
     {
-        if (Replaying || Over) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot);
+        if (Replaying || Over) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
     }
 
     void Squad(int g, InputEventKey k)

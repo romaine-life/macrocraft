@@ -1,7 +1,7 @@
 namespace Macrocraft.Game;
 
 /// <summary>Makes every sound from sine waves and noise. Has no Godot in it, so tools/sfxcheck can measure the results.</summary>
-public static class Synth
+public static partial class Synth
 {
     public const int Hz = 44100;
     /// <param name="Loud">Loudest 50 ms, as RMS. Sounds of one family share a level, so the mix is set by gain alone.</param>

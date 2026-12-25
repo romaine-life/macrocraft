@@ -29,7 +29,7 @@ public partial class PackagesScreen : CanvasLayer
         var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(card.At(X(8), top + High + 12, Across(4), Floor - top - High - 12)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); card.AddChild(v); _side.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         _go = MenuParts.Go(Forward, 0, 56, () => (Says, _battle != null && !Fresh ? "F4" : "", true, 0), 26); _go.SetMeta("says", Says); v.With(new HBoxContainer().With(MenuParts.Small("Against everyone", Ui.Dim, 15).Fill(), _force), _side, _go);
         _edit.Sweeps = q => { if (_all == null) return; var f = _all.Fight().Build(); SweepCard.Open(this, q, f, Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _now)).ToArray(), false); };
-        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
+        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
         Choose(_battle != null ? Profile.SlotsFor(_battle.Sc).FirstOrDefault(p => p != null) : Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
     }
 
@@ -59,12 +59,12 @@ public partial class PackagesScreen : CanvasLayer
     }
     string Foes() => AllRound.Foes.FirstOrDefault(f => f.Id == _all?.Shown)?.Name ?? "";
 
-    void Choose(Package? p) { _now = p; _edit.Show(p); List(); Keys(); Again(); }
+    void Choose(Package? p) { _now = p; Calls.Look(p); _edit.Show(p); List(); Keys(); Again(); }
     void Names() { List(); Keys(); }
 
     void List()
     {
-        _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => Choose(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
+        _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => { Choose(p); Calls.Show(p); }, ReferenceEquals(p, _now) || p.Name == _now?.Name));
         // What this fight uses comes first, so the package the player came to change is never out of sight.
         var here = _battle == null ? new List<Package>() : Profile.SlotsFor(_battle.Sc).Concat(_battle.Sc.Given).Where(p => p != null).Select(p => p!).DistinctBy(p => p.Name).ToList(); bool Rest(Package p) => here.All(h => h.Name != p.Name); if (here.Count > 0) { Group("In this fight"); foreach (var p in here) One(p, p.Note); }
         Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); _list.AddChild(Modal.Choice("+ Paste a package", "", () => ShareCard.Paste(this, p => Choose(p)), false, Ui.Good)); foreach (var p in Profile.Mine.Where(Rest)) One(p, p.Note);

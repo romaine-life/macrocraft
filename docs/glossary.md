@@ -143,3 +143,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Against the clock**: a fight with a minute or less to beat everybody. The line at the top counts down.
 - **Contender**: a strong all-round package written by hand, to be beaten by the fights. They are kept in `tools/balance/Contenders.cs` and start every hunt together with the champions.
 - **Mix**: a package of its own for each squad, with nobody steering.
+- **Call** (of a package): up to three notes on a small field horn that say what the package does, blown when a squad is given it. It comes from the side of the view where the squad is. Not a captain's **horn**, which is lower, longer and much louder.
+- **Stroke**: what a package key sounds like at once: the old thud, struck on a field drum. The call follows it.
+- **Low horn**: a second, deeper note under a call, for a package that keeps to a place. It comes in late if the squad seldom goes back there.
+- **Broken off** (of a call): begun like any other and cut short. That is manual.
