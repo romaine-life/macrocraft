@@ -53,7 +53,12 @@ public sealed class BuildPlan
     public string ToJson() => JsonSerializer.Serialize(this, Opt);
     public static BuildPlan FromJson(string s) => JsonSerializer.Deserialize<BuildPlan>(s, Opt) ?? new();
     /// <summary>Finds each line's package by name.</summary>
-    public BuildPlan With(IEnumerable<Package> known) { var all = known.ToList(); foreach (var l in Lines) if (l.Package != "") l.Pack = all.Find(p => p.Name == l.Package) ?? l.Pack; return this; }
+    public BuildPlan With(IEnumerable<Package> known)
+    {
+        // Copies, because editing a package later must not change a fight that is already going on, or its replay.
+        var all = known.ToList(); var own = new Dictionary<string, Package?>(); foreach (var l in Lines) if (l.Package != "") { if (!own.TryGetValue(l.Package, out var p)) own[l.Package] = p = all.Find(x => x.Name == l.Package)?.Clone(); l.Pack = p ?? l.Pack; }
+        return this;
+    }
 
     /// <summary>The simplest plan: train these, each once there is enough money.</summary>
     public static BuildPlan From(IEnumerable<StandingOrder> orders) => new() { Name = "Standing orders", Lines = orders.Select(o => { var l = new PlanLine(PlanAct.Train) { Make = o.Make, UpTo = o.UpTo, On = o.On }; l.When.Add(new(PlanCond.Minerals, o.AtMinerals)); if (o.After > 0) l.When.Add(new(PlanCond.After, o.After)); return l; }).ToList() };
