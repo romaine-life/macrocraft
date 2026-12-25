@@ -118,15 +118,23 @@ public class LeftAloneTests(ITestOutputHelper log)
 
     [Fact] public void WritingSeparateRulesStartsFromTheSameBehaviour()
     {
-        foreach (var p in Packages.Starter().Where(p => p.AloneLikeAttack)) { var own = p.Clone().AloneByItself(); Assert.False(own.AloneLikeAttack); Assert.Equal(p.Attack.Select(r => r.Do), own.LeftAlone.Select(r => r.Do)); Assert.Equal(p.ToJson(), own.Alone().ToJson()); }
+        foreach (var p in Shipped.Where(p => p.AloneLikeAttack))
+        {
+            var own = p.Clone().AloneByItself(); Assert.False(own.AloneLikeAttack); Assert.Equal(p.Attack.Select(r => r.Do), own.LeftAlone.Select(r => r.Do));
+            // Going back to its spot, for one, never waited for an enemy to come close, so it is copied without the distance.
+            foreach (var (a, b) in p.Attack.Zip(own.LeftAlone)) Assert.True((RuleText.Describe(a) == RuleText.Describe(b)) == (a.IsAim || a.Do == Act.BackAway || World.SeesFar(a)), $"{p.Name}: {RuleText.Describe(b)}");
+            Assert.Equal(p.ToJson(), own.Alone().ToJson());
+        }
     }
+
+    /// <summary>Every package that comes with the game: the player's, the enemy's, and those of the drills.</summary>
+    static List<Package> Shipped => Packages.Starter().Concat(Campaign.All.Concat(Challenges.All).Concat(Challenges.Drafts).SelectMany(s => s.Given.Concat(s.Squads.Where(q => q.Package != null).Select(q => q.Package!)))).Concat(Drills.All.SelectMany(d => new[] { d.Starter, d.Answer })).Concat(Enum.GetValues<UnitKind>().Where(k => k.IsSoldier()).SelectMany(k => new[] { Packages.Usual(k, true), Packages.Usual(k, false) })).Concat([Skirmish.Veteran(), Skirmish.Raider()]).DistinctBy(p => p.Name).ToList();
 
     /// <summary>No package that comes with the game may write the same rules out twice.</summary>
     [Fact] public void EveryPackageInTheGameSaysThingsOnce()
     {
-        var all = Packages.Starter().Concat(Campaign.All.Concat(Challenges.All).Concat(Challenges.Drafts).SelectMany(s => s.Given.Concat(s.Squads.Where(q => q.Package != null).Select(q => q.Package!)))).Concat(Drills.All.SelectMany(d => new[] { d.Starter, d.Answer })).Concat(Enum.GetValues<UnitKind>().Where(k => k.IsSoldier()).SelectMany(k => new[] { Packages.Usual(k, true), Packages.Usual(k, false) })).Concat([Skirmish.Veteran(), Skirmish.Raider()]).DistinctBy(p => p.Name).ToList();
-        foreach (var p in all) { Assert.False(!p.AloneLikeAttack && p.Clone().JoinUp().AloneLikeAttack, $"{p.Name} has its Attack rules twice. Use AloneWithin."); Assert.False(p.AloneLikeAttack && p.LeftAlone.Count > 0, $"{p.Name} has Left alone rules that are never read."); }
-        log.WriteLine("separate: " + string.Join(", ", all.Where(p => !p.AloneLikeAttack).Select(p => p.Name)));
+        foreach (var p in Shipped) { Assert.False(!p.AloneLikeAttack && p.Clone().JoinUp().AloneLikeAttack, $"{p.Name} has its Attack rules twice. Use AloneWithin."); Assert.False(p.AloneLikeAttack && p.LeftAlone.Count > 0, $"{p.Name} has Left alone rules that are never read."); }
+        log.WriteLine("separate: " + string.Join(", ", Shipped.Where(p => !p.AloneLikeAttack).Select(p => p.Name)));
     }
 
     // ---------------------------------------------------------------- the fight that teaches it

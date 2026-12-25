@@ -85,10 +85,13 @@ public sealed class Package
         if (within <= 0) within = LeftAlone.SelectMany(r => r.When).LastOrDefault(c => c.Kind == Cond.EnemyWithin && c.Type == null)?.Value ?? UsualAlone;
         AloneWithin = Math.Clamp(within, RuleText.Alone.Min, RuleText.Alone.Max); LeftAlone.Clear(); return this;
     }
-    /// <summary>Left alone rules of its own from here on. They start as a copy of the Attack rules, so nothing changes until one of them is edited.</summary>
+    /// <summary>
+    /// Left alone rules of its own from here on. They start as a copy of the Attack rules, so nothing changes until one of them is edited.
+    /// Aiming, backing away and rules that look elsewhere (its spot, its base, its friends) never waited for the distance, so they are copied as they are.
+    /// </summary>
     public Package AloneByItself()
     {
-        if (!AloneLikeAttack) return this; LeftAlone = Copy(Attack); foreach (var r in LeftAlone) if (!r.IsAim && r.Do != Act.BackAway) r.When.Add(new(Cond.EnemyWithin, AloneWithin)); AloneWithin = 0; return this;
+        if (!AloneLikeAttack) return this; LeftAlone = Copy(Attack); foreach (var r in LeftAlone) if (!r.IsAim && r.Do != Act.BackAway && !World.SeesFar(r)) r.When.Add(new(Cond.EnemyWithin, AloneWithin)); AloneWithin = 0; return this;
     }
     /// <summary>
     /// Packages used to write the Attack rules out twice, the second time with "any enemy is within" added here and there. Those become
