@@ -53,7 +53,7 @@ public partial class Hud : Control
     /// <summary>Where whatever stands on the right starts: the rules, one unit's reasons, a tip, or the orders if there is none of those.</summary>
     public float CardTop => _rules.Visible ? _rules.GlobalPosition.Y : WhyPanel.Showing ? WhyPanel.Top : _tip.Visible && _tip.GetGlobalRect().End.X > Size.X - Grid.Edge - Grid.CardWide ? _tip.GlobalPosition.Y : Size.Y - Grid.Edge - Grid.Tall;
 
-    public void OpenMenu() { if (!_b.Over || _b.Replaying) _b.AddChild(new PausePanel(_b)); }
+    public void OpenMenu() { if (_b.Over && !_b.Replaying) _b.Back(); else _b.AddChild(new PausePanel(_b)); }
 }
 
 /// <summary>Along the top: which fight and how long, the balance of strength, and money if there is a base.</summary>

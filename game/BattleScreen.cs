@@ -142,8 +142,11 @@ public partial class BattleScreen : Node3D
     /// <summary>Leaves the last clash in view, above the result.</summary>
     protected void Settle()
     {
-        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _clash = at; _base?.Close(); _hud.Refresh();
+        Aim = Cursor.None; _overAt = Time.GetTicksMsec(); var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _clash = at; _base?.Close(); _hud.Refresh();
     }
+    ulong _overAt;
+    /// <summary>Escape on the result goes back to where the fight was chosen. A press meant for the fight that has just ended does not count.</summary>
+    public void Back() { if (Time.GetTicksMsec() - _overAt < 700) return; if (Home is { } home) home(); else Main.I.Leave(); }
     V2? _clash;
     /// <summary>Where to put the camera so that a place on the table shows at a given height on screen.</summary>
     V2 FocusFor(V2 at, float height) { var v = GetViewport().GetVisibleRect().Size; var g = View.Ground(new(v.X / 2, height)); return at + new V2(View.Focus.X - g.X, View.Focus.Y - g.Y); }

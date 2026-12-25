@@ -113,7 +113,7 @@ public partial class SkirmishScreen : Control
         v.AddChild(Ui.Label($"Their plan was {b.Sc.EnemyPlan!.Name}. {b.Sc.EnemyPlan.Note}", 18, Ui.Dim, true)); Space(18);
         // One amber button, and Enter does the same. After a win that is somebody better.
         var on = Onward(b); string says = on != null ? $"Face a {l + 1}" : "Play again"; var go = MenuParts.Go(on ?? b.Retry, 0, 72, () => (says, "Enter", true, 0)); go.SetMeta("says", says); v.AddChild(go.Fill()); Space(12); var others = new HBoxContainer(); v.AddChild(others); if (on != null) others.AddChild(Ui.Btn($"Play again ({Keys.Map.Cap("restart")})", b.Retry, 18).Fill());
-        others.With(Ui.Btn("Read their plan", () => Read(b, b.Sc.EnemyPlan), 18).Fill(), Ui.Btn("Watch replay", () => b.StartReplay(0), 18).Fill(), Ui.Btn("New game", () => Main.I.Show(new SkirmishScreen()), 18).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 18).Fill()); var pad = new MarginContainer(); foreach (var (side, m) in new[] { ("left", 12), ("right", 12), ("top", 4), ("bottom", 8) }) pad.AddThemeConstantOverride("margin_" + side, m); return new PanelContainer().With(pad.With(v));
+        others.With(Ui.Btn("Read their plan", () => Read(b, b.Sc.EnemyPlan), 18).Fill(), Ui.Btn("Watch replay", () => b.StartReplay(0), 18).Fill(), Ui.Btn("New game", () => Main.I.Show(new SkirmishScreen()), 18).Fill(), Ui.Btn("Leave (Esc)", Main.I.ShowMenu, 18).Fill()); var pad = new MarginContainer(); foreach (var (side, m) in new[] { ("left", 12), ("right", 12), ("top", 4), ("bottom", 8) }) pad.AddThemeConstantOverride("margin_" + side, m); return new PanelContainer().With(pad.With(v));
     }
     /// <summary>The one thing that would have helped most, going by the numbers.</summary>
     static string? Advice(World w, bool won)

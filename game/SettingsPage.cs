@@ -36,7 +36,7 @@ public partial class SettingsPage : Sheet
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
         var keys = Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()), 17); keys.CustomMinimumSize = new(Knob, 0); b.AddChild(Row("Keys", () => "Every key can be a different one.", keys, null, null));
 
-        _reset = Ui.Btn("Put everything back to normal", Reset, 17); _reset.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; page.AddChild(new HBoxContainer().With(_reset, new Control().Fill(), MenuParts.Go(Close, 230, 54, () => ("Done", "Esc", true, 0)))); Show_(); PageTurn.In(root);
+        _reset = Ui.Btn("Put everything back to normal", Reset, 17); _reset.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; page.AddChild(new HBoxContainer().With(_reset, new Control().Fill(), MenuParts.Go(Close, 230, 54, () => ("Done", "Esc", true, 0)).Also(b => b.SetMeta("says", "Done")))); Show_(); PageTurn.In(root);
     }
 
     // ------------------------------------------------------------------ the parts of a row

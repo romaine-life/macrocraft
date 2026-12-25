@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class BattleScreen
 {
     /// <summary>What the button on the result card says that leaves the fight.</summary>
-    public virtual string LeaveSays => "Leave";
+    public virtual string LeaveSays => "Leave (Esc)";
     protected void HudSays(string s, float secs) => _hud.Say(s, secs);
     /// <summary>A card of the base is open and closes on this key.</summary>
     protected bool BaseTakes(InputEventKey k) => _base?.Press(k) == true;

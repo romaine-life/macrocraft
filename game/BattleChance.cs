@@ -33,10 +33,12 @@ public partial class BattleScreen
     /// <summary>On the result of a try, Enter goes back for another one.</summary>
     public bool EnterTries => Trying && Over && (World.Winner != 0 || Showing);
 
+    /// <summary>A scripted run ended this fight by itself, so playing it again would end otherwise.</summary>
+    public bool Decided;
     /// <summary>Called when a fight ends. Not after a win, not when there was no key to press, and not where there is a base to run: what was built decides as much there as which package ran, so "change a rule" could be the wrong advice, and there are minutes of fighting to search.</summary>
     void LookForChance()
     {
-        if (Trying) return; StopLooking(); Lost = null; if (World.Winner != 1 || Sc.Economy || Handed || Slots.All(p => p == null)) return;
+        if (Trying) return; StopLooking(); Lost = null; if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
         var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Keys.ToDictionary(g => g, g => Groups.Ever(g).ToHashSet())); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
     }
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
