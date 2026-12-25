@@ -6,6 +6,8 @@
 #   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it)
 #   NOBUILD=1  skip the build
 #   SHOW=1     use a normal window with sound
+#   WINDOW=1920x1008  how big the game's window is, instead of 1600x900
+#   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
 #   AT_ONCE=4  how many scripted games may run at the same time on this PC; the rest wait their turn
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
 set -uo pipefail
@@ -14,7 +16,7 @@ if [ -z "${NOBUILD:-}" ]; then
   out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
-game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution 1600x900)
+game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
 play=(--play "$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
 if [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
@@ -26,7 +28,7 @@ else
   if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
     # A private desktop of its own: no window on the player's screen, no stolen keyboard, no slowing down when hidden.
     { echo '#!/usr/bin/env bash'; printf '%q ' nice -n 10 "${game[@]}" --display-driver x11 -- "${play[@]}"; printf '>%q 2>&1\necho $? >%q\n' "$log" "$tmp/code"; } >"$tmp/go"; chmod +x "$tmp/go"
-    nice -n 10 dbus-run-session --config-file="$PWD/tools/playtest-bus.conf" -- kwin_wayland --virtual --xwayland --no-lockscreen --no-global-shortcuts --width 1760 --height 1040 --socket "macrocraft-$$" --exit-with-session "$tmp/go" >/dev/null 2>&1 9>&-
+    nice -n 10 dbus-run-session --config-file="$PWD/tools/playtest-bus.conf" -- kwin_wayland --virtual --xwayland --no-lockscreen --no-global-shortcuts --width "${screen%x*}" --height "${screen#*x}" --socket "macrocraft-$$" --exit-with-session "$tmp/go" >/dev/null 2>&1 9>&-
     code=$(cat "$tmp/code" 2>/dev/null || echo 1)
   else
     nice -n 10 "${game[@]}" -- "${play[@]}" >"$log" 2>&1 9>&-; code=$?
