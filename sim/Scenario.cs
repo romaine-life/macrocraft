@@ -40,6 +40,8 @@ public sealed partial class Scenario
     /// <summary>The first try is by hand. The package is handed over once the player has lost, or won without it.</summary>
     public bool HandsFirst;
     public float SurviveFor, TimeLimit = 240;
+    /// <summary>A clear day over open ground: both sides see each other from the start, and there is no fog.</summary>
+    public bool ClearDay;
     public float StartMinerals;
     /// <summary>A whole game with two bases. Minerals run out after <see cref="NodeSize"/>, and depots go on <see cref="Sites"/>.</summary>
     public bool FullBase; public float NodeSize; public List<Vector2> Sites = new(); public BuildPlan? EnemyPlan;
@@ -48,7 +50,7 @@ public sealed partial class Scenario
     /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
     {
-        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit };
+        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = ClearDay };
         w.SetUpObjective(this); w.Schedule(Squads, jitter, pick);
         w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
         return w;

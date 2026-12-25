@@ -209,7 +209,9 @@ public partial class BattleScreen : Node3D
         V2? flag = Now.Units.Where((u, i) => u.Captain && u.Team == 1 && Now.Seen[i]).Select(u => (V2?)u.Pos).FirstOrDefault();
         // A base to defend belongs in the picture too, when it fits.
         var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : [];
-        foreach (var us in new[] { home, all, first }) for (float zoom = us == home ? 29 : 27; zoom <= 31; zoom += 1)
+        // On a clear day the enemy is in sight as well, so the view starts with both sides in it.
+        var both = Sc.ClearDay ? World.Units.Where(u => u.Kind.IsSoldier()).ToList() : [];
+        foreach (var us in new[] { both, home, all, first }) for (float zoom = us == home ? 29 : 27; zoom <= 31; zoom += 1)
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);

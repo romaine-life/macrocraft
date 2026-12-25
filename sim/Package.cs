@@ -183,7 +183,7 @@ public static class RuleText
         [Cond.SquadFighting] = new("another of my squads has been fighting for {v} seconds", 0.5f, 20, 0.5f, 2),
         [Cond.NoSquadFighting] = new("no other squad of mine is fighting"),
         [Cond.EnemyCharging] = new("a charging enemy is within {v}", 0.5f, 14, 0.25f, 8),
-        [Cond.TargetWorn] = new("my target is worn out from charging"),
+        [Cond.TargetWorn] = new("my target is worn out or resting"),
         [Cond.TargetPassing] = new("my target is heading past me"),
     };
 

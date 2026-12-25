@@ -128,11 +128,14 @@ public sealed partial class World
         foreach (var u in Units) u.LookPos = u.Pos;
     }
 
-    /// <summary>How many times in a row "they" have done it: at least half of the enemy fighters around a unit have done it that often.</summary>
+    /// <summary>
+    /// How many times in a row "they" have done it: at least half of the enemy fighters around a unit have done it that often. Somebody in the rear,
+    /// with nobody around him, goes by the nearest of them and whoever is with him, so a whole battery makes up its mind at once.
+    /// </summary>
     int Habit(Unit u, bool chased)
     {
-        Span<int> n = stackalloc int[7]; int all = 0;
-        foreach (var e in _seen[u.Team]) if (e.Alive && !e.S.Building && e.S.Threat >= 0.3f && Gap(u, e) <= 12) { all++; n[Math.Min(6, chased ? e.Chased : e.Backed)]++; }
+        Span<int> n = stackalloc int[7]; int all = 0; float near = float.MaxValue; foreach (var e in _seen[u.Team]) if (e.Alive && !e.S.Building && e.S.Threat >= 0.3f) near = MathF.Min(near, Gap(u, e)); if (near == float.MaxValue) return 0; float reach = near > 12 ? near + 3 : 12;
+        foreach (var e in _seen[u.Team]) if (e.Alive && !e.S.Building && e.S.Threat >= 0.3f && Gap(u, e) <= reach) { all++; n[Math.Min(6, chased ? e.Chased : e.Backed)]++; }
         int had = 0; for (int k = 6; k > 0; k--) { had += n[k]; if (had * 2 >= all && had > 0) return k; } return 0;
     }
 

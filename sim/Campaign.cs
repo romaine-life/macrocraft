@@ -154,16 +154,13 @@ public static class Campaign
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 20, Walls = [new(25, 11, 2.5f, 12)],
-        Brief = "These gunners learn. Dodge twice and they start aiming where you're about to go. So teach them something that isn't true, and be quick: they move on in 20 seconds.",
-        Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
-        Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.", Answers = [Fault.Shell, Fault.Led],
-        Given = { Packages.Sidestep(), Packages.Press() },
-        Squads =
-        {
-            new(0, UnitKind.Rifle, 12, 9, 17) { Group = 1, PerRow = 6 },
-            new(1, UnitKind.Lobber, 4, 44, 17) { Package = Packages.Gunner(), PerRow = 5, Attack = new(10, 17), Delay = 5 }, new(1, UnitKind.Rifle, 4, 38, 17) { Package = Packages.Behind(), PerRow = 5, Attack = new(10, 17), Delay = 7 },
-        },
+        Id = "habits", Title = "They're watching you", Width = 48, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 23, ClearDay = true,
+        Brief = "Guns that reach about twice as far as you do. Half of them shell the spot you stand on, the other half the spot you'd run to. And they leave in 23 seconds. But the gunners watch you, and they learn.",
+        Hint = "The red line is how far they reach. Watch their eyes when you turn back.",
+        Nudge = "Step over the red line, and turn back when they fire. What does that do to their eyes?",
+        Lesson = "Each time you turn back, their eyes sink a little. When they shut, the guns rest for a few seconds. That's your moment: go in with everybody.", Answers = [Fault.Awake, Fault.Shell, Fault.Led],
+        Given = { Packages.Press(), Packages.Sidestep() },
+        Squads = { new(0, UnitKind.Rifle, 15, 16, 16) { Group = 1, PerRow = 5 }, new(1, UnitKind.Lobber, 5, 33, 16) { Package = Packages.Watcher(), PerRow = 5 }, new(1, UnitKind.Lobber, 5, 37, 16) { Package = Packages.Watcher(), PerRow = 5 } },
     };
 
     /// <summary>North: stay. South: go. Those two run on packages. The middle starts easy and then goes dark, and only hands get it back.</summary>

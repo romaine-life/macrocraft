@@ -472,6 +472,8 @@ sealed class Trial(Game g, Eyes e)
             case Fault.Minerals: yield return new(Hands: (w, _) => { if (w.Tick % 15 == 0) foreach (var b in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Barracks && u.Making.Count < 2).ToList()) w.Issue(new(0, OrderKind.Idle, [b.Id], Train: g.W.Log.Select(x => x.Cmd.Train).LastOrDefault(k => k is { } s && s.IsSoldier()) ?? UnitKind.Rifle)); }); break;
             // No other stance is tried here, only the charge taken away, because that is what the card says did it.
             case Fault.Horn: yield return new(Hands: (w, _) => { foreach (var h in w.Horns) if (w.GetAny(h.Captain) is { Team: 1 }) (h.Raise, h.Rest) = (0, 9); }); break;
+            // They rest once when somebody first comes near, or sleep on, whichever the card is about.
+            case Fault.Awake: { bool on = text.Contains("shut from"); yield return new(Hands: (w, _) => w.Lull(1, on)); break; }
             case Fault.Goal:
                 Action<World, List<Unit>> mind = (w, us) =>
                 {

@@ -142,12 +142,12 @@ public sealed partial class World
     // A rule sees a charge once it has begun. A raised horn is for people: it only goes up against the wrong stance, so "do the opposite when it goes up" would call off every charge under either flag.
     bool HoldsHorns(Unit u, Condition c, Unit? t)
     {
-        if (c.Kind == Cond.TargetWorn) return t is { Worn: > 0 };
+        if (c.Kind == Cond.TargetWorn) return t != null && OffGuard(t) > 0;
         if (c.Kind == Cond.EnemyCharging) foreach (var e in _seen[u.Team]) if (e is { Alive: true, Charge: > 0 } && Gap(u, e) <= c.Value) return true; return false;
     }
     string NowHorns(Unit u, Condition c, Unit? t)
     {
-        if (c.Kind == Cond.TargetWorn) return t == null ? "it has no target" : t.Worn > 0 ? $"for {MathF.Max(.1f, t.Worn):0.0} more seconds" : "it still has its breath";
+        if (c.Kind == Cond.TargetWorn) return t == null ? "it has no target" : OffGuard(t) > 0 ? $"for {MathF.Max(.1f, OffGuard(t)):0.0} more seconds" : "it's ready for a fight";
         Unit? near = null; float bd = float.MaxValue; foreach (var e in _seen[u.Team]) if (e is { Alive: true, Charge: > 0 } && Gap(u, e) < bd) { bd = Gap(u, e); near = e; } return near == null ? "nobody is charging" : $"the nearest is {D(bd)} away";
     }
 }
@@ -183,7 +183,7 @@ public partial struct UnitFrame
     public float Turning;
     internal void FillHorn(Unit u, World w)
     {
-        Charging = u.Charge; WornOut = u.Worn; if (u.Horn is not { } h || w.Get(h.Captain) == null) return;
+        Charging = u.Charge; WornOut = World.OffGuard(u); if (u.Horn is not { } h || w.Get(h.Captain) == null) return;
         Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; HornRest = MathF.Max(0, h.Rest); Turning = h.Turning > 0 ? 1 - Share(h.Turning, w.T.FlagChange) * .99f : 0; Horn = h.Raised ? 1 - Share(h.Raise, h.Flag == Flag.Own ? w.T.HornLift : w.T.HornRaise) * .99f : 0;
     }
 }

@@ -203,3 +203,9 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Spoils**: the rules of the enemy just beaten in a short war. One of them can be taken for good.
 - **The line, the battery, the column**: the three armies of the short war: rifles with brawlers, rifles with lobbers, and all three together.
 - **Right choice** (in `tools/balance war`): the package that wins one fight of the short war most often, made only of rules that can be owned by then.
+- **Watcher**: a gunner who notes what you do. In the code: a unit whose package has a rest rule (`World.RestRule`), such as `Packages.Watcher`, on screen "Watchful gunner".
+- **Rest rule**: "hold still for N seconds if they turned back N times". Whoever it holds is off guard.
+- **Off guard** (code: `World.OffGuard`): worn out after a charge, or a watcher at rest. Shown with the yellow ring that runs down. A rule reads it as "my target is worn out or resting".
+- **Eyes** and **belief** (code: `UnitFrame.Belief`): how much a watcher still believes that you will come. Wide open is all of it, shut is none.
+- **Red line**: the dashed edge of what the watchers who are awake can reach.
+- **Clear day** (code: `Scenario.ClearDay`): a fight without fog, where everybody sees everybody and the view starts with both sides in it.

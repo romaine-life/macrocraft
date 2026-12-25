@@ -99,6 +99,10 @@ public static partial class Synth
         // Somebody is through the gate: timber bursting, then the alarm bell.
         for (int i = 0; i < 2; i++) { var t = new Take(1.7f, 143 + i); t.Hiss(0, 900, 6000, 60, 1.1f).Tone(0, 160, 58, 26, 15, 1.2f, .001f, .4f).Hiss(.01f, 200, 1500, 26, .8f); for (int k = 0; k < 9; k++) { float at = t.R(.01f, .22f), f = t.R(260, 620); t.Hiss(at, 900, 5200, 170, t.R(.2f, .6f)).Tone(at, f, f * .8f, 30, 60, .25f, .001f, .5f); } t.Bell(.20f, 587.3f, .75f).Bell(.50f, 587.3f, .7f).Bell(.80f, 587.3f, .62f); yield return t.Drive(1.25f).Done(N("gate", i), .26f); }
 
+        // Gunners who watch you: a low wooden note as they believe you a little less, and a snap when they are wide awake again.
+        yield return new Take(.5f, 150).Tone(0, 196, 147, 9, 9, .8f, .004f, .35f).Tone(.02f, 98, 73, 9, 7, .7f, .006f, .3f).Hiss(0, 300, 1100, 40, .25f).Done("doubt", .16f);
+        yield return new Take(.5f, 151).Hiss(0, 900, 5200, 60, .8f).Tone(0, 330, 523, 30, 9, .6f, .002f, .5f).Tone(.07f, 523, 784, 30, 9, .55f, .002f, .45f).Drive(1.2f).Done("wake", .2f);
+
         // Interface. Quiet and low: a small steel latch, felt more than heard. The full thud is kept for swapping packages.
         yield return new Take(.1f, 90).Tone(0, 200, 108, 50, 52, .9f, .001f, .35f).Tone(0, 390, 340, 30, 80, .4f).Hiss(0, 700, 3200, 170, .7f).Drive(1.1f).Done("click", .14f);
         yield return new Take(.035f, 91).Tone(0, 340, 300, 60, 150, .5f, .002f).Hiss(0, 400, 1600, 220, .2f, .0015f).Done("hover", .02f);
