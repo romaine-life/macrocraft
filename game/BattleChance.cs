@@ -38,7 +38,7 @@ public partial class BattleScreen
     /// <summary>Called when a fight ends. Not after a win, not when there was no key to press, and not where there is a base to run: what was built decides as much there as which package ran, so "change a rule" could be the wrong advice, and there are minutes of fighting to search.</summary>
     void LookForChance()
     {
-        if (Trying) return; StopLooking(); Lost = null; if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
+        if (Trying) return; StopLooking(); Lost = null; LookWhatWon(); if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
         var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Keys.ToDictionary(g => g, g => Groups.Ever(g).ToHashSet())); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
     }
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
@@ -80,7 +80,7 @@ public partial class BattleScreen
     /// <summary>For scripted runs, which do not wait for the result card.</summary>
     string ChanceReport()
     {
-        if (Lost is not { } x) return ""; x.Wait(); return " last chance: " + (x.Wrong?.Message ?? (x.Found is { } c ? $"{Hud.Clock(c.Last * World.Dt)} (tick {c.Last}, from {c.From}) {c.Package?.Name ?? "Manual"} for {c.Squad?.ToString() ?? "everyone"}{(c.HandsOff ? " hands off" : "")}" : "none")) + $", tries {x.Tries}, now {(Trying ? "trying" : "not trying")}, ordered {string.Join(" + ", _mine.Select(m => m.Words))}";
+        if (Lost is not { } x) return WonReport(); x.Wait(); return " last chance: " + (x.Wrong?.Message ?? (x.Found is { } c ? $"{Hud.Clock(c.Last * World.Dt)} (tick {c.Last}, from {c.From}) {c.Package?.Name ?? "Manual"} for {c.Squad?.ToString() ?? "everyone"}{(c.HandsOff ? " hands off" : "")}" : "none")) + $", tries {x.Tries}, now {(Trying ? "trying" : "not trying")}, ordered {string.Join(" + ", _mine.Select(m => m.Words))}";
     }
 
     /// <summary>"E (Press) for squad 1": a key press in words.</summary>

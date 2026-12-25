@@ -35,7 +35,8 @@ public partial class WhyLines : VBoxContainer
     readonly BattleScreen _b; bool _waiting; /// <summary>The last word is in.</summary>
     public event Action? Known;
     public WhyLines(BattleScreen b) { _b = b; CustomMinimumSize = new(0, 62); }
-    public override void _Ready() => Tell();
+    /// <summary>After a win that is being looked into, what won it takes the place of the lines that only count. One step later, because a parent takes no other children while its own are getting ready.</summary>
+    public override void _Ready() { Tell(); if (_b.Winning != null) Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) WonByLine.InPlaceOf(this, _b); }).CallDeferred(); }
     public override void _Process(double d) { if (_waiting && !_b.Asking) Tell(); }
     void Tell()
     {

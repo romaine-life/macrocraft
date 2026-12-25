@@ -226,3 +226,6 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Keep moving**: a package that shoots and walks on between shots, to wherever you sent it. A Kite does the same, but goes straight back.
 - **Caught out** (`Scenario.CaughtOut`): a squad that starts far from the gate it has to look after. It belongs at the fight's rally point.
 - **Turning back on purpose** (code: `BotPlan.Feints`): up to the edge of their reach, round, and again, before going in for good. Gunners who watch stop believing it; a crowd that runs after you gets strung out. Also something the simulated player may try in any fight.
+- **What won it** (code: `WonBy`, `WonWith`): the first sentence on the card after a win. It names the change of package, the package, or the orders by hand without which the same fight is lost.
+- **Change of package** (code: `PackageChange`): one press of a package key that gave somebody another package after the first blow. Holding a key and letting go is one change, and so is hitting it twice. What a squad was given before the first blow is how it went in.
+- **Package strip** (code: `PackageStrip`, read by `PackageRuns`): the coloured bars under the timeline of a replay, one for every squad. The colour is that of the package's key.

@@ -61,9 +61,11 @@ public static class PackageFlag
     }
 
     /// <summary>A flag and the name beside it on the result card, in the room there is. The card only knows names.</summary>
-    public static void Row(CanvasItem on, Vector2 at, string name, float room)
+    /// <param name="ways">What to say instead of the name, from long to short. The longest one that fits is taken.</param>
+    public static void Row(CanvasItem on, Vector2 at, string name, float room, string[]? ways = null)
     {
         var p = name == "" || Main.I.Current is not BattleScreen b ? null : Named(b, name); if (name == "" || p != null) Draw(on, at, Sign(p), 21); if (name == "") name = "Manual"; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float x = Size(21).X + 7; int size = 16; float Wide(string s) => font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
+        if (ways is { Length: > 0 }) { size = 14; name = WonByLine.Fits(ways, room - x, Wide); size = 16; }
         while (size > 14 && Wide(name) > room - x) size--; if (Wide(name) > room - x) { while (name.Length > 3 && Wide(name + "…") > room - x) name = name[..^1].TrimEnd(); name += "…"; } on.DrawString(font, at + new Vector2(x, 17), name, HorizontalAlignment.Left, -1, size, Ui.Dim);
     }
     /// <summary>A flag standing on a spot of the table where a squad will switch to its package, with the key it is on.</summary>

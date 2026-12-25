@@ -188,7 +188,7 @@ public partial class BattleScreen
     void GiveBack(string id, Dictionary<int, Package?> was)
     {
         if (Replaying || Over) return; bool any = false; var borrowed = id == "manual" ? null : Slots[id[^1] - '1'];
-        foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key)); any = true; }
+        foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key, Loop: true /* how sim/WonBy.cs knows that a key came up */)); any = true; }
         if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Calls.Back(SideOf(was.Keys)); }
     }
 
