@@ -31,7 +31,7 @@ public sealed partial class Tuning
 
     static readonly (string Label, float Min, float Max, float Step, string Field)[] HornFields =
     [
-        ("Judges your men within", 2, 14, 0.5f, "HornReach"), ("Watches for (seconds)", 0, 5, 0.1f, "HornPatience"), ("Horn up before the charge (seconds)", 0, 3, 0.05f, "HornRaise"), ("Your own horn: up before the charge (seconds)", 0, 3, 0.05f, "HornLift"), ("Your own horn: from one blast to the next (seconds)", 2, 60, 0.5f, "HornBreath"), ("Your own horn: extra damage to units running away", 0, 8, 0.25f, "HornChase"), ("From one horn to the next (seconds)", 2, 40, 0.5f, "HornRest"),
+        ("Judges your men within", 2, 14, 0.5f, "HornReach"), ("Watches for (seconds)", 0, 5, 0.1f, "HornPatience"), ("Horn up before the charge (seconds)", 0, 3, 0.05f, "HornRaise"), ("Your own horn: up before the charge (seconds)", 0, 3, 0.05f, "HornLift"), ("Your own horn: from one blast to the next (seconds)", 2, 60, 0.5f, "HornBreath"), ("Your own horn: extra damage to units running away", 0, 8, 0.25f, "HornChase"), ("From one horn to the next (seconds)", 2, 40, 0.5f, "HornRest"), ("Changing his flag: how long it takes (seconds)", 0.2f, 4, 0.1f, "FlagChange"), ("Changing his flag: without a chance to charge for (seconds)", 1, 20, 0.5f, "FlagWait"),
         ("Giving ground: share moving back, at least", 0.1f, 0.9f, 0.05f, "GivingGround"), ("Standing your ground: share moving back, under", 0.05f, 0.9f, 0.05f, "StandingGround"), ("Remembers how you moved for (seconds)", 0.1f, 4, 0.1f, "GroundMemory"), ("The same while the horn is up", 0.03f, 4, 0.03f, "HornMemory"),
         ("Charge: how long (seconds)", 0.1f, 8, 0.1f, "ChargeTime"), ("Charge: speed", 1, 4, 0.1f, "ChargeSpeed"), ("Charge: reload speed", 1, 5, 0.1f, "ChargeReload"), ("Charge: extra damage to units running away", 0, 8, 0.25f, "ChargeChase"), ("Charge: share of damage shrugged off", 0, 1, 0.05f, "ChargeGuard"),
         ("Worn out: how long (seconds)", 0, 10, 0.1f, "WornTime"), ("Worn out: speed", 0.1f, 1, 0.05f, "WornSpeed"), ("Worn out: reload speed", 0.1f, 1, 0.05f, "WornReload"),
@@ -54,7 +54,7 @@ public sealed partial class Unit
 }
 
 /// <summary>One captain's horn and everybody who follows it. It dies with him.</summary>
-public sealed class Horn
+public sealed partial class Horn
 {
     public int Team, Captain, Band; public Flag Flag; public readonly List<Unit> Men = new();
     /// <summary>How long your men have been near; seconds until a raised horn sounds; seconds until it can be raised again.</summary>
@@ -84,7 +84,7 @@ public sealed partial class World
         var h = s.Band == 0 ? null : Horns.Find(x => x.Team == s.Team && x.Band == s.Band); if (h == null) Horns.Add(h = new() { Team = s.Team, Band = s.Band });
         foreach (int id in ids) if (Get(id) is { } u) { u.Horn = h; h.Men.Add(u); }
         if (s.Captain == Flag.None || h.Captain != 0) return;
-        int last = s.Count % s.PerRow == 0 ? Math.Min(s.PerRow, s.Count) : s.Count % s.PerRow; h.Flag = s.Captain; h.Captain = ids[^((last + 1) / 2)];
+        int last = s.Count % s.PerRow == 0 ? Math.Min(s.PerRow, s.Count) : s.Count % s.PerRow; h.Flag = s.Captain; h.Turns = s.Turns && s.Captain is Flag.Hound or Flag.Ram; h.Captain = ids[^((last + 1) / 2)];
     }
 
     void StepCaptains()
@@ -95,7 +95,7 @@ public sealed partial class World
         {
             h.Men.RemoveAll(m => Get(m.Id) == null); if (h.Rest > 0) h.Rest -= Dt; if (h.Flag == Flag.None || Get(h.Captain) is not { } c) { h.Raise = 0; continue; }
             if (h.Flag == Flag.Own) { StepOwnHorn(h, c); continue; }
-            var (near, giving) = Ground(h); h.Giving = giving;
+            var (near, giving) = Ground(h); h.Giving = giving; if (h.Turns && ChangesFlag(h, c)) continue;
             // He stops to blow it, so there is a moment to pick him out.
             if (h.Raised)
             {
@@ -105,7 +105,7 @@ public sealed partial class World
             }
             if (near == 0) { h.Watched = MathF.Max(0, h.Watched - Dt); continue; }
             h.Watched += Dt; if (h.Watched < T.HornPatience || h.Rest > 0) continue;
-            if (h.Flag == Flag.Hound ? giving < T.GivingGround : giving >= T.StandingGround) continue;
+            if (h.Flag == Flag.Hound ? giving < T.GivingGround : giving >= T.StandingGround) { h.Idle += Dt; continue; }
             h.Raise = MathF.Max(Dt, T.HornRaise); Events.Add(new(EvKind.HornRaised, c.Pos, c.Pos, c.Id, (int)h.Flag, h.Raise));
         }
     }
@@ -125,7 +125,7 @@ public sealed partial class World
 
     void Sound(Horn h, Unit c)
     {
-        h.Blown++; h.Rest = h.Flag == Flag.Own ? T.HornBreath : T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
+        h.Blown++; h.Spent = true; h.Idle = 0; h.Rest = h.Flag == Flag.Own ? T.HornBreath : T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
         foreach (var m in h.Men) { m.Charge = T.ChargeTime; m.Worn = 0; }
     }
 
@@ -179,10 +179,12 @@ public partial struct UnitFrame
     public float Charging, WornOut;
     /// <summary>Seconds until its own captain can blow again.</summary>
     public float HornRest;
+    /// <summary>The captain is changing his flag: from just above 0 to 1, when the other one is up. The flag itself changes halfway. 0 when he isn't.</summary>
+    public float Turning;
     internal void FillHorn(Unit u, World w)
     {
         Charging = u.Charge; WornOut = u.Worn; if (u.Horn is not { } h || w.Get(h.Captain) == null) return;
-        Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; HornRest = MathF.Max(0, h.Rest); Horn = h.Raised ? 1 - Share(h.Raise, h.Flag == Flag.Own ? w.T.HornLift : w.T.HornRaise) * .99f : 0;
+        Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; HornRest = MathF.Max(0, h.Rest); Turning = h.Turning > 0 ? 1 - Share(h.Turning, w.T.FlagChange) * .99f : 0; Horn = h.Raised ? 1 - Share(h.Raise, h.Flag == Flag.Own ? w.T.HornLift : w.T.HornRaise) * .99f : 0;
     }
 }
 
@@ -191,7 +193,8 @@ public struct HornFrame
 {
     public int Captain, Team; public Flag Flag; public Vector2 Pos;
     /// <summary>Seconds until the charge while the horn is up, seconds of the charge left, and seconds until he can raise the horn again. Zero when there is nothing to wait for.</summary>
-    public float Raise, Charge, Rest;
+    public float Raise, Charge, Rest; /// <summary>Seconds until the other flag is up while he is changing it, or 0.</summary>
+    public float Turning;
     /// <summary>How long he has been watching the men near him, from 0 to 1, when he has seen enough to judge them.</summary>
     public float Watched;
 }
@@ -202,7 +205,7 @@ public sealed partial class Frame
     void AddHorns(World w)
     {
         if (w.Horns.Count == 0) return; var all = new List<HornFrame>();
-        foreach (var h in w.Horns) if (w.Get(h.Captain) is { } c) all.Add(new() { Captain = c.Id, Team = h.Team, Flag = h.Flag, Pos = c.Pos, Raise = MathF.Max(0, h.Raise), Charge = c.Charge, Rest = MathF.Max(0, h.Rest), Watched = Math.Clamp(h.Watched / MathF.Max(World.Dt, w.T.HornPatience), 0, 1) });
+        foreach (var h in w.Horns) if (w.Get(h.Captain) is { } c) all.Add(new() { Captain = c.Id, Team = h.Team, Flag = h.Flag, Pos = c.Pos, Raise = MathF.Max(0, h.Raise), Charge = c.Charge, Rest = MathF.Max(0, h.Rest), Turning = h.Turning, Watched = Math.Clamp(h.Watched / MathF.Max(World.Dt, w.T.HornPatience), 0, 1) });
         Horns = all.ToArray();
     }
 }

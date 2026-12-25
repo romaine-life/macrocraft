@@ -25,7 +25,7 @@ public static partial class Drills
 
         new("one-patient", "Stay with one friend", "A medic's beam starts weak and grows the longer it stays on the same friend. Switching starts it over.",
             ["The beam gets thicker as it warms up. Watch how often it starts over.", "Keep mending the same friend, and only move on once it is nearly well.", "When you do move on, go to whoever is hurt worst."],
-            S("one-patient", "Stay with one friend", 44, 26, [], Us(UnitKind.Medic, 2, 7, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Brawler, 9, 32, 13, Packages.Chaser())), new(6),
+            S("one-patient", "Stay with one friend", 44, 26, [], Us(UnitKind.Medic, 2, 7, 13), Us(UnitKind.Shieldbearer, 3, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Brawler, 7, 32, 13, Packages.Chaser())), new(5),
             P("Whoever is nearest", "Mends the closest hurt friend.", R(Act.MendNearest), R(Act.BackToSquad)),
             P("See it through", "Stays with one friend until it is nearly well.", R(Act.BackToSquad, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad))),
 

@@ -25,6 +25,8 @@ public sealed class EndlessRun
     public int Seed { get; set; } public int Fought { get; set; }
     /// <summary>From this round on every group draws its own flag. Before that they all carry the same one.</summary>
     public const int Mixed = 4;
+    /// <summary>From this round on every second group has a captain who changes his flag.</summary>
+    public const int Changing = 7;
     /// <summary>Losing the round now being fought, or walking out of it, ends the run.</summary>
     [JsonIgnore] public bool Over => Tries <= 0;
     [JsonIgnore] public int Beaten => Round - 1;
@@ -69,7 +71,7 @@ public sealed class EndlessRun
         // Whoever turns up together follows one captain, so they all charge at once.
         int band = 0; float last = -99; foreach (int i in Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i] is { Team: 1, Count: >= 3, Kind: UnitKind.Brawler or UnitKind.Shieldbearer or UnitKind.Rifle or UnitKind.Runner }).OrderBy(i => s.Squads[i].At).ToList())
         {
-            var q = s.Squads[i]; bool first = q.At > last + 3; if (first) { band++; last = q.At; } s.Squads[i] = q with { Band = band, Captain = first ? Round < Mixed ? all : Draw() : Flag.None };
+            var q = s.Squads[i]; bool first = q.At > last + 3; if (first) { band++; last = q.At; } s.Squads[i] = q with { Band = band, Captain = first ? Round < Mixed ? all : Draw() : Flag.None, Turns = first && Round >= Changing && band % 2 == 1 };
         }
     }
 

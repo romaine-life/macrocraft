@@ -38,7 +38,7 @@ A squad of yours can have a captain too: `Captain = Flag.Own` on the squad, or "
 
 | 9 brawlers and their captain against | Never blown | Sound the charge | By hand |
 |---|---|---|---|
-| 6 runners, then 9 rifles 4 seconds later * | 0% | 0% | 87 to 100% |
+| 6 runners, then 9 rifles 4 seconds later * | 0% | 0 to 5% | 87 to 92% |
 | 9 rifles in one crowd * | 0% | 100% | the same |
 | 13 rifles, Kite * | 0% | 0% | 0% |
 | 2 shieldbearers in front of 9 rifles * | 0% | 0% | 0% |

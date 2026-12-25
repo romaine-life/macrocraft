@@ -183,7 +183,7 @@ public partial class BattleView : Node3D
     public void Play(Frame f, bool sound)
     {
         _loud = sound; if (sound) Music.Feel(f); HearHearts(f, sound);
-        foreach (var e in f.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown) PlayHorn(e, sound); else if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
+        foreach (var e in f.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown) PlayHorn(e, sound); else if (e.Kind is EvKind.FlagDown or EvKind.FlagUp) PlayFlag(e, sound); else if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;
             case EvKind.Shot:

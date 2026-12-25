@@ -6,7 +6,8 @@ public partial class Banner : Node3D
 {
     /* The pennant flies well above the standard, so two captains side by side can both be read. */ float Tall => _h == Flag.Hound ? 5.1f : 3.95f; readonly Flag _h; readonly Vector2 _size; readonly ShaderMaterial _m; readonly StandardMaterial3D _air; readonly MeshInstance3D _ghost; readonly Node3D _staff = new(); float _phase = Random.Shared.NextSingle() * 9, _limp, _lit, _up, _show;
     static readonly Dictionary<Flag, Mesh> Poles = new(); static Mesh? _foot; readonly MeshInstance3D _below; /// <summary>How far it has fallen over, from 0 to 1. The captain is dead.</summary>
-    public float Down;
+    public float Down; /// <summary>He is changing his flag: from 0 to 1. It dips to the ground beside him, and the other one swings up. 0 when he isn't.</summary>
+    public float Turn;
     /// <summary>How far the flag is slid up its pole from where it usually flies, and how far it lets whoever is behind it show, from 0 to 1.</summary>
     public float Lift, Thin; public bool Hung;
     /// <summary>The middle of the cloth when it is not slid, the way it slides, half its size, and how far down it may go.</summary>
@@ -56,7 +57,8 @@ public partial class Banner : Node3D
         _phase += dt * (1 - Down) * (up ? 17 : charging ? 15 : worn ? 1.2f : _h == Flag.Hound ? 7.5f : 4.2f); _m.SetShaderParameter("phase", _phase); _m.SetShaderParameter("limp", _limp * (_h == Flag.Hound ? 1 : .6f)); _m.SetShaderParameter("lit", _lit); _m.SetShaderParameter("thin", Thin); _m.SetShaderParameter("fallen", Down);
         // It topples faster and faster, hits the ground and gives a little.
         float shake = up ? MathF.Sin(_phase * 3.1f) * .03f : 0, fall = Down < .8f ? Down * Down * 1.5625f : 1 - .05f * MathF.Sin((Down - .8f) * 5 * MathF.PI); if (Down > 0) { Lift = To(Lift, 0, 9); Thin = To(Thin, 0, 9); } Position = at + new Vector3(0, Mathf.Lerp(.35f + _up * .55f, .11f, fall), 0);
-        var stand = Quaternion.FromEuler(new(-.61f - .1f * _up, 0, shake + _limp * (_h == Flag.Hound ? .22f : -.42f) + (charging ? .16f : 0))); _staff.Basis = new Basis(stand.Slerp(Lying, fall)).Scaled(Vector3.One * (1 + .22f * _lit)); _staff.Position = _staff.Basis.Y * Lift; _below.Visible = Lift > .02f && Down <= 0;
+        float dip = Turn <= 0 ? 0 : 1 - MathF.Abs(2 * Turn - 1); dip = dip * dip * (3 - 2 * dip); if (Turn > .5f) _lit = MathF.Max(_lit, .8f * Turn);
+        var stand = Quaternion.FromEuler(new(-.61f - .1f * _up + .35f * dip, 0, shake + (1 - dip) * _limp * (_h == Flag.Hound ? .22f : -.42f) + (charging ? .16f : 0) - 1.3f * dip)); _staff.Basis = new Basis(stand.Slerp(Lying, fall)).Scaled(Vector3.One * (1 + .22f * _lit) * (1 - .45f * dip)); _staff.Position = _staff.Basis.Y * Lift; _below.Visible = Lift > .02f && Down <= 0;
         // The animal leaps up in a tenth of a second and stays until the charge is under way.
         _show = up ? MathF.Min(1, _show + dt * 9) : MathF.Max(0, _show - dt * 2.6f); if (_ghost.Visible = _show > 0 && !Away) { float pop = up ? 1 + .35f * MathF.Exp(-horn * 9) + .1f * horn : 1.1f + (1 - _show) * .7f; _ghost.Position = _staff.Position + _staff.Basis * new Vector3(0, Tall + .35f, 0) + new Vector3(0, _h == Flag.Hound ? .55f : .95f, -.5f) + Nudge; _ghost.Scale = Vector3.One * pop * Size; _air.AlbedoColor = new(1.9f, 1.75f, 1.45f, up ? _show : _show * _show * .9f); }
     }

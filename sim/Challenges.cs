@@ -7,7 +7,7 @@ namespace Macrocraft.Sim;
 /// </summary>
 public static class Challenges
 {
-    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), SaveYourBreath(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() }));
+    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), SaveYourBreath(), SecondThoughts(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() }));
     public static IReadOnlyList<Scenario> All => _all.Value;
     static readonly Lazy<List<Scenario>> _drafts = new(() => new() { });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
@@ -209,6 +209,21 @@ public static class Challenges
         },
     };
 
+    /// <summary>Two captains one after the other, and each shows both flags in turns. No package stands and backs off, so somebody has to read them.</summary>
+    static Scenario SecondThoughts() => new()
+    {
+        Id = "second-thoughts", Title = "Second thoughts", About = "Captains who change their flag", Width = 54, Height = 34, CanEdit = true, Walls = [new(22, 3, 7, 5), new(24, 26, 7, 5)],
+        Brief = "These captains keep changing their minds. After every charge the flag comes down and the other one goes up. Give them no chance to charge, and they do the same.",
+        Hint = "Stand your ground under the hound, and back off under the ram. Changing a flag takes a second, and after that he watches you for a moment.",
+        Lesson = "Every package is right for only half of this fight. Have one key for each flag, and press the other one when you see the cloth come down.", Answers = [Fault.Package, Fault.Horn, Fault.Close],
+        Given = { Packages.Kite(), Packages.HoldTheLine() },
+        Squads =
+        {
+            new(0, UnitKind.Rifle, 13, 10, 17) { Group = 1, PerRow = 6 },
+            new(1, UnitKind.Brawler, 8, 40, 17) { Attack = new(10, 17), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Hound, Turns = true },
+            new(1, UnitKind.Brawler, 8, 44, 17) { At = 14, Attack = new(10, 17), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Ram, Turns = true },
+        },
+    };
     /// <summary>A horn of your own, and two crowds four seconds apart. The first is there to be beaten without it.</summary>
     static Scenario SaveYourBreath() => new()
     {

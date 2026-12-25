@@ -94,7 +94,7 @@ public partial class EndlessScreen : FightRoom
 
         var s = _fight = r.Fight(Profile.Tuning); Show(Ahead(r.Army, r.Round)); Title($"Round {r.Round}", Ui.Accent, Record(r.Beaten), Name(s), ""); Tell(s.Brief); Space(6); Tell(s.Hint, 17, Ui.Dim.Lightened(.12f)); Rule();
         // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
-        if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come.", 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } Space(6); Tell("If no horn is blown at all, a bigger group can join you afterwards.", 17); }
+        if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come." + (s.Squads.Any(q => q.Turns) ? " Some of them change theirs during the fight." : ""), 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } Space(6); Tell("If no horn is blown at all, a bigger group can join you afterwards.", 17); }
         Armies(s);
     }
 

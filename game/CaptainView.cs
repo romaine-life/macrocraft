@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 // Captains: who he is, which flag he carries, and the three things that follow when he lifts his horn.
 public partial class BattleView
 {
-    sealed class Command { public Banner Flag = null!; public MeshInstance3D Horn = null!; public float Lift; }
+    sealed class Command { public Flag Shows; public Banner Flag = null!; public MeshInstance3D Horn = null!; public float Lift; }
     readonly List<(Banner B, Vector3 At, float T)> _lost = new();
     /// <summary>The colour of a chance to strike, and of nothing else.</summary>
     static readonly Color Chance = new("ffe27a");
@@ -32,7 +32,7 @@ public partial class BattleView
             if (u.Captain)
             {
                 var c = v.Lead ??= Promote(v, u); c.Flag.Visible = seen; c.Lift = Mathf.MoveToward(c.Lift, u.Horn > 0 ? 1 : 0, dt * (u.Horn > 0 ? 7 : 2.2f)); Models.Blow(c.Horn, u.Kind, c.Lift * c.Lift * (3 - 2 * c.Lift)); if (c.Lift > 0) v.M.Body.Rotation = v.M.Body.Rotation with { Z = v.M.Body.Rotation.Z + .26f * c.Lift };
-                c.Flag.Step(at, dt, u.Horn, u.Charging > 0, u.WornOut > 0); if (!seen) continue; _flags.Add((c.Flag, u.Id));
+                if (c.Shows != u.Flag) Change(v, c, u); c.Flag.Turn = u.Turning; c.Flag.Step(at, dt, u.Horn, u.Charging > 0, u.WornOut > 0 && u.Turning <= 0); if (!seen) continue; _flags.Add((c.Flag, u.Id));
                 // A second, brass ring round his base: he is the one to kill.
                 _fx.Flat(Shape.Ring, at + new Vector3(0, .028f, 0), u.Radius * 1.7f, new("e8b95a"), .13f, .25f, 1.15f);
                 if (u.Horn > 0) Warn(at, u, mine, now);
@@ -87,7 +87,19 @@ public partial class BattleView
         }
     }
 
-    Command Promote(UnitView v, in UnitFrame u) { var c = new Command { Horn = Models.Promote(v.M, u.Kind, u.Team, u.Flag), Flag = new Banner(u.Flag, u.Team) }; AddChild(c.Flag); return c; }
+    Command Promote(UnitView v, in UnitFrame u) { var c = new Command { Horn = Models.Promote(v.M, u.Kind, u.Team, u.Flag), Flag = new Banner(u.Flag, u.Team), Shows = u.Flag }; AddChild(c.Flag); return c; }
+    /// <summary>The other flag, and the helmet that goes with it. Halfway through the change both are down by his side, so nothing jumps.</summary>
+    void Change(UnitView v, Command c, in UnitFrame u)
+    {
+        bool shown = c.Flag.Visible; c.Flag.QueueFree(); AddChild(c.Flag = new Banner(u.Flag, u.Team) { Visible = shown }); c.Shows = u.Flag; Models.Crest(v.M, u.Kind, u.Team, u.Flag); if (!shown) return;
+        for (int i = 0; i < 6; i++) { float a = i * MathF.Tau / 6; var d = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); _fx.Smoke(v.At + new Vector3(.7f, .1f, 0) + d * .3f, d * _fx.R(.6f, 1.4f) + new Vector3(0, _fx.R(.3f, .8f), 0), Dust with { A = .4f }, .18f, _fx.R(.5f, .8f), _fx.R(.4f, .6f)); }
+    }
+    /// <summary>The cloth coming down, and the other one snapping open. Heard like a horn: from beyond the edge of the screen as well.</summary>
+    void PlayFlag(in Ev e, bool sound)
+    {
+        bool seen = _views.TryGetValue(e.Unit, out var v) && v.M.Root.Visible, near = OnScreen(e.A, out float pan); if (!seen) return; bool up = e.Kind == EvKind.FlagUp;
+        if (sound) Sfx.Play(up ? "flagup" : "flagdip", (up ? .7f : .5f) * (near ? 1 : .7f), 1, pan * .7f); if (up) { var c = v!.F.Team == 0 ? Calm : Alarm; _fx.Ring(W(e.A, .06f), c with { A = .7f }, .6f, 3.6f, .35f, .06f, 1.4f); }
+    }
     /// <summary>He is dead, or no longer leads: his flag goes over.</summary>
     void Lower(UnitView v) { if (v.Lead is not { } c) return; v.Lead = null; c.Horn.Visible = false; if (c.Flag.Visible) _lost.Add((c.Flag, v.At, 0)); else c.Flag.QueueFree(); }
 

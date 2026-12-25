@@ -20,11 +20,12 @@ public partial class ChallengesScreen : FightRoom
 
     protected override void Build()
     {
-        var all = Challenges.All; float w = (Across(12) - (Columns - 1) * Gap) / Columns; const float h = 88, map = 82; var f = ThemeDB.FallbackFont; _tiles.Clear();
+        var all = Challenges.All; float w = (Across(12) - (Columns - 1) * Gap) / Columns, map = Columns > 8 ? 60 : 82; const float h = 88; var f = ThemeDB.FallbackFont; _tiles.Clear();
         for (int i = 0; i < all.Count; i++)
         {
             int n = i + 1; var s = all[i]; var (b, face) = MenuParts.Plate(s.Title, () => Choose(s), w, h); Place(Strip, b, Edge + i % Columns * (w + Gap), Base + 14 + i / Columns * (h + 12)); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _pick == s) Enter(); };
-            Explain(b, () => $"{s.Title}. {s.GoalName}."); var title = Ui.Label(s.Title, 17, null, true); title.AddThemeConstantOverride("line_spacing", -2); face.With(title.At(map + 20, 34, w - map - 26, 48), Ui.Label($"{n}", 20).At(map + 20, 5)); _tiles.Add((b, face, s));
+            // A long name takes three short lines.
+            Explain(b, () => $"{s.Title}. {s.GoalName}."); var title = Ui.Label(s.Title, 17, null, true); title.AddThemeConstantOverride("line_spacing", -4); face.With(title.At(map + 18, 28, w - map - 21, 58), Ui.Label($"{n}", 20).At(map + 20, 5)); _tiles.Add((b, face, s));
             face.Draw += () =>
             {
                 MenuParts.Plan(face, new(10, 11, map, h - 22), s, 1); var r = new Vector2(w - 12, 20);

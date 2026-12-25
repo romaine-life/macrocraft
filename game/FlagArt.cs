@@ -164,7 +164,7 @@ public static class FlagArt
     /// <summary>The flags on the small map. One whose horn is up beats.</summary>
     public static void OnMap(CanvasItem on, BattleScreen b, Func<System.Numerics.Vector2, Vector2> at)
     {
-        var f = b.Now; foreach (var h in f.Horns) { if (Of(f, h.Captain, b) is not { } u) continue; var p = at(u.Pos); bool up = u.Horn > 0; if (up) on.DrawArc(p, 5 + 9 * (1 - u.Horn), 0, MathF.Tau, 24, u.Team == 0 ? Ui.Mine : Ui.Bad, 2, true); Small(on, p + new Vector2(0, 2), h.Flag, up ? 24 : 18, h.Team); }
+        var f = b.Now; foreach (var h in f.Horns) { if (Of(f, h.Captain, b) is not { } u) continue; var p = at(u.Pos); bool up = u.Horn > 0; if (up) on.DrawArc(p, 5 + 9 * (1 - u.Horn), 0, MathF.Tau, 24, u.Team == 0 ? Ui.Mine : Ui.Bad, 2, true); else if (u.Turning > 0) on.DrawArc(p, 12, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * u.Turning, 24, Ui.Accent, 2, true); Small(on, p + new Vector2(0, 2), h.Flag, up ? 24 : 18, h.Team); }
     }
     /// <summary>The captain as he is now, if he can be seen.</summary>
     static UnitFrame? Of(Frame f, int id, BattleScreen b) { for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Id == id) return b.View.ShowsAll || f.Seen[i] ? f.Units[i] : null; return null; }

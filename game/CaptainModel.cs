@@ -14,9 +14,12 @@ public static partial class Models
     /// <summary>Turns a miniature into a captain. The horn is a separate piece, so he can lift it.</summary>
     public static MeshInstance3D Promote(Mini m, UnitKind k, int team, Flag h)
     {
-        if (!Helms.TryGetValue((k, team, h), out var helm)) helm = Helms[(k, team, h)] = Helm(Head(k), team == 0 ? Ours : Foe, h); m.Body.AddChild(new MeshInstance3D { Mesh = helm }); m.Body.Scale = Vector3.One * CaptainSize;
+        m.Body.AddChild(new MeshInstance3D { Name = "Helm", Mesh = HelmOf(k, team, h) }); m.Body.Scale = Vector3.One * CaptainSize;
         var horn = new MeshInstance3D { Mesh = _horn ??= Horn() }; m.Body.AddChild(horn); Blow(horn, k, 0); return horn;
     }
+    static Mesh HelmOf(UnitKind k, int team, Flag h) => Helms.TryGetValue((k, team, h), out var helm) ? helm : Helms[(k, team, h)] = Helm(Head(k), team == 0 ? Ours : Foe, h);
+    /// <summary>Another flag, another helmet.</summary>
+    public static void Crest(Mini m, UnitKind k, int team, Flag h) { if (m.Body.GetNodeOrNull<MeshInstance3D>("Helm") is { } helm) helm.Mesh = HelmOf(k, team, h); }
     /// <summary>Puts the horn anywhere between the hip (0) and the mouth (1).</summary>
     public static void Blow(Node3D horn, UnitKind k, float up)
     {

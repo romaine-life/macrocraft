@@ -178,3 +178,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Open everything**: opens every fight and every door at once, for good. It is one of the answers at a closed door and at a locked fight. It used to be "Unlock every fight" along the top.
 - **A captain of your own**: a captain on your side, under a blue flag with a horn on it (in the code `Flag.Own`). He waits for no stance: he blows when you press the ability key, or when a rule says "blow the horn". Then his men charge, and are worn out, exactly like the enemy's.
 - **Breath** (of your own captain): the 20 seconds he needs between one blast and the next.
+- **Changing flags** (`Turns` on a squad): a captain who takes his flag down after a charge, or after 4 seconds without a chance to charge, and puts the other one up. It takes a second.
