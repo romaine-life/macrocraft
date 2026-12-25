@@ -285,7 +285,7 @@ public partial class LabScreen : Control
         if (_bare && _a != null && _at >= _a.Last && Modal.Top == null && !(_a.Result.Passed && _drill!.Counts(_a.Fight.Packages))) { if ((_rest += dt) > 4) { _rest = 0; _va.Sound = false; Seek(0); _play = true; } } else _rest = 0;
         if (_a == null) return; bool run = _play && Modal.Top == null; float dts = 0; if (run) { dts = dt * _speed; _acc += dts; }
         int last = Math.Max(_a.Last, _b?.Last ?? 0); while (_acc >= World.Dt) { _acc -= World.Dt; if (_at >= last) { _play = false; _acc = 0; _playBtn.QueueRedraw(); break; } _at++; if (_at <= _a.Last) _va.Step(); if (_b != null && _at <= _b.Last) _vb.Step(); }
-        _va.Edits = _vb.Edits = _fight.Seats[_sel].Squad; _va.Near = _vb.Near = _near ? _va.Edits : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && Two) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell(); Wonder();
+        if (_bare && _drill!.Knob is var (part, no) && _fight.Packages[_sel] is { } lone && lone[part].Count > no) _va.Far = lone[part][no].Value; _va.Edits = _vb.Edits = _fight.Seats[_sel].Squad; _va.Near = _vb.Near = _near ? _va.Edits : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && Two) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell(); Wonder();
     }
 
     /// <summary>Plays the hundred starts again without each rule in turn, so every rule can say what it is worth.</summary>

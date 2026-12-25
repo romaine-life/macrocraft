@@ -38,6 +38,8 @@ public partial class LabView : Control, IStage
     readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
     public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1, Edits = -1;
     Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; bool IStage.AtRisk => Take?.Goal[At].Risk ?? false; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
+    /// <summary>A distance to keep drawn on the ground, faintly, even while nobody touches its number.</summary>
+    public float? Far;
     /// <summary>The player clicked a unit, or empty ground (zero).</summary>
     public event Action<int>? Clicked;
 
@@ -89,15 +91,15 @@ public partial class LabView : Control, IStage
         readonly LabView _v; public Marks(LabView v) { _v = v; MouseFilter = MouseFilterEnum.Ignore; }
         sealed class Tag { public string S = ""; public int Team, N; public Vector2 Sum; public float Top = 1e9f; public bool Hot; public Vector2 Mid => Sum / N; }
         /// <summary>The distance being changed, drawn round the unit it matters to most: the one asked about, or the one nearest to an enemy.</summary>
-        void Reach(Frame f, float far, Font font)
+        void Reach(Frame f, float far, Font font, bool faint = false)
         {
             var us = f.Units.Where(u => _v.Take!.SquadOf.GetValueOrDefault(u.Id, -1) == _v.Edits).ToList(); if (us.Count == 0) return; float Gap(UnitFrame u) => f.Units.Where(e => e.Team != u.Team).Select(e => V2.Distance(e.Pos, u.Pos) - e.Radius).DefaultIfEmpty(99).Min();
             int at = us.FindIndex(u => u.Id == _v.Picked); if (at < 0) at = us.IndexOf(us.MinBy(Gap)); var one = us[at]; float r = far + one.Radius; var p = new Vector2[65]; for (int i = 0; i < p.Length; i++) { float a = i * Mathf.Tau / 64; p[i] = _v.OnScreen(one.Pos + new V2(MathF.Cos(a), MathF.Sin(a)) * r, .03f); }
-            DrawColoredPolygon(p[..^1], Ui.Accent with { A = .10f }); DrawPolyline(p, Ui.Accent with { A = .9f }, 2, true); string s = NumberChip.Text(far); var q = p.MinBy(x => x.Y); DrawString(font, q + new Vector2(-font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X / 2, -5), s, HorizontalAlignment.Left, -1, 18, Ui.Accent);
+            DrawColoredPolygon(p[..^1], Ui.Accent with { A = faint ? .06f : .10f }); DrawPolyline(p, Ui.Accent with { A = faint ? .5f : .9f }, 2, true); string s = NumberChip.Text(far); var q = p.MinBy(x => x.Y); DrawString(font, q + new Vector2(-font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X / 2, -5), s, HorizontalAlignment.Left, -1, 18, Ui.Accent);
         }
         public override void _Draw()
         {
-            var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>(); if (NumberChip.Hot is { Distance: true } far) Reach(f, far.Value, font);
+            var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>(); if (NumberChip.Hot is { Distance: true } far) Reach(f, far.Value, font); else if (_v.Far is { } always) Reach(f, always, font, true);
             foreach (var u in f.Units)
             {
                 if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
