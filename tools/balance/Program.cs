@@ -5,6 +5,7 @@ var rest = args.Skip(1).ToArray(); int Num(int i, int d) => rest.Length > i && i
 switch (args.FirstOrDefault())
 {
     case "campaign": CampaignReport.Run(Num(0, 60), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
+    case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return Play.Run(rest[0], rest[1], Num(2, 1));
     case "ship": Search.Ship(rest); return 0;
     case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "hunt": Search.Run(Num(0, 40), false); return 0;
