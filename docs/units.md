@@ -82,6 +82,39 @@ The simulated player that checks the campaign, which is limited to a person's sp
 
 Two of these say something about the simulated player, not about the units. Its expert is worse with hooks against lobbers than its casual hand, because it steps out of so many shells that it seldom gets to throw. And a casual hand that sends kegs one by one does worse than leaving them all to Roll in when there is only one crowd.
 
+## Captains
+
+One man in a squad can carry a flag. It says what he waits for, and a rule can never read it.
+
+- **Hound: charges when you give ground.** Kite and anything else that backs off between shots. Answer it with Hold the line.
+- **Ram: charges when you stand your ground.** Hold the line, or no package at all. Answer it with Kite.
+- **He watches everybody within 7 of him for 1.4 seconds.** If 40% of them or more are moving away, that is giving ground; less than 25% is standing. In between he can't tell, and waits.
+- **Then the horn goes up for 1.2 seconds.** Change your stance within about 0.8 seconds and he lowers it again. After that they come: twice as fast, striking harder, taking half the damage, for three seconds. Then they are worn out for three seconds, slow and weak, and that is when to hit them. The horn rests for 9 seconds.
+- **He will blow for a single man.** Send one unit to do what the flag waits for, keep the rest out of his sight, and strike while they are worn out.
+
+What each stance is worth, for 11 rifles against brawlers, 24 slightly different starts each (`Balance.dll captains`, after squads began to move like an army):
+
+| | 6 brawlers | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|
+| **Hound**, Hold the line | 100% | 100% | 96% | 63% | 4% |
+| Hound, Kite | 100% | 79% | 38% | 17% | 0% |
+| Hound, best package a search found | | | | | 13% |
+| Hound, one bait and a strike | | | 100% | 100% | 100% |
+| **Ram**, Kite | 100% | 100% | 100% | 100% | 96% |
+| Ram, Hold the line | 96% | 17% | 0% | 0% | 0% |
+
+The other kinds of enemy, the right stance first and the wrong one after it, again for 11 rifles:
+
+| | Hound: Hold the line / Kite at 5.75 | Ram: Kite at 5.75 / Hold the line |
+|---|---|---|
+| 12 runners | 100% / 0% | 96% / 46% |
+| 5 shieldbearers | 79% / 0% | 83% / 0% |
+| 10 rifles | 100% / 0% | 100% / 100% |
+
+Against rifles the plain Kite counts as standing, because it never leaves their range: under a ram it wins none. 10 of them are too few for the flag to decide.
+
+At 8 brawlers the wrong stance loses 42 to 60% of the army to the first charge. Pressing the key for the other package 0.4 to 0.8 seconds after the horn goes up still wins 96 to 100% of the fights; after 1.5 seconds it wins 8 to 13%. For a fight in which reading the flag decides, take 8 brawlers for 11 rifles; for one that asks for a bait, a hound and 10.
+
 ## What each needs from a fight to shine
 
 - **Harpooner**: soft, valuable targets worth pulling out (lobbers, rifles that back away), with something in front that fools the package: decoys, a shieldbearer. About 4 harpooners against 4 lobbers or 7 rifles. Against rifles that step aside, give the player a jammer as well.
