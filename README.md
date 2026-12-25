@@ -22,7 +22,7 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 
 | Key | What it does |
 |---|---|
-| Right-click | Move |
+| Right-click | Move, or attack the enemy you click |
 | A, then click | Attack, the way the package says |
 | 1 to 9 | Pick a squad. Twice to look at it. Ctrl and a number makes one |
 | F2 | Pick the whole army |
