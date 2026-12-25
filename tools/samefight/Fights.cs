@@ -121,7 +121,7 @@ public static class Fights
     static void BaseOrder(World w, Random r)
     {
         int team = r.Next(2); var ids = w.Units.Where(u => u.Team == team && (u.S.Building || u.Kind == UnitKind.Worker) && r.Next(2) == 0).Select(u => u.Id).ToArray(); var at = new Vector2(r.NextSingle() * w.Map.Width, r.NextSingle() * w.Map.Height);
-        w.Issue(r.Next(5) switch { 0 => new(team, OrderKind.Idle, ids, Cancel: true), 1 => new(team, OrderKind.Idle, ids, Hurry: true), 2 => new(team, OrderKind.Idle, ids, Learn: Pick(r, Enum.GetValues<Doctrine>())), 3 => new(team, OrderKind.Idle, ids, Train: Pick(r, Kinds)), _ => new(team, OrderKind.Idle, ids, at, Build: Pick(r, World.Buildings)) });
+        w.Issue(r.Next(5) switch { 0 => new(team, OrderKind.Idle, ids, Cancel: true), 1 => new(team, OrderKind.Idle, ids, Overtime: true), 2 => new(team, OrderKind.Idle, ids, Learn: Pick(r, Enum.GetValues<Doctrine>())), 3 => new(team, OrderKind.Idle, ids, Train: Pick(r, Kinds)), _ => new(team, OrderKind.Idle, ids, at, Build: Pick(r, World.Buildings)) });
     }
 
     static void Big(int k, Look x)
