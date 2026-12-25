@@ -1,25 +1,63 @@
 using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
-/// <summary>All packages in one place, over whatever is on screen. In a fight that allows it, also what is on the four keys.</summary>
+/// <summary>
+/// All packages in one place, over whatever is on screen: the list, the rules of the one chosen, and that package at work with its score against everyone.
+/// In a fight that allows it, also what is on the four keys.
+/// </summary>
 public partial class PackagesScreen : CanvasLayer
 {
-    static PackagesScreen? _open; readonly PackageEditor _edit = new(); readonly VBoxContainer _list = new(); HBoxContainer _keys = null!; Label _note = null!; Button? _restart; bool _was, _changed; BattleScreen? _battle; Package? _now;
+    const float Edge = MenuScreen.Edge, Gap = MenuScreen.Gap, Cell = MenuScreen.Cell, Bar = MenuScreen.Bar, Floor = 1052, High = 300; static float X(int col) => Edge + col * (Cell + Gap); static float Across(int cols) => cols * (Cell + Gap) - Gap;
+    static PackagesScreen? _open; readonly PackageEditor _edit = new(); readonly VBoxContainer _list = new(); HBoxContainer _keys = null!; Label _note = null!; bool _was, _changed; BattleScreen? _battle; Package? _now;
+    // The package at work: a recorded fight, played over and over, and played again after every change.
+    readonly LabView _view = new(); readonly Label _caption = Ui.Label("", 17), _force = Ui.Label("", 17, Ui.Dim); readonly VBoxContainer _side = new(); AllRoundCard? _all; Button _go = null!; Task<Take>? _job; Take? _take; double _acc; float _hold, _ask = -1; int _from; bool _score;
     /// <summary>Puts it away if it is open.</summary>
     public static new void Hide() { if (_open != null) _open.Shut(); }
     public static void Toggle() { if (_open != null) _open.Shut(); else Main.I.AddChild(_open = new PackagesScreen()); }
 
     public override void _Ready()
     {
-        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); pad.AddThemeConstantOverride("margin_top", 30); pad.AddThemeConstantOverride("margin_bottom", 30); back.AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 14); pad.AddChild(page);
-        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Packages", 40), Ui.Label("A package is what your units do without being told: when they attack, when they're left alone, and by reflex.", 19, Ui.Dim, true)), new IconBtn(Glyph.Close, "Close (F4)", Shut, 46)));
-        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(12)); page.AddChild(p.With(_keys = new HBoxContainer())); _keys.AddThemeConstantOverride("separation", 12); }
-        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 24); page.AddChild(body); var pad2 = new MarginContainer().Fill(); pad2.AddThemeConstantOverride("margin_right", 14); _list.AddThemeConstantOverride("separation", 6); body.AddChild(new ScrollContainer { CustomMinimumSize = new(520, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad2.With(_list.Fill())));
-        var right = new PanelContainer().Fill(); right.AddThemeStyleboxOverride("panel", Skin.Plate(18)); body.AddChild(right.With(_edit)); _edit.Empty = "Choose a package on the left to read or change it."; _edit.Tests = true; if (_battle is { } fight) { var ours = fight.Sc.Squads.Where(s => s.Team == 0 && s.Kind.IsSoldier()).Select(s => s.Kind).Distinct().ToList(); _edit.For = ours.Count == 1 && !fight.Sc.Economy ? ours[0] : null; _edit.Against = fight.Sc.Economy ? null : fight.Sc.Squads.Where(s => s.Team == 1).Select(s => s.Kind).ToHashSet(); }
-        _edit.Changed += () => { _changed = true; Names(); Note(); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
+        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full());
+        var about = new VBoxContainer(); about.AddThemeConstantOverride("separation", 0); about.With(Ui.Label("What your units do without being told.", 19, Colors.White), Ui.Label("Rules for when you say attack, for when they are left alone, and reflexes that always work.", 18, new("c3ccd3"))); back.AddChild(new PageBar(Bar, "Packages", Edge, Edge, [about], MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool(_battle != null ? "Back to the fight" : "Close", "F4", Shut, "", () => false)));
+        var page = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(page); page.SetAnchorsPreset(Control.LayoutPreset.Center); page.OffsetLeft = -MenuScreen.Wide / 2; page.OffsetRight = MenuScreen.Wide / 2; page.OffsetTop = -MenuScreen.Tall / 2; page.OffsetBottom = MenuScreen.Tall / 2; float top = MenuScreen.Top;
+        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(9)); page.AddChild(p.At(X(0), top, Across(12), 60)); p.AddChild(_keys = new HBoxContainer()); _keys.AddThemeConstantOverride("separation", 12); top += 72; }
+        var room = new MarginContainer().Fill(); room.AddThemeConstantOverride("margin_right", 12); _list.AddThemeConstantOverride("separation", 6); page.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(room.With(_list.Fill())).At(X(0), top, Across(3), Floor - top));
+        var mid = new PanelContainer(); mid.AddThemeStyleboxOverride("panel", Skin.Plate(18)); page.AddChild(mid.With(_edit).At(X(3), top, Across(5), Floor - top)); _edit.Empty = "Choose a package on the left to read or change it."; if (_battle is { } fight) { var ours = fight.Sc.Squads.Where(s => s.Team == 0 && s.Kind.IsSoldier()).Select(s => s.Kind).Distinct().ToList(); _edit.For = ours.Count == 1 && !fight.Sc.Economy ? ours[0] : null; _edit.Against = fight.Sc.Economy ? null : fight.Sc.Squads.Where(s => s.Team == 1).Select(s => s.Kind).ToHashSet(); }
+        page.With(_view.At(X(8), top, Across(4), High), new SteelFrame().At(X(8), top, Across(4), High), _caption.At(X(8) + 16, top + High - 34, Across(4) - 32, 26)); _caption.ClipText = true;
+        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(card.At(X(8), top + High + 12, Across(4), Floor - top - High - 12)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); card.AddChild(v); _side.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        _go = MenuParts.Go(Forward, 0, 56, () => (Says, _battle != null && !Fresh ? "F4" : "", true, 0), 26); _go.SetMeta("says", Says); v.With(new HBoxContainer().With(MenuParts.Small("Against everyone", Ui.Dim, 15).Fill(), _force), _side, _go);
+        _edit.Sweeps = q => { if (_all == null) return; var f = _all.Fight().Build(); SweepCard.Open(this, q, f, Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _now)).ToArray(), false); };
+        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
         Choose(_battle != null ? Profile.SlotsFor(_battle.Sc).FirstOrDefault(p => p != null) : Profile.Mine.FirstOrDefault() ?? PackagePicker.Shipped()[0]);
     }
-    void Choose(Package? p) { _now = p; _edit.Show(p); List(); Keys(); }
+
+    // ------------------------------------------------------------------ the way forward
+
+    /// <summary>Whether something was changed that the fight in progress does not know yet.</summary>
+    bool Fresh => _changed && _battle is { Started: true, Sc.CanEdit: true };
+    string Says => _battle == null ? "Open this fight in the lab" : Fresh ? "Start the fight over" : "Back to the fight";
+    void Forward() { if (_battle == null) { if (_all != null) AllRoundCard.InLab(_all.Fight()); } else if (Fresh) { var s = _battle.Sc; Shut(); Main.I.Fight(s, true); } else Shut(); }
+
+    // ------------------------------------------------------------------ the package at work
+
+    /// <summary>Plays the fight on show and the whole table again, a moment after the last change.</summary>
+    void Again(bool score = true) { _ask = .2f; _score |= score; }
+    void Work()
+    {
+        _ask = -1; if (_now is not { } p) { _side.Visible = false; return; } _side.Visible = true;
+        if (_all == null) { _side.AddChild(_all = new AllRoundCard(p, _edit.For)); _all.Picked = () => Again(false); } else if (_score) _all.Take(p, _edit.For); _score = false;
+        var x = _all.Fight(); _force.Text = string.Join(" and ", x.Ours.Select(e => $"{e.Count} {(e.Count == 1 ? RuleText.TypeNoun(e.Kind) : RuleText.TypeNames(e.Kind))}")); var f = x.Build().Snapshot(); var t = Profile.Tuning.Clone(); _job = Task.Run(() => new Take(f, t, 0));
+    }
+    public override void _Process(double dt)
+    {
+        if (_ask >= 0 && (_ask -= (float)dt) < 0) Work();
+        if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) { GD.PushError(j.Exception!.ToString()); return; } _take = j.Result; _view.Load(_take); int hit = _take.Rec.Frames.FindIndex(f => f.Units.Any(u => u.Hp < u.MaxHp)); _view.Seek(_from = Math.Max(0, hit - 75)); _acc = _hold = 0; }
+        if (_take == null || Modal.Top != null || TuningPanel.Showing) return; _acc += Math.Min(dt, .1); bool on = true; while (_acc >= World.Dt) { _acc -= World.Dt; if (on = _view.Step()) continue; if ((_hold += World.Dt) > 2) { _hold = 0; _view.Seek(_from); } }
+        _view.Render(on ? (float)(_acc / World.Dt) : 1, on ? (float)dt : 0, (float)dt); var r = _take.Result; string s = on ? $"{_now?.Name} against {Foes()}" : r.Won ? $"Won, with {r.Left} of {r.Started} left." : r.Left > 0 ? "Ran out of time." : $"Lost. {r.EnemyLeft} of theirs left."; if (_caption.Text != s) { _caption.Text = s; _caption.AddThemeColorOverride("font_color", on ? Colors.White : r.Won ? Ui.Good : Ui.Bad); }
+    }
+    string Foes() => AllRound.Foes.FirstOrDefault(f => f.Id == _all?.Shown)?.Name ?? "";
+
+    void Choose(Package? p) { _now = p; _edit.Show(p); List(); Keys(); Again(); }
     void Names() { List(); Keys(); }
 
     void List()
@@ -35,10 +73,10 @@ public partial class PackagesScreen : CanvasLayer
     {
         if (_battle == null) return; _keys.Clear(); var sc = _battle.Sc; if (!sc.CanEdit) { _keys.AddChild(Ui.Label($"{sc.Title} hands you its packages. From fight 5 on you can bring your own.", 19, Ui.Accent)); return; }
         _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
-        _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); _restart = null; Note();
+        _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); Note();
     }
-    void Note() { if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; if (_changed && _battle.Started && (_restart == null || !IsInstanceValid(_restart))) _keys.AddChild(_restart = Ui.Btn("Start over now", () => { var s = _battle.Sc; Shut(); Main.I.Fight(s, true); })); }
+    void Note() { _go.SetMeta("says", Says); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }
 
-    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
+    void Shut() { _all?.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
 }

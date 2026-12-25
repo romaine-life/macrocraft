@@ -97,19 +97,25 @@ public static class MenuParts
     // ------------------------------------------------------------------ the one big button
 
     /// <summary>The way in. Nothing else on the screen is filled with amber.</summary>
-    public static Button Go(Action go, float w, float h, Func<(string Big, string Small, bool Ready, float No)> says)
+    /// <param name="size">How big the words are. The menu's own is the biggest.</param>
+    public static Button Go(Action go, float w, float h, Func<(string Big, string Small, bool Ready, float No)> says, int size = 38)
     {
-        var b = Ui.Btn("", go, 18); b.SetMeta("says", "Fight"); b.CustomMinimumSize = new(w, h); Bare(b); b.Draw += () => Paint(b, says()); return b;
+        var b = Ui.Btn("", go, 18); b.SetMeta("says", "Fight"); b.CustomMinimumSize = new(w, h); Bare(b); b.Draw += () => Paint(b, says(), size); return b;
+    }
+    /// <summary>The same for the middle of a page: as wide as its words.</summary>
+    public static Button GoSmall(string says, Action go, string key = "", string? tip = null, float h = 42)
+    {
+        var b = Go(go, Width(Ui.Heading, says, 21) + (key == "" ? 44 : 70 + Width(ThemeDB.FallbackFont, key, 14) * 2), h, () => (says, key, true, 0), 21); b.SetMeta("says", says); b.TooltipText = tip ?? ""; return b;
     }
     static Vector2[] Shape(Rect2 r, float cut) => [new(r.Position.X + cut, r.Position.Y), new(r.End.X, r.Position.Y), new(r.End.X, r.End.Y - cut), new(r.End.X - cut, r.End.Y), new(r.Position.X, r.End.Y), new(r.Position.X, r.Position.Y + cut)];
-    static void Paint(Button b, (string Big, string Small, bool Ready, float No) says)
+    static void Paint(Button b, (string Big, string Small, bool Ready, float No) says, int big)
     {
-        var mode = b.GetDrawMode(); bool down = mode is Godot.BaseButton.DrawMode.Pressed or Godot.BaseButton.DrawMode.HoverPressed, hot = mode == Godot.BaseButton.DrawMode.Hover, on = says.Ready; var r = new Rect2(0, down ? 2 : 0, b.Size.X, b.Size.Y - 2); const float cut = 12;
+        var mode = b.GetDrawMode(); bool down = mode is Godot.BaseButton.DrawMode.Pressed or Godot.BaseButton.DrawMode.HoverPressed, hot = mode == Godot.BaseButton.DrawMode.Hover, on = says.Ready; var r = new Rect2(0, down ? 2 : 0, b.Size.X, b.Size.Y - 2); float cut = big > 30 ? 12 : 8;
         Color top = on ? new("f7c665") : new("1b2228"), low = on ? new("d8922a") : new("141a1f"), edge = on ? new("ffe2a4") : Ui.Line.Lerp(Ui.Bad, says.No); if (hot) { top = new("ffd884"); low = new("eaa63a"); } if (down) { top = new("c98a2c"); low = new("dc9a35"); }
-        if (on && !down) { float a = hot ? .3f : .1f + .06f * MathF.Sin(Time.GetTicksMsec() * .0022f); for (int i = 1; i <= 7; i++) b.DrawPolyline([.. Shape(r.Grow(i * 1.5f), cut), Shape(r.Grow(i * 1.5f), cut)[0]], Ui.Accent with { A = a * (1 - i / 8f) }, 2, true); }
+        if (on && !down) { float a = hot ? .3f : .1f + .06f * MathF.Sin(Time.GetTicksMsec() * .0022f); for (int i = 1; i <= (big > 30 ? 7 : 3); i++) b.DrawPolyline([.. Shape(r.Grow(i * 1.5f), cut), Shape(r.Grow(i * 1.5f), cut)[0]], Ui.Accent with { A = a * (1 - i / 8f) }, 2, true); }
         var p = Shape(r, cut); b.DrawPolygon(p, p.Select(q => top.Lerp(low, (q.Y - r.Position.Y) / r.Size.Y)).ToArray()); b.DrawPolyline([.. p, p[0]], down ? new("8a5c18") : edge.Lerp(low, on ? .35f : 0), 1.4f, true); if (on && !down) b.DrawLine(new(r.Position.X + cut, r.Position.Y + 1.5f), new(r.End.X - 1, r.Position.Y + 1.5f), new("fff0c8"), 1.2f);
-        var ink = on ? new Color("1d1508") : Shut; var f = Ui.Heading; int size = on ? 38 : 26; float mid = r.GetCenter().Y, wide = Width(f, says.Big, size), x = (b.Size.X - wide) / 2; if (on && says.Small != "") x = MathF.Min(x, r.End.X - 52 - Width(ThemeDB.FallbackFont, says.Small, 15) - wide); // Long words make room for the key.
-        if (on) { b.DrawString(f, new(x, mid + size * .34f), says.Big, HorizontalAlignment.Left, -1, size, ink); if (says.Small != "") Cap(b, new(r.End.X - 22, mid), says.Small, ink, 15); }
+        var ink = on ? new Color("1d1508") : Shut; var f = Ui.Heading; bool large = big > 30; int size = on ? big : Math.Min(big, 26), key = large ? 15 : 14; float mid = r.GetCenter().Y, wide = Width(f, says.Big, size), side = large ? 22 : 12, x = (b.Size.X - wide) / 2; if (on && says.Small != "") x = MathF.Min(x, r.End.X - side - (large ? 30 : 24) - Width(ThemeDB.FallbackFont, says.Small, key) - wide); // Long words make room for the key.
+        if (on) { b.DrawString(f, new(x, mid + size * .34f), says.Big, HorizontalAlignment.Left, -1, size, ink); if (says.Small != "") Cap(b, new(r.End.X - side, mid), says.Small, ink, key); }
         else { b.DrawString(f, new(x, mid - 2), says.Big, HorizontalAlignment.Left, -1, size, ink); b.DrawString(ThemeDB.FallbackFont, new(0, mid + 22), says.Small, HorizontalAlignment.Center, b.Size.X, 17, ink); }
     }
 }

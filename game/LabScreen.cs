@@ -68,8 +68,8 @@ public partial class LabScreen : Control
     static StyleBox Pane => Skin.Plate(14);
     public override void _Ready()
     {
-        this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 14); AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 10); pad.AddChild(page);
-        page.AddChild(new HBoxContainer().With(Ui.Btn(Home != null ? "Back to the match" : "Back to the lab", Leave), Ui.Label("   " + Sc.Title, 28).Fill(), Ui.Btn("Packages (F4)", () => PackagesScreen.Toggle()), Ui.Btn("Tuning (F10)", () => TuningPanel.Toggle()), Ui.Btn("Main menu", Main.I.ShowMenu)));
+        this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 14); pad.AddThemeConstantOverride("margin_top", 70); AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 10); pad.AddChild(page);
+        AddChild(new PageBar(58, "Lab", 20, 14, [Ui.Label(Sc.Title, 28), new Control { CustomMinimumSize = new(14, 0) }, MenuParts.Small(Kind(), Ui.Dim, 15)], MenuParts.Tool("Packages", "F4", PackagesScreen.Toggle, "", () => false), MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Main menu", "", Main.I.ShowMenu, "", () => false), MenuParts.Tool(Home != null ? "Back to the match" : "Back to the lab", "Esc", Leave, "", () => false)));
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 12); page.AddChild(body);
 
         var left = new PanelContainer { CustomMinimumSize = new(680, 0) }; left.AddThemeStyleboxOverride("panel", Pane); body.AddChild(left); var lv = new VBoxContainer(); lv.AddThemeConstantOverride("separation", 10); left.AddChild(lv); _squads.AddThemeConstantOverride("h_separation", 6); _squads.AddThemeConstantOverride("v_separation", 6); _edit.SizeFlagsVertical = SizeFlags.ExpandFill; _whyBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 10, 5, Ui.Line)); _whyBox.AddChild(_why); _why.AddThemeConstantOverride("separation", 2); lv.With(_squads, _shared, new HSeparator(), _whyBox, _edit);
@@ -78,15 +78,18 @@ public partial class LabScreen : Control
         var right = new VBoxContainer().Fill(); right.AddThemeConstantOverride("separation", 10); body.AddChild(right); right.AddChild(Strip());
         var views = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; views.AddThemeConstantOverride("separation", 8); right.AddChild(views); _labelA = Ui.Label("", 18); _labelB = Ui.Label("", 18); _near = Spread(); _nearBtn = Ui.Btn(_near ? "Show everyone" : "Follow this squad", () => { _near = !_near; _nearBtn.Text = _near ? "Show everyone" : "Follow this squad"; }, 16); views.AddChild(Window(_va, _labelA, Ui.Mine, Ours(Sc).Count() > 1 ? [_nearBtn] : Free(_nearBtn))); views.AddChild(_wrapB = Window(_vb, _labelB, Ui.Accent, _otherBtn = Ui.Btn("Compare with...", ChooseOther, 16), _readBtn = Ui.Btn("Read it", () => { if (OtherPackage() is { } p) PackagePicker.Read(this, p, "Use this one instead", () => { if (_other == Other.Before && _fight.Packages[_sel] is { } cur && PackageEditor.Owned(cur)) _edit.Restore(p); else Give(p); }); }, 16))); _wrapB.Visible = false;
         _va.Clicked += PickUnit; _vb.Clicked += id => _vb.Picked = id;
-        _banner = Ui.Label("", 24); _because = Ui.Label("", 18, null, true); _because.CustomMinimumSize = new(560, 0); _banner.HorizontalAlignment = _because.HorizontalAlignment = HorizontalAlignment.Center; _solvedBtn = Ui.Btn("Next drill", NextDrill, 20); _solvedBtn.AddThemeColorOverride("font_color", Ui.Good); _solvedBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _banner = Ui.Label("", 24); _because = Ui.Label("", 18, null, true); _because.CustomMinimumSize = new(560, 0); _banner.HorizontalAlignment = _because.HorizontalAlignment = HorizontalAlignment.Center; _solvedBtn = MenuParts.GoSmall("Next drill", NextDrill, "Enter"); _solvedBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _bannerBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; _bannerBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .88f), 12, 6)); var said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; said.AddThemeConstantOverride("separation", 4); _bannerBox.AddChild(said.With(_banner, _because, _solvedBtn)); _va.AddChild(_bannerBox); _bannerBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.GrowHorizontal = GrowDirection.Both; _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.OffsetBottom = -14; _bannerBox.OffsetTop = -14;
         right.AddChild(Controls()); right.AddChild(Bottom()); Pick(_sel); Rerun(0); Retest(true);
     }
 
+    /// <summary>What sort of fight this is, for the top of the page.</summary>
+    string Kind() => _drill != null ? $"Drill {Drills.All.ToList().IndexOf(_drill) + 1} of {Drills.All.Count}" : Sc.Id == Matchup.Id ? "Your own matchup" : Campaign.All.Contains(Sc) ? $"Campaign fight {Campaign.All.ToList().IndexOf(Sc) + 1}" : Challenges.All.Contains(Sc) ? "Harder fight" : "";
+
     Control Window(LabView v, Label label, Color tint, params Button[] more)
     {
         var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Fill(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 2, 4, tint with { A = .6f })); p.AddChild(v); var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; bar.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 6, 0)); v.AddChild(bar); bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
-        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; label.ClipText = true; h.AddChild(label.Fill()); foreach (var b in more) h.AddChild(b); bar.AddChild(h); return p;
+        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; label.ClipText = true; h.AddChild(label.Fill()); foreach (var b in more) h.AddChild(b); bar.AddChild(h); v.AddChild(new SteelFrame(-1).Full()); return p;
     }
 
     Control Strip()
@@ -103,7 +106,7 @@ public partial class LabScreen : Control
         {
             var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; PlanFor(o); Fill(); About(); if (_fight.Seats[_sel].From > 0) _sel = _fight.Seats[_sel].Squad; Settle(); EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
             if (Sc.Economy) { _planBtn = Ui.Btn("", () => LabPlan.Open(this, _fight.Plan ?? _fight.PlanPlayed ?? Standing(), Replan), 18, "What your base trains and builds by itself"); act.AddChild(_planBtn); PlanName(); }
-            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(Ui.Btn("Fight it yourself", () => OwnFight.Begin(_fight), 18, "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(Ui.Btn(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, 18, Sc.CanEdit ? "Puts these packages on your keys and starts the fight." : "This fight hands you its packages. You can bring your own from fight 5 on."));
+            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.CanEdit ? "Puts these packages on your keys and starts the fight." : "This fight hands you its packages. You can bring your own from fight 5 on."));
         }
         return p;
     }
@@ -111,7 +114,7 @@ public partial class LabScreen : Control
 
     Control Controls()
     {
-        var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(8)); var stack = new VBoxContainer(); p.AddChild(stack); _time = new Timeline().Fill(); _time.Sought += i => { Seek(i); _play = false; }; stack.AddChild(_time); var row = new HBoxContainer(); stack.AddChild(row); var again = Ui.Btn("Run again (R)", () => Rerun(_seed), 20); again.AddThemeColorOverride("font_color", Ui.Accent); row.AddChild(again);
+        var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(8)); var stack = new VBoxContainer(); p.AddChild(stack); _time = new Timeline().Fill(); _time.Sought += i => { Seek(i); _play = false; }; stack.AddChild(_time); var row = new HBoxContainer(); stack.AddChild(row); row.AddChild(Ui.Btn("Run again (R)", () => Rerun(_seed), 19));
         _playBtn = new IconBtn(() => _play ? Glyph.Pause : Glyph.Play, "Play or pause (Space)", TogglePlay, 40); row.With(new IconBtn(Glyph.First, "Back to the start", () => { Seek(0); _play = true; }, 40), new IconBtn(Glyph.StepBack, "A moment earlier (Left)", () => Nudge(-3), 40), _playBtn, new IconBtn(Glyph.StepOn, "A moment later (Right)", () => Nudge(3), 40));
         _clock = Ui.Label("", 18, Ui.Dim); _clock.CustomMinimumSize = new(62, 0); row.AddChild(_clock); row.AddChild(_speeds); Speeds(); row.AddChild(new Control().Fill()); _forkBtn = Ui.Btn("What if, from here", () => WhatIf(), 18, "Change a rule and see the rest of this run play out from this moment (F)"); row.AddChild(_forkBtn); row.AddChild(Ui.Btn("Where it turned", () => { Turn(); }, 18, "Jump to the moment the losing side fell behind for good (T)")); _sideBtn = Ui.Btn("Side by side", () => Compare(!_side), 18, "Watch two packages in the same fight (C)"); row.AddChild(_sideBtn); return p;
     }
@@ -364,7 +367,7 @@ public partial class LabScreen : Control
         if (Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed) return;
         switch (k.Keycode)
         {
-            case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Leave(); break; default: return;
+            case Key.Enter when _bannerBox.Visible && _solvedBtn.Visible: if (!k.Echo) NextDrill(); break; case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Leave(); break; default: return;
         }
         GetViewport()?.SetInputAsHandled();
     }

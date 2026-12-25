@@ -8,11 +8,35 @@ public static class Skin
     public static StyleBox Plate(float pad) { var b = (StyleBox)Ui.Theme.GetStylebox("panel", "PanelContainer").Duplicate(); b.SetContentMarginAll(pad); return b; }
     /// <summary>Shows that this one of several choices is on, exactly as the theme shows a pressed key.</summary>
     public static T On<T>(T b) where T : Button { b.AddThemeStyleboxOverride("normal", Ui.Theme.GetStylebox("pressed", "Button")); b.AddThemeColorOverride("font_color", Ui.Accent); return b; }
-    static FontVariation? _caps, _strong;
+    static FontVariation? _strong;
     /// <summary>The title of a pane: small, spaced capitals, so it names the pane without competing with what is in it.</summary>
-    public static Label Cap(string s) { var l = Ui.Label(s.ToUpperInvariant(), 15, Ui.Dim); l.AddThemeFontOverride("font", _caps ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .4f, SpacingGlyph = 1 }); return l; }
+    public static Label Cap(string s) => MenuParts.Small(s, Ui.Dim, 15);
     /// <summary>The same letters, heavier: what a rule does, as against when.</summary>
     public static Font Strong => _strong ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .55f };
+}
+
+/// <summary>The strip along the top of a page, as on the main menu: its name and what it is about on the left, and quiet words that lead elsewhere on the right.</summary>
+public partial class PageBar : Control
+{
+    readonly HBoxContainer _row = new();
+    public PageBar(float tall, string name, float left, float right, Control[] about, params Button[] tools)
+    {
+        CustomMinimumSize = new(0, tall); SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetBottom = tall; var mark = Ui.Label(name.ToUpperInvariant(), tall > 70 ? 34 : 26); mark.AddThemeFontOverride("font", MenuParts.Mark); mark.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddThemeConstantOverride("separation", 2);
+        AddChild(_row.Full()); _row.OffsetLeft = left; _row.OffsetRight = -right + 12; _row.OffsetBottom = -2; _row.With(mark, new Control { CustomMinimumSize = new(20, 0) }); foreach (var a in about) { a.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddChild(a); } _row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill()); _row.With(tools); MouseFilter = MouseFilterEnum.Ignore;
+    }
+    public override void _Draw() { Color a = new("1a2127"), b = new("0f1418"); float w = Size.X, h = Size.Y; DrawPolygon([new(0, 0), new(w, 0), new(w, h), new(0, h)], [a, a, b, b]); DrawLine(new(0, h - .5f), new(w, h - .5f), Ui.Line); DrawLine(new(0, h + .5f), new(w, h + .5f), new(0, 0, 0, .5f)); }
+}
+
+/// <summary>The steel edge of a live picture, with heavier corners, as on the main menu.</summary>
+public partial class SteelFrame : Control
+{
+    /// <summary>How far the corners stand outside the picture. Negative inside something that cuts off whatever sticks out.</summary>
+    readonly float _out; public SteelFrame(float stand = 2) { _out = stand; MouseFilter = MouseFilterEnum.Ignore; }
+    public override void _Draw()
+    {
+        var p = new Rect2(Vector2.Zero, Size); if (_out > 0) { DrawRect(p.Grow(.5f), new("5a6b78"), false); DrawRect(p.Grow(-1), new(0, 0, 0, .6f), false); } const float l = 28;
+        foreach (float x in new[] { -_out, p.End.X + _out }) foreach (float y in new[] { -_out, p.End.Y + _out }) { float dx = x < p.GetCenter().X ? 1 : -1, dy = y < p.GetCenter().Y ? 1 : -1; DrawRect(new Rect2(x - dx, y - dy, l * dx, 3 * dy).Abs(), MenuParts.Steel); DrawRect(new Rect2(x - dx, y - dy, 3 * dx, l * dy).Abs(), MenuParts.Steel); }
+    }
 }
 
 /// <summary>A slider small enough to sit inside a sentence: the number is on it, and dragging or the wheel changes it.</summary>
@@ -128,6 +152,6 @@ public partial class Modal : CanvasLayer
         if (pic is { } kind) { v.OffsetLeft = 62; v.Alignment = BoxContainer.AlignmentMode.Center; var face = Ui.Portrait(kind, team, 44); b.AddChild(face); face.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterLeft); face.OffsetLeft = 8; face.OffsetRight = 52; face.OffsetTop = -22; face.OffsetBottom = 22; }
         var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
         void Fit() => b.CustomMinimumSize = new(b.CustomMinimumSize.X, Math.Max(pic == null ? 0 : 58, v.GetCombinedMinimumSize().Y + 14)); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
-        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? Ui.Lit : Ui.Raised, 4, 5, current ? Ui.Accent : Ui.Line)); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
+        if (current) Skin.On(b); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
     }
 }

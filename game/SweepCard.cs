@@ -7,26 +7,30 @@ public sealed record SweepAsk(Sweep.Spot Spot, string Phrase, float Min, float M
 /// <summary>Plays the fight with every value of one number and draws how well each did. Clicking a value uses it.</summary>
 public partial class SweepCard : Control
 {
-    readonly Sweep _s; readonly SweepAsk _q; readonly Modal _m; readonly Label _say = Ui.Label("", 21, null, true), _count = Ui.Label("", 17, Ui.Dim); readonly bool _goal; int _hover = -1, _drawn = -1;
+    readonly Sweep _s; readonly SweepAsk _q; readonly Modal _m; readonly Label _say = Ui.Label("", 21, null, true), _count = Ui.Label("", 17, Ui.Dim); readonly bool _goal; int _hover = -1, _drawn = -1; readonly Button _use;
     const float L = 64, R = 26, T = 16, B = 46;
 
     public static void Open(Node host, SweepAsk q, LabFight f, int[] squads, bool goal)
     {
-        var m = new Modal("Try every value", q.Phrase, 1080); var s = new Sweep(f, Profile.Tuning, squads, q.Spot, Sweep.Range(q.Min, q.Max, q.Step, q.Now)); var c = new SweepCard(s, q, m, goal); m.Body.AddChild(c); m.Body.AddChild(c._say); m.Body.AddChild(c._count); m.Closed += s.Cancel; m.On(host);
+        var m = new Modal("Try every value", q.Phrase, 1080); var s = new Sweep(f, Profile.Tuning, squads, q.Spot, Sweep.Range(q.Min, q.Max, q.Step, q.Now)); var c = new SweepCard(s, q, m, goal); m.Body.AddChild(c); var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 20); m.Body.AddChild(c._say); m.Body.AddChild(foot.With(c._count, c._use)); m.Closed += s.Cancel; m.On(host);
     }
-    SweepCard(Sweep s, SweepAsk q, Modal m, bool goal) { (_s, _q, _m, _goal) = (s, q, m, goal); CustomMinimumSize = new(1030, 400); MouseDefaultCursorShape = CursorShape.PointingHand; MouseExited += () => { _hover = -1; QueueRedraw(); }; _say.CustomMinimumSize = new(1030, 60); }
+    SweepCard(Sweep s, SweepAsk q, Modal m, bool goal) { (_s, _q, _m, _goal) = (s, q, m, goal); CustomMinimumSize = new(1030, 400); MouseDefaultCursorShape = CursorShape.PointingHand; MouseExited += () => { _hover = -1; QueueRedraw(); }; _say.CustomMinimumSize = new(1030, 60);
+        // The way forward, once it is known: the best value, unless the one in use is as good.
+        _use = MenuParts.Go(() => Take(_s.Best), 210, 46, () => ($"Use {Say(_s.Values[_s.Best])}", "", true, 0), 22); _use.SizeFlagsVertical = SizeFlags.ShrinkCenter; _use.Visible = false; _count.AutowrapMode = TextServer.AutowrapMode.WordSmart; _count.Fill(); _count.CustomMinimumSize = new(0, 50); _count.VerticalAlignment = VerticalAlignment.Center;
+    }
+    void Take(int i) { Sfx.Play("click"); _m.Close(); if (MathF.Abs(_s.Values[i] - _q.Now) > .001f) _q.Use(_s.Values[i]); }
     string Say(float v) => NumberChip.Text(v) + _q.Unit;
     float X(float v) => L + (Size.X - L - R) * (_q.Max <= _q.Min ? .5f : (v - _q.Min) / (Math.Max(_q.Max, _s.Values[^1]) - _q.Min)); float Y(float p) => T + (Size.Y - T - B) * (1 - p);
 
     public override void _Process(double dt)
     {
         if (_s.Done == _drawn) return; _drawn = _s.Done; QueueRedraw(); if (_s.Error is { } e) GD.PushError(e.ToString()); bool done = _s.Done == _s.Total;
-        _say.Text = done ? _s.Verdict(_q.Now, Say) : _s.Done < _s.Values.Length * 20 ? "Playing..." : "So far: " + _s.Verdict(_q.Now, Say); _count.Text = $"{(done ? "" : $"{_s.Done} of ")}{_s.Total} fights: every value plays the same {_s.Runs} starts. Shading shows how far luck could move a score. Click a value to use it.";
+        _use.SetMeta("says", $"Use {Say(_s.Values[_s.Best])}"); _use.Visible = done && !_s.AsGood.Any(i => MathF.Abs(_s.Values[i] - _q.Now) < .001f); _say.Text = done ? _s.Verdict(_q.Now, Say) : _s.Done < _s.Values.Length * 20 ? "Playing..." : "So far: " + _s.Verdict(_q.Now, Say); _count.Text = $"{(done ? "" : $"{_s.Done} of ")}{_s.Total} fights: every value plays the same {_s.Runs} starts. Shading shows how far luck could move a score. Click a value to use it.";
     }
     public override void _GuiInput(InputEvent e)
     {
         if (e is not InputEventMouse m) return; int near = Enumerable.Range(0, _s.Values.Length).MinBy(i => MathF.Abs(X(_s.Values[i]) - m.Position.X)); if (near != _hover) { _hover = near; QueueRedraw(); }
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { AcceptEvent(); Sfx.Play("click"); _m.Close(); if (MathF.Abs(_s.Values[near] - _q.Now) > .001f) _q.Use(_s.Values[near]); }
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { AcceptEvent(); Take(near); }
     }
     public override void _Draw()
     {
