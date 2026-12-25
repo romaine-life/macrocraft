@@ -147,7 +147,7 @@ public partial class BasePanel : Control
 
     string? Poor(float cost) => W.Minerals[0] < cost ? $"Not enough minerals. You need {cost:0}." : null;
     public static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
-    static string About(UnitKind k) => k switch
+    public static string About(UnitKind k) => k switch
     {
         UnitKind.Depot => "Workers bring minerals here, and it feeds more people. Lose your last one and you lose.", UnitKind.Barracks => "Trains rifles, brawlers, shieldbearers, runners and medics.", UnitKind.Workshop => "Makes lobbers, kegs, harpooners and jammers, and can learn one lasting improvement. Needs a barracks.", UnitKind.Tower => "Shoots whatever comes close. Good for guarding workers.",
         UnitKind.Worker => "Brings in minerals and puts up buildings.", UnitKind.Rifle => "Shoots from a distance. Reloads slowly if it stands still.", UnitKind.Brawler => "Tough up close. Hits harder when the target is surrounded.", UnitKind.Runner => "Fast. Deadly to anything running away, and to workers.",

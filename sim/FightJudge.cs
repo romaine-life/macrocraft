@@ -44,11 +44,12 @@ public sealed class FightJudge
             if (FightMaker.Most(_s, _t, 0) is { } o && Fewest(n => FightMaker.More(_s, o, n, 0)) is var (come, h)) return R(Fit.TooHard, $"{says} Give yourself {Count(come, o, "more ")}.", $"Give yourself {Count(come, o, "more ", true)}", h);
             return R(Fit.TooHard, says);
         }
-        string start = plain == 0 ? "Attack-move loses" : $"Attack-move wins only {plain} times in {Starts}", tens = $"{Math.Clamp(MathF.Round(hands.Rate * 10), 1, 10):0}"; if (plain == 1) start = $"Attack-move wins only once in {Starts}";
+        string start = plain == 0 ? "Attack-move loses" : $"Attack-move wins only {Times(plain)} in {Starts}"; int tens = Math.Clamp((int)MathF.Round(hands.Rate * 10), 1, 10);
         if (alone >= Starts - 1 && best != null) return R(Fit.Right, $"About right, and on the easy side. {start}, but {best} wins it with nobody steering.");
-        if (hands.Rate < .25f) return R(Fit.Right, hands.Rate <= 0 ? $"Hard, but it can be won: {best} did it {alone} times in {Starts}." : $"Hard, but it can be won. {start}, and a good player wins {(tens == "1" ? "once" : tens + " times")} in 10.");
-        return R(Fit.Right, $"About right. {start}, and a good player wins {(tens == "10" ? "every time" : tens + " times in 10")}.");
+        if (hands.Rate < .25f) return R(Fit.Right, hands.Rate <= 0 ? $"Hard, but it can be won: {best} did it {Times(alone)} in {Starts}." : $"Hard, but it can be won. {start}, and a good player wins {Times(tens)} in 10.");
+        return R(Fit.Right, $"About right. {start}, and a good player wins {(tens == 10 ? "every time" : Times(tens) + " in 10")}.");
     }
+    static string Times(int n) => n == 1 ? "once" : $"{n} times";
     /// <summary>The smallest step that lets somebody win without handing it to an attack order. Halving finds it in three or four looks instead of eight.</summary>
     (int N, Scenario S)? Fewest(Func<int, Scenario?> step)
     {

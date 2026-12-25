@@ -122,3 +122,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Who beats whom**: the measured table in the field guide: how many of 100 fights each kind of unit wins against each other one, for the same money and with the usual packages.
 - **Company** (field guide): the units that decoys, medics and jammers bring along when they are measured.
 - **Ground table** (code: `GroundGuide.Table`): one of the four small fights in the field guide that show a gate, a ring, walls and fog.
+- **Handed out** (of packages): what a fight puts on the player's keys. **Only these** or **Any package** says whether they may bring others.
+- **Is it fair?**: has the game play your fight many times and say whether it is too easy, too hard or about right, with a change that helps if there is one. In the code: `FightJudge`, whose answer is a `Ruling`.
+- **Tray**: the strip on the left of your own fights, with every unit of both sides and the wall, the gate and the ring. Things are dragged out of it onto the table, and back into it to be rid of them.
+- **Your own fights**: where you draw a fight on the real table, play it and share it as a line of text. In the code: `FightMaker`, `Maker...`.

@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 /// <summary>What is drawn over the table while a fight is being made: where everybody is heading, who comes later, the ring and the gates, and the handles of whatever is picked.</summary>
 public partial class MakerMarks : Control
 {
-    readonly MakerScreen _m; BattleView _v = null!; static Font Font => ThemeDB.FallbackFont; static readonly Color Ours = new("8fc4ff"), Foes = new("ff9a76");
+    readonly MakerScreen _m; BattleView _v => _m.View; static Font Font => ThemeDB.FallbackFont; static readonly Color Ours = new("8fc4ff"), Foes = new("ff9a76");
     public MakerMarks(MakerScreen m) { _m = m; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Desk D => MakerScreen.D; static Color Side(int team) => team == 0 ? Ours : Foes;
     static V2 At(Squad q) => new(q.X, q.Y);
@@ -13,7 +13,7 @@ public partial class MakerMarks : Control
     /// <summary>The marks painted on the table itself, under the units. Asked for again before every picture.</summary>
     public void Ground(BattleView v)
     {
-        _v = v; var s = D.Now; var on = D.On;
+        var s = D.Now; var on = D.On;
         for (int i = 0; i < s.Squads.Count; i++)
         {
             var q = s.Squads[i]; bool lit = on == new Thing(What.Squad, i); var c = Side(q.Team); if (lit && q.Attack is { } a) v.MarkPath(At(q), a, c, .13f); if (q.March is { Length: > 0 } way) { if (lit) for (int n = 0; n < way.Length; n++) v.MarkPath(n == 0 ? At(q) : way[n - 1], way[n], c, .13f); v.MarkRing(way[^1], World.ExitSize, q.Team == 0 ? Ui.Good : Ui.Bad, .12f); }
@@ -32,12 +32,13 @@ public partial class MakerMarks : Control
 
     public override void _Draw()
     {
-        if (_v == null) return; var s = D.Now; var on = D.On;
+        var s = D.Now; var on = D.On;
         // Arrows first, so that no tag lies under one.
-        for (int i = 0; i < s.Squads.Count; i++) if (on != new Thing(What.Squad, i)) { var q = s.Squads[i]; bool hot = _m.Hover == new Thing(What.Squad, i); if (q.Attack is { } a) Arrow(At(q), a, Side(q.Team) with { A = hot ? .8f : .34f }); if (q.March is { } m) for (int n = 0; n < m.Length; n++) Arrow(n == 0 ? At(q) : m[n - 1], m[n], Side(q.Team) with { A = hot ? .8f : .34f }); }
-        for (int i = 0; i < s.Squads.Count; i++) Tag(s.Squads[i], on == new Thing(What.Squad, i), _m.Hover == new Thing(What.Squad, i));
+        for (int i = 0; i < s.Squads.Count; i++) if (on != new Thing(What.Squad, i)) { var q = s.Squads[i]; bool hot = D.Chosen(i) || _m.Hover == new Thing(What.Squad, i); if (q.Attack is { } a) Arrow(At(q), a, Side(q.Team) with { A = hot ? .8f : .34f }); if (q.March is { } m) for (int n = 0; n < m.Length; n++) Arrow(n == 0 ? At(q) : m[n - 1], m[n], Side(q.Team) with { A = hot ? .8f : .34f }); }
+        for (int i = 0; i < s.Squads.Count; i++) Tag(s.Squads[i], D.Chosen(i), _m.Hover == new Thing(What.Squad, i));
         foreach (var g in s.Gates) Say(new(g.X + g.W / 2, g.Y + g.H + .5f), s.LetPast == 0 ? "Nobody gets through" : $"{s.LetPast} may get through", Ui.Bad.Lightened(.3f));
         for (int i = 0; i < s.Spots.Length; i++) Say(s.Spots[i] - new V2(0, s.SpotSize), i > 0 ? $"Then here" : $"Hold it for {Hud.Clock(s.HoldFor)}", i > 0 ? Colors.White : Ui.Accent);
+        if (_m.Box is { } r) { DrawRect(r, new(.55f, 1, .62f, .08f)); DrawRect(r, new(.55f, 1, .62f, .9f), false, 1.5f); }
         // Handles.
         if (on.What == What.Squad && on.At < s.Squads.Count) { var q = s.Squads[on.At]; if (q.Attack is { } a) Tip(At(q), a, Side(q.Team)); if (q.March is { } m) for (int n = 0; n < m.Length; n++) Grip(m[n], Side(q.Team)); }
         if (on.What == What.Wall && on.At < s.Walls.Length) foreach (var c in MakerScreen.Corners(s.Walls[on.At])) Grip(c, Ui.Accent); if (on.What == What.Gate && on.At < s.Gates.Length) { var g = s.Gates[on.At]; foreach (var c in MakerScreen.Corners(new(g.X, g.Y, g.W, g.H))) Grip(c, Ui.Bad.Lightened(.3f)); } if (on.What == What.Ring && on.At < s.Spots.Length) Grip(MakerScreen.Grip(s.Spots[on.At]), Ui.Accent);
@@ -62,5 +63,5 @@ public partial class MakerMarks : Control
         const int size = 17; float w = parts.Sum(x => MenuParts.Width(Font, x.S, size) + (x.Cap ? 14 : 0)) + (parts.Count - 1) * 9 + 14, x0 = p.X - w / 2; DrawRect(new(x0, p.Y, w, 26), new(.03f, .04f, .05f, .74f)); x0 += 7;
         foreach (var (t, c, cap) in parts) { float tw = MenuParts.Width(Font, t, size); if (cap) { DrawRect(new(x0, p.Y + 3, tw + 12, 20), c with { A = .16f }); DrawRect(new(x0, p.Y + 3, tw + 12, 20), c with { A = .8f }, false); DrawString(Font, new(x0 + 6, p.Y + 19), t, HorizontalAlignment.Left, -1, size, c); x0 += tw + 14 + 9; } else { DrawString(Font, new(x0, p.Y + 19), t, HorizontalAlignment.Left, -1, size, c); x0 += tw + 9; } }
     }
-    void Say(V2 at, string t, Color c) { var p = _v.Screen(at, .05f); float w = MenuParts.Width(Font, t, 17); var free = _m.Free; p.X = Math.Clamp(p.X, free.Position.X + w / 2 + 2, MathF.Max(free.Position.X + w / 2 + 2, free.End.X - w / 2 - 2)); DrawRect(new(p.X - w / 2 - 8, p.Y - 13, w + 16, 26), new(.03f, .04f, .05f, .74f)); DrawString(Font, new(p.X - w / 2, p.Y + 6), t, HorizontalAlignment.Left, -1, 17, c); }
+    void Say(V2 at, string t, Color c) { var p = _v.Screen(at, .05f); float w = MenuParts.Width(Font, t, 17); var free = _m.Between; p.X = Math.Clamp(p.X, free.Position.X + w / 2 + 2, MathF.Max(free.Position.X + w / 2 + 2, free.End.X - w / 2 - 2)); DrawRect(new(p.X - w / 2 - 8, p.Y - 13, w + 16, 26), new(.03f, .04f, .05f, .74f)); DrawString(Font, new(p.X - w / 2, p.Y + 6), t, HorizontalAlignment.Left, -1, 17, c); }
 }

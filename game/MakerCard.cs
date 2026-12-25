@@ -21,11 +21,11 @@ public partial class MakerScreen
 
     /// <summary>Says something for a few seconds. The rest of the time the line tells what can be done with what is picked.</summary>
     public void Tell(string s) { _tell.Text = s; _tell.AddThemeColorOverride("font_color", Colors.White); _toldAt = Time.GetTicksMsec(); }
-    string Tip() => _hand is { } h ? h.What is What.Wall or What.Gate ? $"Draw the {(h.What == What.Wall ? "wall" : "gate")} from corner to corner, or click once." : "Click where it should stand. With Shift you can place several." :
-        D.On.What switch { What.Squad => D.Now.Squads[D.On.At] is { Attack: not null } ? "Drag the tip of the arrow to send them somewhere else." : "Drag them where they should start.", What.Wall or What.Gate => "Drag a corner to change its size.", What.Ring => "Drag the small square to change its size.", _ => D.Now.Squads.Count == 0 ? "Drag units from the left onto the table." : "Drag units from the left onto the table. Click anything to change it." };
+    string Tip() => _about != "" && _hand == null ? _about : _hand is { } h ? h.What is What.Wall or What.Gate ? $"Draw the {(h.What == What.Wall ? "wall" : "gate")} from corner to corner, or click once." : "Click where it should stand. With Shift you can place several." :
+        D.On.What switch { What.Squad => D.Now.Squads[D.On.At] is { Attack: not null } ? "Drag the tip of the arrow to send them somewhere else." : "Drag them where they should start.", What.Several => "Drag one of them, and they all move. The arrow keys, + and - work on all of them too.", What.Wall or What.Gate => "Drag a corner to change its size.", What.Ring => "Drag the small square to change its size.", _ => D.Now.Squads.Count == 0 ? "Drag units from the left onto the table." : D.Now.Squads.Count > 4 ? "Click anything to change it. Draw a box round several squads to move them together." : "Drag units from the left onto the table. Click anything to change it." };
     void Lines()
     {
-        if (Time.GetTicksMsec() - _toldAt > 4500) { _tell.Text = Tip(); _tell.AddThemeColorOverride("font_color", new("b4c0c9")); } var z = _tellBox.GetCombinedMinimumSize(); _tellBox.Size = z; _tellBox.Position = new(Free.GetCenter().X - z.X / 2, Size.Y - z.Y - Edge * 2 - MakerClock.Tall);
+        if (Time.GetTicksMsec() - _toldAt > 4500) { _tell.Text = Tip(); _tell.AddThemeColorOverride("font_color", new("b4c0c9")); } var z = _tellBox.GetCombinedMinimumSize(); _tellBox.Size = z; _tellBox.Position = new(Between.GetCenter().X - z.X / 2, Size.Y - z.Y - Edge * 2 - MakerClock.Tall);
     }
 
     // ------------------------------------------------------------------ is it fair?
@@ -34,9 +34,10 @@ public partial class MakerScreen
     {
         if (_job != null) { StopJudging(); return; } if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } D.Said = null; _stop = new(); var j = _judging = new FightJudge(D.Now, Profile.Tuning, _stop.Token); _job = Task.Run(j.Rule); Verdict();
     }
-    void StopJudging()
+    /// <param name="wait">The screen is going away, perhaps with the whole game. Then nothing of ours may still be at work.</param>
+    void StopJudging(bool wait = false)
     {
-        if (_job != null) { _stop!.Cancel(); try { _job.Wait(3000); } catch (AggregateException) { } _job = null; _judging = null; } if (_verdict != null) Verdict();
+        if (_job is { } job) { _stop!.Cancel(); _job = null; _judging = null; if (wait) try { job.Wait(900); } catch (AggregateException) { } else job.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); } if (_verdict != null) Verdict();
     }
     void Judging()
     {
@@ -63,7 +64,7 @@ public partial class MakerScreen
 
     void BuildCard()
     {
-        _card.Clear(); _count = null; switch (D.On.What) { case What.Squad: SquadCard(D.On.At); break; case What.Wall: _card.With(Head(null, "On the table", Ui.Accent, Ui.Label("Wall", 26), Twice(), Bin()), Note("Nobody walks or shoots through it. Shells fly over.")); break; case What.Gate: GateCard(); break; case What.Ring: RingCard(); break; default: TableCard(); break; }
+        _card.Clear(); _count = null; switch (D.On.What) { case What.Squad: SquadCard(D.On.At); break; case What.Several: SeveralCard(); break; case What.Wall: _card.With(Head(null, "On the table", Ui.Accent, Ui.Label("Wall", 26), Twice(), Bin()), Note("Nobody walks or shoots through it. Shells fly over.")); break; case What.Gate: GateCard(); break; case What.Ring: RingCard(); break; default: TableCard(); break; }
     }
 
     static string Words(Squad q) => $"{q.Count} {(q.Count == 1 ? RuleText.TypeNoun(q.Kind) : q.Porter ? D.Now.Many : RuleText.TypeNames(q.Kind))}";
@@ -82,6 +83,21 @@ public partial class MakerScreen
         if (soldier && !ours) _card.AddChild(Row("", Choice("Attacks", q.Attack != null, () => Set(x => x with { Attack = FightMaker.Aim(D.Now, new(x.X, x.Y)) }), "They go where the arrow points and fight on the way."), Choice("Stays put", q.Attack == null, () => Set(x => x with { Attack = null }), "They wait until somebody comes into view.")));
         if (!ours && (q.Attack != null || q.March != null)) _card.AddChild(Row("Then waits", Chip(q.Delay, 0, Math.Max(60, q.Delay), .5f, " s", "delay" + i, v => Set(x => x with { Delay = v }))));
         if (ours && soldier) _card.AddChild(Row("Key", Chip(q.Group, 0, 9, 1, "", "key" + i, v => Set(x => x with { Group = (int)v }))));
+    }
+    /// <summary>Several squads at once: when they come, whether they attack, and one captain for all of them.</summary>
+    void SeveralCard()
+    {
+        var all = D.Many.Select(i => D.Now.Squads[i]).ToList(); int team = all.All(q => q.Team == 0) ? 0 : all.All(q => q.Team == 1) ? 1 : -1; bool soldiers = all.All(q => q.Kind.IsSoldier()); void Each(Func<Squad, Squad> f) { foreach (int i in D.Many) if (i < D.Now.Squads.Count) D.Now.Squads[i] = f(D.Now.Squads[i]); }
+        _card.AddChild(Head(null, team switch { 0 => "Yours", 1 => "Theirs", _ => "Both sides" }, team < 0 ? Ui.Accent : (team == 0 ? Ui.Mine : Ui.Theirs).Lightened(.35f), Ui.Label($"{all.Count} squads, {all.Sum(q => q.Count)} units", 24), Twice(), Bin())); var faces = new HFlowContainer(); foreach (var (kind, side) in all.Select(q => (q.Kind, q.Team)).Distinct()) faces.AddChild(Ui.Portrait(kind, side, 44)); _card.AddChild(faces);
+        if (team >= 0 && soldiers)
+        {
+            // One of them carries the flag for everybody, so all of them charge together.
+            int band = all.Select(q => q.Band).Distinct().Count() == 1 ? all[0].Band : 0; var now = band == 0 ? Flag.None : all.Select(q => q.Captain).FirstOrDefault(f => f != Flag.None); var flags = new HBoxContainer(); flags.AddThemeConstantOverride("separation", 6);
+            foreach (var f in Enum.GetValues<Flag>()) flags.AddChild(Choice(f == Flag.None ? "None" : Flags.Name(f), f == now && (f != Flag.None || all.All(q => q.Captain == Flag.None && q.Band == 0)), () => { int free = f == Flag.None ? 0 : D.Now.Squads.Max(q => q.Band) + 1, lead = D.Many.MaxBy(i => D.Now.Squads[i].Count); foreach (int i in D.Many) D.Now.Squads[i] = D.Now.Squads[i] with { Band = free, Captain = i == lead ? f : Flag.None }; }, f == Flag.None ? "Nobody leads them." : Flags.Says(f, team == 0), f == Flag.None ? null : FlagArt.Icon(f, team)));
+            _card.With(MenuParts.Small("One captain for all", new("b4c0c9"), 15), flags);
+        }
+        _card.AddChild(new Hairline(Ui.Line, 7)); float first = all.Min(q => q.At); _card.AddChild(Row("Come after", Chip(first, 0, Math.Max(120, first), 1, " s", "together", v => Each(q => q with { At = v }))));
+        if (team == 1 && soldiers) _card.AddChild(Row("", Choice("Attack", all.All(q => q.Attack != null), () => Each(q => q.Attack != null ? q : q with { Attack = FightMaker.Aim(D.Now, new(q.X, q.Y)) }), "They go where their arrows point and fight on the way."), Choice("Stay put", all.All(q => q.Attack == null), () => Each(q => q with { Attack = null }), "They wait until somebody comes into view.")));
     }
     /// <summary>What this fight already uses, as far as the player may read it.</summary>
     static IEnumerable<Package> HereToo() => D.Now.Given.Concat(D.Now.Squads.Select(q => q.Package).OfType<Package>()).Concat(FightMaker.Kinds.SelectMany(k => new[] { Packages.Usual(k, true), Packages.Usual(k, false) })).DistinctBy(p => p.Name).Where(p => !Secret(p));
