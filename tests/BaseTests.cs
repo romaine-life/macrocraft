@@ -44,6 +44,13 @@ public class BaseTests
     }
     [Fact] public void TheEnemysPlansSayEverythingOnce() { foreach (var l in Enum.GetValues<Level>()) foreach (var o in Enum.GetValues<Opening>()) { var p = Skirmish.Enemy(l, o); var bought = p.Lines.Where(x => x.Do is PlanAct.Train or PlanAct.Build).Select(PlanText.Describe).ToList(); if (l == Level.Recruit) Assert.Equal(bought.Distinct().Count(), bought.Count); } }
 
+    [Fact] public void NoPlanCountsHalfASoldier()
+    {
+        // "1.5 times as strong" is fine, "7.7 of the squad" is not.
+        PlanCond[] shares = [PlanCond.Stronger, PlanCond.Outnumbered]; var all = Skirmish.ForPlayer().Concat(Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => Skirmish.Enemy(l, o))));
+        foreach (var p in all) foreach (var l in p.Lines) Assert.True(l.UpTo % 1 == 0 && l.When.All(w => shares.Contains(w.Kind) || w.Value % 1 == 0), $"{p.Name}: {PlanText.Describe(l)}");
+    }
+
     // ---- limits and money
 
     [Fact] public void DepotsLimitHowManyPeopleThereCanBe() { var w = Planned(9999, Train(UnitKind.Worker, 60)); w.T.PeoplePerDepot = 10; Run(w, 60); Assert.Equal(10, w.People(0)); Assert.Equal(LineState.Full, w.Bases[0].States[0]); }

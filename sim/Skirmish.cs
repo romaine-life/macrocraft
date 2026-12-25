@@ -132,7 +132,7 @@ public static class Skirmish
         {
             if (l.Do == PlanAct.Train && l.Make == UnitKind.Worker) { if (l.UpTo > 8) l.When.Add(After(210)); l.UpTo = MathF.Min(l.UpTo, 12); } if (l.Make == UnitKind.Barracks) { if (l.UpTo > 1) l.When.Add(After(300)); l.UpTo = MathF.Min(l.UpTo, 2); }
             if (l.Do == PlanAct.Train && l.Make.IsSoldier()) l.UpTo = MathF.Max(1, MathF.Round(l.UpTo * .6f));
-            if (l.Do != PlanAct.March) continue; foreach (var w in l.When) { if (w.Kind == PlanCond.Waiting) w.Value = MathF.Max(5, w.Value * .35f); if (w.Kind == PlanCond.Before) w.Value = 480; } l.When.Add(After(o == Opening.Rush ? 240 : 330));
+            if (l.Do != PlanAct.March) continue; foreach (var w in l.When) { if (w.Kind == PlanCond.Waiting) w.Value = MathF.Max(5, MathF.Ceiling(w.Value * .35f)); if (w.Kind == PlanCond.Before) w.Value = 480; } l.When.Add(After(o == Opening.Rush ? 240 : 330));
         }
         // Smaller numbers can make two lines say the same.
         var said = new HashSet<string>(); p.Lines.RemoveAll(l => l.Do is PlanAct.Train or PlanAct.Build && !said.Add(PlanText.Describe(l)));
