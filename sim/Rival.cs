@@ -35,8 +35,8 @@ public sealed class RivalPerson
     public string WonMatch = "", LostMatch = "";
 }
 
-/// <summary>One finished round, as the score sheet shows it. Winner is 0 for you, 1 for them, -1 for level.</summary>
-public sealed record RivalRound(int Winner, string Change);
+/// <summary>One finished round, as the score sheet shows it. Winner is 0 for you, 1 for them, -1 for level. What each side changed afterwards, if anything.</summary>
+public sealed record RivalRound(int Winner, string Change, string Yours = "");
 
 /// <summary>A match against a rival: the score, their packages, and what they have seen of you.</summary>
 public sealed class RivalMatch
@@ -53,6 +53,8 @@ public sealed class RivalMatch
     public List<RivalRound> Rounds { get; set; } = new(); public RivalThought? Thought { get; set; }
     /// <summary>The package each kind of your units ended the last round with, by name.</summary>
     public Dictionary<UnitKind, string> Yours { get; set; } = new();
+    /// <summary>What each kind of your units ran in the last round, for the score sheet alone: <see cref="RivalMind"/> never looks here.</summary>
+    public Dictionary<UnitKind, Package?> Used { get; set; } = new();
     [JsonIgnore] public int Played => Rounds.Count; [JsonIgnore] public bool Over => You >= Goal || Them >= Goal; [JsonIgnore] public RivalPerson Person => Rivals.Get(Who);
 
     public static RivalMatch Start(string who, int seed = 1, Tuning? t = null)
@@ -73,8 +75,10 @@ public sealed class RivalMatch
     /// Writes down a round and what they saw of you in it. They change something after any round they did not win, and also once they are bored of winning.
     /// Before new units take the field, the first round included, they try those out whatever the score.
     /// </summary>
-    public void Finish(int winner, Dictionary<UnitKind, Habit> saw)
+    /// <param name="used">What your units ran, to write down what you changed since the round before.</param>
+    public void Finish(int winner, Dictionary<UnitKind, Habit> saw, Dictionary<UnitKind, Package?>? used = null)
     {
+        if (used != null) { if (Played > 0) Rounds[^1] = Rounds[^1] with { Yours = RivalWords.Yours(Used, used, k => StageAt(Played).Army.Any(a => a.Kind == k && a.Count == 1)) }; foreach (var (k, p) in used) Used[k] = p?.Clone(); }
         Rounds.Add(new(winner, "")); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
         Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || Bored || NewAt(Played).Length > 0);
     }
@@ -209,12 +213,12 @@ public static class Rivals
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2)]), new(Ground.Choke, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"),
-                new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Lobber, 2), (UnitKind.Medic, 2)], "2 medics in place of the shieldbearers, back on open ground"), // medics behind shields mend faster than a front line can hurt, and every round ends level
+                new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2), (UnitKind.Medic, 1)], "a medic, back on open ground"), // two medics mend faster than anybody can hurt, and most rounds end level
             ],
             Opening = k => k switch
             {
                 UnitKind.Rifle => P("Fen's rifles", R(Act.AimNearest), V(Act.BackAway, 3, Reload), R(Act.Shoot)), UnitKind.Lobber => P("Fen's lobbers", R(Act.AimNearest), V(Act.BackAway, 6, Reload), R(Act.ShootStraight)),
-                UnitKind.Shieldbearer => P("Fen's shieldbearers", R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot)), UnitKind.Medic => P("Fen's medics", R(Act.MendNearest), R(Act.BackToSquad)), _ => P($"Fen's {RuleText.TypeNames(k)}", R(Act.AimNearest), R(Act.Shoot)),
+                UnitKind.Shieldbearer => P("Fen's shieldbearers", R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot)), UnitKind.Medic => P("Fen's medic", R(Act.MendNearest), R(Act.BackToSquad)), _ => P($"Fen's {RuleText.TypeNames(k)}", R(Act.AimNearest), R(Act.Shoot)),
             },
             Fresh = k => k switch
             {

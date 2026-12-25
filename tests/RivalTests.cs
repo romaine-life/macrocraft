@@ -92,7 +92,7 @@ public class RivalTests(ITestOutputHelper log)
         {
             var m = RivalMatch.Start(who.Id); for (int i = 0; i < played; i++) m.Finish(-1, new()); foreach (var c in new RivalMind(m, T).Possible())
             {
-                n++; Assert.StartsWith($"their {RuleText.TypeNames(c.Kind)} ", c.Says); Assert.DoesNotMatch(@"[{}]|  | ,|\bI\b|\bmy\b|\bme\b|\.$", c.Says); Assert.True(c.Says.Length < 230, c.Says); Assert.All(c.Added, x => Assert.DoesNotMatch(@"within 0(?!\.)", x)); Assert.Contains(m.StageAt(played - 1).Army, a => a.Kind == c.Kind); log.WriteLine($"{who.Name}, round {played}: {c.Says}.");
+                n++; bool one = m.StageAt(played).Army.First(a => a.Kind == c.Kind).Count == 1; Assert.StartsWith($"their {RivalWords.Name(c.Kind, one)} ", c.Says); if (one) Assert.Matches("^their [a-z]+ (will|threw|now copies) ", c.Says); Assert.DoesNotMatch(@"[{}]|  | ,|\bI\b|\bmy\b|\bme\b|\.$", c.Says); Assert.True(c.Says.Length < 230, c.Says); Assert.All(c.Added, x => Assert.DoesNotMatch(@"within 0(?!\.)", x)); Assert.Contains(m.StageAt(played - 1).Army, a => a.Kind == c.Kind); log.WriteLine($"{who.Name}, round {played}: {c.Says}.");
             }
         }
         log.WriteLine($"{n} changes"); Assert.True(n > 200);
@@ -180,6 +180,26 @@ public class RivalTests(ITestOutputHelper log)
         // Every kind of unit has a package to start with, on offer from the first round it is there.
         foreach (var who in Rivals.All) for (int i = 0; i < 9; i += 3) { m = RivalMatch.Start(who.Id); foreach (var (k, _) in m.StageAt(i).Army) Assert.Contains(m.ScenarioAt(i).Given, p => p.Name == RivalMatch.First(k).Name); }
         foreach (string name in new[] { "Rounds to win a match", "Longest round (seconds)" }) Assert.Contains(new Tuning().Entries(), e => e.Group == "Rival" && e.Label == name);
+    }
+
+    [Fact] public void MostRoundsAreSettledInTime()
+    {
+        // Level rounds score nothing, so a stage where neither side gets anywhere would never end. It happened with two medics on each side.
+        foreach (var who in Rivals.All) for (int i = 0; i < 9; i += 3)
+        {
+            var m = RivalMatch.Start(who.Id); for (int r = 0; r < i; r++) m.Finish(-1, new()); var s = m.Scenario(); const int n = 20;
+            foreach (var (name, them) in new (string, Func<UnitKind, Package?>)[] { ("the same", RivalMatch.First), ("theirs", m.Theirs.GetValueOrDefault) }) { var got = new float[n]; SideWork.For(n, x => got[x] = RivalFight.Play(s, T, RivalMatch.First, them, (ulong)(700 + x)).Win); int level = got.Count(x => x == .5f); log.WriteLine($"{who.Name} from round {i + 1}, the first packages against {name}: {level} of {n} level"); Assert.True(level < n / 2, $"{who.Name} from round {i + 1}: {level} of {n} rounds end level, so nobody gets anywhere with that army"); }
+        }
+    }
+
+    [Fact] public void TheSheetSaysWhatThePlayerChangedAndTheRivalNeverLooks()
+    {
+        var m = RivalMatch.Start("rusk", 5); m.Take(new() { Warm = true }); Dictionary<UnitKind, Package?> Use(Package? p) => new() { [UnitKind.Rifle] = p }; var edited = Packages.Press(); edited.Attack.RemoveAt(0);
+        foreach (var p in new[] { Packages.Kite(), Packages.Kite(), Packages.Press(), edited, null, Packages.Kite() }) m.Finish(-1, new(), Use(p));
+        Assert.Equal(["", "You gave your rifles Press instead of Kite.", "You edited Press.", "You ran your rifles by hand.", "You gave your rifles Kite.", ""], m.Rounds.Select(r => r.Yours)); Assert.Equal(m.ToJson(), RivalMatch.FromJson(m.ToJson())!.ToJson());
+        // Two players who were seen doing the same get the same answer, whatever their packages were called and whatever was in them.
+        var rec = new Recording(); RivalFight.Play(RivalMatch.Start("rusk", 5).Scenario(), T, Kite, _ => Packages.Press(), 0, rec: rec); RivalThought Ask(Package p) { var x = RivalMatch.Start("rusk", 5); x.Take(new() { Warm = true }); x.Finish(0, RivalEyes.Habits(rec, 0, T), Use(p)); return new RivalMind(x, T).Think(); }
+        string Told(RivalThought t) => System.Text.Json.JsonSerializer.Serialize(t); Assert.Equal(Told(Ask(Packages.Kite())), Told(Ask(Packages.Headhunter())));
     }
 
     [Fact] public void ThinkingStopsWhenTold()

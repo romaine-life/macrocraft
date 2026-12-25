@@ -63,8 +63,9 @@ public partial class RivalScreen : Control
     public static void Finished(RivalBattle b, int winner)
     {
         // Each squad starts the next round with what it used most in this one.
-        foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, int>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = n.GetValueOrDefault(name) + 1; } if (n.Count > 0) _m!.Yours[kind] = n.MaxBy(x => x.Value).Key; }
-        _m!.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T)); Profile.I.LostTo.Add(b.Sc.Id); var who = _m.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
+        var used = new Dictionary<UnitKind, Package?>();
+        foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, (int N, Package? P)>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = (n.GetValueOrDefault(name).N + 1, u.Package); } if (n.Count > 0) { var most = n.MaxBy(x => x.Value.N); _m!.Yours[kind] = most.Key; used[kind] = most.Value.P; } }
+        _m!.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); var who = _m.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
         if (_m.Over) { bool won = _m.You > _m.Them; var tally = won ? Profile.I.RivalWins : Profile.I.RivalLosses; tally[who.Id] = tally.GetValueOrDefault(who.Id) + 1; _line = won ? who.LostMatch : who.WonMatch; Save(); return; }
         _line = winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss); Defaults(); Save(); Ponder();
     }
@@ -138,7 +139,7 @@ public partial class RivalScreen : Control
         string hint = m.Played == 0 ? "You have your hands and your packages. They only have packages, and nobody clicks for them." : Last(m) == 1 ? "You lost that one, so it's your turn to change something. Read their packages on the left, try an answer in the lab, or play it differently by hand." : Thinking ? "They didn't win that one, so the next move is theirs." : m.Thought is { Changes.Count: > 0 } ? "They changed something because you didn't let them win. See if what you did still works." : m.Thought is { Content: true } ? "They kept their packages as they are, because the armies change now." : "They found nothing better, so what worked once may well work again."; right.AddChild(Ui.Label(hint, 18, Ui.Dim, true));
         var stage = m.StageAt(m.Played); foreach (var (k, n) in stage.Army)
         {
-            var r = Row(10); var name = Middle(Ui.Label($"{n} {(n == 1 ? RuleText.TypeNoun(k) : RuleText.TypeNames(k))}", 19)); name.CustomMinimumSize = new(150, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RuleText.TypeNames(k)}", "They start the round with it. You can still swap with Q, W, E and R.", Chosen(k), p => { Choose(k, p); Save(); Build(); }), 18, "Choose another package").Fill(); b.ClipText = true; right.AddChild(r.With(Ui.Portrait(k, 0, 44), name, b));
+            var r = Row(10); var name = Middle(Ui.Label($"{n} {RivalWords.Name(k, n == 1)}", 19)); name.CustomMinimumSize = new(150, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RivalWords.Name(k, n == 1)}", "They start the round with it. You can still swap with Q, W, E and R.", Chosen(k), p => { Choose(k, p); Save(); Build(); }), 18, "Choose another package").Fill(); b.ClipText = true; right.AddChild(r.With(Ui.Portrait(k, 0, 44), name, b));
         }
         right.AddChild(Row(10).With(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 18).Fill(), Ui.Btn("Practise in the lab", Practise, 18, m.Played == 0 ? "You can practise once you've seen their packages." : "Your packages against theirs, a hundred times over.").Fill().Also(b => b.Disabled = m.Played == 0 || Thinking)));
         right.AddChild(new HSeparator()); right.AddChild(Sheet(m)); right.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); if (m.Coming is { } next) right.AddChild(Ui.Label($"After this round both sides get {next.News}.", 18, Ui.Accent, true));
@@ -159,17 +160,17 @@ public partial class RivalScreen : Control
             v.AddChild(Ui.Label(t.Bored ? $"It's a gamble. In practice they won {Count(t.With)} of {t.Of} rounds with it, and {Count(t.Without)} without it." : $"They practised it against how they think you play: {Count(t.With)} of {t.Of} rounds won with it, {Count(t.Without)} without it.{(t.Because == "" && !t.Sobered && !t.Stolen ? " No single habit of yours explains it." : "")}", 18, Ui.Dim, true));
         }
         // Every package they will bring, the changed ones first. What a new kind of unit does is found out by meeting it.
-        v.AddChild(Gap(2)); v.AddChild(new HSeparator()); foreach (var (k, _) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
-            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) v.AddChild(Rules(k, t?.Changes.Find(c => c.Kind == k)?.Package)); else v.AddChild(Row(10).With(Ui.Portrait(k, 1, 38), Middle(Ui.Label($"Their {RuleText.TypeNames(k)} are new. You can read what they do once you've met them.", 17, Ui.Dim, true)).Fill()));
+        v.AddChild(Gap(2)); v.AddChild(new HSeparator()); foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
+            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) v.AddChild(Rules(k, n == 1, t?.Changes.Find(c => c.Kind == k)?.Package)); else v.AddChild(Row(10).With(Ui.Portrait(k, 1, 38), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them.", 17, Ui.Dim, true)).Fill()));
         if (t is { Beliefs.Count: > 0 }) { v.AddChild(new HSeparator()); v.AddChild(Ui.Label("What they think you do", 21, Ui.Accent)); foreach (var b in t.Beliefs) v.AddChild(Ui.Label(b, 18, Ui.Dim, true)); }
     }
     static string Count(float n) => n.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     static Control Gap(int h) => new Control { CustomMinimumSize = new(0, h) };
     /// <summary>One of their packages in full, with the edit where it sits: rules are tried from the top.</summary>
-    static Control Rules(UnitKind k, List<RivalLine>? edit)
+    static Control Rules(UnitKind k, bool one, List<RivalLine>? edit)
     {
         var p = _m!.Theirs[k]; var v = Col(2); var keep = Ui.Btn("Keep a copy", () => { }, 15, "Puts this package among yours, to use or change."); keep.Pressed += () => { Keep(p); keep.Text = "Kept"; keep.Disabled = true; };
-        v.AddChild(Row(10).With(Ui.Portrait(k, 1, 38), Middle(Ui.Label($"Their {RuleText.TypeNames(k)}", 19)).Fill(), keep)); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
+        v.AddChild(Row(10).With(Ui.Portrait(k, 1, 38), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}", 19)).Fill(), keep)); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
         foreach (var l in lines)
         {
             var tint = l.Mark > 0 ? Ui.Good : Ui.Bad; var box = new PanelContainer(); var look = Ui.Box(l.Mark == 0 ? Colors.Transparent : tint.Darkened(.78f), 3, 0, tint, 0); if (l.Mark != 0) look.BorderWidthLeft = 4; box.AddThemeStyleboxOverride("panel", look);
@@ -186,18 +187,21 @@ public partial class RivalScreen : Control
         var v = Col(whole ? 10 : 4); int size = whole ? 18 : 16; foreach (var (r, i) in m.Rounds.Select((r, i) => (r, i)).TakeLast(whole ? 99 : 5))
         {
             var a = Ui.Label($"Round {i + 1}", size, Ui.Dim); a.CustomMinimumSize = new(82, 0); var b = Ui.Label(r.Winner == 0 ? "You" : r.Winner == 1 ? m.Person.Name : "Level", size, r.Winner == 0 ? Ui.Mine.Lightened(.35f) : r.Winner == 1 ? Ui.Theirs.Lightened(.3f) : Ui.Dim); b.CustomMinimumSize = new(58, 0);
-            var c = Ui.Label(r.Change != "" ? r.Change : whole && i + 1 < m.Rounds.Count ? r.Winner == 1 ? "They stayed as they were." : "They found nothing better." : "", whole ? 17 : 15, r.Change == "" ? Ui.Quiet : whole ? null : Ui.Dim, whole).Fill(); if (!whole) { c.ClipText = true; c.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; c.TooltipText = r.Change; c.MouseFilter = MouseFilterEnum.Pass; }
-            v.AddChild(Row(8).With(a, b, c));
+            // What came of it: their change, yours, or both.
+            var said = new List<(string S, Color? C)>(); if (r.Change != "") said.Add((r.Change, whole ? null : Ui.Dim)); if (r.Yours != "") said.Add((r.Yours, Ui.Mine.Lightened(whole ? .45f : .25f))); if (said.Count == 0) said.Add((whole && i + 1 < m.Rounds.Count ? "Nobody changed anything." : "", Ui.Quiet));
+            var c = Col(2); foreach (var (text, tint) in whole ? said : said.Take(1)) { var l = Ui.Label(text, whole ? 17 : 15, tint, whole).Fill(); if (!whole) { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; l.TooltipText = string.Join("\n", said.Select(x => x.S)); l.MouseFilter = MouseFilterEnum.Pass; } c.AddChild(l); }
+            foreach (var l in new[] { a, b }) l.SizeFlagsVertical = SizeFlags.ShrinkBegin; v.AddChild(Row(8).With(a, b, c));
         }
         return v;
     }
 
     void Practise() { _practice = _m!.ForLab(Chosen).Build(); Main.I.Show(new LabScreen(_practice) { Home = () => Main.I.Show(new RivalScreen()) }); }
 
+    static string Often(int n, string what) => n == 0 ? $"never changed {what}" : $"changed {what} {(n == 1 ? "once" : n == 2 ? "twice" : $"{n} times")}";
     void Verdict(VBoxContainer page)
     {
         var m = _m!; bool won = m.You > m.Them; page.AddChild(Header($"The match against {m.Person.Name}")); var row = Row(20); row.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(row); var v = Col(14); v.Alignment = BoxContainer.AlignmentMode.Center; row.AddChild(Pane(v, won ? Ui.Good : Ui.Bad).Fill());
-        int changes = m.Rounds.Count(r => r.Change != ""); foreach (var c in new Control[] { new Portrait(m.Who) { CustomMinimumSize = new(0, 200) }, Ui.Label(won ? "You won the match" : $"{m.Person.Name} won the match", 42, won ? Ui.Good : Ui.Bad, true), Ui.Label($"\"{_line}\"", 22, null, true), Ui.Label($"{m.You} to {m.Them} over {m.Played} rounds. {(changes == 0 ? "They never changed their packages." : $"They changed their packages {(changes == 1 ? "once" : $"{changes} times")}.")}", 18, Ui.Dim, true), Gap(4) }) { if (c is Label l) l.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(c); }
+        int changes = m.Rounds.Count(r => r.Change != ""); foreach (var c in new Control[] { new Portrait(m.Who) { CustomMinimumSize = new(0, 200) }, Ui.Label(won ? "You won the match" : $"{m.Person.Name} won the match", 42, won ? Ui.Good : Ui.Bad, true), Ui.Label($"\"{_line}\"", 22, null, true), Ui.Label($"{m.You} to {m.Them} over {m.Played} rounds. They {Often(changes, "their packages")}. You {Often(m.Rounds.Count(r => r.Yours != ""), "yours")}.", 18, Ui.Dim, true), Gap(4) }) { if (c is Label l) l.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(c); }
         foreach (var (text, go) in new (string, Action)[] { ("Play them again", () => Start(m.Person)), ("Choose a rival", () => Main.I.Show(new RivalScreen(true))) }) { var b = Ui.Btn(text, go, 21); b.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; b.CustomMinimumSize = new(280, 48); v.AddChild(b); }
         var how = Col(12); how.With(Ui.Label("How the race went", 27, Ui.Accent), Scroll(Sheet(m, true))); row.AddChild(Pane(how).Fill().Also(p => p.SizeFlagsStretchRatio = 1.5f));
     }

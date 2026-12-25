@@ -9,6 +9,8 @@ An opponent who watches how you fight and rewrites their packages to beat you. Y
 3. Whoever lost changes something. If you lost, their army stays exactly as it was, so the next move is yours. If they lost, they change one thing (two if they are far behind, or if it is their nature), and you are told what it is before you fight it.
 4. After every third round both sides get the same reinforcements, announced one round ahead. A new kind of unit reopens questions that were settled.
 
+The score sheet keeps both sides of the race: what they changed after each round, and what you changed. Your side of it is for you alone, and they never look at it.
+
 Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it.
 
 If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. Closing the game in the middle of a round costs nothing, and the round is played again.
@@ -47,7 +49,7 @@ Nothing depends on the clock, so the same round always leads to the same thought
 ## The cast
 
 - **Rusk** charges. Never backs away, falls back or spreads out. Likes hunting the hurt. Rifles, then brawlers, then kegs.
-- **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles and shieldbearers, then lobbers, then medics.
+- **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles and shieldbearers, then lobbers, then a medic.
 - **Quill** is a trickster. Coin flips, flanks and odd targets, often changes two things at once, and may simply start fighting the way you were seen fighting. Lobbers, then runners, then harpooners.
 
 Each has their own first packages, armies, and moves they would never make (a rule they do not like is never even tried), so the same player meets three different races.

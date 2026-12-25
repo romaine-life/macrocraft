@@ -84,15 +84,25 @@ public static class RivalWords
         return all;
     }
 
+    public static string Name(UnitKind k, bool one) => one ? RuleText.TypeNoun(k) : RuleText.TypeNames(k);
     /// <summary>What changed between two packages of one kind of unit, in a sentence or two.</summary>
-    public static string Says(UnitKind k, Package a, Package b, bool over = false, bool stolen = false)
+    /// <param name="one">There is only one of them: "their medic will now fall back" instead of "their medics now fall back".</param>
+    public static string Says(UnitKind k, Package a, Package b, bool over = false, bool stolen = false, bool one = false)
     {
-        if (stolen) return $"their {RuleText.TypeNames(k)} now copy yours. They {List(Phrases(k, b.Attack.Concat(b.Reflexes).ToList()))}";
-        var (gone, added) = Diff(a, b); string who = "their " + RuleText.TypeNames(k); if (gone.Count + added.Count == 0) return "";
+        if (stolen) return $"their {Name(k, one)} now {(one ? "copies" : "copy")} yours. They {List(Phrases(k, b.Attack.Concat(b.Reflexes).ToList()))}";
+        var (gone, added) = Diff(a, b); string who = "their " + Name(k, one), will = one ? "will " : ""; if (gone.Count + added.Count == 0) return "";
         var kept = added.Select(r => Phrase(k, r)).ToHashSet(); var now = Phrases(k, added); var was = gone.Select(r => Phrase(k, r)).Where(s => !kept.Contains(s)).ToList();
-        if (!over && gone.Count == 1 && added.Count == 1 && Instead(k, gone[0], added[0]) is { } swap) return $"{who} now {swap}";
+        if (!over && gone.Count == 1 && added.Count == 1 && Instead(k, gone[0], added[0]) is { } swap) return $"{who} {will}now {swap}";
         if (over) return $"{who} threw everything out. Now they {List(Phrases(k, b.Attack))}";
-        if (added.Count == 0) return $"{who} no longer {List(was)}"; if (was.Count == 0) return $"{who} now {List(now)}";
-        return $"{who} now {List(now)}. They no longer {List(was)}";
+        if (added.Count == 0) return $"{who} {will}no longer {List(was)}"; if (was.Count == 0) return $"{who} {will}now {List(now)}";
+        return $"{who} {will}now {List(now)}. They no longer {List(was)}";
+    }
+
+    /// <summary>What the player changed between two rounds, by the names of their own packages. Empty if nothing.</summary>
+    public static string Yours(Dictionary<UnitKind, Package?> was, Dictionary<UnitKind, Package?> now, Func<UnitKind, bool> one)
+    {
+        static string All(Package p) => string.Join("|", p.Attack.Concat(p.LeftAlone).Concat(p.Reflexes).Select(RuleText.Describe)); var l = new List<string>();
+        foreach (var (k, p) in now.OrderBy(x => x.Key)) if (was.TryGetValue(k, out var old)) if (p == null) { if (old != null) l.Add($"ran your {Name(k, one(k))} by hand"); } else if (old == null) l.Add($"gave your {Name(k, one(k))} {p.Name}"); else if (All(old) != All(p)) l.Add(old.Name == p.Name ? $"edited {p.Name}" : $"gave your {Name(k, one(k))} {p.Name} instead of {old.Name}");
+        return l.Count == 0 ? "" : $"You {List(l.Distinct().ToList())}.";
     }
 }
