@@ -4,8 +4,9 @@ namespace Macrocraft.Sim;
 /// <summary>
 /// How opening a save went. New: there was none yet. Partly: some of it could not be read and starts fresh. Older: it was damaged, and the last good one took its place.
 /// Damaged: nothing of it could be read, and there was no good one. Locked: it is there, but it cannot be opened now, so it must be left alone.
+/// Busy: another copy of the game that is running has it. It was read, but only that one may write it.
 /// </summary>
-public enum Opened { New, Fine, Partly, Older, Damaged, Locked }
+public enum Opened { New, Fine, Partly, Older, Damaged, Locked, Busy }
 
 /// <param name="Copy">Where the save was put aside as it was, if it could not all be read.</param>
 /// <param name="Trouble">Why nothing can be written next to it, or null if that works.</param>
@@ -19,10 +20,26 @@ public static class SaveFile
 {
     /// <summary>Behind the name of the save: the last one that could be read, as it was when the game started with it.</summary>
     public const string Good = ".good";
+    /// <summary>Behind the name of the save: an empty file that a running game keeps open, so that a second copy sees it. When a game ends, however it ends, the system lets go of it.</summary>
+    public const string InUse = ".open";
+    static readonly Dictionary<string, FileStream> _ours = new();
+
+    /// <summary>Two copies of the game each hold the whole save and write all of it at every change. So the first one that opens a save keeps it, and any other may only look.</summary>
+    static bool Take(string path)
+    {
+        lock (_ours)
+        {
+            if (_ours.ContainsKey(path)) return true;
+            try { _ours[path] = new(path + InUse, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); return true; }
+            // The numbers are what Linux, macOS and Windows call a file that somebody else keeps open. Any other trouble doesn't mean that there is a second game, and the first write will tell about it.
+            catch (IOException e) when ((e.HResult & 0xFFFF) is 11 or 35 or 32 or 33) { return false; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+        }
+    }
 
     /// <param name="patience">How long another program may hold on to the file before this gives up, in milliseconds.</param>
     public static Save<T> Open<T>(string path, int patience = 2000) where T : class, new()
     {
+        if (!Take(path)) return new(File.Exists(path) && Text(path, patience) is { } there ? Read<T>(there).Save ?? new() : new(), Opened.Busy);
         if (!File.Exists(path)) return new(new(), Opened.New); if (Text(path, patience) is not { } text) return new(new(), Opened.Locked);
         var (save, whole) = Read<T>(text); if (save != null && whole) return new(save, Opened.Fine, null, Write(path + Good, text));
         if (Aside(path) is not { } copy) return new(new(), Opened.Locked); if (save != null) return new(save, Opened.Partly, copy);
@@ -77,5 +94,5 @@ public static class SaveFile
     }
 
     /// <summary>Throws a save away, with everything kept beside it.</summary>
-    public static void Forget(string path) { foreach (string f in new[] { path, path + ".new", path + Good }) File.Delete(f); }
+    public static void Forget(string path) { lock (_ours) if (_ours.Remove(path, out var held)) held.Dispose(); foreach (string f in new[] { path, path + ".new", path + Good, path + InUse }) File.Delete(f); }
 }

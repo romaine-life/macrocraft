@@ -38,8 +38,8 @@ public sealed partial class Profile
     public static bool Gone;
 
     /// <summary>What the game found when it opened the save.</summary>
-    public static Save<Profile> Found = new(I, Opened.New); /// <summary>False when the save could not be opened. Then nothing is written, so that it stays as it was.</summary>
-    public static bool Kept => Found.How != Opened.Locked;
+    public static Save<Profile> Found = new(I, Opened.New); /// <summary>False when the save could not be opened, or when another copy of the game has it open. Then nothing is written, so that it stays as it was.</summary>
+    public static bool Kept => Found.How is not (Opened.Locked or Opened.Busy);
     /// <summary>Why nothing can be saved right now, or null when all is well.</summary>
     public static string? Unsaved; static string _written = "";
 

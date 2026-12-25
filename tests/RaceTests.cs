@@ -133,6 +133,6 @@ public class RaceTests
             var odd = Open("""{"Won":["overrun"],"Races":{"small":7}}"""); Assert.Equal(Opened.Partly, odd.How); Assert.Empty(odd.It.Races); Assert.Equal(["overrun"], odd.It.Won); Assert.Empty(Open("""{"Races":null}""").It.Races);
             foreach (string bad in new[] { """{}""", """{"End":90,"Changes":[30,1,0]}""", """{"End":90,"Changes":[30,1,0,0,40,0,2,0]}""", """{"End":90,"Changes":[40,1,0,0,30,1,1,0]}""", """{"End":90,"Changes":[95,1,0,0]}""", """{"End":90,"Changes":[-5,1,0,0]}""", """{"End":90,"Changes":null,"Left":-1}""" }) Assert.False(Open("""{"Races":{"small":""" + bad + "}}").It.Races["small"].Sound, bad);
         }
-        finally { Directory.Delete(dir, true); }
+        finally { SaveFile.Forget(path); Directory.Delete(dir, true); }
     }
 }

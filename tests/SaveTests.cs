@@ -8,19 +8,34 @@ public sealed class SaveTests : IDisposable
         public HashSet<string> Won { get; set; } = new(); public Dictionary<string, string> Keys { get; set; } = new(); public Dictionary<string, string[]> Slots { get; set; } = new(); public float Volume { get; set; } = .7f;
         public Dictionary<string, Dictionary<int, OnKey?[]>> Began { get; set; } = new(); public EndlessRun? Endless { get; set; } [JsonExtensionData] public Dictionary<string, JsonElement>? Newer { get; set; }
     }
-    readonly string _dir = Directory.CreateTempSubdirectory("macrocraft-save").FullName; string Path => System.IO.Path.Combine(_dir, "save.json"); public void Dispose() => Directory.Delete(_dir, true);
+    readonly string _dir = Directory.CreateTempSubdirectory("macrocraft-save").FullName; string Path => System.IO.Path.Combine(_dir, "save.json"); public void Dispose() { SaveFile.Forget(Path); Directory.Delete(_dir, true); }
     const string Two = """{"Won":["overrun","ring"],"Keys":{"attack":"Q"}}"""; Save<Kept> Start(string save) { File.WriteAllText(Path, save); return SaveFile.Open<Kept>(Path, 100); }
 
     [Fact] public void ASaveThatAnotherProgramHoldsIsLeftAlone()
     {
         File.WriteAllText(Path, Two); Save<Kept> s; using (new FileStream(Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) s = SaveFile.Open<Kept>(Path, 100);
-        Assert.Equal(Opened.Locked, s.How); Assert.Null(s.Copy); Assert.Equal([Path], Directory.GetFiles(_dir)); Assert.Equal(Two, File.ReadAllText(Path)); Assert.Equal(["overrun", "ring"], SaveFile.Open<Kept>(Path).It.Won);
+        Assert.Equal(Opened.Locked, s.How); Assert.Null(s.Copy); Assert.Equal([Path], Saves()); Assert.Equal(Two, File.ReadAllText(Path)); Assert.Equal(["overrun", "ring"], SaveFile.Open<Kept>(Path).It.Won);
     }
     [Fact] public void AProgramThatLetsGoInTimeIsWaitedFor()
     {
         File.WriteAllText(Path, Two); var hold = new FileStream(Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); var free = new Thread(() => { Thread.Sleep(250); hold.Dispose(); }); free.Start();
         var s = SaveFile.Open<Kept>(Path, 60000); free.Join(); Assert.Equal(Opened.Fine, s.How); Assert.Equal(2, s.It.Won.Count);
     }
+
+    /// <summary>Two copies of the game each hold the whole save. If both wrote it, whatever is saved last would put an old evening over a new one.</summary>
+    [Fact] public void OnlyOneCopyOfTheGameWritesTheSave()
+    {
+        File.WriteAllText(Path, Two); Save<Kept> second; using (Another(Path))
+        {
+            second = SaveFile.Open<Kept>(Path, 100); Assert.Equal(Opened.Busy, second.How); Assert.Equal(["overrun", "ring"], second.It.Won); Assert.Null(second.Copy);
+            // A save it can't read is the other copy's business as well. Nothing is put aside, and nothing is written next to it.
+            File.WriteAllText(Path, Two[..30]); Assert.Equal(Opened.Busy, SaveFile.Open<Kept>(Path, 100).How); File.Delete(Path); Assert.Equal(Opened.Busy, SaveFile.Open<Kept>(Path, 100).How); Assert.Empty(Saves());
+        }
+        // Once the other one is closed, "Try again" opens it for good, as often as anybody likes.
+        File.WriteAllText(Path, Two); Assert.Equal(Opened.Fine, SaveFile.Open<Kept>(Path, 100).How); Assert.Equal(Opened.Fine, SaveFile.Open<Kept>(Path, 100).How); Assert.ThrowsAny<IOException>(() => Another(Path)); SaveFile.Forget(Path); Another(Path).Dispose();
+    }
+    /// <summary>What another copy of the game does with the save it has open.</summary>
+    static FileStream Another(string path) => new(path + SaveFile.InUse, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); string[] Saves() => Directory.GetFiles(_dir).Where(f => !f.EndsWith(SaveFile.InUse)).ToArray();
 
     [Fact] public void EveryDamagedSaveKeepsItsOwnCopy()
     {
