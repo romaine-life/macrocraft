@@ -70,7 +70,7 @@ public partial class SquadTabs : Drawn
     public override void _Draw()
     {
         Spots.Clear(); var f = B.Now; var keys = B.Groups.Keys.Where(k => B.Groups.Ever(k).Count > 0).OrderBy(k => k == 0 ? 10 : k).ToList(); var loose = _loose; loose.Clear();
-        if (!B.Replaying) foreach (var u in f.Units) if (u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)) loose.Add(u); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(188, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
+        if (!B.Replaying) foreach (var u in f.Units) if (u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)) loose.Add(u); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(216, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
         foreach (int g in keys)
         {
             var ids = B.Groups.Ever(g); var us = _us; us.Clear(); foreach (var u in f.Units) if (ids.Contains(u.Id)) us.Add(u); var s = B.Watches.TryGetValue(g, out var watch) ? watch.State : default;
@@ -175,7 +175,7 @@ public partial class CommandCard : Drawn
         foreach (var u in B.Now.Units) if (u.Team == 0) { if (u.Kind.IsSoldier()) army.Add(u); if (B.Sel.Contains(u.Id) && (B.Kind == null || u.Kind == B.Kind)) sel.Add(u); }
         for (int i = 0; i < 5; i++)
         {
-            int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null);
+            int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null) || army.Exists(u => u.Package != null);
             if (i < 4 && p == null || i == 4 && !some)
             {
                 Cell(r, false, true); if (i == 4) { Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, Ui.Quiet with { A = .7f }); continue; }
