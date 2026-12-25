@@ -11,20 +11,35 @@ public static partial class Models
     /// <summary>The slow part, a few hundred thousand triangles. It touches nothing but its own lists, so it can run beside the game.</summary>
     public static (Sculpt Body, List<Sheet> Cloth) CommanderShape(string who)
     {
-        var s = new Sculpt(); var r = new Random(who.Length * 7 + who[0]); var sheets = new List<Sheet>(); if (who == "rusk") Rusk(s, r); else if (who == "fen") Fen(s, r, sheets); else Quill(s, r, sheets); return (s, sheets);
+        var s = new Sculpt(); var r = new Random(who.Length * 7 + who[0]); var sheets = new List<Sheet>(); if (who == "rusk") Rusk(s, r, sheets); else if (who == "fen") Fen(s, r, sheets); else Quill(s, r, sheets); return (s, sheets);
     }
     public static MeshInstance3D Commander((Sculpt Body, List<Sheet> Cloth) shape)
     {
-        var body = new MeshInstance3D { Mesh = shape.Body.Mesh(Close) }; foreach (var c in shape.Cloth)
+        var body = new MeshInstance3D { Mesh = shape.Body.Mesh(Close) }; foreach (var c in shape.Cloth) if (c.I.Length > 0)
         {
-            var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = c.V; a[(int)Mesh.ArrayType.Normal] = c.N; a[(int)Mesh.ArrayType.Color] = c.C; a[(int)Mesh.ArrayType.TexUV] = c.U; a[(int)Mesh.ArrayType.TexUV2] = new Vector2[c.V.Length];
+            var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = c.V; a[(int)Mesh.ArrayType.Normal] = c.N; a[(int)Mesh.ArrayType.Color] = c.C; a[(int)Mesh.ArrayType.TexUV] = c.U; a[(int)Mesh.ArrayType.TexUV2] = new Vector2[c.V.Length]; a[(int)Mesh.ArrayType.Index] = c.I;
             var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a); m.SurfaceSetMaterial(0, Close); body.AddChild(new MeshInstance3D { Mesh = m });
         }
         return body;
     }
 
-    /// <summary>A sheet of cloth, ready to draw.</summary>
-    public sealed record Sheet(Vector3[] V, Vector3[] N, Color[] C, Vector2[] U);
+    /// <summary>Cloth or hair, ready to draw.</summary>
+    public sealed record Sheet(Vector3[] V, Vector3[] N, Color[] C, Vector2[] U, int[] I);
+    /// <summary>Many thin strands in one go: four sides each, bent through a few points and running out to a tip.</summary>
+    sealed class Hair(P paint)
+    {
+        readonly List<Vector3> _v = new(), _n = new(); readonly List<Color> _c = new(); readonly List<int> _i = new();
+        public void Add(P tone, float from, float to, params Vector3[] at)
+        {
+            var side = Vector3.Zero; for (int k = 0; k < at.Length; k++)
+            {
+                var d = (at[Math.Min(k + 1, at.Length - 1)] - at[Math.Max(k - 1, 0)]).Normalized(); side = side == Vector3.Zero ? d.Cross(MathF.Abs(d.Y) > .9f ? Vector3.Right : Vector3.Up).Normalized() : (side - d * d.Dot(side)).Normalized(); var up = side.Cross(d); float w = Mathf.Lerp(from, to, k / (at.Length - 1f));
+                for (int e = 0; e < 4; e++) { var o = e switch { 0 => side, 1 => up, 2 => -side, _ => -up }; float lit = .84f + .2f * o.Y; int here = _v.Count; _v.Add(at[k] + o * w); _n.Add(o); _c.Add(new(tone.C.R * lit, tone.C.G * lit, tone.C.B * lit)); if (k == 0) continue; int next = e == 3 ? here - 3 : here + 1; _i.AddRange([here - 4, next, here, here - 4, next - 4, next]); }
+            }
+        }
+        public Sheet Done(Transform3D at) { for (int k = 0; k < _v.Count; k++) { _v[k] = at * _v[k]; _n[k] = (at.Basis * _n[k]).Normalized(); } var u = new Vector2[_v.Count]; Array.Fill(u, new(paint.Rough, paint.Metal)); return new(_v.ToArray(), _n.ToArray(), _c.ToArray(), u, _i.ToArray()); }
+        public Sheet Done() => Done(Transform3D.Identity);
+    }
     static float Vary(Random r, float by) => 1 + ((float)r.NextDouble() * 2 - 1) * by;
     static P Shade(P p, float k) => p with { C = new(p.C.R * k, p.C.G * k, p.C.B * k) };
     /// <summary>A bent bar through some points, thinner toward the end.</summary>
@@ -33,23 +48,25 @@ public static partial class Models
     static Vector3[] Curve(int n, params Vector3[] at) { var l = new Vector3[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n * (at.Length - 1); int j = Math.Min((int)t, at.Length - 2); l[i] = at[j].CubicInterpolate(at[j + 1], at[Math.Max(0, j - 1)], at[Math.Min(at.Length - 1, j + 2)], t - j); } return l; }
     static Vector2[] Smooth(int n, params Vector2[] at) => Curve(n, at.Select(v => new Vector3(MathF.Max(0, v.X), v.Y, 0)).ToArray()).Select(v => new Vector2(MathF.Max(0, v.X), v.Y)).ToArray();
     /// <summary>
-    /// A sheet of cloth: a point for every pair of steps from 0 to 1. It is lit smoothly and can be seen from both sides,
+    /// A sheet of cloth: a point for every pair of steps from 0 to 1. It is lit smoothly,
     /// and like any painted miniature it is darker in the creases and lighter along the folds.
     /// </summary>
-    static Sheet Cloth(int nu, int nv, P p, Func<float, float, Vector3> at, Func<float, float, float>? tone = null, float crease = 1)
+    static Sheet Cloth(int nu, int nv, P p, Func<float, float, Vector3> at, Func<float, float, float>? tone = null, bool both = false)
     {
         var g = new Vector3[nu + 1, nv + 1]; for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) g[i, j] = at(i / (float)nu, j / (float)nv);
         var n = new Vector3[nu + 1, nv + 1]; var c = new Color[nu + 1, nv + 1];
         for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { var u = g[Math.Min(i + 1, nu), j] - g[Math.Max(i - 1, 0), j]; var v = g[i, Math.Min(j + 1, nv)] - g[i, Math.Max(j - 1, 0)]; var x = u.Cross(v); n[i, j] = x.LengthSquared() > 1e-14f ? x.Normalized() : Vector3.Up; }
+        // The outside is the side that faces away from the middle.
+        var mid = Vector3.Zero; foreach (var x in g) mid += x / g.Length; float away = 0; for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) away += (g[i, j] - mid).Dot(n[i, j]); bool turn = away < 0; if (turn) for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) n[i, j] = -n[i, j];
         for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++)
         {
             const int w = 3; var near = (g[Math.Max(i - w, 0), j] + g[Math.Min(i + w, nu), j] + g[i, Math.Max(j - w, 0)] + g[i, Math.Min(j + w, nv)]) / 4; float up = i < w || j < w || i > nu - w || j > nv - w ? 0 : (g[i, j] - near).Dot(n[i, j]);
-            float k = (.86f + .16f * MathF.Abs(n[i, j].Y)) * Math.Clamp(1 + up * 38 * crease, .4f, 1.55f) * (tone?.Invoke(i / (float)nu, j / (float)nv) ?? 1); c[i, j] = new(p.C.R * k, p.C.G * k, p.C.B * k, 1 - p.Glow);
+            float k = (.86f + .16f * MathF.Abs(n[i, j].Y)) * Math.Clamp(1 + up * 38, .4f, 1.55f) * (tone?.Invoke(i / (float)nu, j / (float)nv) ?? 1); c[i, j] = new(p.C.R * k, p.C.G * k, p.C.B * k, 1 - p.Glow);
         }
-        int size = nu * nv * 12; var vs = new Vector3[size]; var ns = new Vector3[size]; var cs = new Color[size]; var us = new Vector2[size]; int o = 0; var rm = new Vector2(p.Rough, p.Metal);
-        void Tri((int I, int J) a, (int I, int J) b, (int I, int J) d, int side) { foreach (var (i, j) in side > 0 ? new[] { a, d, b } : [a, b, d]) { vs[o] = g[i, j] - (side < 0 ? n[i, j] * .012f : Vector3.Zero); ns[o] = n[i, j] * side; cs[o] = c[i, j]; us[o++] = rm; } }
-        for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) foreach (int side in new[] { 1, -1 }) { Tri((i, j), (i + 1, j), (i + 1, j + 1), side); Tri((i, j), (i + 1, j + 1), (i, j + 1), side); }
-        return new(vs, ns, cs, us);
+        int one = (nu + 1) * (nv + 1), sides = both ? 2 : 1; var vs = new Vector3[one * sides]; var ns = new Vector3[one * sides]; var cs = new Color[one * sides]; var us = new Vector2[one * sides]; Array.Fill(us, new(p.Rough, p.Metal)); var index = new int[nu * nv * 6 * sides]; int o = 0;
+        for (int side = 0; side < sides; side++) for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { int k = side * one + i * (nv + 1) + j; vs[k] = g[i, j] - n[i, j] * side * .012f; ns[k] = side == 0 ? n[i, j] : -n[i, j]; cs[k] = c[i, j]; }
+        for (int side = 0; side < sides; side++) for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { int k = side * one + i * (nv + 1) + j, r = k + nv + 1; if (side == 0 != turn) { index[o++] = k; index[o++] = r + 1; index[o++] = r; index[o++] = k; index[o++] = k + 1; index[o++] = r + 1; } else { index[o++] = k; index[o++] = r; index[o++] = r + 1; index[o++] = k; index[o++] = r + 1; index[o++] = k + 1; } }
+        return new(vs, ns, cs, us, index);
     }
     /// <summary>One rounded fold after another, with tighter creases between them.</summary>
     static float Pleat(float x) => MathF.Pow(.5f + .5f * MathF.Sin(x), .62f);
@@ -78,7 +95,7 @@ public static partial class Models
 
     // ---- Rusk: a horned helm with one horn snapped off, a beard in rings, and a hammer that has been used
 
-    static void Rusk(Sculpt s, Random r)
+    static void Rusk(Sculpt s, Random r, List<Sheet> sheets)
     {
         P paint = new(C("5c1f12"), .55f, .25f, 0, .28f), bone = new(C("9c8a67"), .55f, 0, 0, .25f), hair = new(C("42200f"), .8f, 0, 0, .1f), skin = new(C("5d4030"), .6f, 0, 0, .15f), scar = new(C("a07060"), .5f, 0, 0, .1f), ember = new(C("ff9a40"), .3f, 0, .9f, .1f);
         // Chest: a coat under a breastplate with a ridge, and bands of plate below it.
@@ -102,8 +119,9 @@ public static partial class Models
         });
         In(s, Turn(new(-.08f, 1.36f, -1.02f), -24), x =>
         {
-            var half = new Vector3(.47f, .28f, .46f); x.Ball(half * 2, default, Hide, default, 16);
-            for (int i = 0; i < 520; i++) { float a = (float)r.NextDouble() * 270 - 135, e = MathF.Asin((float)r.NextDouble() * 1.1f - .12f) * 57.3f; var tone = new P(C("17110c").Lerp(C("5a4530"), MathF.Pow((float)r.NextDouble(), 1.6f)), .95f, 0, 0, .08f); float l = Vary(r, .35f), lean = ((float)r.NextDouble() - .5f) * .13f; if (float.IsNaN(e)) e = 80; On(x, default, half * 1.02f, a, e, y => y.Bar(new(-.02f, .04f, 0), new(.055f * l, -.09f * l, lean * .5f), .03f, .02f, tone, 5).Bar(new(.055f * l, -.09f * l, lean * .5f), new(.06f * l, -.24f * l, lean), .02f, .003f, tone, 5)); }
+            var half = new Vector3(.47f, .28f, .46f); x.Ball(half * 2, default, Hide, default, 16); var pelt = new Hair(new(default, .95f));
+            for (int i = 0; i < 1100; i++) { float a = (float)r.NextDouble() * 270 - 135, e = MathF.Asin((float)r.NextDouble() * 1.1f - .12f) * 57.3f; var tone = new P(C("17110c").Lerp(C("5a4530"), MathF.Pow((float)r.NextDouble(), 1.6f)), .95f, 0, 0, .08f); float l = Vary(r, .35f), lean = ((float)r.NextDouble() - .5f) * .13f; if (float.IsNaN(e)) e = 80; On(x, default, half * 1.02f, a, e, y => pelt.Add(tone, .02f, .002f, y.At * new Vector3(-.02f, .04f, 0), y.At * new Vector3(.035f * l, -.03f * l, lean * .25f), y.At * new Vector3(.055f * l, -.1f * l, lean * .5f), y.At * new Vector3(.058f * l, -.25f * l, lean))); }
+            sheets.Add(pelt.Done());
         });
         // What shows of the face: mostly shadow, one eye lit and one gone white.
         var head = new Vector3(.02f, 2.06f, 0); s.Ball(new(.72f, .84f, .7f), head, skin, default, 18).Box(new(.14f, .13f, .54f), head + new Vector3(.3f, .12f, 0), Shade(skin, .7f), new(0, 0, -16), .05f).Bar(head + new Vector3(.32f, .05f, 0), head + new Vector3(.44f, -.13f, 0), .05f, .08f, skin, 8);
@@ -124,13 +142,14 @@ public static partial class Models
         Vector3 M(Vector3 v) => new(v.X, v.Y, -v.Z); for (int i = 1; i < 8; i++) { float t = i / 18f, w = .17f * MathF.Pow(1 - t, .75f), w0 = .17f * MathF.Pow(1 - t + 1 / 18f, .75f); s.Bar(head + M(horn[i - 1]), head + M(horn[i]), w0, w, Shade(bone, .5f + t * .5f), 12); if (i is 4 or 5) s.Bar(head + M(horn[i - 1]), head + M(horn[i]), w0 * 1.12f, w * 1.12f, DarkIron, 14); }
         var snap = head + M(horn[7]); var on = (M(horn[7]) - M(horn[6])).Normalized(); for (int i = 0; i < 9; i++) { float a = i * .7f; var o = new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * .075f * (.4f + .6f * (float)r.NextDouble()); s.Bar(snap + o - on * .04f, snap + o + on * (.04f + .13f * (float)r.NextDouble()), .045f, .008f, Shade(bone, 1.1f * Vary(r, .2f)), 5); }
         // Beard: strands gathered into three braids with rings, lying on the breastplate.
-        foreach (var (z, x0, len) in new[] { (.17f, .4f, .62f), (-.17f, .4f, .56f), (0f, .46f, .84f) })
+        var braids = new Hair(hair); foreach (var (z, x0, len) in new[] { (.17f, .4f, .62f), (-.17f, .4f, .56f), (0f, .46f, .84f) })
         {
-            var path = Curve(8, head + new Vector3(x0, -.3f, z), head + new Vector3(x0 + .15f, -.3f - len * .35f, z * 1.15f), head + new Vector3(x0 + .3f, -.3f - len * .7f, z * 1.2f), head + new Vector3(x0 + .36f, -.3f - len, z * 1.15f));
-            for (int i = 0; i < 95; i++) { float a = (float)r.NextDouble() * MathF.Tau, w = .155f * MathF.Sqrt((float)r.NextDouble()); var o = new Vector3(MathF.Cos(a) * w * .6f, 0, MathF.Sin(a) * w); var tone = Shade(hair, Vary(r, .45f)); for (int j = 1; j < path.Length; j++) { float Tight(int n) => n < 5 ? 1.1f - n * .15f : n == 5 ? .42f : .42f + (n - 5) * .06f; s.Bar(path[j - 1] + o * Tight(j - 1) + new Vector3(0, j == 1 ? .1f : 0, 0), path[j] + o * Tight(j) + new Vector3(0, j == 8 ? -.08f * (float)r.NextDouble() : 0, 0), .0125f, .0115f - (j == 8 ? .009f : 0), tone, 5); } }
+            var path = Curve(8, head + new Vector3(x0 - .14f, -.2f, z * .9f), head + new Vector3(x0 + .04f, -.47f, z * 1.1f), head + new Vector3(x0 + .27f, -.3f - len * .68f, z * 1.2f), head + new Vector3(x0 + .36f, -.3f - len, z * 1.15f));
+            for (int i = 0; i < 150; i++) { float a = (float)r.NextDouble() * MathF.Tau, w = .155f * MathF.Sqrt((float)r.NextDouble()), end = -.09f * (float)r.NextDouble(); var o = new Vector3(MathF.Cos(a) * w * .6f, 0, MathF.Sin(a) * w); float Tight(int n) => n < 5 ? 1.1f - n * .15f : n == 5 ? .42f : .42f + (n - 5) * .06f; braids.Add(Shade(hair, Vary(r, .5f)), .0125f, .005f, path.Select((q, j) => q + o * Tight(j) + new Vector3(0, j == 8 ? end : 0, 0)).ToArray()); }
             s.Cyl(.078f, .082f, .11f, path[5], OldBrass, new(0, 0, 18), 14).Cyl(.09f, .09f, .025f, path[5] + new Vector3(-.01f, .055f, 0), DarkIron, new(0, 0, 18), 14).Cyl(.09f, .09f, .025f, path[5] + new Vector3(.015f, -.055f, 0), DarkIron, new(0, 0, 18), 14);
         }
-        foreach (int k in new[] { 1, -1 }) for (int i = 0; i < 26; i++) { float t = i / 25f; var tone = Shade(hair, Vary(r, .4f)); Bend(s, tone, .02f, .006f, 5, head + new Vector3(.44f, -.19f - t * .03f, k * (.01f + t * .05f)), head + new Vector3(.49f - t * .03f, -.27f - t * .04f, k * (.09f + t * .03f)), head + new Vector3(.5f - t * .02f, -.45f - t * .1f * Vary(r, .5f), k * (.15f + t * .03f))); }
+        foreach (int k in new[] { 1, -1 }) for (int i = 0; i < 44; i++) { float t = i / 43f; braids.Add(Shade(hair, Vary(r, .45f)), .014f, .003f, head + new Vector3(.44f, -.19f - t * .03f, k * (.01f + t * .05f)), head + new Vector3(.49f - t * .03f, -.27f - t * .04f, k * (.09f + t * .03f)), head + new Vector3(.5f - t * .02f, -.45f - t * .1f * Vary(r, .5f), k * (.15f + t * .03f))); }
+        sheets.Add(braids.Done());
         // The hammer, over the shoulder with the pelt.
         var grip = new Vector3(.92f, .52f, -.92f); var far = new Vector3(-.52f, 2.3f, -1.16f); s.Bar(grip - (far - grip) * .3f, far + (far - grip) * .1f, .07f, .062f, new(C("2e2018"), .75f, 0, 0, .25f), 12); for (int i = 0; i < 16; i++) { var at = grip.Lerp(far, .06f + i * .026f); s.Bar(at, at.Lerp(far, .024f), .08f, .08f, Shade(Strap, i % 2 == 0 ? 1.1f : .7f), 10); }
         In(s, new(Basis.LookingAt((far - grip).Normalized(), Vector3.Up), far), x =>
@@ -151,12 +170,13 @@ public static partial class Models
         Vector3[] robe = [new(.98f, -.6f, 0), new(.86f, .3f, 0), new(.72f, 1.0f, 0), new(.5f, 1.4f, 0), new(.3f, 1.66f, 0)], drape = [new(.34f, 1.7f, 0), new(.62f, 1.47f, 0), new(.84f, 1.16f, 0), new(.95f, .82f, 0), new(1.0f, .4f, 0)];
         sheets.Add(Cloth(220, 50, cloth, (u, v) => { float a = u * MathF.Tau; var q = Along(robe, v); float w = q.X + .06f * (1 - v * .7f) * (Pleat(a * 13 + 1.3f * MathF.Sin(a * 2.0f + v * 2)) - .6f); return new(MathF.Cos(a) * w - .05f, q.Y, MathF.Sin(a) * w * 1.32f); }));
         sheets.Add(Cloth(240, 60, cape, (u, v) => { float a = (32 + u * 296) * MathF.PI / 180; var q = Along(drape, v); float w = q.X + (.02f + .085f * v) * (Pleat(a * 10 + 1.4f * MathF.Sin(a * 2.3f) + .7f * MathF.Sin(v * 4 + a * 3)) - .35f) + .012f * MathF.Sin(a * 31 + v * 6); return new(MathF.Cos(a) * w - .05f, q.Y + .02f * MathF.Sin(a * 9), MathF.Sin(a) * w * 1.32f); }));
+        var grey = new Hair(beard);
         // The face: gaunt, a heavy brow, a nose that has been broken, eyes that catch a little light.
         var head = new Vector3(.12f, 2.14f, 0); s.Ball(new(.54f, .76f, .5f), head, skin, default, 24).Box(new(.14f, .09f, .42f), head + new Vector3(.215f, .115f, 0), skin, new(0, 0, -20), .04f).Bar(head + new Vector3(.24f, .1f, .005f), head + new Vector3(.325f, 0, -.014f), .03f, .036f, skin, 10).Ball(Vector3.One * .076f, head + new Vector3(.325f, 0, -.014f), skin).Bar(head + new Vector3(.325f, 0, -.014f), head + new Vector3(.365f, -.125f, .004f), .036f, .043f, skin, 10).Ball(new(.09f, .08f, .1f), head + new Vector3(.35f, -.13f, 0), skin);
         foreach (int k in new[] { 1, -1 })
         {
             s.Box(new(.09f, .055f, .17f), head + new Vector3(.215f, -.065f, k * .15f), skin, new(k * -22, k * -26, -10), .025f).Ball(new(.1f, .16f, .13f), head + new Vector3(.19f, -.17f, k * .15f), Shade(skin, .45f)).Ball(new(.1f, .1f, .16f), head + new Vector3(.225f, .025f, k * .12f), Cut).Ball(new(.032f, .016f, .04f), head + new Vector3(.272f, .018f, k * .115f), glint, default, 10).Box(new(.06f, .042f, .16f), head + new Vector3(.26f, .05f, k * .125f), Shade(skin, .8f), new(k * 14, 0, 0), .016f).Box(new(.04f, .02f, .13f), head + new Vector3(.262f, -.022f, k * .12f), Shade(skin, .75f), new(k * -10, 0, 0), .009f);
-            for (int i = 0; i < 24; i++) { float t = i / 23f; s.Bar(head + new Vector3(.285f, .1f + (i % 3) * .012f + t * .025f, k * (.045f + t * .13f)), head + new Vector3(.31f - t * .04f, .088f - t * .02f, k * (.09f + t * .16f)), .012f, .002f, Shade(beard, .75f * Vary(r, .3f)), 5); }
+            for (int i = 0; i < 48; i++) { float t = i / 47f; grey.Add(Shade(beard, .75f * Vary(r, .35f)), .008f, .0015f, head + new Vector3(.285f, .098f + (i % 4) * .01f + t * .025f, k * (.045f + t * .13f)), head + new Vector3(.305f - t * .02f, .1f + (i % 3) * .007f, k * (.068f + t * .145f)), head + new Vector3(.31f - t * .04f, .086f - t * .02f, k * (.09f + t * .16f))); }
         }
         // The hood: its edge low over the brow, folds falling from the crown to the throat, and its point fallen back.
         Vector3[] cowl = [new(.36f, .02f, 0), new(.372f, .34f, 0), new(.392f, .47f, 0), new(.425f, .478f, 0), new(.468f, .36f, 0), new(.52f, .1f, 0), new(.5f, -.2f, 0), new(.36f, -.48f, 0), new(.17f, -.7f, 0), new(.01f, -.92f, 0)];
@@ -166,7 +186,7 @@ public static partial class Models
             float a = (u - .5f) * 4.9f, out_ = Ease(.34f, .5f, v), side = MathF.Abs(MathF.Sin(a * .5f)); var q = Along(cowl, v);
             float w = q.X + out_ * (1 - Ease(.9f, 1, v)) * ((.025f + .05f * side) * (Pleat(v * 34 + 1.9f * MathF.Cos(a * .9f + .4f) + .5f * MathF.Sin(a * 2.7f)) - .45f) + .012f * MathF.Sin(a * 6 + v * 9)) + (v < .4f ? .006f * MathF.Sin(a * 9) : 0);
             return tilt * new Vector3(q.Y, MathF.Cos(a) * w - MathF.Pow(MathF.Max(0, -.35f - q.Y), 2) * 1.1f, MathF.Sin(a) * w);
-        }, (u, v) => v < .26f ? .4f : Mathf.Lerp(.4f, v < .36f ? 1.25f : 1, Ease(.24f, .32f, v))));
+        }, (u, v) => v < .26f ? .4f : Mathf.Lerp(.4f, v < .36f ? 1.25f : 1, Ease(.24f, .32f, v)), true));
         // Where it gathers round the throat, one fold lying over the next.
         sheets.Add(Cloth(180, 80, hood, (u, v) =>
         {
@@ -174,8 +194,9 @@ public static partial class Models
             return new(MathF.Cos(a) * w * .98f + .02f, 1.97f - .5f * v - .16f * v * v - front * (.12f + .1f * v), MathF.Sin(a) * w * 1.24f);
         }));
         // Beard and moustache.
-        for (int i = 0; i < 210; i++) { float z = (float)r.NextDouble() * 2 - 1, d = (float)r.NextDouble(), len = (1 - z * z * .5f) * Vary(r, .2f); var top = head + new Vector3(.15f + d * .13f - z * z * .06f, -.19f + z * z * .12f, z * .22f); float w = ((float)r.NextDouble() - .5f) * .05f; Bend(s, Shade(beard, (.4f + d * .62f) * Vary(r, .2f)), .017f, .004f, 5, Curve(6, top, top + new Vector3(.11f, -.24f * len, z * .06f + w), top + new Vector3(.27f, -.56f * len, z * .02f + w), top + new Vector3(.5f, -.94f * len, -z * .08f + w * 1.5f))); }
-        foreach (int k in new[] { 1, -1 }) for (int i = 0; i < 26; i++) { float t = i / 25f; Bend(s, Shade(beard, Vary(r, .22f) * 1.1f), .016f, .003f, 5, head + new Vector3(.36f - t * .03f, -.175f - t * .02f, k * (.012f + t * .035f)), head + new Vector3(.37f - t * .05f, -.245f - t * .03f, k * (.09f + t * .045f)), head + new Vector3(.37f - t * .02f, -.45f - t * .1f * Vary(r, .4f), k * (.16f + t * .03f))); }
+        for (int i = 0; i < 420; i++) { float z = (float)r.NextDouble() * 2 - 1, d = (float)r.NextDouble(), len = (1 - z * z * .5f) * Vary(r, .2f); var top = head + new Vector3(.15f + d * .13f - z * z * .06f, -.19f + z * z * .12f, z * .22f); float w = ((float)r.NextDouble() - .5f) * .05f; grey.Add(Shade(beard, (.4f + d * .62f) * Vary(r, .25f)), .0115f, .002f, Curve(9, top, top + new Vector3(.11f, -.24f * len, z * .06f + w), top + new Vector3(.27f, -.56f * len, z * .02f + w), top + new Vector3(.5f, -.94f * len, -z * .08f + w * 1.5f))); }
+        foreach (int k in new[] { 1, -1 }) for (int i = 0; i < 48; i++) { float t = i / 47f; grey.Add(Shade(beard, Vary(r, .25f) * 1.1f), .0105f, .002f, head + new Vector3(.36f - t * .03f, -.175f - t * .02f, k * (.012f + t * .035f)), head + new Vector3(.37f - t * .05f, -.245f - t * .03f, k * (.09f + t * .045f)), head + new Vector3(.37f - t * .02f, -.45f - t * .1f * Vary(r, .4f), k * (.16f + t * .03f))); }
+        sheets.Add(grey.Done());
         // A clasp at the throat.
         s.Cyl(.12f, .13f, .05f, new(.735f, 1.3f, .37f), OldBrass, new(0, -24, 66), 24).Ball(new(.08f, .11f, .11f), new(.765f, 1.315f, .375f), new(C("1d3a2a"), .15f, .2f, .1f, .3f));
         // The shield, planted in front.
@@ -224,7 +245,7 @@ public static partial class Models
         {
             float torn = .06f * Pleat(v * 41) + .05f * Pleat(v * 17 + 1), t = u * (1 - torn * Ease(.5f, 1, u)), o = v - .5f, wide = .17f + .4f * MathF.Pow(t, .7f); var mid = Along(tail, t); var d = (Along(tail, t + .02f) - Along(tail, t - .02f)).Normalized(); var up = (Vector3.Up - d * d.Y).Normalized(); var side = d.Cross(up);
             return mid + up * o * wide + side * ((.03f + .035f * t) * (Pleat(v * 19 + 1.3f * MathF.Sin(t * 5)) - .5f) + .1f * t * o * MathF.Sin(t * 7)) - new Vector3(0, .05f * t * o * o * 4, 0);
-        }));
+        }, null, true));
         // The mask, tilted a little.
         In(s, new(new Basis(Vector3.Right, .11f) * new Basis(Vector3.Up, -.06f), Vector3.Zero), q =>
         {
@@ -241,7 +262,8 @@ public static partial class Models
             Bend(q, Shade(felt, 1.6f), .021f, .021f, 7, Enumerable.Range(0, 49).Select(i => { float a = i * MathF.Tau / 48; return hat + new Vector3(MathF.Cos(a) * .9f * .97f, .06f, MathF.Sin(a) * .9f * 1.06f); }).ToArray());
             q.Spin(Smooth(16, new(.39f, -.04f), new(.38f, .12f), new(.33f, .34f), new(.27f, .47f), new(.14f, .49f), new(0, .44f)), hat, felt, default, 30).Spin([new(.4f, 0), new(.415f, .015f), new(.4f, .12f), new(.375f, .13f)], hat, band, default, 30, false, 1).Box(new(.05f, .16f, .14f), hat + new Vector3(.34f, .07f, .23f), gold, new(0, -34, 0), .02f).Box(new(.055f, .1f, .08f), hat + new Vector3(.345f, .07f, .234f), DarkIron, new(0, -34, 0), .01f);
             Vector3 Q(float t) => hat + new Vector3(.2f - t * .75f - t * t * .25f, .1f + .82f * MathF.Sin(t * 1.6f), .36f + t * .72f + t * t * .22f); for (int i = 0; i < 20; i++) q.Bar(Q(i / 20f), Q((i + 1) / 20f), .024f - i * .001f, .023f - i * .001f, new(C("b8ae97"), .6f), 6);
-            for (int i = 0; i < 120; i++) { float t = .1f + i / 119f * .89f, w = .27f * MathF.Pow(MathF.Sin(MathF.Min(1, (t - .05f) * 1.05f) * MathF.PI), .6f) * Vary(r, .09f) + .03f; if (i % 29 is 11 or 12) w *= .45f; var at = Q(t); var run = (Q(t + .02f) - at).Normalized(); var side = run.Cross(new Vector3(.9f, .2f, .35f)).Normalized(); foreach (int k in new[] { 1, -1 }) q.Bar(at, at + (side * k * .84f + run * .62f) * w, .0105f, .003f, Shade(i % 20 < 5 ? new P(C("2a1a10"), .9f, 0, 0, .1f) : plume, Vary(r, .2f)), 4); }
+            var vane = new Hair(plume); for (int i = 0; i < 190; i++) { float t = .1f + i / 189f * .89f, w = .27f * MathF.Pow(MathF.Sin(MathF.Min(1, (t - .05f) * 1.05f) * MathF.PI), .6f) * Vary(r, .07f) + .03f; if (i % 46 is > 16 and < 20) w *= .45f; var at = Q(t); var run = (Q(t + .02f) - at).Normalized(); var side = run.Cross(new Vector3(.9f, .2f, .35f)).Normalized(); foreach (int k in new[] { 1, -1 }) vane.Add(Shade(i % 32 < 8 ? new P(C("2a1a10")) : plume, Vary(r, .22f)), .0085f, .0025f, at, at + (side * k * .5f + run * .22f) * w, at + (side * k * .84f + run * .62f) * w); }
+            sheets.Add(vane.Done(q.At));
         });
         // A raised hand, and the coin.
         s.Bar(new(-.02f, 1.18f, .84f), new(.4f, .66f, 1.1f), .16f, .14f, coat, 14).Ball(Vector3.One * .29f, new(.4f, .66f, 1.1f), coat).Bar(new(.4f, .66f, 1.1f), new(.68f, 1.2f, .94f), .13f, .09f, hide, 14); var hand = new Vector3(.74f, 1.34f, .92f); for (int i = 0; i < 3; i++) s.Bar(new Vector3(.5f, .86f, 1.045f) + new Vector3(.05f, .095f, -.028f) * i, new Vector3(.516f, .89f, 1.035f) + new Vector3(.05f, .095f, -.028f) * i, .125f - i * .009f, .123f - i * .009f, i == 1 ? band : DarkIron, 14);
@@ -267,10 +289,17 @@ public static partial class RivalPicture
     }
     public static Texture2D Head(string who) => Heads.TryGetValue(who, out var t) ? t : Heads[who] = new AtlasTexture { Atlas = Of(who), Region = Face(who), FilterClip = true };
 
+    static readonly System.Threading.SemaphoreSlim Camera = new(1);
     static async void Shoot(string who)
     {
-        var shape = await System.Threading.Tasks.Task.Run(() => Models.CommanderShape(who)); if (!GodotObject.IsInstanceValid(Main.I)) return; var v = Studio(who, Models.Commander(shape)); for (int i = 0; i < 3; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (!GodotObject.IsInstanceValid(v)) return;
-        using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[who].SetImage(img); v.QueueFree(); Taken.Add(who);
+        // One at a time, and only what has to be is done between two frames of the game.
+        var shape = System.Threading.Tasks.Task.Run(() => Models.CommanderShape(who)); await Camera.WaitAsync();
+        try
+        {
+            var made = await shape; if (!GodotObject.IsInstanceValid(Main.I)) return; var v = Studio(who, Models.Commander(made)); for (int i = 0; i < 3; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (!GodotObject.IsInstanceValid(v)) return;
+            using var img = v.GetTexture().GetImage(); v.QueueFree(); await System.Threading.Tasks.Task.Run(() => { img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); }); if (!GodotObject.IsInstanceValid(Main.I)) return; All[who].SetImage(img); Taken.Add(who);
+        }
+        finally { Camera.Release(); }
     }
     static SubViewport Studio(string who, Node3D model)
     {
