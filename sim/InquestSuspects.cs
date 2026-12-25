@@ -95,7 +95,7 @@ public sealed partial class Inquest
         {
             var kinds = Kinds(f, tag, band);
             foreach (var k in kinds) if (a.HitKind[(int)k] is var n && n >= (k == UnitKind.Decoy ? .25f : .4f) * a.Hits && kinds.Count > 1)
-                Add(Fault.Aim, Now(x => x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
+                Add(Fault.Aim, Now(x => k == UnitKind.Decoy ? x.HitKind[(int)k] / (float)Math.Max(1, x.Hits) : x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
         }
 
         // What the units did between shots.
