@@ -156,3 +156,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Carry on**: go on with whatever was interrupted: a paused fight, a match, a run.
 - **Amber button**: the one filled button on a page or card, for what most people want next. Enter presses it.
 - **Pause**: the clock and the player's hands stop together. Looking round, picking units and "Why?" go on working, and orders wait. The clock also stands still for **planning**, before the start and after taking over until it first runs, and there orders count.
+- **Mark** (lab; code: `OrderMark`): one of the orders you gave in the fight, on its squad's row under the timeline. Drag it to another moment, or leave it out with its cross. Several quick clicks that meant the same are one mark.
+- **Without your orders** (lab): how the same 100 starts go with the same packages when each squad gets one order to attack and nobody touches it after that.
+- **From the lab** (in a fight; code: `LabNote`): the short list under the clock with the orders you moved in the lab and their new moments.
+- **Try every moment** (lab): right-clicking a mark plays the fight with that one order at every second and draws how well each moment did.

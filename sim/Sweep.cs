@@ -11,14 +11,26 @@ public sealed class Sweep
         public void Set(Package p, float v) { if (Rule < 0) { p.AloneWithin = v; return; } var r = p[Part][Rule]; if (Cond < 0) r.Value = v; else if (Within) r.When[Cond].Within = v; else r.When[Cond].Value = v; }
         public float Get(Package p) { if (Rule < 0) return p.AloneWithin; var r = p[Part][Rule]; return Cond < 0 ? r.Value : Within ? r.When[Cond].Within : r.When[Cond].Value; }
     }
-    public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; readonly CancellationTokenSource _stop = new(); int _done; public Task Work { get; }
+    public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; readonly CancellationTokenSource _stop = new(); int _done, _played; public Task Work { get; }
+    /// <summary>How many fights were really played. It ends below the total where values were given up early.</summary>
+    public int Played => Volatile.Read(ref _played);
     public int Done => Volatile.Read(ref _done); public int Total => Values.Length * Runs; public bool Finished => Work.IsCompletedSuccessfully; public Exception? Error => Work.IsFaulted ? Work.Exception?.GetBaseException() : null;
 
-    public Sweep(LabFight f, Tuning t, int[] squads, Spot spot, float[] values, int runs = 100)
+    public Sweep(LabFight f, Tuning t, int[] squads, Spot spot, float[] values, int runs = 100) : this(values.Select(v => { var x = f.Snapshot(); foreach (int s in squads) spot.Set(x.Packages[s]!, v); return x; }).ToArray(), t, values, runs) { }
+    /// <summary>The same for anything else that has values: one fight for each, as copies of their own.</summary>
+    /// <param name="sure">With many values most are often hopeless. If this is one of them, every other one stops after a quarter of the starts when it is clearly worse than the best, and only this one always gets them all.</param>
+    public Sweep(LabFight[] fights, Tuning t, float[] values, int runs = 100, int sure = -1)
     {
-        Values = values; Runs = runs; _r = new LabResult?[values.Length, runs]; var tuning = t.Clone(); var fights = values.Select(v => { var x = f.Snapshot(); foreach (int s in squads) spot.Set(x.Packages[s]!, v); return x; }).ToArray(); var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
+        Values = values; Runs = runs; _r = new LabResult?[values.Length, runs]; var tuning = t.Clone(); var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
         // Start by start across all values, so the whole picture sharpens together.
-        Work = Task.Run(() => { for (int at = 0; at < Total; at += values.Length * 5) Parallel.For(at, Math.Min(Total, at + values.Length * 5), opt, i => { int v = i % values.Length, s = i / values.Length; _r[v, s] = fights[v].Run(tuning, (ulong)s + 1, null, _stop.Token); Interlocked.Increment(ref _done); }); });
+        Work = Task.Run(() =>
+        {
+            var on = Enumerable.Range(0, values.Length).ToArray(); for (int s = 0; s < runs; s += 5)
+            {
+                if (sure >= 0 && s >= runs / 4) { float best = on.Max(v => Pass(v).Low); var good = on.Where(v => v == sure || Pass(v).High >= best).ToArray(); Interlocked.Add(ref _done, (on.Length - good.Length) * (runs - s)); on = good; }
+                int from = s, n = on.Length * Math.Min(5, runs - s); Parallel.For(0, n, opt, i => { int v = on[i % on.Length], at = from + i / on.Length; _r[v, at] = fights[v].Run(tuning, (ulong)at + 1, null, _stop.Token); Interlocked.Increment(ref _done); Interlocked.Increment(ref _played); });
+            }
+        });
     }
     public void Cancel() => _stop.Cancel();
 

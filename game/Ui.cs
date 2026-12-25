@@ -42,6 +42,7 @@ public static class Ui
             t.SetStylebox("panel", "PanelContainer", Plate());
             t.SetStylebox("normal", "LineEdit", Box(Ink, 8, 4, Line)); t.SetStylebox("focus", "LineEdit", Box(Ink, 8, 4, Accent));
             t.SetStylebox("panel", "PopupMenu", Box(Panel, 8, 4, Line)); t.SetStylebox("hover", "PopupMenu", Box(Hover, 4, 2));
+            t.SetStylebox("panel", "TooltipPanel", Box(Ink, 10, 6, Line)); t.SetColor("font_color", "TooltipLabel", Text); t.SetFontSize("font_size", "TooltipLabel", 17);
             t.SetConstant("separation", "VBoxContainer", 8); t.SetConstant("separation", "HBoxContainer", 8);
             t.SetStylebox("slider", "HSlider", new StyleBoxFlat { BgColor = Ink, ContentMarginTop = 3, ContentMarginBottom = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 });
             t.SetStylebox("grabber_area", "HSlider", new StyleBoxFlat { BgColor = Accent.Darkened(.35f) }); t.SetStylebox("grabber_area_highlight", "HSlider", new StyleBoxFlat { BgColor = Accent });

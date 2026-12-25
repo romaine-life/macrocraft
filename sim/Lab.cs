@@ -8,7 +8,13 @@ namespace Macrocraft.Sim;
 public enum LabOrder { Attack, LeftAlone, AsPlayed }
 
 /// <summary>The orders of a fight that was really played, and the tick it ended on.</summary>
-public sealed record Played(IReadOnlyList<(int Tick, Command Cmd)> Log, int End);
+public sealed record Played(IReadOnlyList<(int Tick, Command Cmd)> Log, int End)
+{
+    /// <summary>The orders as they were really given, when these are a changed copy, and what was changed: by the number of a mark, the tick it is given on now, or minus one if it is left out. See <see cref="OrderMarks"/>.</summary>
+    public Played? Real { get; init; } public IReadOnlyDictionary<int, int> Moves { get; init; } = new Dictionary<int, int>();
+    /// <summary>Which entries of the log stand at another moment than they were given.</summary>
+    internal HashSet<int> Moved { get; init; } = [];
+}
 /// <summary>Who runs a package: one of the scenario's squads, from the start (zero) or from the second the player switched it over. Below zero, it is for units a plan trains, which belong with the base.</summary>
 public readonly record struct Seat(int Squad, float From) { public bool Trained => From < 0; }
 
@@ -35,7 +41,7 @@ public sealed class LabFight
     /// <summary>One for each of the scenario's squads, in the same order, then one for each package a squad was switched to later and one for each package a plan hands to new units. <see cref="Seats"/> says whose is whose.</summary>
     public Package?[] Packages { get; private set; } public Seat[] Seats { get; private set; }
     /// <summary>Set for a fight opened after playing it. <see cref="LabOrder.AsPlayed"/> then plays the very same fight.</summary>
-    public readonly Played? Played; readonly Dictionary<(int Squad, Package P), int> _seat = new(); readonly HashSet<int> _switched = new();
+    public Played? Played { get; internal set; } readonly Dictionary<(int Squad, Package P), int> _seat = new(); readonly HashSet<int> _switched = new();
     /// <summary>What the base does without being told, in a fight that has one. When set it takes the place of whatever the player ran in the fight as played.</summary>
     public BuildPlan? Plan { get => _plan; set { _plan = value; Take(value); } } BuildPlan? _plan;
     /// <summary>Where each package that a plan hands to new units has its place here, by the name the plan uses. Replaced, never changed, because copies of the fight share it.</summary>
@@ -108,8 +114,18 @@ public sealed class LabFight
     public int SeatOf(int squad, Package p) => _seat.GetValueOrDefault((squad, p), -1);
     /// <summary>The squad starts without this package, because the player only handed it over during the fight.</summary>
     public bool Waits(int squad) => FollowsPlayer && _switched.Contains(squad);
+    /// <summary>The same orders, some of them at other moments or left out. Who runs which package from when goes with them: a package that is never handed over now counts from never.</summary>
+    public void Give(OrderMarks marks, IReadOnlyDictionary<int, int>? moves)
+    {
+        Played = marks.With(moves); var given = marks.Handed(Played).GroupBy(x => SeatOf(x.Squad, x.Package)).ToDictionary(g => g.Key, g => g.Min(x => x.Tick));
+        Seats = Seats.Select((s, i) => { bool first = i < Scenario.Squads.Count; if (s.Trained || first && !_switched.Contains(i)) return s; return s with { From = !given.TryGetValue(i, out int at) ? float.PositiveInfinity : first ? 0 : at * World.Dt }; }).ToArray();
+    }
+    /// <summary>Whether the player's orders, as they stand now, never hand this package over.</summary>
+    public bool Never(int place) => FollowsPlayer && float.IsInfinity(Seats[place].From);
+    /// <summary>The same packages with nobody's hands: each squad starts with the first one it was given, and gets the lab's one order and no more.</summary>
+    public LabFight WithoutOrders() { var f = Snapshot(); f.Order = Scenario.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack; f.Plan ??= PlanPlayed; return f; }
     /// <summary>Two fights with the same text play out the same.</summary>
-    public string Fingerprint() => Order + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); })) + (Plan == null ? "" : "|" + string.Join("|", Plan.Lines.Select(l => PlanText.Describe(l) + l.On + l.X + "," + l.Y + l.Pack?.ToJson())));
+    public string Fingerprint() => Order + (FollowsPlayer ? string.Join(",", Played!.Moves.OrderBy(x => x.Key).Select(x => $" {x.Key} at {x.Value}")) : "") + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); })) + (Plan == null ? "" : "|" + string.Join("|", Plan.Lines.Select(l => PlanText.Describe(l) + l.On + l.X + "," + l.Y + l.Pack?.ToJson())));
 
     Package? PackageFor(Squad s) { for (int i = 0; i < Scenario.Squads.Count; i++) if (ReferenceEquals(Scenario.Squads[i], s)) return Waits(i) ? s.Package : Packages[i]; return s.Package; }
 
@@ -165,7 +181,7 @@ public sealed class LabRun
     {
         for (var log = Fight.Played!.Log; _next < log.Count && log[_next].Tick <= W.Tick; _next++)
         {
-            var c = log[_next].Cmd; if (Fight.Plan != null && c.Team == 0 && (c.Plan != null || c.Standing != null || c.StandingOn != null)) continue; if (!c.SetsPackage || c.Team != 0) { W.Issue(c.Team == 0 && c.Plan != null ? c with { Plan = Fight.Suit(c.Plan) } : c); continue; }
+            var c = log[_next].Cmd; if (Fight.Played.Moved.Contains(_next)) c = OrderMarks.Fits(W, c); if (Fight.Plan != null && c.Team == 0 && (c.Plan != null || c.Standing != null || c.StandingOn != null)) continue; if (!c.SetsPackage || c.Team != 0) { W.Issue(c.Team == 0 && c.Plan != null ? c with { Plan = Fight.Suit(c.Plan) } : c); continue; }
             if (c.Package is not { } p) { foreach (int id in c.Units) SeatOf[id] = -1; W.Issue(c); continue; }
             foreach (int id in c.Units) if (W.Get(id) != null) Handed?.Invoke(SquadOf.GetValueOrDefault(id, -1), p, W.Tick);
             foreach (var g in c.Units.GroupBy(id => Handed != null ? -1 : Fight.SeatOf(SquadOf.GetValueOrDefault(id, -1), p))) { foreach (int id in g) SeatOf[id] = g.Key; W.Issue(c with { Units = g.ToArray(), Package = g.Key < 0 ? p : Fight.Packages[g.Key] }); }
