@@ -21,6 +21,40 @@ public class BaseTests
     {
         var w = Empty(500); Place(w, UnitKind.Barracks); w.Step(); w.Units.First(u => u.Plot != null).Hp = 0; float before = w.Minerals[0]; w.Step(); w.Step(); Assert.InRange(w.Minerals[0] - before, 150, 156); Assert.Empty(w.Bases[0].Plots);
     }
+    static Unit Worker(World w) => w.Units.First(u => u.Team == 0 && u.Kind == UnitKind.Worker);
+    static readonly Vector2[] Spots = [Skirmish.Home + new Vector2(5, 2), Skirmish.Home + new Vector2(9, 0), Skirmish.Home + new Vector2(7, -5)];
+    [Theory, InlineData(true), InlineData(false)] public void OneWorkerPutsUpSeveralBuildingsOneAfterAnother(bool shift)
+    {
+        var w = Empty(400); var u = Worker(w); foreach (var at in Spots) { Assert.True(w.CanPlace(UnitKind.Tower, 0, at)); w.Issue(new(0, OrderKind.Idle, [u.Id], at, Queue: shift, Build: UnitKind.Tower)); w.Step(); }
+        Assert.InRange(w.Minerals[0], 100, 101); Assert.Equal(3, w.CountOf(UnitKind.Tower, 0)); for (int i = 0; i < 70 * 30; i++) { w.Step(); Assert.All(w.Units.Where(x => x.Kind == UnitKind.Worker && x.Team == 0 && x != u), x => Assert.True(x.Job < 4)); }
+        Assert.Equal(Spots, w.Units.Where(x => x.Kind == UnitKind.Tower && x.Ready).Select(x => x.Pos)); Assert.InRange(u.Job, 1, 3);
+    }
+    [Theory, InlineData(0), InlineData(8)] public void ABuilderSentToTheMineralsAfterwardsFinishesFirst(float wait)
+    {
+        // Eight seconds in it is at work on the building, before that it is on the way there.
+        var w = Empty(400); var u = Worker(w); w.Issue(new(0, OrderKind.Idle, [u.Id], Spots[1], Build: UnitKind.Tower)); Run(w, .1f + wait); Assert.Equal(wait > 0 ? 5 : 4, u.Job);
+        w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); for (int i = 0; i < 40 * 30; i++) { w.Step(); Assert.False(u.IsIdleWorker); } Assert.True(w.Has(UnitKind.Tower, 0)); Assert.InRange(u.Job, 1, 3);
+    }
+    [Fact] public void OrdersWaitTheirTurnBehindABuilding()
+    {
+        var w = Empty(400); var u = Worker(w); var far = Skirmish.Home + new Vector2(14, 6); w.Issue(new(0, OrderKind.Move, [u.Id], far)); w.Issue(new(0, OrderKind.Idle, [u.Id], Spots[0], Queue: true, Build: UnitKind.Tower)); w.Issue(new(0, OrderKind.Move, [u.Id], far, Queue: true));
+        Run(w, 1); Assert.Equal(OrderKind.Move, u.Order.Kind); Assert.Equal(1, w.CountOf(UnitKind.Tower, 0)); float near = 99; for (int i = 0; i < 60 * 30 && !w.Has(UnitKind.Tower, 0); i++) { w.Step(); near = MathF.Min(near, Vector2.Distance(u.Pos, far)); } Assert.True(near < 1); Run(w, 15); Assert.True(Vector2.Distance(u.Pos, far) < 1); Assert.True(u.IsIdleWorker);
+    }
+    [Fact] public void AWorkerThatWalksSomewhereFirstStillMinesAfterwards()
+    {
+        var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
+    }
+    [Fact] public void ABuilderSentElsewhereGivesBackTheMoneyForEverythingItHadNotStarted()
+    {
+        var w = Empty(400); w.Minerals[1] = 0; var u = Worker(w); foreach (var at in Spots) w.Issue(new(0, OrderKind.Idle, [u.Id], at, Queue: true, Build: UnitKind.Tower)); w.Step(); Assert.Equal(300, w.Bases[0].Spent);
+        w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Step(); Assert.Equal(0, w.Bases[0].Spent); Assert.Empty(w.Bases[0].Plots); foreach (var at in Spots) Assert.True(w.CanPlace(UnitKind.Tower, 0, at));
+        foreach (var at in Spots) w.Issue(new(0, OrderKind.Idle, [u.Id], at, Queue: true, Build: UnitKind.Tower)); w.Step(); Assert.Equal(300, w.Bases[0].Spent); u.Hp = 0; w.Step(); w.Step(); Assert.Equal(0, w.Bases[0].Spent); Assert.Empty(w.Bases[0].Plots);
+    }
+    [Fact] public void WithEveryWorkerBusyABuildingWaitsForOneOfThem()
+    {
+        var w = Empty(2000); var far = Skirmish.Home + new Vector2(16, 6); w.Issue(new(0, OrderKind.Move, w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Worker).Select(u => u.Id).ToArray(), far)); Run(w, 1); Assert.All(w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Worker), u => Assert.Equal(OrderKind.Move, u.Order.Kind));
+        w.Issue(new(0, OrderKind.Idle, [], Spots[0], Build: UnitKind.Tower)); w.Step(); Assert.Equal(1, w.CountOf(UnitKind.Tower, 0)); Run(w, 45); Assert.True(w.Has(UnitKind.Tower, 0));
+    }
     [Fact] public void ABuildingTakenDownHalfwayGivesMostOfItBack()
     {
         var w = Empty(500); Place(w, UnitKind.Barracks); Run(w, 12); var b = w.Units.First(u => u.Kind == UnitKind.Barracks && u.Team == 0); Assert.False(b.Ready); float before = w.Minerals[0]; w.Issue(new(0, OrderKind.Idle, [b.Id], Cancel: true)); w.Step(); Assert.InRange(w.Minerals[0] - before, 112, 120); Assert.Null(w.Get(b.Id));

@@ -79,7 +79,7 @@ public partial class Overlay : Control
         foreach (int id in _b.Sel)
         {
             if (_b.World.Get(id) is not { Team: 0 } u || u.S.Building || _b.View.At(id) is not { } at) continue;
-            var from = _b.View.Screen(at); int leg = 0, spot = 0; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
+            var from = _b.View.Screen(at); int leg = 0, spot = 0; if (u.Plot is { } plot) Leg(new() { Kind = OrderKind.Build, Point = plot.Pos, Group = -plot.Id }); Leg(u.Order); foreach (var o in u.Queue) Leg(o);
             void Leg(Order o)
             {
                 if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault(spot); _swaps[spot] = (sw.At + from, sw.N + 1, o.Package); return; }
@@ -91,7 +91,7 @@ public partial class Overlay : Control
         }
         foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
-            var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : loop ? Patrol : Ui.Bad) with { A = leg == 0 || loop ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8);
+            var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : kind == OrderKind.Build ? Ui.Accent : loop ? Patrol : Ui.Bad) with { A = leg == 0 || loop ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8);
             // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot.
             if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; DrawColoredPolygon([b, b - d * 14 + side, b - d * 14 - side], c with { A = .95f }); } else DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });

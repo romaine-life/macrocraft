@@ -134,7 +134,7 @@ public partial class BasePanel : Control
         }
         if (build && kind == null || _menu || _placing != null) { if (_menu || _placing != null) Extras.Add(new("menu", "Back", "Put it away.", () => null, Stop)); }
         else if (_learning) Extras.Add(new("menu", "Back", "", () => null, Stop));
-        else if (Full) Extras.Add(new("build", "Build", "Choose a building, then click where it goes. The nearest free worker puts it up.", () => null, () => { Stop(); _menu = true; }));
+        else if (Full) Extras.Add(new("build", "Build", "Choose a building, then click where it goes. The nearest free worker puts it up, and more hands finish it sooner. Hold Shift to place several.", () => null, () => { Stop(); _menu = true; }));
         if (kind != null && !build && !_learning)
         {
             if (Full && !raw && W.MadeBy(kind.Value).Length > 0) { float left = those.Max(u => u.OvertimeLeft), rest = those.Min(u => u.OvertimeWait); Extras.Add(new("overtime", left > 0 ? "Overtime!" : "Overtime", (kind == UnitKind.Depot ? $"For {W.T.OvertimeFor:0} seconds, minerals brought here count {W.T.OvertimePay:0.#} times and workers are trained twice as fast." : $"Trains twice as fast for {W.T.OvertimeFor:0} seconds.") + " Then it needs a rest. Only you can order this: no build plan can.", () => rest > 0 ? "It needs a rest first." : null, Overtime, On: left > 0, Share: rest > 0 ? 1 - rest / W.T.OvertimeRest : -1)); }
@@ -181,7 +181,8 @@ public partial class BasePanel : Control
         if (!_fits) { Say(k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
         if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
-        W.Issue(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Build: k)); if (!_b.Started) _b.Begin(); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
+        if (!W.Units.Any(u => u.Team == 0 && u.Kind == UnitKind.Worker)) { Say("You have no worker left to build it."); Sfx.Play("manual", .6f); return true; }
+        W.Issue(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Queue: b.ShiftPressed, Build: k)); if (!_b.Started) _b.Begin(); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
     }
 
     // ------------------------------------------------------------------ keys

@@ -33,8 +33,8 @@ public sealed partial class Unit
     public int Squad; public PlanAct? Mission;
 }
 
-/// <summary>A building that has been paid for but not started: a worker is on its way.</summary>
-public sealed class Plot { public int Team, Worker; public UnitKind Kind; public Vector2 Pos; public float Paid; }
+/// <summary>A building that has been paid for but not started: a worker is on its way, or has something else to do first.</summary>
+public sealed class Plot { public int Id, Team, Worker; public UnitKind Kind; public Vector2 Pos; public float Paid; }
 
 /// <summary>Everything one side's base knows and is told, apart from its money.</summary>
 public sealed class Side
@@ -120,8 +120,9 @@ public sealed partial class World
         if (c.StandingOn is { } on) Bases[c.Team].PlanOn = on;
         if (c.Build is { } what)
         {
-            Unit? w = null; float bd = float.MaxValue; foreach (int id in c.Units) if (Get(id) is { Kind: UnitKind.Worker } u && u.Team == c.Team) { float d = Vector2.Distance(u.Pos, c.Point) + (u.Job >= 4 ? 100 : 0); if (d < bd) { bd = d; w = u; } }
-            w ??= SpareWorker(c.Team, c.Point); if (w != null && StartPlot(w, what, c.Point)) w.ByHand = true; return true;
+            // One of those selected, or else whoever is free. With nobody free it waits for the one with the least to do.
+            Unit? Of(IEnumerable<Unit> us) => us.Where(u => u.Kind == UnitKind.Worker && u.Team == c.Team).MinBy(u => Vector2.Distance(u.Pos, c.Point) + 100 * ToDo(u));
+            if (Of(c.Units.Select(Get).OfType<Unit>()) is { } picked) StartPlot(picked, what, c.Point, true, c.Queue); else if ((SpareWorker(c.Team, c.Point) ?? Of(Units)) is { } free) StartPlot(free, what, c.Point, true, true); return true;
         }
         if (c.Cancel || c.Overtime || c.Learn != null)
         {
@@ -189,16 +190,29 @@ public sealed partial class World
         return true;
     }
 
-    bool StartPlot(Unit w, UnitKind k, Vector2 at)
+    /// <summary>Pays for a building and sends a worker to put it up. One that is building already, or is told to wait its turn, gets to it after everything else it has to do.</summary>
+    bool StartPlot(Unit w, UnitKind k, Vector2 at, bool byHand = false, bool after = false)
     {
         if (!FullBase || !Buildings.Contains(k) || Minerals[w.Team] < T[k].Cost || !CanPlace(k, w.Team, at)) return false;
-        if (k == UnitKind.Workshop && !Has(UnitKind.Barracks, w.Team)) return false;
-        Drop(w); Pay(w.Team, T[k].Cost); w.Plot = new() { Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(w.Plot); w.Order = default; w.Queue.Clear(); w.Job = 4; w.Hiding = w.Scouting = w.ByHand = false; return true;
+        if (k == UnitKind.Workshop && !Has(UnitKind.Barracks, w.Team)) return false; bool waits = ToDo(w) > 0 && (after || w.Job >= 4); if (!waits) Drop(w);
+        Pay(w.Team, T[k].Cost); var p = new Plot { Id = ++_plots, Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(p); w.ByHand = byHand; if (waits) { w.Queue.Add(new() { Kind = OrderKind.Build, Target = p.Id, Point = at, Spot = at, Group = _nextGroup++ }); return true; }
+        w.Plot = p; w.Order = default; w.Queue.Clear(); w.Job = 4; w.Hiding = w.Scouting = false; return true;
     }
+    int _plots;
+    /// <summary>How much a worker has to do before it could begin with something new. Mining can wait, and so can running away.</summary>
+    static int ToDo(Unit w) => w.Hiding || w.Scouting ? 0 : (w.Job >= 4 || w.Order.Kind != OrderKind.Idle ? 1 : 0) + w.Queue.Count;
     public bool Has(UnitKind k, int team) { foreach (var u in Units) if (u.Team == team && u.Kind == k && u.Ready) return true; return false; }
 
-    /// <summary>The worker lets go of whatever it was building. Anything not started is refunded.</summary>
-    void Drop(Unit w) { if (w.Plot is { } p) { w.Plot = null; if (Bases[p.Team].Plots.Remove(p)) Pay(p.Team, -p.Paid); } w.Site = 0; }
+    /// <summary>The worker lets go of whatever it was building or still had to build. Anything not started is refunded.</summary>
+    void Drop(Unit w) { w.Plot = null; w.Site = 0; var all = Bases[w.Team].Plots; for (int i = all.Count - 1; i >= 0; i--) if (all[i].Worker == w.Id) { Pay(w.Team, -all[i].Paid); all.RemoveAt(i); } }
+    /// <summary>Done with a building: on to whatever waits behind it, or else back to the minerals.</summary>
+    void Next(Unit w) { w.Plot = null; w.Site = 0; w.Job = 0; if (w.Queue.Count > 0) Finish(w); if (w.Job == 0 && w.Order.Kind == OrderKind.Idle) w.Job = 1; }
+    /// <summary>The turn of something a worker had waiting. Walking to minerals or to an unfinished building ends in working there.</summary>
+    void TakeUp(Unit w)
+    {
+        if (w.Order.Kind == OrderKind.Move) PutToWork(w, w.Order.Spot); if (w.Order.Kind != OrderKind.Build) return; int id = w.Order.Target; w.Order = default;
+        if (Bases[w.Team].Plots.Find(p => p.Id == id && p.Worker == w.Id) is { } plot) { w.Plot = plot; w.Job = 4; } else Finish(w);
+    }
 
     Unit? SpareWorker(int team, Vector2 near)
     {
@@ -263,8 +277,8 @@ public sealed partial class World
         }
         for (int t = 0; t < 2; t++) for (int i = Bases[t].Plots.Count - 1; i >= 0; i--)
         {
-            // The worker sent to build died on the way.
-            var p = Bases[t].Plots[i]; if (Get(p.Worker) != null) continue; Bases[t].Plots.RemoveAt(i); Pay(t, -p.Paid);
+            // The worker who was to build it has died, or been given something else to do.
+            var p = Bases[t].Plots[i]; if (Get(p.Worker) is { } w && (w.Plot == p || w.Queue.Exists(o => o.Kind == OrderKind.Build && o.Target == p.Id))) continue; Bases[t].Plots.RemoveAt(i); Pay(t, -p.Paid);
         }
     }
 
@@ -294,11 +308,11 @@ public sealed partial class World
         var s = Bases[b.Team]; if (k == UnitKind.Worker) return null; if (b.Chosen || !s.Suits) return b.Package; if (!s.Suited.TryGetValue(k, out var p)) s.Suited[k] = p = Packages.Usual(k, false); return p;
     }
 
-    /// <summary>Sending a worker to minerals, or to a building that is not finished, puts it to work there.</summary>
+    /// <summary>Sending a worker to minerals, or to a building that is not finished, puts it to work there. Mining never ends, so with something else to do afterwards it only walks there.</summary>
     void PutToWork(Unit u, Vector2 at)
     {
-        FindDepots(); for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { Drop(u); u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
-        foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { Drop(u); u.Order = default; u.Site = b.Id; u.Job = 5; u.ByHand = true; return; }
+        FindDepots(); if (!MovesOn(u)) for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
+        foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { u.Order = default; u.Site = b.Id; u.Job = 5; u.ByHand = true; return; }
     }
 
     /// <summary>Every depot of both sides, finished or not, so that workers need not go through everybody to find theirs. Brought up to date before anyone asks.</summary>
@@ -347,16 +361,16 @@ public sealed partial class World
     {
         if (u.Job == 4)
         {
-            if (u.Plot is not { } p) { u.Job = 1; return; }
+            if (u.Plot is not { } p) { Next(u); return; }
             if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
-            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); u.Job = 1; return; }
+            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); Next(u); return; }
             var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; if (Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind) is { } like) { b.Package = like.Package; b.Chosen = like.Chosen; }
             u.Site = b.Id; u.Job = 5; return;
         }
-        if (Get(u.Site) is not { } site || site.Ready) { u.Site = 0; u.Job = 1; return; }
+        if (Get(u.Site) is not { } site || site.Ready) { Next(u); return; }
         if (Gap(u, site) > .6f) { u.MoveTo = site.Pos; return; }
         Face(u, site.Pos); site.BuildLeft -= Dt; site.Hp = MathF.Min(site.S.Hp, site.Hp + site.S.Hp * .9f * Dt / T[site.Kind].BuildTime);
-        if (site.Ready) { u.Site = 0; u.Job = 1; Events.Add(new(EvKind.Built, site.Pos, site.Pos, site.Id, site.Team, 0)); }
+        if (site.Ready) { Next(u); Events.Add(new(EvKind.Built, site.Pos, site.Pos, site.Id, site.Team, 0)); }
     }
 
     /// <summary>With a full base, a side lives as long as one finished depot does.</summary>

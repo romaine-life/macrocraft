@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Macrocraft.Sim;
 
-public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only ever waits in a queue: changes package when its turn comes */ Swap }
+public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only ever waits in a queue: changes package when its turn comes */ Swap, /* only ever waits in a queue too: a worker puts up a building that is already paid for */ Build }
 public enum Phase { Ready, Windup, Backswing }
 public enum ShotAim { Normal, Straight, Ahead, /* like Ahead, but somebody who comes closer is expected to jump back, not to walk on */ JumpBack }
 
@@ -159,12 +159,12 @@ public sealed partial class World
         foreach (var u in us)
         {
             if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
-            u.Hiding = u.Scouting = false; // Whoever is told to do something is done running away and looking around.
+            if (u.Hiding) u.Order = default; u.Hiding = u.Scouting = false; // Whoever is told to do something is done running away and looking around.
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = c.Point };
             if (places.Length > 0) { o.Point = places[at++]; o.Spot = spot; if (walkers.Count > 1) o.Way = way; }
             var back = o; if (c.Loop) { back.Point = back.Spot = Leaves(u); back.Way = default; }
-            if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
-            u.Queue.Clear(); u.Order = o; u.Job = 0; u.Posted = false; CallOff(u); if (c.Loop) u.Queue.Add(back);
+            if (c.Queue && (u.Order.Kind != OrderKind.Idle || u.Job >= 4)) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); u.ByHand = true; continue; }
+            if (u.Kind == UnitKind.Worker) Drop(u); u.Queue.Clear(); u.Order = o; u.Job = 0; u.Posted = false; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
             if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) PutToWork(u, c.Point);
             // A direct order always wins at once, even over a shot being aimed.
@@ -180,7 +180,7 @@ public sealed partial class World
     {
         if (u.Order.Loop) u.Queue.Add(u.Order);
         SwapsDue(u);
-        if (u.Queue.Count > 0) { u.Order = u.Queue[0]; u.Queue.RemoveAt(0); if (u.Order.Kind == OrderKind.AttackUnit) u.Target = u.Order.Target; }
+        if (u.Queue.Count > 0) { u.Order = u.Queue[0]; u.Queue.RemoveAt(0); if (u.Order.Kind == OrderKind.AttackUnit) u.Target = u.Order.Target; if (u.Kind == UnitKind.Worker) TakeUp(u); }
         else u.Order = default;
     }
 
