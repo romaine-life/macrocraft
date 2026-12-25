@@ -37,13 +37,16 @@ public partial class MenuScreen : Control
 
     // ------------------------------------------------------------------ building it
 
+    readonly Label[] _tag = [Ui.Label("A real-time strategy game that needs more hands than you have.", 19, Colors.White), Ui.Label("Write rules, and your squads fight by them while you look away.", 18, new("c3ccd3"))];
     void BuildBar()
     {
         var name = Ui.Label("MACROCRAFT", 34); name.AddThemeFontOverride("font", MenuParts.Mark); name.VerticalAlignment = VerticalAlignment.Center;
-        _page.With(name.At(Edge, 0, Across(3), Bar - 2), Ui.Label("A real-time strategy game that needs more hands than you have.", 19, Colors.White).At(Picture.Position.X, 10), Ui.Label("Write rules, and your squads fight by them while you look away.", 18, new("c3ccd3")).At(Picture.Position.X, 37));
+        _page.With(name.At(Edge, 0, Across(3), Bar - 2), _tag[0].At(Picture.Position.X, 10), _tag[1].At(Picture.Position.X, 37));
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 900 + 12, 0, 900, Bar - 2));
-        if (!Profile.I.UnlockAll && Campaign.All.Count(Won) < Campaign.All.Count - 1) _unlock = Tool("Unlock every fight", "", Unlock, "Open the whole campaign without winning in order.");
-        Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Sound, full screen and your own keys."); Tool("Quit", "", Leave, "Close the game.");
+        if (!Profile.I.UnlockAll && Campaign.All.Count(Won) < Campaign.All.Count - 1) _unlock = Tool("Unlock all", "", Unlock, "Open the whole campaign without winning in order.");
+        Tool("Field guide", "F9", GuideScreen.Toggle, "Every unit: what it is for, how to use it, and who beats whom."); Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Sound, full screen and your own keys."); Tool("Quit", "", Leave, "Close the game.");
+        // What the game is about gets smaller before it runs into the tools.
+        float room = X(12) - Gap + 12 - row.GetCombinedMinimumSize().X - Picture.Position.X - 20; foreach (var l in _tag) { int size = l == _tag[0] ? 19 : 18; while (size > 17 && MenuParts.Width(ThemeDB.FallbackFont, l.Text, size) > room) size--; l.AddThemeFontSizeOverride("font_size", size); }
         Button Tool(string name, string key, Action go, string about) { Button b = null!; b = MenuParts.Tool(name, key, go, "", () => _tool >= 0 && _tools[_tool].B == b); Explain(b, () => about); row.AddChild(b); _tools.Add((b, go)); return b; }
     }
 

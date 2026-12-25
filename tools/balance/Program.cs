@@ -20,6 +20,7 @@ switch (args.FirstOrDefault())
     case "mixes": foreach (var id in rest) Deep.Mixes(id); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
     case "captains": CaptainProbe.Run(rest); return 0;
+    case "guide": return GuideReport.Run(rest);
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1), rest.ElementAtOrDefault(2) ?? "", (int)Num(3, -1)); return 0;
     default: 
         Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
@@ -36,5 +37,6 @@ switch (args.FirstOrDefault())
         Console.WriteLine("mixes <fight ids...>                a package of its own for each squad: which ones work on which road");
         Console.WriteLine("search [seconds]                    solve, then hunt");
         Console.WriteLine("captains [us=11] [them=6] [react] [Name=value...]   the same two armies under each flag");
+        Console.WriteLine("guide [look|check]                  who beats whom for the field guide: measure and write it down, show it, or say what is out of date");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }

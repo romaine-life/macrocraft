@@ -117,3 +117,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Colours (usual, red-green, blue-yellow)**: which set of colours the two sides, health and package keys are shown in. The last two are for players who mix those colours up.
 - **Shaking and flashing (full, less)**: with *less* the view never shakes, blasts are dim and nothing blinks.
 - **Test this PC**: plays a few seconds of the biggest fight at every picture quality and picks the best one that still moves smoothly.
+- **Field guide** (F9): a page for every unit, and one each for who beats whom, captains and the ground.
+- **Stand**: the lit turntable in the field guide that a unit stands on. Drag it to turn the unit.
+- **Who beats whom**: the measured table in the field guide: how many of 100 fights each kind of unit wins against each other one, for the same money and with the usual packages.
+- **Company** (field guide): the units that decoys, medics and jammers bring along when they are measured.
+- **Ground table** (code: `GroundGuide.Table`): one of the four small fights in the field guide that show a gate, a ring, walls and fog.

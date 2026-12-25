@@ -1,0 +1,89 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>One unit's page: itself on the stand, its numbers beside everyone else's, what sets it apart, how to use it, its packages, and how it does against each of the others.</summary>
+public partial class GuideUnit : GuidePage
+{
+    readonly UnitKind _k; UnitKind _foe; /// <summary>The enemy picked by hand, which stays picked from page to page.</summary>
+    static UnitKind? _picked; Package _pack = null!; readonly List<(Button B, Control Face, UnitKind Kind)> _tiles = new(); readonly List<(Button B, Package P)> _keys = new(); readonly Label _note = Ui.Label("", 17, new("b4bfc7"), true); Button _keep = null!; Label _under = null!; UnitGuide.Page _w = null!;
+    public GuideUnit(UnitKind k) => _k = k;
+    public override string Keys => "Up and Down turn the page   ·   Left and Right pick an enemy   ·   Enter tries it in the lab   ·   Esc closes";
+
+    public override void _Ready()
+    {
+        _w = UnitGuide.Of(_k, Profile.Tuning); var s = Profile.Tuning[_k]; Stand.Doing = null; Stand.Show((_k, 0, Flag.None)); var p = GuideScreen.Picture; AddChild(Ui.Label(s.Name, 46).At(p.Position.X + 24, p.Position.Y + 12)); AddChild(Ui.Label($"{s.Cost:0} minerals", 18, new("b4bfc7")).At(p.Position.X + 26, p.Position.Y + 70)); Caption(_w.Role, "");
+        var v = Words(); Head(v, "Next to the others"); v.AddChild(new GuideBars(_k, Say) { CustomMinimumSize = new(0, 122) }); Space(v, 14); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
+        bool active = AbilityBar.Active([_k]) != null; Head(v, active ? "Its ability" : "What sets it apart"); var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; title.AddThemeConstantOverride("separation", 10); if (active) title.AddChild(Key(Game.Keys.Map.Cap("ability"))); title.AddChild(Ui.Label(_w.Trick, 20)); v.AddChild(title); Space(v, 2); var what = Ui.Label(_w.What, 18, new("c9d2d9"), true); what.AddThemeConstantOverride("line_spacing", 0); v.AddChild(what); Space(v, 14);
+        Head(v, "By hand"); foreach (var line in _w.Hand) { Point(v, Game.Keys.Map.InWords(line)); Space(v, 2); } Space(v, 12); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
+        var packs = UnitGuide.Packs(_k); Head(v, packs.Count == 1 ? "Its package" : "Packages for it"); var row = new HFlowContainer(); row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6); v.AddChild(row); foreach (var x in packs) { var b = Ui.Btn(x.Name, () => Choose(x), 17); row.AddChild(b); _keys.Add((b, x)); } Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
+        v.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore }); _keep = Ui.Btn("Keep a copy", Keep, 17); v.AddChild(new HBoxContainer().With(Ui.Btn("Read its rules", () => PackagePicker.Read(this, _pack), 17), _keep));
+        Row(); var go = Go("Try it in the lab", X(10), Across(2)); _under = go.Under; Choose(packs[0]); Face(_picked is { } was && was != _k ? was : Closest());
+    }
+
+    static Control Key(string cap) { var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore }; var box = Ui.Box(new(1, 1, 1, .07f), 0, 2, MenuParts.Steel); box.ContentMarginLeft = box.ContentMarginRight = 9; box.ContentMarginTop = 1; box.ContentMarginBottom = 2; p.AddThemeStyleboxOverride("panel", box); return p.With(Ui.Label(cap, 18, Colors.White)); }
+    /// <summary>The enemy it does most evenly against, where a better package would tell.</summary>
+    UnitKind Closest() => Strengths.Kinds.Where(k => k != _k).MinBy(k => Math.Abs((Strengths.Of(_k, k)?.All.Wins ?? 100) - 50));
+
+    // ------------------------------------------------------------------ packages
+
+    void Choose(Package p)
+    {
+        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Under();
+    }
+    void Keep() { var c = _pack.Clone(); c.Name = PackageEditor.FreeName(_pack.Name); Profile.Mine.Add(c); Profile.Save(); _keep.Text = $"Kept as “{c.Name}”"; _keep.Disabled = true; Say($"“{c.Name}” is among your own packages now. F4 opens them."); }
+
+    // ------------------------------------------------------------------ against the others
+
+    void Row()
+    {
+        var t = Profile.Tuning; var ours = Strengths.Setup(_k, _k, t).Ours; string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(ours)} together"; RowName($"Against the others for the same money{with}. Wins of 100 measured fights", X(0), Across(10)); const float h = 152; var f = ThemeDB.FallbackFont;
+        for (int i = 0; i < Strengths.Kinds.Length; i++)
+        {
+            var k = Strengths.Kinds[i]; var (b, face) = MenuParts.Plate("v " + GuideWords.Name(k), () => { _picked = k == _k ? null : k; Face(k); }, MenuScreen.Cell, h); AddChild(b.At(X(i % 10), GuideScreen.Base + 48)); _tiles.Add((b, face, k)); face.TextureFilter = TextureFilterEnum.LinearWithMipmaps; var got = k == _k ? null : Strengths.Of(_k, k);
+            Explain(b, () => k == _k ? "The same on both sides. Good for trying one package against another." : got is { } g ? GuideWords.Result(Strengths.Setup(_k, k, t), g.All.Wins) + (Strengths.Beside(_k) is { } a && a.Kind != k && Strengths.Of(a.Kind, k) is { } alone ? $" Without them, for the same money, {RuleText.TypeNames(a.Kind)} win {alone.All.Wins}." : "") : "Not measured yet.");
+            face.Draw += () =>
+            {
+                bool on = _foe == k; float w = face.Size.X; if (got is { } g) { var (word, tint) = GuideWords.Verdict(g.All.Wins); face.DrawString(f, new(12, 25), word, HorizontalAlignment.Left, -1, 17, tint); string n = $"{g.All.Wins}"; face.DrawString(f, new(w - 12 - MenuParts.Width(f, n, 17), 25), n, HorizontalAlignment.Left, -1, 17, Ui.Text); face.DrawRect(new(12, 33, w - 24, 4), new("4a2a22")); face.DrawRect(new(12, 33, (w - 24) * g.All.Wins / 100f, 4), tint); } else face.DrawString(f, new(12, 25), k == _k ? "Itself" : "?", HorizontalAlignment.Left, -1, 17, MenuParts.Shut);
+                face.DrawTextureRect(UnitPicture.Whole(k, 1), new(w / 2 - 44, 37, 88, 88), false, new(1, 1, 1, k == _k ? .45f : 1)); face.DrawString(f, new(0, h - 11), GuideWords.Name(k), HorizontalAlignment.Center, w, 17, on ? Colors.White : k == _k ? MenuParts.Shut : new("c9d2d9")); if (on) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
+            };
+        }
+    }
+    void Face(UnitKind k) { _foe = k; foreach (var (b, face, x) in _tiles) { MenuParts.Stand(b, x == k, false); face.QueueRedraw(); } Under(); }
+    public override void Side(int by) { int i = Array.IndexOf(Strengths.Kinds, _foe); var k = Strengths.Kinds[Math.Clamp(i + by, 0, Strengths.Kinds.Length - 1)]; _picked = k == _k ? null : k; Face(k); }
+
+    Matchup Fight() => Strengths.Setup(_k, _foe, Profile.Tuning, _pack);
+    void Under() { if (_under == null) return; var m = Fight(); _under.Text = $"{GuideWords.Army(m.Ours)} on {_pack.Name}, against {GuideWords.Army(m.Theirs)}"; }
+    public override void Enter() => Lab(Fight());
+}
+
+/// <summary>One unit's numbers beside everyone else's: five small charts, with a bar for each unit in the order of the list.</summary>
+public partial class GuideBars : Control
+{
+    readonly UnitKind _k; readonly Action<string?> _say; int _on = -1, _bar = -1; float _t;
+    public GuideBars(UnitKind k, Action<string?> say) { _k = k; _say = say; MouseFilter = MouseFilterEnum.Pass; }
+    static float Rate(UnitStats s) => s.Damage / MathF.Max(.1f, s.Cooldown); static float Reach(UnitStats s) => MathF.Max(s.Range, s.Reach); static string N(float v) => v.ToString("0.##");
+    static readonly (string Name, Func<UnitStats, float> Of, Func<UnitStats, UnitKind, string> Big, Func<UnitStats, UnitKind, string> Says)[] Charts =
+    [
+        ("Health", s => s.Hp, (s, _) => N(s.Hp), (s, _) => $"{N(s.Hp)} health."),
+        ("Damage", Rate, (s, k) => s.Damage <= 0 ? "none" : k == UnitKind.Keg ? $"{N(s.Damage)} once" : $"{Rate(s):0.#} /s", (s, k) => s.Damage <= 0 ? "It doesn't hurt anybody by itself." : k == UnitKind.Keg ? $"{N(s.Damage)} damage to everyone in the blast, once." : $"{N(s.Damage)} damage every {N(s.Cooldown)} seconds{(s.Splash > 0 ? ", to every enemy in the blast" : "")}{(s.PlantedReload < 1 ? ", if it keeps moving" : "")}."),
+        ("Reach", Reach, (s, _) => Reach(s) < 1 ? "close" : N(Reach(s)), (s, k) => k switch { UnitKind.Harpooner => $"The hook reaches {N(s.Reach)}. Its own blows only reach {N(s.Range)}.", UnitKind.Medic => $"Its beam reaches {N(s.Reach)}.", UnitKind.Jammer => $"Its field reaches {N(s.Reach)}.", _ => Reach(s) < 1 ? "It has to stand right beside its target." : $"It hits from up to {N(s.Range)} away{(s.MinRange > 0 ? $", but not closer than {N(s.MinRange)}" : "")}. It sees {N(s.Sight)}." }),
+        ("Speed", s => s.Speed, (s, _) => N(s.Speed), (s, _) => $"It walks {N(s.Speed)} a second."),
+        ("Cost", s => s.Cost, (s, _) => N(s.Cost), (s, _) => $"{N(s.Cost)} minerals."),
+    ];
+    const float Gap = 16; float Wide => (Size.X - Gap * (Charts.Length - 1)) / Charts.Length;
+    public override void _Process(double d) { if (_t < 1) { _t = MathF.Min(1, _t + (float)d * 4); QueueRedraw(); } }
+    public override void _GuiInput(InputEvent e) { if (e is InputEventMouseMotion m) { int i = Math.Clamp((int)(m.Position.X / (Wide + Gap)), 0, Charts.Length - 1), n = Strengths.Kinds.Length, bar = m.Position.Y < 54 ? -1 : (int)((m.Position.X - i * (Wide + Gap)) / (Wide / n)); if (bar >= n) bar = -1; if (i == _on && bar == _bar) return; (_on, _bar) = (i, bar); var k = bar < 0 ? _k : Strengths.Kinds[bar]; string says = Charts[i].Says(Profile.Tuning[k], k); _say(k == _k ? says : $"{GuideWords.Name(k)}: {char.ToLowerInvariant(says[0])}{says[1..]}"); QueueRedraw(); } }
+    public override void _Notification(int what) { if (what == NotificationMouseExit) { _on = _bar = -1; _say(null); QueueRedraw(); } }
+    public override void _Draw()
+    {
+        var f = ThemeDB.FallbackFont; var t = Profile.Tuning; float w = Wide, px = MenuParts.Px(this), floor = Size.Y - 2; float On(float v) => MathF.Round(v * px) / px; float ease = 1 - MathF.Pow(1 - _t, 3);
+        for (int c = 0; c < Charts.Length; c++)
+        {
+            var (name, of, big, _) = Charts[c]; float x = c * (w + Gap); DrawString(f, new(x, 17), name, HorizontalAlignment.Left, -1, 17, _on == c ? Colors.White : Ui.Dim.Lightened(.1f)); DrawString(Ui.Heading, new(x, 48), big(t[_k], _k), HorizontalAlignment.Left, -1, 28, Colors.White);
+            // A bomb that goes off once is off this scale, so it only fills it.
+            float most = Strengths.Kinds.Where(k => c != 1 || k != UnitKind.Keg).Max(k => of(t[k])), step = w / Strengths.Kinds.Length;
+            for (int i = 0; i < Strengths.Kinds.Length; i++) { var k = Strengths.Kinds[i]; float v = MathF.Min(1, of(t[k]) / MathF.Max(.01f, most)), h = MathF.Max(2, v * (floor - 60) * (k == _k ? ease : 1)); DrawRect(new(On(x + i * step), On(floor - h), On(step - 3), On(h)), k == _k ? Ui.Mine.Lightened(.28f) : _on == c && _bar == i ? new("8fa1ae") : new("3f4d59")); }
+            DrawRect(new(x, On(floor), w - 3, 1 / px), Ui.Line);
+        }
+    }
+}

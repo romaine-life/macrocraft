@@ -50,6 +50,7 @@ public partial class AutoPlay : Node
             case "think": if (RivalScreen.Thinking) { _steps.Enqueue("think"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
             case "leave": Leaving = true; GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut); Leaving = false; _wait = .1; break;
             case "menu": Main.I.ShowMenu(); _wait = .3; break;
+            case "guide": GuideScreen.Open(arg == "" ? null : arg); _wait = .6; break; // The field guide at a page: a kind of unit, Table, Captains or Ground.
             case "wait": _wait = F(arg); break;
             case "key": Key(arg, true); Key(arg, false); _wait = .05; break;
             case "keydown": Key(arg, true); break;
@@ -146,7 +147,7 @@ public partial class AutoPlay : Node
     static Rect2 Ink(Label l) { Rect2? all = null; int n = l.GetTotalCharacterCount(); for (int i = 0; i < n; i++) { var c = l.GetCharacterBounds(i); if (c.Size.X > 0) all = all?.Merge(c) ?? c; } var r = all ?? new(); var t = l.GetGlobalTransform(); return new(t * r.Position, t.Scale * r.Size); }
 
     // A card or panel that covers the screen is the only thing a player could click.
-    Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
+    Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<GuideScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
     static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
     List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
     bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }

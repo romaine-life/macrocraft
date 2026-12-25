@@ -37,7 +37,7 @@ public partial class LabHome : Control
     {
         var name = Ui.Label("LAB", 34); name.AddThemeFontOverride("font", MenuParts.Mark); name.VerticalAlignment = VerticalAlignment.Center; int done = Drills.All.Count(Done);
         _page.With(name.At(Edge, 0, Across(1), Bar - 2), Ui.Label("Try a package, see what each unit did and why, change one rule, and see the difference.", 19, Colors.White).At(X(1), 10), Ui.Label(done == 0 ? "Every drill starts with a package that isn't good enough. Fix it." : $"{done} of {Drills.All.Count} drills solved. Every one starts with a package that isn't good enough.", 18, new("c3ccd3")).At(X(1), 37));
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 700 + 12, 0, 700, Bar - 2)); row.With(MenuParts.Tool("Packages", "F4", PackagesScreen.Toggle, "", () => false), MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Main menu", "Esc", Main.I.ShowMenu, "", () => false));
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 700 + 12, 0, 700, Bar - 2)); row.With(MenuParts.Tool("Field guide", "F9", GuideScreen.Toggle, "", () => false), MenuParts.Tool("Packages", "F4", PackagesScreen.Toggle, "", () => false), MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Main menu", "Esc", Main.I.ShowMenu, "", () => false));
     }
 
     /// <summary>A small heading with a line running on to the end of its columns.</summary>

@@ -17,6 +17,9 @@ public partial class MenuStage : Node3D
     /// <summary>What the player is looking at: a sentence, and a second one about it.</summary>
     public (string Main, string More) Caption { get; private set; } = ("", "");
 
+    /// <summary>For stages that draw something more on the table.</summary>
+    protected Scenario? Playing => _now; protected BattleView Table => _view; protected World Fight => _w; protected Frame Moment => _b; protected SpotLight3D Lamp => _lamp;
+
     /// <summary>Changes the fight. Stepping quickly through several only ever sets the last one.</summary>
     public void Show(Scenario s) { if (_want == s) return; _want = s; if (_now != null) _wait = .14f; }
 
@@ -83,7 +86,7 @@ public partial class MenuStage : Node3D
         Share = a + b > 0 ? a / (a + b) : .5f;
     }
     /// <summary>Where to look and from how far, so that everyone in the picture fits in it.</summary>
-    (V2 At, float Zoom) Aim()
+    protected virtual (V2 At, float Zoom) Aim()
     {
         var all = _w.Units.Where(u => _in.Contains(u.Id)).Select(u => u.Pos).ToList(); if (all.Count == 0) return (_mid, 28); if (Theirs == 0) return _now!.Economy ? (_mid - new V2(5, 0), 29) : (_mid + new V2(2, 0), 25);
         V2 lo = all.Aggregate(V2.Min), hi = all.Aggregate(V2.Max), half = (hi - lo) / 2 + new V2(1.2f, 1.3f); return ((lo + hi) / 2, Math.Clamp(MathF.Max(half.X * 3.7f, half.Y * 4.8f), 22, 48));
