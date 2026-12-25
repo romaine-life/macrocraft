@@ -96,12 +96,13 @@ public static class MenuParts
             var ink = L(q.Team == 0 ? OurInk : TheirInk); int rows = (q.Count + q.PerRow - 1) / q.PerRow, way = q.Team == 0 ? 1 : -1; int wide = Math.Min(q.PerRow, q.Count) - 1; float gap = MathF.Min(MathF.Max(Whole(4.6f * z), Whole(3.4f * z) + 1 / px), (r.Size.Y - 8 * z) / Math.Max(1, wide)), half = wide * gap / 2 + 4 * z; /* A rank too wide for the map stands closer together. */ var at = new Vector2(On(x), On(MathF.Max(r.Position.Y + half, MathF.Min(r.End.Y - half, P(0, q.Y).Y))));
             void Box(Vector2 o, float w, float h, bool full = true) { var size = new Vector2(Whole(w * z), Whole(h * z)); var p = new Vector2(On(o.X - size.X / 2), On(o.Y - size.Y / 2)); c.DrawRect(new(p, size), ink, full); }
             if (q.Kind.IsBuilding()) { c.DrawRect(new(at - Vector2.One * 4 * z, Vector2.One * 8 * z), ink with { A = .35f }); Box(at, 8, 8, false); return x + way * 4 * z; }
+            float round = q.Ring > 0 ? MathF.Max(q.Ring * k.Y, q.Count * gap / MathF.Tau) : 0; // A ring is drawn as one, big enough that its marks keep apart.
             for (int i = 0; i < q.Count; i++)
             {
-                int row = i / q.PerRow, col = i % q.PerRow, many = Math.Min(q.PerRow, q.Count - row * q.PerRow); var o = at + new Vector2(((rows - 1) / 2f - row) * gap * way, (col - (many - 1) / 2f) * gap);
+                int row = i / q.PerRow, col = i % q.PerRow, many = Math.Min(q.PerRow, q.Count - row * q.PerRow); var o = at + (round > 0 ? Vector2.FromAngle(i * Mathf.Tau / q.Count) * round : new Vector2(((rows - 1) / 2f - row) * gap * way, (col - (many - 1) / 2f) * gap));
                 switch (q.Kind) { case UnitKind.Shieldbearer: Box(o, 2.2f, 3.6f); break; case UnitKind.Lobber: c.DrawArc(o, 1.9f * z, 0, MathF.Tau, 16, ink, 1.3f * z, true); break; case UnitKind.Decoy: Box(o, 3.4f, 3.4f, false); break; case UnitKind.Brawler: Box(o, 3.4f, 3.4f); break; case UnitKind.Runner: Box(o, 3.8f, 1.8f); break; default: c.DrawCircle(o, 1.7f * z, ink, true, -1, true); break; }
             }
-            return at.X + way * (rows - 1) / 2f * gap;
+            return at.X + way * (round > 0 ? round : (rows - 1) / 2f * gap);
         }
     }
 

@@ -28,14 +28,18 @@ public static class Campaign
         };
     }
 
+    /// <summary>
+    /// What it is about: a shield stops nothing once six brawlers stand round it, and no hand can send fifteen of them to a side of their own at the same moment.
+    /// The numbers belong together. Encircle has to win from any start, a plain attack has to lose from any, and good hands should win one time in four.
+    /// </summary>
     static Scenario Ring() => new()
     {
-        Id = "ring", HandsFirst = true, Title = "All sides", Width = 44, Height = 30,
-        Brief = "Six shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
+        Id = "ring", HandsFirst = true, Title = "All sides", Width = 42, Height = 28, Table = TableTop.Snow, ClearDay = true,
+        Brief = "This time the brawlers are yours. Their shieldbearers stand in a ring, backs together, and a shield stops nearly everything that comes from the front. Go near, and all of them come for you.",
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
-        Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
+        Lesson = "On their own, brawlers crowd in on one side, right where the shields are. Encircle sends each one to a different side of the same enemy, and every side adds damage. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
         Given = { Packages.Encircle() },
-        Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Package = Packages.Wall(), PerRow = 5 } },
+        Squads = { new(0, UnitKind.Brawler, 15, 13, 14) { Group = 1, PerRow = 5 }, new(1, UnitKind.Shieldbearer, 11, 28, 14) { Package = Packages.BackToBack(), Ring = 3 } },
     };
 
     static Scenario TwoFronts() => new()

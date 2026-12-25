@@ -10,7 +10,7 @@ public class WatcherTests(ITestOutputHelper log)
     {
         var w = Fight.Build(new Tuning()); w.Step(); w.Step(); w.Step(); w.Step(); var f = Look(w); Assert.All(f.Seen, Assert.True);
         // Nowhere else, so scouting still matters.
-        Assert.All(Campaign.All.Where(s => s.Id != "habits"), s => Assert.False(s.ClearDay));
+        Assert.All(Campaign.All, s => Assert.Equal(s.Id is "habits" or "ring", s.ClearDay));
     }
 
     /// <summary>Three times over the line and back. All of them rest at once, the rear as well, and nobody fires a shell until they are awake again.</summary>

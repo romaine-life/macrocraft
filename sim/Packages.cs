@@ -69,6 +69,15 @@ public static partial class Packages
         Name = "Moving wall", Note = "Closes in together, shields forward.",
         Attack = { R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot) }, LeftAlone = { R(Act.Shoot, C(Cond.EnemyWithin, 3)), R(Act.HoldStill) },
     };
+    /// <summary>
+    /// A ring that waits. Nobody moves until somebody comes near, and then all of them do. They only go home once nobody is near:
+    /// whoever turns round in front of you shows you his back, and then even Kite beats them.
+    /// </summary>
+    public static Package BackToBack() => new()
+    {
+        Name = "Back to back", Note = "Waits in a ring. Come near and all of them go for you.",
+        Attack = { R(Act.AimNearest), R(Act.BackToSpot, C(Cond.FarFromSpot, 20), C(Cond.NoEnemyWithin, 9)), R(Act.Shoot) }, AloneWithin = 9,
+    };
     public static Package Behind() => new()
     {
         Name = "Behind the wall", Note = "Shoots from behind the shields and backs off when rushed.",

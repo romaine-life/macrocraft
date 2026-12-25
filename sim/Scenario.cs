@@ -12,6 +12,8 @@ public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, 
     /// <summary>Seconds after appearing that it sets off.</summary>
     public float Delay { get; init; }
     public int PerRow { get; init; } = 4;
+    /// <summary>Stands in a ring this far from its middle, faces outward, instead of in rows. Nought means rows.</summary>
+    public float Ring { get; init; }
     public float Facing { get; init; }
     /// <summary>Control group the player's units start in.</summary>
     public int Group { get; init; }
@@ -79,8 +81,9 @@ public sealed partial class World
         {
             int row = i / s.PerRow, col = i % s.PerRow, inRow = Math.Min(s.PerRow, s.Count - row * s.PerRow);
             var p = new Vector2(s.X + (row - (rows - 1) / 2f) * gap * (s.Team == 0 ? -1 : 1), s.Y + (col - (inRow - 1) / 2f) * gap);
+            float look = s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI; if (s.Ring > 0) { look += i * MathF.Tau / s.Count; p = new Vector2(s.X, s.Y) + new Vector2(MathF.Cos(look), MathF.Sin(look)) * s.Ring; }
             if (_jitter > 0) p += new Vector2(Rand() - .5f, Rand() - .5f) * 2 * _jitter;
-            var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI);
+            var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, look);
             u.Tag = s.Group; u.Arrived = _arrivals; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
             Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
         }
