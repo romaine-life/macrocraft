@@ -14,8 +14,10 @@ public class OwnRuleTests(ITestOutputHelper log)
 
     [Theory, MemberData(nameof(Fights))] public void NobodyWinsItWithoutTheEditor(string id)
     {
-        if (Find(id) is not { } s) return; var me = new LazyPlayer(s); var best = me.Search(12, wide: .1f)[0]; log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)");
-        Assert.True(best.Share < Most, $"{id} is won without opening the editor in {best.Share:P0} of {best.Of} tries: {me.Words(best.Plan)}. `Balance.dll lazy {id}` tells more.");
+        if (Find(id) is not { } s) return; var me = new LazyPlayer(s); void Lost(LazyPlayer.Found best) { log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)"); Assert.True(best.Share < Most, $"{id} is won without opening the editor in {best.Share:P0} of {best.Of} tries: {me.Words(best.Plan)}. `Balance.dll lazy {id}` tells more."); }
+        // First what came closest when the fight was last searched: that is what a change opens first. Then a short look for something new.
+        var known = LazyBook.Best.GetValueOrDefault(id, []).Select(me.Read).OfType<LazyPlayer.Plan>().ToList(); Assert.True(known.Count >= 6, $"This test needs to know what comes closest to winning {id} without the editor. `Balance.dll lazy {id} keep` finds that and writes it into tests/LazyBook.cs.");
+        Lost(me.Fresh(me.Fresh(known, 8, 1000).Take(2).Select(f => f.Plan).ToList(), 24, 2000)[0]); Lost(me.Search(12, wide: .05f)[0]);
     }
 
     [Theory, MemberData(nameof(Fights))] public void GoodHandsDoNotWinItWithWhatIsHandedOut(string id)
@@ -30,7 +32,9 @@ public class OwnRuleTests(ITestOutputHelper log)
         if (Find(id) is not { } s) return; var keys = LazyPlayer.OnKeys(s); var steps = Solutions.For[id]; static string Print(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
         var edits = steps.Select(x => x.Package).OfType<Package>().DistinctBy(Print).Where(p => !keys.Exists(k => Print(k) == Print(p))).ToList(); Assert.True(edits.Count > 0, $"Solutions.cs answers {id} with nothing but packages that are handed out.");
         var (good, how) = Best(s, edits, steps); log.WriteLine($"with the edit {good:P0}: {how}"); Assert.True(good > Least, $"{id} is won with the edit in only {good:P0} of the tries: {how}");
-        var (plain, words) = edits.Select(e => { var me = new LazyPlayer(s, keys.Append(e)); var f = me.Search(12, keys.Count, swaps: false, wide: .1f)[0]; return (f.Share, me.Words(f.Plan)); }).MaxBy(x => x.Share); log.WriteLine($"plain orders {plain:P0}: {words}"); Assert.True(plain > Least, $"{id} is won by plain orders with the edit in only {plain:P0} of the tries: {words}");
+        // Every squad with the package it has in the worked answer, and then the same single order for all of them.
+        var me = new LazyPlayer(s, keys.Concat(edits)); int Of(int group) => steps.FirstOrDefault(x => (x.Group == group || x.Group == 0) && x.Package != null)?.Package is { } p ? me.Packs.FindIndex(q => Print(q) == Print(p)) : -1;
+        var plain = me.Fresh(me.Fresh(me.Plainest(me.Squads.Select(Of).ToArray()), 6, 1000).Take(2).Select(f => f.Plan).ToList(), 20, 2000)[0]; log.WriteLine($"plain orders {plain.Share:P0}: {me.Words(plain.Plan)}"); Assert.True(plain.Share > Least, $"{id} is won by one plain order with the edit in only {plain.Share:P0} of the tries: {me.Words(plain.Plan)}");
     }
 
     /// <summary>A good player's best way of fighting among the common ones: three tries for each, and then ten more for the best two.</summary>
@@ -71,7 +75,9 @@ public class OwnRuleTests(ITestOutputHelper log)
                 new(1, UnitKind.Shieldbearer, 5, 29, 17) { Package = Packages.Wall(), PerRow = 5 }, new(1, UnitKind.Rifle, 8, 33, 17) { Package = Packages.Behind(), PerRow = 8 },
             },
         };
-        var me = new LazyPlayer(s); var best = me.Search(12, wide: .1f)[0]; log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)"); Assert.True(best.Share > .35f, $"The lazy player wins only {best.Share:P0}: {me.Words(best.Plan)}");
+        var me = new LazyPlayer(s); int ahead = me.Marks.FindIndex(m => m.Name == "straight ahead"); var own = new LazyPlayer.Plan([new(0, LazyPlayer.Told.Attack, ahead), new(1, LazyPlayer.Told.Attack, ahead)], Briefed: true, First: 0); Assert.Equal(["Press", "Shield breaker"], me.Packs.Take(2).Select(p => p.Name));
+        var same = me.Read(me.Write(own))!; Assert.Equal(own.Key, same.Key); var theirs = me.InTurn([same], 24, 1)[0]; log.WriteLine($"{theirs.Share:P0} of {theirs.Of} as they did it: {me.Words(theirs.Plan)}"); Assert.True(theirs.Won > 0, "The newcomer's own way never wins");
+        var best = me.Search(12, wide: .1f)[0]; log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)"); Assert.True(best.Share > .35f, $"The lazy player wins only {best.Share:P0}: {me.Words(best.Plan)}");
     }
 
     [Fact] public void EditsAreReadAsTheyAreWritten()

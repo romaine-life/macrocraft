@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../../tests/Solutions.cs" Link="Solutions.cs" /><Compile Include="../../tests/ChallengeSolutions.cs" Link="ChallengeSolutions.cs" /><Compile Include="../../tests/Baiter.cs" Link="Baiter.cs" /><Compile Include="../../tests/LazyPlayer.cs" Link="LazyPlayer.cs" /><Compile Include="../../tests/Edits.cs" Link="Edits.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../tests/Solutions.cs" Link="Solutions.cs" /><Compile Include="../../tests/ChallengeSolutions.cs" Link="ChallengeSolutions.cs" /><Compile Include="../../tests/Baiter.cs" Link="Baiter.cs" /><Compile Include="../../tests/LazyPlayer.cs" Link="LazyPlayer.cs" /><Compile Include="../../tests/LazyBook.cs" Link="LazyBook.cs" /><Compile Include="../../tests/Edits.cs" Link="Edits.cs" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../../sim/Macrocraft.Sim.csproj" /></ItemGroup>
 </Project>

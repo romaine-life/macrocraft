@@ -21,37 +21,41 @@ public static class LazyReport
               "Kite; - attack 2; alone within 8"                                                   a rule less; left alone like Attack, once somebody is within 8
           shelf                                     also what the lists offer besides: packages no fight hands out, and those of beaten enemies
           wide 0.5 | wide 3                         look less hard and quicker, or harder and slower
+          keep                                      write down what came closest, in tests/LazyBook.cs, for the test that holds the fight to it (start it in the folder of the repository)
         """;
 
     public static int Run(string[] args)
     {
         var s = args.Length == 0 ? null : Play.Fights().FirstOrDefault(x => x.Id == args[0]); if (s == null) { Console.WriteLine(Help); return 1; }
-        var clock = Stopwatch.StartNew(); int tries = 40; float wide = 1; bool shelf = false; var edits = new List<Package>(); int squad = 0;
+        var clock = Stopwatch.StartNew(); int tries = 40; float wide = 1; bool shelf = false, keep = false; var edits = new List<Package>(); int squad = 0;
         for (int i = 1; i < args.Length; i++) switch (args[i])
         {
             case "with": if (++i >= args.Length) { Console.WriteLine(Help); return 1; } try { edits.AddRange(Edits.Read(s, args[i], Search.Shipped())); } catch (FormatException e) { Console.WriteLine(e.Message); return 1; } break;
-            case "for": squad = int.Parse(args[++i]); break; case "shelf": shelf = true; break; case "wide": wide = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break; default: tries = int.Parse(args[i]); break;
+            case "for": squad = int.Parse(args[++i]); break; case "shelf": shelf = true; break; case "keep": keep = true; break; case "wide": wide = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break; default: tries = int.Parse(args[i]); break;
         }
         var packs = shelf ? LazyPlayer.OnShelf(s) : LazyPlayer.OnKeys(s); if (edits.Count > 0) return With(s, packs, edits, squad, tries, wide, clock);
         var me = new LazyPlayer(s, packs); Console.WriteLine($"{s.Id}: the best that somebody does who never opens the package editor. On the keys: {string.Join(", ", packs.Select(p => p.Name))}.");
         var all = me.Search(tries, wide: wide); var best = all[0];
         Console.WriteLine($"\n{(best.Share < Most ? "PASS" : "FAIL")}  {best.Share:P0} of {best.Of} fresh tries. PASS is under {Most:P0}, aim for under 20 %.\n"); foreach (var f in all.DistinctBy(f => Idea(f.Plan)).Take(6)) Console.WriteLine($"  {f.Share,5:P0}  {me.Words(f.Plan)}");
-        Console.WriteLine($"\n{me.Fights} fights in {clock.Elapsed.TotalSeconds:0}s."); return best.Share < Most ? 0 : 2;
+        if (keep) Keep(s, me, all.DistinctBy(f => Idea(f.Plan)).Take(12)); Console.WriteLine($"\n{me.Fights} fights in {clock.Elapsed.TotalSeconds:0}s."); return best.Share < Most ? 0 : 2;
     }
     /// <summary>Plans that only differ in a second here or there are one idea.</summary>
     static string Idea(LazyPlayer.Plan p) => string.Join(' ', p.Jobs.Select(j => $"{j.Pack},{j.Told},{j.Mark}")) + p.Cue + p.Who + p.To;
 
-    /// <summary>The plainest orders there are: every squad gets its package and the same single order.</summary>
-    static List<LazyPlayer.Job> Plain(LazyPlayer me)
+    const string Book = "tests/LazyBook.cs";
+    /// <summary>Writes down what came closest, for the test that tries it again every time.</summary>
+    static void Keep(Scenario s, LazyPlayer me, IEnumerable<LazyPlayer.Found> best)
     {
-        var l = new List<LazyPlayer.Job> { new(0, LazyPlayer.Told.Nothing), new(0, LazyPlayer.Told.Hold), new(0, LazyPlayer.Told.Attack) }; for (int m = 0; m < me.Marks.Count; m++) if (me.Squads.Length == 1 || !me.Marks[m].Name.StartsWith("where squad")) l.Add(new(0, LazyPlayer.Told.Attack, m)); return l;
+        if (!File.Exists(Book)) { Console.WriteLine($"\nNot kept: there is no {Book} here. Start this in the folder of the repository."); return; } string text = File.ReadAllText(Book), head = $"        [\"{s.Id}\"] = [";
+        string now = head + "\n" + string.Concat(best.Select(f => $"            \"{me.Write(f.Plan).Replace("\\", "\\\\").Replace("\"", "\\\"")}\",\n")) + "        ],\n"; int at = text.IndexOf(head, StringComparison.Ordinal), end = at < 0 ? -1 : text.IndexOf("],\n", at, StringComparison.Ordinal);
+        if (end < 0) { at = text.LastIndexOf("    };", StringComparison.Ordinal); now = $"        // {s.Title}\n{now}"; end = at - 3; } File.WriteAllText(Book, text[..at] + now + text[(end + 3)..]); Console.WriteLine($"\nWritten down in {Book} for OwnRuleTests.");
     }
 
     sealed class Rated { public Package Edit = null!, Was = null!; public LazyPlayer Me = null!; public LazyPlayer.Found Best = null!; public float[] Plain = []; public int Old; }
 
     static int With(Scenario s, List<Package> packs, List<Package> edits, int squad, int tries, float wide, Stopwatch clock)
     {
-        var first = new LazyPlayer(s, packs); int n = first.Squads.Length, on = squad == 0 ? -1 : Array.IndexOf(first.Squads, squad), at = packs.Count; if (squad != 0 && on < 0) { Console.WriteLine($"There is no squad {squad}. Squads: {string.Join(", ", first.Squads)}"); return 1; } var plain = Plain(first); bool many = edits.Count > 1;
+        var first = new LazyPlayer(s, packs); int n = first.Squads.Length, on = squad == 0 ? -1 : Array.IndexOf(first.Squads, squad), at = packs.Count; if (squad != 0 && on < 0) { Console.WriteLine($"There is no squad {squad}. Squads: {string.Join(", ", first.Squads)}"); return 1; } var plain = first.PlainOrders(); bool many = edits.Count > 1;
         Console.WriteLine($"{s.Id} with an edited package{(squad == 0 ? "" : $" for squad {squad}")}. Plain orders only, and no package changed later on.");
         var all = new List<Rated>(); foreach (var edit in edits)
         {
@@ -63,7 +67,7 @@ public static class LazyReport
         var known = new List<LazyPlayer.Plan>(); foreach (var x in all.OrderByDescending(x => x.Plain.Max()).ThenBy(x => all.IndexOf(x)))
         {
             var found = known.Count == 0 ? null : x.Me.Fresh(known.Take(10).ToList(), 10, 400000); if (found == null || found[0].Share < WithEdit) found = x.Me.Search(many ? 12 : tries, at, on, false, wide * (many ? known.Count == 0 ? .5f : .15f : .6f)).Concat(found ?? []).OrderByDescending(f => f.Share + f.Margin * .01f).ToList();
-            known = known.Concat(found.Take(4).Select(f => f.Plan)).DistinctBy(p => p.Key).ToList(); x.Best = many ? x.Me.InTurn([found[0].Plan], tries, 500000)[0] : found[0];
+            known = known.Concat(found.Take(4).Select(f => f.Plan)).DistinctBy(p => p.Key).ToList(); var last = x.Plain.Select((share, i) => (share, i)).OrderByDescending(y => y.share).Take(2).Select(y => Same(plain[y.i], null)).Prepend(found[0].Plan).ToList(); x.Best = x.Me.Fresh(last, tries, 500000)[0];
         }
         if (many)
         {

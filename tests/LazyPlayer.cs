@@ -1,4 +1,4 @@
-using System.Numerics; using Macrocraft.Sim;
+using System.Globalization; using System.Numerics; using Macrocraft.Sim;
 
 /// <summary>
 /// Somebody who never opens the package editor. They give each squad a package as it was handed out and one plain order, and change one package later on, or none.
@@ -18,12 +18,13 @@ public sealed class LazyPlayer
     public readonly record struct Job(int Pack, Told Told, int Mark = -1, float Wait = 0);
     /// <param name="Again">A new attack click at whoever is nearest each time a squad stands about.</param>
     /// <param name="Briefed">The package keys are pressed while the briefing is open, and the first click starts the clock.</param>
+    /// <param name="First">The squad they always begin with, by its place in <see cref="Squads"/>. The others get theirs right after it, in turn. -1: in any order, whenever they get round to it.</param>
     /// <param name="Of">Which block of enemies the cue is about, by its place in <see cref="Marks"/>.</param>
     /// <param name="Who">Whose package is changed later on: a squad by its place in <see cref="Squads"/>, or -1 for all of them.</param>
-    public sealed record Plan(Job[] Jobs, bool Again = false, bool Briefed = false, Cue Cue = Cue.Never, float When = 0, int Of = -1, int Who = -1, int To = -1)
+    public sealed record Plan(Job[] Jobs, bool Again = false, bool Briefed = false, Cue Cue = Cue.Never, float When = 0, int Of = -1, int Who = -1, int To = -1, int First = -1)
     {
         /// <summary>What makes no difference is left out, so that the same plan is not tried twice.</summary>
-        public string Key => $"{string.Join(' ', Jobs.Select(j => $"{j.Pack},{(int)j.Told},{j.Mark},{(j.Told == Told.Nothing ? 0 : j.Wait)}"))} {(Again && Jobs.Any(j => j.Told is not (Told.Nothing or Told.Hold)) ? 1 : 0)} {(Briefed ? 1 : 0)} {(Cue == Cue.Never ? "" : $"{(int)Cue} {(Cue == Cue.Time ? When : Of)} {Who} {To}")}";
+        public string Key => $"{string.Join(' ', Jobs.Select(j => $"{j.Pack},{(int)j.Told},{j.Mark},{(j.Told == Told.Nothing ? 0 : j.Wait)}"))} {(Again && Jobs.Any(j => j.Told is not (Told.Nothing or Told.Hold)) ? 1 : 0)} {(Briefed ? 1 : 0)} {First} {(Cue == Cue.Never ? "" : $"{(int)Cue} {(Cue == Cue.Time ? When : Of)} {Who} {To}")}";
     }
     /// <summary>A place somebody might click on. A block of enemies is clicked where it stands by then.</summary>
     /// <param name="Each">A place of its own for every squad.</param>
@@ -38,6 +39,8 @@ public sealed class LazyPlayer
     public long Fights;
     /// <summary>Clicks land up to this far beside the mark. Everything at the start is pressed between the second and the third of these.</summary>
     public const float Beside = 1.5f, Soonest = .3f, Latest = 3;
+    /// <summary>From one key or click to the next, where they come right after one another.</summary>
+    const float Quick = .3f, Slow = .8f;
 
     /// <summary>What somebody can have on their keys in this fight who takes what is there: whatever the fights up to it have handed out, and the three that are on the keys in every fight that lets them bring packages.</summary>
     public static List<Package> OnKeys(Scenario s)
@@ -106,7 +109,7 @@ public sealed class LazyPlayer
         }
         // One key and one click for everybody, where everybody gets the same. Otherwise squad by squad, in any order, either all the keys first or each squad's key and click together.
         var who = new List<(int[] Ids, Job J, int Squad)>(); var first = p.Jobs[0];
-        if (p.Jobs.All(j => j == first) && (all == 1 || first.Told != Told.Attack || first.Mark >= 0 && Marks[first.Mark].Each == null)) who.Add((everyone, first, all == 1 ? 0 : -1)); else foreach (int i in Enumerable.Range(0, all).OrderBy(_ => r.Next()).ToArray()) who.Add((groups[i], p.Jobs[i], i));
+        if (p.Jobs.All(j => j == first) && (all == 1 || first.Told != Told.Attack || first.Mark >= 0 && Marks[first.Mark].Each == null)) who.Add((everyone, first, all == 1 ? 0 : -1)); else foreach (int i in p.First >= 0 ? Enumerable.Range(p.First, all).Select(i => i % all).ToArray() : Enumerable.Range(0, all).OrderBy(_ => r.Next()).ToArray()) who.Add((groups[i], p.Jobs[i], i));
         var keys = new List<Action>(); var clicks = new List<Action>(); var hands = new List<Action>(); bool pairs = r.Next(2) == 0;
         foreach (var (ids, j, squad) in who)
         {
@@ -115,7 +118,8 @@ public sealed class LazyPlayer
             Action click = () => Tell(ids, j.Told, j.Mark, squad); clicks.Add(click); if (pairs) hands.Add(click);
         }
         if (p.Briefed) { foreach (var a in keys) todo.Add((0, a)); hands = clicks; } else if (!pairs) hands = [.. keys, .. clicks];
-        var times = hands.Select((_, i) => p.Briefed && i == 0 ? 0 : Between(Soonest, Latest)).Order().ToArray(); for (int i = 0; i < hands.Count; i++) todo.Add((times[i], hands[i]));
+        var times = hands.Select((_, i) => p.Briefed && i == 0 ? 0 : p.First < 0 ? Between(Soonest, Latest) : Between(Quick, Slow)).ToArray(); if (p.First < 0) Array.Sort(times); else for (int i = 1; i < times.Length; i++) times[i] += times[i - 1];
+        for (int i = 0; i < hands.Count; i++) todo.Add((times[i], hands[i]));
         int[] swaps = p.Who < 0 ? everyone : groups[p.Who]; if (p.Cue == Cue.Time) todo.Add((MathF.Max(.3f, p.When + Between(-.5f, .5f)), () => Give(swaps, p.To)));
         bool up = false, held = false, told = false; float hears = 0; var idle = new int[all];
         while (w.Winner < 0)
@@ -189,21 +193,22 @@ public sealed class LazyPlayer
     public List<Found> Search(int fresh = 40, int with = -1, int on = -1, bool swaps = true, float wide = 1)
     {
         var dice = new Random(4711); int n = Squads.Length; int Many(int x) => Math.Max(5, (int)(x * wide)); _seen.Clear(); _usual = 0; var orders = Orders().ToList(); T Any<T>(IReadOnlyList<T> l) => l[dice.Next(l.Count)];
-        bool May(Plan p) => with < 0 || (on >= 0 ? p.Jobs[on].Pack == with : p.Jobs.Any(j => j.Pack == with)); int[] PacksFor(int squad) => on == squad ? [with] : Enumerable.Range(-1, Packs.Count + 1).ToArray();
+        // Nobody changes to the package that is there already.
+        bool May(Plan p) => (p.Cue == Cue.Never || p.Jobs.Where((_, i) => p.Who < 0 || p.Who == i).Any(j => j.Pack != p.To)) && (with < 0 || (on >= 0 ? p.Jobs[on].Pack == with : p.Jobs.Any(j => j.Pack == with))); int[] PacksFor(int squad) => on == squad ? [with] : Enumerable.Range(-1, Packs.Count + 1).ToArray();
         // An edited package that anybody may carry is dealt out to every second squad.
         var jobs = Enumerable.Range(0, n).Select(i => PacksFor(i).Concat(with >= 0 && on < 0 && n > 1 ? Enumerable.Repeat(with, Packs.Count) : []).SelectMany(k => orders.Select(o => new Job(k, o.Told, o.Mark))).ToArray()).ToArray();
 
-        // Everybody alike, then every way of handing the packages round with the three plainest orders.
+        // Everybody alike, then every way of handing the packages round with the three plainest orders: in any order, or with the keys in the briefing and one squad right after the other.
         int ahead = Marks.FindIndex(m => m.Each != null), main = Marks.FindIndex(m => m.Ours), foe = Marks.FindIndex(m => m.Foes.Length > 0);
         var alike = PacksFor(Math.Max(0, on)).SelectMany(k => orders.Select(o => new Plan(Enumerable.Repeat(new Job(k, o.Told, o.Mark), n).ToArray())));
         var plain = new[] { new Job(0, Told.Attack), ahead >= 0 ? new Job(0, Told.Attack, ahead) : new(0, Told.Nothing), S.HasObjective && main >= 0 ? new Job(0, Told.Attack, main) : foe >= 0 ? new(0, Told.Attack, foe) : new(0, Told.Hold) };
         IEnumerable<int[]> Shares(int m) { if (m == 0) { yield return []; yield break; } foreach (var rest in Shares(m - 1)) foreach (int k in PacksFor(m - 1)) yield return [.. rest, k]; }
-        var round = n == 1 ? [] : Shares(n).SelectMany(s => plain.Select(o => new Plan(s.Select(k => o with { Pack = k }).ToArray()))).Where(May).OrderBy(_ => dice.Next()).Take(Many(450)).ToList();
+        var round = n == 1 ? [] : Shares(n).SelectMany(s => plain.SelectMany(o => Enumerable.Range(-1, n + 1).Select(f => new Plan(s.Select(k => o with { Pack = k }).ToArray(), Briefed: f >= 0, First: f)))).Where(May).OrderBy(_ => dice.Next()).Take(Many(700)).ToList();
         Try(alike.Where(May).OrderBy(_ => dice.Next()).Take(Many(300)).Concat(round), 1);
 
         // Then every squad with every package and order, whatever the others happen to do at the time. What is good for a squad shows in the average, so even three squads do not need every mixture.
         int most = jobs.Max(l => l.Length), rounds = Math.Max(1, (int)MathF.Round(Many(900) / (float)most)); var mixed = new List<Plan>();
-        for (int k = 0; k < rounds; k++) { var deals = jobs.Select(l => l.OrderBy(_ => dice.Next()).ToArray()).ToArray(); for (int i = 0; i < most && (rounds > 1 || i < Many(900)); i++) mixed.Add(new(deals.Select(d => d[i % d.Length]).ToArray(), dice.Next(2) == 0, dice.Next(3) == 0)); }
+        for (int k = 0; k < rounds; k++) { var deals = jobs.Select(l => l.OrderBy(_ => dice.Next()).ToArray()).ToArray(); for (int i = 0; i < most && (rounds > 1 || i < Many(900)); i++) mixed.Add(new(deals.Select(d => d[i % d.Length]).ToArray(), dice.Next(2) == 0, dice.Next(3) == 0, First: dice.Next(2) == 0 ? -1 : dice.Next(n))); }
         Try(mixed.Where(May), 1);
         if (n > 1)
         {
@@ -217,7 +222,7 @@ public sealed class LazyPlayer
         {
             // Changing a package can save a plan that is lost without it, so the swap is tried on many: the best ones, and the best one of every way of handing the packages round.
             var bases = Best(6).Concat(_seen.Values.Where(y => y.Of > 1).OrderByDescending(Worth).DistinctBy(y => string.Join(',', y.P.Jobs.Select(j => j.Pack))).Take(12)).Distinct().ToList(); var later = new List<Plan>();
-            foreach (var y in bases) foreach (int who in n == 1 ? [-1] : Enumerable.Range(-1, n + 1)) for (int to = -1; to < Packs.Count; to++) if (!y.P.Jobs.Where((_, i) => who < 0 || who == i).All(j => j.Pack == to)) foreach (var (cue, when, of) in Cues(y.Longest, 3)) later.Add(y.P with { Cue = cue, When = when, Of = of, Who = who, To = to });
+            foreach (var y in bases) foreach (int who in n == 1 ? [-1] : Enumerable.Range(-1, n + 1)) for (int to = -1; to < Packs.Count; to++) foreach (var (cue, when, of) in Cues(y.Longest, 3)) later.Add(y.P with { Cue = cue, When = when, Of = of, Who = who, To = to });
             Try(later.Where(May).OrderBy(_ => dice.Next()).Take(Many(1300)), 1); Sift(Many(160), 1, 2, 3); Grow(growth);
         }
         Sift(Many(60), 4, 6); int finals = Math.Min(20, Many(60)); var top = Best(finals, 6).Select(y => y.P).ToList(); if (top.Count == 0) top = Best(finals).Select(y => y.P).ToList();
@@ -240,7 +245,7 @@ public sealed class LazyPlayer
                 case 0: { var o = Any(orders); return All(j => j with { Told = o.Told, Mark = o.Mark }); }
                 case 1: { int k = Any(jobs[everybody ? Math.Max(on, 0) : one]).Pack; return All(j => j with { Pack = k }); }
                 case 2: { float wait = dice.Next(3) == 0 ? 0 : Any(Waits); return All(j => j with { Wait = wait }); }
-                case 3: return p with { Again = !p.Again }; case 4: return p with { Briefed = !p.Briefed };
+                case 3: return p with { Again = !p.Again }; case 4: return dice.Next(2) == 0 ? p with { Briefed = !p.Briefed } : p with { First = dice.Next(-1, n) };
                 // What this squad did in another good plan.
                 case 5: js[one] = Any(Best(14)).P.Jobs[one]; return p with { Jobs = js };
                 case 6: js[one] = Any(jobs[one]); return p with { Jobs = js };
@@ -259,7 +264,30 @@ public sealed class LazyPlayer
         var jobs = plans.SelectMany(p => Enumerable.Range(seed, tries).Select(n => (p, n))).ToList(); var got = Map(jobs, j => Play(j.p, j.n)); return plans.Select((p, i) => { var mine = got.Skip(i * tries).Take(tries).ToList(); return new Found(p, mine.Count(e => e.Win), tries, mine.Average(e => e.Margin)); }).ToList();
     }
 
+    /// <summary>The plainest orders there are, the same single one for every squad. The packages come from <paramref name="packs"/>, squad by squad.</summary>
+    public List<Plan> Plainest(params int[] packs) => PlainOrders().Select(o => new Plan(packs.Select(k => o with { Pack = k }).ToArray())).ToList();
+    public List<Job> PlainOrders()
+    {
+        var l = new List<Job> { new(-1, Told.Nothing), new(-1, Told.Hold), new(-1, Told.Attack) }; for (int m = 0; m < Marks.Count; m++) if (Squads.Length == 1 || !Marks[m].Name.StartsWith("where squad")) l.Add(new(-1, Told.Attack, m)); return l;
+    }
+
     // ---------------------------------------------------------------- in words
+
+    /// <summary>A plan as one line of text for LazyBook.cs. Packages go by their names, because more and more of them are on the keys.</summary>
+    public string Write(Plan p)
+    {
+        string Name(int pack) => pack < 0 ? "-" : Packs[pack].Name; static string N(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        return string.Join(" & ", p.Jobs.Select(j => $"{Name(j.Pack)}|{j.Told}|{j.Mark}|{N(j.Wait)}")) + (p.Again ? "; again" : "") + (p.Briefed ? "; briefed" : "") + (p.First < 0 ? "" : $"; first {p.First}") + (p.Cue == Cue.Never ? "" : $"; {p.Cue}|{N(p.When)}|{p.Of}|{p.Who}|{Name(p.To)}");
+    }
+    /// <returns>Nothing if the fight has changed so much since then that the plan makes no sense in it any more.</returns>
+    public Plan? Read(string text)
+    {
+        var parts = text.Split("; "); int Pack(string name) => name == "-" ? -1 : Packs.FindIndex(p => p.Name == name) is >= 0 and var i ? i : -2; static float F(string v) => float.Parse(v, CultureInfo.InvariantCulture);
+        var jobs = parts[0].Split(" & ").Select(j => j.Split('|')).Select(j => new Job(Pack(j[0]), Enum.Parse<Told>(j[1]), int.Parse(j[2]), F(j[3]))).ToArray(); var p = new Plan(jobs, parts.Contains("again"), parts.Contains("briefed"));
+        if (parts.FirstOrDefault(x => x.StartsWith("first ")) is { } f) p = p with { First = int.Parse(f[6..]) }; if (parts.FirstOrDefault(x => x.Contains('|') && x != parts[0]) is { } cue) { var c = cue.Split('|'); p = p with { Cue = Enum.Parse<Cue>(c[0]), When = F(c[1]), Of = int.Parse(c[2]), Who = int.Parse(c[3]), To = Pack(c[4]) }; }
+        return jobs.Length != Squads.Length || jobs.Any(j => j.Pack < -1 || j.Mark >= Marks.Count) || p.To < -1 || p.Who >= jobs.Length || p.First >= jobs.Length || p.Of >= Marks.Count || p.Cue is Cue.Gone or Cue.Comes && p.Of < 0 ? null : p;
+    }
+
 
     string On(int pack) => pack < 0 ? "no package" : Packs[pack].Name; string At(int mark) => mark < 0 ? "at whoever is nearest" : Marks[mark].Each != null ? Marks[mark].Name : $"at {Marks[mark].Name}";
     public string Does(Job j) => (j.Told switch { Told.Nothing => "no order", Told.Attack => $"attack click {At(j.Mark)}", Told.Walk => $"right-click {At(j.Mark)}", Told.Hold => "Hold (H)", Told.Captain => "right-click on their captain", _ => $"step back, then attack {At(j.Mark)}" }) + (j.Told != Told.Nothing && j.Wait > 0 ? $" {(j.Told == Told.BackFirst ? "after" : "only after")} {j.Wait:0.#} s" : "");
@@ -267,7 +295,7 @@ public sealed class LazyPlayer
     {
         var s = new List<string>(); string Name(int i) => $"squad {Squads[i]}"; bool one = p.Jobs.Length == 1, alike = p.Jobs.All(j => (j with { Pack = 0 }) == (p.Jobs[0] with { Pack = 0 })), same = p.Jobs.All(j => j.Pack == p.Jobs[0].Pack);
         s.Add(same ? (one ? "" : "everybody on ") + On(p.Jobs[0].Pack) : string.Join(", ", p.Jobs.Select((j, i) => $"{Name(i)} on {On(j.Pack)}")));
-        s.Add((alike ? (one || p.Jobs[0].Told == Told.Nothing ? "" : "all: ") + Does(p.Jobs[0]) : string.Join(", ", p.Jobs.Select((j, i) => $"{Name(i)} {Does(j)}"))) + (p.Briefed ? ", keys pressed in the briefing" : ""));
+        s.Add((alike ? (one || p.Jobs[0].Told == Told.Nothing ? "" : "all: ") + Does(p.Jobs[0]) : string.Join(", ", p.Jobs.Select((j, i) => $"{Name(i)} {Does(j)}"))) + (p.Briefed ? ", keys pressed in the briefing" : "") + (p.First < 0 ? "" : one ? ", quickly" : $", {Name(p.First)} first and the {(p.Jobs.Length == 2 ? "other" : "others")} right after it"));
         if (p.Cue != Cue.Never) s.Add($"{p.Cue switch { Cue.Time => $"at {p.When:0.#} s", Cue.Horn => "at the first horn", Cue.WhileHorn => "while a horn is up", Cue.Gone => $"once {Marks[p.Of].Name} are dead", _ => $"once the later {RuleText.TypeNames(Marks[p.Of].Late)} are seen" }} {(p.Who < 0 ? one ? "" : "everybody to " : Name(p.Who) + " to ")}{On(p.To)}"); if (p.Again) s.Add("a new attack click whenever they stand about"); return string.Join("; ", s);
     }
 }
