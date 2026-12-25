@@ -58,6 +58,17 @@ public partial class Calls : Node
     /// <summary>The page has opened on this package. Its call is known, and not blown.</summary>
     public static void Look(Package? p) => _shown = PackageCall.Of(p).Key;
     static string _shown = "";
+    /// <summary>What the call of a package with this sign tells, for whoever wants to look it up.</summary>
+    public static string Words(PackageSign s)
+    {
+        string way = s.Main switch
+        {
+            Sign.Back => "Its call falls: it steps back.", Sign.In => "Its call rises: it closes in.", Sign.Around => "Its call turns: it goes round them.", Sign.Stands => "Its call stays on one note: they stand their ground.",
+            Sign.Keg => "Its call runs up, like fire along a fuse.", Sign.Hook => "Its call leaps up and drops back, like a hook.", Sign.Beam => "Its call rocks between two notes, from friend to friend.", Sign.Field => "Its call drops at the end, as when something is switched off.", Sign.Horn => "Its call knocks twice and leaps up: your captain blows his horn.",
+            Sign.Place => "Its call has a low horn under it: it keeps to a place.", _ => "Its call breaks off: there are no rules to follow.",
+        };
+        return s.Place > 0 && s.Main != Sign.Place ? way + " The low horn under it: it also keeps to a place." : way;
+    }
     /// <summary>A borrowed package went back: one stroke, and no call.</summary>
     public static void Back(Func<float>? side = null) { if (!On) Sfx.Play("package", .7f); else _it!.Beat(_it.Take(side), false, .7f); }
     /// <summary>The finger came off a key, or off all of them. A tap is heard out; a note that was held stops.</summary>

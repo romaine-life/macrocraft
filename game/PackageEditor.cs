@@ -38,7 +38,7 @@ public partial class PackageEditor : VBoxContainer
     public override void _Ready()
     {
         // The flag stays while the header is made anew, so that whoever changes a rule sees it change.
-        _flag = new FlagView(() => P, 48, null, FlagLook.Ours, true) { SizeFlagsVertical = SizeFlags.ShrinkBegin }; var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 14); AddChild(top.With(_flag, _head.Fill())); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
+        _flag = new FlagView(() => P, 48, null, FlagLook.Ours, true) { SizeFlagsVertical = SizeFlags.ShrinkBegin }; _flag.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Calls.Show(P); }; var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 14); AddChild(top.With(_flag, _head.Fill())); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
         var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); _scroll.AddChild(pad); pad.AddChild(_rules.Fill()); _rules.AddThemeConstantOverride("separation", 6); Rebuild();
     }
 

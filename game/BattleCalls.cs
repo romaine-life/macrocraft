@@ -38,7 +38,7 @@ public partial class BattleScreen
             if (e.Kind != EvKind.PackageSet || e.Value <= 0 || World.GetAny(e.Unit) is not { Team: 0 } u) continue; int squad = Groups.Keys.FirstOrDefault(g => Groups[g].Contains(u.Id), -1); var k = (squad, u.Package?.Name ?? "");
             if (_swaps.TryGetValue(k, out double at) && now - at < 3) { _swaps[k] = now; continue; }
             // Never into the middle of another one. Whoever comes next is heard instead.
-            if (now - Math.Max(_switchedAt, _calledAt) <= PackageCall.Ends) continue; _swaps[k] = _switchedAt = now; Calls.Blow(u.Package, SideOf(squad < 0 ? (IEnumerable<int>)[u.Id] : Groups[squad]), gain: .8f);
+            if (now - Math.Max(_switchedAt, _calledAt) <= PackageCall.Ends) continue; _swaps[k] = _switchedAt = now; IEnumerable<int> all = squad < 0 ? new[] { u.Id } : Groups[squad]; Calls.Blow(u.Package, SideOf(all), gain: .8f);
         }
     }
     readonly Dictionary<(int Squad, string Package), double> _swaps = new();
