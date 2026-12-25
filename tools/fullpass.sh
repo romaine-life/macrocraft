@@ -12,6 +12,34 @@ parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; d
 look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }
 pages() { echo "wait 1;$(look menu)press Lab;$(look lab)press Step back;$(look drill 2)menu;press Packages;$(look packages)key Escape;key F10;$(look tuning)key Escape;key F1;$(look controls)key Escape;press Settings;$(look settings)key Escape;key F9;$(look guide)key Escape;press Skirmish;$(look skirmish)menu;press Harder fights;$(look harder)menu;press Endless;$(look endless)menu;press Rival;$(look rival)doors new;$(look menu-first-start 1.5)won 4;$(look menu-after-4 2)wait 5"; }
 small=; part screens "$(pages)"; small=-small; WINDOW=1280x720 part screens-small "$(pages)"; small=
+# What once went wrong between two keys, two clicks or two pages. "expect" fails unless those words are on screen or in what "say" prints, "expect not" if they are.
+once=(
+  # Every way out of a running endless round says what it costs, and asks once.
+  "endless 3;key Enter;wait .8;key Space;wait .5;key Escape;wait .4;press Leave;wait .4;expect costs the try;key Escape;wait .3;expect not costs the try"
+  "key F9;wait .8;press Try it in the lab;wait .4;expect costs the try;key Enter;wait .6;expect LabScreen"
+  # Enter pressed twice goes on once: somebody still has to be picked, and the page about a finished match stays.
+  "endless 3;key Enter;wait .8;key Space;wait .4;decide 0;until;wait .3;key Enter;key Enter;wait .8;expect Take them"
+  "rival fen 8;wait .5;key Enter;wait .8;key Space;wait .4;decide 0;until;wait .3;key Enter;key Enter;wait .8;expect The match is over"
+  # A drill by hand is still one after its packages were changed.
+  "lab step-back;press By hand;wait .8;key F4;wait .8;press + New package;wait .4;slide 1 .8;wait .4;key F4;wait .9;expect ByHand"
+  # The page of buildings starts no fight, and training somebody does.
+  "skirmish Recruit Steady;key J;key 5;wait .3;click 1376,1033;wait .3;key V;wait .1;expect placing=Tower;expect briefing;key Escape;wait .2;click 1376,948;wait .4;expect not briefing"
+  # The hand holds a building or an order, never both.
+  "speed 8;clock 40;speed 1;key N;key X;wait .1;expect placing=Barracks;key A;wait .1;expect aim=Attack;expect not placing;key N;key X;wait .1;expect placing=Barracks;expect not aim="
+  # A package key held down while the clock stands still counts for good.
+  "fight overrun;key Space;speed 6;until;speed 1;until Take over there;press Take over there;wait .5;keydown Q;wait .8;keyup Q;wait .2;expect packaged=10"
+  # A key with Ctrl goes before the base's own on the same key, and Enter takes no order.
+  "bind hold Ctrl+Z;fight home-fire;wait .5;key Space;key F2;key Ctrl+Z;wait .2;expect orders=Hold;bind hold H"
+  "menu;key F1;wait .5;press Change keys;wait .5;press H;wait .2;key Enter;wait .2;expect Press another key;key Escape;key Escape;wait .3;key Escape;wait .3;expect MenuScreen"
+  # The keys of the other panels work on the Packages page, and the build plans leave a replay where it is.
+  "key F4;wait .8;key F10;wait .5;expect TuningPanel;key F10;wait .4;expect PackagesScreen;key F9;wait .8;expect GuideScreen;key Escape;wait .3"
+  "skirmish Recruit Steady;key Space;speed 8;clock 24;speed 1;decide 0;until;wait .5;press Watch replay;wait .3;seek .3;key Space;wait .3;key Escape;wait .4;press Build plans;wait .6;key Escape;wait .4;key Escape;wait .4;expect given=1"
+  # Every page shows the keys as they are now, and names none that does something else there.
+  "skirmish Recruit Steady;key Space;key F3;wait .3;expect Hide (F3);bind orders L;bind plan1 F6;wait .3;expect Hide (L);expect F6  Steady;bind menu2 F10;key Escape;key Escape;wait .3;expect Paused;expect not Tuning (F10);bind orders F3;bind plan1 Y;bind menu2 None;wait .2;expect Tuning (F10)"
+  # The wheel beside a card doesn't close it. A click does.
+  "press Settings;wait .5;wheel 20,500 1;wait .3;expect SettingsPage;click 20,500;wait .4;expect not SettingsPage"
+)
+part once "$(printf '%s;' "${once[@]}")"
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
 mapfile -t fights < <(grep -ohP '\bId = "\K[a-z0-9-]+' sim/Campaign.cs sim/Challenges.cs)
 # Four in a row, because on a busy PC the wait for a place takes longer than the fights.
