@@ -77,7 +77,8 @@ public class BotTests
     [Fact] public void StandsItsGroundWhenItMeansTo()
     {
         // A player who has decided to stand and shoot never walks away, not even from an enemy that is touching the squad.
-        var stand = new BotPlan { Step = StepWay.None, Room = 0, Dodge = false, Swing = false };
+        // Nor does a captain's flag change their mind: whoever reads it steps toward a hound.
+        var stand = new BotPlan { Step = StepWay.None, Room = 0, Dodge = false, Swing = false, ReadsFlags = false };
         foreach (var id in new[] { "overrun", "stop-running", "two-fronts" })
         {
             var w = HumanBot.Play(Fight(id), new Tuning(), BotSkill.Good, stand, 1);
