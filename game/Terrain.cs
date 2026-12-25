@@ -22,11 +22,11 @@ public static class Terrain
     static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     static readonly List<(string Key, Node3D Made)> Kept = new();
-    /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant.</summary>
+    /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant. Room for the whole campaign, because the main menu shows any of it.</summary>
     public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow)
     {
         string key = $"{top} {w} {h} {string.Join(' ', walls)}"; int i = Kept.FindIndex(x => x.Key == key);
-        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top); Kept.Add((key, n)); if (Kept.Count > 6) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
+        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top); Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
         else { Kept.Add(Kept[i]); Kept.RemoveAt(i); i = Kept.Count - 1; }
         into.AddChild(Kept[i].Made.Duplicate());
     }
@@ -44,11 +44,18 @@ public static class Terrain
         int nw = (int)(w * 2) + 2, nh = (int)(h * 2) + 2; var tone = new float[nw * nh]; var width = new float[nw * nh];
         for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++) { tone[y * nw + x] = n.GetNoise2D(x / 2f, y / 2f); width[y * nw + x] = n.GetNoise2D(x * .85f, y * .85f + 700); }
         float Mix(float[] f, float x, float y) { int x0 = (int)(x *= 2), y0 = (int)(y *= 2); x -= x0; y -= y0; int o = y0 * nw + x0; return Mathf.Lerp(Mathf.Lerp(f[o], f[o + 1], x), Mathf.Lerp(f[o + nw], f[o + nw + 1], x), y); }
+        // No path shows further out than this, so each stretch of one is measured only against the ground around it.
+        const float far = 2.42f; var near = new float[iw * ih]; Array.Fill(near, 1e9f);
+        foreach (var p in paths) for (int i = 1; i < p.Length; i++)
+        {
+            var a = p[i - 1]; var d = p[i] - a; int x0 = Math.Max(0, (int)((MathF.Min(a.X, p[i].X) - far) * res)), x1 = Math.Min(iw - 1, (int)((MathF.Max(a.X, p[i].X) + far) * res)), y0 = Math.Max(0, (int)((MathF.Min(a.Y, p[i].Y) - far) * res)), y1 = Math.Min(ih - 1, (int)((MathF.Max(a.Y, p[i].Y) + far) * res));
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) near[y * iw + x] = MathF.Min(near[y * iw + x], Toward(new((x + .5f) / res, (y + .5f) / res), a, d));
+        }
         System.Threading.Tasks.Parallel.For(0, ih, y =>
         {
             for (int x = 0; x < iw; x++)
             {
-                float gx = (x + .5f) / res, gy = (y + .5f) / res, d = PathAt(paths, gx, gy), rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
+                float gx = (x + .5f) / res, gy = (y + .5f) / res, d = MathF.Sqrt(near[y * iw + x]), rock = ToWalls(walls, gx, gy), edge = MathF.Min(MathF.Min(gx, w - gx), MathF.Min(gy, h - gy)); int o = (y * iw + x) * 4;
                 float wide = .75f + Mix(width, gx, gy) * .9f; px[o] = B(1 - Smooth(wide * .25f, wide + .75f, d)); px[o + 1] = B(1 - Smooth(.1f, 1.5f, rock)); px[o + 2] = B(.5f + Mix(tone, gx, gy) * .75f); px[o + 3] = B(1 - Smooth(.05f, .3f, edge));
             }
         });
@@ -87,9 +94,11 @@ public static class Terrain
     static float PathAt(List<Vector2[]> paths, float x, float y)
     {
         float best = 1e9f; var q = new Vector2(x, y);
-        foreach (var p in paths) for (int i = 1; i < p.Length; i++) { var a = p[i - 1]; var d = p[i] - a; float t = Math.Clamp((q - a).Dot(d) / MathF.Max(1e-6f, d.LengthSquared()), 0, 1); best = MathF.Min(best, (q - a - d * t).LengthSquared()); }
+        foreach (var p in paths) for (int i = 1; i < p.Length; i++) best = MathF.Min(best, Toward(q, p[i - 1], p[i] - p[i - 1]));
         return MathF.Sqrt(best);
     }
+    /// <summary>How far a point is from one stretch of path, squared.</summary>
+    static float Toward(Vector2 q, Vector2 a, Vector2 d) { float t = Math.Clamp((q - a).Dot(d) / MathF.Max(1e-6f, d.LengthSquared()), 0, 1); return (q - a - d * t).LengthSquared(); }
 
     // ------------------------------------------------------------------ scatter
 
