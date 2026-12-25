@@ -9,7 +9,7 @@ public static class Challenges
 {
     static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), TheSlowWalk(), NobodyGetsPast(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheWayOut(), FourGates(), TheBigOne() });
     public static IReadOnlyList<Scenario> All => _all.Value;
-    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { });
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome() });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
     public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
@@ -109,7 +109,7 @@ public static class Challenges
         Brief = "They all want to reach the ring behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
         Hint = "A cork is only useful in the bottle.",
         Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.",
-        Given = { Packages.Encircle(), Packages.Kite(), Packages.Bombard(), Packages.Bulwark() }, Gate = new(7, 17), LetPast = 4, SurviveFor = 55,
+        Given = { Packages.Encircle(), Packages.Kite(), Packages.Bombard(), Packages.Bulwark() }, Gate = new(7, 17), LetPast = 2, SurviveFor = 55,
         Squads =
         {
             new(0, UnitKind.Shieldbearer, 5, 19, 17) { Group = 1, PerRow = 5 }, new(0, UnitKind.Rifle, 8, 15, 17) { Group = 2, PerRow = 8 }, new(0, UnitKind.Lobber, 2, 11, 17) { Group = 3 },
@@ -149,11 +149,11 @@ public static class Challenges
             new(0, UnitKind.Worker, 1, 8, 16) { Porter = true, March = [new(23, 16), new(45, 17), new(61, 27), new(71, 16)] },
             new(0, UnitKind.Rifle, 9, 12, 16) { Group = 1, PerRow = 5 }, new(0, UnitKind.Brawler, 6, 4, 16) { Group = 2, PerRow = 6 },
             new(1, UnitKind.Decoy, 2, 34, 5) { Attack = new(20, 14), Delay = 3, Package = Packages.Bait() },
-            new(1, UnitKind.Runner, 7, 3, 28) { At = 12, Attack = new(20, 16), Package = Robber() },
+            new(1, UnitKind.Runner, 6, 3, 28) { At = 12, Attack = new(20, 16), Package = Robber() },
             new(1, UnitKind.Decoy, 2, 34, 28) { At = 16, Attack = new(27, 17), Package = Packages.Bait() },
             new(1, UnitKind.Brawler, 5, 34, 4) { At = 22, Attack = new(30, 16), Package = Robber() },
             new(1, UnitKind.Decoy, 2, 56, 4) { At = 27, Attack = new(42, 14), Package = Packages.Bait() },
-            new(1, UnitKind.Runner, 8, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
+            new(1, UnitKind.Runner, 7, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
             new(1, UnitKind.Brawler, 5, 72, 4) { At = 40, Attack = new(56, 24), Package = Robber() },
         },
     };
@@ -183,12 +183,28 @@ public static class Challenges
         Id = "dead-air", Title = "Dead air", About = "A jammer", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
         Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
         Hint = "Orders still work in there. Your runners are hiding behind the wall, and nobody has seen them yet.",
-        Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the field by hand. After that the package can do its job again.",
+        Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the brawlers by hand. After that the package can do its job again.",
         Given = { Packages.Kite(), Packages.Press(), Packages.Encircle() },
         Squads =
         {
             new(0, UnitKind.Rifle, 11, 14, 19) { Group = 1, PerRow = 6 }, new(0, UnitKind.Runner, 6, 33, 9) { Group = 2, PerRow = 3 },
             new(1, UnitKind.Brawler, 14, 55, 19) { Attack = new(12, 19), Delay = 1, Package = Packages.Chaser(), PerRow = 7 }, new(1, UnitKind.Jammer, 1, 60, 19) { Attack = new(12, 19), Delay = 1.5f, Package = Packages.Smother() },
+        },
+    };
+
+    /// <summary>Kegs are spent once. A package can't know that more are coming, so it uses them all on the first lot.</summary>
+    static Scenario SaveSome() => new()
+    {
+        Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
+        Brief = "Runners, in three packs, from three sides. Your rifles can't stop one pack on their own. Your kegs can, but each goes off once.",
+        Hint = "Your kegs are squads 2, 3 and 4. Leave a squad on Manual and it waits where you put it.",
+        Lesson = "Roll in is right, for one squad at a time. Give it to all of them and they all go at the first pack, and then there's nothing left for the other two. One squad of kegs for each pack, let go when the pack is close together.",
+        Given = { Packages.RollIn(), Packages.Press(), Packages.Kite() },
+        Squads =
+        {
+            new(0, UnitKind.Rifle, 7, 17, 20) { Group = 1, PerRow = 7 }, new(0, UnitKind.Keg, 4, 7, 13) { Group = 2, PerRow = 4 }, new(0, UnitKind.Keg, 4, 7, 27) { Group = 3, PerRow = 4 },
+            new(1, UnitKind.Decoy, 6, 38, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Bait(), PerRow = 3 },
+            new(1, UnitKind.Runner, 12, 52, 5) { At = 11, Attack = new(16, 20), Package = Packages.Chaser(), PerRow = 4 }, new(1, UnitKind.Runner, 14, 52, 35) { At = 24, Attack = new(16, 20), Package = Packages.Chaser(), PerRow = 4 },
         },
     };
 

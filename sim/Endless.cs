@@ -136,7 +136,7 @@ public static class EndlessRounds
                 Say("Dug in", "Lobbers and harpooners behind walls, with brawlers to guard them. They'll wait for you.", "You have to go to them. Waiting won't help."); s.Walls = [new(36, 8, 3, 7), new(36, 21, 3, 7), new(22, 16, 3, 4)]; s.Muster = (15, 18);
                 Send(UnitKind.Lobber, .4f, 48, 18, null, 0, Challenges.Nest()); Send(UnitKind.Harpooner, .25f, 43, 11); Send(UnitKind.Brawler, .35f, 44, 24); break;
             case 7:
-                Say("Dead air", "Brawlers around a jammer. Inside its field your packages do nothing.", "The field reaches 7 or so. A lobber reaches 10."); s.Walls = [new(27, 7, 3, 5), new(27, 24, 3, 5)];
+                Say("Dead air", "Brawlers around a jammer. Inside its field your packages do nothing.", "It breaks easily, if somebody gets to it. Orders still work in there."); s.Walls = [new(27, 7, 3, 5), new(27, 24, 3, 5)];
                 { int jam = 1 + again + (int)(money / 2500); s.Squads.Add(new(1, UnitKind.Jammer, jam, 46, 18) { Attack = home, Delay = 1.5f, Package = Packages.Smother(), PerRow = 1 }); money -= jam * t[UnitKind.Jammer].Cost; } Send(UnitKind.Brawler, 1, 48, 18, home); break;
             case 8:
                 Say("The slow walk", "Runners and rifles, all after the porter. Get it to the green ring.", "The porter won't hurry and won't stop for anyone."); s.Width = 64; s.Walls = [new(24, 0, 8, 10), new(24, 26, 8, 10), new(42, 14, 3, 8)]; s.Muster = (19, 18); s.BringHome = 1;
