@@ -1,23 +1,20 @@
 # Glossary
 
-Terms used in this repo. Add new or renamed terms here as they come up.
+Every term of the game and of these pages stands here once, under the name the game uses now. New ones go at the end. The units have a page of their own: [units.md](units.md).
 
-- **Behavior**: a reusable program attached to a unit or group that decides its actions each tick (movement, targeting, when to fire). Packaged behaviors ship with the game; custom behaviors are player-authored.
-- **Cooldown**: the delay after a weapon fires before it can fire again.
-- **Focus fire**: several units attacking the same target, picked by a rule.
-- **Kite / kiting**: attacking an enemy while staying out of its reach, usually by retreating between shots.
-- **Macro**: big-picture play: economy, production, build order, army composition.
-- **Micro**: fine control of individual units in combat.
-- **Stutter-step / flicker-shot**: moving between shots and stopping only for the instant the weapon is ready, so you lose as little movement as possible.
+- **Reload**: the wait between two shots or blows. In the code: `Cooldown`.
+- **Kite / kiting**: backing away between shots, so that an enemy with a shorter reach never gets there. Also the name of the package that does it.
+- **Macro**: the big picture: workers, minerals, buildings, and which soldiers to make.
+- **Micro**: steering single units and squads in a fight.
 - **Package**: a unit's program, in three parts: *Attack* (what the attack command means), *Left alone* (what it does with no orders: nearly always the same as Attack once an enemy is close enough, sometimes rules of its own) and *Reflexes* (what may interrupt anything, even a move).
-- **Rule**: one line of a package: conditions, then an action. The first rule that can act wins.
+- **Rule**: one line of a package: conditions, then an action. A unit reads its rules from the top and follows the first one that can act.
 - **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
-- **Standing order**: the simplest line of a build plan: what to train, at how many minerals, up to how many.
+- **Standing orders**: what the lab calls the build plan a base follows there. In the code, a `StandingOrder` is the simplest line a plan can have: what to train, at how many minerals, up to how many.
 - **Recoil**: a rifle that has not moved since its last shot reloads slowly.
 - **Lab**: where packages are tried out: drills, campaign fights and your own matchups, with no orders given after the start.
 - **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
-- **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
+- **Varied run**: one run of a fight from a **varied start** (below). The lab plays 100 of them after every change, to see whether a package is dependable or lucky.
 - **Where it turned**: the last moment the losing side was still nearly as far ahead as it ever was, in the clash that decided the fight. From there it only slid. The replay marks it when there was no last chance.
 - **Cause**: the one thing that, taken away, would have clearly changed a fight. Only the most exact of the causes that mattered is named.
 - **Inquest**: finding the cause of a loss by playing the fight again with one thing taken away at a time (`sim/Inquest.cs`). Never called that on screen.
@@ -34,6 +31,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Why** (lab, pauses and replays): a picked unit's rules at one moment, each condition marked true or false with the value it looked at.
 - **What if** (lab): holding a run at one moment, changing a rule, and seeing the rest play out next to what really happened.
 - **Unattended**: a fight played with one attack order per squad and no hands after that. Squads that stand idle are sent at the next enemy they can see, or the next place enemies start.
+- **Tick**: one step of a fight. There are 30 in a second.
 - **Hunt**: a search for one package that wins every fight when every unit has it, unattended.
 - **Champion**: one of the strongest packages a hunt has found. They are kept in `tools/balance/Champions.cs` and start every new hunt.
 - **Try every value** (lab): right-clicking a number plays the fight across its whole range and draws how well each value did.
@@ -54,6 +52,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Round** (endless): one fight of a run. Not a **wave**, which is a group that arrives later in the same fight.
 - **Tries**: how often a run may still go into a fight. Winning gives the try back, and every fifth round beaten gives one more, up to three.
 - **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.
+- **Draft** (of a harder fight): one that is not good enough yet. Only the tests and the balance tool see it.
 - **Heat**: how hard a fight is right now, from 0 to 1, worked out from how much is happening and how badly it goes for the player. It decides how much of the battle music plays.
 - **Borrow**: holding a package key instead of tapping it. The units go back to their old package when the key comes up.
 - **Key hint**: one line over the squads that names a quicker key, shown once ever, right after the player did the same thing the long way twice. Also said once when a squad walks into enemies on a right-click.
@@ -87,7 +86,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Overtime**: ten seconds of double speed for a building, ordered by hand. At a depot, minerals brought in meanwhile count for more. Then it needs a rest.
 - **Doctrine**: a lasting improvement for the whole army, learned in a workshop. A side gets one per game.
 - **People** / **fed**: everyone who walks. Each depot feeds a fixed number of them, and nobody can be trained beyond that.
-- **Workshop**: makes lobbers, kegs, harpooners and jammers, and learns doctrines. **Tower**: a building that shoots.
+- **Depot**: the heart of a base. Workers are trained there and bring their minerals there, and it feeds people. In a skirmish, a side without one has lost. **Barracks**: makes rifles, brawlers and shieldbearers, in a skirmish also runners and medics, and in a campaign fight also lobbers.
+- **Workshop**: makes lobbers, kegs, harpooners and jammers, and learns doctrines. It needs a barracks first. **Tower**: a building that shoots.
 - **Raid**: an attack on workers instead of soldiers.
 - **Scout** (build plan): a worker sent once to look at the enemy's base.
 - **By hand**: fighting a drill with no package, to compare your own orders with what a package does.

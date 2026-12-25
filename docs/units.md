@@ -29,7 +29,7 @@ What each one is for, the question it asks of the player, and what beats it. Num
 
 ## Enemy packages for them
 
-`Packages.ShortFuse` (kegs at the nearest thing: feed it a shieldbearer), `Fisher` (throws straight at the weakest: keep walking sideways), `FieldMedic` (always turns to whoever is worst off: spread your damage to keep its beam weak), `Smother` (field up as soon as two of you are near, then stays about 5 behind the others: click it), `MedicsFirst` (brawlers or runners that go past everyone to reach your medics: put somebody in the way). `Packages.Usual(kind, enemy)` gives a sensible package for any kind.
+`Packages.ShortFuse` (kegs at the nearest thing: feed it a shieldbearer), `Fisher` (throws straight at the weakest: keep walking sideways), `FieldMedic` (always turns to whoever is worst off: spread your damage to keep its beam weak), `Smother` (field up as soon as two of you are near, then keeps about 5 away from you: click it), `MedicsFirst` (brawlers or runners that go past everyone to reach your medics: put somebody in the way). `Packages.Usual(kind, enemy)` gives a sensible package for any kind.
 
 ## Hands against packages
 
