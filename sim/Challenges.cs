@@ -310,16 +310,16 @@ public static class Challenges
     {
         Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, Table = TableTop.Dusk, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs. Fourteen of theirs are lobbers, in two groups at the back, and nothing pleases a lobber like a crowd. You can't steer eighty units by hand. You can decide what they know.",
-        Hint = "Once the fight has started, nobody looks after their lobbers. And you have fourteen runners.",
+        Hint = "Once the fight has started, nobody looks after their lobbers. And the south is empty.",
         Lesson = "They want all of you in one heap. So stay where you are, shields in front, and let them come. A package for every squad keeps that going by itself, and your hands are free to take the runners along the edge and round to the lobbers.", Answers = [Fault.Package, Fault.Shell],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Headhunter(), Packages.Bombard() },
         Squads =
         {
             new(0, UnitKind.Shieldbearer, 10, 20, 28) { Group = 1, PerRow = 10 }, new(0, UnitKind.Brawler, 14, 17, 28) { Group = 2, PerRow = 14 }, new(0, UnitKind.Rifle, 30, 12, 28) { Group = 3, PerRow = 15 }, new(0, UnitKind.Lobber, 6, 8, 28) { Group = 4, PerRow = 6 }, new(0, UnitKind.Runner, 14, 14, 48) { Group = 5, PerRow = 4 }, new(0, UnitKind.Medic, 6, 10, 28) { Group = 6, PerRow = 6 },
             new(1, UnitKind.Shieldbearer, 12, 62, 28) { Attack = new(14, 28), Delay = 2, Package = Packages.Wall(), PerRow = 12, Band = 1 }, new(1, UnitKind.Rifle, 20, 67, 28) { Attack = new(16, 28), Delay = 2.5f, Package = Packages.Behind(), PerRow = 10, Band = 1, Captain = Flag.Hound },
-            new(1, UnitKind.Brawler, 14, 64, 10) { Attack = new(14, 24), Delay = 3, Package = Packages.Chaser(), PerRow = 7, Band = 2, Captain = Flag.Ram },
+            new(1, UnitKind.Brawler, 14, 62, 12) { Attack = new(14, 24), Delay = 3, Package = Packages.Chaser(), PerRow = 7, Band = 2, Captain = Flag.Ram },
             new(1, UnitKind.Lobber, 7, 72, 19) { Attack = new(22, 20), Delay = 2.5f, Package = Packages.Gunner(), PerRow = 7 }, new(1, UnitKind.Lobber, 7, 72, 37) { Attack = new(22, 36), Delay = 2.5f, Package = Packages.Gunner(), PerRow = 7 },
-            new(1, UnitKind.Runner, 20, 70, 48) { Attack = new(12, 30), Delay = 6, Package = Packages.Pack(), PerRow = 5 },
+            new(1, UnitKind.Runner, 20, 68, 6) { Attack = new(10, 24), Delay = 5, Package = Packages.Pack(), PerRow = 5 },
         },
     };
 }
