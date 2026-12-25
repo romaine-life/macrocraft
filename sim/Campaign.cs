@@ -31,11 +31,12 @@ public static class Campaign
     /// <summary>
     /// What it is about: a shield stops nothing once six brawlers stand round it, and no hand can send fifteen of them to a side of their own at the same moment.
     /// The numbers belong together. Encircle has to win from any start, a plain attack has to lose from any, and good hands should win one time in four.
+    /// They keep their ring until somebody touches it. When each of them set out at whoever came near, it was enough to step up to them and back once, and to fight them as they came.
     /// </summary>
     static Scenario Ring() => new()
     {
         Id = "ring", HandsFirst = true, Title = "All sides", Width = 42, Height = 28, Table = TableTop.Snow, ClearDay = true,
-        Brief = "This time the brawlers are yours. Their shieldbearers stand in a ring, backs together, and a shield stops nearly everything that comes from the front. Go near, and all of them come for you.",
+        Brief = "This time the brawlers are yours. Their shieldbearers stand in a ring, backs together, and a shield stops nearly everything that comes from the front. They stay there until you touch one of them. Then all of them come for you.",
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
         Lesson = "On their own, brawlers crowd in on one side, right where the shields are. Encircle sends each one to a different side of the same enemy, and every side adds damage. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
         Given = { Packages.Encircle() },

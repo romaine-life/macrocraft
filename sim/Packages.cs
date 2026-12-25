@@ -70,13 +70,15 @@ public static partial class Packages
         Attack = { R(Act.AimNearest), R(Act.Regroup, C(Cond.NoEnemyWithin, 5)), R(Act.Shoot) }, LeftAlone = { R(Act.Shoot, C(Cond.EnemyWithin, 3)), R(Act.HoldStill) },
     };
     /// <summary>
-    /// A ring that waits. Nobody moves until somebody comes near, and then all of them do. They only go home once nobody is near:
-    /// whoever turns round in front of you shows you his back, and then even Kite beats them.
+    /// A ring that nobody can pull apart. It lets people come and go, and hits only whoever steps right up to it. But touch one of them, and all of them come.
+    /// When each of them set out as soon as somebody was near, they came one by one, and whoever turned back in front of them fought three at a time.
+    /// It says itself how far is too far from the spot, so the usual leash does not count. With that one, those from the far side stopped halfway, and even Kite pulled them apart.
     /// </summary>
     public static Package BackToBack() => new()
     {
-        Name = "Back to back", Note = "Waits in a ring. Come near and all of them go for you.",
-        Attack = { R(Act.AimNearest), R(Act.BackToSpot, C(Cond.FarFromSpot, 20), C(Cond.NoEnemyWithin, 9)), R(Act.Shoot) }, AloneWithin = 9,
+        Name = "Back to back", Note = "Waits in a ring. Touch one, and all of them come for you.",
+        Attack = { R(Act.AimNearest), R(Act.Shoot) },
+        LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, 2)), R(Act.Shoot, C(Cond.FriendAttacked, 14)), R(Act.BackToSpot, C(Cond.FarFromSpot, 1)), R(Act.HoldStill) },
     };
     public static Package Behind() => new()
     {
