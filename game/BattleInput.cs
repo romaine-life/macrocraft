@@ -11,7 +11,7 @@ public partial class BattleScreen
     /// <summary>In a mixed selection, the kind that package keys go to. Null means everyone.</summary>
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
-    Vector2? _dragFrom; readonly EdgePush _edge = new(); Vector2 _mouse => new(_edge.At.X, _edge.At.Y); V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
+    Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
     readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
@@ -26,17 +26,15 @@ public partial class BattleScreen
     public override void _Input(InputEvent ev)
     {
         if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return; Hurry(ev);
-        // The second half of a double-click on "Retry" or "Next fight" still belongs to that button.
-        if (JustHere && ev is InputEventMouseButton { DoubleClick: true }) { GetViewport().SetInputAsHandled(); return; }
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
-            _edge.Moved(new(m.Position.X, m.Position.Y)); if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
+            _mouse = m.Position; _outUntil = 0; if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
             if (_dragFrom is { } a) Box(a, _mouse);
         }
         else if (ev is InputEventMouseButton { Pressed: false } b)
         {
-            _edge.Found(new(b.Position.X, b.Position.Y)); if (b.ButtonIndex == MouseButton.Middle) _grab = null;
+            _mouse = b.Position; if (b.ButtonIndex == MouseButton.Middle) _grab = null;
             if (b.ButtonIndex == MouseButton.Left && _dragFrom is { } from) { _dragFrom = null; Preview.Clear(); Select(from, b.Position, b.ShiftPressed, b.CtrlPressed); }
         }
     }
@@ -44,19 +42,19 @@ public partial class BattleScreen
     public override void _UnhandledInput(InputEvent ev)
     {
         if (Covered) return;
-        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _edge.Found(new(b.Position.X, b.Position.Y)); if (_base?.Click(b) != true) Button(b); }
+        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
     public override void _Notification(int what)
     {
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
-        if (World != null && what == NotificationWMMouseExit && IsInsideTree()) { var v = GetViewport().GetVisibleRect().Size; _edge.Left(new(v.X, v.Y), Clock); }
+        if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
-        if (World != null && what is (int)NotificationReady or (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
+        if (World != null && what is (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
         if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
-    /// <summary>Asks where the mouse is, after a time in which this fight was not told: before it began, or under a panel.</summary>
-    void FindMouse() { var at = Main.Auto == null || AutoPlay.Real ? GetViewport().GetMousePosition() : AutoPlay.Mouse; _edge.Found(new(at.X, at.Y)); }
+    /// <summary>Asks the window where the mouse is. Until it moves, or when it moved behind a panel, nobody has told the fight.</summary>
+    void FindMouse() { if (Main.Auto == null) _mouse = GetViewport().GetMousePosition(); }
     void LetGo()
     {
         Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
@@ -196,7 +194,6 @@ public partial class BattleScreen
     {
         var key = k.Keycode;
         if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.Press(k) != true) _hud.OpenMenu(); return; }
-        if (!Started && JustHere && _cameWith.Contains(key)) return;
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
         if (_base != null && !Replaying && _base.Press(k)) return;
@@ -215,7 +212,7 @@ public partial class BattleScreen
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
             case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;
-            case "restart": if (Started) Retry(); else _hud.Say("Press Space to start."); break; case "menu2": _hud.OpenMenu(); break;
+            case "restart": Retry(); break; case "menu2": _hud.OpenMenu(); break;
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
         }
@@ -245,12 +242,12 @@ public partial class BattleScreen
         if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
         {
             if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
-            World.Issue(SquadNumbers.Order(g, own)); // rules can ask about "another of my squads", and squads are what the player says they are
+            World.Issue(new(0, OrderKind.Idle, own, Group: g)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }
         Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
         ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
-        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down("squad" + g, Clock, new(Sel)); } _acted = false; } PickSquad(g, twice);
+        if (!twice) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, Groups.Keys.Where(x => Groups[x].Count > 0 && Sel.SetEquals(Groups[x])).Select(x => (int?)x).FirstOrDefault())); _visit.Down("squad" + g, Clock, new(Sel)); _acted = false; } PickSquad(g, twice);
     }
 
     void Spot(int i, bool save)

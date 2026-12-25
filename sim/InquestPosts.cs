@@ -22,16 +22,9 @@ public sealed partial class Inquest
         // Whoever most of them were aiming at while they were away.
         var after = new Dictionary<UnitKind, int>(); for (int i = 0; i <= f.FirstAway; i += 5) { var us = _rec.Frames[i].Units; foreach (var u in us) if (Ours(u) && Vector2.Distance(u.Pos, post) > Leash && Array.Find(us, x => x.Id == u.Target) is { Id: > 0, Team: 1 } foe) after[foe.Kind] = after.GetValueOrDefault(foe.Kind) + 1; }
         string whom = after.Count == 0 ? "" : ", after " + (after.MaxBy(x => x.Value).Key is var k && _s.Squads.Where(q => q.Team == 1 && q.Kind == k).Sum(q => q.Count) == 1 ? RuleText.TypeName(k) : RuleText.TypeNames(k)); float far = there.Average(u => gate.Distance(u.Pos));
-        // Staying takes being told to, or a package that stays by itself, or one that would on a shorter leash.
-        var ways = new List<Change> { new(tag, -1, null, Hand.Goal), new(tag, -1, _ => null, Hand.Goal) }; foreach (var o in _offer) { ways.Add(new(tag, -1, _ => o)); if (Edits && Shorter(o) is { } tied) ways.Add(new(tag, -1, _ => tied, Hand.Goal)); }
+        // Staying takes being told to, or a package that stays by itself.
+        var ways = new List<Change> { new(tag, -1, null, Hand.Goal), new(tag, -1, _ => null, Hand.Goal) }; foreach (var o in _offer) ways.Add(new(tag, -1, _ => o));
         return new() { Kind = Fault.Goal, Tag = tag, Band = -1, Ways = [.. ways], Much = x => x.Gone.GetValueOrDefault(tag), Say = () => $"{Who(f, tag)} had gone {far:0} away from the gate{whom}." };
-    }
-
-    /// <summary>The same package, but no farther from its spot than a squad may go before it counts as having left. Null if it keeps closer than that anyway, or has no such rule.</summary>
-    static Package? Shorter(Package p)
-    {
-        if (!p.Attack.Exists(r => r.On && r.When.Exists(c => c.Kind == Cond.FarFromSpot && c.Value > Leash))) return null;
-        var q = p.Clone(); foreach (var c in q.Attack.Concat(q.LeftAlone).SelectMany(r => r.When)) if (c.Kind == Cond.FarFromSpot) c.Value = MathF.Min(c.Value, Leash); return q;
     }
 
     /// <summary>Stays by the gate behind it: walks back when it has gone too far, and fights from there.</summary>

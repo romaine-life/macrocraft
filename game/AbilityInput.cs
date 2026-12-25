@@ -19,15 +19,10 @@ public partial class BattleScreen
         // A press that cannot do anything says so, instead of sounding like an order that was taken.
         if (kind == UnitKind.Medic && (friend = Patient(ids, at)) == 0) { No("Point at the friend they should stay with."); return; }
         if (kind == UnitKind.Keg && Under(_mouse, 1) is { } prey) friend = prey;
-        int free = ids.Count(id => World.Get(id) is { } u && (kind == UnitKind.Harpooner ? u.AbilityLeft <= 0 && !u.Helpless : kind == UnitKind.Keg && u.Fuse <= 0 && !World.OnItsWay(u.Order.Kind))) - (_asked.Tick == World.Tick ? _asked.N : 0);
-        if (kind == UnitKind.Harpooner && free <= 0) { No("No hook is ready yet."); return; }
-        if (!Started) Begin(); if (Running) _asked = (World.Tick, 1 + (_asked.Tick == World.Tick ? _asked.N : 0));
+        if (kind == UnitKind.Harpooner && ids.All(id => World.Get(id)!.AbilityLeft > 0)) { No("No hook is ready yet."); return; }
+        if (!Started) Begin();
         _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
-        // One press spends one of them, and how many are left matters most while the next one is being aimed.
-        if (ids.Length > 1 && free > 0) _note.Say(kind == UnitKind.Keg ? free == 1 ? "The last keg" : $"{free - 1} more to send" : free == 1 ? "The last hook" : $"{free - 1} more ready");
     }
-    /// <summary>Presses of the ability key that the battle has not carried out yet. A quick hand fits two of them between two steps.</summary>
-    (int Tick, int N) _asked;
     void No(string why) { _hud.Say(why); Sfx.Play("manual", .6f); }
 
     /// <summary>Pointing at somebody's chest means the spot they stand on, not the ground behind them. Pointing just ahead of them still counts as ahead.</summary>
@@ -69,11 +64,11 @@ public static class AbilityBar
     }
     static string Says(UnitKind k, List<UnitFrame> us)
     {
-        int ready = us.Count(u => u.AbilityLeft <= 0 && u.HookAim <= 0 && !u.Thrown && !u.Dazed);
+        int ready = us.Count(u => u.AbilityLeft <= 0);
         return k switch
         {
             UnitKind.Keg => us.Count == 1 ? "Roll to the mouse and go off there" : $"Send one keg to the mouse, to go off there ({us.Count(u => !World.OnItsWay(u.Order) && u.Fuse <= 0)} left)",
-            UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? $"Throwing{(us.Count == 1 ? "" : ready == 0 ? ", and nobody else is ready" : $", {ready} more ready")}. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Max(1, MathF.Ceiling(us.Min(u => u.AbilityLeft > 0 ? u.AbilityLeft : 1) * us[0].Rest)):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
+            UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? "Throwing. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Ceiling(us.Min(u => u.AbilityLeft) * us[0].Rest):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
             UnitKind.Medic => us.All(u => u.Bandages <= 0) ? "Out of bandages. A few come back every second" : $"Stay with the friend nearest the mouse (bandages {us.Average(u => u.Bandages) * 100:0}%)",
             _ => us.Any(u => u.Field > 0) ? "Lower the field" : "Raise the field",
         };

@@ -7,8 +7,6 @@ public sealed record Drill(string Id, string Title, string Idea, string[] Hints,
     public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Taught(i)) f.Packages[i] = p ?? Starter; return f; }
     /// <summary>The rule whose number is the whole exercise, in the first drills. Their starting package has the rule already, with a bad number in it.</summary>
     public (Part Part, int Rule)? Knob { get; init; }
-    /// <summary>What solving it adds to the player's packages.</summary>
-    public Package[] Prizes => Drills.Rewards.TryGetValue(Id, out var more) ? [Answer, more] : [Answer];
     /// <summary>Friends that bring a package of their own are only there to help.</summary>
     bool Taught(int squad) => Scenario.Squads[squad] is { Team: 0, Package: null };
     /// <summary>

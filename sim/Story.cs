@@ -4,9 +4,7 @@ namespace Macrocraft.Sim;
 /// <summary>What one squad did with its fight. Shares are of the time its units had an enemy close enough to matter.</summary>
 public sealed class SquadStory
 {
-    public int Tag, Size, Left, Shots, Thrown, Caught; public UnitKind Kind; public string Name = "";
-    /// <summary>What it ran for most of its fight, or nothing if that was no package. What it carried on the way there doesn't count.</summary>
-    public string Package = "";
+    public int Tag, Size, Left, Shots, Thrown, Caught; public string Name = "", Package = ""; public UnitKind Kind;
     public float Dealt, Taken, Fighting, Moving, Backing, Waiting, Engaged;
     /// <summary>It carried the same package from start to finish.</summary>
     public bool OnePackage;
@@ -36,7 +34,7 @@ public sealed class Story
     {
         public int Tag; public UnitKind Kind; public int LastHit = -999, LastFire = -999; public int Engaged, Fighting, Backing, Moving, Waiting; public UnitFrame Last; public bool Dead;
     }
-    sealed class Tally { public float Taken, Dealt; public int Shots; public readonly Dictionary<string, int> Used = new(), /* with an enemy around, and nothing for no package */ Fought = new(); /* it hit somebody or was hit while carrying nothing */ public bool Bare; public int Thrown, Caught, Turned; }
+    sealed class Tally { public float Taken, Dealt; public int Shots; public readonly Dictionary<string, int> Used = new(); /* it hit somebody or was hit while carrying nothing */ public bool Bare; public int Thrown, Caught, Turned; }
 
     public static Story Of(Recording rec, Tuning t, int winner, int protect = 0)
     {
@@ -64,9 +62,9 @@ public sealed class Story
             // What everyone with an enemy around is doing right now.
             foreach (var u in f.Units)
             {
-                if (u.Team != 0 || !mine.TryGetValue(u.Id, out var m)) continue; var st = t[u.Kind]; if (u.Package != null) Count(tally[m.Tag].Used, u.Package.Name);
+                if (u.Team != 0 || !mine.TryGetValue(u.Id, out var m)) continue; var st = t[u.Kind]; if (u.Package != null) { var used = tally[m.Tag].Used; used[u.Package.Name] = used.GetValueOrDefault(u.Package.Name) + 1; }
                 float near = st.Range + 3; bool close = now - m.LastHit < World.Rate; if (!close) foreach (var e in f.Units) if (e.Team == 1 && Vector2.Distance(e.Pos, u.Pos) - e.Radius - u.Radius < near) { close = true; break; }
-                if (!close) continue; m.Engaged++; Count(tally[m.Tag].Fought, u.Package?.Name ?? "");
+                if (!close) continue; m.Engaged++;
                 if (Doing(u) == Act.BackAway) m.Backing++; else if (u.Phase != Phase.Ready || (u.Vel.LengthSquared() < .3f && now - m.LastFire < st.Cooldown / Math.Max(.1f, st.PlantedReload) * World.Rate * 1.2f)) m.Fighting++; else if (u.Vel.LengthSquared() >= .3f) m.Moving++; else m.Waiting++;
             }
         }
@@ -75,9 +73,8 @@ public sealed class Story
         foreach (var (tag, a) in tally.OrderBy(x => x.Key == 0 ? 99 : x.Key))
         {
             var us = mine.Values.Where(m => m.Tag == tag).ToList(); float all = Math.Max(1, us.Sum(m => m.Engaged));
-            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = Most(a.Fought) ?? Most(a.Used) ?? "", OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
+            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = a.Used.Count == 0 ? "" : a.Used.MaxBy(x => x.Value).Key, OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
         }
-        static void Count(Dictionary<string, int> all, string what) => all[what] = all.GetValueOrDefault(what) + 1; static string? Most(Dictionary<string, int> all) => all.Count == 0 ? null : all.MaxBy(x => x.Value).Key;
         s.TurnedAt = rec.TurningPoint(s.Won ? 1 : 0);
         // Hooks that caught hardly anybody, where the squad that threw them was a good part of the army.
         if (!s.Won) foreach (var q in s.Squads) if (q.Thrown >= 4 && q.Caught < .4f * q.Thrown && q.Size / (float)Math.Max(1, mine.Count) * (.9f - q.Caught / (float)q.Thrown) >= .22f)

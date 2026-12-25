@@ -4,11 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Pictures of the miniatures themselves. Each kind is photographed once for each side, and every screen shares the result.</summary>
 public static class UnitPicture
 {
-    const int Side = 256; static readonly Dictionary<(UnitKind, int, Flag, bool), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team, Flag Flag, bool Whole)> Waiting = new(); static bool _busy, _stopped; static int _coming; static GradientTexture2D? _back;
-    /// <summary>The graphics card still owes us a picture.</summary>
-    public static bool Coming => _coming > 0;
-    /// <summary>The game is closing: no more pictures are asked for.</summary>
-    public static void Stop() => _stopped = true;
+    const int Side = 256; static readonly Dictionary<(UnitKind, int, Flag, bool), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team, Flag Flag, bool Whole)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
 
     /// <summary>The picture alone, on a clear background. The very first time it is asked for it stays blank for a frame or two, then fills in by itself.</summary>
     /// <param name="flag">Shows him as the captain who carries this flag.</param>
@@ -59,7 +55,7 @@ public static class UnitPicture
         async System.Threading.Tasks.Task Rest(double s) => await Main.I.ToSignal(Main.I.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
         await Rest(.6); foreach (bool whole in new[] { true, false }) foreach (var kind in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier())) for (int team = 0; team < 2; team++)
         {
-            while (_busy || Main.I.Current is BattleScreen { Over: false }) await Rest(.1); if (_stopped) return; if (All.ContainsKey((kind, team, Flag.None, whole))) continue; Get((kind, team, Flag.None, whole)); await Rest(.05);
+            while (_busy || Main.I.Current is BattleScreen { Over: false }) await Rest(.1); if (All.ContainsKey((kind, team, Flag.None, whole))) continue; Get((kind, team, Flag.None, whole)); await Rest(.05);
         }
     }
 
@@ -78,8 +74,8 @@ public static class UnitPicture
     /// <summary>Brings a picture back from the graphics card. Asked for and picked up a few frames later it costs nothing. Waiting for it would stop the game until the card has done everything else it was given.</summary>
     static async System.Threading.Tasks.Task<Image?> Fetch(SubViewport v)
     {
-        if (_stopped || !GodotObject.IsInstanceValid(v)) return null; v.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled; byte[]? got = null;
-        if (RenderingServer.GetRenderingDevice() is { } card && RenderingServer.TextureGetRdTexture(v.GetTexture().GetRid()) is { IsValid: true } t && card.TextureGetFormat(t).Format == RenderingDevice.DataFormat.R8G8B8A8Unorm && card.TextureGetDataAsync(t, 0, Callable.From<byte[]>(d => { got = d; _coming--; })) == Error.Ok && ++_coming > 0)
+        if (!GodotObject.IsInstanceValid(v)) return null; v.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled; byte[]? got = null;
+        if (RenderingServer.GetRenderingDevice() is { } card && RenderingServer.TextureGetRdTexture(v.GetTexture().GetRid()) is { IsValid: true } t && card.TextureGetFormat(t).Format == RenderingDevice.DataFormat.R8G8B8A8Unorm && card.TextureGetDataAsync(t, 0, Callable.From<byte[]>(d => got = d)) == Error.Ok)
             for (int i = 0; i < 90 && got == null; i++) await Main.I.ToSignal(Main.I.GetTree(), SceneTree.SignalName.ProcessFrame);
         if (got is { Length: Side * Side * 4 }) return Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, got);
         if (!GodotObject.IsInstanceValid(v)) return null; var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); return img;

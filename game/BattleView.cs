@@ -25,11 +25,9 @@ public partial class BattleView : Node3D
     static Vector2[][] Ways(Scenario s) => Roads.Of(s).Select(r => r.Select(p => new Vector2(p.X, p.Y)).ToArray()).ToArray();
     /// <summary>Builds the ground of a fight ahead of time. Called on another thread, and once before that with nothing, for what every table shares.</summary>
     public static void Ready(Scenario? s = null) { if (s != null) Terrain.Ready(s.Width, s.Height, s.Walls, s.Table, Ways(s)); else { _ = Terrain.Soft; _ = Models.Paint; } }
-    bool _clearDay;
     public void SetUp(Scenario s)
     {
-        _clearDay = s.ClearDay;
-        _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2); Look = TableLook.Of(s.Table);
+        _w = s.Width; _h = s.Height; _inSight = s.InSight; Focus = new(_w / 2, _h / 2); Look = TableLook.Of(s.Table);
         var air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("070606"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Look.Air, AmbientLightEnergy = Look.AirPower,
@@ -50,6 +48,8 @@ public partial class BattleView : Node3D
     public FogView Fog = null!;
     /// <summary>Set this to watch a replay with only what the player's side could see at the time.</summary>
     public bool OnlySeen;
+    /// <summary>A fight without fog.</summary>
+    bool _inSight;
     /// <summary>True while units the player's side cannot see are shown too. Overlays and picking should follow it.</summary>
     public bool ShowsAll { get; private set; }
 
@@ -117,7 +117,7 @@ public partial class BattleView : Node3D
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
     {
         _before.Clear(); if (k < 0 && older != null) foreach (var u in older.Units) _before[u.Id] = u;
-        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); bool live = !showAll; showAll &= !OnlySeen; ShowsAll = showAll; Fog.Show(b, !showAll && !_clearDay, live, _jumped ? 9 : real);
+        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); bool live = !showAll; showAll = (showAll && !OnlySeen) || _inSight; ShowsAll = showAll; Fog.Show(b, !showAll, live, _jumped ? 9 : real);
         if (b.Ore != null) for (int i = 0; i < _ore.Count; i++) { _ore[i].Visible = b.Ore[i] > 0; _ore[i].Scale = Vector3.One * (.45f + .55f * b.Ore[i]); }
         _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
@@ -140,7 +140,7 @@ public partial class BattleView : Node3D
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         bool jumped = _jumped; _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { var v = _views[id]; Lower(v); if (jumped || !(b.Winner >= 0 && !_ended ? Stay(v) : SlipThrough(v))) v.M.Root.QueueFree(); _views.Remove(id); } _ended = b.Winner >= 0;
-        Topple(dt); DrawChalk(b.Tick); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); DrawReach(b, real); DrawGates(b, dt); DrawEnding(dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
+        Topple(dt); DrawChalk(b.Tick); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); DrawGates(b, dt); DrawEnding(dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
         _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
     }
 
@@ -180,7 +180,7 @@ public partial class BattleView : Node3D
 
     public void Play(Frame f, bool sound)
     {
-        _loud = sound; _deciding = f.Winner >= 0 && !_ended; if (sound) Music.Feel(f); HearHearts(f, sound); HearEyes(f, sound);
+        _loud = sound; _deciding = f.Winner >= 0 && !_ended; if (sound) Music.Feel(f); HearHearts(f, sound);
         foreach (var e in f.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown) PlayHorn(e, sound); else if (e.Kind is EvKind.FlagDown or EvKind.FlagUp) PlayFlag(e, sound); else if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;

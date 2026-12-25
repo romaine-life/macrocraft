@@ -29,10 +29,6 @@ public sealed class Options
     public float Calls { get; set; } = .7f;
     /// <summary>How fast the view moves, as a share of normal.</summary>
     public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true; /* Whoever you play against stands at the table before a round and after it. */ public bool Guest { get; set; } = true;
-    /// <summary>A squad's number held down for an order only lends the squad: letting go brings the old selection back. Off, a number always picks for good, as in StarCraft.</summary>
-    public bool Visits { get; set; } = true;
-    /// <summary>The rules over the orders are folded away to their title.</summary>
-    public bool RulesFolded { get; set; }
     /// <summary>Settings that only a newer version of the game knows. They are kept in the save.</summary>
     [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Newer { get; set; }
 

@@ -25,11 +25,8 @@ public sealed class Shelf(Func<Scenario, bool> open, Func<Scenario, bool> met, I
         var used = Fights.Where(met).SelectMany(s => s.Given).Select(p => p.Name).ToHashSet(); var l = new List<(Package, string, bool)>();
         foreach (var s in Fights.Where(Handed)) foreach (var p in s.Given) l.Add((p, "", !all && !used.Contains(p.Name)));
         foreach (var d in Drills.All) { bool done = solved.Contains(d.Id); string from = $"the drill \"{d.Title}\""; if (done) l.Add((d.Answer, from, true)); if (Drills.Rewards.TryGetValue(d.Id, out var more) && (done || all)) l.Add((more, done ? from : "", done)); }
-        // Fights change what they hand out. What nobody gives any more is there from the start, so nothing is ever out of reach.
-        var given = Fights.SelectMany(s => s.Given).Concat(Drills.Rewards.Values).Select(p => p.Name).ToHashSet(); foreach (var p in Shipped()) if (all || !given.Contains(p.Name)) l.Add((p, "", false)); return Sorted(l);
+        if (all) foreach (var p in Shipped()) l.Add((p, "", false)); return Sorted(l);
     }
-    /// <summary>Whether a list offers a package of this name.</summary>
-    public bool Has(Package p) => Game().Concat(Foes()).Any(x => x.P.Name == p.Name);
     /// <summary>The packages of enemies the player has beaten.</summary>
     public List<Item> Foes() => Sorted(Fights.Where(s => all || won.Contains(s.Id)).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (q.Package!, s.Title, won.Contains(s.Id)))));
     List<Item> Sorted(IEnumerable<(Package P, string From, bool Earned)> l) => l.DistinctBy(x => x.P.Name).Select(x => new Item(x.P, x.From, x.Earned && !seen.Contains(x.P.Name))).OrderByDescending(x => x.New).ToList();
@@ -44,7 +41,7 @@ public sealed class Shelf(Func<Scenario, bool> open, Func<Scenario, bool> met, I
 
 public static partial class Drills
 {
-    /// <summary>Packages that no fight needs. Each comes with the drill about its idea, next to that drill's own answer.</summary>
+    /// <summary>Packages that no fight hands out. Each comes with the drill about its idea, next to that drill's own answer.</summary>
     public static readonly IReadOnlyDictionary<string, Package> Rewards = new Dictionary<string, Package>
     {
         ["decoy"] = Packages.Bodyguard(), ["focus"] = Packages.ShareThemOut(), ["fight-or-run"] = Packages.CatchBreath(), ["wait-for-the-rest"] = Packages.SecondWave(),

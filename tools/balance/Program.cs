@@ -1,4 +1,4 @@
-using Macrocraft.Balance; using Macrocraft.Sim;
+using Macrocraft.Balance;
 // dotnet run -c Release --project tools/balance -- <command>; the commands are listed at the bottom.
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 var rest = args.Skip(1).ToArray(); int Num(int i, int d) => rest.Length > i && int.TryParse(rest[i], out int v) ? v : d;
@@ -23,7 +23,6 @@ switch (args.FirstOrDefault())
     case "search": Search.Run(Num(0, 60)); return 0;
     case "captains": CaptainProbe.Run(rest); return 0;
     case "guide": return GuideReport.Run(rest);
-    case "dare": return Dare.Run(rest, rest.Select(a => int.TryParse(a, out int n) ? n : 0).FirstOrDefault(n => n > 0, EveryFight.Starts));
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1), rest.ElementAtOrDefault(2) ?? "", (int)Num(3, -1)); return 0;
     default: 
         Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
@@ -43,6 +42,5 @@ switch (args.FirstOrDefault())
         Console.WriteLine("captains [us=11] [them=6] [react] [Name=value...]   the same two armies under each flag");
         Console.WriteLine("guide [look|check]                  who beats whom for the field guide: measure and write it down, show it, or say what is out of date");
         Console.WriteLine("war                                 the short war: which packages win which of its seven fights");
-        Console.WriteLine("dare <packages...|everyone> [campaign|fight ids...] [starts]   one package in every fight with nobody steering, as \"Every fight\" on the packages page counts it");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }

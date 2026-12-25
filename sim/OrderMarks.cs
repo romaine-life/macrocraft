@@ -123,7 +123,6 @@ public sealed class OrderMarks
         string what = All[no].IsKey ? "key" : "click"; int n = s.Values.Length, first = s.Values[0] < 0 ? 1 : 0, at = Array.FindIndex(s.Values, v => MathF.Abs(v - now) < .001f), best = Enumerable.Range(first, n - first).MaxBy(v => (s.Pass(v).Rate, s.Health(v))); var won = Enumerable.Range(0, n).Select(v => (int)MathF.Round(s.Pass(v).Rate * 100)).ToArray(); var good = s.AsGood;
         string you = Tick(now) == All[no].Given ? "You gave it" : "You have it"; if (first == 1 && s.Beats(0, best)) return $"Leaving this {what} out wins {won[0]} of 100, more than giving it at any moment. {you} at {Clock(now)}{(at < 0 ? "" : $", which wins {won[at]}")}.";
         if (won.Max() <= 2) return $"Hardly any run goes well at any moment, so the moment of this {what} isn't what lost the fight."; if (won.Min() >= 98) return first == 1 ? $"It goes well at any moment, and without this {what} too." : $"This {what} works at any moment here, so it hardly matters when you give it.";
-        if (won.Min() == won.Max()) return $"This {what} makes no difference here: any moment wins {won[0]} of 100{(first == 1 ? ", and so does leaving it out" : "")}.";
         if (good.Length == n) return "No moment is clearly better than another. The differences here could be luck.";
         // The best moment, with its neighbours for as long as they do about as well.
         int from = best, to = best; while (from > first && won[from - 1] >= won[best] - 5) from--; while (to < n - 1 && won[to + 1] >= won[best] - 5) to++;

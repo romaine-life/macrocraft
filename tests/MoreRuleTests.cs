@@ -37,13 +37,6 @@ public class MoreRuleTests(ITestOutputHelper log)
         Assert.All(us, u => Assert.Equal(new Vector2(20, 20), u.Spot)); Assert.Equal(9, us.Select(u => u.Place).Distinct().Count()); Run(w, 9); Assert.All(us, u => Assert.True(Vector2.Distance(u.Pos, u.Place) < .5f));
     }
 
-    /// <summary>A unit that is still on its way has not strayed, however far it has to go. Somebody can lead it off that way, though, and then the leash counts from the nearest it has got.</summary>
-    [Fact] public void OnItsWayItCountsFromTheNearestItHasGot()
-    {
-        var w = Field(); var u = Us(w, 10, 20); Send(w, u, OrderKind.Attack, new(20, 20)); w.Step(); Assert.False(Fits(w, u, Cond.FarFromSpot, 6)); Assert.InRange(u.SpotNearest, 9, 10);
-        u.Pos = new(5, 20); Assert.False(Fits(w, u, Cond.FarFromSpot, 6)); u.Pos = new(3, 20); Assert.True(Fits(w, u, Cond.FarFromSpot, 6)); Assert.False(Fits(w, u, Cond.FarFromSpot, 8));
-    }
-
     [Fact] public void StrayingOnlyCountsOnceItHasBeenThere()
     {
         var w = Field(); var u = Us(w, 5, 20); Send(w, u, OrderKind.Attack, new(20, 20)); w.Step(); Assert.False(Fits(w, u, Cond.FarFromSpot, 6));

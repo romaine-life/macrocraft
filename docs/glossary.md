@@ -74,7 +74,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Wave**: enemies who turn up together, at most three seconds apart. The bar at the top counts the ones still to come as stripes, and the line under it says which wave this is.
 - **Advice**: what the result card says to try next. The next try repeats it in amber beside the fight.
 - **Where I was sent**: the place its player last sent a unit to, the same for the whole squad. Told to stop or hold, it is where the unit stands. Before any order, it is where the unit started.
-- **Strayed**: farther from its own place there than a rule allows, or led off by as much on the way there.
+- **Strayed**: farther from its own place there than a rule allows, after having been there.
 - **Keep at it**: a Do rule that goes on for some seconds once it has been followed, whatever its conditions say by then. A reflex, a new order or a new package goes first.
 - **Under attack** (of a friend): hit within the last two seconds, being aimed at, or with a shell on its way.
 - **In a row** (habits): how often enemies have backed away, or chased, without doing something else in between, as your side has seen it.
@@ -130,7 +130,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Tray**: the strip on the left of your own fights, with every unit of both sides and the wall, the gate and the ring. Things are dragged out of it onto the table, and back into it to be rid of them.
 - **Your own fights**: where you draw a fight on the real table, play it and share it as a line of text. In the code: `FightMaker`, `Maker...`.
 - **Shelf**: the packages you have been handed so far, which is what the package lists show: from fights you have reached, enemies you have beaten and drills you have solved.
-- **Prize** (of a drill): what solving it adds to your packages: our answer, and with some drills a package that no fight hands out. In the code: `Drill.Prizes`, `Drills.Rewards`.
+- **Reward** (of a drill): a package that no fight hands out. It comes with the answer when you solve the drill about its idea.
 - **More** and **Less** (lab): the first three drills show only the goal, one rule and a hundred squares. "More" shows the whole lab, and "Less" goes back.
 - **Pile**: failed runs that went wrong in the same way, as one line under the hundred squares.
 - **Left for now**, marked **Open** in the menu: a campaign fight that was lost three times and passed over for a later one. It stays open until it is won. In the code: `Progress.Left`.
@@ -214,3 +214,6 @@ Every term of the game and of these pages stands here once, under the name the g
 - **The dare**: the number at the top of "Every fight": how many fights one package wins, next to the best that was ever reached. Whoever wins them all has proved that one package can beat everything.
 - **Needs your orders**: what "Every fight" says about a fight with a goal that rules can't see, such as a ring to stand in or somebody to walk home. It doesn't count for the dare.
 - **Second chance** (short war): a lost fight comes again exactly as it was. There are two in a war, shown as candles, and the loss after that ends it.
+- **Back to back** (code: `Packages.BackToBack`): the package of the ring in All sides. Nobody moves until an enemy is near, and then all of them go for him.
+- **Ring, as a formation** (code: `Squad.Ring`): a squad that starts in a circle and faces outward, instead of in rows.
+- **In plain sight** (code: `Scenario.InSight`): a fight without fog. Both sides see the whole table from the start.

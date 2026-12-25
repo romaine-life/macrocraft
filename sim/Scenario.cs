@@ -12,6 +12,8 @@ public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, 
     /// <summary>Seconds after appearing that it sets off.</summary>
     public float Delay { get; init; }
     public int PerRow { get; init; } = 4;
+    /// <summary>Stands in a ring this far from its middle, faces outward, instead of in rows. Nought means rows.</summary>
+    public float Ring { get; init; }
     public float Facing { get; init; }
     /// <summary>Control group the player's units start in.</summary>
     public int Group { get; init; }
@@ -39,9 +41,9 @@ public sealed partial class Scenario
     public bool CanEdit, Economy;
     /// <summary>The first try is by hand. The package is handed over once the player has lost, or won without it.</summary>
     public bool HandsFirst;
+    /// <summary>No fog: both sides see the whole table from the start.</summary>
+    public bool InSight;
     public float SurviveFor, TimeLimit = 240;
-    /// <summary>A clear day over open ground: both sides see each other from the start, and there is no fog.</summary>
-    public bool ClearDay;
     public float StartMinerals;
     /// <summary>A whole game with two bases. Minerals run out after <see cref="NodeSize"/>, and depots go on <see cref="Sites"/>.</summary>
     public bool FullBase; public float NodeSize; public List<Vector2> Sites = new(); public BuildPlan? EnemyPlan;
@@ -50,7 +52,7 @@ public sealed partial class Scenario
     /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
     {
-        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = ClearDay };
+        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = InSight };
         w.SetUpObjective(this); w.Schedule(Squads, jitter, pick);
         w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
         return w;
@@ -79,8 +81,9 @@ public sealed partial class World
         {
             int row = i / s.PerRow, col = i % s.PerRow, inRow = Math.Min(s.PerRow, s.Count - row * s.PerRow);
             var p = new Vector2(s.X + (row - (rows - 1) / 2f) * gap * (s.Team == 0 ? -1 : 1), s.Y + (col - (inRow - 1) / 2f) * gap);
+            float look = s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI; if (s.Ring > 0) { look += i * MathF.Tau / s.Count; p = new Vector2(s.X, s.Y) + new Vector2(MathF.Cos(look), MathF.Sin(look)) * s.Ring; }
             if (_jitter > 0) p += new Vector2(Rand() - .5f, Rand() - .5f) * 2 * _jitter;
-            var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI);
+            var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, look);
             u.Tag = s.Group; u.Arrived = _arrivals; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
             Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
         }

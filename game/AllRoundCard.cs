@@ -60,7 +60,7 @@ public partial class AllRoundCard : VBoxContainer
             var r = _t.Rows[i]; var (bar, rate, was) = _cells[i]; if (r.N == 0) continue; int pc = (int)MathF.Round(r.Rate * 100); var c = r.Rate >= .6f ? Ui.Good : r.Rate >= .4f ? Ui.Accent : Ui.Bad; (bar.Rate, bar.Bare, bar.Tint) = (r.Rate, r.BareRate, done ? c : c.Darkened(.25f)); bar.QueueRedraw(); rate.Text = $"{pc}%"; rate.AddThemeColorOverride("font_color", done ? c : Ui.Dim);
             if (done && _was != null) { was.Text = _was[i] == pc ? "same" : $"was {_was[i]}%"; was.AddThemeColorOverride("font_color", pc > _was[i] + 10 ? Ui.Good : pc < _was[i] - 10 ? Ui.Bad : Ui.Dim); }
         }
-        _say.Text = done ? _p.Attack.Count + _p.Reflexes.Count == 0 ? "This is how they do by themselves. A package has to beat these numbers." : _t.Verdict(Small) : $"Playing: {_drawn} of {_t.Total} fights..."; _say.AddThemeColorOverride("font_color", done ? Ui.Text : Ui.Dim);
+        _say.Text = done ? _t.Verdict(Small) : $"Playing: {_drawn} of {_t.Total} fights..."; _say.AddThemeColorOverride("font_color", done ? Ui.Text : Ui.Dim);
         if (done && !_kept) { _kept = true; Known[(_p.Name, _kind)] = (_print, _t.Rows.Select(r => (int)MathF.Round(r.Rate * 100)).ToArray(), _was); }
     }
 
