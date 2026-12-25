@@ -59,4 +59,21 @@ public class BetTests
         var lead = Fire(0, new(22, 20)); Assert.True(lead.Ahead && lead.Impact.X < lead.VictimAt.X - 2);
         Assert.True(Fire(1, new(30, 38)) is var across && across.Impact.Y > across.VictimAt.Y + 1); // somebody who walks past is led by both
     }
+
+    [Fact] public void AGuessThatExpectsAJumpSaysSoWhereverItIsRead()
+    {
+        // Whoever walks up to a Guesser sees its shells land behind him. Its rule has to say why, or it looks like any other guess that misses.
+        Rule jump = Packages.Guesser().Attack.Find(r => !r.IsAim)!, lead = Packages.Gunner().Attack.Find(r => r.Do == Act.ShootAhead)!; Assert.Equal(jump.Do, lead.Do); lead = new(lead.Do);
+        foreach (var say in new Func<Rule, string>[] { RuleText.Describe, RuleText.DescribeAct, RuleText.ActText, r => Words.Short(r), r => AwayWords.Did(r, null, false)!, r => RivalWords.Phrase(UnitKind.Lobber, r) }) { Assert.Contains("behind", say(jump)); Assert.DoesNotContain("behind", say(lead)); }
+        Assert.Contains("behind", Packages.Guesser().Note); Assert.InRange(Words.Short(jump).Length, 1, 14);
+        Assert.Equal(RuleText.Describe(jump), RuleText.Describe(ShareText.Read(ShareText.Write(Packages.Guesser())).Package!.Attack.Find(r => !r.IsAim)!)); // Passed on as text, it is still the same rule.
+    }
+
+    [Fact] public void OneNameIsOnePackage()
+    {
+        // What the player has read about a Guesser in one place has to be true of the next one he meets.
+        var all = Campaign.All.Concat(Challenges.All).Concat(Drills.All.Select(d => d.Scenario)).SelectMany(s => s.Given.Concat(s.Squads.Select(q => q.Package).OfType<Package>())).Concat(Drills.All.SelectMany(d => new[] { d.Starter, d.Answer })).Where(p => p.Name != "");
+        static string Rules(Package p) => string.Join("; ", new[] { p.Attack, p.LeftAlone, p.Reflexes }.Select(l => string.Join(", ", l.Select(r => $"{r.On} {r.For} {RuleText.Describe(r)}")))) + p.AloneWithin;
+        foreach (var g in all.GroupBy(p => p.Name)) Assert.True(g.Select(Rules).Distinct().Count() == 1, $"\"{g.Key}\" is {string.Join(" AND ", g.Select(Rules).Distinct())}");
+    }
 }

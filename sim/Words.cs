@@ -18,15 +18,18 @@ public static class Words
         Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous or Act.AimType or Act.AimWithSquad or Act.AimFarthest or Act.AimFinishable or Act.AimCrowd or Act.AimAttackers or Act.AimShared or Act.AimNearSpot or Act.AimNearBase => "aim", _ => a.ToString().ToLowerInvariant()
     };
 
+    /// <summary>The same for a rule. A guess that counts on a jump back shoots behind people, not ahead of them.</summary>
+    public static string Short(Rule r, bool close = false) => r is { Do: Act.ShootAhead, Value: > 0 } ? "shoot behind" : Short(r.Do, close);
+
     /// <summary>What this unit is up to: the rule it is following, or what it was told if no rule is in charge. Empty when there is nothing worth saying.</summary>
     public static string Doing(UnitFrame u, Tuning t)
     {
         if (u.Kind.IsBuilding() || u.Kind == UnitKind.Worker && u.Order == OrderKind.Idle) return ""; // Workers with no orders are mining.
         if (u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
         {
-            var act = u.Package[u.Part][u.Rule].Do;
+            var rule = u.Package[u.Part][u.Rule];
             // Told to shoot, but still walking there: saying "shoot" would hide the very thing that goes wrong.
-            return act is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Phase == Phase.Ready && u.Vel.LengthSquared() > .1f ? "move in" : Short(act, Close(u.Kind, t));
+            return rule.Do is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Phase == Phase.Ready && u.Vel.LengthSquared() > .1f ? "move in" : Short(rule, Close(u.Kind, t));
         }
         return u.Order switch { OrderKind.Move => "go where told", OrderKind.Hold => "hold", OrderKind.Idle => u.Package == null ? "no orders" : "", _ => u.Package == null ? "attack" : "" };
     }

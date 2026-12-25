@@ -87,7 +87,7 @@ public static partial class Drills
         new("dodge-or-hold", "Dodge or hold", "Two lobbers, one each. Theirs aims where you stand until you dodge twice, then it aims where you will dodge to.",
             ["Dodging is a reflex: it can interrupt anything else.", "If you dodge every shell, the third one lands where you dodged to.", "Above the dodge, add the reflex \"hold still\" with two conditions: \"a shell is coming at me\", and \"their last 2 shells were aimed ahead\", brought down to 1."],
             S("dodge-or-hold", "Dodge or hold", 44, 26, [], Us(UnitKind.Lobber, 1, 10, 13), Foe(UnitKind.Lobber, 1, 30, 13, Guesser())), new(1),
-            Reflex(P("Always dodge", "Dodges every shell.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.Dodge, C(Cond.ShellComing))),
+            Reflex(P("Dodge them all", "Shoots straight, and dodges every shell.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.Dodge, C(Cond.ShellComing))),
             Reflex(P("Read the shells", "Dodges until they start aiming ahead.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.HoldStill, C(Cond.ShellComing), C(Cond.EnemyLedInARow, 1)), R(Act.Dodge, C(Cond.ShellComing)))),
 
         new("decoy", "Leave the decoy alone", "To your rules a decoy looks like a badly hurt lobber: the best target on the field. It cannot hurt you.",
@@ -140,5 +140,5 @@ public static partial class Drills
     ];
 
     /// <summary>Aims straight until it sees two dodges in a row, then aims where the next dodge would go.</summary>
-    static Package Guesser() => P("Guesser", "Aims ahead once you have dodged twice.", R(Act.AimNearest), R(Act.ShootAhead, C(Cond.EnemyDodgedInARow, 2)), R(Act.ShootStraight));
+    static Package Guesser() => P("Second guesser", "Aims ahead once you have dodged twice.", R(Act.AimNearest), R(Act.ShootAhead, C(Cond.EnemyDodgedInARow, 2)), R(Act.ShootStraight));
 }

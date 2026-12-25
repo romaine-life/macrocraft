@@ -217,7 +217,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Back to back** (code: `Packages.BackToBack`): the package of the ring in All sides. Nobody moves until an enemy is near, and then all of them go for him.
 - **Ring, as a formation** (code: `Squad.Ring`): a squad that starts in a circle and faces outward, instead of in rows.
 - **Always dodge / Never dodge** (packages): the two halves of the bet in "Dodge or hold". The same package, with and without the reflex that dodges shells.
-- **Straight guns / guessing guns** (code: `Packages.Straight`, `Packages.Guesser`): lobbers that shell the spot you stand on, and lobbers that shell the spot you would jump back to. Jumping beats the first, walking on beats the second.
+- **Straight guns / guessing guns** (code: `Packages.Straight`, `Packages.Guesser`): lobbers that shell the spot you stand on, and lobbers that shell the spot you would jump back to. Jumping beats the first, walking on beats the second. The rule of the second reads "shoot behind them, where they would jump" (code: `ShootAhead` with the value 1); "shoot where they will dodge" is the plain guess, which leads whoever is on the move.
 - **Long gate**: a gate too long to look after from one spot (more than 16). Whoever guards it has to see where they are running and get there first.
 - **Marauder**: an enemy who fights everybody it sees, and walks on to the gate once nobody is left. Also the name of its package. A **raider** walks on much sooner.
 - **Quiet gun** (package of the enemy): a gunner that holds its fire until somebody comes within 8.5.

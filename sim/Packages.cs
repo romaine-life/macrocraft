@@ -97,7 +97,7 @@ public static partial class Packages
     /// <summary>Always aims where you would jump back to, even while you walk at it. So walking on beats it, and jumping doesn't. The value of 1 asks for that.</summary>
     public static Package Guesser() => new()
     {
-        Name = "Guesser", Note = "Always aims where it thinks you will jump.",
+        Name = "Guesser", Note = "Always aims behind you, where you would jump.",
         Attack = { R(Act.AimNearest), V(Act.ShootAhead, 1) }, AloneWithin = 11.5f,
     };
     /// <summary>Hunts the squishiest thing it can see and gives up on a clump.</summary>

@@ -182,11 +182,11 @@ public partial class AutoPlay : Node
 
     void Cut()
     {
-        static bool Away(Label l) { Node? roll = l.GetParent(); while (roll != null && roll is not ScrollContainer) roll = roll.GetParent(); return roll is Control s && (l.GetGlobalRect().Position.Y < s.GetGlobalRect().Position.Y || l.GetGlobalRect().End.Y > s.GetGlobalRect().End.Y); } // Only scrolled away.
+        static bool Away(Control l) { Node? roll = l.GetParent(); while (roll != null && roll is not ScrollContainer) roll = roll.GetParent(); return roll is Control s && (l.GetGlobalRect().Position.Y < s.GetGlobalRect().Position.Y || l.GetGlobalRect().End.Y > s.GetGlobalRect().End.Y); } // Only scrolled away.
         foreach (var l in All<Label>().Where(l => l.Text != "" && !Away(l))) { Node? p = l.GetParent(); while (p != null && p is not (Button or PanelContainer)) p = p.GetParent(); var room = (p is Control c ? c.GetGlobalRect() : GetViewport().GetVisibleRect()).Grow(2); if (l.GetVisibleLineCount() < l.GetLineCount() || !room.Encloses(l.GetGlobalRect())) GD.PushError("Cut off: " + l.Text); }
         // Words over words, wherever they are: the letters themselves count, not the room a line was given.
         var ink = All<Label>().Where(l => l.Text.Trim() != "" && !Away(l)).Select(l => (l, R: Ink(l))).ToList(); foreach (var (a, x) in ink) foreach (var (b, y) in ink) if (a.GetInstanceId() < b.GetInstanceId() && x.Grow(-2).Intersects(y.Grow(-2))) GD.PushError($"Words over words: \"{a.Text}\" and \"{b.Text}\"");
-        var keys = All<Control>().Where(x => x is Button or PanelContainer).ToList(); foreach (var a in keys) foreach (var b in keys) if (a.GetInstanceId() < b.GetInstanceId() && !a.IsAncestorOf(b) && !b.IsAncestorOf(a) && a.GetGlobalRect().Grow(-1).Intersects(b.GetGlobalRect().Grow(-1))) GD.PushError($"{(a is Button x ? Says(x) : a.Name)} and {(b is Button y ? Says(y) : b.Name)} cover each other");
+        var keys = All<Control>().Where(x => (x is Button or PanelContainer) && !Away(x)).ToList(); foreach (var a in keys) foreach (var b in keys) if (a.GetInstanceId() < b.GetInstanceId() && !a.IsAncestorOf(b) && !b.IsAncestorOf(a) && a.GetGlobalRect().Grow(-1).Intersects(b.GetGlobalRect().Grow(-1))) GD.PushError($"{(a is Button x ? Says(x) : a.Name)} and {(b is Button y ? Says(y) : b.Name)} cover each other");
     }
 
     static Rect2 Ink(Label l) { Rect2? all = null; int n = l.GetTotalCharacterCount(); for (int i = 0; i < n; i++) { var c = l.GetCharacterBounds(i); if (c.Size.X > 0) all = all?.Merge(c) ?? c; } var r = all ?? new(); var t = l.GetGlobalTransform(); return new(t * r.Position, t.Scale * r.Size); }

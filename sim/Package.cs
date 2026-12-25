@@ -234,6 +234,10 @@ public static class RuleText
         [Act.BlowHorn] = new("blow the horn") { Needs = [new("our captain is ready")], Alone = "blow our captain's horn" },
     };
 
+    /// <summary>A guess that counts on a jump back. It has words of its own, because they are the reason why its shells land behind whoever walks up to it.</summary>
+    static readonly Info Behind = new("shoot behind them, where they would jump");
+    static Info Of(Rule r) => r is { Do: Act.ShootAhead, Value: > 0 } ? Behind : Acts[r.Do];
+
     /// <summary>How a Do rule says that it is kept up, and the slider for how long.</summary>
     public static readonly Info Keep = new("and keep at it for {v} seconds", 0.5f, 10, 0.5f, 3);
     /// <summary>Whether keeping at it means anything for an action. Things done in an instant have nothing to keep up.</summary>
@@ -258,7 +262,7 @@ public static class RuleText
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
     internal static string Up(string s) => s == "" ? s : char.ToUpperInvariant(s[0]) + s[1..];
     /// <summary>The action by itself, without saying when.</summary>
-    public static string DescribeAct(Rule r) { var i = Acts[r.Do]; return Fill(i.Alone != "" ? i.Alone : i.Text, r.Value, 0, r.Type) + Kept(r); }
+    public static string DescribeAct(Rule r) { var i = Of(r); return Fill(i.Alone != "" ? i.Alone : i.Text, r.Value, 0, r.Type) + Kept(r); }
     static string Kept(Rule r) => r.For > 0 ? ", " + Fill(Keep.Text, r.For, 0, null) : "";
     /// <summary>What the action needs and the player has not already written as a condition.</summary>
     public static Need[] Needs(Rule r) => Covered(r) ? [] : Acts[r.Do].Needs.Where(n => n.Said is not { } c || r.When.All(w => w.Kind != c)).ToArray();
@@ -269,7 +273,7 @@ public static class RuleText
         Act.AimType => w.Type == r.Type && w.Kind is Cond.EnemyWithin or Cond.EnemiesSeen or Cond.EnemyNearSpot or Cond.EnemyNearBase, _ => false,
     });
     /// <summary>What the rule does, as it goes into its sentence. A distance that the conditions have made pointless is only named again when the rule is kept up, because then it is where the unit stops.</summary>
-    public static string ActText(Rule r) => !Covered(r) ? Acts[r.Do].Text : r.Do == Act.AimType ? Acts[r.Do].Alone : r.For <= 0 ? Acts[r.Do].Text : r.Do == Act.Chase ? "close in until it is within {v}" : "back away until nobody is closer than {v}";
+    public static string ActText(Rule r) => !Covered(r) ? Of(r).Text : r.Do == Act.AimType ? Acts[r.Do].Alone : r.For <= 0 ? Acts[r.Do].Text : r.Do == Act.Chase ? "close in until it is within {v}" : "back away until nobody is closer than {v}";
     public static string Describe(Rule r, Need n) => Fill(n.Text, r.Value, 0, r.Type);
     /// <summary>Everything that has to be true for the rule to be followed, in words.</summary>
     public static List<string> Whens(Rule r) => r.When.Where(c => c.Kind != Cond.Always).Select(Describe).Concat(Needs(r).Select(n => Describe(r, n))).ToList();
