@@ -20,7 +20,9 @@
 
 `play.sh` starts the game.
 - `shaders/`: `mini` (every solid thing), `ground`, `wood`, `fx` (every flat effect, one shape per number).
-- `tools/sfxcheck`: measures each sound; `dotnet run --project tools/sfxcheck [folder]` also writes them as .wav files.
+- `tools/sfxcheck`: measures each sound and each piece of music (key, chords, whether the tune stands out, loudness, how loops join); `dotnet run --project tools/sfxcheck [folder]` also writes them as .wav files. `-- mix FILE.wav` measures a recording of the whole game, made with the `hear FILE` and `hear` steps of `tools/playtest.sh`.
 - Rival: `sim/RivalEyes.cs` (what a spectator could see of a recording), `sim/RivalMind.cs` (copying the player, trying ideas, checking and explaining them), `sim/RivalWords.cs` (the difference between two packages as a sentence), `sim/Rival.cs` (the cast, the match, the rounds), `sim/SideWork.cs` (many small fights on half the PC's threads, at low priority), `game/RivalScreen.cs` (all screens). `dotnet run -c Release --project tools/balance -- rival show` plays whole matches and prints every thought.
 
 **Fog and who sees what.** `Frame.Seen` says which units the player's side sees; `Vision` says which ground. `BattleView.OnlySeen = true` makes a replay show only what the player's side could see at the time. `BattleView.ShowsAll` tells overlays and picking whether hidden units are on screen. `BattleView.Fog.Map` is a picture of the whole map to draw over a minimap: `DrawTextureRect(view.Fog.Map, rect, false, Colors.Black)`.
+
+**Music.** `Score.cs` writes the pieces note by note at start-up, on a thread of its own; `Music.cs` plays them. It looks at `Main.I.Current` for where the player is and hears about the fight from `BattleView.Play`. `Sfx.Play("win")` and `Sfx.Play("lose")` play the end phrases, or the short sounds when music is off.

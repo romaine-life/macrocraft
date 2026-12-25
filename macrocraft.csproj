@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
+    <Optimize>true</Optimize>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Macrocraft.Game</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

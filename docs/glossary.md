@@ -45,3 +45,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Porter**: a slow, loaded walker that takes no orders and has to get to the green ring alive.
 - **Harder fights**: the fights for after the campaign, each about something different.
 - **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.
+- **Heat**: how hard a fight is right now, from 0 to 1, worked out from how much is happening and how badly it goes for the player. It decides how much of the battle music plays.

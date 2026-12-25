@@ -22,18 +22,27 @@ public static class Sfx
             int f = Bus("Fight", "Master"); AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -16, Ratio = 4, AttackUs = 2000, ReleaseMs = 140 });
             for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Side" + i, "Fight"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .6f });
         }
-        host.AddChild(new Tidy()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
+        host.AddChild(new Tidy()); host.AddChild(new Music()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
     }
     static int Bus(string name, string to) { AudioServer.AddBus(); int i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, name); AudioServer.SetBusSend(i, to); return i; }
 
     /// <param name="pan">-1 is the left edge of the screen, 1 the right.</param>
     public static void Play(string name, float gain = 1, float pitch = 1, float pan = 0)
     {
+        // The end of a fight gets a phrase of music. Without music the short sound stands in for it.
+        if (gain >= 1 && name is ("win" or "lose") && Music.Phrase(name == "win")) return;
         if (Fight.Count == 0 || Volume <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
         // The same sound many times at once is just loud, so thin it out.
         if (Last.TryGetValue(name, out var l) && now - l < 26) return; Last[name] = now;
         bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : "Side" + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
         p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
+    }
+    static AudioEffectRecord? _tape; static string _file = "";
+    /// <summary>Records what the player would hear, for checking the mix. An empty name stops and saves.</summary>
+    public static void Record(string file)
+    {
+        if (file != "") { _file = file; if (_tape == null) AudioServer.AddBusEffect(0, _tape = new AudioEffectRecord()); _tape.SetRecordingActive(true); }
+        else if (_tape != null) { _tape.SetRecordingActive(false); _tape.GetRecording()?.SaveToWav(_file); }
     }
     // Take a silent voice if there is one, so gunfire does not cut an explosion short.
     static AudioStreamPlayer Free() { foreach (var p in Fight) if (!p.Playing) return p; return Fight[_fight++ % Fight.Count]; }

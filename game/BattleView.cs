@@ -165,6 +165,7 @@ public partial class BattleView : Node3D
 
     public void Play(Frame f, bool sound)
     {
+        if (sound) Music.Feel(f);
         foreach (var e in f.Events) if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;

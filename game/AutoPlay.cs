@@ -62,6 +62,7 @@ public partial class AutoPlay : Node
             case "latency": Time_(int.Parse(arg)); _wait = int.Parse(arg) * .13 + .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
+            case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
             case "quit": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;

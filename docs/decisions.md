@@ -75,3 +75,6 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 71. **A ring fight ends the moment it is won or can no longer be won, and shows the seconds you have to spare.** One number that runs only while you are outside is easier to feel than two clocks.
 72. **What a later fight is about must decide it, not the number of units.** Unit numbers change; where to stand and whom to go for do not. `tools/balance -- challenges` proves every fight again in seconds.
 73. **A squad sent to one point always settles.** A tight squad could ring the point so that nobody ever stood on it, and then the order never ended and its Left alone rules never began. Whoever is nearly there and comes no closer for a second and a half has arrived.
+74. **Music follows how hard a fight is, not how loud.** Drums and brass come in when the player is outnumbered or losing units quickly, so a walkover stays calm and the music says something true.
+75. **All music is in D minor, written by code at start-up.** The menu, the battle and the end phrases share one tune, so one can fade into another; nothing has to be stored or licensed.
+76. **The game's own code is always built at full speed, like the simulation.** Music was ready after 5 seconds instead of 18 on a busy PC, and nobody steps through it in a debugger.
