@@ -108,10 +108,12 @@ public static class MenuParts
     public static void Padlock(CanvasItem c, Vector2 o, Color k) { c.DrawRect(new(o.X - 5, o.Y - 1, 10, 8), k); c.DrawArc(new(o.X, o.Y - 1), 3.4f, MathF.PI, MathF.Tau, 12, k, 1.6f, true); }
 
     /// <summary>A plain key that says which key on the keyboard does the same.</summary>
-    public static Button Keyed(string says, string key, Action go, int size = 18, string? tip = null)
+    public static Button Keyed(string says, string key, Action go, int size = 18, string? tip = null) => Keyed(() => says, key, go, size, tip);
+    /// <summary>The same with words that change. Ask for a new drawing when they do.</summary>
+    public static Button Keyed(Func<string> says, string key, Action go, int size = 18, string? tip = null)
     {
-        var f = ThemeDB.FallbackFont; const int small = 14; float a = Width(f, says, size), all = a + 12 + Width(f, key, small) + 14; var b = Ui.Btn("", go, size, tip); b.SetMeta("says", $"{says} ({key})"); b.CustomMinimumSize = new(all + 28, f.GetHeight(size) + 17);
-        b.Draw += () => { bool down = b.ButtonPressed, off = b.Disabled; float x = (b.Size.X - all) / 2, y = b.Size.Y / 2 + (down ? 1 : 0); b.DrawString(f, new(x, y + size * .36f), says, HorizontalAlignment.Left, -1, size, off ? Ui.Quiet : down ? Ui.Accent : b.IsHovered() ? Colors.White : b.GetThemeColor("font_color")); Cap(b, new(x + all, y), key, off ? Ui.Line : Ui.Dim, small); }; return b;
+        var f = ThemeDB.FallbackFont; const int small = 14; float All() => Width(f, says(), size) + 12 + Width(f, key, small) + 14; var b = Ui.Btn("", go, size, tip); b.SetMeta("says", $"{says()} ({key})"); b.CustomMinimumSize = new(All() + 28, f.GetHeight(size) + 17);
+        b.Draw += () => { float all = All(); bool down = b.ButtonPressed, off = b.Disabled; float x = (b.Size.X - all) / 2, y = b.Size.Y / 2 + (down ? 1 : 0); b.DrawString(f, new(x, y + size * .36f), says(), HorizontalAlignment.Left, -1, size, off ? Ui.Quiet : down ? Ui.Accent : b.IsHovered() ? Colors.White : b.GetThemeColor("font_color")); Cap(b, new(x + all, y), key, off ? Ui.Line : Ui.Dim, small); }; return b;
     }
 
     // ------------------------------------------------------------------ the one big button

@@ -113,7 +113,7 @@ public partial class LabScreen : Control
 
     Control Window(LabView v, Label label, Color tint, params Button[] more)
     {
-        var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Fill(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 2, 4, tint with { A = .6f })); p.AddChild(v); var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; bar.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 6, 0)); v.AddChild(bar); bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Fill(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 2, 4, tint with { A = .6f })); p.AddChild(v); var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; var pad = Ui.Box(new(.05f, .07f, .08f, .8f), 6, 0); pad.ContentMarginLeft = 14; bar.AddThemeStyleboxOverride("panel", pad); v.AddChild(bar); bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; label.ClipText = true; h.AddChild(label.Fill()); foreach (var b in more) h.AddChild(b); bar.AddChild(h); v.AddChild(new SteelFrame(-1).Full()); return p;
     }
 

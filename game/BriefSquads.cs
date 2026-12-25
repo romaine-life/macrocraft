@@ -61,8 +61,8 @@ public partial class BriefSquads : Drawn
 public partial class BriefStart : MarginContainer
 {
     readonly BriefSquads _s; readonly Button _ready, _short; string _says = "";
-    public BriefStart(BriefSquads s, Action go) { _s = s; _ready = MenuParts.Go(go, 0, 52, () => ("Start", "Space", true, 0), 26); _ready.SetMeta("says", "Start"); _short = Ui.Btn("", go, 21); _short.CustomMinimumSize = new(0, 52); this.With(_ready, _short); }
+    public BriefStart(BriefSquads s, Action go) { _s = s; _ready = MenuParts.Go(go, 0, 52, () => ("Start", "Space", true, 0), 26); _ready.SetMeta("says", "Start"); _short = MenuParts.Keyed(() => _says, "Space", go, 21); _short.CustomMinimumSize = new(0, 52); this.With(_ready, _short); }
     public override void _Ready() => Look();
     public override void _Process(double d) => Look();
-    void Look() { var (says, ready) = _s.Start(); _ready.Visible = ready; _short.Visible = !ready; if (ready) _ready.QueueRedraw(); else if (_says != says) _short.Text = $"{_says = says} (Space)"; }
+    void Look() { var (says, ready) = _s.Start(); _ready.Visible = ready; _short.Visible = !ready; if (ready) _ready.QueueRedraw(); else if (_says != says) { _short.SetMeta("says", $"{_says = says} (Space)"); _short.QueueRedraw(); } }
 }
