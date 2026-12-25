@@ -367,7 +367,8 @@ public partial class RivalScreen : Control
     }
     public override void _UnhandledKeyInput(InputEvent e)
     {
-        if (Modal.Top != null || e is not InputEventKey { Pressed: true, Echo: false } k) return; if (k.Keycode == Key.Escape) Main.I.ShowMenu(); else if (_cards.Count > 0 && k.Keycode is Key.Left or Key.Right or Key.Up or Key.Down) { Mark(k.Keycode switch { Key.Left => Math.Max(_mark - 1, 0), Key.Right => _mark + 1, Key.Up => -1, _ => Math.Max(_mark, 0) }); Sfx.Play("hover"); } else if (k.Keycode is Key.Enter or Key.KpEnter or Key.Space && _go is { Disabled: false }) { Sfx.Play("click"); _go.EmitSignal(Godot.BaseButton.SignalName.Pressed); } else return; GetViewport()?.SetInputAsHandled();
+        if (Modal.Top != null || e is not InputEventKey { Pressed: true, Echo: false } k) return; var view = GetViewport(); // Going somewhere else takes this page off the viewport.
+        if (k.Keycode == Key.Escape) Main.I.ShowMenu(); else if (_cards.Count > 0 && k.Keycode is Key.Left or Key.Right or Key.Up or Key.Down) { Mark(k.Keycode switch { Key.Left => Math.Max(_mark - 1, 0), Key.Right => _mark + 1, Key.Up => -1, _ => Math.Max(_mark, 0) }); Sfx.Play("hover"); } else if (k.Keycode is Key.Enter or Key.KpEnter or Key.Space && _go is { Disabled: false }) { Sfx.Play("click"); _go.EmitSignal(Godot.BaseButton.SignalName.Pressed); } else return; view.SetInputAsHandled();
     }
 }
 
