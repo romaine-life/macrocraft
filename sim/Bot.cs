@@ -257,7 +257,7 @@ public sealed partial class HumanBot
         if (q.Kind.IsBuilding()) return Produce(q)?.Priority ?? 0;
         float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (ref readonly var f in Each(_v.Foes)) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
         bool minded = q.Pkg >= 0; if (Use(q) is { } u && u.First >= 0 && q.Pkg < 0) return 4;
-        if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
+        if (Alarm(q) is > 0 and var alarm) return alarm; if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
         return !q.Ordered && !_p.Wait ? 2.5f : MathF.Min(1.2f, since * .12f);
     }
 
@@ -303,6 +303,7 @@ public sealed partial class HumanBot
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
             return near < 6 && s.Speed > 0 ? Go(q, 4, Away(q, 5), n => q.NextAt = n + Around(.6f)) : null;
 
+        if (CutOff(q) is { } cut) return cut;
         if (Homeward(q, contact, nf, out var back)) return back;
         if (Minds(q, out var mind)) return mind;
         if (Detour(q) is { } round) return round;

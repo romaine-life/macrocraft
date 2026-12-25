@@ -42,18 +42,23 @@ public static class Campaign
         Squads = { new(0, UnitKind.Brawler, 15, 13, 14) { Group = 1, PerRow = 5 }, new(1, UnitKind.Shieldbearer, 11, 28, 14) { Package = Packages.BackToBack(), Ring = 3 } },
     };
 
+    // The gate is too long to hold from one spot, and only the tower sees far enough to tell which end they are making for. So the south needs somebody who looks, and the north can't have them.
     static Scenario TwoFronts() => new()
     {
-        Id = "two-fronts", Title = "Two fronts", Width = 46, Height = 62, Walls = [new(8, 29.5f, 30, 3)], Gates = [new(0, 43, 2, 10)],
-        Brief = "Two attacks at the same moment, too far apart to watch both. In the north you have room. In the south there is a gate behind you, and nobody may get through it. You have two packages now, so each squad can have its own.",
-        Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Don't follow the cart in the south: it only wants you away from the gate.",
-        Lesson = "Kite gives up ground and follows whatever runs. That's fine in the north. In the south, give squad 2 Guard and leave it where it stands. It won't be led away from the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
-        Given = { Packages.Kite(), Packages.Guard() },
+        Id = "two-fronts", Title = "Two fronts", Width = 46, Height = 64, Table = TableTop.Snow, Walls = [new(8, 29.5f, 30, 3)], Gates = [new(0, 37, 2, 22)], LetPast = 2,
+        Brief = "Two attacks at once, and you can only watch one. In the north, brawlers come for your rifles. In the south, quick runners make for the gate behind your brawlers. It's a long gate, and they know it has two ends.",
+        Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Runners stop for whoever stands in their way. Your tower sees them coming.",
+        Nudge = "One of these two fights can run without you. Which one?",
+        Lesson = "Send squad 1 to attack with Kite and stop watching it. Your eyes belong at the gate: send squad 2 to the end they run for, then back to the middle. When they come at both ends, the rifles are free to help.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
+        Given = { Packages.Kite(), Packages.Encircle() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 6, 13, 14) { Group = 1 }, new(0, UnitKind.Rifle, 6, 13, 48) { Group = 2 },
-            new(1, UnitKind.Brawler, 5, 38, 14) { Attack = new(12, 14), Delay = 2.5f, Package = Packages.Chaser() },
-            new(1, UnitKind.Decoy, 1, 34, 38) { Attack = new(14, 44), Package = Packages.Lure() }, new(1, UnitKind.Brawler, 3, 38, 55) { Attack = new(1, 48), Delay = 4, Package = Packages.Raider() },
+            new(0, UnitKind.Rifle, 8, 13, 14) { Group = 1 }, new(0, UnitKind.Brawler, 5, 5.5f, 48) { Group = 2, PerRow = 3 }, new(0, UnitKind.Tower, 1, 28, 48),
+            // They stay on the rifles as long as they see any. Once the north has fallen, they walk on to the gate.
+            new(1, UnitKind.Brawler, 4, 38, 14) { Attack = new(1, 39.5f), Delay = 2.5f, Package = Packages.Marauder() }, new(1, UnitKind.Brawler, 3, 38, 14) { At = 2, Attack = new(1, 39.5f), Delay = 2.5f, Package = Packages.Marauder() },
+            // First at one end, then at the other. In the end at both, when the rifles are free to come down.
+            new(1, UnitKind.Runner, 5, 43, 39.5f) { Attack = new(1, 39.5f), Delay = 5, Package = Packages.Raider() }, new(1, UnitKind.Runner, 6, 43, 56.5f) { At = 20, Attack = new(1, 56.5f), Package = Packages.Raider() },
+            new(1, UnitKind.Runner, 3, 43, 39.5f) { At = 34, Attack = new(1, 39.5f), Package = Packages.Raider() }, new(1, UnitKind.Runner, 3, 43, 56.5f) { At = 34, Attack = new(1, 56.5f), Package = Packages.Raider() },
         },
     };
 

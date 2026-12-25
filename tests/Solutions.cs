@@ -34,7 +34,9 @@ public static class Solutions
     {
         ["overrun"] = [new(0, 1, Packages.Kite())],
         ["ring"] = [new(0, 1, Packages.Encircle())],
-        ["two-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Guard())],
+        // Whoever stands in for the player walks idle guards back to the middle, so at the south end they are told again until the runners are there.
+        ["two-fronts"] = [new(0, 1, Packages.Kite()), new(8, 2, null, new(5, 39.5f)), new(22.5f, 2, null, new(5, 56.5f)), new(25, 2, null, new(5, 56.5f)), new(28, 1, Packages.Kite(), new(6, 39.5f)),
+            new(36.5f, 2, null, new(5, 56.5f)), new(37, 1, Packages.Kite(), new(6, 39.5f)), new(38.5f, 2, null, new(5, 56.5f)), new(40.5f, 2, null, new(5, 56.5f))],
         ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(14, 1, Packages.HoldTheLine()), new(42, 1, Packages.Kite())],
         ["short-leash"] = [new(0, 1, Packages.Guard())],
         ["pick-your-target"] = [new(0, 1, Packages.Press(), new(29, 17)), new(0, 2, OneWord, new(33, 17))],

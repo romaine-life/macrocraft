@@ -200,7 +200,7 @@ public sealed partial class Inquest
                 if (_s.Holds) { var spot = _s.SpotAt(w.Time); bool there = Vector2.Distance(u.Pos, spot) < .7f * _s.SpotSize; if (!there) u.Order = new() { Kind = OrderKind.Move, Point = spot }; else if (u.Order.Kind == OrderKind.Move) u.Order = new() { Kind = OrderKind.Attack, Point = spot }; }
                 else if (Near(u.Pos, e => e.Team == 1 && (w.IsMarching(e.Id) || w.IsTarget(e.Id))) is { } goal) { if (u.Order.Kind != OrderKind.AttackUnit || u.Order.Target != goal.Id) u.Order = new() { Kind = OrderKind.AttackUnit, Target = goal.Id }; }
                 else if (Near(u.Pos, e => e.Team == 0 && w.IsMarching(e.Id)) is { } ward) u.Order = new() { Kind = OrderKind.Attack, Point = Near(ward.Pos, e => e.Team == 1 && e.Fights) is { } foe && Vector2.Distance(foe.Pos, ward.Pos) < 9 ? foe.Pos : ward.Pos };
-                else if (_s.HasPost(u.Start)) Stay(u);
+                else if (_s.HasPost(u.Start)) Stay(w, u); else Help(w, f, u);
             }
             if (ch.Hands.HasFlag(Hand.Hush)) w.Hush(1); if (ch.Hands.HasFlag(Hand.Lull)) w.Lull(1, false); if (ch.Hands.HasFlag(Hand.Doze)) w.Lull(1, true);
             if (ch.Hands.HasFlag(Hand.Spend) && w.Tick % 15 == 2) foreach (var b in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Barracks && u.Making.Count < 2).ToList()) w.Issue(new(0, OrderKind.Idle, [b.Id], Train: f.Favourite));

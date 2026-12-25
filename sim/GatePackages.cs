@@ -24,6 +24,8 @@ public static partial class Packages
     public static Package Raider(float notice = 3.5f) => new() { Name = "Raider", Note = "Fights whoever is close. Give it room and it makes for the gate instead.", Attack = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, notice)), R(Act.Continue) } };
     /// <summary>Runs home when somebody comes for it, and waits for them on the way.</summary>
     public static Package ComeAlong() => new() { Name = "Come along", Note = "Runs home when you come for it, and always waits for you to catch up.", Attack = { R(Act.BackToSpot, C(Cond.EnemyWithin, 6.5f)), V(Act.BackAway, 6.5f), V(Act.Chase, 7.5f) }, AloneWithin = 8 };
+    /// <summary>Fights everybody it sees. Only when nobody is left does it walk on to where it was told to go.</summary>
+    public static Package Marauder() => new() { Name = "Marauder", Note = "Fights everyone it sees. Once nobody is left, it makes for the gate.", Attack = Raider(13).Attack };
     /// <summary>Keeps just out of reach, so that whoever goes after it leaves the road open.</summary>
     public static Package Lure() => new() { Name = "Lure", Note = "Keeps just out of reach, so that whoever goes after it leaves the road open.", Attack = { V(Act.BackAway, 6.5f), V(Act.Chase, 7.5f) }, AloneWithin = 8 };
     /// <summary>A gun that wants to be chased.</summary>

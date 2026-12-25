@@ -85,7 +85,7 @@ public class StoryTests(ITestOutputHelper log)
     }
     [Fact] public void TheSameTroubleInEverySquadIsToldOnce()
     {
-        var (s, _, w) = Play(Campaign.All.First(x => x.Id == "two-fronts"), _ => { }); Assert.Equal(1, w.Winner); Assert.Equal(2, s.Squads.Count);
+        var (s, _, w) = Play(Worlds.TwoRoads(), _ => { }); Assert.Equal(1, w.Winner); Assert.Equal(2, s.Squads.Count);
         Assert.Contains(s.Lines, l => l.StartsWith("Both squads")); Assert.DoesNotContain(s.Lines, l => l.StartsWith("Squad 1 ") || l.StartsWith("Squad 2 "));
     }
     [Fact] public void SaysSoWhenNobodyMet()
@@ -140,7 +140,7 @@ public class StoryTests(ITestOutputHelper log)
     }
     [Fact] public void TheCameraGoesToAClashAndNotBetweenTwo()
     {
-        var (_, r, _) = Play(Campaign.All.First(s => s.Id == "two-fronts"), _ => { }); int at = r.TurningPoint(); var p = Story.Action(r, at);
+        var (_, r, _) = Play(Worlds.TwoRoads(), _ => { }); int at = r.TurningPoint(); var p = Story.Action(r, at);
         Assert.True(p.Y is < 26 or > 36, p.ToString()); Assert.Contains(r.Frames[at].Units, u => Vector2.Distance(u.Pos, p) < 8);
     }
 }
@@ -165,7 +165,7 @@ public class SquadTests
     }
     [Fact] public void WarnsAboutTheSquadThatIsLosingAndOnlyThatOne()
     {
-        var w = Campaign.All.First(s => s.Id == "two-fronts").Build(new Tuning()); var kite = Packages.Kite(); var a = w.StartGroups[1].ToHashSet(); var b = w.StartGroups[2].ToHashSet();
+        var w = Worlds.TwoRoads().Build(new Tuning()); var kite = Packages.Kite(); var a = w.StartGroups[1].ToHashSet(); var b = w.StartGroups[2].ToHashSet();
         w.Issue(new(0, OrderKind.Idle, a.ToArray(), SetsPackage: true, Package: kite)); w.Issue(new(0, OrderKind.Attack, a.ToArray(), new(30, 14)));
         var wa = new SquadWatch(); var wb = new SquadWatch(); bool aLost = false, bLost = false, bHit = false; wb.See(Frame.Of(w), b, w.T); Assert.Equal(1, wb.State.Health, 3);
         while (w.Winner < 0 && w.Time < 60) { w.Step(); var f = Frame.Of(w); wa.See(f, a, w.T); wb.See(f, b, w.T); aLost |= wa.State.Losing; bLost |= wb.State.Losing; bHit |= wb.State.Hit; }

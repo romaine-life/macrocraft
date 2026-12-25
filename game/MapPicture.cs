@@ -30,6 +30,7 @@ public partial class MapPicture : Control
         {
             var at = q.Team == 0 && q.Group > 0 ? ours[nth++] : P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them && !packed) Enemy(q, at, font, taken); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
             if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
+            if (q.Kind == UnitKind.Tower) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), Ui.Mine); var w = font.GetStringSize("tower", HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-w.X / 2, 21), "tower", HorizontalAlignment.Left, -1, 15, Ui.Mine.Lightened(.35f)); continue; }
             if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
             DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
         }

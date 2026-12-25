@@ -212,18 +212,18 @@ public partial class BattleScreen : Node3D
         var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
         // A captain who is already in sight stands beside the briefing, not under it: his flag is what there is to read before the start.
         V2? flag = Now.Units.Where((u, i) => u.Captain && u.Team == 1 && Now.Seen[i]).Select(u => (V2?)u.Pos).FirstOrDefault();
-        // A base to defend belongs in the picture too, when it fits.
-        var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : [];
+        // A base to defend belongs in the picture too, when it fits. A long gate only does from a little farther away.
+        var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : []; float near = Sc.Gates.Any(g => g.Long) ? 31 : 27;
         // On a clear day the enemy is in sight as well, so the view starts with both sides in it.
         var both = Sc.ClearDay ? World.Units.Where(u => u.Kind.IsSoldier()).ToList() : [];
-        foreach (var us in new[] { both, home, all, first }) for (float zoom = us == home ? 29 : 27; zoom <= 31; zoom += 1)
+        foreach (var us in new[] { both, home, all, first }) for (float zoom = us == home ? MathF.Max(29, near) : near; zoom <= 31; zoom += 1)
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
             if (flag is { } f && View.Screen(f) is var at && at.X > room.End.X - 130) { View.Focus += new Vector2(f.X - View.Ground(new(room.End.X - 130, at.Y)).X, 0); View.PlaceCamera(0); }
             if (us.All(u => room.HasPoint(View.Screen(u.Pos)) && room.HasPoint(View.Screen(u.Pos, 1.2f)))) return;
         }
-        var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = 27;
+        var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = near;
     }
 
     /// <summary>Scripted games have no hand on the mouse, so there the edges only work when a script asks for them.</summary>
@@ -251,7 +251,9 @@ public partial class BattleScreen : Node3D
     {
         // A scattered squad has nothing at its middle, so look at the thick of it.
         var us = Now.Units.Where(u => ids.Contains(u.Id)).Select(u => u.Pos).ToList(); if (us.Count == 0) return;
-        LookOver(SquadWatch.Thick(us)[0]);
+        var m = SquadWatch.Thick(us)[0];
+        // Whoever looks after a gate too long for one spot wants to see both its ends, clear of the panels.
+        if (Sc.HasPost(m) && Sc.GateNear(m) is { Long: true } g && g.H > g.W) LookAt(new(m.X, g.Middle.Y + View.Zoom * .08f)); else LookOver(m);
     }
     /// <summary>Puts a place in the middle of what the panels leave free.</summary>
     void LookOver(V2 p) => LookAt(p + new V2(0, View.Zoom * .06f));

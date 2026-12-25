@@ -9,6 +9,18 @@ public readonly record struct Gate(float X, float Y, float W, float H)
     /// <summary>The point of it closest to somewhere else.</summary>
     public Vector2 Nearest(Vector2 p) => new(Math.Clamp(p.X, X, X + W), Math.Clamp(p.Y, Y, Y + H));
     public float Distance(Vector2 p) => Vector2.Distance(p, Nearest(p));
+    /// <summary>From one spot a squad keeps a gate shut that is up to this long. Any longer, and it has to go where they come.</summary>
+    public const float OneSpot = 16;
+    public bool Long => MathF.Max(W, H) > OneSpot;
+    /// <summary>Where somebody will come through if he goes on the way he is going. For somebody who stands there, the point closest to him. Null when he is going away from it.</summary>
+    public Vector2? Ahead(Vector2 p, Vector2 speed)
+    {
+        var to = Nearest(p); if (speed.LengthSquared() < .25f) return to; var d = Vector2.Normalize(speed); float far = Vector2.Dot(to - p, d); return far < 0 ? null : Nearest(p + d * far);
+    }
+    /// <summary>Where to stand in his way: a few steps in front of the place he will come through at.</summary>
+    public Vector2? InTheWay(Vector2 p, Vector2 speed) => Ahead(p, speed) is not { } to ? null : Vector2.Distance(p, to) <= 4 ? p : to + Vector2.Normalize(p - to) * 4;
+    /// <summary>What people call the part of the gate a point is at: one of its two ends, or null for its middle.</summary>
+    public string? EndAt(Vector2 p) => !Long ? null : H > W ? (p.Y < Y + H / 3 ? "north" : p.Y > Y + H * 2 / 3 ? "south" : null) : p.X < X + W / 3 ? "west" : p.X > X + W * 2 / 3 ? "east" : null;
 }
 
 public sealed partial class Scenario
@@ -27,8 +39,8 @@ public sealed partial class Scenario
 
 public sealed partial class World
 {
-    /// <summary>Somebody who got through a gate: when, what it was, and how far off the player's nearest unit stood.</summary>
-    public readonly record struct Passed(int Tick, UnitKind Kind, float Nearest);
+    /// <summary>Somebody who got through a gate: when, what it was, how far off the player's nearest unit stood, and where it was.</summary>
+    public readonly record struct Passed(int Tick, UnitKind Kind, float Nearest, Vector2 At);
     public readonly List<Passed> Through = new();
     /// <summary>The moment the fight was decided. The world goes on for a while after that, only for show, so the goal line keeps to what counted.</summary>
     public int DecidedAt = -1;
@@ -42,7 +54,7 @@ public sealed partial class World
     void NoteThrough(Unit u)
     {
         float near = 999; foreach (var o in Units) if (o.Team == 0 && o.Kind.IsSoldier() && o.Alive) near = MathF.Min(near, Gap(u, o));
-        Through.Add(new(Tick, u.Kind, near)); Events.Add(new(EvKind.Through, u.Pos, u.Pos, u.Id, u.Team, Through.Count));
+        Through.Add(new(Tick, u.Kind, near, u.Pos)); Events.Add(new(EvKind.Through, u.Pos, u.Pos, u.Id, u.Team, Through.Count));
     }
 
     /// <summary>

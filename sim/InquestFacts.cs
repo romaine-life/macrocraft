@@ -45,6 +45,12 @@ public sealed partial class Inquest
         public readonly Dictionary<int, (int In, int All)> Ring = new();
         /// <summary>How much farther from its gate each squad stood than at the start, when the first of them went through. Empty as long as nobody has.</summary>
         public readonly Dictionary<int, float> Gone = new();
+        /// <summary>For a gate that is too long to look after from one spot: where and when the one came through who decided it, how far from there each squad was that had to look after the gate, and each that did not.</summary>
+        public Vector2? Broken; public int BrokenAt; public readonly Dictionary<int, float?> Way = new(), Far = new();
+        /// <summary>When a squad last hit somebody or was hit. Minus one if it never was.</summary>
+        public int LastBlow(int tag) => Clash.Where(x => x.Key.Tag == tag).Select(x => x.Value.To).DefaultIfEmpty(-1).Max();
+        /// <summary>How many had got through a gate by some moment.</summary>
+        public int Past(int tick) => _w.Through.Count(x => x.Tick <= tick);
         /// <summary>What the enemy's shells and kegs did, for each band, and in the last place for any that belong to none.</summary>
         public sealed class Flown { public int Fired, Hit, Ahead, Most, Blast; } readonly Flown[] _flown;
         public Flown Of(IEnumerable<int> bands) { var s = new Flown(); foreach (var x in bands.Select(k => _flown[k])) { s.Fired += x.Fired; s.Hit += x.Hit; s.Ahead += x.Ahead; s.Most = Math.Max(s.Most, x.Most); s.Blast = Math.Max(s.Blast, x.Blast); } return s; }
@@ -102,6 +108,10 @@ public sealed partial class Inquest
         public void See(World w)
         {
             Meet(); int now = w.Tick; if (now % 5 == 0) Face(); if (FirstAway < 0 && w.GotAway[1] > 0) { FirstAway = now; if (w.Through.Count > 0) foreach (int g in Tags) if (_q.FromGate(w.Units.Where(u => u.Team == 0 && u.Tag == g && u.Kind.IsSoldier())) is { } far) Gone[g] = far; } if (w.Held) LastHeld = now;
+            if (Broken == null && w.Through.Count > _q._s.LetPast && w.Through[_q._s.LetPast].At is var hole && _q._s.GateNear(hole) is { Long: true })
+            {
+                Broken = hole; BrokenAt = now; foreach (var g in w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).GroupBy(u => u.Tag)) (_q._s.HasPost(g.First().Start) ? Way : Far)[g.Key] = g.Average(u => Vector2.Distance(u.Pos, hole));
+            }
             foreach (var u in w.Units) if (u.Team == 0) { var m = _all[u.Id]; Carries(u); m.Walked += Vector2.Distance(u.Pos, m.Was); m.Was = u.Pos; if (u.Vel.LengthSquared() > .3f) m.StillSince = now + 1; }
             if (_q._s.BringHome > 0) foreach (var u in w.Units) if (u.Team == 0 && _all[u.Id] is { Way: { } way } m) Walked = MathF.Max(Walked, 1 - Vector2.Distance(u.Pos, way[^1]) / MathF.Max(1, Vector2.Distance(m.From, way[^1])));
             if (_q._s.Holds && now % 3 == 0) { var spot = _q._s.SpotAt(w.Time - World.Dt); foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier()) { var (n, all) = Ring.GetValueOrDefault(u.Tag); Ring[u.Tag] = (n + (Vector2.Distance(u.Pos, spot) <= _q._s.SpotSize ? 1 : 0), all + 1); } }
