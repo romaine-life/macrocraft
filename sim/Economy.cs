@@ -42,6 +42,8 @@ public sealed class Side
     public BuildPlan? Plan; public bool PlanOn = true; public LineState[] States = [];
     /// <summary>The lines of the plan whose scout has gone, since each goes only once. Kept here because replays and copies of a fight share the plan itself.</summary>
     public readonly HashSet<int> Scouted = new();
+    /// <summary>The last time a worker came to build something and found the place taken, and what it was. The money comes back.</summary>
+    public (int Tick, UnitKind Kind) Refused;
     public Doctrine? Doctrine; public Vector2 Home, Front;
     public readonly List<Plot> Plots = new(); public UnitStats[]? Stats;
     /// <summary>Every enemy ever seen, and when it was last in view.</summary>
@@ -180,12 +182,12 @@ public sealed partial class World
 
     // ---------------------------------------------------------------- placing buildings
 
-    /// <summary>Whether a building fits here: on open ground, clear of other buildings, with room to walk around it and to mine.</summary>
-    public bool CanPlace(UnitKind k, int team, Vector2 p, Plot? except = null)
+    /// <summary>Whether a building fits here: on open ground, clear of other buildings, with room to walk around it and to mine. A side goes by what it has seen, so a place that looks taken never gives away a building nobody has found. Whoever stands on the spot sees <paramref name="all"/> there is.</summary>
+    public bool CanPlace(UnitKind k, int team, Vector2 p, bool all = false)
     {
         float r = T[k].Radius; if (Map.Blocked(p, r + .5f)) return false;
-        foreach (var u in Units) if (u.S.Building && Vector2.Distance(u.Pos, p) < u.S.Radius + r + 1.25f) return false;
-        foreach (var q in Bases[team].Plots) if (q != except && Vector2.Distance(q.Pos, p) < T[q.Kind].Radius + r + 1.25f) return false;
+        foreach (var u in Units) if (u.S.Building && (all || u.Team == team || Knows(team, u)) && Vector2.Distance(u.Pos, p) < u.S.Radius + r + 1.25f) return false;
+        foreach (var q in Bases[team].Plots) if (Vector2.Distance(q.Pos, p) < T[q.Kind].Radius + r + 1.25f) return false;
         foreach (var m in MineralNodes) if (Vector2.Distance(m, p) < r + (k == UnitKind.Depot ? 2.6f : 1.3f)) return false;
         return true;
     }
@@ -365,7 +367,7 @@ public sealed partial class World
         {
             if (u.Plot is not { } p) { Next(u); return; }
             if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
-            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); Next(u); return; }
+            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos, true)) { Pay(u.Team, -p.Paid); Bases[u.Team].Refused = (Tick, p.Kind); Next(u); return; }
             var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; if (Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind) is { } like) { b.Package = like.Package; b.Chosen = like.Chosen; }
             u.Site = b.Id; u.Job = 5; return;
         }

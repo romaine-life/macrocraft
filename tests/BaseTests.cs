@@ -44,6 +44,12 @@ public class BaseTests
     {
         var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
     }
+    [Fact] public void APlaceThatIsTakenGivesAwayNothingUntilSomebodyIsThere()
+    {
+        var w = Empty(400); var at = w.BaseSites.MinBy(s => Vector2.Distance(s, w.Bases[1].Home) is var d && d > 5 ? d : 999); w.Spawn(UnitKind.Depot, 1, at); w.Step(); Assert.True(w.CanPlace(UnitKind.Depot, 0, at)); Assert.False(w.CanPlace(UnitKind.Depot, 1, at)); Assert.False(w.CanPlace(UnitKind.Depot, 0, at, true));
+        var u = Worker(w); u.Pos = u.Prev = at + new Vector2(0, -13); w.Issue(new(0, OrderKind.Idle, [u.Id], at, Build: UnitKind.Depot)); w.Step(); Assert.Equal(0, w.Minerals[0]); Run(w, 12); Assert.Equal(400 + w.Bases[0].Mined, w.Minerals[0], 1); Assert.Equal(0, w.Bases[0].Spent);
+        Assert.Equal(UnitKind.Depot, w.Bases[0].Refused.Kind); Assert.True(w.Bases[0].Refused.Tick > 0); Assert.Empty(w.Bases[0].Plots); Assert.False(w.CanPlace(UnitKind.Depot, 0, at));
+    }
     [Fact] public void AWorkerCalledAwayWithItsHandsFullStillBringsThatIn()
     {
         var w = Empty(); var u = Worker(w); foreach (var x in w.Units) if (x.Kind == UnitKind.Worker && x != u) x.Hp = 0; while (u.Carry == 0) w.Step(); w.Issue(new(0, OrderKind.Move, [u.Id], u.Pos + new Vector2(3, 3))); Run(w, 2); float dug = w.NodeLeft.Sum(), had = w.Minerals[0], load = u.Carry; Assert.True(load > 0);

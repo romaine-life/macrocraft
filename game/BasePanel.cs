@@ -272,10 +272,11 @@ public partial class BasePanel : Control
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
         // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
         foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
+        if (W.Bases[0].Refused is { Tick: > 0 } no && no.Tick != _refused) { _refused = no.Tick; s = $"There is no room for the {no.Kind.ToString().ToLowerInvariant()} after all. The money is back."; }
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
         if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
     }
-    readonly HashSet<Tell> _found = new();
+    readonly HashSet<Tell> _found = new(); int _refused;
     /// <summary>What a look at their base gives away, each thing the first time somebody sees it.</summary>
     string? Found()
     {
