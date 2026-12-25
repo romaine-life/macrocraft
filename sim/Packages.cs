@@ -47,7 +47,7 @@ public static partial class Packages
     };
     public static Package Headhunter() => new()
     {
-        Name = "Headhunter", Note = "Goes for whatever looks most dangerous.",
+        Name = "Headhunter", Note = "Hits the most dangerous enemy in reach. Doesn't go looking for guns far away.",
         Attack = { R(Act.AimMostDangerous), V(Act.Chase, 2, C(Cond.Reloading)), R(Act.Shoot) }, AloneWithin = 6,
     };
     /// <summary>Has Left alone rules of its own: put somewhere, it holds that line and hits only what comes up to it.</summary>
