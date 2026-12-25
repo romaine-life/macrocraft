@@ -148,17 +148,24 @@ public static class Campaign
         },
     };
 
+    /// <summary>North: stay. South: go. Those two run on packages. The middle starts easy and then goes dark, and only hands get it back.</summary>
     static Scenario ThreeFronts() => new()
     {
-        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(26, 18, 26, 2), new(26, 36, 26, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10)],
-        Brief = "Three roads, three kinds of trouble, one pair of hands. In the north there's a gate behind you, and a gun that wants to be chased. In the south the guns have to be chased. Set each squad up for its own road.",
-        Hint = "Look before you start: the fight is the same every time, so what you learn from losing stays true.",
-        Lesson = "The same gun wants two different answers. Go and get the ones in the south. In the north, dodge the shells and stay by the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Shell, Fault.Goal],
-        Given = { Packages.Kite(), Packages.Encircle(), Packages.Sidestep(), Packages.Press() },
+        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(22, 18, 48, 2), new(8, 36, 62, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10), new(0, 23, 2, 10)],
+        Brief = "Three roads, one pair of hands. In the north a gun will try to draw you away from the gate. In the south, guns roll up behind two guards. In the middle it starts easy. One of these roads will need you in person, and you don't get to pick when.",
+        Hint = "Get two roads to run without you. Then you're free when the third one calls.",
+        Lesson = "Near a jammer your packages go silent, but your clicks still count. Set up the north and the south so well that you can keep your eyes on the middle.",
+        Answers = [Fault.Package, Fault.Jam, Fault.Aim, Fault.Planted, Fault.Still, Fault.Shell, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
+        Given = { Packages.Kite(), Packages.Guard(), Packages.Headhunter(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 7, 14, 9) { Group = 1 }, new(0, UnitKind.Brawler, 6, 14, 28) { Group = 2 }, new(0, UnitKind.Rifle, 9, 14, 47) { Group = 3 },
-            new(1, UnitKind.Lobber, 1, 40, 4) { Attack = new(12, 6), Package = Packages.FallBack() }, new(1, UnitKind.Brawler, 4, 60, 13) { Attack = new(1, 9), Delay = 4, Package = Packages.Raider() }, new(1, UnitKind.Shieldbearer, 5, 60, 28) { Attack = new(12, 28), Delay = 2, Package = Packages.Wall() }, new(1, UnitKind.Lobber, 3, 56, 47) { Attack = new(20, 47), Delay = 4, Package = Packages.Gunner() }, new(1, UnitKind.Runner, 5, 60, 47) { Attack = new(12, 47), Delay = 10, Package = Packages.Pack() },
+            new(0, UnitKind.Rifle, 8, 14, 9) { Group = 1 }, new(0, UnitKind.Rifle, 12, 16, 28) { Group = 2, PerRow = 6 }, new(0, UnitKind.Runner, 10, 16, 47) { Group = 3 },
+            // North: a gun that wants to be chased, and four who go through the gate as soon as somebody does.
+            new(1, UnitKind.Lobber, 1, 40, 4) { Attack = new(12, 6), Package = Packages.FallBack() }, new(1, UnitKind.Brawler, 4, 60, 13) { Attack = new(1, 9), Delay = 4, Package = Packages.Raider() },
+            // The middle: four that a good package beats alone, so you look away. Then shields, with two jammers right behind them.
+            new(1, UnitKind.Brawler, 4, 48, 28) { Attack = new(1, 28), Delay = 1, Package = Packages.Chaser() }, new(1, UnitKind.Shieldbearer, 4, 60, 28) { Attack = new(1, 28), Delay = 3, Package = Packages.Chaser() }, new(1, UnitKind.Jammer, 2, 62, 28) { Attack = new(1, 28), Delay = 3, Package = Packages.Smother() },
+            // The south: whoever fights the guards gets shelled. Left alone, the guns roll on to the northern gate.
+            new(1, UnitKind.Lobber, 3, 52, 47) { Attack = new(1, 9), Delay = 2, Package = Packages.Gunner() }, new(1, UnitKind.Brawler, 2, 47, 47) { Attack = new(36, 47), Delay = 2, Package = Packages.Chaser() },
         },
     };
 

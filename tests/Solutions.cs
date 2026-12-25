@@ -19,11 +19,13 @@ public static class Solutions
 
     /// <summary>Shoots whatever comes, stepping to and fro, but never strays from its post.</summary>
     static Package Guard(float leash, params Rule[] first) => P([.. first, R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.HoldStill, C(Cond.NoEnemyWithin, 6)), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot)]);
+    static readonly Package GunsFirst = P(T(Act.AimType, UnitKind.Lobber), R(Act.Shoot));
     static readonly Package RunnersFirst = Guard(6, T(Act.AimType, UnitKind.Runner));
 
     /// <summary>The whole army as it is at that moment, and the barracks, so that whoever joins later carries the same.</summary>
     const int Everybody = 0;
-    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null);
+    /// <param name="Kill">A hand that stays on the squad for the whole fight: each time half of it has been dark for a second and a half, it clicks on the nearest one of this kind.</param>
+    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null, UnitKind? Kill = null);
     public static readonly Dictionary<string, Step[]> For = new()
     {
         ["overrun"] = [new(0, 1, Packages.Kite())],
@@ -36,7 +38,7 @@ public static class Solutions
         ["stop-running"] = [new(0, 1, WithReflex(RunnersFirst, R(Act.Dodge)))],
         ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, WithReflex(RunnersFirst, R(Act.Dodge)))],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
-        ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(Packages.Press(), DodgeStraight))],
+        ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Press(), Kill: UnitKind.Jammer), new(0, 3, GunsFirst), new(60, 2, Packages.Press(), new(40, 6))],
         // By the flag: hold for a hound, back away for a ram. Everybody, and forward to the gap each time.
         ["home-fire"] = [.. new (float At, Package P)[] { (22, Packages.HoldTheLine()), (47, Packages.Kite()), (71, Packages.Kite()), (99, Packages.HoldTheLine()), (121, Packages.HoldTheLine()), (148, Packages.Kite()), (158, Packages.HoldTheLine()) }.Select(x => new Step(x.At, Everybody, x.P, new(31, 21)))],
     };
@@ -45,7 +47,7 @@ public static class Solutions
     public static World Run(Scenario s, ulong seed, float jitter, Func<Squad, Package?>? pick, Step[]? steps = null, Tuning? tuning = null, Action<World>? watch = null)
     {
         var w = s.Build(tuning ?? new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
-        var todo = (steps ?? []).ToList();
+        var todo = (steps ?? []).ToList(); var clicks = todo.Where(x => x.Kill != null).ToDictionary(x => x, _ => 0);
         if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         while (w.Winner < 0)
         {
@@ -55,6 +57,12 @@ public static class Solutions
                 w.Issue(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: st.Package));
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, g.ToArray(), mv));
                 if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, g.ToArray(), at));
+            }
+            foreach (var (st, lit) in clicks)
+            {
+                var us = w.StartGroups[st.Group].Select(w.Get).Where(u => u != null).Select(u => u!).ToList(); if (us.Count(u => u.Jammed) * 2 < Math.Max(1, us.Count)) { clicks[st] = w.Tick; continue; }
+                if (w.Tick - lit < 45 || us.Any(u => u.Order.Kind == OrderKind.AttackUnit)) continue; var prey = w.SeenBy(0).Where(u => u.Kind == st.Kill).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos));
+                if (prey != null) w.Issue(new(0, OrderKind.AttackUnit, us.Select(u => u.Id).ToArray(), prey.Pos, prey.Id));
             }
             if (w.Tick % 30 == 1)
                 foreach (var g in w.StartGroups.Values)
