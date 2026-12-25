@@ -49,7 +49,7 @@ public partial class BattleView
 public partial class GuideStand : Control
 {
     sealed class Post { public Node3D At = new(), Turn = new(); public BattleView.Puppet? Who; public float Yaw = .55f, Rise; }
-    readonly SubViewport _view = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; readonly Camera3D _cam = new() { Fov = 25, Near = .5f, Far = 60 }; readonly Effects _fx = new(); readonly List<Post> _posts = new(); readonly List<SpotLight3D> _lamps = new(); Post? _held; float _hands; static Mesh? _stand;
+    readonly SubViewport _view = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; readonly Camera3D _cam = new() { Fov = 25, Near = .5f, Far = 60 }; readonly Effects _fx = new(); readonly List<Post> _posts = new(); readonly List<SpotLight3D> _lamps = new(); Post? _held; float _hands, _grip; static Mesh? _stand;
     /// <summary>For two captains: what each is doing, from the clock of the page.</summary>
     public Func<int, (float Horn, bool Charging, bool Worn)>? Doing;
 
@@ -97,8 +97,9 @@ public partial class GuideStand : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed && _posts.Count > 0 ? _posts[_posts.Count > 1 && b.Position.X > Size.X / 2 ? 1 : 0] : null; AcceptEvent(); }
-        else if (e is InputEventMouseMotion m && _held != null) { _held.Yaw += m.Relative.X * .011f; _hands = 1.6f; AcceptEvent(); }
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed && _posts.Count > 0 ? _posts[_posts.Count > 1 && b.Position.X > Size.X / 2 ? 1 : 0] : null; _grip = b.Position.X; AcceptEvent(); }
+        // What faces you goes where the hand goes.
+        else if (e is InputEventMouseMotion m && _held != null) { _held.Yaw -= (m.Position.X - _grip) * .011f; _grip = m.Position.X; _hands = 1.6f; AcceptEvent(); }
     }
 
     public override void _Process(double d)

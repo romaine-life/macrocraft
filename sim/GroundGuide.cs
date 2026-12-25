@@ -9,7 +9,7 @@ public static class GroundGuide
     static Table[]? _all; public static Table[] All => _all ??= [Gate(), Ring(), Walls(), Fog()];
     static string N(float v) => v.ToString("0.##");
 
-    static Table Gate() => new("Gate", "Keep them off the strip", "An enemy who sets foot on the painted strip is through, and out of the fight.", _ =>
+    static Table Gate() => new("Gate", "Keep them off the strip", "An enemy who sets foot on the strip is through, and out of the fight.", _ =>
         ["The line at the top of the screen says how many may still get through.", "Only soldiers count. A decoy that gets there means nothing.", "Rules can't see a gate. A package never knows what it is guarding."],
         ["Leave a few by the gate before you send the rest anywhere.", "They stop to fight whoever is close. Stand in their way, not beside it.", "The package Guard stays near the spot you sent it to."],
         ["The gate. The small map shows it too.", "It pulses: the next one through loses you the fight."],
