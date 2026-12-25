@@ -9,7 +9,7 @@ public partial class Main : Node
 
     public override void _Ready()
     {
-        I = this; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
+        I = this; GetTree().AutoAcceptQuit = false; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
         if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{(Array.IndexOf(args, "--save") is var keep and >= 0 ? args[keep + 1] : OS.GetProcessId())}.json";
         AddChild(Shared.With(new KeyWalk(), new PageTips())); Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
@@ -40,5 +40,13 @@ public partial class Main : Node
     public Action Hold() { bool was = GetTree().Paused; GetTree().Paused = true; return () => GetTree().Paused = was; }
     /// <summary>A panel is open over the whole screen.</summary>
     public bool Covered => Modal.Top != null || GetChildren().Any(c => c is CanvasLayer && c != _screen && !c.IsQueuedForDeletion());
-    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Profile.Save(); }
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Quit(); }
+    bool _quitting;
+    /// <summary>The one way out of the game. A portrait on its way back from the graphics card has to arrive first: handed over after our code is gone, it would crash the game.</summary>
+    public async void Quit()
+    {
+        if (_quitting) return; _quitting = true; Profile.Save(); UnitPicture.Stop();
+        for (int i = 0; i < 60 && UnitPicture.Coming; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        GetTree().Quit();
+    }
 }

@@ -105,7 +105,7 @@ public partial class AutoPlay : Node
             case "keys": GD.Print(arg == "all" ? Profile.KeyTable() : "keys: " + Profile.KeyLine(Battle!.Sc) + " | squads: " + string.Join(", ", Battle.World.StartGroups.Select(g => $"{g.Key} {Battle.World.GetAny(g.Value[0])?.Package?.Name ?? "Manual"}"))); break; // What is on the four keys here, or in every fight.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
             case "forget": SaveFile.Forget(Profile.File); break; // Drops the save of a run started with SAVE.
-            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } GetTree().Quit(); break;
+            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } Main.I.Quit(); _wait = 99; break;
             case "point": _after = arg == "off" ? 0 : Battle!.Now.Units.Where(x => x.Team == 1).OrderBy(x => x.Captain ? 0 : 1).ElementAt(int.Parse(arg)).Id; _wait = .15; break; // The mouse stays on one enemy until "point off". 0 is their captain.
             case "horn": if (Battle is { Over: false } b0 && b0.Now.Horns.All(h => h.Raise <= 0)) { _steps.Enqueue("horn"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Until a captain raises his horn.
             default: GD.PushError("Unknown step " + s); break;

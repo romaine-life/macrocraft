@@ -12,7 +12,7 @@ public static class SaveCards
         const string kept = "The damaged one is kept, in case it can be repaired:"; string copy = Profile.Found.Copy ?? "";
         switch (Profile.Found.How)
         {
-            case Opened.Locked: Card("Your save can't be opened", "Another program may be using it, such as a backup or a virus scanner. The save itself is safe. You can play without it, but then nothing you do is kept.", Profile.File, ("Try again", Again), ("Play without it", null), ("Quit", () => Main.I.GetTree().Quit())); break;
+            case Opened.Locked: Card("Your save can't be opened", "Another program may be using it, such as a backup or a virus scanner. The save itself is safe. You can play without it, but then nothing you do is kept.", Profile.File, ("Try again", Again), ("Play without it", null), ("Quit", () => Main.I.Quit())); break;
             case Opened.Older: Card("Your save was damaged", $"You're back to how things were when you last started the game. What you did after that is missing. {kept}", copy, ("OK", null), ("Show the file", () => Show(copy))); break;
             case Opened.Damaged: Card("Your save was damaged", $"Nothing in it could be read, so you start fresh. {kept}", copy, ("OK", null), ("Show the file", () => Show(copy))); break;
             case Opened.Partly: Card("Part of your save couldn't be read", "That part starts fresh, and everything else is as you left it. This can happen when you go back to an older version of the game. The save as it was is kept:", copy, ("OK", null), ("Show the file", () => Show(copy))); break;
