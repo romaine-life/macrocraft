@@ -76,6 +76,18 @@ public class BaseTests
 
     [Fact] public void TheFirstLineThatIsDueHoldsOnToTheMoney() { var w = Planned(60, Build(UnitKind.Barracks, 1), Train(UnitKind.Worker, 20)); while (w.CountOf(UnitKind.Barracks, 0) == 0) { w.Step(); Assert.Equal(6, w.CountOf(UnitKind.Worker, 0)); } Run(w, 30); Assert.True(w.CountOf(UnitKind.Worker, 0) > 6); }
     [Fact] public void LinesThatAreNotDueLetTheNextOneGo() { var w = Planned(100, Train(UnitKind.Worker, 20, new PlanWhen(PlanCond.After, 500)), Train(UnitKind.Rifle, 5), Train(UnitKind.Worker, 8)); Run(w, 25); Assert.Equal(8, Count(w, UnitKind.Worker)); Assert.Equal([LineState.NotYet, LineState.NoBuilding, LineState.Done], w.Bases[0].States); }
+    [Fact] public void ABuildingNobodyFindsAPlaceForLeavesTheMoneyToTheLinesBelow()
+    {
+        // Every good place for a depot is taken at some point, whatever the plan would like.
+        var w = Planned(9999, Build(UnitKind.Depot, 99), Train(UnitKind.Worker, 60)); Run(w, 90); w.Minerals[0] = 60; int had = w.CountOf(UnitKind.Worker, 0); Assert.Equal(LineState.NoPlace, w.Bases[0].States[0]); Assert.True(had < 60);
+        Run(w, 3); Assert.True(w.CountOf(UnitKind.Worker, 0) > had); Assert.Equal("no good place left", PlanText.Say(w.Bases[0].States[0], w.Bases[0].Plan!.Lines[0]));
+    }
+    [Fact] public void ALineSaysWhatItReallyWaitsFor()
+    {
+        // Everybody is on an errand, so there is nobody to build or to go and look.
+        var w = Planned(500, Build(UnitKind.Barracks, 1), new PlanLine(PlanAct.Scout), Build(UnitKind.Workshop, 1)); foreach (var u in w.Units) if (u.Team == 0 && u.Kind == UnitKind.Worker) u.Hiding = true; w.Step(); var s = w.Bases[0];
+        Assert.Equal(["no worker is free", "no worker is free", "needs a barracks"], s.Plan!.Lines.Select((l, i) => PlanText.Say(s.States[i], l)));
+    }
     [Fact] public void NewUnitsGoWhereThePlanSends() { var p = Packages.Kite(); var w = Planned(400, Build(UnitKind.Barracks, 1), Train(UnitKind.Rifle, 1), new(PlanAct.SendNew) { Make = UnitKind.Rifle, Squad = 3, Package = "Kite", Pack = p }); Run(w, 55); var r = w.Units.Single(u => u.Kind == UnitKind.Rifle); Assert.Equal(3, r.Squad); Assert.Same(p, r.Package); }
     [Fact] public void AScoutLooksAndComesBackToWork()
     {

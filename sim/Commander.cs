@@ -119,15 +119,16 @@ public sealed partial class World
             if (!any) return LineState.NoBuilding; if (People(team) >= Room(team)) return LineState.Full; if (!free) return LineState.Busy; if (spent) return LineState.Waiting; if (Minerals[team] < cost) { holds = true; return LineState.Saving; }
             holds = TrainAt(Units.Where(u => u.Team == team && u.Making.Count < 2), l.Make); return holds ? LineState.Active : LineState.Busy;
         }
-        if (l.Make == UnitKind.Workshop && !Has(UnitKind.Barracks, team)) return LineState.NoBuilding; if (spent) return LineState.Waiting; if (Minerals[team] < cost) { holds = true; return LineState.Saving; }
-        if (FindSpot(l.Make, team, l.Where, new(l.X, l.Y)) is not { } at) return LineState.NoBuilding;
-        if (SpareWorker(team, at) is not { } w) return LineState.Busy; holds = StartPlot(w, l.Make, at); return holds ? LineState.Active : LineState.Busy;
+        if (l.Make == UnitKind.Workshop && !Has(UnitKind.Barracks, team)) return LineState.NoBuilding; if (spent) return LineState.Waiting;
+        // A place first and the money second, or the bank would be kept shut for a building that can go nowhere.
+        if (FindSpot(l.Make, team, l.Where, new(l.X, l.Y)) is not { } at) return LineState.NoPlace; if (Minerals[team] < cost) { holds = true; return LineState.Saving; }
+        if (SpareWorker(team, at) is not { } w) return LineState.NoWorker; holds = StartPlot(w, l.Make, at); return holds ? LineState.Active : LineState.NoPlace;
     }
 
     /// <summary>One worker walks to the edge of the enemy's base, along it, and home again.</summary>
     LineState Scout(int team, int line)
     {
-        var s = Bases[team]; if (s.Scouted.Contains(line)) return LineState.Done; if (Tick - s.ScoutLeft < 90 * Rate) { s.Scouted.Add(line); return LineState.Done; } if (SpareWorker(team, s.Front) is not { } w) return LineState.Busy;
+        var s = Bases[team]; if (s.Scouted.Contains(line)) return LineState.Done; if (Tick - s.ScoutLeft < 90 * Rate) { s.Scouted.Add(line); return LineState.Done; } if (SpareWorker(team, s.Front) is not { } w) return LineState.NoWorker;
         var them = Bases[1 - team].Home; var out_ = Dir(new Vector2(Map.Width, Map.Height) / 2 - them); s.Scouted.Add(line); s.ScoutLeft = Tick; Drop(w); w.Job = 0; bool first = true;
         // To the edge of the main base first, since a rush shows there, then past the place where a second depot would go.
         var next = BaseSites.Where(p => Vector2.Distance(p, them) > 5).OrderBy(p => Walk(them, p)).FirstOrDefault(them);
