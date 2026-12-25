@@ -35,7 +35,7 @@ public static class Search
     public static Answer Solve(Scenario s, Tuning t, double seconds, int salt = 1)
     {
         var clock = Stopwatch.StartNew(); var ship = Shipped(); int tried = 0, gen = 0;
-        var groups = s.Squads.Where(q => q.Team == 0 && (q.Kind < UnitKind.Worker || q.Kind == UnitKind.Barracks)).Select(q => q.Group).Distinct().ToArray();
+        var groups = s.Squads.Where(q => q.Team == 0 && (q.Kind.IsSoldier() || q.Kind == UnitKind.Barracks)).Select(q => q.Group).Distinct().ToArray();
         // The real fight counts most; two shifted copies steer the search away from flukes.
         float Rate(Setup x) { float v = Score(Runner.Alone(s, t, q => x.For(q.Group))) * 2; for (ulong j = 1; j <= 2; j++) v += Score(Runner.Alone(s, t, q => x.For(q.Group), 100 + j, .4f)); return v / 4; }
         Setup One(Package p) => new(groups, groups.Select(_ => p).ToArray());

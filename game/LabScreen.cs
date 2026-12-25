@@ -20,14 +20,14 @@ public partial class LabScreen : Control
     readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
-    public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind < UnitKind.Worker)); }
+    public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier())); }
 
     /// <summary>A campaign fight with the packages on its keys, dealt to the squads that suit them best.</summary>
     public static LabScreen ForCampaign(Scenario s)
     {
         var slots = Profile.SlotsFor(s).Where(p => p != null).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.FirstOrDefault(); return new(f);
     }
-    static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind < UnitKind.Worker);
+    static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind.IsSoldier());
     // Squads on different roads are too far apart to watch at once.
     bool Spread() { var ys = Ours(Sc).Select(i => Sc.Squads[i].Y).ToList(); return ys.Count > 1 && ys.Max() - ys.Min() > 16; }
     static LabFight Fight(Scenario s) => new(s, null, s.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack);
@@ -36,7 +36,7 @@ public partial class LabScreen : Control
     public static LabScreen FromBattle(BattleScreen b)
     {
         var f = Fight(b.Sc); int next = 1; var have = Profile.Available(b.Sc); var ids = new Dictionary<int, HashSet<int>>();
-        for (int i = 0; i < b.Sc.Squads.Count; i++) { var q = b.Sc.Squads[i]; if (q.At > 0) continue; if (q.Team == 0 && q.Kind < UnitKind.Worker) ids[i] = Enumerable.Range(next, q.Count).ToHashSet(); next += q.Count; }
+        for (int i = 0; i < b.Sc.Squads.Count; i++) { var q = b.Sc.Squads[i]; if (q.At > 0) continue; if (q.Team == 0 && q.Kind.IsSoldier()) ids[i] = Enumerable.Range(next, q.Count).ToHashSet(); next += q.Count; }
         foreach (var (i, set) in ids)
         {
             var n = new Dictionary<string, int>(); foreach (var fr in b.Rec.Frames) foreach (var u in fr.Units) if (u.Package != null && set.Contains(u.Id)) n[u.Package.Name] = n.GetValueOrDefault(u.Package.Name) + 1;
@@ -113,7 +113,7 @@ public partial class LabScreen : Control
     {
         _squads.Clear(); for (int i = 0; i < Sc.Squads.Count; i++)
         {
-            int k = i; var s = Sc.Squads[i]; bool ours = s.Team == 0, on = i == _sel, known = ours || Known; if (s.Kind >= UnitKind.Worker) continue; string pkg = known ? _fight.Packages[i]?.Name ?? "no package" : "unknown"; var b = Ui.Btn($"{Called(s)}: {pkg}", () => { if (known) Pick(k); else Unknown(); }, 17, ours ? "Show this squad's package" : "Read this enemy's package");
+            int k = i; var s = Sc.Squads[i]; bool ours = s.Team == 0, on = i == _sel, known = ours || Known; if (!s.Kind.IsSoldier()) continue; string pkg = known ? _fight.Packages[i]?.Name ?? "no package" : "unknown"; var b = Ui.Btn($"{Called(s)}: {pkg}", () => { if (known) Pick(k); else Unknown(); }, 17, ours ? "Show this squad's package" : "Read this enemy's package");
             var c = ours ? Ui.Mine : Ui.Theirs; b.AddThemeStyleboxOverride("normal", Ui.Box(on ? c.Darkened(.35f) : c.Darkened(.75f), 7, 5, on ? Colors.White : c with { A = .6f })); _squads.AddChild(b);
         }
         _squads.AddChild(Ui.Btn("Change package", ChoosePackage, 17)); int same = _fight.Packages[_sel] == null ? 0 : _fight.Packages.Count(p => ReferenceEquals(p, _fight.Packages[_sel])); _shared.Visible = same > 1; _shared.Text = $"{same} squads use this package, so a change reaches all of them. Make a copy to change only this squad.";

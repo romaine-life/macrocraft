@@ -50,7 +50,7 @@ public partial class BasePanel : Control
         var b = Selected(); if (b.Count == 0) return false; foreach (var (key, kind) in Options(b)) if (key == k) { Train(kind); return true; }
         return false;
     }
-    List<UnitFrame> Selected() => _b.Now.Units.Where(u => u.Team == 0 && u.Kind >= UnitKind.Depot && _b.Sel.Contains(u.Id)).ToList();
+    List<UnitFrame> Selected() => _b.Now.Units.Where(u => u.Team == 0 && u.Kind.IsBuilding() && _b.Sel.Contains(u.Id)).ToList();
     static IEnumerable<(Key, UnitKind)> Options(List<UnitFrame> b) => b.Any(u => u.Kind == UnitKind.Barracks) ? Keys : [(Key.Z, UnitKind.Worker)];
     void Train(UnitKind k) { if (_b.Now.Minerals < _b.World.T[k].Cost) { Sfx.Play("manual", .6f); return; } _b.World.Issue(new(0, OrderKind.Idle, Selected().Select(u => u.Id).ToArray(), Train: k)); Sfx.Play("click"); }
 

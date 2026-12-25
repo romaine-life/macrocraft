@@ -152,8 +152,8 @@ public sealed class HumanBot
         foreach (var q in _squads.Values) { q.Us.Clear(); q.Mid = default; q.Share = 0; }
         foreach (var m in v.Mine)
         {
-            if (m.Kind == UnitKind.Worker || (m.Kind > UnitKind.Worker && !_s.Economy)) continue;
-            int key = m.Kind > UnitKind.Worker ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
+            if (m.Kind == UnitKind.Worker || (m.Kind.IsBuilding() && !_s.Economy)) continue;
+            int key = m.Kind.IsBuilding() ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
             if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = _s.Rally ?? m.Pos };
             q.Us.Add(m); q.Mid += m.Pos; q.Share += m.Share;
         }
@@ -201,7 +201,7 @@ public sealed class HumanBot
         Group(_views[0]); Vector2 mid = default; int n = 0;
         foreach (var q in _squads.Values)
         {
-            if (q.Kind > UnitKind.Worker) continue;
+            if (q.Kind.IsBuilding()) continue;
             mid += q.Mid * q.Us.Count; n += q.Us.Count;
             if (Use(q) is { First: >= 0 } u) { w.Issue(SetPackage(q, u.First)); Deeds.Add(new(0, q.Key, 0, q.Mid, q.Mid, 0, true)); }
         }
@@ -231,7 +231,7 @@ public sealed class HumanBot
 
     float NeedFromMinimap(Squad q)
     {
-        if (q.Kind > UnitKind.Worker) return Produce(q)?.Priority ?? 0;
+        if (q.Kind.IsBuilding()) return Produce(q)?.Priority ?? 0;
         float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (var f in _v.Foes) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
         bool minded = q.Pkg >= 0; if (Use(q) is { } u && u.First >= 0 && q.Pkg < 0) return 4;
         if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
@@ -245,7 +245,7 @@ public sealed class HumanBot
 
     Want? Decide(Squad q)
     {
-        if (q.Kind > UnitKind.Worker) return Produce(q);
+        if (q.Kind.IsBuilding()) return Produce(q);
         int t = _w.Tick; var s = Stats(q.Kind);
         // The nearest enemy to any of the squad, and the nearest one that has to touch us to hurt us.
         float near = float.MaxValue, melee = float.MaxValue, share = q.Share / q.Us.Count; Sight nf = default, mf = default; int inReach = 0;
@@ -254,9 +254,9 @@ public sealed class HumanBot
             bool reach = false;
             foreach (var f in _v.Foes)
             {
-                if (f.Kind >= UnitKind.Depot && _v.Foes.Count > 1 && near < 99) continue;
+                if (f.Kind.IsBuilding() && _v.Foes.Count > 1 && near < 99) continue;
                 float g = Vector2.Distance(Now(u), Now(f)) - s.Radius - Stats(f.Kind).Radius; if (g + (Stats(f.Kind).Damage <= 0 ? 6 : 0) < near) { near = g; nf = f; }
-                if (!Shooter(f.Kind) && Stats(f.Kind).Damage > 0 && f.Kind < UnitKind.Worker && g < melee) { melee = g; mf = f; }
+                if (!Shooter(f.Kind) && Stats(f.Kind).Damage > 0 && f.Kind.IsSoldier() && g < melee) { melee = g; mf = f; }
                 if (g <= s.Range) reach = true;
             }
             if (reach) inReach++;
@@ -284,7 +284,7 @@ public sealed class HumanBot
             return Strike(q, 3, nf, false, n => q.NextAt = n + Ticks(.8f));
         }
 
-        if (_p.Fallback && share < .4f && near < 7 && t - q.FellAt > 240 && _squads.Values.Any(o => o != q && o.Kind < UnitKind.Worker && o.Us.Count > 0 && o.Share / o.Us.Count > .6f))
+        if (_p.Fallback && share < .4f && near < 7 && t - q.FellAt > 240 && _squads.Values.Any(o => o != q && o.Kind.IsSoldier() && o.Us.Count > 0 && o.Share / o.Us.Count > .6f))
             return Go(q, 3.5f, Away(q, 7), n => { q.FellAt = n; q.NextAt = n + Around(2f); q.MoveNext = false; });
 
         if (s.Damage <= 0) // bait: show itself, then run when hurt
@@ -316,7 +316,7 @@ public sealed class HumanBot
     }
 
     static bool Idle(Squad q) { int n = 0; foreach (var u in q.Us) if (u.Idle) n++; return n * 2 >= q.Us.Count; }
-    float Strength(List<Sight> side, Vector2 at) { float s = 0; foreach (var u in side) if (u.Kind < UnitKind.Worker && Vector2.Distance(u.Pos, at) < 11) s += Stats(u.Kind).Cost * u.Share; return s; }
+    float Strength(List<Sight> side, Vector2 at) { float s = 0; foreach (var u in side) if (u.Kind.IsSoldier() && Vector2.Distance(u.Pos, at) < 11) s += Stats(u.Kind).Cost * u.Share; return s; }
 
     Want Go(Squad q, float pri, Vector2 to, Action<int> done) => new(pri, new(0, OrderKind.Move, Ids(q), _w.Map.Clamp(Slip(to), .5f)), n => { q.Attacking = false; done(n); });
 
@@ -325,7 +325,7 @@ public sealed class HumanBot
         var s = Stats(q.Kind); int id = 0; float bs = float.MaxValue; var ids = Ids(q);
         if (pick) foreach (var f in _v.Foes)
         {
-            float d = Vector2.Distance(Now(f), q.Mid); if (d > s.Range + (Shooter(q.Kind) ? 2.5f : 5) || f.Kind >= UnitKind.Depot) continue;
+            float d = Vector2.Distance(Now(f), q.Mid); if (d > s.Range + (Shooter(q.Kind) ? 2.5f : 5) || f.Kind.IsBuilding()) continue;
             if (Stats(f.Kind).Damage <= 0) d += 20;
             float v = _p.Focus == FocusOn.Weakest ? f.Hp + d * 2 : d - Stats(f.Kind).Threat * 6; if (f.Id == q.Target) v -= 8; if (v < bs) { bs = v; id = f.Id; }
         }
@@ -357,7 +357,7 @@ public sealed class HumanBot
         var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 8000) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
         // Anything on the minimap first, then the places it is known to start from.
         Vector2? goal = null; float bd = float.MaxValue;
-        foreach (var f in _v.Foes) { float d = Vector2.Distance(f.Pos, army) + (f.Kind >= UnitKind.Depot ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
+        foreach (var f in _v.Foes) { float d = Vector2.Distance(f.Pos, army) + (f.Kind.IsBuilding() ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
         if (_p.Wait)
         {
             if (goal != null && bd < 16) { }

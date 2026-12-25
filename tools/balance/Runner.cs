@@ -63,7 +63,7 @@ public static class Runner
             if (w.Tick % 15 == 0)
             {
                 foreach (var l in idle.Values) l.Clear();
-                foreach (var u in w.Units) if (u.Team == 0 && u.Kind < UnitKind.Worker && u.Order.Kind == OrderKind.Idle) { if (!idle.TryGetValue(u.Tag, out var l)) idle[u.Tag] = l = new(); l.Add(u); }
+                foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle) { if (!idle.TryGetValue(u.Tag, out var l)) idle[u.Tag] = l = new(); l.Add(u); }
                 foreach (var l in idle.Values)
                 {
                     if (l.Count == 0) continue; Vector2 mid = default; foreach (var u in l) mid += u.Pos; mid /= l.Count;
@@ -80,7 +80,7 @@ public static class Runner
         return Outcome.Of(w, a, b);
     }
 
-    public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind < UnitKind.Worker).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
+    public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
 
     public sealed record Practised(BotPlan Plan, float Wins, float Margin, List<BotPlan> Liked);
 

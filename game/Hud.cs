@@ -57,7 +57,7 @@ public partial class Hud : Control
         var sel = f.Units.Where(u => _b.Sel.Contains(u.Id)).ToList();
         foreach (var (p, l, pkg) in _slotUi)
         {
-            int n = sel.Count(u => u.Team == 0 && u.Package == pkg), all = f.Units.Count(u => u.Team == 0 && u.Kind < UnitKind.Worker && u.Package == pkg); l.Text = all == 0 ? "nobody" : all == 1 ? "1 unit" : $"{all} units";
+            int n = sel.Count(u => u.Team == 0 && u.Package == pkg), all = f.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier() && u.Package == pkg); l.Text = all == 0 ? "nobody" : all == 1 ? "1 unit" : $"{all} units";
             p.AddThemeStyleboxOverride("panel", Ui.Box(n > 0 ? new("4a3a22") : Ui.Panel with { A = .9f }, 10, 5, n > 0 ? Ui.Accent : Ui.Line, n > 0 ? 2 : 1));
         }
         ShowRules(sel);

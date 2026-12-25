@@ -76,7 +76,7 @@ public partial class LabView : Control
             var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>();
             foreach (var u in f.Units)
             {
-                if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind >= UnitKind.Depot ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
+                if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
                 if (share < .999f || u.Id == _v.Picked) { DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs); }
                 if (u.ShellComing) DrawString(font, p + new Vector2(-4, -4), "!", HorizontalAlignment.Left, -1, 24, Ui.Accent);
                 if (!_v.Labels || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;

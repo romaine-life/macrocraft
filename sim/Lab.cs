@@ -58,7 +58,7 @@ public sealed class LabFight
         foreach (var u in w.Units) if (u.Team == 0 && Soldier(u)) told.Add(u.Id);
         return new(seed, w.Winner == 0, Goal.Met(w.Winner == 0, left, w.Time), left, told.Count, there, enemies.Count, told.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / told.Count, w.Time);
     }
-    static bool Soldier(Unit u) => u.Kind < UnitKind.Worker;
+    static bool Soldier(Unit u) => u.Kind.IsSoldier();
 
     /// <summary>Stands in for the player: sends each unit to attack once, and again only if everyone has run out of things to do.</summary>
     void Lead(World w, HashSet<int> told)

@@ -70,7 +70,7 @@ public partial class BattleView : Node3D
         {
             var f = b.Units[i]; _live.Add(f.Id);
             if (!_views.TryGetValue(f.Id, out var v)) { v = _views[f.Id] = new() { M = Models.Build(f.Kind, f.Team, f.Radius), Yaw = f.Facing, F = f }; AddChild(v.M.Root); }
-            var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind >= UnitKind.Depot;
+            var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind.IsBuilding();
             // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
             if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
             v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
@@ -165,7 +165,7 @@ public partial class BattleView : Node3D
             case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
             case EvKind.Death:
             {
-                if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind >= UnitKind.Depot;
+                if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
                 _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized() }); int n = big ? 40 : 7;
                 for (int i = 0; i < n; i++) _fx.Chip(v.At + new Vector3(0, .6f, 0), new Vector3(_fx.R(-2, 2), _fx.R(2, 4.5f), _fx.R(-2, 2)) + v.Push * 1.2f, c, _fx.R(.07f, .13f), _fx.R(.5f, .9f));
                 for (int i = 0; i < (big ? 14 : 4); i++) _fx.Smoke(v.At + new Vector3(0, .15f, 0), new(_fx.R(-1.6f, 1.6f), _fx.R(.1f, .5f), _fx.R(-1.6f, 1.6f)), Dust with { A = .45f }, .2f, big ? 1.5f : .5f, .5f); if (big) { Explode(e.A, 2.4f); }

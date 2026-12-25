@@ -135,7 +135,7 @@ public partial class BattleScreen : Node3D
         {
             got = Now.Units.Where(u => u.Team == 0 && r.HasPoint(View.Screen(u.Pos, .4f))).Select(u => u.Id).ToList();
             // Dragging a box over an army should not also pick up workers and buildings.
-            var army = got.Where(id => Now.Units.First(u => u.Id == id).Kind < UnitKind.Worker).ToList(); if (army.Count > 0) got = army;
+            var army = got.Where(id => Now.Units.First(u => u.Id == id).Kind.IsSoldier()).ToList(); if (army.Count > 0) got = army;
         }
         if (got.Count == 0) return;
         if (!add) Sel.Clear(); else if (got.Count == 1 && Sel.Contains(got[0])) { Sel.Remove(got[0]); return; }
@@ -147,7 +147,7 @@ public partial class BattleScreen : Node3D
     bool _hunt;
     void Hunt()
     {
-        foreach (var g in World.Units.Where(u => u.Team == 0 && u.Kind < UnitKind.Worker && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag))
+        foreach (var g in World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag))
         {
             var mid = g.Aggregate(V2.Zero, (a, u) => a + u.Pos) / g.Count(); var foe = World.Units.Where(u => u.Team == 1).MinBy(u => V2.Distance(u.Pos, mid));
             if (Sc.Economy) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), Sc.Rally!.Value)); else if (foe != null) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos));
@@ -193,7 +193,7 @@ public partial class BattleScreen : Node3D
             case Key.Enter: if (Over) Retry(); else if (!Started) Begin(); break;
             case Key.Escape: if (_aiming) _aiming = false; else { Paused = !Paused && Started && !Over; _hud.ToggleMenu(); } break;
             case Key.Comma: if (Replaying) { Paused = true; Seek(ReplayAt - 5); } break; case Key.Period: if (Replaying) { Paused = true; Seek(ReplayAt + 5); } break;
-            case Key.F2: for (int i = 0; i < Now.Units.Length; i++) if (Now.Units[i].Team == 0 && Now.Units[i].Kind < UnitKind.Worker) Sel.Add(Now.Units[i].Id); break;
+            case Key.F2: for (int i = 0; i < Now.Units.Length; i++) if (Now.Units[i].Team == 0 && Now.Units[i].Kind.IsSoldier()) Sel.Add(Now.Units[i].Id); break;
         }
     }
     void CenterOn(HashSet<int> ids) { var us = Now.Units.Where(u => ids.Contains(u.Id)).ToList(); if (us.Count > 0) { var c = us.Aggregate(V2.Zero, (a, u) => a + u.Pos) / us.Count; View.Focus = new(c.X, c.Y); } }
@@ -210,7 +210,7 @@ public partial class Overlay : Control
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = f.Units[i]; if (!all && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
-            var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind >= UnitKind.Depot ? 2.6f : 1.35f, 0)); float w = 22 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id);
+            var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 22 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id);
             if (sel || share < .999f)
             {
                 DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs);
