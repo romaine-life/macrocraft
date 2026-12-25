@@ -146,6 +146,8 @@ public partial class MakerScreen : Control
     }
 
     /// <summary>Something about the fight changed. Everything on screen follows, and the fight is kept a moment later.</summary>
+    /// <summary>The numbers of the game have changed. What the judge said was about the old ones.</summary>
+    public void Retuned() { D.Said = null; StopJudging(); _stale = true; }
     void Changed(bool card = true) { _dirty = true; _stale |= card; D.Said = null; StopJudging(); _save = 1.2; }
     void Show_()
     {
