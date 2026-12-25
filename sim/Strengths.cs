@@ -90,13 +90,14 @@ public static partial class Strengths
     }
     public static IEnumerable<(UnitKind A, UnitKind B)> Pairs() { for (int i = 0; i < Kinds.Length; i++) for (int j = i + 1; j < Kinds.Length; j++) yield return (Kinds[i], Kinds[j]); }
 
-    /// <summary>Plays the first few fights of everything again. Says what no longer comes out the way it is written down, or nothing if all is well.</summary>
-    /// <param name="slack">How far the strength left over may move, out of a hundred, before it counts.</param>
-    public static List<string> Stale(Tuning t, int slack = 35)
+    /// <summary>Says which results are no longer true, or nothing if all is well. The first few fights of everything are played again, and where they come out differently the whole lot is. Any change to how units walk shifts an even matchup a little, so it only counts when luck can't explain it.</summary>
+    public static List<string> Stale(Tuning t)
     {
         var bad = new System.Collections.Concurrent.ConcurrentBag<string>(); foreach (var k in Kinds) if (ArmyThen(k) != ArmyNow(k, t)) bad.Add($"{k}: measured with {(ArmyThen(k) is { Length: > 0 } then ? then : "nobody")}, and now it would be {ArmyNow(k, t)}.");
-        void Check(string what, Kept? was, Score now) { if (was is not { } w) bad.Add($"{what}: never measured."); else if (Math.Abs(w.First.Margin - now.Margin) > slack) bad.Add($"{what}: the first {Again} fights used to end {w.First.Margin:+0;-0;0} and now end {now.Margin:+0;-0;0}."); }
-        Parallel.ForEach(Pairs(), p => Check($"{p.A} against {p.B}", Of(p.A, p.B), Play(p.A, p.B, t, Again)));
-        foreach (var f in TwoFlags) foreach (var p in TwoStances) Check($"{p.Name} against a {f}", Of(f, p.Name), PlayCharge(f, p, t, Again)); return bad.Order().ToList();
+        void Check(string what, Kept? was, Func<int, Score> play) { if (was is not { } w) bad.Add($"{what}: never measured."); else if (play(Again) != w.First && play(Fights) is var now && Math.Abs(now.Wins - w.All.Wins) > Luck(now.Wins, w.All.Wins)) bad.Add($"{what}: the guide says {w.All.Wins} wins of 100, and now it is {now.Wins}."); }
+        Parallel.ForEach(Pairs(), p => Check($"{p.A} against {p.B}", Of(p.A, p.B), n => Play(p.A, p.B, t, n)));
+        foreach (var f in TwoFlags) foreach (var p in TwoStances) Check($"{p.Name} against a {f}", Of(f, p.Name), n => PlayCharge(f, p, t, n)); return bad.Order().ToList();
     }
+    /// <summary>How far apart two results of the same matchup can be by luck alone, in wins of a hundred: about a third when it is even, and far less when one side nearly always wins.</summary>
+    static float Luck(int a, int b) { float p = Math.Clamp((a + b) / 200f, .05f, .95f); return 300 * MathF.Sqrt(2 * p * (1 - p) / Fights); }
 }

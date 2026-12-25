@@ -11,7 +11,7 @@ public partial class GuideTable : GuidePage
     {
         // This page needs no figure: the table takes the whole width.
         Stand.Doing = null; Stand.Show(); var p = new PanelContainer { MouseFilter = MouseFilterEnum.Stop }; AddChild(p.At(X(2) - 4, GuideScreen.Top - 4, Across(10) + 8, GuideScreen.High + 8)); p.AddChild(_grid = new GuideGrid((a, b) => { (_us, _them) = (a, b); Show_(); }, Say));
-        RowName("Everyone with the usual package, on open ground, for the same money. Decoys, medics and jammers bring company.", X(0), Across(12)); _armies.AddThemeConstantOverride("separation", 18); AddChild(_armies.At(X(0), GuideScreen.Base + 54, 10, 72)); AddChild(_says.At(X(0), GuideScreen.Base + 138, Across(9), 32)); AddChild(_more.At(X(0), GuideScreen.Base + 172, Across(9), 26)); _under = Go("Try it in the lab", X(10), Across(2)).Under; Show_();
+        RowName("Everyone with the usual package, on open ground, for the same money. Decoys, medics and jammers bring company." + (Changed ? " Measured before you changed the numbers." : ""), X(0), Across(12)); _armies.AddThemeConstantOverride("separation", 18); AddChild(_armies.At(X(0), GuideScreen.Base + 54, 10, 72)); AddChild(_says.At(X(0), GuideScreen.Base + 138, Across(9), 32)); AddChild(_more.At(X(0), GuideScreen.Base + 172, Across(9), 26)); _under = Go("Try it in the lab", X(10), Across(2)).Under; Show_();
     }
     Matchup Fight() => Strengths.Setup(_us, _them, Profile.Tuning);
     void Show_()

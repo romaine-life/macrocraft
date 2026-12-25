@@ -55,8 +55,14 @@ public partial class GuideScreen : CanvasLayer
     void Say(string? s) { _line.Text = s ?? _now?.Keys ?? ""; _line.AddThemeColorOverride("font_color", s != null ? Ui.Text : MenuParts.Shut); }
 
     void Shut() { if (_goOn == null) return; _open = null; _goOn(); _goOn = null; Profile.Save(); QueueFree(); }
-    /// <summary>Closes the guide and goes somewhere else. A fight that counts asks first.</summary>
-    void Leave(Action go) { var from = Main.I.Current; Shut(); foreach (var p in from?.GetChildren().OfType<PausePanel>().ToList() ?? []) p.Close(); if (from is BattleScreen b) b.Depart(go); else go(); }
+    /// <summary>Closes the guide and goes somewhere else. In the middle of a fight it asks first, because one press of Enter is quickly made.</summary>
+    void Leave(Action go)
+    {
+        var from = Main.I.Current; void Go() { Shut(); foreach (var p in from?.GetChildren().OfType<PausePanel>().ToList() ?? []) p.Close(); if (from is BattleScreen b) b.Depart(go); else go(); }
+        // A round against a rival asks by itself.
+        if (from is not BattleScreen { Started: true, Over: false, Replaying: false } || from is RivalBattle) { Go(); return; }
+        var box = new Modal("Leave this fight?", "It ends here, and nothing about it is kept.", 520); box.Body.AddChild(new HBoxContainer().With(Ui.Btn("Leave", () => { box.Close(); Go(); }, 20), Ui.Btn("Stay", box.Close, 20))); box.On(this);
+    }
 
     public override void _Input(InputEvent e)
     {
@@ -89,6 +95,8 @@ public abstract partial class GuidePage : Control
     protected static float X(int col) => GuideScreen.X(col); protected static float Across(int cols) => GuideScreen.Across(cols);
     protected void Explain(Control c, Func<string> about) { c.MouseEntered += () => Say(about()); c.MouseExited += () => Say(null); }
 
+    /// <summary>The player has moved a slider, so the fights measured with the game's own numbers may come out differently.</summary>
+    protected static bool Changed => Profile.Tuning.Entries().Any(e => MathF.Abs(e.Get() - e.Default) > e.Step * .01f);
     /// <summary>The panel of words on the right.</summary>
     protected VBoxContainer Words(int col = 7, int cols = 5, Control? on = null)
     {

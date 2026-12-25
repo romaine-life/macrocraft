@@ -89,7 +89,7 @@ public partial class GuideStand : Control
             var (kind, team, flag) = who[i]; var p = _posts[i]; p.At.Position = Spot(i); p.Who?.Root.QueueFree(); p.Who?.Banner?.QueueFree(); p.Who = new(kind, team, Profile.Tuning[kind], flag); p.Turn.AddChild(p.Who.Root); p.Rise = 0; if (p.Who.Banner is { } b) _view.AddChild(b);
             _lamps[i].LookAtFromPosition(Spot(i) + new Vector3(-2.6f, 6.2f, 4.2f), Spot(i) + new Vector3(0, .55f, 0)); p.Yaw = who.Length > 1 ? i == 0 ? .75f : 2.4f : .55f;
         }
-        _fx.Clear(); Aim();
+        _fx.Clear(); Aim(); Visible = who.Length > 0; _view.RenderTargetUpdateMode = Visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; // Pages without a figure don't pay for one.
     }
     Vector3 Spot(int i) => _posts.Count < 2 ? Vector3.Zero : new((i - .5f) * 3.5f, 0, 0);
     /// <summary>One figure fills the picture. Two stand further off, with room for their flags.</summary>

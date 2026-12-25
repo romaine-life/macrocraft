@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class GuideUnit : GuidePage
 {
     readonly UnitKind _k; UnitKind _foe; /// <summary>The enemy picked by hand, which stays picked from page to page.</summary>
-    static UnitKind? _picked; Package _pack = null!; readonly List<(Button B, Control Face, UnitKind Kind)> _tiles = new(); readonly List<(Button B, Package P)> _keys = new(); readonly Label _note = Ui.Label("", 17, new("b4bfc7"), true); Button _keep = null!; Label _under = null!; UnitGuide.Page _w = null!;
+    static UnitKind? _picked; Package _pack = null!; readonly List<(Button B, Control Face, UnitKind Kind)> _tiles = new(); readonly List<(Button B, Package P)> _keys = new(); readonly Label _note = Ui.Label("", 17, new("b4bfc7"), true); readonly GuideRules _rules = new(); Button _keep = null!; Label _under = null!; UnitGuide.Page _w = null!;
     public GuideUnit(UnitKind k) => _k = k;
     public override string Keys => "Up and Down turn the page   ·   Left and Right pick an enemy   ·   Enter tries it in the lab   ·   Esc closes";
 
@@ -16,7 +16,7 @@ public partial class GuideUnit : GuidePage
         bool active = AbilityBar.Active([_k]) != null; Head(v, active ? "Its ability" : "What sets it apart"); var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; title.AddThemeConstantOverride("separation", 10); if (active) title.AddChild(Key(Game.Keys.Map.Cap("ability"))); title.AddChild(Ui.Label(_w.Trick, 20)); v.AddChild(title); Space(v, 2); var what = Ui.Label(_w.What, 18, new("c9d2d9"), true); what.AddThemeConstantOverride("line_spacing", 0); v.AddChild(what); Space(v, 14);
         Head(v, "By hand"); foreach (var line in _w.Hand) { Point(v, Game.Keys.Map.InWords(line)); Space(v, 2); } Space(v, 12); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
         var packs = UnitGuide.Packs(_k); Head(v, packs.Count == 1 ? "Its package" : "Packages for it"); var row = new HFlowContainer(); row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6); v.AddChild(row); foreach (var x in packs) { var b = Ui.Btn(x.Name, () => Choose(x), 17); row.AddChild(b); _keys.Add((b, x)); } Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
-        v.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore }); _keep = Ui.Btn("Keep a copy", Keep, 17); v.AddChild(new HBoxContainer().With(Ui.Btn("Read its rules", () => PackagePicker.Read(this, _pack), 17), _keep));
+        Space(v, 8); v.AddChild(_rules); Space(v, 10); _keep = Ui.Btn("Keep a copy", Keep, 17); v.AddChild(new HBoxContainer().With(Ui.Btn("Read its rules", () => PackagePicker.Read(this, _pack), 17), _keep));
         Row(); var go = Go("Try it in the lab", X(10), Across(2)); _under = go.Under; Choose(packs[0]); Face(_picked is { } was && was != _k ? was : Closest());
     }
 
@@ -28,7 +28,7 @@ public partial class GuideUnit : GuidePage
 
     void Choose(Package p)
     {
-        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Under();
+        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; _rules.Show(p); bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Under();
     }
     void Keep() { var c = _pack.Clone(); c.Name = PackageEditor.FreeName(_pack.Name); Profile.Mine.Add(c); Profile.Save(); _keep.Text = $"Kept as “{c.Name}”"; _keep.Disabled = true; Say($"“{c.Name}” is among your own packages now. F4 opens them."); }
 
@@ -36,7 +36,7 @@ public partial class GuideUnit : GuidePage
 
     void Row()
     {
-        var t = Profile.Tuning; var ours = Strengths.Setup(_k, _k, t).Ours; string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(ours)} together"; RowName($"Against the others for the same money{with}. Wins of 100 measured fights", X(0), Across(10)); const float h = 152; var f = ThemeDB.FallbackFont;
+        var t = Profile.Tuning; var ours = Strengths.Setup(_k, _k, t).Ours; string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(ours)} together"; RowName($"Against the others for the same money{with}. Wins of 100 measured fights{(Changed ? ", from before you changed the numbers" : "")}", X(0), Across(10)); const float h = 152; var f = ThemeDB.FallbackFont;
         for (int i = 0; i < Strengths.Kinds.Length; i++)
         {
             var k = Strengths.Kinds[i]; var (b, face) = MenuParts.Plate("v " + GuideWords.Name(k), () => { _picked = k == _k ? null : k; Face(k); }, MenuScreen.Cell, h); AddChild(b.At(X(i % 10), GuideScreen.Base + 48)); _tiles.Add((b, face, k)); face.TextureFilter = TextureFilterEnum.LinearWithMipmaps; var got = k == _k ? null : Strengths.Of(_k, k);
@@ -54,6 +54,24 @@ public partial class GuideUnit : GuidePage
     Matchup Fight() => Strengths.Setup(_k, _foe, Profile.Tuning, _pack);
     void Under() { if (_under == null) return; var m = Fight(); _under.Text = $"{GuideWords.Army(m.Ours)} on {_pack.Name}, against {GuideWords.Army(m.Theirs)}"; }
     public override void Enter() => Lab(Fight());
+}
+
+/// <summary>The first rules of a package, as many as there is room for.</summary>
+public partial class GuideRules : Control
+{
+    Package? _p; public GuideRules() { MouseFilter = MouseFilterEnum.Ignore; SizeFlagsVertical = SizeFlags.ExpandFill; }
+    public void Show(Package p) { _p = p; QueueRedraw(); }
+    public override void _Draw()
+    {
+        if (_p is not { } p) return; var f = ThemeDB.FallbackFont; var rules = p.Attack.Count > 0 ? p.Attack : p.LeftAlone; const int size = 17; const float line = 23; float y = 0, wide = Size.X - 26;
+        for (int i = 0; i < rules.Count; i++)
+        {
+            string s = RuleText.Describe(rules, i); float high = MathF.Ceiling(f.GetMultilineStringSize(s, HorizontalAlignment.Left, wide, size).Y / f.GetHeight(size) - .01f) * line; int left = rules.Count - i;
+            // The last line says how many there are still to come.
+            if (y + high + (left > 1 ? line : 0) > Size.Y) { if (y + line <= Size.Y) DrawString(f, new(26, y + 17), i == 0 ? $"{left} {(left == 1 ? "rule" : "rules")}." : $"and {left} more.", HorizontalAlignment.Left, -1, size, MenuParts.Shut); return; }
+            DrawString(f, new(2, y + 17), $"{i + 1}", HorizontalAlignment.Left, -1, size, MenuParts.Steel); DrawMultilineString(f, new(26, y + 17), s, HorizontalAlignment.Left, wide, size, -1, new("b4bfc7")); y += high;
+        }
+    }
 }
 
 /// <summary>One unit's numbers beside everyone else's: five small charts, with a bar for each unit in the order of the list.</summary>
