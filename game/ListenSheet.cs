@@ -44,7 +44,7 @@ public partial class ListenSheet : VBoxContainer
         void Head(VBoxContainer v, string name) { if (v.GetChildCount() > 0) v.AddChild(new Control { CustomMinimumSize = new(0, 12) }); v.AddChild(Skin.Cap(name)); }
         void Group(VBoxContainer v, SoundGroup g, string name) { Head(v, name); foreach (var s in Synth.List.Where(s => s.On == g && Speaker(s.Name) == null)) Add(v, s.Name, name, s.Says, () => One(s)); }
         var a = Col(); Group(a, SoundGroup.Weapons, "Weapons"); Group(a, SoundGroup.Interface, "Interface");
-        var b = Col(); Group(b, SoundGroup.Hits, "Hits and deaths"); Head(b, "Music"); foreach (var (id, says) in Music.Pieces) Add(b, "music-" + id, "Music", says, () => Music.Listen(id));
+        var b = Col(); Group(b, SoundGroup.Hits, "Hits and deaths"); Head(b, "Music"); foreach (var (id, says) in Music.Pieces) Add(b, "music-" + id, "Music", says, () => { if (!Music.Listen(id)) Later("It is still being written, and starts by itself."); });
         var c = Col(); Group(c, SoundGroup.Alarms, "Alarms"); Head(c, "All together"); Add(c, "battle-mix", "All together", "Ten seconds of battle", Battle, big: true); var about = Ui.Label("Eighty against eighty, with music, a horn, a warning, two orders and a package call.", 17, Ui.Dim, true); about.CustomMinimumSize = new(Wide, 0); c.AddChild(about);
         var d = Col(44); Head(d, "Squads answer");
         foreach (var g in Synth.List.Where(s => Speaker(s.Name) != null).GroupBy(s => Speaker(s.Name)!.Value))
@@ -52,7 +52,7 @@ public partial class ListenSheet : VBoxContainer
             string name = GuideWords.Name(g.Key); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 2); var who = Ui.Label(name, 17); who.CustomMinimumSize = new(Who, 0); d.AddChild(row.With(who)); foreach (var s in g) { bool told = s.Name.StartsWith("go"); Add(row, s.Name, "Squads answer", $"{name}, {(told ? "sent off" : "picked")}", () => One(s), told ? "Sent off" : "Picked"); }
         }
         Head(d, "Orders"); foreach (var s in Synth.List.Where(s => s.On == SoundGroup.Orders && Speaker(s.Name) == null)) Add(d, s.Name, "Orders", s.Says, () => One(s));
-        var e = Col(); Head(e, "Package calls"); foreach (var (name, p) in Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).Select(p => (p.Name, P: (Package?)p)).Append(("Manual", null))) Add(e, "call-" + name.ToLowerInvariant().Replace(' ', '-'), "Package calls", name, () => { if (Calls.On) Calls.Show(p); else _note = "The calls are off in the settings."; });
+        var e = Col(); Head(e, "Package calls"); foreach (var (name, p) in Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).Select(p => (p.Name, P: (Package?)p)).Append(("Manual", null))) Add(e, "call-" + name.ToLowerInvariant().Replace(' ', '-'), "Package calls", name, () => Calls.Show(p));
         _where.Text = $"Your marks are kept in {SoundMarks.File}. When you are done, just say \"read my marks\"."; AddChild(new Hairline(Ui.Line)); AddChild(new HBoxContainer { CustomMinimumSize = new(0, 28) }.With(_now.Fill(), _count)); AddChild(_where);
         Sfx.Listen(true); Music.Quiet = true; TreeExiting += () => { Sfx.Listen(false); Music.Listen(null); Music.Quiet = false; }; _making = System.Threading.Tasks.Task.Run(BattleMix.Make); Show_();
     }
@@ -65,33 +65,50 @@ public partial class ListenSheet : VBoxContainer
         if (!big) foreach (var (state, fill) in new[] { ("normal", Colors.Transparent), ("hover", Ui.Hover), ("pressed", Ui.Ink) }) { var box = Ui.Box(fill, 2); box.ContentMarginLeft = 8; box.ContentMarginRight = 24; box.ContentMarginTop = box.ContentMarginBottom = 0; b.AddThemeStyleboxOverride(state, box); }
         b.Pressed += () => Hear(i); b.Draw += () => { if (i == _on) b.DrawRect(new(0, 3, 3, b.Size.Y - 6), Ui.Accent); if (SoundMarks.Of(id) is { } good) IconBtn.Paint(b, good ? Glyph.Tick : Glyph.Cross, new(b.Size.X - 13, b.Size.Y / 2), 6, good ? Ui.Good : Ui.Bad); }; b.SetMeta("says", says); to.AddChild(b); _all.Add(new(id, group, says, play, b));
     }
-    void Hear(int i) { Stop(); _on = i; _note = ""; _all[i].Play(); Show_(); }
+    void Hear(int i) { Stop(); _on = i; _note = ""; _soon = -1; _all[i].Play(); Show_(); }
+    /// <summary>What was asked for before it was ready, or -1. It is tried again until it plays, or until something else is asked for.</summary>
+    int _soon = -1; double _again;
+    void Later(string why) { _note = why; _soon = _on; _again = .3; }
     void Stop() { _t = -1; _extra.Clear(); Music.Listen(null); Sfx.Quiet(); }
     /// <summary>On the same way as in a fight, so that the ground answers a shot here as it does there.</summary>
-    static void One(Synth.Listed s) { if (s.Battle && !Sfx.IsSignal(s.Name)) { Sfx.Among(s.Name, s.Gain, 1, 0, true); Sfx.Volley(); } else Sfx.Play(s.Name, s.Name is "win" or "lose" ? .99f : s.Gain); }
+    static void One(Synth.Listed s) { if (s.Name is "stroke" or "loose") Calls.Stroke(s.Name == "loose"); else if (s.Battle && !Sfx.IsSignal(s.Name)) { Sfx.Among(s.Name, s.Gain, 1, 0, true); Sfx.Volley(); } else Sfx.Play(s.Name, s.Name is "win" or "lose" ? .99f : s.Gain); }
     string Says(string id) => _all.FirstOrDefault(x => x.Id == id) is { } x ? $"{x.Group}: {x.Says}" : "";
 
     void Show_()
     {
-        foreach (var x in _all) x.B.QueueRedraw(); int good = SoundMarks.Count(true), bad = SoundMarks.Count(false); _count.Text = good + bad == 0 ? "Nothing is marked yet." : $"{good} good, {bad} bad"; bool silent = Profile.I.Set.Loud <= 0 || Sfx.Volume <= 0 && Sfx.Buttons <= 0;
-        _now.Text = SoundMarks.Trouble is { } why ? $"The marks could not be saved: {why}" : silent ? "The sound is off in the settings." : _note != "" ? _note : _on < 0 ? "The arrow keys go from sound to sound. Space plays one again." : $"{Says(_all[_on].Id)}. {(SoundMarks.Of(_all[_on].Id) is { } m ? m ? "You marked it as good." : "You marked it as bad." : "No mark yet.")} Space plays it again.";
+        foreach (var x in _all) x.B.QueueRedraw(); int good = SoundMarks.Count(true), bad = SoundMarks.Count(false); _count.Text = good + bad == 0 ? "Nothing is marked yet." : $"{good} good, {bad} bad"; string? off = _on < 0 ? null : Off(_all[_on]);
+        _now.Text = SoundMarks.Trouble is { } why ? $"The marks could not be saved: {why}" : off != null ? $"{Says(_all[_on].Id)}. You can't hear it: \"{off}\" stands at 0% in the settings." : _on < 0 ? _note != "" ? _note : "The arrow keys go from sound to sound. Space plays one again." : $"{Says(_all[_on].Id)}. {(SoundMarks.Of(_all[_on].Id) is { } m ? m ? "You marked it as good." : "You marked it as bad." : "No mark yet.")} {(_note != "" ? _note : "Space plays it again.")}";
+    }
+
+    /// <summary>The slider in the settings that keeps this one silent, or null.</summary>
+    static string? Off(Item x)
+    {
+        if (Profile.I.Set.Loud <= 0) return "All sound"; if (x.Group == "Music") return x.Id == "music-room" ? Sfx.Volume <= 0 ? "Battle" : null : Music.Volume <= 0 ? "Music" : null; if (x.Group == "Package calls") return Calls.On ? null : "Package calls";
+        return x.Id == "battle-mix" ? Sfx.Volume <= 0 ? "Battle" : null : Synth.OfBattle(x.Id) ? Sfx.Volume <= 0 ? "Battle" : null : Sfx.Buttons <= 0 ? "Buttons and warnings" : null;
+    }
+    /// <summary>The nearest sound in the columns to the right (1) or to the left (-1).</summary>
+    int Beside(int step)
+    {
+        if (_on < 0) return 0; var at = _all[_on].B.GetGlobalRect(); int best = _on; float least = float.MaxValue;
+        for (int i = 0; i < _all.Count; i++) { var r = _all[i].B.GetGlobalRect(); float over = (r.Position.X - at.Position.X) * step, far = over + 3 * MathF.Abs(r.GetCenter().Y - at.GetCenter().Y); if (over > 20 && far < least) { least = far; best = i; } } return best;
     }
 
     /// <summary>The fight itself comes from the rules; what the player would hear on top of it is set here.</summary>
     void Battle()
     {
-        if (_making is not { IsCompletedSuccessfully: true }) { _note = _making is { IsFaulted: true } ? "The battle could not be set up." : "The battle is still being set up. Try again in a moment."; return; } _t = 0; _next = 0; Music.Listen("mix");
+        if (_making is { IsFaulted: true }) { _note = "It could not be set up."; return; } if (_making is not { IsCompletedSuccessfully: true } || !Music.Listen("mix")) { Later("It is still being set up, and starts by itself."); return; } _t = 0; _next = 0;
         foreach (var x in new (float, Action)[] { (.8f, () => Sfx.Answer(UnitKind.Rifle, false, 8)), (1.5f, () => Sfx.Answer(UnitKind.Rifle, true, 8)), (3f, () => { Music.StepBack(1.1f); Sfx.Play("horn", .95f, 1, .5f); }), (3.7f, () => Calls.Blow(Packages.Kite(), () => -.3f)), (4.4f, () => { Sfx.Play("hound", .52f, 1, .5f); Sfx.Play("roar", .5f, 1, .5f); }), (6.2f, () => Sfx.Play("trouble", .8f)), (7.4f, () => Sfx.Answer(UnitKind.Brawler, false, 8)), (8.1f, () => Sfx.Answer(UnitKind.Brawler, true, 8)) }) _extra.Enqueue(x);
     }
     public override void _Process(double dt)
     {
+        if (_soon >= 0 && (_again -= dt) <= 0) Hear(_soon);
         if (_t < 0 || _making is not { IsCompletedSuccessfully: true }) return; var mix = _making.Result; _t += dt; bool any = false; while (_next < mix.Count && mix[_next].At <= _t) { var m = mix[_next++]; Sfx.Among(m.Cue.Name, m.Cue.Gain, m.Cue.Pitch, m.Side, m.Near, m.Cue.Late); any = true; } if (any) Sfx.Volley(); while (_extra.Count > 0 && _extra.Peek().At <= _t) _extra.Dequeue().Do();
-        if (_t > BattleMix.Secs + .4f) { _t = -1; Music.Listen(null); }
+        if (_t > BattleMix.Secs + .4f) { _t = -1; Music.LetGo(); }
     }
     public override void _Input(InputEvent e)
     {
-        if (Main.I.GetChildren().OfType<Sheet>().LastOrDefault() is { } top && !top.IsAncestorOf(this) || Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed || k.AltPressed) return; int step = k.Keycode switch { Key.Down or Key.Right => 1, Key.Up or Key.Left => -1, _ => 0 };
-        if (step != 0) Hear(((_on < 0 ? step > 0 ? -1 : 0 : _on) + step + _all.Count) % _all.Count); else if (k.Echo) return; else if (k.Keycode == Key.Space) Hear(_on >= 0 ? _on : _all.FindIndex(x => x.Id == "battle-mix"));
+        if (Main.I.GetChildren().OfType<Sheet>().LastOrDefault() is { } top && !top.IsAncestorOf(this) || Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed || k.AltPressed) return; int step = k.Keycode switch { Key.Down => 1, Key.Up => -1, _ => 0 };
+        if (step != 0) Hear(((_on < 0 ? step > 0 ? -1 : 0 : _on) + step + _all.Count) % _all.Count); else if (k.Keycode is Key.Left or Key.Right) { int to = Beside(k.Keycode == Key.Right ? 1 : -1); if (to != _on) Hear(to); } else if (k.Echo) return; else if (k.Keycode == Key.Space) Hear(_on >= 0 ? _on : _all.FindIndex(x => x.Id == "battle-mix"));
         else if (k.Keycode is Key.G or Key.B) { if (_on < 0) _note = "Click a sound first."; else SoundMarks.Set(_all[_on].Id, k.Keycode == Key.G, Says); Show_(); } else return; GetViewport().SetInputAsHandled();
     }
 }

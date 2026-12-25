@@ -65,7 +65,10 @@ public partial class Calls : Node
         return s.Place > 0 && s.Main != Sign.Place ? way + " The low horn under it: it also keeps to a place." : way;
     }
     /// <summary>A borrowed package went back: one stroke, and no call.</summary>
-    public static void Back(Func<float>? side = null) { if (!On) Sfx.Play("package", .7f); else _it!.Beat(_it.Take(side), false, .7f); }
+    public static void Back(Func<float>? side = null) => Stroke(false, side, .7f);
+    /// <summary>What a package key sounds like at once, by itself.</summary>
+    /// <param name="loose">The key for Manual.</param>
+    public static void Stroke(bool loose, Func<float>? side = null, float gain = 1) { if (!On) Sfx.Play(loose ? "manual" : "package", gain); else _it!.Beat(_it.Take(side), loose, gain); }
     /// <summary>The finger came off a key, or off all of them. A tap is heard out; a note that was held stops.</summary>
     public static void LetGo(string? key = null)
     {
