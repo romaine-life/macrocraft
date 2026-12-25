@@ -76,8 +76,8 @@ public sealed partial class World
         foreach (var u in us) switch (u.Kind)
         {
             case UnitKind.Keg: Light(u); break;
-            case UnitKind.Jammer: u.Queue.Clear(); u.Order = default; u.FieldWanted = !u.FieldWanted; break;
-            case UnitKind.Medic: if (Get(c.Target) is { } f && f.Team == u.Team && f != u) { u.Queue.Clear(); u.Order = new() { Kind = OrderKind.Ability, Target = f.Id }; } break;
+            case UnitKind.Jammer: u.Queue.Clear(); u.Order = default; u.FieldWanted = !u.FieldWanted; Ordered(u, c.Kind); break;
+            case UnitKind.Medic: if (Get(c.Target) is { } f && f.Team == u.Team && f != u) { u.Queue.Clear(); u.Order = new() { Kind = OrderKind.Ability, Target = f.Id }; Ordered(u, c.Kind); } break;
         }
     }
 

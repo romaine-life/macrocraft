@@ -152,6 +152,16 @@ public class MoreRuleTests(ITestOutputHelper log)
         (w, u, _) = Retreat(8); var j = w.Spawn(UnitKind.Jammer, 1, u.Pos + new Vector2(0, 2)); w.Issue(new(1, OrderKind.Ability, [j.Id])); Run(w, 1.5f); if (u.Jammed) Assert.Null(u.Keeping); // a jammer
     }
 
+    [Fact] public void AnAbilityOrderBreaksItToo()
+    {
+        // The medic is keeping away from a brawler when its player points it at a hurt friend.
+        (World, Unit) Leaving(UnitKind k) { var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 8; var w = Field(); var u = Us(w, 25, 20, k, new() { Attack = { back } }); u.Hp = 9999; Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.NotNull(u.Keeping); return (w, u); }
+        var (w, m) = Leaving(UnitKind.Medic); var hurt = Us(w, 25, 32, UnitKind.Rifle, Statue); hurt.Hp = 20; float gap = World.Gap(m, hurt); w.Issue(new(0, OrderKind.Ability, [m.Id], default, hurt.Id)); w.Step(); Assert.Null(m.Keeping);
+        Run(w, 2); Assert.Equal(hurt.Id, m.MendId); Assert.True(World.Gap(m, hurt) < gap - 2);
+        // A jammer told to raise its field stands where it is.
+        (w, var j) = Leaving(UnitKind.Jammer); w.Issue(new(0, OrderKind.Ability, [j.Id])); w.Step(); Assert.Null(j.Keeping); var at = j.Pos; Run(w, 1); Assert.True(j.FieldWanted); Assert.True(Vector2.Distance(at, j.Pos) < .3f);
+    }
+
     [Fact] public void AChargeIsACommitmentToOneTarget()
     {
         var w = Field(); var charge = R(Act.Shoot, 0, C(Cond.TargetWithin, 5)); charge.For = 6; var u = Us(w, 20, 20, UnitKind.Brawler, Do(R(Act.AimNearest), charge, R(Act.HoldStill))); u.Hp = 9999; var a = Foe(w, 24, 20); a.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.Equal(a.Id, u.Target); Assert.NotNull(u.Keeping);
