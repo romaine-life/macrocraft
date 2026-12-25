@@ -13,7 +13,7 @@ The score sheet keeps both sides of the race: what they changed after each round
 
 Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it. The lab keeps to that too: until you have met a unit, it only has a guess there, the package everybody starts with.
 
-If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. Closing the game in the middle of a round costs nothing, and the round is played again.
+If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. So does closing the game during a round: the match is saved as the round starts, and on return the page says that the round went to them.
 
 The rounds to win, the rounds between new units, the time limit, when they get bored and how strong a change they look for are in the tuning panel, under Rival. A match keeps the numbers it started with.
 
@@ -29,7 +29,7 @@ You are only said to wait for them if your army had several seconds to set out a
 
 ## Between two rounds
 
-The page stands on the main menu's grid, with its steel frame. On the left is what they changed, their packages, and what they think you do. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
+The page stands on the main menu's grid, with its steel frame. On the left is what they changed, what they think you do, and their packages, with the unchanged ones folded away behind a button. When they had changed something for the last round, the page also says how often it had won in practice and whether that came true. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
 
 The picture in the middle is a rival practising: their packages in red, and you in blue the way they think you fight, with nobody steering. These are the practice rounds they counted before they settled on a change, one after another. After a round they won there was nothing to think about, so they only take another look at you, and the picture starts when that is done. While they think, the plan of the next fight stands in the frame with what they are doing under it.
 
@@ -42,7 +42,9 @@ The picture in the middle is a rival practising: their packages in red, and you 
 3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. They try up to 48 at a time: always the ones they enjoy, and of the rest whatever comes to mind. Each gets two fights against the copy, the better ones four more, and the best few twelve more. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style. They only change units that have already fought, because a change to something you never met could not be read as one.
 4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped. With two changes each has to earn its place, and they stay a pair only if one alone would hardly be worth it.
 5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. It also has to make sense as a reason: going for your lobbers first can only be explained by something your lobbers do. If no habit passes both, the change is told without a reason.
-6. **Take a chance.** One round from losing the match, with nothing that helps, they take whatever came closest and did no harm in practice, and they say that they have nothing to lose. Otherwise the last round would be the one before it all over again.
+   The other half of that test is shown with every change, reason or not: they play the change against you with each habit turned round, and name the one that costs it most. "If your rifles backed away between shots, it would win 12 rounds of 40, not 34." That is a measured hint at an answer, and the lab is there to try it. If no single habit costs it much, the page says that dropping one will not be enough.
+6. **Fight your way.** If nothing of their own helps, they take up what they think your package is, with rules they would never pick themselves: "I've tried everything I like. Fine. Your way." Your rules stand in their box, marked as new, and the next round is your idea against your idea. If they fight that way already, or it is no better, they stop being picky and try every change there is, and say that too.
+7. **Take a chance.** One round from losing the match, with nothing that helps, they take whatever came closest and did no harm in practice, and they say that they have nothing to lose. Otherwise the last round would be the one before it all over again.
 
 The sentence is made from the two packages, never written by hand, so every number in it is the number in the rule.
 
@@ -54,7 +56,8 @@ Nothing depends on the clock, so the same round always leads to the same thought
 
 ## Staying near your level
 
-- They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are.
+- They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are, and a little higher with every round you have won. New units come in for an even fight, or a bit better than even for them if you lead.
+- A package that is never touched does not win a match. It may take the first rounds, but sooner or later they have seen enough of it. A test holds that for the package that wins most first rounds.
 - Two rounds ahead, with the last two won and the same setting coming up a third time, they get **bored**, and take up something they enjoy that makes them weaker on purpose. You are told it is a gamble. If it costs them a round they may take it back: "They've had their fun."
 
 ## The cast
@@ -63,4 +66,4 @@ Nothing depends on the clock, so the same round always leads to the same thought
 - **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles and shieldbearers, then lobbers, then a medic.
 - **Quill** is a trickster. Coin flips, flanks and odd targets, often changes two things at once, and may simply start fighting the way you were seen fighting. Lobbers, then runners, then harpooners.
 
-Each has their own first packages, armies, and moves they would never make (a rule they do not like is never even tried), so the same player meets three different races.
+Each has their own first packages, armies, and moves they would never make (a rule they do not like is not even tried until nothing else helps), so the same player meets three different races.

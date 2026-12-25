@@ -14,6 +14,10 @@ public sealed record RivalThought
     public List<string> Beliefs { get; set; } = new();
     /// <summary>The habit the change depends on, or empty if switching off any one of them made no difference.</summary>
     public string Because { get; set; } = "";
+    /// <summary>The one habit of yours that the change needs most, turned round: "your rifles backed away between shots". Empty if no single habit matters much.</summary>
+    public string If { get; set; } = "";
+    /// <summary>Practice rounds the change still won with that habit turned round, or with whichever habit cost it most. -1 if they know no habits.</summary>
+    public float IfWon { get; set; } = -1; public Dictionary<UnitKind, Package> IfCopy { get; set; } = new(); public bool IfWaits { get; set; }
     /// <summary>They were winning too easily, so this change makes them weaker on purpose.</summary>
     public bool Bored { get; set; }
     /// <summary>One round from losing the match, with nothing that surely helps: this is the best of what is left, and it may be worth nothing.</summary>
@@ -22,6 +26,10 @@ public sealed record RivalThought
     public bool Sobered { get; set; }
     /// <summary>They took over the way the player was seen fighting, so there is no habit to name.</summary>
     public bool Stolen { get; set; }
+    /// <summary>Nothing of their own helped, so from now on their units do what they think yours do, with rules they would never have picked themselves.</summary>
+    public bool YourWay { get; set; }
+    /// <summary>Nor did fighting your way, so they tried rules they can't stand, and at least one of the new ones is of that kind.</summary>
+    public bool Reluctant { get; set; }
     /// <summary>What they have already does well enough on the ground that comes next, so they leave it alone.</summary>
     public bool Content { get; set; }
     /// <summary>They had nothing to answer and only tried out units that are new, which the player finds out about by meeting them.</summary>
@@ -30,7 +38,7 @@ public sealed record RivalThought
     public float With { get; set; } public float Without { get; set; } public int Of { get; set; } public int Ideas { get; set; } public int Fights { get; set; }
     /// <summary>The packages stood in for the player's, for anyone who wants to see how good the copy is.</summary>
     public Dictionary<UnitKind, Package> Copy { get; set; } = new(); public float Tough { get; set; } = 1; public bool Waits { get; set; }
-    public string Says => Changes.Count == 0 ? "" : (Bored ? $"They got bored of winning, so {Changes[0].Says}" : Sobered ? $"They've had their fun, so {Changes[0].Says}" : Gamble ? $"They have nothing to lose, so {Changes[0].Says}" : Because == "" ? RivalWords.Cap(Changes[0].Says) : $"They noticed {Because}, so {Changes[0].Says}") + "." + string.Concat(Changes.Skip(1).Select(c => " Also, " + c.Says + "."));
+    public string Says => Changes.Count == 0 ? "" : (Bored ? $"They got bored of winning, so {Changes[0].Says}" : Sobered ? $"They've had their fun, so {Changes[0].Says}" : Gamble ? $"They have nothing to lose, so {Changes[0].Says}" : YourWay ? $"Nothing of their own helped, so {Changes[0].Says}" : Because == "" ? Reluctant ? $"They've stopped being picky, so {Changes[0].Says}" : RivalWords.Cap(Changes[0].Says) : $"They noticed {Because}, so {Changes[0].Says}") + "." + string.Concat(Changes.Skip(1).Select(c => " Also, " + c.Says + "."));
 }
 
 /// <summary>
@@ -42,19 +50,22 @@ public sealed class RivalMind
     /// <summary>How many practice rounds a change is judged by, and the number of the first of them.</summary>
     public const int Checks = 40, CheckedFrom = 9000; const int MaxSpecial = 4, MaxIdeas = 48;
     /// <summary>What a change has to add to the share of practice rounds won, and how often something must have been seen before they say so.</summary>
-    const float Worth = 4f / Checks, Sure = .6f, Rare = .35f;
+    const float Worth = 4f / Checks, Sure = .6f, Rare = .35f, Matters = 8f / Checks;
 
-    readonly RivalPerson _who; readonly Scenario _last, _next; readonly Tuning _t; readonly Random _r; readonly int _lead; readonly bool _won, _fresh, _warm, _point; readonly List<List<Idea>> _close = new(); int _fights, _ideas; Action<string>? _tell; CancellationToken _stop;
+    readonly RivalPerson _who; readonly Scenario _last, _next; readonly Tuning _t; readonly Random _r; readonly int _lead; readonly bool _won, _fresh, _warm, _point; readonly float _aim, _even; readonly List<List<Idea>> _close = new(); readonly HashSet<string> _tried = new(); bool _any; int _fights, _ideas; Action<string>? _tell; CancellationToken _stop;
     readonly UnitKind[] _army, _foes, _met, _new; readonly Dictionary<UnitKind, Package> _old; readonly Dictionary<UnitKind, Habit> _seen; readonly Dictionary<UnitKind, Package>? _whim;
     sealed record Copied(Dictionary<UnitKind, Package> Packs, bool Waits, float Tough);
-    sealed record Belief(About About, string Text, Func<Copied, Copied> Without, UnitKind? Kind = null); enum About { Step, Aim, Shells, Dodging, Coming }
+    /// <param name="If">The same habit turned round, as the end of a sentence starting with "If".</param>
+    sealed record Belief(About About, string Text, string If, Func<Copied, Copied> Without, UnitKind? Kind = null); enum About { Step, Aim, Shells, Dodging, Coming }
     sealed record Idea(UnitKind Kind, Func<Package, Package> Do, float Like, bool Over = false, bool Stolen = false);
 
     /// <summary>Takes down everything needed from the match, so the thinking can go on beside it. What they saw of the player is all they get to know.</summary>
     public RivalMind(RivalMatch m, Tuning t)
     {
         int round = m.Played - 1; _who = m.Person; _last = m.ScenarioAt(round); _next = m.ScenarioAt(round + 1); _t = t; _lead = m.You - m.Them; _won = round >= 0 && m.Rounds[round].Winner == 1; _point = m.You == m.Goal - 1; _new = m.NewAt(m.Played); _warm = round < 0 || (_won && !m.Bored); _fresh = m.StageAt(round) != m.StageAt(round + 1); _r = new(m.Seed * 7919 + round * 31);
-        _army = Kinds(_last); _foes = Kinds(_next); _met = _foes.Intersect(_army).ToArray(); _old = m.Theirs.ToDictionary(x => x.Key, x => x.Value.Clone()); _seen = new(m.Seen); _whim = m.Whim;
+        _army = Kinds(_last); _foes = Kinds(_next); _met = _foes.Intersect(_army).ToArray();
+        // A bit better than even, more the further you are ahead, and more again the closer you are to winning the match. New units only make up for a lead.
+        float fair = t.RivalAim / 100; _aim = Math.Clamp((t.RivalAim + t.RivalAimStep * _lead + t.RivalAimWon * m.You) / 100, MathF.Min(.5f, fair), MathF.Max(.9f, fair)); _even = Math.Clamp(.5f + t.RivalAimStep * _lead / 100, .5f, .8f); _old = m.Theirs.ToDictionary(x => x.Key, x => x.Value.Clone()); _seen = new(m.Seen); _whim = m.Whim;
     }
     static UnitKind[] Kinds(Scenario s) => s.Squads.Where(q => q.Team == 1).Select(q => q.Kind).Distinct().ToArray();
 
@@ -63,12 +74,16 @@ public sealed class RivalMind
     {
         _tell = tell; _stop = stop; var old = _old; var copy = Look(); var beliefs = Beliefs(copy, _seen);
         WarmUp(copy, old); if (_warm) return Seen(copy, beliefs) with { Now = old, Warm = true, Fights = _fights };
-        _tell?.Invoke("trying ideas"); var now = new Dictionary<UnitKind, Package>(old); var done = new List<Idea>(); float target = Math.Clamp((_t.RivalAim + _t.RivalAimStep * _lead) / 100, .3f, .95f); target = Math.Clamp(target, MathF.Min(.5f, _t.RivalAim / 100), MathF.Max(.85f, _t.RivalAim / 100)); float had = Many(_next, copy, now, 500, 20).Win; int most = _who.Two || _lead >= 2 ? 2 : 1;
+        _tell?.Invoke("trying ideas"); var now = new Dictionary<UnitKind, Package>(old); var done = new List<Idea>(); float target = _aim, had = Many(_next, copy, now, 500, 20).Win; int most = _who.Two || _lead >= 2 ? 2 : 1;
         if (_won) return Loosen(copy, beliefs, now, had);
         // New units and new ground can turn things their way without any help. A round not won in the same setting always calls for something.
         if (_fresh && had >= target && Many(_next, copy, old, CheckedFrom, Checks).Win >= target) return Seen(copy, beliefs) with { Now = old, Content = true, Fights = _fights };
         while (done.Count < most && (done.Count == 0 || had < target - .08f)) { if (Find(copy, now, had, target, done) is not { } got) break; now = got.Ideas.Aggregate(now, Apply); had = got.Win; done.AddRange(got.Ideas); if (got.Ideas[0].Over || got.Ideas[0].Stolen) break; }
-        var th = Seen(copy, beliefs) with { Now = old }; if (done.Count == 0 && _point && LastResort(copy, old) is { } risk) { th.Gamble = true; done.AddRange(risk); now = risk.Aggregate(now, Apply); }
+        var th = Seen(copy, beliefs) with { Now = old };
+        // Out of ideas: first your way, and if they fight that way already or it is no better, anything at all, whether they like it or not.
+        if (done.Count == 0 && YourWay(copy, old) is { } way) { th.YourWay = true; done.AddRange(way); now = way.Aggregate(now, Apply); }
+        if (done.Count == 0) { _any = true; _tell?.Invoke("trying things they can't stand"); if (Find(copy, now, had, target, done) is { } odd) { done.AddRange(odd.Ideas); now = odd.Ideas.Aggregate(now, Apply); } }
+        if (done.Count == 0 && _point && LastResort(copy, old) is { } risk) { th.Gamble = true; done.AddRange(risk); now = risk.Aggregate(now, Apply); }
         if (done.Count > 0)
         {
             _tell?.Invoke("making sure it works"); Dictionary<UnitKind, Package> Only(IEnumerable<Idea> l) => l.Aggregate(new Dictionary<UnitKind, Package>(old), Apply);
@@ -82,7 +97,8 @@ public sealed class RivalMind
             }
             th.Sobered = _whim != null && _whim.All(x => now.TryGetValue(x.Key, out var p) && !Different(x.Value, p));
             // The reason names the first change, so only that one is tested for it.
-            th.Stolen = done[0].Stolen; if (!th.Sobered && !th.Stolen && !th.Gamble && done.Select(i => i.Kind).Distinct().Count() == 1) { _tell?.Invoke("working out why"); th.Because = Why(copy, beliefs, old, now, done[0].Kind, full.Score - bare.Score); }
+            th.Reluctant = !th.YourWay && done.Any(i => RivalWords.Diff(old[i.Kind], now[i.Kind]).Added.Any(r => _who.Likes(i.Kind, r) == null)); th.Stolen = done[0].Stolen; if (!th.Sobered && !th.Stolen && !th.Gamble && done.Select(i => i.Kind).Distinct().Count() == 1) { _tell?.Invoke("working out why"); th.Because = Why(copy, beliefs, old, now, done[0].Kind, full.Score - bare.Score); }
+            if (th.Changes.Count > 0) Turned(th, copy, beliefs);
         }
         th.Ideas = _ideas; th.Fights = _fights; return th;
     }
@@ -97,8 +113,8 @@ public sealed class RivalMind
     }
 
     /// <summary>
-    /// Tries out units that are new, against the packages everybody starts with, and settles on whatever in their style makes the closest fight.
-    /// Nobody gets a round for free that way, whatever the units are worth today.
+    /// Tries out units that are new, against the packages everybody starts with, and settles on whatever in their style makes the closest fight,
+    /// or makes up for part of your lead. Nobody gets a round for free that way, whatever the units are worth today.
     /// </summary>
     void WarmUp(Copied copy, Dictionary<UnitKind, Package> them)
     {
@@ -106,7 +122,7 @@ public sealed class RivalMind
         {
             _tell?.Invoke($"trying out their {RivalWords.Name(k, One(k))}"); var first = _who.Opening(k); Package Named(Package p) { p.Name = first.Name; return Settle(p); }
             var ways = _who.Fresh(k).Select(p => (P: Named(p.Clone()), Like: .05f)).Concat(Ideas(k, first).Select(i => (P: Named(i.Do(first)), i.Like))).DistinctBy(x => x.P.ToJson()).OrderByDescending(x => x.Like + _r.NextSingle() * .2f).Take(MaxIdeas / 2).Append((P: first, Like: .1f)).ToList();
-            const int few = 4, more = 28; Dictionary<UnitKind, Package> With(int i) => new(them) { [k] = ways[i].P }; var a = Rate(ways.Select((_, i) => (copy, With(i))).ToList(), _next, 300, few); float Off(float win, int i) => MathF.Abs(win - .5f) - ways[i].Like;
+            const int few = 4, more = 28; Dictionary<UnitKind, Package> With(int i) => new(them) { [k] = ways[i].P }; var a = Rate(ways.Select((_, i) => (copy, With(i))).ToList(), _next, 300, few); float Off(float win, int i) => MathF.Abs(win - _even) - ways[i].Like;
             var near = Enumerable.Range(0, ways.Count).OrderBy(i => Off(a[i].Win, i)).Take(6).ToList(); var b = Rate(near.Select(i => (copy, With(i))).ToList(), _next, 320, more); int best = Enumerable.Range(0, near.Count).MinBy(j => Off((a[near[j]].Win * few + b[j].Win * more) / (few + more), near[j])); them[k] = ways[near[best]].P;
         }
     }
@@ -129,7 +145,7 @@ public sealed class RivalMind
             foreach (int i in near.Where(i => win[i] is > .15f and < .75f).OrderBy(i => MathF.Abs(win[i] - even) - ideas[i].Like).Take(3))
             {
                 var next = Apply(now, ideas[i]); var with = Many(_next, copy, next, CheckedFrom, Checks); var bare = Many(_next, copy, now, CheckedFrom, Checks); if (bare.Win - with.Win < Worth || with.Win < .15f) continue;
-                var k = ideas[i].Kind; th.Changes.Add(Told(k, now[k], next[k])); th.Now = next; th.With = with.Win * Checks; th.Without = bare.Win * Checks; break;
+                var k = ideas[i].Kind; th.Changes.Add(Told(k, now[k], next[k])); th.Now = next; th.With = with.Win * Checks; th.Without = bare.Win * Checks; Turned(th, copy, beliefs); break;
             }
         }
         th.Ideas = _ideas; th.Fights = _fights; return th;
@@ -199,16 +215,16 @@ public sealed class RivalMind
         foreach (var k in _army)
         {
             if (Special(k) || seen.GetValueOrDefault(k) is not { Shots: >= 4 } h) continue; var p = copy.Packs[k]; string who = "your " + RuleText.TypeNames(k); var step = p.Attack.Find(Between); var aim = p.Attack[0]; var end = p.Attack[^1];
-            void Say(bool sure, About about, string what, Func<Copied, Copied> without) { if (sure) l.Add(new(about, $"{who} {what}", without, k)); }
-            if (step?.Do == Act.BackAway) Say(h.Back >= .25f && h.Back > h.Forward, About.Step, $"back away until about {N(step.Value)} apart {(Melee(k) ? "between blows" : "between shots")}", c => Swap(c, k, Between, null));
-            else if (step?.Do == Act.Chase) Say(h.Forward >= .25f && h.Forward > h.Back, About.Step, "step forward between shots", c => Swap(c, k, Between, null));
-            else if (!Melee(k)) Say(h.Still >= Sure, About.Step, "stand still between shots", c => Swap(c, k, Between, V(Act.BackAway, 4.5f, C(Cond.Reloading))));
-            if (aim.Do == Act.AimWeakest) Say(h.Weakest >= Sure && h.Weakest > h.Nearest, About.Aim, "pick on whoever has the least health", c => Swap(c, k, r => r.IsAim, R(Act.AimNearest), true)); else if (aim.Do == Act.AimWithSquad) Say(h.Together >= Sure, About.Aim, "all go for the same target", c => Swap(c, k, r => r.Do == Act.AimWithSquad, null));
-            else if (aim.Do == Act.AimType) Say(true, About.Aim, $"go for {RuleText.TypeNames(aim.Type)} first", c => Swap(c, k, r => r.Do == Act.AimType, null)); else Say(h.Nearest >= Sure, About.Aim, "go for whoever is nearest", c => Swap(c, k, r => r.IsAim, R(Act.AimWeakest), true));
-            if (end.Do == Act.ShootAhead) Say(h.Ahead >= Sure, About.Shells, "aim where they expect a dodge", c => Swap(c, k, r => r.Do == Act.ShootAhead, R(Act.ShootStraight))); else if (end.Do == Act.ShootStraight) Say(h.Ahead is >= 0 and <= Rare, About.Shells, "aim straight", c => Swap(c, k, r => r.Do == Act.ShootStraight, R(Act.ShootAhead)));
-            bool dodges = p.Reflexes.Count > 0; Say(dodges || h.Dodge is >= 0 and <= Rare, About.Dodging, dodges ? "are seldom still there when a shell lands" : "are usually still there when a shell lands", c => { var q = c.Packs[k].Clone(); q.Reflexes.Clear(); if (!dodges) q.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return c with { Packs = new(c.Packs) { [k] = q } }; });
+            void Say(bool sure, About about, string what, string turned, Func<Copied, Copied> without) { if (sure) l.Add(new(about, $"{who} {what}", $"{who} {turned}", without, k)); } string stay = Melee(k) ? "kept at it between blows" : "stood still between shots";
+            if (step?.Do == Act.BackAway) Say(h.Back >= .25f && h.Back > h.Forward, About.Step, $"back away until about {N(step.Value)} apart {(Melee(k) ? "between blows" : "between shots")}", stay, c => Swap(c, k, Between, null));
+            else if (step?.Do == Act.Chase) Say(h.Forward >= .25f && h.Forward > h.Back, About.Step, "step forward between shots", stay, c => Swap(c, k, Between, null));
+            else if (!Melee(k)) Say(h.Still >= Sure, About.Step, "stand still between shots", "backed away between shots", c => Swap(c, k, Between, V(Act.BackAway, 4.5f, C(Cond.Reloading))));
+            if (aim.Do == Act.AimWeakest) Say(h.Weakest >= Sure && h.Weakest > h.Nearest, About.Aim, "pick on whoever has the least health", "went for whoever is nearest", c => Swap(c, k, r => r.IsAim, R(Act.AimNearest), true)); else if (aim.Do == Act.AimWithSquad) Say(h.Together >= Sure, About.Aim, "all go for the same target", "each went for whoever is nearest", c => Swap(c, k, r => r.Do == Act.AimWithSquad, null));
+            else if (aim.Do == Act.AimType) Say(true, About.Aim, $"go for {RuleText.TypeNames(aim.Type)} first", "went for whoever is nearest", c => Swap(c, k, r => r.Do == Act.AimType, null)); else Say(h.Nearest >= Sure, About.Aim, "go for whoever is nearest", "picked on whoever has the least health", c => Swap(c, k, r => r.IsAim, R(Act.AimWeakest), true));
+            if (end.Do == Act.ShootAhead) Say(h.Ahead >= Sure, About.Shells, "aim where they expect a dodge", "aimed straight", c => Swap(c, k, r => r.Do == Act.ShootAhead, R(Act.ShootStraight))); else if (end.Do == Act.ShootStraight) Say(h.Ahead is >= 0 and <= Rare, About.Shells, "aim straight", "aimed where they expect a dodge", c => Swap(c, k, r => r.Do == Act.ShootStraight, R(Act.ShootAhead)));
+            bool dodges = p.Reflexes.Count > 0; Say(dodges || h.Dodge is >= 0 and <= Rare, About.Dodging, dodges ? "are seldom still there when a shell lands" : "are usually still there when a shell lands", dodges ? "didn't jump out of the way of shells" : "jumped out of the way of shells", c => { var q = c.Packs[k].Clone(); q.Reflexes.Clear(); if (!dodges) q.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return c with { Packs = new(c.Packs) { [k] = q } }; });
         }
-        if (seen.Values.Any(h => h.Shots >= 4)) { if (copy.Waits) l.Add(new(About.Coming, "you wait for them to come to you", c => c with { Waits = false })); else if (Came(seen) > Habit.Comes) l.Add(new(About.Coming, "you come out to meet them", c => c with { Waits = true })); }
+        if (seen.Values.Any(h => h.Shots >= 4)) { if (copy.Waits) l.Add(new(About.Coming, "you wait for them to come to you", "you came out to meet them", c => c with { Waits = false })); else if (Came(seen) > Habit.Comes) l.Add(new(About.Coming, "you come out to meet them", "you waited for them to come to you", c => c with { Waits = true })); }
         return l;
     }
 
@@ -219,6 +235,13 @@ public sealed class RivalMind
         // Several habits can pass. Only one that has to do with the change is told, or it would sound made up even when it is true. Coming out or waiting, which changes the whole fight, comes up only when nothing more exact will do.
         var (gone, added) = RivalWords.Diff(old[changed], now[changed]); var rules = added.Count > 0 ? added : gone;
         return beliefs.Select((b, i) => (b, Gain: got[i * 2].Score - got[i * 2 + 1].Score)).Where(x => x.Gain < gain * .5f && rules.Any(r => Answers(r, x.b))).OrderBy(x => x.b.About == About.Coming).ThenBy(x => x.Gain).FirstOrDefault().b?.Text ?? "";
+    }
+    /// <summary>Plays the change against the player with each habit turned round, and writes down the one that costs it most. That is as good as a hint, and it is meant to be one.</summary>
+    void Turned(RivalThought th, Copied copy, List<Belief> beliefs)
+    {
+        if (beliefs.Count == 0) return; var others = beliefs.Select(b => b.Without(copy)).ToList(); var quick = Rate(others.Select(c => (c, th.Now)).ToList(), _next, CheckedFrom, 12); float least = float.MaxValue; int worst = -1;
+        foreach (int i in Enumerable.Range(0, others.Count).OrderBy(i => quick[i].Score).Take(2)) { float win = Many(_next, others[i], th.Now, CheckedFrom, Checks).Win; if (win < least) (least, worst) = (win, i); }
+        th.IfWon = least * Checks; if (th.With - th.IfWon < Matters * Checks) return; th.If = beliefs[worst].If; th.IfCopy = others[worst].Packs; th.IfWaits = others[worst].Waits;
     }
     /// <summary>Whether a rule is a natural answer to a habit, so that a player would see the point of naming the two together.</summary>
     static bool Answers(Rule r, Belief b)
@@ -251,7 +274,7 @@ public sealed class RivalMind
 
         (List<Idea>, float)? Best(List<List<Idea>> sets, out List<List<Idea>> closest)
         {
-            sets = Some(sets); closest = new(); if (sets.Count == 0) return null; _ideas += sets.Count; Dictionary<UnitKind, Package> With(List<Idea> l) => l.Aggregate(now, Apply); float Like(List<Idea> l) => l.Average(i => i.Like);
+            Dictionary<UnitKind, Package> With(List<Idea> l) => l.Aggregate(now, Apply); sets = Some(sets.Where(l => !_tried.Contains(Key(l))).ToList()); closest = new(); if (sets.Count == 0) return null; _ideas += sets.Count; foreach (var l in sets) _tried.Add(Key(l)); string Key(List<Idea> l) => l[0].Kind + With(l)[l[0].Kind].ToJson(); float Like(List<Idea> l) => l.Average(i => i.Like);
             // Narrowed down in steps: a few fights for every idea, more for those that look promising.
             float[] whim = sets.Select(_ => _r.NextSingle() * .1f).ToArray(), won = new float[sets.Count], score = new float[sets.Count]; int fought = 0; var left = Enumerable.Range(0, sets.Count).ToList();
             foreach (var (take, fights) in new[] { (sets.Count, 2), (20, 4), (8, 12) })
@@ -272,10 +295,17 @@ public sealed class RivalMind
     /// <summary>Nobody tries everything. What they enjoy always gets a try, and the rest is what happens to come to mind.</summary>
     List<List<Idea>> Some(List<List<Idea>> sets) => sets.Count <= MaxIdeas ? sets : sets.Select(l => (l, Keen: l.Average(i => i.Like) + _r.NextSingle() * .2f)).OrderByDescending(x => x.Keen).Take(MaxIdeas).Select(x => x.l).ToList();
     /// <summary>Doing what the player's own units were seen doing, as far as this rival can stomach it.</summary>
-    Idea? Steal(UnitKind k, Copied copy, Dictionary<UnitKind, Package> now)
+    /// <param name="all">Rules they can't stand too.</param>
+    Idea? Steal(UnitKind k, Copied copy, Dictionary<UnitKind, Package> now, bool all = false)
     {
-        if (Special(k) || _seen.GetValueOrDefault(k) is not { Shots: >= 4 } || copy.Packs[k] is not { } yours || !Different(now[k], yours) || yours.Attack.Concat(yours.Reflexes).Any(r => _who.Likes(k, r) == null)) return null;
+        if (Special(k) || _seen.GetValueOrDefault(k) is not { Shots: >= 4 } || copy.Packs[k] is not { } yours || !Different(now[k], yours) || (!all && yours.Attack.Concat(yours.Reflexes).Any(r => _who.Likes(k, r) == null))) return null;
         return new(k, o => { var q = yours.Clone(); q.Name = o.Name; q.Note = o.Note; return Settle(q); }, .05f, false, true);
+    }
+    /// <summary>Every unit they have seen you use does what they think yours do. Only if that goes better than what they have.</summary>
+    List<Idea>? YourWay(Copied copy, Dictionary<UnitKind, Package> now)
+    {
+        _tell?.Invoke("trying it your way"); var way = _met.Select(k => Steal(k, copy, now, true)).OfType<Idea>().ToList(); if (way.Count == 0) return null;
+        return Many(_next, copy, way.Aggregate(now, Apply), CheckedFrom, Checks).Win - Many(_next, copy, now, CheckedFrom, Checks).Win >= Worth ? way : null;
     }
     static bool Different(Package a, Package b) { var (g, n) = RivalWords.Diff(a, b); return g.Count + n.Count > 0; }
 
@@ -283,7 +313,7 @@ public sealed class RivalMind
     List<Idea> Ideas(UnitKind k, Package now)
     {
         var l = new List<Idea>(); bool melee = Melee(k), lob = k == UnitKind.Lobber; var foes = _foes; bool shells = foes.Contains(UnitKind.Lobber); var reload = C(Cond.Reloading);
-        void Add(Rule? r, Func<Package, Package> f) { float like = 0; if (r != null) { if (_who.Likes(k, r) is not { } x) return; like = x; } l.Add(new(k, p => Settle(f(p.Clone())), like)); }
+        void Add(Rule? r, Func<Package, Package> f) { float like = 0; if (r != null) { if (_who.Likes(k, r) is { } x) like = x; else if (!_any) return; } l.Add(new(k, p => Settle(f(p.Clone())), like)); }
         void Reflex(Rule r) => Add(r, p => { p.Reflexes.RemoveAll(x => x.Do == r.Do); p.Reflexes.Add(r.Clone()); return p; });
         // Whom to go for.
         void Aim(Rule r) => Add(r, p => { p.Attack.RemoveAll(x => x.IsAim); p.Attack.Insert(0, r.Clone()); if (r.Do is Act.AimWithSquad or Act.AimType or Act.AimFinishable or Act.AimFarthest) p.Attack.Insert(1, R(Act.AimNearest)); return p; });

@@ -7,12 +7,12 @@ public sealed record RivalStage(Ground Ground, (UnitKind Kind, int Count)[] Army
 // The numbers of a match, for the tuning panel. A match keeps the ones it started with.
 public sealed partial class Tuning
 {
-    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7, RivalQuit = 30, RivalQuitAfter = 6;
+    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7, RivalAimWon = 4, RivalQuit = 30, RivalQuitAfter = 6;
     void AddRivalEntries(List<TuningEntry> list)
     {
         void G(string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new("Rival", label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
         G("Rounds to win a match", 1, 9, 1, "RivalGoal"); G("Rounds between new units", 1, 9, 1, "RivalStage"); G("Longest round (seconds)", 30, 240, 10, "RivalTime"); G("Bored when this many rounds ahead", 1, 9, 1, "RivalBored");
-        G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep");
+        G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep"); G("Added for each round you have won (%)", 0, 20, 1, "RivalAimWon");
         G("They give up below this share of your strength (%)", 0, 60, 5, "RivalQuit"); G("And hardly hurting you for (seconds)", 2, 20, 1, "RivalQuitAfter");
     }
 }
@@ -28,7 +28,7 @@ public sealed class RivalPerson
     public UnitKind Main => Stages[0].Army[0].Kind;
     /// <summary>The package each kind of unit starts with, and what they switch to when they throw everything out.</summary>
     public Func<UnitKind, Package> Opening = null!; public Func<UnitKind, Package[]> Fresh = _ => [];
-    /// <summary>How much they like a rule. Null means they would never use it.</summary>
+    /// <summary>How much they like a rule. Null means they would never think of it, unless nothing else helps.</summary>
     public Func<UnitKind, Rule, float?> Likes = (_, _) => 0;
     /// <summary>Often changes two things at once.</summary>
     public bool Two;
@@ -38,10 +38,13 @@ public sealed class RivalPerson
     /// <summary>With one round to go, for them or for you.</summary>
     public string OneMore = "", OneLeft = "";
     public string WonMatch = "", LostMatch = "";
+    /// <summary>Said when nothing of their own helped and they take up your way of fighting, and when that wins them the next round.</summary>
+    public string YourWay = "", WonYourWay = "";
 }
 
 /// <summary>One finished round, as the score sheet shows it. Winner is 0 for you, 1 for them, -1 for level. What each side changed afterwards, if anything.</summary>
-public sealed record RivalRound(int Winner, string Change, string Yours = "");
+/// <param name="Hoped">How many rounds of a hundred they had won in practice with what they had just changed, or -1 if they had changed nothing.</param>
+public sealed record RivalRound(int Winner, string Change, string Yours = "", float Hoped = -1);
 
 /// <summary>One of their packages, and how many rounds of a match it has won.</summary>
 public sealed record RivalTrust(Package Package, int Won);
@@ -62,6 +65,8 @@ public sealed class RivalMatch
     public Dictionary<UnitKind, Habit> Seen { get; set; } = new();
     /// <summary>They still have to make up their mind about the last round. Saved, so a match put down while they think can be picked up later.</summary>
     public bool Pondering { get; set; }
+    /// <summary>A round is being fought. Saved as it starts, so closing the game cannot undo a round that goes badly.</summary>
+    public bool Running { get; set; }
     /// <summary>Their packages from before they last did something out of boredom, until they change again.</summary>
     public Dictionary<UnitKind, Package>? Whim { get; set; }
     public List<RivalRound> Rounds { get; set; } = new(); public RivalThought? Thought { get; set; }
@@ -98,7 +103,7 @@ public sealed class RivalMatch
     {
         if (used != null) { if (Played > 0) Rounds[^1] = Rounds[^1] with { Yours = RivalWords.Yours(Used, used, k => StageAt(Played).Army.Any(a => a.Kind == k && a.Count == 1)) }; foreach (var (k, p) in used) Used[k] = p?.Clone(); }
         if (winner == 1) { var p = Theirs[Person.Main]; int i = Trust.FindIndex(t => RivalWords.Diff(t.Package, p) is { Gone.Count: 0, Added.Count: 0 }); if (i < 0) Trust.Add(new(p.Clone(), 1)); else Trust[i] = Trust[i] with { Won = Trust[i].Won + 1 }; }
-        Rounds.Add(new(winner, "")); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
+        Running = false; Rounds.Add(new(winner, "", "", Thought is { Changes.Count: > 0, Of: > 0 } t ? t.With / t.Of * 100 : -1)); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
         Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || Bored || NewAt(Played).Length > 0);
     }
     /// <summary>Takes in what they worked out after a round.</summary>
@@ -219,7 +224,7 @@ public static class Rivals
     [
         new()
         {
-            Id = "rusk", Name = "Rusk", Table = TableTop.Desert, Title = "Always charging", About = "Rusk believes most fights are won by whoever gets there first. Nothing they own backs off to reload.", Tell = "Expect them to close in, hunt the hurt and gang up.",
+            Id = "rusk", Name = "Rusk", Table = TableTop.Desert, Title = "Always charging", About = "Rusk believes most fights are won by whoever gets there first. Left to themselves, nothing they own backs off to reload.", Tell = "Expect them to close in, hunt the hurt and gang up.",
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 8)]), new(Ground.Open, [(UnitKind.Rifle, 8), (UnitKind.Brawler, 5)], "5 brawlers"),
@@ -247,11 +252,11 @@ public static class Rivals
             OnLoss = ["Fine. I saw what you did.", "Good. Do that again and see.", "That works once.", "Hm. Harder, then.", "I liked that. I won't like it twice."],
             OnLevel = ["Nobody won that. I hate that."], OneMore = "One more and we're done here.", OneLeft = "One more for you? Come and take it.",
             Stuck = ["I tried everything I like and none of it helps. So I'm coming the same way, only angrier."],
-            WonMatch = "You kept leaving. I kept arriving.", LostMatch = "You stood your ground better than anyone I've run at.",
+            YourWay = "I've tried everything I like. Fine. Your way.", WonYourWay = "Your idea. My boots.", WonMatch = "You kept leaving. I kept arriving.", LostMatch = "You stood your ground better than anyone I've run at.",
         },
         new()
         {
-            Id = "fen", Name = "Fen", Title = "Never in a hurry", About = "Fen shoots, gives ground and gathers up again. They have never chased anybody.", Tell = "Expect distance, patience and very few gifts.",
+            Id = "fen", Name = "Fen", Title = "Never in a hurry", About = "Fen shoots, gives ground and gathers up again. They have never chased anybody of their own accord.", Tell = "Expect distance, patience and very few gifts.",
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2)]), new(Ground.Choke, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"),
@@ -278,7 +283,7 @@ public static class Rivals
             OnLoss = ["Hm. Let me think about that.", "I watched it twice. I see it now.", "That was worth losing a round for.", "You moved well. I was watching your feet.", "Good. Now I know where you hurry."],
             OnLevel = ["A draw is a very patient answer."], OneMore = "One more. There's no rush.", OneLeft = "You need one more, so I'll give you nothing.",
             Stuck = ["I have thought about it, and I have nothing better. Perhaps you'll do something different."],
-            WonMatch = "Patience isn't a trick. It just looks like one from your side.", LostMatch = "You outwaited me. That doesn't happen.",
+            YourWay = "I went through everything I know, and yours is better. So I'll use yours.", WonYourWay = "Thank you for the idea. It was a good one.", WonMatch = "Patience isn't a trick. It just looks like one from your side.", LostMatch = "You outwaited me. That doesn't happen.",
         },
         new()
         {
@@ -310,7 +315,7 @@ public static class Rivals
             OnLoss = ["Boring! New idea.", "Ooh. I'm stealing that. No, I'm breaking it.", "Right, throw that one out.", "Oh, you're good at that. Stop it.", "New page. New ink, too."],
             OnLevel = ["A tie! Nobody pays, nobody sings."], OneMore = "One more and I get to gloat. I've been practising.", OneLeft = "One more for you. Quick, somebody invent something.",
             Stuck = ["Nothing in the notebook works. Same again, and I'll act surprised."],
-            WonMatch = "Next time, watch the coin and not my face.", LostMatch = "You read me. Rude, but well done.",
+            YourWay = "I'm out of ink, so I copied your page. Spelling mistakes and all.", WonYourWay = "Beaten by your own homework! I'm framing this one.", WonMatch = "Next time, watch the coin and not my face.", LostMatch = "You read me. Rude, but well done.",
         },
     ];
 }

@@ -66,6 +66,12 @@ public static class RivalReport
                 Console.WriteLine($"{string.Join("+", army.Select(x => x.Item2 + " " + x.Item1)),-48}{line}");
             }
         }
+        // One package from the shelf on every unit, never touched and nobody steering. It must not win a match. With a number, only that package, and every round in words.
+        if (mode == "still")
+        {
+            var shelf = new[] { Packages.HoldTheLine(), Packages.Press(), Packages.Kite(), Packages.Headhunter(), Packages.LooseOrder(), Packages.Encircle(), Packages.Bombard() }.Where((_, i) => pick < 0 || i == pick).ToList();
+            foreach (var who in all) foreach (var p in shelf) { var line = new List<string>(); int won = 0; for (int i = 1; i <= seeds; i++) { var sw = Stopwatch.StartNew(); var m = Match(who.Id, Fixed(p.Name, _ => p), t, i, pick < 0 ? null : Console.WriteLine); if (m.You >= m.Goal) won++; line.Add($"{m.You}-{m.Them}{(m.Rounds.Any(r => r.Change.StartsWith("Nothing of their own")) ? " your way" : "")}{(m.Rounds.Any(r => r.Change.Contains("being picky")) ? " anything" : "")} {sw.Elapsed.TotalSeconds:0}s"); } Console.WriteLine($"{who.Name,-6} {p.Name,-14} won {won} of {seeds}:  {string.Join("   ", line)}"); }
+        }
         // What one thought costs the rest of the game: memory churn stops every thread for a moment, the picture included.
         if (mode == "cost") foreach (var who in all) for (int i = 0; i <= 6; i += 3)
         {

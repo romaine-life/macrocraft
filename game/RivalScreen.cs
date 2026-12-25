@@ -5,18 +5,26 @@ namespace Macrocraft.Game;
 public partial class RivalScreen : Control
 {
     // The match outlives this screen, because fights and the lab come in between.
-    static RivalMatch? _m; static Task<RivalThought>? _work; static CancellationTokenSource? _stop; static volatile string _doing = ""; static LabFight? _practice; static string _line = ""; static bool _told;
+    static RivalMatch? _m; static Task<RivalThought>? _work; static CancellationTokenSource? _stop; static volatile string _doing = ""; static LabFight? _practice; static string _line = "", _note = ""; static bool _told;
     public static bool Thinking => _work != null; public static bool Going => _m is { Over: false }; Button? _go; bool _wasThinking; int _dots; double _since; Control? _face; readonly bool _choose;
     /// <summary>How they saw the player when they last looked, and which round they were about to play.</summary>
     static RivalThought? _look; static (RivalMatch? Match, int Round) _lookAt;
 
-    public RivalScreen(bool choose = false) { _choose = choose; _m ??= RivalMatch.FromJson(Profile.I.Rival); }
+    public RivalScreen(bool choose = false) { _choose = choose; Load(); }
+    /// <summary>Picks up the match from the save file. A round that was running when the game was closed is over, and it went to them.</summary>
+    static void Load()
+    {
+        if (_m != null) return; _m = RivalMatch.FromJson(Profile.I.Rival); if (_m is not { Running: true } m) return;
+        string note = $"The game was closed during round {m.Played + 1}, so {m.Person.Name} takes that one."; m.Finish(1, new()); After(1, false); _note = note;
+    }
+    /// <summary>Called as a round starts.</summary>
+    public static void Running() { if (_m is not { Over: false } m) return; m.Running = true; Save(); }
     /// <summary>For scripted runs: a new match, or one with some rounds already shared out between the two sides.</summary>
     public static RivalScreen Begin(string who, int played = 0) { New(who); for (int i = 0; i < played; i++) _m!.Finish(i % 2, new()); if (played > 0) _m!.Pondering = false; Defaults(); Save(); return new(); }
-    static void New(string who) { Rest(); _practice = null; _told = false; _m = RivalMatch.Start(who, Random.Shared.Next(1, 1000000), Profile.Tuning); _line = ""; Defaults(); Save(); }
+    static void New(string who) { Rest(); _practice = null; _told = false; _m = RivalMatch.Start(who, Random.Shared.Next(1, 1000000), Profile.Tuning); _line = _note = ""; Defaults(); Save(); }
     static void Save() { Profile.I.Rival = _m == null || _m.Over ? "" : _m.ToJson(); Profile.Save(); }
     /// <summary>Drops everything that is not in the save file, as closing the game would.</summary>
-    public static void Forget() { Rest(); _practice = null; _m = null; _line = ""; }
+    public static void Forget() { Rest(); _practice = null; _m = null; _line = _note = ""; }
 
     // ------------------------------------------------------------------ their thinking
 
@@ -41,7 +49,7 @@ public partial class RivalScreen : Control
     {
         if (_work is not { IsCompleted: true } w) return; _work = null; if (_m == null || w.IsCanceled) return;
         if (w.IsFaulted) { GD.PushError(w.Exception!.ToString()); _m.Pondering = false; Save(); return; }
-        var t = w.Result; _look = t; _lookAt = (_m, _m.Played); if (t.Warm) { } else if (t.Changes.Count == 0) { if (!t.Bored && !t.Content) _line = _m.Person.Stuck[0]; } else if (t.Bored) _line = _m.Person.Dull[0]; _m.Take(t); Save();
+        var t = w.Result; _look = t; _lookAt = (_m, _m.Played); if (t.Warm) { } else if (t.Changes.Count == 0) { if (!t.Bored && !t.Content) _line = _m.Person.Stuck[0]; } else if (t.Bored) _line = _m.Person.Dull[0]; else if (t.YourWay) _line = _m.Person.YourWay; _m.Take(t); Save();
     }
 
     // ------------------------------------------------------------------ the fight
@@ -67,9 +75,14 @@ public partial class RivalScreen : Control
         // Each squad starts the next round with what it used most in this one.
         var used = new Dictionary<UnitKind, Package?>();
         foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, (int N, Package? P)>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = (n.GetValueOrDefault(name).N + 1, u.Package); } if (n.Count > 0) { var most = n.MaxBy(x => x.Value.N); _m!.Yours[kind] = most.Key; used[kind] = most.Value.P; } }
-        _m!.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); var who = _m.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
+        bool yours = _m!.Thought?.YourWay == true; _m.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); After(winner, yours); Ponder();
+    }
+    /// <summary>Writes down a match that has just ended, or what they say about the round.</summary>
+    static void After(int winner, bool yours)
+    {
+        _note = ""; var who = _m!.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
         if (_m.Over) { bool won = _m.You > _m.Them; var tally = won ? Profile.I.RivalWins : Profile.I.RivalLosses; tally[who.Id] = tally.GetValueOrDefault(who.Id) + 1; Profile.I.RivalPast[who.Id] = new RivalPast(_m.You, _m.Them, _m.Best).ToJson(); _line = won ? who.LostMatch : who.WonMatch; Save(); return; }
-        _line = winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss); Defaults(); Save(); Ponder();
+        _line = winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : yours ? who.WonYourWay : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss); Defaults(); Save();
     }
     public static string Report() => _m == null ? "no match" : $"rival {_m.Who} {_m.You}-{_m.Them} rounds={_m.Played} says='{_m.Thought?.Says}' yours={string.Join(",", _m.Yours)} thinking={Thinking} owed={_m.Pondering}";
 
@@ -164,7 +177,7 @@ public partial class RivalScreen : Control
     /// <summary>Straight into a match against one of them. A match with them that is still going is carried on, and dropping one with somebody else is asked about first.</summary>
     public static void Meet(string who)
     {
-        _m ??= RivalMatch.FromJson(Profile.I.Rival); if (_m is { Over: false } m && m.Who == who) { Main.I.Show(new RivalScreen()); return; }
+        Load(); if (_m is { Over: false } m && m.Who == who) { Main.I.Show(new RivalScreen()); return; }
         if (_m is not { Over: false, Played: > 0 }) { Start(Rivals.Get(who)); return; } var ask = new RivalScreen(true); Main.I.Show(ask); ask.Ask(Rivals.Get(who));
     }
     static string Score(RivalMatch m) => m.You == m.Them ? $"{m.You} rounds each" : $"{Math.Max(m.You, m.Them)} to {Math.Min(m.You, m.Them)} {(m.You > m.Them ? "to you" : "to them")}";
@@ -211,18 +224,26 @@ public partial class RivalScreen : Control
         if (m.Played == 0)
         {
             _face = Captioned(who.Id, Col(0).With(Ui.Label($"\"{CastBadge.Hello(who)}\"", 24, null, true))); _face.SizeFlagsVertical = SizeFlags.ExpandFill; v.With(_face, Ui.Label(who.Title, 28, RivalPicture.Tint(who.Id).Lightened(.2f)), Ui.Label(who.About, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("How this works", Ui.Accent));
-            foreach (var s in new[] { "Whoever loses a round changes something. Leaving a round hands it to them.", "They learn only from what your units did where they could be seen. They never read your packages.", "You are told what they changed before you have to fight it.", "They can be wrong about you. Making them wrong is a fine way to win." }) v.AddChild(Ui.Label(s, 18, Soft, true)); return;
+            foreach (var s in new[] { "Whoever loses a round changes something. Leaving a round, or closing the game during one, hands it to them.", "They learn only from what your units did where they could be seen. They never read your packages.", "You are told what they changed before you have to fight it.", "They can be wrong about you. Making them wrong is a fine way to win." }) v.AddChild(Ui.Label(s, 18, Soft, true)); return;
         }
         v.AddChild(Row(16).With(_face = RivalPicture.Framed(who.Id, new(128, 128), true), Middle(Ui.Label(_line == "" ? "" : $"\"{_line}\"", 23, null, true)).Fill())); var t = m.Thought; string head = "Nothing has changed", says, more = "";
         if (Thinking) (head, says) = ($"{who.Name} is thinking", Last(m) != 1 ? "They didn't win that one, so they are looking for something better. Until they find it, these are the packages you just fought." : m.NewAt(m.Played).Length > 0 ? "They won that round. Now they are trying out the units that come next." : "They won that round, but they are up to something.");
         else if (t == null) says = Last(m) == 1 ? $"{who.Name} won that round, so their packages are exactly what you just fought." : $"{who.Name} kept everything as it was.";
         else if (t.Changes.Count == 0) says = t.Bored ? $"{who.Name} is happy with what they have." : t.Content ? $"{who.Name} thinks what they have is right for the new armies." : $"{who.Name} tried {t.Ideas} ideas against what they've seen of you. None of them helped.";
-        else { head = "What they changed"; says = t.Says; more = $"In practice they won {Count(t.With)} rounds of {t.Of} with it, and {Count(t.Without)} without it."; if (t.Bored) more = "It's a gamble. " + more; else if (t.Gamble) more = $"Nothing they tried made a real difference, so this is a gamble. {more}"; else if (t.With < t.Of * .5f) more = "They practise against the way they think you fight, and there they still lose more than they win. Against your real packages it can go quite differently. The lab shows you."; }
-        v.With(MenuParts.Small(head, Ui.Accent, 17), Ui.Label(says, t is { Changes.Count: > 0 } ? 23 : 20, null, true)); if (more != "") v.AddChild(Ui.Label(more, 18, Soft, true)); v.AddChild(new Hairline(Ui.Line));
-        // Every package they will bring, the changed ones first. What a new kind of unit does is found out by meeting it.
-        var list = Col(12); v.AddChild(Scroll(list)); foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
-            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) list.AddChild(Rules(k, n == 1, t?.Changes.Find(c => c.Kind == k)?.Package)); else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
-        if (!Thinking && Look is { Beliefs.Count: > 0 } look) { list.With(new Hairline(Ui.Line), MenuParts.Small("What they think you do", Ui.Accent, 17)); foreach (var b in look.Beliefs) list.AddChild(Ui.Label(b, 18, Soft, true)); }
+        else { head = "What they changed"; says = t.Says; more = $"In practice they won {Count(t.With)} rounds of {t.Of} with it, and {Count(t.Without)} without it."; if (t.YourWay) more = $"They tried {t.Ideas} ideas first. This is how they think you fight, and it won {Count(t.With)} practice rounds of {t.Of}, against {Count(t.Without)} for what they had."; else if (t.Bored) more = "It's a gamble. " + more; else if (t.Gamble) more = $"Nothing they tried made a real difference, so this is a gamble. {more}"; else if (t.With < t.Of * .5f) more = "They practise against the way they think you fight, and there they still lose more than they win. Against your real packages it can go quite differently. The lab shows you."; }
+        v.With(MenuParts.Small(head, Ui.Accent, 17), Ui.Label(says, t is { Changes.Count: > 0 } ? 23 : 20, null, true)); if (more != "") v.AddChild(Ui.Label(more, 18, Soft, true)); if (!Thinking && t is { Changes.Count: > 0 } && Tested(t) is { Length: > 0 } tested) v.AddChild(Ui.Label(tested, 19, null, true)); v.AddChild(new Hairline(Ui.Line));
+        // What they think of you comes first, then every package they will bring, the changed ones in front. What a new kind of unit does is found out by meeting it.
+        var list = Col(12); v.AddChild(Scroll(list)); if (Hoped(m) is { Length: > 0 } hoped) list.AddChild(Ui.Label(hoped, 18, Soft, true)); if (!Thinking && Look is { Beliefs.Count: > 0 } look) { var think = Col(2); think.AddChild(MenuParts.Small("What they think you do", Ui.Accent, 17)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); list.With(think, new Hairline(Ui.Line)); }
+        bool edited = !Thinking && t is { Changes.Count: > 0 }; foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
+            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) { var edit = t?.Changes.Find(c => c.Kind == k)?.Package; list.AddChild(Rules(k, n == 1, edit, null, edited && edit == null)); } else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
+    }
+    /// <summary>What came of trying their change against you with one habit turned round. It says in plain numbers what would answer it.</summary>
+    static string Tested(RivalThought t) => t.If != "" ? $"If {t.If}, it would win {Count(t.IfWon)} rounds of {t.Of}, not {Count(t.With)}." : t.IfWon >= t.Of * .5f ? $"Dropping one habit won't beat it. Whichever they left out, it still won at least {Count(t.IfWon)} rounds of {t.Of}." : "";
+    /// <summary>Whether they were right about the change they brought to the last round.</summary>
+    static string Hoped(RivalMatch m)
+    {
+        if (m.Played == 0 || m.Rounds[^1] is not { Hoped: >= 0 } r) return ""; string n = $"{r.Hoped:0} rounds of 100"; bool sure = r.Hoped >= 50;
+        return r.Winner == 1 ? sure ? $"They had counted on winning about {n} like the last one, and this time they were right." : $"In practice they won only {n} like the last one, so it went better than they hoped." : sure ? $"They had counted on winning about {n} like the last one. They are still wrong about something you do." : $"They had won only {n} like the last one in practice, so losing it was no surprise to them.";
     }
 
     /// <summary>Your side: what each squad starts with, the ways to change it, and the way in.</summary>
@@ -230,7 +251,7 @@ public partial class RivalScreen : Control
     {
         var m = _m!; var who = m.Person; int last = Last(m); var v = Inside(_right); var t = m.Thought; _keys = Named();
         var (state, tint) = m.Played == 0 ? ("First round", Ui.Accent) : last == 1 ? ("You lost that one", Ui.Bad) : last == 0 ? ("You won that one", Ui.Good) : ("That one was level", Ui.Dim); string title = m.Played == 0 ? "Get ready" : last == 1 ? "Your move" : Thinking ? "Their move" : t is { Changes.Count: > 0 } ? "They answered" : t is { Content: true } ? "No change" : "No answer";
-        string hint = m.Played == 0 ? "You have your hands and your packages. They only have packages, and nobody clicks for them." : last == 1 ? "It's your turn to change something. Read their packages, try an answer in the lab, or play it differently by hand." : Thinking ? "You didn't let them win, so they have to come up with something." : t is { Changes.Count: > 0 } ? "Read what they changed, and see if what you did still works." : t is { Content: true } ? "They kept their packages as they are, because the armies change now." : "They found nothing better, so what worked once may well work again.";
+        string hint = m.Played == 0 ? "You have your hands and your packages. They only have packages, and nobody clicks for them." : _note != "" ? _note + " It's your turn to change something." : last == 1 ? "It's your turn to change something. Read their packages, try an answer in the lab, or play it differently by hand." : Thinking ? "You didn't let them win, so they have to come up with something." : t is { YourWay: true } ? "It's your idea against your idea now. Find what beats it in the lab, or win it with your hands." : t is { Changes.Count: > 0 } ? "Read what they changed, and see if what you did still works." : t is { Content: true } ? "They kept their packages as they are, because the armies change now." : "They found nothing better, so what worked once may well work again.";
         v.With(Row().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"First to {m.Goal}", 17, Ui.Dim)), Ui.Label(title, 42), Ui.Label(hint, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("Your squads start with", Ui.Accent));
         var squads = Col(12); foreach (var (k, n) in m.StageAt(m.Played).Army)
         {
@@ -266,16 +287,20 @@ public partial class RivalScreen : Control
     /// <summary>Practice rounds, in whole numbers: a level one counts as half.</summary>
     static string Count(float n) => $"{MathF.Floor(n + .5f):0}";
     static Control Gap(int h) => new Control { CustomMinimumSize = new(0, h) };
+    /// <summary>Unchanged packages the player has unfolded.</summary>
+    static readonly HashSet<UnitKind> _open = new();
     /// <summary>One of their packages in full, with the edit where it sits: rules are tried from the top.</summary>
-    static Control Rules(UnitKind k, bool one, List<RivalLine>? edit, Package? other = null)
+    /// <param name="fold">Only the heading, with a button that shows the rules.</param>
+    static Control Rules(UnitKind k, bool one, List<RivalLine>? edit, Package? other = null, bool fold = false)
     {
         var p = other ?? _m!.Theirs[k]; var v = Col(2); var keep = Ui.Btn("Keep a copy", () => { }, 16, "Puts this package among yours, to use or change."); keep.Pressed += () => { Copy(p, k); keep.Text = "Kept"; keep.Disabled = true; };
-        v.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}", 20)).Fill(), keep)); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
+        var head = Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}{(fold ? ", as before" : "")}", 20)).Fill()); v.AddChild(head); var body = Col(2); v.AddChild(body);
+        if (fold) { body.Visible = _open.Contains(k); var show = Ui.Btn(body.Visible ? "Hide rules" : "Show rules", () => { }, 16); show.Pressed += () => { body.Visible = !body.Visible; show.Text = body.Visible ? "Hide rules" : "Show rules"; if (body.Visible) _open.Add(k); else _open.Remove(k); }; head.AddChild(show); } head.AddChild(keep); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
         foreach (var l in lines)
         {
             var tint = l.Mark > 0 ? Ui.Good : Ui.Bad; var box = new PanelContainer(); var look = Ui.Box(l.Mark == 0 ? Colors.Transparent : tint.Darkened(.78f), 3, 0, tint, 0); if (l.Mark != 0) look.BorderWidthLeft = 4; box.AddThemeStyleboxOverride("panel", look);
             var no = Ui.Label(l.Mark < 0 || l.Reflex ? "" : $"{++n}.", 18, Ui.Dim); no.CustomMinimumSize = new(24, 0); no.HorizontalAlignment = HorizontalAlignment.Right; no.SizeFlagsVertical = SizeFlags.ShrinkBegin; var text = l.Text; if (l.Reflex) text = Reflex(text); else if (n <= 1) text = First(text, lines.Count(x => !x.Reflex && x.Mark >= 0));
-            var r = Row(8).With(no, Ui.Label(text, 18, l.Mark == 0 ? Ui.Text.Darkened(.08f) : tint.Lightened(.3f), true).Fill()); if (l.Mark != 0) r.AddChild(Ui.Label(l.Mark > 0 ? "new " : "gone ", 16, tint)); v.AddChild(box.With(r));
+            var r = Row(8).With(no, Ui.Label(text, 18, l.Mark == 0 ? Ui.Text.Darkened(.08f) : tint.Lightened(.3f), true).Fill()); if (l.Mark != 0) r.AddChild(Ui.Label(l.Mark > 0 ? "new " : "gone ", 16, tint)); body.AddChild(box.With(r));
         }
         return v;
     }
@@ -329,7 +354,7 @@ public partial class RivalScreen : Control
 /// <summary>A round of a match: their side is led by its packages alone, and the result goes on the score sheet.</summary>
 public partial class RivalBattle : BattleScreen
 {
-    RivalLeader _lead = null!; readonly RivalNerve _nerve = new(); bool _gaveUp; Label _left = null!; Control? _end; CanvasLayer _layer = null!; string Them => Rivals.All.First(r => Sc.Title.EndsWith(r.Name)).Name;
+    RivalLeader _lead = null!; readonly RivalNerve _nerve = new(); bool _gaveUp, _counts; Label _left = null!; Control? _end; CanvasLayer _layer = null!; string Them => Rivals.All.First(r => Sc.Title.EndsWith(r.Name)).Name;
     public RivalBattle(Scenario s) : base(s) { }
     public override void _Ready()
     {
@@ -340,6 +365,7 @@ public partial class RivalBattle : BattleScreen
     }
     protected override void BeforeStep()
     {
+        if (!_counts && TookOverAt == null) { _counts = true; RivalScreen.Running(); } // from here on closing the game costs the round
         _lead.Act(World); if (!_gaveUp && TookOverAt == null && _nerve.Gone(World)) { _gaveUp = true; World.TimeLimit = World.Time; } // the clock stops here, and whoever has more left takes the round
     }
     public override bool Remembers => false; // the army and its packages are picked for each round
@@ -360,6 +386,9 @@ public partial class RivalBattle : BattleScreen
         bool was = Paused; Paused = true; Modal.Ask(this, ask, $"{Them} takes it, and the next move is yours.", yes, "Keep fighting", () => { RivalScreen.Finished(this, 1); go(); }).Closed += () => Paused = was;
     }
 
+    /// <summary>Squads that were wiped out without hurting anybody: the plainest reason there is for losing a round.</summary>
+    string Wasted() => RivalWords.List(Story!.Squads.Where(q => q.Left == 0 && q.Dealt < 1 && q.Size > 0 && !World.CannotWin(q.Kind)).Select(q => $"your {(q.Size == 1 ? RuleText.TypeNoun(q.Kind) : $"{q.Size} {RuleText.TypeNames(q.Kind)}")}").ToList()) is { Length: > 0 } s ? RivalWords.Cap(s) + " died without hurting anybody." : "";
+
     protected override void End()
     {
         int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(); _end?.QueueFree();
@@ -368,7 +397,7 @@ public partial class RivalBattle : BattleScreen
         if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 21, null, true));
         else if (RivalFight.BothStand(World)) v.AddChild(Ui.Label("Time ran out, so whoever had more left takes it." + (who < 0 ? " It was too close to call, and nobody scores." : ""), 21, null, true));
         else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 21, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 21, null, true));
-        if (who >= 0) v.AddChild(new WhyLines(this));
+        if (who >= 0) v.AddChild(new WhyLines(this)); if (who == 1 && Wasted() is { Length: > 0 } wasted) v.AddChild(Ui.Label(wasted, 21, null, true));
         if (real && who != 0 && World.Log.All(x => x.Cmd.Team != 0 || x.Cmd.Kind is OrderKind.Idle or OrderKind.Swap)) v.AddChild(Ui.Label("You gave no orders, so your squads only followed the Left alone part of their packages. Send them in with an attack order and they follow the Attack part.", 21, null, true));
         if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
         v.With(new HSeparator(), Ui.Label(!real ? "You took over partway, so this one was practice and changes nothing." : over ? who == 0 ? "That settles it. The match is yours." : $"That settles it. The match goes to {Them}." : who == 1 ? RivalScreen.Thinking ? "The next move is yours." : "What they did worked, so they stay as they are. The next move is yours." : $"{Them} is already working on an answer.", 18, Ui.Dim, true));
