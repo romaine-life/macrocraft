@@ -243,15 +243,15 @@ public sealed partial class Inquest
 
     (Suspect S, float Gain)? Test(List<Suspect> all, Run was)
     {
-        var tries = all.SelectMany(s => s.Ways.Select(c => (S: s, C: c))).ToList(); var first = new float[tries.Count]; var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop };
-        Parallel.For(0, tries.Count, opt, i => { var r = Play(0, tries[i].C); var m = tries[i].S.Much; first[i] = m != null && m(r.F) > .7f * m(was.F) ? -9 : r.Score - was.Score; });
+        var tries = all.SelectMany(s => s.Ways.Select(c => (S: s, C: c))).ToList(); var first = new float[tries.Count];
+        SideWork.For(tries.Count, i => { var r = Play(0, tries[i].C); var m = tries[i].S.Much; first[i] = m != null && m(r.F) > .7f * m(was.F) ? -9 : r.Score - was.Score; }, _stop);
         // Each suspect goes on with whichever way of taking it away helped most.
         var best = Enumerable.Range(0, tries.Count).GroupBy(i => tries[i].S).Select(g => g.MaxBy(i => first[i])).Where(i => first[i] >= Clear * .6f).OrderByDescending(i => first[i] + .04f * Exact(tries[i].S)).Take(Finalists).ToList();
         if (best.Count == 0) return null; var plain = new float[2 * Copies]; var gain = new float[best.Count, 2 * Copies]; float Mean(int b, int copies) { float sum = 0; for (int c = 0; c < copies; c++) sum += gain[b, c]; return sum / copies; }
         void Round(int from, List<int> who)
         {
-            Parallel.For(from, from + Copies, opt, c => plain[c] = Play(c + 1, null).Score);
-            Parallel.For(0, who.Count * Copies, opt, i => { int b = who[i / Copies], c = from + i % Copies; gain[b, c] = Play(c + 1, tries[best[b]].C).Score - plain[c]; });
+            SideWork.For(Copies, i => plain[from + i] = Play(from + i + 1, null).Score, _stop);
+            SideWork.For(who.Count * Copies, i => { int b = who[i / Copies], c = from + i % Copies; gain[b, c] = Play(c + 1, tries[best[b]].C).Score - plain[c]; }, _stop);
         }
         Round(0, Enumerable.Range(0, best.Count).ToList()); var last = Enumerable.Range(0, best.Count).Where(b => Mean(b, Copies) >= Clear * .7f).OrderByDescending(b => Mean(b, Copies) + .1f * Exact(tries[best[b]].S)).Take(Last).ToList(); if (last.Count > 0) Round(Copies, last);
         var proven = new List<(Suspect S, float Gain)>();

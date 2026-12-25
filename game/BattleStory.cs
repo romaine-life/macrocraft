@@ -8,7 +8,8 @@ public partial class BattleScreen
     /// <summary>The reason is still being worked out.</summary>
     public bool Asking => _asking != null;
 
-    void Ask()
+    /// <summary>Called when a fight ends, once the plain facts are in.</summary>
+    protected void Ask()
     {
         if (Sc.FullBase) return; _stopAsking = new(); _asking = new Inquest(Sc, World.T, World.Log, Rec, _endAt, Slots).Start(_stopAsking.Token); TreeExiting += _stopAsking.Cancel;
     }
@@ -23,5 +24,20 @@ public partial class BattleScreen
             _asking = null; if (a.IsFaulted) GD.PushError(a.Exception!.ToString());
             else if (a.IsCompletedSuccessfully) Story = a.Result;
         }
+    }
+}
+
+/// <summary>What a result says about how the fight went. Until the reason is known it says that it is being looked for. Every result uses this one, so they all say the same.</summary>
+public partial class WhyLines : VBoxContainer
+{
+    readonly BattleScreen _b; bool _waiting; /// <summary>The last word is in.</summary>
+    public event Action? Known;
+    public WhyLines(BattleScreen b) { _b = b; CustomMinimumSize = new(0, 62); }
+    public override void _Ready() => Tell();
+    public override void _Process(double d) { if (_waiting && !_b.Asking) Tell(); }
+    void Tell()
+    {
+        if (_b.Story is not { } s) return; this.Clear(); _waiting = _b.Asking; if (_waiting && !s.Won) { AddChild(Ui.Label("Playing it again to see what decided it...", 21, Ui.Dim)); return; }
+        for (int i = 0; i < s.Lines.Count; i++) AddChild(Ui.Label(s.Lines[i], i == 0 ? 22 : 19, null, true)); if (!_waiting) Known?.Invoke();
     }
 }
