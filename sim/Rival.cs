@@ -80,7 +80,8 @@ public sealed class RivalMatch
     }
     /// <summary>Gives every kind of unit in that round's army a package if it has none yet.</summary>
     void Arm(int round) { foreach (var (k, _) in StageAt(round).Army) if (!Theirs.ContainsKey(k)) Theirs[k] = Person.Opening(k); }
-    public RivalStage StageAt(int round) => Person.Stages[Math.Min(round / StageRounds, Person.Stages.Length - 1)];
+    /// <summary>The setting of a round. Before the first one it is the first one's, because that is where they start thinking.</summary>
+    public RivalStage StageAt(int round) => Person.Stages[Math.Clamp(round / StageRounds, 0, Person.Stages.Length - 1)];
     /// <summary>The kinds of unit nobody has met before that round.</summary>
     public UnitKind[] NewAt(int round) => StageAt(round).Army.Select(a => a.Kind).Where(k => Enumerable.Range(0, round).All(r => StageAt(r).Army.All(a => a.Kind != k))).ToArray();
     /// <summary>Well ahead, with the last two rounds won, and about to play the very same setting a third time.</summary>
