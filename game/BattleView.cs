@@ -77,8 +77,10 @@ public partial class BattleView : Node3D
         var off = Profile.I.Set.Calm ? Vector3.Zero : new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
         // A screen taller than 16:9 shows more ground above and below, not the same ground larger with its sides cut off.
-        const float angle = 38; Cam.Fov = GetViewport() is Window w ? Mathf.RadToDeg(2 * MathF.Atan(MathF.Tan(Mathf.DegToRad(angle / 2)) * w.GetVisibleRect().Size.Y * w.ContentScaleFactor / 1080)) : angle;
+        const float angle = 38; Cam.Fov = GetViewport() is Window w ? Mathf.RadToDeg(2 * MathF.Atan(MathF.Tan(Mathf.DegToRad(angle / 2)) * w.GetVisibleRect().Size.Y * w.ContentScaleFactor / 1080)) : angle; Steer?.Invoke(Cam);
     }
+    /// <summary>Has the last word on where the camera stands, for whoever wants to show something else for a moment.</summary>
+    public Action<Camera3D>? Steer;
 
     /// <summary>The point on the table under a screen position.</summary>
     public V2 Ground(Vector2 screen)

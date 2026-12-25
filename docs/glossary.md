@@ -184,3 +184,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Stripe** (on a flag): the band at the pole, in the colour of the key the package is on.
 - **Notch** (on a flag): the cut in its end. It means the package is one the player made.
 - **Flag bearer**: the soldier of a numbered squad who carries the flag of its package in a fight. It is only a picture; he fights like the others.
+- **Opening shot**: the second and a half before a round against a rival, at eye level behind your own pieces, with the rival beyond the table. Any key or click ends it.
+- **Rivals at the table** (in the settings): whoever you play against, as a dark figure on the far side of the table before a round and after it. In the code this is the **guest** (`TableGuest`).

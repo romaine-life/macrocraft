@@ -57,6 +57,9 @@ public partial class RivalScreen : Control
     /// <summary>The round to play now. A round that is already on the score sheet leads back to the match instead.</summary>
     public static Node Battle(Scenario s) => _m == null || _m.Over || Thinking || s.Title != _m.Scenario().Title ? new RivalScreen() : new RivalBattle(_m.Scenario());
 
+    /// <summary>Who stands across the table in the next round, and what they say there.</summary>
+    public static string Who => _m!.Who; public static string Greeting => TableTalk.Before(_m!, _line); public static string Round => $"{_m!.Seed} {_m.Played}";
+
     /// <summary>The package a kind of unit starts the round with.</summary>
     public static Package? Chosen(UnitKind k) => _m!.Yours.TryGetValue(k, out var n) && n != "" ? Profile.Available(_m.Scenario()).Find(p => p.Name == n) : null;
     static void Defaults()
@@ -190,7 +193,7 @@ public partial class RivalScreen : Control
 
     void Between()
     {
-        var m = _m!; var p = Picture; _shown = null; _stage = new() { Middle = p.GetCenter() - new Vector2(0, 16) - new Vector2(MenuScreen.Wide, MenuScreen.Tall) / 2 }; AddChild(_stage); var page = Page(); float below = p.End.Y + 14; Control Edge(Color c) => new ColorRect { Color = c, MouseFilter = MouseFilterEnum.Ignore };
+        var m = _m!; TableGuest.Expect(m.Who); var p = Picture; _shown = null; _stage = new() { Middle = p.GetCenter() - new Vector2(0, 16) - new Vector2(MenuScreen.Wide, MenuScreen.Tall) / 2 }; AddChild(_stage); var page = Page(); float below = p.End.Y + 14; Control Edge(Color c) => new ColorRect { Color = c, MouseFilter = MouseFilterEnum.Ignore };
         page.With(new MenuCover(_stage) { Fight = m.Scenario() }.At(p.Position.X, p.Position.Y, p.Size.X, p.Size.Y), new MenuFrame(p, MenuScreen.Bar, MenuScreen.Base).Full()); Bar(page, m.Scenario().Title, m);
         page.With((_left = new()).At(X(0), MenuScreen.Top, Across(4), MenuScreen.BodyTall), (_right = new()).At(X(9), MenuScreen.Top, Across(3), MenuScreen.BodyTall), Edge(Ui.Theirs).At(X(0), MenuScreen.Top, Across(4), 3), Edge(Ui.Mine).At(X(9), MenuScreen.Top, Across(3), 3), new LineUp(m.Scenario()).At(p.Position.X, below, p.Size.X, MenuScreen.Base - 16 - below), _strip = Plain());
         page.With((_caption = Ui.Label("", 18)).At(p.Position.X + 24, p.End.Y - 70, p.Size.X - 48, 26), (_more = Ui.Label("", 17, Soft)).At(p.Position.X + 24, p.End.Y - 43, p.Size.X - 48, 26), (_score = new(_stage)).At(p.Position.X, p.Position.Y + 8, p.Size.X, 36)); Fill();
@@ -361,7 +364,7 @@ public partial class RivalScreen : Control
 /// <summary>A round of a match: their side is led by its packages alone, and the result goes on the score sheet.</summary>
 public partial class RivalBattle : BattleScreen
 {
-    RivalLeader _lead = null!; readonly RivalNerve _nerve = new(); bool _gaveUp, _counts; Label _left = null!; Control? _end; CanvasLayer _layer = null!; string Them => Rivals.All.First(r => Sc.Title.EndsWith(r.Name)).Name;
+    TableGuest? _guest; RivalLeader _lead = null!; readonly RivalNerve _nerve = new(); bool _gaveUp, _counts; Label _left = null!; Control? _end; CanvasLayer _layer = null!; string Them => Rivals.All.First(r => Sc.Title.EndsWith(r.Name)).Name;
     public RivalBattle(Scenario s) : base(s) { }
     public override void _Ready()
     {
@@ -369,6 +372,7 @@ public partial class RivalBattle : BattleScreen
         _left = Ui.Label("", 20, Ui.Accent); _left.HorizontalAlignment = HorizontalAlignment.Center; root.AddChild(_left); _left.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); _left.OffsetLeft = -420; _left.OffsetRight = 420; _left.OffsetTop = 54; _left.OffsetBottom = 82;
         // Given as orders, so that a replay, a take-over and "why?" all start from the same thing.
         foreach (var g in World.StartGroups.Values) if (RivalScreen.Chosen(World.GetAny(g[0])!.Kind) is { } want && Slots.Concat(Spare).FirstOrDefault(p => p?.Name == want.Name) is { } p) Give(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: p));
+        _guest = TableGuest.Meet(this, RivalScreen.Who, RivalScreen.Greeting, RivalScreen.Round);
     }
     protected override void BeforeStep()
     {
@@ -398,7 +402,7 @@ public partial class RivalBattle : BattleScreen
 
     protected override void End()
     {
-        int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(); _end?.QueueFree();
+        int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(); if (real) _guest?.After(who < 0 ? null : who == 0); _end?.QueueFree();
         int mine = World.Units.Count(u => u.Team == 0), theirs = World.Units.Count(u => u.Team == 1); if (mine == 0 || theirs == 0) Ask(); var v = EndCard.Column();
         v.AddChild(EndCard.Head(who == 0 ? "Your round" : who == 1 ? $"{Them}'s round" : "Level", who == 0 ? Ui.Good : who == 1 ? Ui.Bad : Ui.Accent, $"{Sc.Title}   {Hud.Clock(World.Time)}   {(mine == 0 ? "nobody left" : $"{mine} of yours left")}, {(theirs == 0 ? "none of theirs" : $"{theirs} of theirs")}"));
         if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 21, null, true));

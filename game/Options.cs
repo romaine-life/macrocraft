@@ -24,7 +24,7 @@ public sealed class Options
     /// <summary>The horn that says which package a squad was given. At 0 there is only the thud of the key.</summary>
     public float Calls { get; set; } = .7f;
     /// <summary>How fast the view moves, as a share of normal.</summary>
-    public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true;
+    public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true; /* Whoever you play against stands at the table before a round and after it. */ public bool Guest { get; set; } = true;
     /// <summary>Settings that only a newer version of the game knows. They are kept in the save.</summary>
     [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Newer { get; set; }
 
