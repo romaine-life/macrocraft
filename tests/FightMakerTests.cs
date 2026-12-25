@@ -4,7 +4,7 @@ using System.Collections; using System.Numerics; using System.Reflection; using 
 public class FightMakerTests(ITestOutputHelper say)
 {
     static IEnumerable<Scenario> Shipped => Campaign.All.Concat(Challenges.All);
-    static readonly string[] LeftBehind = ["Id", "Title", "Brief", "Lesson", "Hint", "Answers", "About", "HandsFirst"];
+    static readonly string[] LeftBehind = ["Id", "Title", "Brief", "Lesson", "Hint", "Answers", "About", "HandsFirst", "OwnRule"];
 
     /// <summary>Whatever anybody adds to a fight has to travel with it, so this looks at every field there is.</summary>
     static void Same(object? a, object? b, string where)

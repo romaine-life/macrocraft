@@ -185,7 +185,7 @@ public sealed class LazyPlayer
     /// <param name="with">A package that somebody has to carry, by its place in <see cref="Packs"/>, for an edited one. -1 if it doesn't matter.</param>
     /// <param name="on">The squad that has to carry it, by its place in <see cref="Squads"/>, or -1 for any.</param>
     /// <param name="swaps">Whether a package may be changed later on.</param>
-    /// <param name="wide">How many fights to spend: 1 is the usual, about eight thousand.</param>
+    /// <param name="wide">How many fights to spend: 1 is the usual, about eight thousand, and .1 is about eight hundred, for a test.</param>
     public List<Found> Search(int fresh = 40, int with = -1, int on = -1, bool swaps = true, float wide = 1)
     {
         var dice = new Random(4711); int n = Squads.Length; int Many(int x) => Math.Max(5, (int)(x * wide)); _seen.Clear(); _usual = 0; var orders = Orders().ToList(); T Any<T>(IReadOnlyList<T> l) => l[dice.Next(l.Count)];
@@ -212,18 +212,20 @@ public sealed class LazyPlayer
             IEnumerable<Job[]> Mix(int m) { if (m == 0) { yield return []; yield break; } foreach (var rest in Mix(m - 1)) foreach (var j in good[m - 1]) yield return [.. rest, j]; }
             Try(Mix(n).Select((j, i) => new Plan(j, i % 2 == 0)).Where(May).OrderBy(_ => dice.Next()).Take(Many(130)), 2);
         }
-        Sift(Many(150), 1, 2, 3); Grow(3);
-        if (swaps)
+        int growth = wide < .3f ? 1 : 3; Sift(Many(150), 1, 2, 3); Grow(growth);
+        if (swaps && !Sure())
         {
             // Changing a package can save a plan that is lost without it, so the swap is tried on many: the best ones, and the best one of every way of handing the packages round.
             var bases = Best(6).Concat(_seen.Values.Where(y => y.Of > 1).OrderByDescending(Worth).DistinctBy(y => string.Join(',', y.P.Jobs.Select(j => j.Pack))).Take(12)).Distinct().ToList(); var later = new List<Plan>();
             foreach (var y in bases) foreach (int who in n == 1 ? [-1] : Enumerable.Range(-1, n + 1)) for (int to = -1; to < Packs.Count; to++) if (!y.P.Jobs.Where((_, i) => who < 0 || who == i).All(j => j.Pack == to)) foreach (var (cue, when, of) in Cues(y.Longest, 3)) later.Add(y.P with { Cue = cue, When = when, Of = of, Who = who, To = to });
-            Try(later.Where(May).OrderBy(_ => dice.Next()).Take(Many(1300)), 1); Sift(Many(160), 1, 2, 3); Grow(3);
+            Try(later.Where(May).OrderBy(_ => dice.Next()).Take(Many(1300)), 1); Sift(Many(160), 1, 2, 3); Grow(growth);
         }
-        Sift(Many(60), 4, 6); var top = Best(20, 6).Select(y => y.P).ToList(); if (top.Count == 0) top = Best(20).Select(y => y.P).ToList();
+        Sift(Many(60), 4, 6); int finals = Math.Min(20, Many(60)); var top = Best(finals, 6).Select(y => y.P).ToList(); if (top.Count == 0) top = Best(finals).Select(y => y.P).ToList();
         var again = Fresh(top, fresh, 100000); var last = Fresh(again.Take(3).Select(f => f.Plan).ToList(), fresh * 3, 200000); return last.Concat(again.Skip(3)).ToList();
 
-        void Grow(int times) { for (int i = 0; i < times; i++) { var parents = Best(14); Try(parents.SelectMany(y => Enumerable.Range(0, Many(14)).Select(_ => Change(y))).Where(May), 2); Sift(Many(40), 2, 3); } }
+        // Once somebody wins nearly every time, looking on would only find more of the same.
+        bool Sure() { var top = Best(6).Where(y => y.Won == y.Of).ToList(); if (top.Count > 0) Try(top.Where(y => y.Of < 10).Select(y => y.P), 8); return Best(12).Exists(y => y.Of >= 10 && y.Won >= y.Of * .95f); }
+        void Grow(int times) { for (int i = 0; i < times && !Sure(); i++) { var parents = Best(Math.Min(14, Many(60))); Try(parents.SelectMany(y => Enumerable.Range(0, Many(14)).Select(_ => Change(y))).Where(May), 2); Sift(Many(40), 2, 3); } }
         IEnumerable<(Cue Cue, float When, int Of)> Cues(float secs, float step)
         {
             for (float at = 2.5f; at < secs - 1; at += step) yield return (Cue.Time, at, -1); if (_captains) { yield return (Cue.Horn, 0, -1); yield return (Cue.WhileHorn, 0, -1); }

@@ -39,6 +39,8 @@ public sealed partial class Scenario
     /// <summary>In a fight with a whole base: what new soldiers of a kind start with, where the player has a version of their own of the package that suits them.</summary>
     public Dictionary<UnitKind, Package>? Suited;
     public bool CanEdit, Economy;
+    /// <summary>The fight asks for a rule of the player's own: it is lost with everything they have been handed, by hand, without hands and with both, and won by one thing they write themselves. `Balance.dll campaign` and OwnRuleTests hold it to that.</summary>
+    public bool OwnRule;
     /// <summary>The first try is by hand. The package is handed over once the player has lost, or won without it.</summary>
     public bool HandsFirst;
     public float SurviveFor, TimeLimit = 240;

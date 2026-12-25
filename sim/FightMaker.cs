@@ -36,7 +36,7 @@ public static class FightMaker
     public static Scenario Empty() => new() { Id = Id, Title = "New fight", Width = 44, Height = 28, TimeLimit = 120, CanEdit = true, Given = { Packages.Kite() } };
 
     /// <summary>One of the game's own fights to start from. What it said about itself stays behind, because it stops being true with the first change.</summary>
-    public static Scenario From(Scenario s) { var c = Copy(s); c.Brief = c.Lesson = c.Hint = ""; c.Answers = []; c.About = null; c.HandsFirst = false; return Tidy(c); }
+    public static Scenario From(Scenario s) { var c = Copy(s); c.Brief = c.Lesson = c.Hint = ""; c.Answers = []; c.About = null; c.HandsFirst = c.OwnRule = false; return Tidy(c); }
 
     /// <summary>
     /// A fight keeps its own copies of packages, so it is the same fight wherever it goes. But when the player changes a package of theirs, or its name, the copies that were just like it change along.
