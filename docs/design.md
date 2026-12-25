@@ -86,6 +86,7 @@ The lab gives one order at the start and none after it, so the result is the pac
 - **Skirmish**: a whole game with bases. A build plan does for the base what a package does for a squad: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
 - **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their packages to beat you. See [rival.md](rival.md).
 - **Harder fights**: fifteen for after the campaign, each about something different.
+- **Your own fights**: drag squads, walls, gates and rings onto a table and play it with one key. The game also plays it many times by itself and says in a sentence whether it is too easy, too hard or about right, and what would mend it. A fight can be sent to somebody as one line of text.
 - **Endless**: one army, round after round. The dead stay dead.
 
 ## Left out on purpose

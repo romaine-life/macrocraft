@@ -42,6 +42,7 @@ With a base, click a building and use Z X C V B to make things. Y, U and I start
 - **Harder fights**: fifteen for after the campaign, each about something different.
 - **Endless**: one army, round after round. The dead stay dead.
 - **Lab**: nineteen drills, any fight and any matchup, a hundred runs at a time.
+- **Your own fights**: draw one on a table and play it with one key. The game says whether it is too easy or too hard, and you can send it to somebody as one line of text. In the lab, and at the end of the harder fights.
 - **Rival**: a match against somebody with the same army who studies how you fight and changes to beat you.
 
 The field guide (F9) has a page for every unit and says who beats whom. Every number in the game is a slider under F10.
