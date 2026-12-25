@@ -169,7 +169,7 @@ public sealed partial class World
             case Act.BackToSpot: { float d = Vector2.Distance(u.Pos, u.Place); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
             case Act.GetInFront: return t == null ? new(false, "it has no target") : new(t.Vel.LengthSquared() >= 1, t.Vel.LengthSquared() >= 1 ? "it is" : "it isn't going anywhere");
             case Act.AimAttackers: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is" : $"by the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
-            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? "everyone is too far from the spot it guards" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
+            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? "everyone is too far from the spot it guards" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {Aiming(u)[e.Id]} of the others on it"); }
             case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");
             case Act.LowerField: can = u.Kind == UnitKind.Jammer && u.FieldWanted; return new(can, can ? "it is" : u.Kind != UnitKind.Jammer ? "it has no field" : "it's down already");
             case Act.BlowHorn: return AbleHorn(u);

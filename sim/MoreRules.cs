@@ -175,16 +175,22 @@ public sealed partial class World
     /// <summary>Hit a moment ago, being aimed at, or with a shell on its way.</summary>
     bool UnderAttack(Unit f) => Tick - f.HitAt <= T.FightLull * Rate || f.AttackersNow > 0 || f.Incoming.Count > 0;
     Unit? FriendInTrouble(Unit u, float within, UnitKind? type) { Unit? best = null; float bd = within; foreach (var o in Units) if (Mine(u, o, type)) { float d = Gap(u, o); if (d <= bd && UnderAttack(o)) { bd = d; best = o; } } return best; }
-    /// <summary>Asked for every pair of units in a big fight, so it must not make any garbage.</summary>
-    bool Attacks(Unit e, Unit f)
+
+    // Asked by every unit about every enemy it sees, so in a big fight it must neither go through everybody each time nor make any garbage. The blows and shells of the last moments stay the same while units decide, but for a shell that a unit forgets when its own turn comes.
+    readonly List<(int On, bool Shell, int Next)> _blows = new(); int[] _lastBlow = new int[64], _aiming = new int[64]; int _blowsAt = -1;
+    /// <summary>For each number of a unit, where in <c>_blows</c> to begin with those it has just hit or shelled. Zero for nobody.</summary>
+    int[] Blows()
     {
-        // A canvas gun points at whoever is in a lobber's reach, and to a rule that is a lobber at work.
-        if (e.Kind == UnitKind.Decoy) return Gap(e, f) <= T[UnitKind.Lobber].Range;
-        float lull = T.FightLull * Rate; if ((e.Struck == f.Id && Tick - e.StruckAt <= lull) || (f.HitBy == e.Id && Tick - f.HitAt <= lull) || (e.Target == f.Id && (e.Phase == Phase.Windup || e.Fire != null))) return true;
-        foreach (var s in f.Incoming) if (s.From == e.Id) return true; return false;
+        if (_deciding && _blowsAt == Tick) return _lastBlow; _blowsAt = _deciding ? Tick : -1; _blows.Clear(); _blows.Add(default); if (_lastBlow.Length <= _byId.Count) _lastBlow = new int[_byId.Count * 2]; else Array.Clear(_lastBlow); float lull = T.FightLull * Rate;
+        foreach (var u in Units) { if (Tick - u.StruckAt <= lull && u.Struck > 0) Add(u.Id, u.Struck, false); if (Tick - u.HitAt <= lull) Add(u.HitBy, u.Id, false); foreach (var s in u.Incoming) Add(s.From, u.Id, true); }
+        return _lastBlow; void Add(int by, int on, bool shell) { _blows.Add((on, shell, _lastBlow[by])); _lastBlow[by] = _blows.Count - 1; }
     }
-    /// <summary>How many others on its side are aiming at an enemy.</summary>
-    int AimingAt(Unit u, Unit e) { int n = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && o.Target == e.Id && o.Fights && Gap(o, e) <= o.S.Range + 4) n++; return n; }
+    /// <summary>How many others on its side are aiming at each enemy, by the number of the enemy. It lasts until the next unit asks.</summary>
+    int[] Aiming(Unit u)
+    {
+        if (_aiming.Length <= _byId.Count) _aiming = new int[_byId.Count * 2]; else Array.Clear(_aiming);
+        foreach (var o in Units) if (o != u && o.Team == u.Team && o.Fights && Get(o.Target) is { } e && Gap(o, e) <= o.S.Range + 4) _aiming[e.Id]++; return _aiming;
+    }
 
     /// <summary>Somebody it can hit from where it stands: its target if that will do, or else the nearest.</summary>
     Unit? InReach(Unit u, Unit? t)
@@ -238,17 +244,25 @@ public sealed partial class World
     Unit? PickMore(Unit u, Rule r)
     {
         if (r.Do is Act.AimNearSpot or Act.AimNearBase) return Closest(u, null, r.Do == Act.AimNearBase);
-        Unit? best = null; float bs = float.MaxValue;
+        Unit? best = null; float bs = float.MaxValue; var aiming = r.Do == Act.AimShared ? Aiming(u) : null;
         foreach (var e in _seen[u.Team])
         {
             if (!e.Alive || (e.S.Building && !e.Fights)) continue; float s = Gap(u, e) - (e.Id == u.Target ? 0.35f : 0); if (s >= bs) continue;
-            if (r.Do == Act.AimShared ? AimingAt(u, e) >= r.Value : !AttacksMy(u, e, r.Type)) continue;
+            if (aiming != null ? aiming[e.Id] >= r.Value : !AttacksMy(u, e, r.Type)) continue;
             bs = s; best = e;
         }
         return best;
     }
     /// <summary>Whether an enemy is attacking a friend nearby. Asked about its own kind, a unit counts itself as one of them.</summary>
-    bool AttacksMy(Unit u, Unit e, UnitKind? type) { foreach (var o in Units) if ((Mine(u, o, type) || (o == u && type == u.Kind)) && Gap(u, o) <= 14 && Attacks(e, o)) return true; return false; }
+    bool AttacksMy(Unit u, Unit e, UnitKind? type)
+    {
+        bool Near(Unit? o) => o != null && (Mine(u, o, type) || (o == u && type == u.Kind)) && Gap(u, o) <= 14;
+        // A canvas gun points at whoever is in a lobber's reach, and to a rule that is a lobber at work.
+        if (e.Kind == UnitKind.Decoy) { float reach = T[UnitKind.Lobber].Range; foreach (int k in Around(e, reach)) if (Gap(e, Units[k]) <= reach && Near(Units[k])) return true; return false; }
+        if ((e.Phase == Phase.Windup || e.Fire != null) && Near(Get(e.Target))) return true;
+        for (int i = Blows()[e.Id]; i > 0; i = _blows[i].Next) if (Get(_blows[i].On) is { } o && Near(o) && (!_blows[i].Shell || ShellFrom(e, o))) return true; return false;
+    }
+    static bool ShellFrom(Unit e, Unit f) { foreach (var s in f.Incoming) if (s.From == e.Id) return true; return false; }
 
     bool DoWords(Unit u, Rule r, Unit? t)
     {
