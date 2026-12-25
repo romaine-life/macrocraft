@@ -16,7 +16,7 @@ public static class Play
         """;
 
     /// <summary>Every fight in the game, wherever it is listed.</summary>
-    static IEnumerable<Scenario> Fights() => typeof(Scenario).Assembly.GetTypes().SelectMany(t => t.GetMember("All", BindingFlags.Public | BindingFlags.Static))
+    internal static IEnumerable<Scenario> Fights() => typeof(Scenario).Assembly.GetTypes().SelectMany(t => t.GetMember("All", BindingFlags.Public | BindingFlags.Static))
         .Select(m => m is FieldInfo f ? f.GetValue(null) : m is PropertyInfo p ? p.GetValue(null) : null).OfType<IEnumerable>().SelectMany(e => e.OfType<Scenario>());
 
     public static int Run(string fight, string script, int copies)
@@ -31,10 +31,10 @@ public static class Play
         catch (FormatException e) { Console.WriteLine(e.Message); return 1; }
     }
 
-    static World One(Scenario s, string script, ulong seed, float jitter, bool talk)
+    internal static World One(Scenario s, string script, ulong seed, float jitter, bool talk)
     {
         var t = new Tuning(); var w = s.Build(t, seed, jitter); var rec = new Recording(); if (talk) rec.Add(w);
-        var known = Search.Shipped().Concat(s.Given).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Last().Clone(), StringComparer.OrdinalIgnoreCase);
+        var known = Known(s);
         int squad = 0; bool hunt = false;
         IEnumerable<Unit> Mine() => w.Units.Where(u => u.Team == 0 && u.Alive && !u.S.Building && u.Kind != UnitKind.Worker);
         int[] Chosen() => Mine().Where(u => squad == 0 || u.Tag == squad).Select(u => u.Id).ToArray();
@@ -78,6 +78,7 @@ public static class Play
         Package Find(string name) => known.TryGetValue(name, out var p) ? p : throw new FormatException($"No package called {name}. There are: {string.Join(", ", known.Keys)}");
         string Side(int team) => string.Join(", ", w.Units.Where(u => u.Team == team && u.Alive).GroupBy(u => u.Kind).Select(g => $"{g.Count()} {t[g.Key].Name.ToLowerInvariant()}")) is { Length: > 0 } x ? x : "nobody";
     }
+    internal static Dictionary<string, Package> Known(Scenario s) => Search.Shipped().Concat(s.Given).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Last().Clone(), StringComparer.OrdinalIgnoreCase);
     static float F(string x) => float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : throw new FormatException($"\"{x}\" is not a number");
     static Vector2 P(string x) { var a = x.Split(','); if (a.Length != 2) throw new FormatException($"\"{x}\" is not a place; write it as 34,16"); return new(F(a[0]), F(a[1])); }
 }

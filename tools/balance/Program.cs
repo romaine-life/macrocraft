@@ -6,6 +6,7 @@ switch (args.FirstOrDefault())
 {
     case "campaign": CampaignReport.Run(Num(0, 60), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return Play.Run(rest[0], rest[1], Num(2, 1));
+    case "lastchance": if (rest.Length < 2) { Console.WriteLine(Chances.Help); return 1; } return Chances.Run(rest[0], rest[1], rest.Length > 2 ? rest[2] : "");
     case "ship": Search.Ship(rest); return 0;
     case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "challenges": return ChallengeReport.Run(Num(0, 0), rest.Where(a => !int.TryParse(a, out _)).ToArray());
@@ -15,6 +16,7 @@ switch (args.FirstOrDefault())
     case "search": Search.Run(Num(0, 60)); return 0;
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1)); return 0;
     default: 
+        Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
         Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
         Console.WriteLine("ship [fight ids...]                 simple, shipped and past-champion packages against each fight, unattended");
         Console.WriteLine("solve [seconds] [fight ids...]      different answers to each fight");
