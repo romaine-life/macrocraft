@@ -20,5 +20,11 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 16. **Production uses standing orders, one sentence each:** "Train a rifle whenever we have 100 minerals, until we have 12." Same idea as packages, applied to the base.
 17. **New units inherit the package of the barracks that made them**, so reinforcements can fight on arrival while you look elsewhere.
 18. **Each worker keeps to its own mineral patch, and workers pass through one another.** The base should cost attention through decisions, not traffic.
-- **Fights are tuned against a simulated player, not by feel.** In fights 1 to 4, a well-practised player must win under 35% by hand and over 65% with the package.
-- **"False face" can be mastered by hand.** Decoys fool rules, not eyes, so hands are meant to do well there; most players still need a package to hold both roads.
+19. **Fights are tuned against a simulated player, not by feel.** In fights 1 to 4, a well-practised player must win under 35% by hand and over 65% with the package.
+20. **"False face" can be mastered by hand.** Decoys fool rules, not eyes, so hands are meant to do well there; most players still need a package to hold both roads.
+21. **The lab gives one order at the start and none after.** Whatever happens next is the package's doing, so a result says something about the package and not about the player's hands.
+22. **The lab re-tests 100 varied starts after every change, on its own.** A hundred fights take well under a second, so the score can follow a slider while it is being dragged.
+23. **Each drill proves itself in the tests:** its starting package must fail and its answer must pass at least 80 of 100 varied runs. Tuning changes that break a drill are caught.
+24. **Editing a package that comes with the game makes a copy named "My ..."** and puts it wherever the original was in use. The originals stay as a reference and for the campaign's lessons.
+25. **Rules read as sentences whose words are the controls.** One form for reading and writing, in the editor, the inspector and the lab.
+26. **A fight "turned" at the last moment the losing side was still nearly as strong as it ever was.** The steepest drop, used before, was usually the final rout, too late to learn from.

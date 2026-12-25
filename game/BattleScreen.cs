@@ -18,7 +18,7 @@ public partial class BattleScreen : Node3D
 
     public override void _Ready()
     {
-        AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = Rec.Frames[0];
+        AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel;
         // Open on the first squad, looking a little ahead of it.
         var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = 27;

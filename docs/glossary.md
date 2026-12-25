@@ -15,3 +15,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
 - **Standing order**: a rule for the base: what to train, at how many minerals, up to how many.
 - **Recoil**: a rifle that has not moved since its last shot reloads slowly.
+- **Lab**: where packages are tried out: drills, campaign fights and your own matchups, with no orders given after the start.
+- **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
+- **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
+- **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
+- **Where it turned**: the moment after which the losing side's share of the strength on the field only fell.

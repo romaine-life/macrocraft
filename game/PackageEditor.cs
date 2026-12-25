@@ -14,9 +14,11 @@ public partial class PackageEditor : VBoxContainer
     public event Action<Package, Package>? Copied;
     public event Action<Package>? Deleted; public event Action<Package>? Duplicated;
     public string Empty = "Nothing chosen.";
+    /// <summary>Leaves a line under every rule for how much it was used, so cards keep their height while a slider moves.</summary>
+    public bool ShowsUse;
 
     readonly List<string> _undo = new(), _redo = new(); string _last = ""; readonly VBoxContainer _head = new(); readonly VBoxContainer _rules = new(); ScrollContainer _scroll = null!; Label _status = null!; IconBtn _undoBtn = null!, _redoBtn = null!;
-    readonly Dictionary<(Part, int), Card> _cards = new(); readonly bool _tall;
+    readonly Dictionary<(Part, int), Card> _cards = new();
     public static bool Owned(Package p) => Profile.Mine.Contains(p);
 
     public PackageEditor() { this.AddThemeConstantOverride("separation", 10); }
@@ -38,7 +40,7 @@ public partial class PackageEditor : VBoxContainer
     void Edit(Action<Package> change, bool done = true, bool rebuild = true)
     {
         if (P == null) return; bool copied = false;
-        if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = FreeName(old.Name.StartsWith("My ") ? old.Name : "My " + old.Name); Profile.Mine.Add(P); _last = P.ToJson(); copied = true; change(P); Copied?.Invoke(old, P); }
+        if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; change(P); Copied?.Invoke(old, P); }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
         if (rebuild) Rebuild(); else if (copied) Head(); if (copied) Say($"The original is untouched. This is your copy, {P.Name}.");
@@ -52,6 +54,7 @@ public partial class PackageEditor : VBoxContainer
     /// <summary>Replaces the rules, as one step that can be undone.</summary>
     public void Restore(Package other) => Edit(p => { string n = p.Name; Overwrite(p, other); p.Name = n; });
     static void Overwrite(Package p, Package from) { p.Name = from.Name; p.Note = from.Note; foreach (var part in Enum.GetValues<Part>()) { p[part].Clear(); p[part].AddRange(from[part].Select(r => r.Clone())); } }
+    static string Mine(string n) => FreeName(n.StartsWith("My ") ? n : "My " + char.ToLowerInvariant(n[0]) + n[1..]);
     public static string FreeName(string want, Package? self = null)
     {
         bool Taken(string n) => Profile.Mine.Any(m => m != self && m.Name == n) || Packages.Starter().Any(m => m.Name == n) || Campaign.All.Any(s => s.Given.Any(g => g.Name == n)); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}";
@@ -71,8 +74,8 @@ public partial class PackageEditor : VBoxContainer
             name.TextSubmitted += _ => { Rename(); name.ReleaseFocus(); }; name.FocusExited += Rename; row.AddChild(name);
         }
         else row.AddChild(Ui.Label(P.Name, 24).Fill());
-        _undoBtn = new IconBtn(Icon.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Icon.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Icon.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = FreeName(Owned(P) ? P.Name : "My " + P.Name); Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38));
-        if (mine) row.AddChild(new IconBtn(Icon.Trash, "Delete this package", AskDelete, 38)); Buttons();
+        _undoBtn = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Glyph.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = Owned(P) ? FreeName(P.Name) : Mine(P.Name); if (!Owned(P)) c.Note = $"Made from {P.Name}."; Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38));
+        if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this package", AskDelete, 38)); Buttons();
         _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : "Comes with the game. Change anything and you get your own copy.", 17, Ui.Dim, true); _head.AddChild(_status);
     }
     void AskDelete()
@@ -102,7 +105,7 @@ public partial class PackageEditor : VBoxContainer
         }
         var add = new HBoxContainer(); if (part != Part.Reflexes) add.AddChild(Add("+ Aim rule", AimTint, () => Pick(RuleGuide.Aims, "Which target?", null, a => Insert(part, a)))); add.AddChild(Add("+ Do rule", DoTint, () => Pick(RuleGuide.Actions, "What should the unit do?", null, a => Insert(part, a))));
         if (part == Part.LeftAlone && list.Count == 0 && P.Attack.Count > 0) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => p.LeftAlone.AddRange(p.Attack.Select(r => r.Clone()))))); _rules.AddChild(add);
-        if (list.Count == 0) add.AddChild(Ui.Label(part == Part.Attack ? "Empty: it just walks up and fights." : part == Part.LeftAlone ? "Empty: it fights whoever comes close." : "Empty.", 17, Ui.Dim));
+        if (list.Count == 0) add.AddChild(Ui.Label(part == Part.Attack ? "Empty: it just walks up and fights." : part == Part.LeftAlone ? "Empty: it fights whoever comes close." : "Empty.", 17, Ui.Dim, true).Fill());
     }
     static Button Add(string s, Color c, Action a) { var b = Ui.Btn(s, a, 17); b.AddThemeColorOverride("font_color", c); return b; }
 
@@ -149,19 +152,19 @@ public partial class PackageEditor : VBoxContainer
         {
             _e = e; _part = part; _i = i; _on = r.On; _tint = r.IsAim ? AimTint : DoTint; Style(false); MouseFilter = MouseFilterEnum.Pass; int last = e.P![part].Count - 1;
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); AddChild(row);
-            var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Icon.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
+            var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Glyph.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
             var kind = Ui.Label(r.IsAim ? "Aim" : "Do", 17, _tint); kind.CustomMinimumSize = new(34, 0); row.AddChild(kind);
             var mid = new VBoxContainer().Fill(); mid.AddThemeConstantOverride("separation", 2); row.AddChild(mid); var flow = new HFlowContainer().Fill(); flow.AddThemeConstantOverride("h_separation", 5); flow.AddThemeConstantOverride("v_separation", 4); mid.AddChild(flow); if (!_on) flow.Modulate = new(1, 1, 1, .4f);
-            Words(flow, r, otherwise); if (unreachable && _on) mid.AddChild(Ui.Label("Never reached: the rule above always applies.", 16, Ui.Bad)); _use.Visible = false; mid.AddChild(_use);
-            var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools); var up = new IconBtn(Icon.Up, "Move up", () => Move(_i - 1), 28) { Disabled = i == 0 }; var down = new IconBtn(Icon.Down, "Move down", () => Move(_i + 1), 28) { Disabled = i == last };
-            tools.With(new IconBtn(_on ? Icon.On : Icon.Off, _on ? "Turn this rule off" : "Turn this rule on", () => _e.Edit(p => p[_part][_i].On = !p[_part][_i].On), 34), up, down, new IconBtn(Icon.Copy, "Copy this rule", () => _e.Edit(p => p[_part].Insert(_i + 1, p[_part][_i].Clone())), 28), new IconBtn(Icon.Trash, "Delete this rule", () => _e.Edit(p => p[_part].RemoveAt(_i)), 28));
+            Words(flow, r, otherwise); if (unreachable && _on) mid.AddChild(Ui.Label("Never reached: the rule above always applies.", 16, Ui.Bad)); _use.Visible = e.ShowsUse; _use.Text = " "; mid.AddChild(_use);
+            var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools); var up = new IconBtn(Glyph.Up, "Move up", () => Move(_i - 1), 28) { Disabled = i == 0 }; var down = new IconBtn(Glyph.Down, "Move down", () => Move(_i + 1), 28) { Disabled = i == last };
+            tools.With(new IconBtn(_on ? Glyph.On : Glyph.Off, _on ? "Turn this rule off" : "Turn this rule on", () => _e.Edit(p => p[_part][_i].On = !p[_part][_i].On), 34), up, down, new IconBtn(Glyph.Copy, "Copy this rule", () => _e.Edit(p => p[_part].Insert(_i + 1, p[_part][_i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this rule", () => _e.Edit(p => p[_part].RemoveAt(_i)), 28));
         }
         void Style(bool lit) { var b = Ui.Box(lit ? new("3b3a2a") : new("262e35"), 8, 5, lit ? Ui.Accent : new("323d45")); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _tint with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
 
         public void Light(int units, float? share)
         {
-            if (units == _lit && share == _share) return; if ((units > 0) != (_lit > 0)) Style(units > 0); _lit = units; _share = share; _use.Visible = share != null && _on;
-            string much = share is not { } s ? "" : s <= 0 ? "Not used in this fight" : s < .01f ? "Hardly used" : $"In use {s * 100:0}% of the time"; _use.Text = units > 0 ? $"{much}   Now: {units} unit{(units == 1 ? "" : "s")}" : much; _use.AddThemeColorOverride("font_color", units > 0 ? Ui.Accent : Ui.Dim);
+            if (units == _lit && share == _share) return; if ((units > 0) != (_lit > 0)) Style(units > 0); _lit = units; _share = share; 
+            string much = share is not { } s || !_on ? " " : s <= 0 ? "Not used in this fight" : s < .01f ? "Hardly used" : $"In use {s * 100:0}% of the time"; _use.Text = units > 0 ? $"{much}   Now: {units} unit{(units == 1 ? "" : "s")}" : much; _use.AddThemeColorOverride("font_color", units > 0 ? Ui.Accent : Ui.Dim);
         }
 
         void Words(HFlowContainer f, Rule r, bool otherwise)
@@ -189,7 +192,7 @@ public partial class PackageEditor : VBoxContainer
                 int end = s.IndexOf('}', at); string tag = s[(at + 1)..end]; s = s[(end + 1)..]; string unit = ""; if (s.StartsWith('%')) { unit = "%"; s = s[1..]; }
                 if (tag == "v") { var c = new NumberChip(value, info.Min, info.Max, info.Step, unit); c.Moved += setV; f.AddChild(c); }
                 else if (tag == "w") { var c = new NumberChip(within, 1, 14, .5f); c.Moved += setW; f.AddChild(c); }
-                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("56707c"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
+                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("56707c"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
             }
         }
         void Kinds(UnitKind? now, bool any, Action<UnitKind?> got)

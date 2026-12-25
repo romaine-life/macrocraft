@@ -42,8 +42,8 @@ public sealed class Recording
     public void Add(World w) => Frames.Add(Frame.Of(w));
 
     /// <summary>
-    /// The frame where the fight turned: the start of the two seconds in which the losing side fell furthest behind,
-    /// counting each side's losses as a share of everything it ever had on the field.
+    /// The frame where the fight turned: the last moment the losing side was still nearly as far ahead as it ever was,
+    /// counting each side's losses as a share of everything it ever had on the field. From there it only slid.
     /// </summary>
     public int TurningPoint(int loser = 0)
     {
@@ -52,12 +52,9 @@ public sealed class Recording
         // Reinforcements arriving are not a swing, so only count strength going down.
         var lead = new float[Frames.Count];
         for (int i = 1; i < lead.Length; i++) lead[i] = lead[i - 1] - MathF.Max(0, Frames[i - 1].Strength0 - Frames[i].Strength0) / top0 + MathF.Max(0, Frames[i - 1].Strength1 - Frames[i].Strength1) / top1;
-        int span = 2 * World.Rate, best = 0; float worst = 0;
-        for (int i = 0; i < lead.Length; i++)
-        {
-            float drop = lead[i] - lead[Math.Min(lead.Length - 1, i + span)]; if (loser == 1) drop = -drop;
-            if (drop > worst + 0.01f) { worst = drop; best = i; }
-        }
-        return best;
+        if (loser == 1) for (int i = 0; i < lead.Length; i++) lead[i] = -lead[i];
+        float best = lead.Max(), line = best - 0.12f * (best - lead[^1]);
+        for (int i = lead.Length - 2; i > 0; i--) if (lead[i] >= line) return i;
+        return 0;
     }
 }

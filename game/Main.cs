@@ -3,7 +3,7 @@ namespace Macrocraft.Game;
 
 public partial class Main : Node
 {
-    public static Main I = null!; public static AutoPlay? Auto; Node? _screen;
+    public static Main I = null!; public static AutoPlay? Auto; Node? _screen; public Node? Current => _screen;
 
     public override void _Ready()
     {
@@ -16,5 +16,11 @@ public partial class Main : Node
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());
     public void Fight(Scenario s) => Show(new BattleScreen(s));
+    // The packages and the tuning panel open over any screen.
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (Modal.Top != null || e is not InputEventKey { Pressed: true, Echo: false } k) return;
+        if (k.Keycode == Key.F10) TuningPanel.Toggle(); else if (k.Keycode == Key.F4 && !k.AltPressed) PackagesScreen.Toggle(); else return; GetViewport().SetInputAsHandled();
+    }
     public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Profile.Save(); }
 }

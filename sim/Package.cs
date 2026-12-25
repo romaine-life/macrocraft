@@ -66,7 +66,7 @@ public sealed class Package
 /// <summary>Words and slider limits for each rule piece. The editor and the inspector both read from here.</summary>
 public static class RuleText
 {
-    /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {w} the distance counted within.</summary>
+    /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {n} the bare noun, {w} the distance counted within.</summary>
     public sealed record Info(string Text, float Min = 0, float Max = 0, float Step = 0, float Default = 0, float WithinDefault = 0);
 
     public static readonly Dictionary<Cond, Info> Conds = new()
@@ -79,7 +79,7 @@ public static class RuleText
         [Cond.HealthAbove] = new("my health is above {v}%", 0, 95, 5, 50),
         [Cond.TargetedBy] = new("{v} or more enemies are attacking me", 1, 12, 1, 2),
         [Cond.EnemyWithin] = new("{t} is within {v}", 0.5f, 14, 0.25f, 4),
-        [Cond.NoEnemyWithin] = new("no {t} is within {v}", 0.5f, 14, 0.25f, 4),
+        [Cond.NoEnemyWithin] = new("no {n} is within {v}", 0.5f, 14, 0.25f, 4),
         [Cond.TargetWithin] = new("my target is within {v}", 0.5f, 14, 0.25f, 4),
         [Cond.TargetBeyond] = new("my target is farther than {v}", 0.5f, 14, 0.25f, 4),
         [Cond.TargetIs] = new("my target is {t}"),
@@ -111,7 +111,7 @@ public static class RuleText
         [Act.AimWithSquad] = new("aim at what most of my squad is aiming at"),
         [Act.AimFarthest] = new("aim at the farthest in range"),
         [Act.AimFinishable] = new("aim at one my next shot would kill"),
-        [Act.Shoot] = new("shoot, moving into range if needed"),
+        [Act.Shoot] = new("shoot, moving in if needed"),
         [Act.ShootAhead] = new("shoot where they will dodge"),
         [Act.ShootStraight] = new("shoot straight at them"),
         [Act.Chase] = new("close in to {v}", 0, 12, 0.25f, 0),
@@ -128,9 +128,10 @@ public static class RuleText
     };
 
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();
+    public static string TypeNoun(UnitKind? t) => t is null ? "enemy" : t.ToString()!.ToLowerInvariant();
     public static string TypeNames(UnitKind? t) => t switch { null => "enemies", UnitKind.Barracks => "barracks", _ => t.ToString()!.ToLowerInvariant() + "s" };
     static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-    static string Fill(string s, float v, float w, UnitKind? t) => s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("{ts}", TypeNames(t)).Replace("{t}", TypeName(t));
+    static string Fill(string s, float v, float w, UnitKind? t) => s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("{ts}", TypeNames(t)).Replace("{n}", TypeNoun(t)).Replace("{t}", TypeName(t));
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
     public static string DescribeAct(Rule r) => Fill(Acts[r.Do].Text, r.Value, 0, r.Type);
     public static string Describe(Rule r)

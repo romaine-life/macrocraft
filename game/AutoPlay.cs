@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | box | wait S | shot FILE | until | quit
+/// Steps are separated by ';': fight ID | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | box | lab DRILL | nth N TEXT (the Nth button with that text) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -19,6 +19,13 @@ public partial class AutoPlay : Node
         switch (op)
         {
             case "fight": Main.I.Fight(Campaign.All.First(x => x.Id == arg)); _wait = .3; break;
+            case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
+            case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
+            case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
+            case "nth": { int cut = arg.IndexOf(' '), n = int.Parse(arg[..cut]); var hits = All<Button>().Where(b => !b.Disabled && Says(b).Contains(arg[(cut + 1)..], StringComparison.OrdinalIgnoreCase)).ToList(); if (hits.Count < n) GD.PushError("Not found: " + s); else Click(hits[n - 1].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .2; break; }
+            case "slide": { var ab = arg.Split(' '); var all = All<Control>().Where(x => x is NumberChip or HSlider).ToList(); int k = int.Parse(ab[0]); if (all.Count < k) { GD.PushError("Not found: " + s); break; } var c = all[k - 1].GetGlobalRect(); Drag(c.GetCenter(), new(c.Position.X + 5 + (c.Size.X - 10) * F(ab[1]), c.GetCenter().Y)); _wait = .2; break; }
+            case "rclick": Click(P(arg), MouseButton.Right); _wait = .1; break;
+            case "type": foreach (char c in arg) { Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = true }); Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = false }); } _wait = .2; break;
             case "menu": Main.I.ShowMenu(); _wait = .3; break;
             case "wait": _wait = F(arg); break;
             case "key": Key(arg, true); Key(arg, false); _wait = .05; break;
@@ -32,7 +39,7 @@ public partial class AutoPlay : Node
             case "until": if (Battle is { Over: false } && IsInstanceValid(Battle)) { _steps.Enqueue("until"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
-            case "say": GD.Print("auto: ", Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
+            case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
             case "quit": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }
@@ -54,11 +61,15 @@ public partial class AutoPlay : Node
     void Click(Vector2 p, MouseButton b) { Motion(p); Btn(p, b, true); Btn(p, b, false); }
     void Drag(Vector2 a, Vector2 b) { Motion(a); Btn(a, MouseButton.Left, true); Motion((a + b) / 2, MouseButtonMask.Left); Motion(b, MouseButtonMask.Left); Btn(b, MouseButton.Left, false); }
 
+    // A card or panel that covers the screen is the only thing a player could click.
+    Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
+    static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
+    List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
     /// <summary>Clicks the visible button whose label contains the text.</summary>
     void Press(string text)
     {
-        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (b.Text.Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !hit.Text.Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
-        Find(GetTree().Root); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
+        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (Says(b).Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !Says(hit).Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
+        Find(TopLayer()); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
         Click(hit.GetGlobalRect().GetCenter(), MouseButton.Left);
     }
 }

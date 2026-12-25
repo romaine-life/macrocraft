@@ -37,7 +37,7 @@ public partial class LabView : Control
     public bool Step() { if (Take == null || At >= Take.Last) { _prev = _now; return false; } _prev = _now; _now = Take.Rec.Frames[++At]; _view!.Play(_now, Sound); return true; }
     public Frame? Now => _now;
 
-    public void Draw(float k, float dt, float real)
+    public void Render(float k, float dt, float real)
     {
         if (_view == null || _now == null) return; Follow(real); _view.Selected.Clear(); if (Picked != 0) _view.Selected.Add(Picked); _view.Draw(_prev!, _now, k, dt, true); _marks.QueueRedraw();
     }
@@ -94,7 +94,7 @@ public partial class LabView : Control
 public partial class Timeline : Control
 {
     public Take? A, B; public int At; public event Action<int>? Sought; bool _held;
-    public Timeline() { CustomMinimumSize = new(300, 58); MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment."; }
+    public Timeline() { CustomMinimumSize = new(300, 50); MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment."; }
     public int Last => Math.Max(A?.Last ?? 0, B?.Last ?? 0);
     public override void _GuiInput(InputEvent e)
     {
@@ -115,10 +115,10 @@ public partial class Timeline : Control
 /// <summary>A hundred small squares, one per varied run. Red ones can be clicked to watch.</summary>
 public partial class RunGrid : Control
 {
-    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
-    public RunGrid() { CustomMinimumSize = new(Cols * 21, 5 * 21); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20, Sq = 17; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
+    public RunGrid() { CustomMinimumSize = new(Cols * Sq, 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
     public void Show(IReadOnlyList<LabResult> r) { _r = r; QueueRedraw(); }
-    int Hit(Vector2 p) { int i = (int)(p.Y / 21) * Cols + (int)(p.X / 21); return p.X < 0 || p.X >= Cols * 21 || i < 0 || i >= _r.Count ? -1 : i; }
+    int Hit(Vector2 p) { int i = (int)(p.Y / Sq) * Cols + (int)(p.X / Sq); return p.X < 0 || p.X >= Cols * Sq || i < 0 || i >= _r.Count ? -1 : i; }
     public override void _GuiInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m) { _over = Hit(m.Position); MouseDefaultCursorShape = _over >= 0 ? CursorShape.PointingHand : CursorShape.Arrow; TooltipText = _over < 0 ? "" : $"{(_r[_over].Passed ? "Success" : _r[_over].Won ? "Won, but missed the goal" : "Lost")}: {_r[_over].Left} of yours left after {_r[_over].Seconds:0} seconds. Click to watch."; QueueRedraw(); }
@@ -128,7 +128,7 @@ public partial class RunGrid : Control
     {
         for (int i = 0; i < Total; i++)
         {
-            var r = new Rect2(i % Cols * 21 + 1, i / Cols * 21 + 1, 18, 18); var c = i >= _r.Count ? new Color("2a333a") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? new Color("2a333a") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
         }
     }
 }

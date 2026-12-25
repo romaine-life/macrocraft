@@ -85,14 +85,14 @@ public partial class Hud : Control
         var v = new VBoxContainer { CustomMinimumSize = new(520, 0) }; v.AddThemeConstantOverride("separation", 10); int left = _b.World.Units.Count(u => u.Team == 0);
         v.With(Ui.Label(won ? "Won" : "Lost", 40, won ? Ui.Good : Ui.Bad), Ui.Label(won ? $"{left} of yours still standing after {_b.World.Time:0} seconds." : "Same enemy next time. Use what you learned.", 19, null, true)); if (!won && _b.Sc.Lesson != "") v.AddChild(Ui.Label(_b.Sc.Lesson, 18, Ui.Dim, true));
         var all = Campaign.All.ToList(); int at = all.FindIndex(s => s.Id == _b.Sc.Id); var row = new HBoxContainer();
-        if (won && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20)); row.AddChild(Ui.Btn("Retry (Enter)", _b.Retry, 20)); if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent)); row.AddChild(Ui.Btn(won ? "Watch replay" : "See where it turned", () => _b.StartReplay(won ? 0 : Math.Max(0, _b.Rec.TurningPoint() - 20)), 20)); row.AddChild(Ui.Btn("Leave", Main.I.ShowMenu, 20));
+        if (won && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20)); row.AddChild(Ui.Btn("Retry (Enter)", _b.Retry, 20)); if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent)); row.AddChild(Ui.Btn(won ? "Watch replay" : "See where it turned", () => _b.StartReplay(won ? 0 : Math.Max(0, _b.Rec.TurningPoint() - 20)), 20)); row.AddChild(Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20)); row.AddChild(Ui.Btn("Leave", Main.I.ShowMenu, 20));
         v.AddChild(row); _end = new PanelContainer(); _center.AddChild(_end.With(v));
     }
 
     public void ToggleMenu()
     {
         if (_menu != null) { _menu.QueueFree(); _menu = null; _b.Paused = false; return; }
-        if (_b.Over && !_b.Replaying) return; var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), Ui.Btn("Carry on", ToggleMenu), Ui.Btn("Start over (F5)", _b.Retry), Ui.Btn("Leave", Main.I.ShowMenu)); _menu = new PanelContainer(); _center.AddChild(_menu.With(v));
+        if (_b.Over && !_b.Replaying) return; var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), Ui.Btn("Carry on", ToggleMenu), Ui.Btn("Start over (F5)", _b.Retry), Ui.Btn("Packages (F4)", PackagesScreen.Toggle), Ui.Btn("Tuning (F10)", TuningPanel.Toggle), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b))), Ui.Btn("Leave", Main.I.ShowMenu)); _menu = new PanelContainer(); _center.AddChild(_menu.With(v));
     }
 }
 
