@@ -59,11 +59,12 @@ public partial class BaseInfo : Drawn
             float over = to.X; if (u.Making.Count == 0) over += Text(to + new Vector2(0, 25), kind == UnitKind.Tower ? "Shoots anything that comes close" : "Doing nothing", Grid.Small, Grid.Soft, wide) + 14;
             for (int j = 0; j < u.Making.Count; j++) { var q = new Rect2(to + new Vector2(j * 42, 0), 38, 38); if (q.End.X > at.X + cw) break; DrawRect(q, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Making[j], 0), q, false, new Color(1, 1, 1, j == 0 ? 1 : .6f)); DrawRect(q, j == 0 ? Ui.Accent : new(0, 0, 0, .8f), false, 1); if (j == 0) Bar(new(q.Position + new Vector2(0, 34), new(38, 4)), 1 - u.MakeLeft / W.T[u.Making[0]].BuildTime, Ui.Accent); over = q.End.X + 10; }
             if (u.OvertimeLeft > 0 && over + 70 < at.X + cw) Text(new(over, at.Y + 25), "Overtime", Grid.Small, Ui.Good);
+            if (kind == UnitKind.Depot && cols == 1 && those.Count > 1 && W.FullBase) Text(new(16 + cw + 6, at.Y + 25), $"{_p.MineralsNear(u):0} minerals left beside it", Grid.Small, Grid.Soft);
         }
         if (those.Count > cols * rows) Text(new(Size.X - 16, Size.Y - 8), $"and {those.Count - cols * rows} more", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
         // What comes out of them, on the right where there is room.
         if (cols > 1) return; float rx = 16 + cw + 6, rw = Size.X - rx - 16, ry = 62; void Note(string s, Color c, float gap = 0) { ry += gap; foreach (string l in Lines(s, Grid.Small, rw)) { if (ry > Size.Y - 8) return; Text(new(rx, ry), l, Grid.Small, c); ry += 21; } }
-        if (kind == UnitKind.Depot) { Note($"Feeds {W.T.PeoplePerDepot:0} people", Ui.Text); if (W.FullBase) Note($"{_p.MineralsNear(those[0]):0} minerals left beside it", Grid.Soft); return; }
+        if (kind == UnitKind.Depot) { if (those.Count == 1) Note($"Feeds {W.T.PeoplePerDepot:0} people", Ui.Text); if (W.FullBase && those.Count == 1) Note($"{_p.MineralsNear(those[0]):0} minerals left beside it", Grid.Soft); return; }
         if (W.MadeBy(kind).Length == 0) return;
         var packs = those.Select(u => u.Package).Distinct(ReferenceEqualityComparer.Instance).Cast<Package?>().ToList(); string pk = packs.Count > 1 ? "different packages" : packs[0]?.Name ?? (those.Any(u => u.Chosen) || !W.FullBase ? "no package" : "one that suits them"), keys = string.Join(" ", Enumerable.Range(1, 4).Select(i => Keys.Map.Cap("package" + i)));
         var line = _p.JoinLine(W.MadeBy(kind)); Note(line ?? $"New soldiers start with {pk}", packs.Count == 1 && line == null ? B.Tint(packs[0]) : Ui.Text); Note(line == null ? $"{keys} here changes that" : "The build plan decides that", Grid.Soft); Note("Right-click where they should gather", Grid.Soft, 4);

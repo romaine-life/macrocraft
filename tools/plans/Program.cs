@@ -5,8 +5,26 @@ System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureIn
 var opt = new ParallelOptions { MaxDegreeOfParallelism = 4 };
 var all = new List<(string Name, Func<BuildPlan> Make)>(); foreach (var o in Enum.GetValues<Opening>()) foreach (var l in Enum.GetValues<Level>()) { var (o1, l1) = (o, l); all.Add(($"{o}-{l}", () => Skirmish.Enemy(l1, o1))); }
 Func<BuildPlan> Find(string n) => all.First(x => x.Name.StartsWith(n, StringComparison.OrdinalIgnoreCase) && (n.Contains('-') || x.Name.EndsWith("Captain"))).Make;
+// Three make-believe people. The army lines stand in for their hands.
+var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
+BuildPlan Led(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
+var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => Led(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => Led(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => Led(p, Back(), Go(20)), 15) };
+// "me2-Steady" is the second of them with the Steady plan.
+Func<BuildPlan> Someone(string n) => n.StartsWith("me") ? () => people[n[2] - '1'].Make(ours.First(p => p.Name == n[4..])) : Find(n);
 switch (args.FirstOrDefault())
 {
+    case "brief":
+    {
+        // One line a minute for each side: what it earned, what it left unspent, and what its army is worth.
+        var w = Skirmish.Versus(Someone(args[1])(), Someone(args[2])(), args.Length > 3 ? ulong.Parse(args[3]) : 1, .6f); int every = args[1].StartsWith("me") ? people[args[1][2] - '1'].Every : 0; var lost = new float[2]; Console.WriteLine($"==== {args[1]} (0) against {args[2]} (1)");
+        while (w.Winner < 0)
+        {
+            if (every > 0 && w.Tick % every == 0) foreach (var u in w.Units) if (u.Team == 0 && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(0, OrderKind.Idle, [u.Id], Overtime: true));
+            var worth = w.Units.Where(u => u.Kind.IsSoldier()).ToDictionary(u => u.Id, u => (u.Team, u.S.Cost)); w.Step(); foreach (var e in w.Events) { if (e.Kind == EvKind.Death && worth.TryGetValue(e.Unit, out var x)) lost[x.Team] += x.Cost; if (e.Kind == EvKind.Built && (e.Value > 0 || w.GetAny(e.Unit)!.Kind is UnitKind.Depot or UnitKind.Workshop)) Console.WriteLine($"      {PlanText.Clock(w.Time)} side {e.Other} finished {(e.Value > 0 ? "a doctrine" : w.GetAny(e.Unit)!.Kind)}"); }
+            if (w.Tick % 1800 == 0) for (int t = 0; t < 2; t++) { int N(UnitKind k) => w.Units.Count(u => u.Team == t && u.Kind == k); var army = w.Units.Where(u => u.Team == t && u.Kind.IsSoldier()).ToList(); Console.WriteLine($"{PlanText.Clock(w.Time),5} {t} mined {w.Bases[t].Mined,5:0} unspent {w.Minerals[t],4:0} fed {w.People(t),2}/{w.Room(t),2} workers {N(UnitKind.Worker),2} depots {N(UnitKind.Depot)} barracks {N(UnitKind.Barracks)} towers {N(UnitKind.Tower)}  army {army.Sum(u => u.S.Cost),4:0} ({string.Join(" ", army.GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => $"{g.Count()}{g.Key.ToString()[..2]}"))}), {army.Count(u => u.Mission != null)} out, lost {lost[t]:0}"); }
+        }
+        Console.WriteLine($"winner {w.Winner} at {PlanText.Clock(w.Time)}"); return 0;
+    }
     case "watch":
     {
         var w = Skirmish.Versus(Find(args[1])(), Find(args[2])(), args.Length > 3 ? ulong.Parse(args[3]) : 1, .5f); var clock = System.Diagnostics.Stopwatch.StartNew(); int stuck = 0;
@@ -59,10 +77,8 @@ switch (args.FirstOrDefault())
     case "players":
     {
         // Three make-believe people with the plans that come with the game, against every level. The army lines stand in for their hands.
-        int n = args.Length > 1 ? int.Parse(args[1]) : 12; var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
-        BuildPlan With(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
-        var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => With(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => With(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => With(p, Back(), Go(20)), 15) };
-        foreach (var (name, make, every) in people) { Console.WriteLine(name); foreach (var p in ours.Take(3)) { Console.Write($"  {p.Name,-7}"); foreach (var l in Enum.GetValues<Level>()) { Console.Write($"  {l}:"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => make(p), () => Skirmish.Enemy(l, o), 0, every); Console.Write($" {won * 100 / n,3}%"); } } Console.WriteLine(); } }
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; string only = args.Length > 2 ? args[2] : "";
+        foreach (var (name, make, every) in people) { Console.WriteLine(name); foreach (var p in ours.Take(3)) { Console.Write($"  {p.Name,-7}"); foreach (var l in Enum.GetValues<Level>()) { if (!l.ToString().StartsWith(only)) continue; Console.Write($"  {l}:"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => make(p), () => Skirmish.Enemy(l, o), 0, every); Console.Write($" {won * 100 / n,3}% ({mins:0.0})"); } } Console.WriteLine(); } }
         Console.WriteLine("(against Rush, Greedy and Steady, in that order)"); return 0;
     }
     case "memory":

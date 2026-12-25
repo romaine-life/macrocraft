@@ -356,7 +356,7 @@ public sealed partial class World
     {
         bool a = Has(UnitKind.Depot, 0), b = Has(UnitKind.Depot, 1);
         if (!a) Winner = 1; else if (!b) Winner = 0;
-        else if (Time >= TimeLimit) { float w0 = 0, w1 = 0; foreach (var u in Units) if (u.Team == 0) w0 += u.S.Cost; else w1 += u.S.Cost; Winner = w0 > w1 ? 0 : 1; }
+        else if (TimeLimit > 0 && Time >= TimeLimit) { float w0 = 0, w1 = 0; foreach (var u in Units) if (u.Team == 0) w0 += u.S.Cost; else w1 += u.S.Cost; Winner = w0 > w1 ? 0 : 1; }
     }
 }
 

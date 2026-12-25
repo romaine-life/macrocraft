@@ -79,6 +79,8 @@ public partial class BasePanel : Control
         if (!W.Bases[0].PlanOn || Using is not { } p) return null; var l = p.Lines.Where(l => l.On && l.Do == PlanAct.SendNew && kinds.Contains(l.Make)).ToList(); if (l.Count == 0) return null;
         var squads = l.Select(x => x.Squad).Distinct().ToList(); return squads.Count == 1 ? $"The plan puts new soldiers in squad {squads[0]}" : "The plan sorts new soldiers into squads";
     }
+    /// <summary>Depots and towers have no use for a package. A barracks hands it to its soldiers.</summary>
+    public static bool TakesPackage(Unit u) => u.Kind is not (UnitKind.Depot or UnitKind.Tower);
     public float MineralsNear(Unit depot) { float n = 0; if (W.NodeSize > 0) for (int i = 0; i < W.MineralNodes.Count; i++) if (V2.Distance(W.MineralNodes[i], depot.Pos) < 10) n += W.NodeLeft[i]; return n; }
 
     // ------------------------------------------------------------------ the card for what is selected

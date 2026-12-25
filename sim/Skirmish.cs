@@ -19,12 +19,12 @@ public static class Skirmish
 
     public static string Id(Level l) => "skirmish-" + l.ToString().ToLowerInvariant();
 
-    public static Scenario Make(Level level, Opening opening) => Make(Enemy(level, opening), Id(level));
+    public static Scenario Make(Level level, Opening opening) { var s = Make(Enemy(level, opening), Id(level)); s.Table = level switch { Level.Recruit => TableTop.Meadow, Level.Captain => TableTop.Desert, _ => TableTop.Snow }; return s; }
     public static Scenario Make(BuildPlan enemy, string id = "skirmish")
     {
         var s = new Scenario
         {
-            Id = id, Title = "Skirmish", Width = W, Height = H, Walls = [.. HalfWalls, .. HalfWalls.Select(Turn)], CanEdit = true, Economy = true, FullBase = true, NodeSize = 700, StartMinerals = 100, TimeLimit = 1500, EnemyPlan = enemy,
+            Id = id, Title = "Skirmish", Width = W, Height = H, Walls = [.. HalfWalls, .. HalfWalls.Select(Turn)], CanEdit = true, Economy = true, FullBase = true, NodeSize = 700, StartMinerals = 100, TimeLimit = 0, EnemyPlan = enemy,
             Brief = "A depot, six workers and an enemy with the same. Build up, find them, and destroy every depot they have before they do it to you.",
             Hint = "Your build plan runs the base while you fight. Click a building, or press 5, to run it yourself. By hand is quicker, if you have the time.",
             Lesson = "Watch what they opened with. A rush is weak later, a greedy start is weak early, and a careful one gives you time.",
@@ -36,8 +36,8 @@ public static class Skirmish
         return s;
     }
 
-    /// <summary>Both sides run by plans, to see which beats which.</summary>
-    public static World Versus(BuildPlan a, BuildPlan b, ulong seed = 1, float jitter = 0, Tuning? t = null) { var w = Make(b).Build(t ?? new Tuning(), seed, jitter); w.SetPlan(0, a.Clone()); return w; }
+    /// <summary>Both sides run by plans, to see which beats which. A game that goes on for 25 minutes goes to whoever has more.</summary>
+    public static World Versus(BuildPlan a, BuildPlan b, ulong seed = 1, float jitter = 0, Tuning? t = null) { var w = Make(b).Build(t ?? new Tuning(), seed, jitter); w.TimeLimit = 1500; w.SetPlan(0, a.Clone()); return w; }
 
     // ---------------------------------------------------------------- plans
 
@@ -111,7 +111,14 @@ public static class Skirmish
     {
         var p = Of(o, level switch { Level.Recruit => _ => null, Level.Captain => k => Packages.Usual(k, true), _ => Best });
         if (level == Level.Recruit) Dull(p, o); if (level == Level.General) Sharpen(p, o);
+        // Each level brings something the one below never shows you.
+        if (level == Level.Captain) Specials(p, (UnitKind.Keg, 2, Packages.Usual(UnitKind.Keg, true))); if (level == Level.General) Specials(p, (UnitKind.Harpooner, 2, Packages.Usual(UnitKind.Harpooner, true)), (UnitKind.Jammer, 1, Packages.Usual(UnitKind.Jammer, true)));
         p.Name = $"{level}'s {o.ToString().ToLowerInvariant()}"; return p;
+    }
+    /// <summary>Adds units from the workshop once the army has its first two lobbers.</summary>
+    static void Specials(BuildPlan p, params (UnitKind Kind, int Many, Package Pack)[] what)
+    {
+        int at = p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Lobber && l.UpTo == 2) + 1; foreach (var (k, n, pack) in what) { p.Lines.Insert(at++, Train(k, n)); p.Lines.Add(Join(k, 1, pack)); }
     }
     /// <summary>Keeps few workers and one barracks for a long time, forgets about improvements, and sends soldiers out late and in small groups.</summary>
     static void Dull(BuildPlan p, Opening o)

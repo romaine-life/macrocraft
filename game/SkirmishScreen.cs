@@ -42,7 +42,9 @@ public partial class SkirmishScreen : Control
         var w = b.World; var v = new VBoxContainer { CustomMinimumSize = new(640, 0) }; v.AddThemeConstantOverride("separation", 12); v.With(Ui.Label(won ? "Won" : "Lost", 40, won ? Ui.Good : Ui.Bad), Ui.Label(won ? $"Their last depot fell after {PlanText.Clock(w.Time)}." : $"Your last depot fell after {PlanText.Clock(w.Time)}.", 19));
         var g = new GridContainer { Columns = 3 }; g.AddThemeConstantOverride("h_separation", 40); g.AddThemeConstantOverride("v_separation", 4); v.AddChild(g); void Row(string name, string a, string c) => g.With(Ui.Label(name, 18, Ui.Dim), Ui.Label(a, 18, new("9fd0ff")), Ui.Label(c, 18, new("ffab8f")));
         var (us, them) = (w.Bases[0], w.Bases[1]); Row("", "You", "Them"); Row("Minerals brought in", $"{us.Mined:0}", $"{them.Mined:0}"); Row("Left unspent", $"{w.Minerals[0]:0}", $"{w.Minerals[1]:0}"); Row("Trained", $"{us.UnitsMade}", $"{them.UnitsMade}"); Row("Soldiers lost", $"{us.SoldiersLost}", $"{them.SoldiersLost}"); Row("Workers lost", $"{us.WorkersLost}", $"{them.WorkersLost}"); if (Advice(w, won) is { } tip) v.AddChild(Ui.Label(tip, 19, null, true));
-        v.AddChild(Ui.Label($"They played {b.Sc.EnemyPlan!.Name}. {b.Sc.EnemyPlan.Note}", 18, Ui.Dim, true)); var row = new HBoxContainer(); v.AddChild(row);
+        v.AddChild(Ui.Label($"Their plan was {b.Sc.EnemyPlan!.Name}. {b.Sc.EnemyPlan.Note}", 18, Ui.Dim, true)); var row = new HBoxContainer(); v.AddChild(row);
+        // After a win the next thing to try is somebody better.
+        if (won && Enum.TryParse(Profile.I.SkirmishLevel, out Level l) && l < Level.General) row.AddChild(Ui.Btn($"Face a {l + 1}", () => Go(l + 1, null), 20));
         row.With(Ui.Btn("Again (Enter)", b.Retry, 20), Ui.Btn("Read their plan", () => Read(b, b.Sc.EnemyPlan), 20), Ui.Btn("Watch replay", () => b.StartReplay(0), 20), Ui.Btn("New game", () => Main.I.Show(new SkirmishScreen()), 20), Ui.Btn("Leave", Main.I.ShowMenu, 20)); return new PanelContainer().With(v);
     }
     /// <summary>The one thing that would have helped most, going by the numbers.</summary>

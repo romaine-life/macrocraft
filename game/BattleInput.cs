@@ -152,7 +152,7 @@ public partial class BattleScreen
 
     int[] Own() => Sel.Where(id => World.Get(id) is { Team: 0 }).ToArray();
     /// <summary>Who a package key goes to.</summary>
-    int[] OwnKind() => Sel.Where(id => World.Get(id) is { Team: 0 } u && (Kind == null || u.Kind == Kind)).ToArray();
+    int[] OwnKind() => Sel.Where(id => World.Get(id) is { Team: 0 } u && (Kind == null || u.Kind == Kind) && BasePanel.TakesPackage(u)).ToArray();
 
     void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
     {
@@ -169,7 +169,7 @@ public partial class BattleScreen
     /// <summary>Queued, the change waits until the orders already given are done: fall back there, then switch.</summary>
     public void UsePackage(int slot, bool queue = false)
     {
-        if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { Nobody(); return; }
+        if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
         _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle);
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Sfx.Play(slot < 0 ? "manual" : "package"); }
     }
