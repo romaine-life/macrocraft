@@ -135,11 +135,11 @@ public partial class PackageEditor : VBoxContainer
     void PickCond(Cond? now, Action<Cond> got, Action? remove) => Browse("Only when...", "Numbers and unit types can be changed afterwards.", 1640, 4, RuleGuide.Conditions, x => RuleText.Describe(RuleGuide.New(x)), x => RuleGuide.Suits(For, x) && RuleGuide.Matters(Against, x) && RuleGuide.Usual(x), x => x == now, got, remove);
 
     /// <summary>Pieces that name a kind of unit ask for it right away, so nobody has to find out that the word can be clicked.</summary>
-    void Kind(Act a, Action<bool, UnitKind?> got) { if (a is Act.AimType or Act.MendType) Kinds(null, false, k => got(true, k)); else if (a == Act.AimAttackers) Kinds(UnitKind.Decoy, true, k => got(true, k), "Any friend"); else got(false, null); }
-    void Kind(Cond c, Action<bool, UnitKind?> got) { if (c == Cond.TargetIs) Kinds(null, false, k => got(true, k)); else if (c is Cond.FriendWithin or Cond.FriendAttacked) Kinds(UnitKind.Decoy, true, k => got(true, k), "Any friend"); else got(false, null); }
-    void Kinds(UnitKind? now, bool any, Action<UnitKind?> got, string anybody = "Any enemy")
+    void Kind(Act a, Action<bool, UnitKind?> got) { if (a is Act.AimType or Act.MendType) Kinds(null, false, k => got(true, k)); else if (a == Act.AimAttackers) Kinds(null, true, k => got(true, k), "Any friend", true); else got(false, null); }
+    void Kind(Cond c, Action<bool, UnitKind?> got) { if (c == Cond.TargetIs) Kinds(null, false, k => got(true, k)); else if (c is Cond.FriendWithin or Cond.FriendAttacked) Kinds(null, true, k => got(true, k), "Any friend", true); else got(false, null); }
+    void Kinds(UnitKind? now, bool any, Action<UnitKind?> got, string anybody = "Any enemy", bool fresh = false)
     {
-        bool ours = anybody != "Any enemy"; var m = new Modal("Which kind of unit?", null, 520); var g = new GridContainer { Columns = 2 }; m.Body.AddChild(g); void One(string s, UnitKind? k, bool on) { var b = Modal.Choice(s, "", () => { m.Close(); got(k); }, on, null, k, ours ? 0 : 1); b.CustomMinimumSize = new(240, 0); g.AddChild(b.Fill()); } if (any) One(anybody, null, now == null); foreach (var k in ours ? RuleGuide.Kinds.Append(UnitKind.Decoy) : RuleGuide.Kinds) One(k.ToString(), k, now == k); m.On(this);
+        bool ours = anybody != "Any enemy"; var m = new Modal("Which kind of unit?", null, 520); var g = new GridContainer { Columns = 2 }; m.Body.AddChild(g); void One(string s, UnitKind? k, bool on) { var b = Modal.Choice(s, "", () => { m.Close(); got(k); }, on, null, k, ours ? 0 : 1); b.CustomMinimumSize = new(240, 0); g.AddChild(b.Fill()); } if (any) One(anybody, null, !fresh && now == null); foreach (var k in ours ? RuleGuide.Kinds.Append(UnitKind.Decoy) : RuleGuide.Kinds) One(k.ToString(), k, !fresh && now == k); m.On(this);
     }
 
     /// <summary>A card with every piece of one sort, grouped. Pieces for special plans, and those that do nothing for the unit or the fight at hand, wait behind a button.</summary>

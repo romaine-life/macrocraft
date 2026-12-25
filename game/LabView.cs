@@ -14,7 +14,7 @@ public sealed class Take
         Guarded = r.W.Protect; void Tell() { string now = r.W.GoalText(); Goal.Add(Goal.Count > 0 && Goal[^1].Text == now && Goal[^1].Risk == r.W.GoalAtRisk ? Goal[^1] : (now, r.W.GoalAtRisk)); } Tell();
         while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; _turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
         // What stands out, as the end of a real fight would show it. What decided a loss is known a little later; see LabStory.
-        var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); _plain = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("Time ran out")) ?? "";
+        var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); _plain = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("You were still in it") && !l.StartsWith("Time ran out")) ?? TurnWords.Say(Rec, _turn, Result.Won ? 1 : 0);
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;

@@ -14,7 +14,8 @@ public sealed class Worth
         {
             Side.Nothing => "Makes no difference",
             Side.Helps => Clear ? On ? $"Without it: {Share(Other)}" : $"With it: {Share(Other)}" : On ? "Helps a little" : "Would help a little",
-            _ => Clear ? On ? $"Better without: {Share(Other)}" : $"Worse with it: {Share(Other)}" : On ? "Hurts a little" : "Would hurt a little",
+            // A small loss is no reason to throw a rule out, and saying "hurts" sends people the wrong way.
+            _ => Clear ? On ? $"Better without: {Share(Other)}" : $"Worse with it: {Share(Other)}" : "Hardly matters",
         };
         /// <summary>The numbers behind it.</summary>
         public string Tip(bool goal)

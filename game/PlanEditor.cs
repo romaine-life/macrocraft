@@ -54,11 +54,11 @@ public partial class PlanEditor : VBoxContainer
 
     Control Card(int i, PlanLine l)
     {
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; bool army = PlanText.IsArmyOrder(l.Do); var tint = army ? Ui.Theirs : Bought(l.Do) ? Tint : Free; var st = Ui.Box(new("2b231c"), 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; bool army = PlanText.IsArmyOrder(l.Do); var tint = army ? Ui.Theirs : Bought(l.Do) ? Tint : Free; var st = Ui.Box(Ui.Raised, 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
         var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{i + 1}", 17, tint); num.CustomMinimumSize = new(26, 0); row.AddChild(num); var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 5); f.AddThemeConstantOverride("v_separation", 4); if (!l.On) f.Modulate = new(1, 1, 1, .4f); row.AddChild(f);
         for (int n = 0; n < l.When.Count; n++)
         {
-            int k = n; var w = l.When[k]; f.AddChild(Word(k == 0 ? "When" : "and")); Sentence(f, PlanText.Conds[w.Kind].Text, new("e8dcc4"), () => PickCond(w.Kind, c => Edit(p => p.Lines[i].When[k] = New(c)), () => Edit(p => p.Lines[i].When.RemoveAt(k))), tag => tag switch
+            int k = n; var w = l.When[k]; f.AddChild(Word(k == 0 ? "When" : "and")); Sentence(f, PlanText.Conds[w.Kind].Text, Ui.Text, () => PickCond(w.Kind, c => Edit(p => p.Lines[i].When[k] = New(c)), () => Edit(p => p.Lines[i].When.RemoveAt(k))), tag => tag switch
             {
                 "v" or "time" => Chip(w.Value, PlanText.Conds[w.Kind], tag == "time" ? "s" : "", (v, done) => Edit(p => p.Lines[i].When[k].Value = v, done, false)),
                 _ => Pill(PlanText.Kinds(w.Type), () => PickKind(w.Type, w.Kind == PlanCond.Seen ? RuleGuide.Kinds.Append(UnitKind.Workshop).Append(UnitKind.Tower) : Enum.GetValues<UnitKind>(), true, t => Edit(p => p.Lines[i].When[k].Type = t))),
@@ -104,7 +104,7 @@ public partial class PlanEditor : VBoxContainer
         }
     }
     static NumberChip Chip(float v, PlanText.Info info, string unit, Action<float, bool> set) { var c = new NumberChip(v, info.Min, info.Max, info.Step, unit); c.Moved += set; return c; }
-    static Button Pill(string s, Action a) { var b = new Button { Text = s, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("6b5c2e"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.CustomMinimumSize = new(0, 32); b.Pressed += () => { Sfx.Play("click"); a(); }; return b; }
+    static Button Pill(string s, Action a) { var b = new Button { Text = s, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, Ui.Line)); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.CustomMinimumSize = new(0, 32); b.Pressed += () => { Sfx.Play("click"); a(); }; return b; }
     static Label Word(string s, Color? c = null) { var l = Ui.Label(s, 18, c ?? Ui.Dim); l.CustomMinimumSize = new(0, 32); l.VerticalAlignment = VerticalAlignment.Center; return l; }
     static Button Link(string s, Color c, string tip, Action a)
     {

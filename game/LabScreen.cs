@@ -314,7 +314,8 @@ public partial class LabScreen : Control
         void Say(string big, Color c, string why, int size = 26) { if (_banner.Text != big) { _banner.Text = big; _banner.AddThemeColorOverride("font_color", c); _banner.AddThemeFontSizeOverride("font_size", size); } if (_because.Text != why) _because.Text = why; _because.Visible = why != ""; _solvedBtn.Visible = solved && HasNext; }
         if (wait) Say("Change a rule. The rest plays out from here.", Ui.Text, ""); else if (solved) Say("Goal met", Ui.Good, Dependable(), 44); else if (end && r.Passed) Say("Won", Ui.Good, _a.Reason, 34);
         else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : _a.Reason, 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.AtTurn == "" ? "" : _a.AtTurn + " ") + "Click a unit to see why it does what it does.");
-        if (_bannerBox.Visible) _bannerBox.ResetSize();
+        // Stands on the bottom edge of the picture, however tall its words make it.
+        if (_bannerBox.Visible) { _bannerBox.ResetSize(); _bannerBox.Position = new((_va.Size.X - _bannerBox.Size.X) / 2, _va.Size.Y - _bannerBox.Size.Y - 14); }
         Light(); Score(); History();
     }
 
