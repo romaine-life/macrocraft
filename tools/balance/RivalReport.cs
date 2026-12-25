@@ -66,6 +66,17 @@ public static class RivalReport
                 Console.WriteLine($"{string.Join("+", army.Select(x => x.Item2 + " " + x.Item1)),-48}{line}");
             }
         }
+        // How long a first round takes to get going: the first hit, the first death and the end, for a few armies and for starting closer together.
+        if (mode == "slow")
+        {
+            const UnitKind R = UnitKind.Rifle, S = UnitKind.Shieldbearer, B = UnitKind.Brawler, L = UnitKind.Lobber;
+            foreach (var who in all) foreach (var army in who.Id != "fen" ? new[] { who.Stages[0].Army } : [who.Stages[0].Army, [(R, 8), (S, 1)], [(R, 6), (S, 1)], [(R, 8), (S, 2)], [(R, 8)], [(R, 6), (B, 2)]]) foreach (float closer in new[] { 0f, 3, 5 })
+            {
+                var m = new Matchup { Ground = Ground.Open }; foreach (var (k, n) in army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n }); } var s = m.Build().Scenario; s.TimeLimit = 90; for (int i = 0; i < s.Squads.Count; i++) s.Squads[i] = s.Squads[i] with { X = s.Squads[i].X + (s.Squads[i].Team == 0 ? closer : -closer) };
+                var g = Runner.Map(Enumerable.Range(0, 24).ToList(), x => { var w = s.Build(t, (ulong)x + 1, x == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? RivalMatch.First(q.Kind) : who.Opening(q.Kind)); var a = new RivalLeader(0, s); var b = new RivalLeader(1, s); float hit = -1, dead = -1; int n = w.Units.Count; while (w.Winner < 0) { a.Act(w); b.Act(w); w.Step(); if (hit < 0 && w.Units.Any(u => u.HpShare < 1)) hit = w.Time; if (dead < 0 && w.Units.Count < n) dead = w.Time; } return (hit, dead, w.Time, Who: RivalFight.Judge(w)); });
+                Console.WriteLine($"{who.Name,-6}{string.Join("+", army.Select(x => x.Count + " " + x.Kind)),-26} {closer} closer:  first hit {g.Average(x => x.hit):0.0} s, first death {g.Average(x => x.dead):0.0} s, end {g.Average(x => x.Time):0} s, they win {g.Count(x => x.Who == 1) / 24f:P0}, level {g.Count(x => x.Who < 0) / 24f:P0}");
+            }
+        }
         // One package from the shelf on every unit, never touched and nobody steering. It must not win a match. With a number, only that package, and every round in words.
         if (mode == "still")
         {
