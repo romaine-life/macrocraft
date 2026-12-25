@@ -11,7 +11,7 @@ public static partial class Models
     /// <summary>The slow part, a few hundred thousand triangles. It touches nothing but its own lists, so it can run beside the game.</summary>
     public static (Sculpt Body, List<Sheet> Cloth) CommanderShape(string who)
     {
-        var s = new Sculpt(); var r = new Random(who.Length * 7 + who[0]); var sheets = new List<Sheet>(); if (who == "rusk") Rusk(s, r, sheets); else if (who == "fen") Fen(s, r, sheets); else Quill(s, r, sheets); return (s, sheets);
+        var s = new Sculpt(); var r = new Random(who.Length * 7 + who[0]); var sheets = new List<Sheet>(); switch (who) { case "rusk": Rusk(s, r, sheets); break; case "fen": Fen(s, r, sheets); break; case "burr": Burr(s, r, sheets); break; case "tarn": Tarn(s, r, sheets); break; case "wick": Wick(s, r, sheets); break; case "vane": Vane(s, r, sheets); break; default: Quill(s, r, sheets); break; } return (s, sheets);
     }
     public static MeshInstance3D Commander((Sculpt Body, List<Sheet> Cloth) shape)
     {
@@ -278,9 +278,9 @@ public static partial class Models
 public static partial class RivalPicture
 {
     public const int Wide = 1280, High = 760; static readonly Dictionary<string, ImageTexture> All = new(); static readonly Dictionary<string, AtlasTexture> Heads = new(); static readonly HashSet<string> Taken = new();
-    public static Color Tint(string who) => who switch { "rusk" => new("e8774a"), "fen" => new("7fb38a"), _ => new("b08be0") };
+    public static Color Tint(string who) => who switch { "rusk" => new("e8774a"), "fen" => new("7fb38a"), "burr" => new("8fa3b5"), "tarn" => new("7fd0dc"), "wick" => new("f2c14e"), "vane" => new("d5dde6"), _ => new("b08be0") };
     /// <summary>Where the head is in each picture, for the small version.</summary>
-    static Rect2 Face(string who) => who switch { "rusk" => new(360, 92, 560, 560), "fen" => new(400, 130, 440, 440), _ => new(376, 110, 480, 480) };
+    static Rect2 Face(string who) => who switch { "rusk" => new(360, 92, 560, 560), "fen" => new(400, 130, 440, 440), "burr" => new(330, 130, 560, 560), "tarn" => new(390, 110, 480, 480), "wick" => new(380, 100, 480, 480), "vane" => new(360, 70, 520, 520), _ => new(376, 110, 480, 480) };
 
     /// <summary>The whole picture. The first time it is asked for it stays dark for a moment, then fills in by itself.</summary>
     public static Texture2D Of(string who)
@@ -313,7 +313,7 @@ public static partial class RivalPicture
         // The camera looks along -X. One warm lamp high to the left, and two hard ones behind in their colour.
         Sun(44, 60, 1.35f, new("ffe6cc"), true); Sun(20, -126, 7.5f, tint.Lightened(.15f), true); Sun(26, -50, 5.5f, tint.Lightened(.1f), true);
         v.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new(26, 15) }, Position = new(-6, 2.2f, 0), RotationDegrees = new(0, 90, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoTexture = new GradientTexture2D { Width = 256, Height = 256, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(.5f, .02f), Gradient = new() { Offsets = [0, .45f, 1], Colors = [tint.Darkened(.62f), tint.Darkened(.86f), new("050608")] } } } });
-        v.AddChild(model.Also(m => m.RotationDegrees = new(0, who switch { "quill" => 14, "fen" => -30, _ => -12 }, 0)));
+        v.AddChild(model.Also(m => m.RotationDegrees = new(0, who switch { "quill" => 14, "fen" => -30, "burr" => 9, "tarn" => -15, "wick" => -10, "vane" => -40, _ => -12 }, 0)));
         var cam = new Camera3D { Fov = 24, Attributes = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurFarDistance = 7.6f, DofBlurFarTransition = 2.5f, DofBlurAmount = .11f } }; v.AddChild(cam); cam.LookAtFromPosition(new(6.9f, 1.2f, 0), new(0, 1.98f, 0)); cam.MakeCurrent(); return v;
     }
 
