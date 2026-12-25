@@ -197,8 +197,8 @@ public static class Challenges
     {
         Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, Table = TableTop.Desert, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
         Brief = "Runners, in three packs, through the same gap. Your rifles can't stop even one pack. Your kegs can, but each goes off once.",
-        Hint = "Your kegs are squads 2, 3 and 4. A squad on Manual waits until you send it.",
-        Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send one squad for each pack, early enough to meet it in the gap, well away from your rifles.", Answers = [Fault.Package, Fault.Alone, Fault.Unused, Fault.Late],
+        Hint = "Squads 2, 3 and 4 are your kegs. On Manual they wait for you, and F sends one at a time to the mouse.",
+        Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send three for each pack, early enough to meet it in the gap. Keep everyone else well back, because one blast sets off every keg beside it.", Answers = [Fault.Package, Fault.Alone, Fault.Unused, Fault.Late],
         Given = { Packages.RollIn(), Packages.Press(), Packages.Kite() },
         Squads =
         {

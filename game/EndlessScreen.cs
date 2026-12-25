@@ -55,7 +55,7 @@ public partial class EndlessScreen : FightRoom
         float h = (BodyTall - 16) / 3, w = Across(3); foreach (var (name, about, who) in all)
         {
             int n = _plates.Count; var (b, f) = MenuParts.Plate(name, () => Pick(n), w, h); Place(Left, b, X(0), Top + n * (h + 8)); _plates.Add((b, f)); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _choice == n) Enter(); };
-            var l = Ui.Label(about, 18, Ui.Dim.Lightened(.12f), true); l.AddThemeConstantOverride("line_spacing", 0); f.With(Ui.Label(name, MenuParts.Fit(ThemeDB.FallbackFont, name, w - 96, 27)).At(24, 14), l.At(24, 54, w - 48, 52), Ui.Army(who.Select(a => (a.Kind, a.Count)), 0, 88).At(24, h - 108));
+            var l = Ui.Label(about, 17, Ui.Dim.Lightened(.12f), true); l.AddThemeConstantOverride("line_spacing", 0); f.With(Ui.Label(name, MenuParts.Fit(ThemeDB.FallbackFont, name, w - 96, 27)).At(24, 14), l.At(24, 52, w - 48, 72), Ui.Army(who.Select(a => (a.Kind, a.Count)), 0, 84).At(24, h - 100));
             f.Draw += () => MenuParts.Cap(f, new(f.Size.X - 20, 33), $"{n + 1}", _choice == n ? Ui.Accent : Ui.Quiet);
         }
     }
@@ -73,7 +73,7 @@ public partial class EndlessScreen : FightRoom
     {
         int best = Profile.I.EndlessBest; string name = EndlessRun.Starts[_choice].Name;
         if (Run is { Over: true } was) { bool top = was.Beaten >= best && was.Beaten > 0; Title("The run is over", top ? Ui.Good : Ui.Bad, Record(was.Beaten), $"You beat {Rounds(was.Beaten)}", ""); Tell($"Go again with {char.ToLowerInvariant(name[0])}{name[1..]}, or pick another army on the left. The same rounds come, but not under the same flags."); }
-        else { Title("New run", Ui.Accent, Record(0), name, "How far can you take them?"); Tell("Pick an army on the left. It has to last you."); }
+        else { Title("New run", Ui.Accent, Record(0), name, _choice == 0 ? "The easiest army to start with." : "Harder to start with than the line."); Tell("Pick an army on the left. It has to last you."); }
         Rule(); Row("1", "Beat a round, and everybody still standing is patched up.", 24, Ui.Accent, 9); Row("2", "Then pick who joins you for the next one.", 24, Ui.Accent, 9); Row("3", $"You have {MenuText.Number(EndlessRun.MaxTries)} tries. A lost round costs one, and every {EndlessRun.Relief}th round you beat gives one back.", 24, Ui.Accent, 9);
     }
 

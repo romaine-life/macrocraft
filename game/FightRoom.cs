@@ -54,7 +54,10 @@ public abstract partial class FightRoom : Control
     protected void Show(Scenario s) { _cover.Fight = s; _stage.Show(s); }
     public override void _Process(double d)
     {
-        if (_said != _stage.Caption.Main + _stage.Caption.More) { (_caption.Text, _more.Text) = _stage.Caption; _said = _caption.Text + _more.Text; _caption.Position = new(_caption.Position.X, Picture.End.Y - (_more.Text == "" ? 45 : 70)); }
+        if (_said != _stage.Caption.Main + _stage.Caption.More) {
+            var (main, more) = _stage.Caption; _said = main + more; if (more.StartsWith("This is one of")) more = ""; // Said of the campaign's roads. Here every fight says for itself what is special about it.
+            if (MenuParts.Width(ThemeDB.FallbackFont, main, 18) > Picture.Size.X - 48) main = "Nobody is steering. Every squad is following a package of its own."; (_caption.Text, _more.Text) = (main, more); _caption.Position = new(_caption.Position.X, Picture.End.Y - (more == "" ? 45 : 70));
+        }
         _caption.Modulate = _more.Modulate = _score.Modulate = new(1, 1, 1, Math.Clamp(1 - _stage.Cover * 2, 0, 1)); _go.QueueRedraw();
     }
 

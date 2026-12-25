@@ -80,7 +80,7 @@ public static class MenuParts
         // Draws a squad the way it lines up. Returns how far towards the other side it reaches.
         float Stand(Squad q, float x)
         {
-            var ink = L(q.Team == 0 ? OurInk : TheirInk); int rows = (q.Count + q.PerRow - 1) / q.PerRow, way = q.Team == 0 ? 1 : -1; float gap = MathF.Max(Whole(4.6f * z), Whole(3.4f * z) + 1 / px), half = (Math.Min(q.PerRow, q.Count) - 1) * gap / 2 + 4 * z; var at = new Vector2(On(x), On(Math.Clamp(P(0, q.Y).Y, r.Position.Y + half, r.End.Y - half)));
+            var ink = L(q.Team == 0 ? OurInk : TheirInk); int rows = (q.Count + q.PerRow - 1) / q.PerRow, way = q.Team == 0 ? 1 : -1; int wide = Math.Min(q.PerRow, q.Count) - 1; float gap = MathF.Min(MathF.Max(Whole(4.6f * z), Whole(3.4f * z) + 1 / px), (r.Size.Y - 8 * z) / Math.Max(1, wide)), half = wide * gap / 2 + 4 * z; /* A rank too wide for the map stands closer together. */ var at = new Vector2(On(x), On(MathF.Max(r.Position.Y + half, MathF.Min(r.End.Y - half, P(0, q.Y).Y))));
             void Box(Vector2 o, float w, float h, bool full = true) { var size = new Vector2(Whole(w * z), Whole(h * z)); var p = new Vector2(On(o.X - size.X / 2), On(o.Y - size.Y / 2)); c.DrawRect(new(p, size), ink, full); }
             if (q.Kind.IsBuilding()) { c.DrawRect(new(at - Vector2.One * 4 * z, Vector2.One * 8 * z), ink with { A = .35f }); Box(at, 8, 8, false); return x + way * 4 * z; }
             for (int i = 0; i < q.Count; i++)
