@@ -28,11 +28,12 @@ public class RandomPlayTests
 
     static string State(World w) => string.Join("\n", w.Units.Select(u => $"{u.Id} {u.Kind} {BitConverter.SingleToInt32Bits(u.Pos.X)} {BitConverter.SingleToInt32Bits(u.Pos.Y)} {BitConverter.SingleToInt32Bits(u.Hp)} {BitConverter.SingleToInt32Bits(u.Facing)} {u.Phase} {u.Order.Kind} {u.Queue.Count} {u.Target} {u.RulePart} {u.RuleIndex} {u.Package?.Name}"));
 
-    public static IEnumerable<object[]> Fights() => Campaign.All.SelectMany(s => Enumerable.Range(1, Seeds).Select(i => new object[] { s.Id, i }));
+    static readonly Scenario[] All = [.. Campaign.All, .. Challenges.All];
+    public static IEnumerable<object[]> Fights() => All.SelectMany(s => Enumerable.Range(1, Seeds).Select(i => new object[] { s.Id, i }));
 
     [Theory, MemberData(nameof(Fights))] public void AFightWithRandomOrdersNeverBreaksAndReplaysExactly(string id, int seed)
     {
-        var sc = Campaign.All.First(s => s.Id == id); var r = new Random(seed * 7919 + id.Length); var t = new Tuning(); var w = sc.Build(t.Clone()); var packs = Enumerable.Range(0, 6).Select(_ => Odd(r)).Append(new Package()).Append(null).ToArray(); var was = new List<string> { State(w) }; var rec = new Recording(); rec.Add(w);
+        var sc = All.First(s => s.Id == id); var r = new Random(seed * 7919 + id.Length); var t = new Tuning(); var w = sc.Build(t.Clone()); var packs = Enumerable.Range(0, 6).Select(_ => Odd(r)).Append(new Package()).Append(null).ToArray(); var was = new List<string> { State(w) }; var rec = new Recording(); rec.Add(w);
         // Some orders are carried out at once, as they are while the game is paused, and the rest on the next step.
         while (w.Winner < 0 && w.Tick < 900)
         {
