@@ -16,17 +16,18 @@ public partial class PlanEditor : VBoxContainer
         this.AddThemeConstantOverride("separation", 10); AddChild(_head); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
         var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); _scroll.AddChild(pad.With(_lines.Fill())); _lines.AddThemeConstantOverride("separation", 6); Rebuild();
     }
+    IconBtn? _undoBtn;
     public void Show(BuildPlan? p) { P = p; _undo.Clear(); _last = p?.ToJson() ?? ""; if (IsInsideTree()) { Rebuild(); _scroll.ScrollVertical = 0; } }
 
     void Edit(Action<BuildPlan> change, bool done = true, bool rebuild = true)
     {
         if (P == null) return; if (!Owned(P)) { P = Copy(P); _last = P.ToJson(); change(P); Copied?.Invoke(P); rebuild = true; } else change(P);
-        if (done) { string now = P.ToJson(); if (now != _last) { _undo.Add(_last); _last = now; Profile.Save(); Changed?.Invoke(); } } if (rebuild) Rebuild();
+        if (done) { string now = P.ToJson(); if (now != _last) { _undo.Add(_last); _last = now; if (IsInstanceValid(_undoBtn)) _undoBtn!.Disabled = false; Profile.Save(); Changed?.Invoke(); } } if (rebuild) Rebuild();
     }
     /// <summary>A copy the player owns.</summary>
     public static BuildPlan Copy(BuildPlan p) { var c = p.Clone(); c.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do)); c.Name = FreeName(p.Name.StartsWith("My ") ? p.Name : "My " + char.ToLowerInvariant(p.Name[0]) + p.Name[1..]); c.Note = $"Made from {p.Name}."; Profile.Plans.Add(c); Profile.Save(); return c; }
     public static string FreeName(string want, BuildPlan? self = null) { bool Taken(string n) => Profile.Plans.Any(m => m != self && m.Name == n) || Profile.ShippedPlans.Any(m => m.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}"; }
-    void Undo() { if (P == null || _undo.Count == 0) return; var was = BuildPlan.FromJson(_undo[^1]); _undo.RemoveAt(_undo.Count - 1); P.Name = was.Name; P.Lines = was.Lines; _last = P.ToJson(); Profile.Save(); Changed?.Invoke(); Rebuild(); }
+    void Undo() { if (P == null || _undo.Count == 0) return; var was = BuildPlan.FromJson(_undo[^1]); _undo.RemoveAt(_undo.Count - 1); string old = P.Name; P.Name = was.Name; P.Lines = was.Lines; _last = P.ToJson(); if (old != P.Name) Profile.PlanRenamed(old, P.Name); Profile.Save(); Changed?.Invoke(); Rebuild(); }
 
     void Rebuild()
     {
@@ -34,11 +35,12 @@ public partial class PlanEditor : VBoxContainer
         if (mine)
         {
             var name = new LineEdit { Text = P.Name, MaxLength = 24, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
-            void Rename() { string n = name.Text.Trim(); if (P == null || n == P.Name) return; if (n == "") { name.Text = P.Name; return; } string old = P.Name; n = FreeName(n, P); Edit(p => p.Name = n, true, false); Profile.PlanRenamed(old, n); name.Text = n; Changed?.Invoke(); }
+            // The name belongs to the plan it was typed for, even if another one was clicked before pressing Enter.
+            var whose = P; void Rename() { string n = name.Text.Trim(); if (n == whose.Name) return; if (n == "") { name.Text = whose.Name; return; } string old = whose.Name; n = FreeName(n, whose); if (ReferenceEquals(whose, P)) Edit(p => p.Name = n, true, false); else whose.Name = n; Profile.PlanRenamed(old, n); name.Text = n; Changed?.Invoke(); }
             name.TextSubmitted += _ => { Rename(); name.ReleaseFocus(); }; name.FocusExited += Rename; row.AddChild(name);
         }
         else row.AddChild(Ui.Label(P.Name, 24).Fill());
-        row.AddChild(new IconBtn(Glyph.Undo, "Undo", Undo, 38) { Disabled = _undo.Count == 0 }); row.AddChild(new IconBtn(Glyph.Copy, "Make a copy of this plan", () => { P = Copy(P!); _last = P.ToJson(); _undo.Clear(); Copied?.Invoke(P); Rebuild(); }, 38)); if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this plan", () => { var p = P!; var m = new Modal($"Delete {p.Name}?", "This cannot be undone.", 460); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Delete it", () => { m.Close(); Profile.Plans.Remove(p); Profile.Save(); Deleted?.Invoke(p); }, 20), Ui.Btn("Keep it", m.Close, 20))); m.On(this); }, 38));
+        row.AddChild(_undoBtn = new IconBtn(Glyph.Undo, "Undo", Undo, 38) { Disabled = _undo.Count == 0 }); row.AddChild(new IconBtn(Glyph.Copy, "Make a copy of this plan", () => { P = Copy(P!); _last = P.ToJson(); _undo.Clear(); Copied?.Invoke(P); Rebuild(); }, 38)); if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this plan", () => { var p = P!; var m = new Modal($"Delete {p.Name}?", "This cannot be undone.", 460); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Delete it", () => { m.Close(); Profile.Plans.Remove(p); Profile.Save(); Deleted?.Invoke(p); }, 20), Ui.Btn("Keep it", m.Close, 20))); m.On(this); }, 38));
         _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy.", 17, Ui.Dim, true));
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
         for (int i = 0; i < P.Lines.Count; i++) { var c = Card(i, P.Lines[i]); _cards.Add(c); _lines.AddChild(c); }
