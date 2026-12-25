@@ -27,8 +27,6 @@ public sealed partial class ShortWar
     public bool Over { get; set; } public bool Won { get; set; }
     /// <summary>What whoever ended a lost war leaves behind for the next one.</summary>
     public Rule? Gift { get; set; }
-    /// <summary>What the last of the seven has seen of each kind of your units, the newest fight counting for most.</summary>
-    public Dictionary<UnitKind, Habit> Watched { get; set; } = new();
 
     public static ShortWar New(int start, int seed = 0, Rule? gift = null)
     {
@@ -45,7 +43,7 @@ public sealed partial class ShortWar
     public Package With(int k, Rule take, int gone = -1) => Make(k, Put(On(k), take, gone));
     static Package Make(int key, List<Rule> held) => WarRules.Package(key == 0 ? "First" : "Second", held);
     static List<Rule> Put(List<Rule> held, Rule take, int gone) { var l = held.ToList(); int clash = l.FindIndex(x => WarRules.Clash(x, take)); if (clash >= 0) gone = clash; if (gone >= 0 && gone < l.Count) l.RemoveAt(gone); l.Insert(0, take.Clone()); return WarRules.Sort(l); }
-    /// <summary>The rule on a key that has to make way for this one even if there is room, because only the upper of the two would ever be read: two that say whom to aim at in every case, or the same rule twice. Below zero when there is none.</summary>
+    /// <summary>The rule on a key that has to make way for this one even if there is room, because only the upper of the two would ever be read: the same rule twice, two that say whom to aim at in every case, or two things to do at the same moment. Below zero when there is none.</summary>
     public int Clash(int k, Rule take) => On(k).FindIndex(x => WarRules.Clash(x, take));
     /// <summary>Whether a key has a free place.</summary>
     public bool Room(int k) => On(k).Count < Places;
@@ -54,8 +52,10 @@ public sealed partial class ShortWar
     // ---------------------------------------------------------------- fight by fight
 
     [JsonIgnore] public WarEnemy Enemy => Enemies[Math.Min(Round, Fights - 1)];
-    /// <summary>What can be taken after this win: every rule of the package that was beaten, but none that is on both keys already.</summary>
-    public List<Rule> Spoils() => Owed ? WarRules.Worth(Theirs(Round)).Where(r => !(First.Any(x => WarRules.Same(x, r)) && Second.Any(x => WarRules.Same(x, r)))).Select(r => r.Clone()).ToList() : [];
+    /// <summary>Every rule their units ran in a fight, the main kind's first, each once.</summary>
+    List<Rule> Offered(int round) { var l = new List<Rule>(); foreach (var p in Packs(round).OrderBy(x => x.Key != Main).Select(x => x.Value)) foreach (var r in WarRules.Worth(p)) if (!l.Any(x => WarRules.Same(x, r))) l.Add(r); return l; }
+    /// <summary>What can be taken after this win: every rule of the packages that were beaten, but none that is on both keys already.</summary>
+    public List<Rule> Spoils() => Owed ? Offered(Round).Where(r => !(First.Any(x => WarRules.Same(x, r)) && Second.Any(x => WarRules.Same(x, r)))).Select(r => r.Clone()).ToList() : [];
     /// <summary>Puts a rule on a key for good and goes on to the next fight. When the key is full, rule number <paramref name="gone"/> leaves it for good.</summary>
     public void Take(Rule rule, int key, int gone = -1)
     {
@@ -65,23 +65,24 @@ public sealed partial class ShortWar
     public void Leave() { if (Owed) Next(); }
     void Next() { Owed = false; Round = Math.Min(Round + 1, Fights - 1); }
 
-    public void Win(Recording rec, Tuning? t = null)
+    public void Win(Recording rec, Tuning? t = null) => Win(rec.Frames.Count == 0 || Round >= Fights - 1 ? new() : RivalEyes.Habits(rec, 0, t ?? new()));
+    /// <param name="seen">What each kind of your units was seen doing.</param>
+    public void Win(Dictionary<UnitKind, Habit> seen)
     {
-        if (Over || Owed) return; Watch(rec, t); if (Round >= Fights - 1) { Over = Won = true; return; } Owed = true;
+        if (Over || Owed) return; if (Round >= Fights - 1) { Over = Won = true; return; } Shown.Add(seen.Where(x => x.Value.Shots > 0).ToDictionary(x => x.Key, x => x.Value)); Owed = true;
     }
     /// <summary>The same fight again, exactly as it was, until there are no more chances.</summary>
-    public void Lose(Recording rec, Tuning? t = null)
+    public void Lose(Recording? rec = null, Tuning? t = null)
     {
-        if (Over || Owed) return; Watch(rec, t); if (Left > 0) { Left--; return; } Over = true; Gift = WarRules.Worth(Theirs(Round)).FirstOrDefault(r => !WarRules.Same(r, Own))?.Clone();
+        if (Over || Owed) return; if (Left > 0) { Left--; return; } Over = true; Gift = Offered(Round).FirstOrDefault(r => !WarRules.Same(r, Own))?.Clone();
     }
-    void Watch(Recording rec, Tuning? t) { if (Round < Fights - 1 && rec.Frames.Count > 0) foreach (var (k, h) in RivalEyes.Habits(rec, 0, t ?? new())) Watched[k] = Habit.Blend(Watched.GetValueOrDefault(k), h); }
 
     // ---------------------------------------------------------------- saving
 
     static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
     public string ToJson() => JsonSerializer.Serialize(this, Opt);
     /// <summary>Whether a war that comes out of a save makes sense. If it doesn't, there is nothing to go on with.</summary>
-    [JsonIgnore] public bool Sound => Start >= 0 && Start < Starts.Length && Round is >= 0 and < Fights && Left is >= 0 and <= Chances && First is { Count: <= Places } && Second is { Count: <= Places } && Watched != null && (!Won || Over) && First.Concat(Second).All(WarRules.Sound);
+    [JsonIgnore] public bool Sound => Start >= 0 && Start < Starts.Length && Round is >= 0 and < Fights && Left is >= 0 and <= Chances && First is { Count: <= Places } && Second is { Count: <= Places } && Shown != null && Shown.All(d => d != null && d.Values.All(h => h != null)) && (!Won || Over) && First.Concat(Second).All(WarRules.Sound);
     /// <summary>Reads a war from a save. One that is broken gives a new war, and <paramref name="trouble"/> is the sentence that says so. An empty text is no war at all.</summary>
     public static ShortWar? FromJson(string s, out string trouble)
     {
@@ -98,8 +99,9 @@ public static class WarRules
     public static bool IsReflex(Rule r) => r.Do is Act.Dodge or Act.Sidestep or Act.ShootInRange;
     /// <summary>The same rule, whatever its numbers say: those can be changed at any time.</summary>
     public static bool Same(Rule a, Rule b) => a.Do == b.Do && a.Type == b.Type && a.For > 0 == b.For > 0 && a.When.Where(c => c.Kind != Cond.Always).Select(c => (c.Kind, c.Type)).OrderBy(x => x).SequenceEqual(b.When.Where(c => c.Kind != Cond.Always).Select(c => (c.Kind, c.Type)).OrderBy(x => x));
-    /// <summary>Two rules that can't stand on one key, because the lower one would never be read.</summary>
-    public static bool Clash(Rule a, Rule b) => Same(a, b) || (!IsReflex(a) && !IsReflex(b) && a.IsAim == b.IsAim && RuleText.Closes(a) && RuleText.Closes(b));
+    /// <summary>Two rules that can't stand on one key, because the lower one would never be read: the same rule twice, two that take every case, or two things to do at the same moment, like stepping closer and backing away while reloading.</summary>
+    public static bool Clash(Rule a, Rule b) => Same(a, b) || (!IsReflex(a) && !IsReflex(b) && a.IsAim == b.IsAim && (RuleText.Closes(a) ? RuleText.Closes(b) : !a.IsAim && Moment(a).SequenceEqual(Moment(b))));
+    static IEnumerable<(Cond, UnitKind?)> Moment(Rule r) => r.When.Where(c => c.Kind != Cond.Always).Select(c => (c.Kind, c.Type)).OrderBy(x => x);
     /// <summary>What everybody does anyway and nobody has to win.</summary>
     static bool Plain(Rule r) => RuleText.Always(r) && r.Do is Act.AimNearest or Act.Shoot or Act.ShootStraight && r.When.All(c => c.Kind == Cond.Always);
     /// <summary>The rules of a package that are worth taking.</summary>
