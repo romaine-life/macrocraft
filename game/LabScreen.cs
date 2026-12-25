@@ -82,7 +82,7 @@ public partial class LabScreen : Control
         if (!_bare) _va.Clicked += PickUnit; _vb.Clicked += id => _vb.Picked = id;
         _banner = Ui.Label("", 24); _because = Ui.Label("", 18, null, true); _because.CustomMinimumSize = new(560, 0); _banner.HorizontalAlignment = _because.HorizontalAlignment = HorizontalAlignment.Center; _solvedBtn = MenuParts.GoSmall("Next drill", NextDrill, "Enter"); _solvedBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _bannerBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; _bannerBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .88f), 12, 6)); var said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; said.AddThemeConstantOverride("separation", 4); _bannerBox.AddChild(said.With(_banner, _because, _solvedBtn)); _va.AddChild(_bannerBox); _bannerBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.GrowHorizontal = GrowDirection.Both; _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.OffsetBottom = -14; _bannerBox.OffsetTop = -14;
-        if (_bare) _spare.With(_squads, _shared, _whyBox, Controls(), _score, _history, _piles); else right.With(Controls(), Bottom()); AddChild(_spare); Pick(_sel); Rerun(0); Retest(true);
+        if (_bare) _spare.With(_squads, _shared, _whyBox, Controls(), _score, _history, _hands, _piles); else right.With(Controls(), Bottom()); AddChild(_spare); Pick(_sel); Rerun(0); Retest(true);
     }
 
     /// <summary>
