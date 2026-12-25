@@ -12,12 +12,13 @@ public sealed partial class Inquest
     sealed class Tally
     {
         public int Ticks, Alone, Jammed, Shots, Gaps, Planted, Hits, Blocked, Lost, Killed, Hooked, HookedDead; public float Taken, Dealt, Shell, Chased, Still, Walked, Blast, Close;
-        public readonly int[] HitKind = new int[Enum.GetValues<UnitKind>().Length]; public readonly Dictionary<(Part Part, int Rule), int> Ran = new();
+        /// <summary>Hits by the kind they landed on, and the same for only those made while another kind of the same band was still standing. Then there was a choice.</summary>
+        public readonly int[] HitKind = new int[Enum.GetValues<UnitKind>().Length], Chosen = new int[Enum.GetValues<UnitKind>().Length]; public int Choices; public readonly Dictionary<(Part Part, int Rule), int> Ran = new();
         public void Add(Tally a)
         {
             Ticks += a.Ticks; Alone += a.Alone; Jammed += a.Jammed; Shots += a.Shots; Gaps += a.Gaps; Planted += a.Planted; Hits += a.Hits; Blocked += a.Blocked; Lost += a.Lost; Killed += a.Killed; Hooked += a.Hooked; HookedDead += a.HookedDead;
             Taken += a.Taken; Dealt += a.Dealt; Shell += a.Shell; Chased += a.Chased; Still += a.Still; Walked += a.Walked; Blast += a.Blast; Close += a.Close;
-            for (int i = 0; i < HitKind.Length; i++) HitKind[i] += a.HitKind[i]; foreach (var (k, n) in a.Ran) Ran[k] = Ran.GetValueOrDefault(k) + n;
+            for (int i = 0; i < HitKind.Length; i++) { HitKind[i] += a.HitKind[i]; Chosen[i] += a.Chosen[i]; } Choices += a.Choices; foreach (var (k, n) in a.Ran) Ran[k] = Ran.GetValueOrDefault(k) + n;
         }
     }
 
@@ -129,7 +130,7 @@ public sealed partial class Inquest
                             if (Stood(a.U)) x.Still += e.Value; else if (a.U.Vel.LengthSquared() > .3f && a.U.Order.Kind == OrderKind.Move && a.U.RuleIndex < 0) x.Walked += e.Value; if (by == null) break; var st = by.U.S;
                             if (st.ShellSpeed > 0) x.Shell += e.Value; else if (by.U.Kind == UnitKind.Keg) x.Blast += e.Value; else { float plain = st.Damage * (1 + st.SurroundBonus * Math.Max(0, w.Sides(a.U) - 1)) * (e.Kind == EvKind.Blocked ? 1 - a.U.S.FrontBlock : 1); if (st.ChaseBonus > 0 && e.Value > plain * (1 + st.ChaseBonus / 2)) x.Chased += e.Value; if (st.Range < 2 && a.U.S.Range >= 2) x.Close += e.Value; }
                         }
-                        else if (by is { U.Team: 0 } && by.U.Kind.IsSoldier()) { int g = by.U.Tag; Hits[g] = Hits.GetValueOrDefault(g) + 1; if (a.Way != null || w.IsTarget(e.Unit)) OnGoal[g] = OnGoal.GetValueOrDefault(g) + 1; var k = Of(by, a.Band); var x = At(k); x.Dealt += e.Value; x.Hits++; if (e.Kind == EvKind.Blocked) x.Blocked++; x.HitKind[(int)a.U.Kind]++; a.By = k; a.HitBy = e.Other; Blow(by.U.Tag, a.Band, now); }
+                        else if (by is { U.Team: 0 } && by.U.Kind.IsSoldier()) { int g = by.U.Tag; Hits[g] = Hits.GetValueOrDefault(g) + 1; if (a.Way != null || w.IsTarget(e.Unit)) OnGoal[g] = OnGoal.GetValueOrDefault(g) + 1; var k = Of(by, a.Band); var x = At(k); x.Dealt += e.Value; x.Hits++; if (e.Kind == EvKind.Blocked) x.Blocked++; x.HitKind[(int)a.U.Kind]++; if (w.Units.Exists(o => o.Team == 1 && o.Alive && o.Kind != a.U.Kind && o.Kind != UnitKind.Decoy && _all[o.Id].Band == a.Band)) { x.Choices++; x.Chosen[(int)a.U.Kind]++; } a.By = k; a.HitBy = e.Other; Blow(by.U.Tag, a.Band, now); }
                         else a.HitBy = 0;
                         break;
                     }

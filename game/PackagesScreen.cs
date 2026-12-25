@@ -32,6 +32,7 @@ public partial class PackagesScreen : CanvasLayer
         _edit.Sweeps = q => { if (_all == null) return; var f = _all.Fight().Build(); SweepCard.Open(this, q, f, Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _now)).ToArray(), false); };
         _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (_, now) => { _now = now; List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
         Choose(_battle != null ? Profile.Keyed(_battle.Sc).InOrder.FirstOrDefault() : Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
+        if (_battle is { Story.Cause: { } told } lost && Profile.Keyed(lost.Sc).InOrder.FirstOrDefault(p => p.Name == told.Package) is { } it) Choose(it); // After a loss, the one the card is about.
     }
 
     // ------------------------------------------------------------------ the way forward

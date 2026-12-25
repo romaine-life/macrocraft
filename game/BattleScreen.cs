@@ -19,6 +19,10 @@ public partial class BattleScreen : Node3D
     double _acc; bool _ended, _rush; float _speed = 1;
     /// <summary>This fight just gave the player a package.</summary>
     public bool Handed;
+    /// <summary>This fight has never been lost before, so the result only gives a push in the right direction, if the fight has one.</summary>
+    bool _firstLoss;
+    /// <summary>What to try next, for the result and for the next try.</summary>
+    public string? Advice => Handed && Sc.Lesson != "" ? Sc.Lesson : Story?.Advice is { } a ? _firstLoss && Sc.Nudge != "" ? Sc.Nudge : a : null;
     /// <summary>Where the player took over from a replay, in seconds. A win from there is practice and is not counted.</summary>
     public float? TookOverAt;
     public Story? Story;
@@ -136,7 +140,7 @@ public partial class BattleScreen : Node3D
     protected virtual void End()
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
-        if (TookOverAt == null) { Profile.Count(this, won); if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
+        if (TookOverAt == null) { Profile.Count(this, won); if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else _firstLoss = Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
         LookForChance(); Settle(); Ask(); _hud.ShowEnd(won);
     }
     /// <summary>Leaves the last clash in view, above the result.</summary>

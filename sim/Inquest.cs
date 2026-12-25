@@ -274,6 +274,6 @@ public sealed partial class Inquest
             var s = tries[best[b]].S; int copies = last.Contains(b) ? 2 * Copies : Copies; float mean = Mean(b, copies); int up = Enumerable.Range(0, copies).Count(c => gain[b, c] > .03f);
             bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add((s.Kind, s.Say(), first[best[b]], mean, ok)); if (ok) proven.Add((s, mean));
         }
-        if (proven.Count == 0) return null; float most = proven.Max(x => x.Gain); return proven.Where(x => x.Gain >= Near * most).OrderByDescending(x => Exact(x.S)).ThenByDescending(x => x.Gain).First();
+        if (proven.Count == 0) return null; float most = proven.Max(x => x.Gain); return proven.Where(x => x.Gain >= Near * most).OrderByDescending(x => Exact(x.S)).ThenByDescending(x => _s.LessonSquad > 0 && x.S.Tag == _s.LessonSquad).ThenByDescending(x => x.Gain).First();
     }
 }

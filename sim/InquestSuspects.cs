@@ -94,7 +94,7 @@ public sealed partial class Inquest
         {
             var kinds = Kinds(f, tag, band);
             foreach (var k in kinds) if (a.HitKind[(int)k] is var n && n >= (k == UnitKind.Decoy ? .25f : .4f) * a.Hits && kinds.Count > 1)
-                Add(Fault.Aim, Now(x => x.HitKind[(int)k] / (float)Math.Max(1, x.Hits)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
+                Add(Fault.Aim, Now(x => x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
         }
 
         // What the units did between shots.
@@ -224,7 +224,7 @@ public sealed partial class Inquest
         }
         if (said.Count < 2 && (story.Quiet ?? story.Hooks ?? reached ?? turn) is { } more) said.Add(more); if (said.Count == 0) return; story.Lines.Clear(); story.Lines.AddRange(said);
         // The fight's own advice only helps whoever made the mistake it is about. Where it hands out a package, it is no use to somebody who already carries one.
-        if (cause != null && _s.Lesson != "" && _s.Answers.Contains(cause.Kind) && (Edits || s!.Pack == null || cause.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)) story.Advice = _s.Lesson;
+        if (cause != null && _s.Lesson != "" && _s.Answers.Contains(cause.Kind) && (_s.LessonSquad == 0 || s!.Tag < 0 || s.Tag == _s.LessonSquad) && (Edits || s!.Pack == null || cause.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)) story.Advice = _s.Lesson;
     }
     static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 

@@ -195,7 +195,7 @@ public class KeyTests
     {
         // Every key is moved, so whatever is taken for a key shows up in brackets. A key is named where a sentence or a part of it starts, or after words like "press". A letter anywhere else, as in "Plan B", is more likely not one.
         var k = new KeyMap(); foreach (var a in KeyMap.Actions) k.Put(a.Id, "[" + a.Id + "]"); int named = 0;
-        foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (string t in new[] { s.Brief, s.Hint, s.Lesson })
+        foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (string t in new[] { s.Brief, s.Hint, s.Nudge, s.Lesson })
         {
             string said = k.InWords(t);
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(said, @"\[\w+\]")) { named++; Assert.True(System.Text.RegularExpressions.Regex.IsMatch(said[..m.Index], @"(^|[.,:;!?(] ?|\b([Pp]ress|[Hh]old|[Tt]ap|[Uu]se|[Ww]ith|and|or|then|on) )$"), $"Is {m.Value} a key in \"{said}\"?"); }

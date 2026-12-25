@@ -84,7 +84,7 @@ public sealed partial class Profile
     public static void Remember(BattleScreen b)
     {
         if (!b.Remembers || b.Rec == null) return; GaveUp(b); var had = LastTry.Of(b.Rec, b.PlaceOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
-        if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; if (b.Over && b.World.Winner != 0 && b.TookOverAt == null) I.Told[b.Sc.Id] = (b.Handed ? b.Sc.Lesson : b.Story?.Advice) ?? ""; Save();
+        if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; if (b.Over && b.World.Winner != 0 && b.TookOverAt == null) I.Told[b.Sc.Id] = b.Advice ?? ""; Save();
     }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>
     public static bool Knows(Scenario s) => s.Id == FightMaker.Id ? !s.Squads.Any(q => q is { Team: 1, Package: { } p } && MakerScreen.Secret(p)) : I.LostTo.Contains(s.Id) || I.Won.Contains(s.Id);

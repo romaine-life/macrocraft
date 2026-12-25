@@ -22,8 +22,12 @@ public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, 
 public sealed partial class Scenario
 {
     public string Id = "", Title = "", Brief = "", Lesson = "", Hint = "";
+    /// <summary>What the result says in place of the lesson after the very first loss, for a fight whose lesson gives the answer away. The lesson itself comes with the second loss.</summary>
+    public string Nudge = "";
     /// <summary>The mistakes the lesson is about. After a loss it is only given to a player who was shown to have made one of them.</summary>
     public Fault[] Answers = [];
+    /// <summary>The squad the lesson is about, or 0 if it is about nobody in particular. When several causes mattered about as much, the one about this squad is told, and the lesson never stands under a cause that is about another squad.</summary>
+    public int LessonSquad;
     public float Width = 48, Height = 32; public Wall[] Walls = []; /// <summary>Paint and light only.</summary>
     public TableTop Table;
     public List<Squad> Squads = new();
