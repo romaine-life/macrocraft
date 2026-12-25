@@ -251,12 +251,9 @@ public partial class LabScreen : Control
 
     void Drilled(Test t)
     {
-        if (_drill == null || !t.Fixed.Result.Passed) return; var used = t.B.Fight.Packages; if (Ours(Sc).All(i => RulesOf(used[i]) == RulesOf(_drill.Answer))) return;
-        // Trying other enemies is welcome, but beating an easier one does not solve the drill.
-        if (Enumerable.Range(0, used.Length).Any(i => Sc.Squads[i].Team == 1 && RulesOf(used[i]) != RulesOf(Sc.Squads[i].Package))) return;
+        if (_drill == null || !t.Fixed.Result.Passed || !_drill.Counts(t.B.Fight.Packages)) return;
         bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (first) Sfx.Play("win", .7f); Profile.Save();
     }
-    static string RulesOf(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
 
     // ------------------------------------------------------------------ words
 

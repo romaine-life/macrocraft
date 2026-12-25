@@ -4,7 +4,15 @@ namespace Macrocraft.Sim;
 /// <summary>A small exercise that teaches one idea: a fixed fight, a goal, a package that is not good enough, and one that is.</summary>
 public sealed record Drill(string Id, string Title, string Idea, string[] Hints, Scenario Scenario, Goal Goal, Package Starter, Package Answer)
 {
-    public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Scenario.Squads[i] is { Team: 0, Package: null }) f.Packages[i] = p ?? Starter; return f; }
+    public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Taught(i)) f.Packages[i] = p ?? Starter; return f; }
+    /// <summary>Friends that bring a package of their own are only there to help.</summary>
+    bool Taught(int squad) => Scenario.Squads[squad] is { Team: 0, Package: null };
+    /// <summary>Whether a win with these packages solves the drill. Trying other enemies is welcome, but beating an easier one teaches nothing, and neither does taking over the answer.</summary>
+    public bool Counts(IReadOnlyList<Package?> used)
+    {
+        bool own = false; for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; else own |= Taught(i) && Rules(used[i]) != Rules(Answer); return own;
+        static string Rules(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
+    }
 }
 
 public static partial class Drills

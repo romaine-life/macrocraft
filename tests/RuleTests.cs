@@ -345,4 +345,11 @@ public class RuleTests
         // This only reminds whoever adds a piece to add its test above.
         Assert.Equal(36, Enum.GetValues<Cond>().Length); Assert.Equal(32, Enum.GetValues<Act>().Length);
     }
+
+    [Theory, MemberData(nameof(LabTests.DrillIds), MemberType = typeof(LabTests))] public void ADrillIsSolvedWithYourOwnPackageAgainstItsOwnEnemy(string id)
+    {
+        var d = Drills.All.First(x => x.Id == id); var mine = d.Answer.Clone(); mine.Attack.Add(new(Act.Shoot)); var f = d.Fight(mine); Assert.True(d.Counts(f.Packages));
+        var renamed = d.Answer.Clone(); renamed.Name = "My own"; Assert.False(d.Counts(d.Fight(renamed).Packages));
+        for (int i = 0; i < f.Packages.Length; i++) if (d.Scenario.Squads[i].Team == 1) { var was = f.Packages[i]; f.Packages[i] = new() { Attack = [new(Act.Shoot), new(Act.Shoot), new(Act.Shoot)] }; Assert.False(d.Counts(f.Packages)); f.Packages[i] = was; }
+    }
 }

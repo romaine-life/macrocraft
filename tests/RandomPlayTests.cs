@@ -32,14 +32,18 @@ public class RandomPlayTests
 
     [Theory, MemberData(nameof(Fights))] public void AFightWithRandomOrdersNeverBreaksAndReplaysExactly(string id, int seed)
     {
-        var sc = Campaign.All.First(s => s.Id == id); var r = new Random(seed * 7919 + id.Length); var t = new Tuning(); var w = sc.Build(t.Clone()); var packs = Enumerable.Range(0, 6).Select(_ => Odd(r)).Append(new Package()).Append(null).ToArray(); var was = new List<string> { State(w) };
+        var sc = Campaign.All.First(s => s.Id == id); var r = new Random(seed * 7919 + id.Length); var t = new Tuning(); var w = sc.Build(t.Clone()); var packs = Enumerable.Range(0, 6).Select(_ => Odd(r)).Append(new Package()).Append(null).ToArray(); var was = new List<string> { State(w) }; var rec = new Recording(); rec.Add(w);
         // Some orders are carried out at once, as they are while the game is paused, and the rest on the next step.
         while (w.Winner < 0 && w.Tick < 900)
         {
             if (r.Next(10) == 0) for (int n = r.Next(1, 4); n > 0; n--) { w.Issue(Order(r, w, packs)); if (r.Next(2) == 0) w.Flush(); }
-            w.Step(); was.Add(State(w)); Frame.Of(w);
+            // Asking the units what they are thinking must not change what they do.
+            w.Watching = r.Next(3) == 0 ? (u, near) => w.Think(u, near, u.Package) : null; w.Step(); was.Add(State(w)); rec.Add(w);
             foreach (var u in w.Units) Assert.True(u.Pos.X >= 0 && u.Pos.Y >= 0 && u.Pos.X <= sc.Width && u.Pos.Y <= sc.Height && float.IsFinite(u.Facing) && float.IsFinite(u.Hp), $"{u.Kind} {u.Id} at {u.Pos}, facing {u.Facing}, health {u.Hp}, tick {w.Tick}");
         }
+        Assert.NotEmpty(w.Log);
         foreach (float share in new[] { .3f, .7f, 1 }) { int at = (int)(w.Tick * share); Assert.Equal(was[at], State(World.Rerun(sc, t, w.Log, at))); }
+        // What the player is told afterwards has to cope with any fight as well.
+        var story = Story.Of(rec, t, w.Winner, w.Protect); Assert.NotEmpty(story.Lines); Assert.All(story.Lines, l => Assert.DoesNotMatch("NaN|∞|-[0-9]|  ", l)); LastTry.Of(rec, _ => -1); for (int i = 0; i < 5; i++) { var at = Story.Action(rec, r.Next(rec.Frames.Count)); Assert.True(float.IsFinite(at.X) && float.IsFinite(at.Y)); }
     }
 }
