@@ -14,9 +14,9 @@ public partial class TableGuest : Node3D
     {
         ["theta"] = 50, ["back"] = 3.9f, ["side"] = 1, ["high"] = 1.25f, ["pitch"] = 6.3f, ["fov"] = 38,
         ["out"] = 7, ["size"] = 6.6f, ["sink"] = .5f, ["off"] = 0, ["turn"] = 0,
-        ["sun"] = .1f, ["air"] = .1f, ["rim"] = .8f, ["fogA"] = 7, ["fogB"] = 44, ["fog"] = 1, ["fogC"] = 1,
+        ["sun"] = .1f, ["lamp"] = 0, ["air"] = .1f, ["rim"] = .8f, ["fogA"] = 7, ["fogB"] = 44, ["fog"] = 1, ["fogC"] = 1,
         ["backL"] = 26, ["backR"] = 20, ["round"] = 40, ["up"] = 3.6f, ["bounce"] = .35f, ["glow"] = 5, ["ink"] = .55f, ["waist"] = .8f, ["edge"] = .45f, ["deep"] = 1.3f,
-        ["endOff"] = 1.5f, ["endOut"] = 6, ["endHigh"] = 3, ["endBack"] = 20, ["endSize"] = 4.4f, ["endPitch"] = 5, ["endFov"] = 38, ["endRake"] = .45f, ["lean"] = 20, ["step"] = 1,
+        ["endOff"] = 1.5f, ["endOut"] = 6, ["endHigh"] = 3, ["endBack"] = 20, ["endSize"] = 5.4f, ["endPitch"] = 3, ["endFov"] = 38, ["endRake"] = .45f, ["lean"] = 20, ["step"] = 1,
         ["halo"] = .55f, ["tight"] = 3.2f, ["shafts"] = 1, ["haloY"] = 2, ["mist"] = .25f, ["mistX"] = -1.2f, ["rake"] = 8, ["rakeY"] = 2.4f, ["blur"] = 0, ["blurAt"] = 4.4f, ["bar"] = 104,
     };
 
@@ -65,7 +65,7 @@ public partial class TableGuest : Node3D
 
     // ------------------------------------------------------------------ the figure and its light
 
-    Node3D _seat = null!, _figure = null!; readonly List<SpotLight3D> _behind = new(); readonly List<(Light3D L, float Full)> _room = new(); ShaderMaterial _paint = null!, _halo = null!, _mist = null!;
+    Node3D _seat = null!, _figure = null!; readonly List<SpotLight3D> _behind = new(); readonly List<(Light3D L, float Full, Color Colour)> _room = new(); ShaderMaterial _paint = null!, _halo = null!, _mist = null!;
     Godot.Environment _air = null!; float _airFull; readonly List<Node3D> _army = new(); bool _built;
 
     bool Build()
@@ -76,7 +76,8 @@ public partial class TableGuest : Node3D
         // Rusk's helm is open at the back, and what shines behind him must not shine out of it.
         if (_who == "rusk") _figure.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = .43f, Height = .86f, RadialSegments = 24, Rings = 12 }, Position = new(-.1f, 2.08f, 0), MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Colors.Black, DisableFog = true }, Layers = Own, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // Two hard lamps behind them, a little of the lamp over the table from below, and one that comes past them and rakes over the ground toward the player.
-        SpotLight3D Lamp(Color c, float wide, uint on, bool shadow) { var l = new SpotLight3D { LightColor = c, SpotAttenuation = 0, SpotAngle = wide, SpotAngleAttenuation = .5f, SpotRange = 200, LightCullMask = on, ShadowCasterMask = on, ShadowEnabled = shadow && !plain, LightEnergy = 0 }; AddChild(l); _behind.Add(l); return l; }
+        // Even in the lowest quality the figure shades itself: without that the lamps behind it shine right through, and it is no dark shape any more.
+        SpotLight3D Lamp(Color c, float wide, uint on, bool shadow) { var l = new SpotLight3D { LightColor = c, SpotAttenuation = 0, SpotAngle = wide, SpotAngleAttenuation = .5f, SpotRange = 200, LightCullMask = on, ShadowCasterMask = on, ShadowEnabled = shadow && (on == Own || !plain), LightEnergy = 0 }; AddChild(l); _behind.Add(l); return l; }
         Lamp(_tint.Lightened(.15f), 21, Own, true); Lamp(_tint.Lightened(.1f), 21, Own, true); Lamp(new("ffcf96"), 34, Own, false); Lamp(_tint.Lightened(.35f), 40, ~Own, true);
         ShaderMaterial Air(float ground) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/guest_glow.gdshader") }; m.SetShaderParameter("soft", Terrain.Soft); m.SetShaderParameter("tint", Linear(_tint)); m.SetShaderParameter("ground", ground); return m; }
         void Sheet(Vector2 size, Vector3 at, ShaderMaterial m) => _seat.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = size }, Position = at, RotationDegrees = new(0, 90, 0), MaterialOverride = m, Layers = Own, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -85,14 +86,16 @@ public partial class TableGuest : Node3D
         _air = View.GetChildren().OfType<WorldEnvironment>().First().Environment; _airFull = _air.AmbientLightEnergy; View.Steer = Steer; return true;
     }
     /// <summary>The lamps of the room never touch them. Asked again each time they come, as a lamp may have been lit since.</summary>
-    void Room() { foreach (var l in View.GetChildren().OfType<Light3D>()) if (_room.All(r => r.L != l)) { l.LightCullMask &= ~Own; l.ShadowCasterMask &= ~Own; _room.Add((l, l.LightEnergy)); } }
+    void Room() { foreach (var l in View.GetChildren().OfType<Light3D>()) if (_room.All(r => r.L != l)) { l.LightCullMask &= ~Own; l.ShadowCasterMask &= ~Own; _room.Add((l, l.LightEnergy, l.LightColor)); } }
     /// <summary>Their colour as light: deeper than as paint, because haze and film both wash it out.</summary>
     static Vector3 Linear(Color c) { c = Color.FromHsv(c.H, Math.Min(1, c.S * K["deep"]), 1).SrgbToLinear(); return new(c.R, c.G, c.B); }
 
     /// <summary>How much of the room is given over to them, from the light the player fights in to near darkness, and how much of them can be seen.</summary>
     void Light(float dark, float seen)
     {
-        foreach (var (l, full) in _room) if (IsInstanceValid(l)) l.LightEnergy = full * Mathf.Lerp(1, l == _room[0].L ? K["sun"] : K["rim"], dark); _air.AmbientLightEnergy = _airFull * Mathf.Lerp(1, K["air"], dark);
+        // The lamp over the table sets its own strength in every picture, so that one is turned down by its colour.
+        foreach (var (l, full, colour) in _room) if (IsInstanceValid(l)) { if (l is SpotLight3D) l.LightColor = colour * Mathf.Lerp(1, K["lamp"], dark); else l.LightEnergy = full * Mathf.Lerp(1, l == _room[0].L ? K["sun"] : K["rim"], dark); }
+        _air.AmbientLightEnergy = _airFull * Mathf.Lerp(1, K["air"], dark);
         _air.FogEnabled = dark > .01f; _air.FogMode = Godot.Environment.FogModeEnum.Depth; _air.FogDepthBegin = K["fogA"]; _air.FogDepthEnd = K["fogB"]; _air.FogDepthCurve = K["fogC"]; _air.FogDensity = K["fog"] * dark; _air.FogLightColor = new Color("060606").Lerp(_tint.Darkened(.9f), .6f); _air.FogSkyAffect = 0; _air.FogSunScatter = 0; _air.FogAerialPerspective = 0;
         float[] full_ = [K["backL"], K["backR"], K["bounce"], K["rake"] * dark * (_part == Part.Staying ? K["endRake"] : 1)]; for (int i = 0; i < _behind.Count; i++) { var l = _behind[i]; l.LightEnergy = full_[i] * seen; l.Visible = l.LightEnergy > .001f; }
         _paint.SetShaderParameter("glow", K["glow"] * seen); _paint.SetShaderParameter("ink", K["ink"]); _paint.SetShaderParameter("waist", K["waist"] + (_who == "rusk" ? .35f : 0)); /* He is as broad as he is high, and all of that lit is a ball. */ _paint.SetShaderParameter("edge", K["edge"] * seen); _halo.SetShaderParameter("tight", K["tight"]); _halo.SetShaderParameter("power", K["halo"] * seen); _halo.SetShaderParameter("shafts", K["shafts"]); _mist.SetShaderParameter("power", K["mist"] * seen);
@@ -135,7 +138,7 @@ public partial class TableGuest : Node3D
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         // The key that opened the round has done its work. Without this it would go on and start the clock behind the picture.
-        GetViewport().SetInputAsHandled(); _part = Part.Opening; _t = 0; _home = View.Focus; SetProcessInput(true); _colours = View.PackageTint; View.PackageTint = null; View.Selected = new(); foreach (var l in _b.GetChildren().OfType<CanvasLayer>()) if (l.Visible) _desk.Add(l); Fade(0);
+        GetViewport().SetInputAsHandled(); _part = Part.Opening; _t = 0; _home = View.Focus; SetProcessInput(true); _colours = View.PackageTint; View.PackageTint = null; View.Selected = new(); foreach (var l in _b.GetChildren().OfType<CanvasLayer>()) if (l.Visible && l is not Lamp) _desk.Add(l); Fade(0); // the lamp darkens the corners and cannot do that halfway, so it does it here too
         // Their army stands where it always starts, as small shapes in the dark. The fog would hide it.
         var now = _b.Now; for (int i = 0; i < now.Units.Length; i++) if (now.Units[i] is { Team: 1 } u && !now.Seen[i]) { var m = Models.Build(u.Kind, 1, u.Radius); m.Root.Position = BattleView.W(u.Pos); m.Body.Rotation = new(0, -u.Facing, 0); if (u.Kind == UnitKind.Rifle) m.Arm.Rotation = default; AddChild(m.Root); _army.Add(m.Root); }
         if (Quality.Now != Detail.Low && K["blur"] > 0) View.Cam.Attributes = _lens = new CameraAttributesPractical(); GetViewport().UseDebanding = true; Frame_(); Words(); Show_(0); Sfx.Play("boom", .28f, .5f); if (Main.Auto != null) GD.Print($"guest: set up in {clock.ElapsedMilliseconds} ms");
@@ -157,7 +160,7 @@ public partial class TableGuest : Node3D
         AddChild(_veil = new CanvasLayer { Layer = 4 }); var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; _veil.AddChild(root.Full()); ColorRect Bar() => new() { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
         root.AddChild(new TextureRect { Texture = new GradientTexture2D { Width = 256, Height = 256, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .45f), FillTo = new(1.02f, 1.02f), Gradient = new() { Offsets = [0, .5f, 1], Colors = [new(0, 0, 0, 0), new(0, 0, 0, .06f), new(0, 0, 0, .78f)] } }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore }.Full());
         root.With(_top = Bar(), _low_ = Bar()); _top.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide); _low_.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
-        var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End }; v.AddThemeConstantOverride("separation", 4); var name = MenuParts.Small(Rivals.Get(_who).Name, _tint.Lightened(.2f), 18); var line = Ui.Label($"\"{_line}\"", 30, Colors.White); foreach (var l in new[] { name, line }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); l.AddThemeConstantOverride("shadow_outline_size", 8); }
+        var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End }; v.AddThemeConstantOverride("separation", 4); var name = MenuParts.Small(Rivals.All.FirstOrDefault(r => r.Id == _who)?.Name ?? _who, _tint.Lightened(.2f), 18); var line = Ui.Label($"\"{_line}\"", 30, Colors.White); foreach (var l in new[] { name, line }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); l.AddThemeConstantOverride("shadow_outline_size", 8); }
         _words = v.With(name, line); root.AddChild(_words); _words.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide); _words.OffsetTop = -240; _words.OffsetBottom = -MathF.Max(16, (K["bar"] - 78) / 2); root.AddChild(_black = Bar()); _black.Full();
     }
 
@@ -185,10 +188,12 @@ public partial class TableGuest : Node3D
     /// <summary>A second and a half is short for a long line, so it stays a little longer under the top edge, where nothing else is before a round begins.</summary>
     void Echo()
     {
-        var l = Ui.Label($"\"{_line}\"", 20, _tint.Lightened(.45f)); l.Theme = Ui.Theme; l.HorizontalAlignment = HorizontalAlignment.Center; l.MouseFilter = Control.MouseFilterEnum.Ignore; l.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); l.AddThemeConstantOverride("shadow_outline_size", 8); l.Modulate = Colors.Transparent;
-        var layer = new CanvasLayer { Layer = 4 }; AddChild(layer); layer.AddChild(l); l.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide); l.OffsetTop = 58; l.OffsetBottom = 92; _echo = l; _said = 0;
+        var l = Ui.Label($"\"{_line}\"", 19); l.HorizontalAlignment = HorizontalAlignment.Center; l.MouseFilter = Control.MouseFilterEnum.Ignore;
+        // On a plate like everything else up there, because sand and grass are too bright for loose words. It ends above the briefing, which begins at 91.
+        var look = (StyleBox)Skin.Plate(4).Duplicate(); look.ContentMarginLeft = look.ContentMarginRight = 14; look.ContentMarginTop = 2; look.ContentMarginBottom = 3; var card = new PanelContainer { Theme = Ui.Theme, MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = Colors.Transparent }; card.AddThemeStyleboxOverride("panel", look); card.AddChild(l);
+        var layer = new CanvasLayer { Layer = 4 }; AddChild(layer); layer.AddChild(card); card.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); card.GrowHorizontal = Control.GrowDirection.Both; card.OffsetTop = 53; card.OffsetBottom = 53; _echo = card; _said = 0;
     }
-    Label? _echo; float _said;
+    Control? _echo; float _said;
     void Linger(float dt) { if (_echo == null) return; _said += dt; if (_b.Started) _said = Math.Max(_said, 4); _echo.Modulate = new(1, 1, 1, Math.Clamp(_said / .3f, 0, 1) * Math.Clamp((4.4f - _said) / .4f, 0, 1)); if (_said >= 4.4f) { _echo.GetParent().QueueFree(); _echo = null; } }
 
     // ------------------------------------------------------------------ after a round
@@ -204,7 +209,10 @@ public partial class TableGuest : Node3D
         Room(); _part = Part.Staying; _t = _lean = _step = 0; _b.Moved(); _left = View.Focus; var f = _b.Now; _clash = Story.Action(_b.Rec, _b.Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y));
         foreach (var l in _b.GetChildren().OfType<CanvasLayer>()) foreach (var c in l.GetChildren()) if (c is Overlay or FlagWords or GoalMarks or GoalBar) _quiet.Add((CanvasItem)c); else if (c is Hud h) foreach (var part in h.GetChildren()) if (part is TopBar or Minimap) _quiet.Add((CanvasItem)part);
         var c0 = BattleView.W(new(Math.Clamp(_clash.X, 7, _b.Sc.Width - 7), _clash.Y)); float size = K["endSize"] * (c0.Z + K["endBack"] + K["endOut"]) / 42; var at = new Vector3(c0.X + K["endOff"], -.6f - K["sink"] * size, -K["endOut"]); var eye = new Vector3(c0.X - K["endOff"], K["endHigh"], c0.Z + K["endBack"]);
-        Seat(at, eye, size); float down = K["endPitch"] * MathF.PI / 180; var ahead = ((at - eye) with { Y = 0 }).Normalized(); float far = ((at - eye) with { Y = 0 }).Length(); _low = Shot.Of(eye, eye + (ahead * MathF.Cos(down) - new Vector3(0, MathF.Sin(down), 0)) * far, K["endFov"]);
+        Seat(at, eye, size); float down = K["endPitch"] * MathF.PI / 180; var ahead = ((at - eye) with { Y = 0 }).Normalized(); float far = ((at - eye) with { Y = 0 }).Length();
+        // The result stands at the right, so the camera looks a little past them, and they are in the middle of what is left free.
+        var v = GetViewport().GetVisibleRect().Size; float past = MathF.Atan((1 - 2 * ResultCard.Free(v).X / v.X) * MathF.Tan(K["endFov"] * MathF.PI / 360) * v.X / v.Y); ahead = ahead.Rotated(Vector3.Up, -past);
+        _low = Shot.Of(eye, eye + (ahead * MathF.Cos(down) - new Vector3(0, MathF.Sin(down), 0)) * far, K["endFov"]);
     }
     static float Ease(float from, float to, float t) { t = Math.Clamp((t - from) / (to - from), 0, 1); return t * t * (3 - 2 * t); }
     /// <summary>How long they are there after a round the player won: down, a look, and away.</summary>
@@ -245,10 +253,16 @@ public partial class TableGuest : Node3D
 
     // ------------------------------------------------------------------ for looking at it
 
+    /// <summary>For looking at a face nobody plays against here yet: whoever it is comes to the table of the fight that is open.</summary>
+    static async void Bring(string who)
+    {
+        InScripts = true; Expect(who); for (int i = 0; i < 900 && Made(who) == null; i++) await Main.I.ToSignal(Main.I.GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (AutoPlay.Battle is not { } b || !IsInstanceValid(b)) return; foreach (var old in b.View.GetChildren().OfType<TableGuest>().ToList()) { old.Close(); old.Free(); } Meet(b, who, "Whatever they say goes here.");
+    }
     /// <summary>For scripts: "on" lets guests into scripted games. Anything else is NAME=NUMBER pairs: the picture holds still with those numbers, at a moment of the way up (rise=0 to 1) or of the end (end=SECONDS).</summary>
     public static void Script(string arg)
     {
-        if (arg is "on" or "") { InScripts = true; return; } float? rise = null, end = null;
+        if (arg is "on" or "") { InScripts = true; return; } if (!arg.Contains('=')) { Bring(arg); return; } float? rise = null, end = null;
         foreach (var ab in arg.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('='))) { float v = float.Parse(ab[1], System.Globalization.CultureInfo.InvariantCulture); if (ab[0] == "rise") rise = v; else if (ab[0] == "end") end = v; else if (K.ContainsKey(ab[0])) K[ab[0]] = v; else GD.PushError("No such number: " + ab[0]); }
         if (AutoPlay.Battle is not { } b || b.View.GetChildren().OfType<TableGuest>().FirstOrDefault() is not { _built: true, _part: not Part.Away } g) { GD.PushError("Nobody is at the table"); return; }
         g._frozen = true; if (end is { } e) { g.Fall(); g.Stay(e); } else { g._part = rise == null ? Part.Opening : Part.Rising; g.Frame_(); g.Show_(rise is { } r ? r * Rise : 1.2f); }
