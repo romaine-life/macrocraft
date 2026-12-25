@@ -10,6 +10,8 @@ public partial class BattleScreen : Node3D
     public readonly HashSet<int> Sel = new(); readonly Dictionary<int, HashSet<int>> _groups = new();
     public Package?[] Slots = new Package?[4]; public Frame Now = null!; Frame _prev = null!;
     double _acc; bool _aiming; Vector2? _dragFrom; Vector2 _mouse; bool _pan; ulong _lastGroupAt, _lastClickAt; int _lastGroup; bool _ended; float _speed = 1;
+    /// <summary>This fight just gave the player a package.</summary>
+    public bool Handed;
     Overlay _over = null!; Hud _hud = null!; BasePanel? _base; public V2? Alert; public bool ShowRules; public bool Aiming => _aiming; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
 
     public BattleScreen(Scenario s) => Sc = s;
@@ -57,7 +59,7 @@ public partial class BattleScreen : Node3D
 
     void End()
     {
-        bool won = World.Winner == 0; Sfx.Play(won ? "win" : "lose");
+        bool won = World.Winner == 0; Handed = Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id);
         Profile.Save(); _hud.ShowEnd(won);
     }

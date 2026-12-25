@@ -10,20 +10,20 @@ public static class Campaign
 
     static Scenario Overrun() => new()
     {
-        Id = "overrun", Title = "Overrun", Width = 44, Height = 30,
+        Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 44, Height = 30,
         Brief = "Six brawlers are coming for your eight rifles. A rifle that stands still reloads slowly, so move between shots.",
-        Hint = "Right-click moves. A, then click, attacks. When your hands aren't enough, press Q to hand your squad the Kite package, then attack.",
-        Lesson = "Press Q before you attack. Kite backs off while reloading and stops only to shoot.",
+        Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
+        Lesson = "Shoot, step back while reloading, shoot again. That's a lot of clicking, so here is a package that does it: Kite. Press Q to give it to your squad, then attack.",
         Given = { Packages.Kite() },
         Squads = { new(0, UnitKind.Rifle, 8, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 6, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() } },
     };
 
     static Scenario Ring() => new()
     {
-        Id = "ring", Title = "All sides", Width = 44, Height = 30,
-        Brief = "Four shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
-        Hint = "Your brawlers bunch up when they attack. Encircle makes each one take its own side.",
-        Lesson = "Encircle spreads your brawlers around one target at a time.",
+        Id = "ring", HandsFirst = true, Title = "All sides", Width = 44, Height = 30,
+        Brief = "Five shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
+        Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
+        Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press Q, then attack.",
         Given = { Packages.Encircle() },
         Squads = { new(0, UnitKind.Brawler, 7, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 5, 31, 15) { Attack = new(11, 15), Delay = 3, Package = Packages.Wall(), PerRow = 5 } },
     };

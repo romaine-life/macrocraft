@@ -26,6 +26,8 @@ public sealed class Scenario
     public List<Squad> Squads = new();
     public List<Package> Given = new();
     public bool CanEdit, Economy;
+    /// <summary>The first try is by hand. The package is handed over once the player has lost, or won without it.</summary>
+    public bool HandsFirst;
     public float SurviveFor, TimeLimit = 240;
     public float StartMinerals;
     public List<Vector2> Minerals = new(); public List<StandingOrder> StandingOrders = new(); public Vector2? Rally;

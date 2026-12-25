@@ -4,14 +4,14 @@ namespace Macrocraft.Game;
 
 public partial class Hud : Control
 {
-    readonly BattleScreen _b; readonly Label _clock = Ui.Label("", 22); readonly Label _sub = Ui.Label("", 16, Ui.Dim); readonly HBoxContainer _keys = new(); readonly VBoxContainer _rules = new(); PanelContainer _rulesPanel = null!;
+    readonly BattleScreen _b; readonly Label _clock = Ui.Label("", 22); readonly Label _sub = Ui.Label("", 16, Ui.Dim); readonly Label _money = Ui.Label("", 24, Ui.Accent); readonly HBoxContainer _keys = new(); readonly VBoxContainer _rules = new(); PanelContainer _rulesPanel = null!;
     readonly CenterContainer _center = new(); PanelContainer? _brief, _menu, _end; Control _replay = null!; HSlider _scrub = null!; bool _scrubbing; readonly List<(PanelContainer P, Label L, Package? Pkg)> _slotUi = new(); string _rulesFor = ""; readonly List<(Label L, Part P, int I)> _ruleLabels = new();
 
     public Hud(BattleScreen b) { _b = b; }
     public override void _Ready()
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme;
-        var top = new VBoxContainer { Position = new(20, 14), MouseFilter = MouseFilterEnum.Ignore }; top.AddThemeConstantOverride("separation", 0); AddChild(top.With(_clock, _sub));
+        var top = new VBoxContainer { Position = new(20, 14), MouseFilter = MouseFilterEnum.Ignore }; top.AddThemeConstantOverride("separation", 0); var topBox = new PanelContainer { Position = new(12, 10), MouseFilter = MouseFilterEnum.Ignore }; topBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .88f }, 9, 5)); AddChild(topBox.With(top.With(_clock, _sub, _money))); _money.Visible = _b.Sc.Economy;
         AddChild(new StrengthBar(_b)); AddChild(new Minimap(_b));
         _keys.MouseFilter = MouseFilterEnum.Ignore; AddChild(_keys); _keys.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _keys.GrowHorizontal = GrowDirection.Both; _keys.GrowVertical = GrowDirection.Begin; _keys.OffsetBottom = -16; _keys.OffsetTop = -16;
         _rulesPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(380, 0), Visible = false }; _rulesPanel.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .9f }, 12, 6)); _rules.AddThemeConstantOverride("separation", 3); _rulesPanel.AddChild(_rules); AddChild(_rulesPanel); _rulesPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight); _rulesPanel.GrowHorizontal = GrowDirection.Begin; _rulesPanel.OffsetTop = 16; _rulesPanel.OffsetRight = -16; _rulesPanel.OffsetLeft = -396;
@@ -22,8 +22,11 @@ public partial class Hud : Control
     {
         var v = new VBoxContainer { CustomMinimumSize = new(560, 0) }; v.AddThemeConstantOverride("separation", 12);
         v.With(Ui.Label(_b.Sc.Title, 34), Ui.Label(_b.Sc.Brief, 19, null, true));
-        if (_b.Sc.Hint != "") v.AddChild(Ui.Label(_b.Sc.Hint, 17, Ui.Dim, true));
-        v.AddChild(Ui.Btn("Start (Space)", _b.Begin, 22)); _brief = new PanelContainer(); AddChild(_brief.With(v)); _brief.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop); _brief.GrowHorizontal = GrowDirection.Both; _brief.OffsetTop = 60;
+        // Once a fight has been lost, its hint gives way to what the loss should have taught.
+        bool lost = Profile.I.LostTo.Contains(_b.Sc.Id); string tip = lost && _b.Sc.HandsFirst ? _b.Sc.Lesson : _b.Sc.Hint; if (tip != "") v.AddChild(Ui.Label(tip, 17, lost && _b.Sc.HandsFirst ? Ui.Accent : Ui.Dim, true));
+        v.AddChild(Ui.Btn("Start (Space)", _b.Begin, 22)); _brief = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        // To the right, because squads start on the left.
+        var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_right", 70); m.AddThemeConstantOverride("margin_top", 90); AddChild(m.Full()); m.AddChild(_brief.With(v));
     }
 
     void BuildReplay()
@@ -38,7 +41,7 @@ public partial class Hud : Control
     {
         if (_brief != null) _brief.Visible = !_b.Started; _replay.Visible = _b.Replaying; _keys.Visible = !_b.Replaying; if (_b.Replaying) { if (_end != null) _end.Visible = false; _scrub.MaxValue = _b.Rec.Frames.Count - 1; }
         _keys.Clear(); _slotUi.Clear(); string[] k = ["Q", "W", "E", "R"];
-        for (int i = 0; i < 4; i++) if (_b.Slots[i] is { } p) Slot(k[i], p.Name, p, i); Slot("T", "Manual", null, -1);
+        for (int i = 0; i < 4; i++) if (_b.Slots[i] is { } p) Slot(k[i], p.Name, p, i); if (_b.Slots.Any(p => p != null)) Slot("T", "Manual", null, -1);
     }
     void Slot(string key, string name, Package? p, int slot)
     {
@@ -49,7 +52,7 @@ public partial class Hud : Control
 
     public void Tick(float dt)
     {
-        var f = _b.Now; float t = f.Tick * World.Dt; _clock.Text = $"{_b.Sc.Title}   {(int)t / 60}:{(int)t % 60:00}"; _sub.Text = _b.Replaying ? "Replay" : _b.Paused ? "Paused" : _b.Sc.SurviveFor > 0 ? $"Hold out for {Math.Max(0, _b.Sc.SurviveFor - t):0} more seconds" : "";
+        var f = _b.Now; float t = f.Tick * World.Dt; _clock.Text = $"{_b.Sc.Title}   {(int)t / 60}:{(int)t % 60:00}"; _sub.Text = _b.Replaying ? "Replay" : _b.Paused ? "Paused" : _b.Sc.SurviveFor > 0 ? $"Hold out for {Math.Max(0, _b.Sc.SurviveFor - t):0} more seconds" : ""; _sub.Visible = _sub.Text != ""; if (_b.Sc.Economy) _money.Text = $"{f.Minerals:0} minerals   {f.Units.Count(u => u.Kind == UnitKind.Worker)} workers";
         if (_b.Replaying && !_scrubbing) _scrub.SetValueNoSignal(_b.ReplayAt);
         var sel = f.Units.Where(u => _b.Sel.Contains(u.Id)).ToList();
         foreach (var (p, l, pkg) in _slotUi)
@@ -82,7 +85,7 @@ public partial class Hud : Control
         var v = new VBoxContainer { CustomMinimumSize = new(520, 0) }; v.AddThemeConstantOverride("separation", 10); int left = _b.World.Units.Count(u => u.Team == 0);
         v.With(Ui.Label(won ? "Won" : "Lost", 40, won ? Ui.Good : Ui.Bad), Ui.Label(won ? $"{left} of yours still standing after {_b.World.Time:0} seconds." : "Same enemy next time. Use what you learned.", 19, null, true)); if (!won && _b.Sc.Lesson != "") v.AddChild(Ui.Label(_b.Sc.Lesson, 18, Ui.Dim, true));
         var all = Campaign.All.ToList(); int at = all.FindIndex(s => s.Id == _b.Sc.Id); var row = new HBoxContainer();
-        if (won && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20)); row.AddChild(Ui.Btn("Retry (Enter)", _b.Retry, 20)); row.AddChild(Ui.Btn(won ? "Watch replay" : "See where it turned", () => _b.StartReplay(won ? 0 : Math.Max(0, _b.Rec.TurningPoint() - 20)), 20)); row.AddChild(Ui.Btn("Leave", Main.I.ShowMenu, 20));
+        if (won && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20)); row.AddChild(Ui.Btn("Retry (Enter)", _b.Retry, 20)); if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent)); row.AddChild(Ui.Btn(won ? "Watch replay" : "See where it turned", () => _b.StartReplay(won ? 0 : Math.Max(0, _b.Rec.TurningPoint() - 20)), 20)); row.AddChild(Ui.Btn("Leave", Main.I.ShowMenu, 20));
         v.AddChild(row); _end = new PanelContainer(); _center.AddChild(_end.With(v));
     }
 

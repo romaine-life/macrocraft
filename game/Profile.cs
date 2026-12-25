@@ -30,8 +30,11 @@ public sealed class Profile
     /// <summary>Packages on offer in a fight: the ones it gives you, then your own once editing is unlocked.</summary>
     public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given.Where(g => Mine.All(m => m.Name != g.Name))).ToList() : s.Given.ToList();
 
+    public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
+
     public static Package?[] SlotsFor(Scenario s)
     {
+        if (ByHand(s)) return new Package?[4];
         var have = Available(s); var r = new Package?[4];
         if (s.CanEdit && I.Slots.TryGetValue(s.Id, out var names)) for (int i = 0; i < 4; i++) r[i] = have.Find(p => p.Name == names[i]);
         else for (int i = 0; i < 4 && i < s.Given.Count; i++) r[i] = have.Find(p => p.Name == s.Given[i].Name) ?? s.Given[i];

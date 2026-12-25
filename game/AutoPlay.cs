@@ -33,7 +33,7 @@ public partial class AutoPlay : Node
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
             case "say": GD.Print("auto: ", Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
-            case "quit": GetTree().Quit(); break;
+            case "quit": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }
     }
@@ -57,7 +57,7 @@ public partial class AutoPlay : Node
     /// <summary>Clicks the visible button whose label contains the text.</summary>
     void Press(string text)
     {
-        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase)) hit ??= b; foreach (var c in n.GetChildren()) Find(c); }
+        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (b.Text.Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !hit.Text.Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
         Find(GetTree().Root); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
         Click(hit.GetGlobalRect().GetCenter(), MouseButton.Left);
     }
