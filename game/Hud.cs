@@ -24,7 +24,7 @@ public partial class Hud : Control
         v.With(Ui.Label(_b.Sc.Title, 34), Ui.Label(_b.Sc.Brief, 19, null, true));
         // Once a fight has been lost, its hint gives way to what the loss should have taught.
         bool lost = Profile.I.LostTo.Contains(_b.Sc.Id); string tip = lost && _b.Sc.HandsFirst ? _b.Sc.Lesson : _b.Sc.Hint; if (tip != "") v.AddChild(Ui.Label(tip, 17, lost && _b.Sc.HandsFirst ? Ui.Accent : Ui.Dim, true));
-        v.AddChild(Ui.Btn("Start (Space)", _b.Begin, 22)); _brief = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(Ui.Btn("Start (Space)", _b.Begin, 22)); _brief = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkBegin };
         // To the right, because squads start on the left.
         var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_right", 70); m.AddThemeConstantOverride("margin_top", 90); AddChild(m.Full()); m.AddChild(_brief.With(v));
     }
@@ -41,7 +41,7 @@ public partial class Hud : Control
     {
         if (_brief != null) _brief.Visible = !_b.Started; _replay.Visible = _b.Replaying; _keys.Visible = !_b.Replaying; if (_b.Replaying) { if (_end != null) _end.Visible = false; _scrub.MaxValue = _b.Rec.Frames.Count - 1; }
         _keys.Clear(); _slotUi.Clear(); string[] k = ["Q", "W", "E", "R"];
-        for (int i = 0; i < 4; i++) if (_b.Slots[i] is { } p) Slot(k[i], p.Name, p, i); if (_b.Slots.Any(p => p != null)) Slot("T", "Manual", null, -1);
+        for (int i = 0; i < 4; i++) if (_b.Slots[i] is { } p) Slot(k[i], p.Name, p, i); else if (_b.Sc.CanEdit && !_b.Started) { var add = Ui.Btn($"{k[i]}   Choose a package", PackagesScreen.Toggle, 16); add.CustomMinimumSize = new(150, 0); _keys.AddChild(add); } if (_b.Slots.Any(p => p != null)) Slot("T", "Manual", null, -1);
     }
     void Slot(string key, string name, Package? p, int slot)
     {
@@ -58,7 +58,7 @@ public partial class Hud : Control
         foreach (var (p, l, pkg) in _slotUi)
         {
             int n = sel.Count(u => u.Team == 0 && u.Package == pkg), all = f.Units.Count(u => u.Team == 0 && u.Kind < UnitKind.Worker && u.Package == pkg); l.Text = all == 0 ? "nobody" : all == 1 ? "1 unit" : $"{all} units";
-            p.AddThemeStyleboxOverride("panel", Ui.Box(n > 0 ? new("35404a") : Ui.Panel with { A = .9f }, 10, 5, n > 0 ? Ui.Accent : Ui.Line, n > 0 ? 2 : 1));
+            p.AddThemeStyleboxOverride("panel", Ui.Box(n > 0 ? new("4a3a22") : Ui.Panel with { A = .9f }, 10, 5, n > 0 ? Ui.Accent : Ui.Line, n > 0 ? 2 : 1));
         }
         ShowRules(sel);
     }
@@ -77,7 +77,7 @@ public partial class Hud : Control
                 for (int i = 0; i < u.Package[part].Count; i++) { var l = Ui.Label(RuleText.Describe(u.Package[part][i]), 15, null, true); l.CustomMinimumSize = new(350, 0); _rules.AddChild(l); _ruleLabels.Add((l, part, i)); }
             }
         }
-        foreach (var (l, p, i) in _ruleLabels) { bool on = u.Part == p && u.Rule >= 0 && (u.Rule == i || u.Aim == i); l.AddThemeColorOverride("font_color", on ? Colors.White : new("8c979c")); l.AddThemeStyleboxOverride("normal", Ui.Box(on ? new("7a6326") : Colors.Transparent, 4, 3)); }
+        foreach (var (l, p, i) in _ruleLabels) { bool on = u.Part == p && u.Rule >= 0 && (u.Rule == i || u.Aim == i); l.AddThemeColorOverride("font_color", on ? Colors.White : new("9a8f7e")); l.AddThemeStyleboxOverride("normal", Ui.Box(on ? new("7a6326") : Colors.Transparent, 4, 3)); }
     }
 
     public void ShowEnd(bool won)

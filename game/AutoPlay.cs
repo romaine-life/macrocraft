@@ -38,6 +38,7 @@ public partial class AutoPlay : Node
             case "press": Press(arg); _wait = .2; break;
             case "move": Click(World(arg), MouseButton.Right); _wait = .05; break;
             case "attack": Key("A", true); Key("A", false); Click(World(arg), MouseButton.Left); _wait = .05; break;
+            case "attackall": foreach (var g in Battle!.World.StartGroups) { Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Battle.OrderAtEnemies(); } Key("F2", true); Key("F2", false); break;
             case "box": { var v = GetViewport().GetVisibleRect().Size; Drag(new(20, 120), new(v.X - 20, v.Y - 170)); _wait = .1; break; }
             case "until": if (Battle is { Over: false } && IsInstanceValid(Battle)) { _steps.Enqueue("until"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
@@ -68,9 +69,13 @@ public partial class AutoPlay : Node
     Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
     static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
     List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
+    bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }
+
     /// <summary>Clicks the visible button whose label contains the text.</summary>
     void Press(string text)
     {
+        // "a|b" presses whichever is there.
+        if (text.Contains('|')) { text = text.Split('|').FirstOrDefault(Has) ?? text; }
         Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (Says(b).Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !Says(hit).Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
         Find(TopLayer()); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
         Click(hit.GetGlobalRect().GetCenter(), MouseButton.Left);

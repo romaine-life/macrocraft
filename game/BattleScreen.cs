@@ -43,7 +43,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, true); } else { Paused = true; _acc = 0; } }
             else
             {
-                World.Step(); Rec.Add(World); Now = Rec.Frames[^1]; View.Play(Now, true); Notice();
+                if (_hunt && World.Tick % 45 == 0) Hunt(); World.Step(); Rec.Add(World); Now = Rec.Frames[^1]; View.Play(Now, true); Notice();
                 Sel.RemoveWhere(id => World.Get(id) == null);
                 if (Over && !_ended) { _ended = true; End(); }
             }
@@ -142,6 +142,18 @@ public partial class BattleScreen : Node3D
         Sel.UnionWith(got);
     }
 
+    /// <summary>For scripted runs: every squad attacks along its own row, and again whenever it runs out of orders.</summary>
+    public void OrderAtEnemies() => _hunt = true;
+    bool _hunt;
+    void Hunt()
+    {
+        foreach (var g in World.Units.Where(u => u.Team == 0 && u.Kind < UnitKind.Worker && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag))
+        {
+            var mid = g.Aggregate(V2.Zero, (a, u) => a + u.Pos) / g.Count(); var foe = World.Units.Where(u => u.Team == 1).MinBy(u => V2.Distance(u.Pos, mid));
+            if (Sc.Economy) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), Sc.Rally!.Value)); else if (foe != null) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos));
+        }
+    }
+
     int[] Own() => Sel.Where(id => World.Get(id) is { Team: 0 }).ToArray();
 
     void Order(OrderKind k, V2 at, int target, bool queue)
@@ -194,7 +206,7 @@ public partial class Overlay : Control
     readonly BattleScreen _b; public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     public override void _Draw()
     {
-        var taken = new List<Rect2>(); bool any = _b.Sel.Any(id => _b.World.GetAny(id) != null) && !_b.ShowRules; var f = _b.Now; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; bool all = _b.Replaying || _b.Over;
+        var lines = new Dictionary<(OrderKind, Vector2I, int), (Vector2 From, Vector2 To, int N)>(); var taken = new List<Rect2>(); bool any = _b.Sel.Any(id => _b.World.GetAny(id) != null) && !_b.ShowRules; var f = _b.Now; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; bool all = _b.Replaying || _b.Over;
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = f.Units[i]; if (!all && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
@@ -203,7 +215,7 @@ public partial class Overlay : Control
             {
                 DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs);
             }
-            if (sel && u.Team == 0 && !_b.Replaying && u.Order is OrderKind.Move or OrderKind.Attack) DrawLine(_b.View.Cam.UnprojectPosition(at), _b.View.Screen(u.OrderPoint), (u.Order == OrderKind.Move ? Ui.Good : Ui.Bad) with { A = .22f }, 1.5f, true);
+            if (sel && u.Team == 0 && !_b.Replaying && u.Order is OrderKind.Move or OrderKind.Attack) { var way = (u.Order, new Vector2I((int)(u.OrderPoint.X / 5), (int)(u.OrderPoint.Y / 5)), u.Tag); var was = lines.GetValueOrDefault(way); lines[way] = (was.From + _b.View.Cam.UnprojectPosition(at), was.To + _b.View.Screen(u.OrderPoint), was.N + 1); }
             if ((_b.ShowRules || _b.Replaying) && (!any || sel) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
             {
                 string s = RuleText.DescribeAct(u.Package[u.Part][u.Rule]); var size = font.GetStringSize(s, HorizontalAlignment.Left, -1, 13); var q = p + new Vector2(-size.X / 2, -8);
@@ -213,6 +225,8 @@ public partial class Overlay : Control
             }
             if (u.ShellComing && u.Team == 0) DrawString(font, p + new Vector2(-4, -8), "!", HorizontalAlignment.Left, -1, 26, Ui.Accent);
         }
+        // One line per squad and destination. A line per unit turns into a web.
+        foreach (var ((kind, _, _), (from, to, n)) in lines) { var c = (kind == OrderKind.Move ? Ui.Good : Ui.Bad) with { A = .4f }; DrawDashedLine(from / n, to / n, c, 2, 9); DrawCircle(to / n, 4, c); }
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .12f }); DrawRect(r, Ui.Good, false, 1.5f); }
         if (_b.Aiming) { DrawArc(_b.Mouse, 13, 0, MathF.Tau, 28, Ui.Bad, 2.5f, true); DrawLine(_b.Mouse - new Vector2(19, 0), _b.Mouse + new Vector2(19, 0), Ui.Bad, 1.5f); DrawLine(_b.Mouse - new Vector2(0, 19), _b.Mouse + new Vector2(0, 19), Ui.Bad, 1.5f); }
     }
