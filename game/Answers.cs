@@ -10,16 +10,25 @@ public static partial class Synth
 
     /// <summary>
     /// Soldiers do not talk here: they answer with what they carry, and each kind can be told by it. Picked, they get it ready. Given an order, they do it once, firmly, and set off:
-    /// two boots on the ground come after it. Short and quiet, but each has a clear ring somewhere between 1 and 4 kHz, where a battle leaves room.
+    /// their feet come after it, and those tell the kind too. Short and quiet, but each has a clear ring somewhere between 1 and 4 kHz, where a battle leaves room.
     /// </summary>
     static IEnumerable<Sound> Answers() => (from who in Speaks from told in new[] { false, true } from i in new[] { 0, 1, 2 } select (who, told, i)).AsParallel().AsOrdered().Select(x => Answer(x.who, x.told, x.i));
     static Sound Answer(UnitKind who, bool told, int i)
     {
         var t = new Take(told ? .42f : .46f, 400 + (int)who * 10 + (told ? 5 : 0) + i); float q = new[] { 1f, 1.045f, .96f }[i], late = new[] { 0, .012f, -.008f }[i]; Gear(t, who, told, q, late);
-        if (told) foreach (var (at, g) in new[] { (.15f + late, .8f), (.255f + late * 2, .55f) }) t.Tone(at, 150 * q, 74, 44, 34, g, .001f, .35f).Hiss(at, 260, 1500, 75, g * .55f, .002f);
+        if (told) { int n = 0; foreach (var (s, g, high) in Feet(who)) { float at = s + late * ++n, quick = MathF.Sqrt(high); t.Tone(at, 150 * q * high, 74 * high, 44, 34 * MathF.Max(.8f, quick), g, .001f, .35f).Hiss(at, 260 * high, 1500 * high, 75 * quick, g * .55f, .002f); } }
         // Heavy gear is low, and low sounds drown first.
         return t.Drive(1.1f).Done(AnswerOf(who, told) + (i == 0 ? "" : i + 1), new[] { .15f, .14f, .145f }[i] * (who is UnitKind.Brawler or UnitKind.Lobber or UnitKind.Shieldbearer or UnitKind.Keg ? 1.2f : 1));
     }
+
+    /// <summary>The first steps of a kind that sets off: when each lands, how loud it is, and how high. Heavy men step late and low.</summary>
+    static (float At, float Loud, float High)[] Feet(UnitKind who) => who switch
+    {
+        UnitKind.Brawler => [(.17f, 1.05f, .8f), (.31f, .8f, .78f)], UnitKind.Lobber => [(.19f, .75f, .86f), (.32f, .6f, .84f)], UnitKind.Harpooner => [(.185f, .8f, .95f), (.31f, .55f, .92f)],
+        // Four quick feet of a runner, one step behind a big shield, a barrel that begins to roll.
+        UnitKind.Runner => [(.095f, .4f, 1.7f), (.155f, .36f, 1.62f), (.215f, .32f, 1.75f), (.275f, .26f, 1.66f)], UnitKind.Shieldbearer => [(.215f, 1.15f, .68f)], UnitKind.Keg => [(.17f, .9f, .9f), (.225f, .5f, 1.05f), (.28f, .62f, .86f), (.335f, .36f, 1)],
+        UnitKind.Worker => [(.2f, .42f, 1.25f), (.255f, .34f, 1.35f)], UnitKind.Medic => [(.2f, .34f, 1.45f), (.285f, .28f, 1.4f)], UnitKind.Jammer => [(.24f, .6f, 1.05f)], _ => [(.15f, .8f, 1), (.255f, .55f, 1)],
+    };
 
     static void Gear(Take t, UnitKind who, bool told, float q, float late)
     {

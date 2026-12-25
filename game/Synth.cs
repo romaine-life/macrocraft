@@ -73,8 +73,12 @@ public static partial class Synth
         // What a bullet or a blade does to armour: a dull knock with a little metal on top.
         for (int i = 0; i < 5; i++) { var t = new Take(.11f, 160 + i); yield return t.Tone(0, t.R(205, 240), 112, 46, 50 + 4 * i, .9f, .0008f, .35f).Hiss(0, 450, 2300, 125, .75f).Ring(0, t.R(1450, 1900), 95, .1f).Done(N("hit", i), .12f - .008f * (i % 3)); }
         for (int i = 0; i < 3; i++) { var t = new Take(.34f, 40 + i); yield return t.Hiss(0, 1200, 5500, 90, 1f).Ring(0, t.R(430, 490), 17, .5f).Tone(0, 170, 82, 36, 26, .7f, .001f, .3f).Drive(1.15f).Done(N("block", i), .18f); }
-        // A mortar has no crack at all: a hollow pipe that coughs.
-        for (int i = 0; i < 3; i++) { var t = new Take(.42f, 50 + i); float f = t.R(262, 282); yield return t.Tone(0, f * 1.35f, f, 24, 10.5f, 1f, .006f, .12f).Tone(0, f * 3.1f, f * 2.9f, 20, 17, .22f, .006f).Tone(0, 140, 100, 26, 30, .4f, .006f, .1f).Hiss(0, 260, 900, 46, .35f, .006f).Drive(1.25f).Done(N("lob", i), .24f - .012f * i); }
+        // A mortar has no crack at all. A thump you feel, the hollow note of the pipe (a pipe with one open end sounds its lowest note and the odd ones above it), and the ring of its steel, which is what is still heard of it in a big fight.
+        for (int i = 0; i < 3; i++)
+        {
+            var t = new Take(.42f, 50 + i); float f = t.R(98, 103), h = f * 3, r = 2480 * t.R(.97f, 1.03f); t.Tone(0, f * 1.5f, f, 22, 29, 1.6f, .004f); foreach (var (off, g, d) in new[] { (.955f, .4f, 9.5f), (1, .54f, 8.6f), (1.05f, .4f, 9.5f) }) t.Tone(0, h * off * 1.25f, h * off, 24, d, g, .006f, .08f);
+            yield return t.Tone(0, f * 5.75f, f * 5, 24, 22, .18f, .006f).Tone(.002f, r, r, 0, 16, .34f).Tone(.002f, r * 1.51f, r * 1.51f, 0, 26, .17f).Hiss(0, 260, 900, 65, .35f, .005f).Drive(1.25f).Done(N("lob", i), .24f - .012f * i);
+        }
         for (int i = 0; i < 3; i++) { var t = new Take(1.0f, 60 + i); t.Hiss(0, 700, 4200, 55, 1f).Tone(0, t.R(118, 134), 34, 15, 6.5f, 1.6f, .0015f, .18f).Hiss(0, 45, 520, 8, 1.3f).Hiss(.03f, 300, 1600, 16, .5f); for (int k = 0; k < 6; k++) t.Hiss(t.R(.14f, .5f), 500, 2400, 80, t.R(.05f, .14f)); yield return t.Drive(2f).Done(N("boom", i), .32f); }
         // A body in armour going down: the blow, the fall, and one small settle.
         for (int i = 0; i < 3; i++) { var t = new Take(.42f, 70 + i); float f = t.R(190, 230); yield return t.Hiss(0, 350, 3000, 60, 1f).Tone(0, 165, 66, 28, 22, .9f, .001f, .35f).Tone(.13f, f, f * .7f, 24, 38, .7f, .001f, .45f).Hiss(.13f, 500, 3200, 75, .7f).Ring(.135f, t.R(430, 500), 36, .16f).Tone(.225f, f * .9f, f * .7f, 24, 48, .3f, .001f, .4f).Hiss(.225f, 600, 3000, 110, .3f).Drive(1.2f).Done(N("death", i), .2f); }
