@@ -44,6 +44,14 @@ public class BaseTests
     {
         var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
     }
+    [Theory, MemberData(nameof(Enemies))] public void ASavedPlanStillHasThePackagesItNames(Level l, Opening o)
+    {
+        var plan = Skirmish.Enemy(l, o); var back = BuildPlan.FromJson(plan.ToJson()).With(Shelf.Shipped()); Assert.Equal(plan.Lines.Count, back.Lines.Count);
+        for (int i = 0; i < plan.Lines.Count; i++) if (plan.Lines[i].Package != "") { Assert.Equal(plan.Lines[i].Package, back.Lines[i].Package); Assert.NotNull(back.Lines[i].Pack); Assert.Equal(plan.Lines[i].Package, back.Lines[i].Pack!.Name); if (!Shelf.Shipped().Any(p => p.Name == plan.Lines[i].Package)) Assert.Equal(plan.Lines[i].Pack!.ToJson(), back.Lines[i].Pack!.ToJson()); }
+        // The player's own package of that name still comes first.
+        if (plan.Lines.Find(x => x.Package != "") is { } named) { var mine = new Package { Name = named.Package }; Assert.Empty(back.With([mine]).Lines.First(x => x.Package == mine.Name).Pack!.Attack); }
+    }
+    public static IEnumerable<object[]> Enemies() => Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => new object[] { l, o }));
     [Fact] public void ChangingAPlanDoesNotSendItsScoutAgain()
     {
         BuildPlan Plan(params PlanLine[] more) => new() { Name = "Mine", Lines = [.. more, new(PlanAct.Scout)] }; var w = Empty(); w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(), StandingOn: true)); Run(w, 2); Assert.Equal(1, w.Units.Count(u => u.Scouting)); Run(w, 100);

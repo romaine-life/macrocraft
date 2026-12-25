@@ -33,6 +33,12 @@ public sealed class PlanLine
     public string Package { get; set; } = "";
     /// <summary>The package itself, looked up by name before a fight.</summary>
     [JsonIgnore] public Package? Pack { get; set; }
+    /// <summary>The package as it was when the plan was saved. A plan learned from a general names packages that nobody else has.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Kept
+    {
+        get => Package == "" ? null : Pack?.ToJson();
+        set { if (value != null) try { Pack = Macrocraft.Sim.Package.FromJson(value); } catch (JsonException) { /* the name is still there */ } }
+    }
     public Doctrine Doctrine { get; set; }
     public bool On { get; set; } = true;
     public PlanLine() { }
