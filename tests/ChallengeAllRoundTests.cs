@@ -9,7 +9,7 @@ public class ChallengeAllRoundTests(ITestOutputHelper log)
     /// <summary>By number in <see cref="Champions"/>. Every harder fight that any of the fifteen can win is won by at least one of these.</summary>
     static readonly int[] Few = [2, 6, 11, 12, 14];
     /// <summary>How many of them win a fight today. One more is news. Everywhere else a single one is. In Four roads the last of the five lost the fight as it is, but won both shifted copies.</summary>
-    static readonly Dictionary<string, int> Today = new() { ["you-know-this-one"] = 1, ["chase-me"] = 1, ["the-way-out"] = 1, ["four-gates"] = 1, ["the-big-one"] = 1 };
+    static readonly Dictionary<string, int> Today = new() { ["you-know-this-one"] = 1, ["chase-me"] = 1, ["four-gates"] = 1, ["the-big-one"] = 1 };
     /// <summary>No package may win more of the fights than this.</summary>
     const int Most = 5;
 
