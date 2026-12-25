@@ -131,7 +131,7 @@ public partial class RunGrid : Control
     {
         for (int i = 0; i < Total; i++)
         {
-            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? new Color("2a333a") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? new Color("362b22") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
         }
     }
 }

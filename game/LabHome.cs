@@ -55,7 +55,7 @@ public static class MatchupCard
 
     public static Control Pair(string? label, (string S, bool On, Action Go)[] opts)
     {
-        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) h.AddChild(Ui.Label(label, 18, Ui.Dim)); foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) { b.AddThemeStyleboxOverride("normal", Ui.Box(new("3a3622"), 7, 5, Ui.Accent)); b.AddThemeColorOverride("font_color", Ui.Accent); } h.AddChild(b); } return h;
+        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) h.AddChild(Ui.Label(label, 18, Ui.Dim)); foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) { b.AddThemeStyleboxOverride("normal", Ui.Box(new("4a3b20"), 7, 5, Ui.Accent)); b.AddThemeColorOverride("font_color", Ui.Accent); } h.AddChild(b); } return h;
     }
     static void Kinds(Node host, UnitKind now, Action<UnitKind> got)
     {
@@ -64,7 +64,7 @@ public static class MatchupCard
     }
     static Control Map(Ground g, bool on, Action a)
     {
-        var (w, h, walls) = Matchup.Layout(g); var b = new Button { CustomMinimumSize = new(250, 170), FocusMode = Control.FocusModeEnum.None }; b.SetMeta("says", Matchup.GroundName(g)); b.AddThemeStyleboxOverride("normal", Ui.Box(on ? new("3a3622") : Ui.Raised, 4, 5, on ? Ui.Accent : new("38444c"))); b.Pressed += () => { Sfx.Play("click"); a(); };
+        var (w, h, walls) = Matchup.Layout(g); var b = new Button { CustomMinimumSize = new(250, 170), FocusMode = Control.FocusModeEnum.None }; b.SetMeta("says", Matchup.GroundName(g)); b.AddThemeStyleboxOverride("normal", Ui.Box(on ? new("4a3b20") : Ui.Raised, 4, 5, on ? Ui.Accent : new("55463a"))); b.Pressed += () => { Sfx.Play("click"); a(); };
         b.Draw += () =>
         {
             float k = 120f / 32, x0 = (b.Size.X - w * k) / 2, y0 = 10 + (120 - h * k) / 2; b.DrawRect(new(x0, y0, w * k, h * k), new("6e7452")); foreach (var q in walls) b.DrawRect(new(x0 + q.X * k, y0 + q.Y * k, q.W * k, q.H * k), new("35332e")); float f = (g == Ground.Small ? 7 : 11) * k; b.DrawCircle(new(x0 + f, y0 + h * k / 2), 7, Ui.Mine); b.DrawCircle(new(x0 + w * k - f, y0 + h * k / 2), 7, Ui.Theirs);

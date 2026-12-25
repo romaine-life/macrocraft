@@ -95,11 +95,11 @@ public partial class PackageEditor : VBoxContainer
     void Section(Part part)
     {
         var list = P![part]; var top = new VBoxContainer(); top.AddThemeConstantOverride("separation", 0); _rules.AddChild(new Control { CustomMinimumSize = new(0, 6) }); _rules.AddChild(new HSeparator()); _rules.AddChild(top.With(Ui.Label(RuleGuide.PartTitle(part), 23), Ui.Label(RuleGuide.PartHelp(part), 17, Ui.Dim, true)));
-        bool closed = false; bool anyDo = false;
+        bool closed = false, anyDo = false, aimed = false;
         for (int i = 0; i < list.Count; i++)
         {
-            var c = new Card(this, part, i, list[i], anyDo, closed && !list[i].IsAim); _rules.AddChild(c); _cards[(part, i)] = c;
-            if (!list[i].On || list[i].IsAim) continue; anyDo = true;
+            var c = new Card(this, part, i, list[i], anyDo, closed ? "Never reached: the rule above always applies." : aimed && list[i].IsAim ? "Never used: the Aim rule above always finds a target." : ""); _rules.AddChild(c); _cards[(part, i)] = c;
+            if (!list[i].On) continue; if (list[i].IsAim) { aimed |= list[i].When.All(w => w.Kind == Cond.Always) && list[i].Do is Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous; continue; } anyDo = true;
             // Shooting and holding still always succeed, so nothing below an unconditional one is ever read.
             if (list[i].When.All(w => w.Kind == Cond.Always) && list[i].Do is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.HoldStill) closed = true;
         }
@@ -149,18 +149,18 @@ public partial class PackageEditor : VBoxContainer
     {
         readonly PackageEditor _e; readonly Part _part; readonly int _i; readonly Color _tint; readonly Label _use = Ui.Label("", 16, Ui.Dim); readonly bool _on; int _lit = -1; float? _share = -1; bool _drag; float _dragY;
         Rule R => _e.P![_part][_i];
-        public Card(PackageEditor e, Part part, int i, Rule r, bool otherwise, bool unreachable)
+        public Card(PackageEditor e, Part part, int i, Rule r, bool otherwise, string unused)
         {
             _e = e; _part = part; _i = i; _on = r.On; _tint = r.IsAim ? AimTint : DoTint; Style(false); MouseFilter = MouseFilterEnum.Pass; int last = e.P![part].Count - 1;
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); AddChild(row);
             var grip = new Control { CustomMinimumSize = new(16, 32), MouseDefaultCursorShape = CursorShape.Drag, TooltipText = "Drag to reorder", SizeFlagsVertical = SizeFlags.ShrinkCenter }; grip.Draw += () => IconBtn.Paint(grip, Glyph.Grip, grip.Size / 2, 9, Ui.Dim); grip.GuiInput += Grab; row.AddChild(grip);
             var kind = Ui.Label(r.IsAim ? "Aim" : "Do", 17, _tint); kind.CustomMinimumSize = new(34, 0); row.AddChild(kind);
             var mid = new VBoxContainer().Fill(); mid.AddThemeConstantOverride("separation", 2); row.AddChild(mid); var flow = new HFlowContainer().Fill(); flow.AddThemeConstantOverride("h_separation", 5); flow.AddThemeConstantOverride("v_separation", 4); mid.AddChild(flow); if (!_on) flow.Modulate = new(1, 1, 1, .4f);
-            Words(flow, r, otherwise); if (unreachable && _on) mid.AddChild(Ui.Label("Never reached: the rule above always applies.", 16, Ui.Bad)); _use.Visible = e.ShowsUse; _use.Text = " "; mid.AddChild(_use);
+            Words(flow, r, otherwise); if (unused != "" && _on) mid.AddChild(Ui.Label(unused, 16, Ui.Bad)); _use.Visible = e.ShowsUse; _use.Text = " "; mid.AddChild(_use);
             var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools); var up = new IconBtn(Glyph.Up, "Move up", () => Move(_i - 1), 28) { Disabled = i == 0 }; var down = new IconBtn(Glyph.Down, "Move down", () => Move(_i + 1), 28) { Disabled = i == last };
             tools.With(new IconBtn(_on ? Glyph.On : Glyph.Off, _on ? "Turn this rule off" : "Turn this rule on", () => _e.Edit(p => p[_part][_i].On = !p[_part][_i].On), 34), up, down, new IconBtn(Glyph.Copy, "Copy this rule", () => _e.Edit(p => p[_part].Insert(_i + 1, p[_part][_i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this rule", () => _e.Edit(p => p[_part].RemoveAt(_i)), 28));
         }
-        void Style(bool lit) { var b = Ui.Box(lit ? new("3b3a2a") : new("262e35"), 8, 5, lit ? Ui.Accent : new("323d45")); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _tint with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
+        void Style(bool lit) { var b = Ui.Box(lit ? new("4a3b20") : new("2e251e"), 8, 5, lit ? Ui.Accent : new("3d3228")); b.BorderWidthLeft = 5; b.BorderColor = lit ? Ui.Accent : _tint with { A = _on ? .8f : .25f }; b.ContentMarginLeft = 8; b.BorderWidthTop = b.BorderWidthRight = b.BorderWidthBottom = lit ? 1 : 0; AddThemeStyleboxOverride("panel", b); }
 
         public void Light(int units, float? share)
         {
@@ -174,7 +174,7 @@ public partial class PackageEditor : VBoxContainer
             for (int n = 0; n < when.Count; n++)
             {
                 var (c, k) = when[n]; f.AddChild(Word(n == 0 ? "If" : "and"));
-                Sentence(f, RuleText.Conds[c.Kind], new("d5dde0"), () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
+                Sentence(f, RuleText.Conds[c.Kind], new("e6dfd0"), () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
                     (v, done) => _e.Edit(p => p[_part][_i].When[k].Value = v, done, false), (v, done) => _e.Edit(p => p[_part][_i].When[k].Within = v, done, false), t => _e.Edit(p => p[_part][_i].When[k].Type = t), "");
             }
             var more = new Button { Text = when.Count == 0 ? "+ if" : "+ and", FocusMode = FocusModeEnum.None, TooltipText = "Add a condition" }; Link(more, Ui.Dim); more.AddThemeFontSizeOverride("font_size", 16); more.Pressed += () => { Sfx.Play("click"); _e.PickCond(null, x => _e.Edit(p => p[_part][_i].When.Add(RuleGuide.New(x))), null); };
@@ -193,7 +193,7 @@ public partial class PackageEditor : VBoxContainer
                 int end = s.IndexOf('}', at); string tag = s[(at + 1)..end]; s = s[(end + 1)..]; string unit = ""; if (s.StartsWith('%')) { unit = "%"; s = s[1..]; }
                 if (tag == "v") { var c = new NumberChip(value, info.Min, info.Max, info.Step, unit); c.Moved += setV; f.AddChild(c); }
                 else if (tag == "w") { var c = new NumberChip(within, 1, 14, .5f); c.Moved += setW; f.AddChild(c); }
-                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("56707c"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
+                else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("7a6a55"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
             }
         }
         void Kinds(UnitKind? now, bool any, Action<UnitKind?> got)
@@ -204,7 +204,7 @@ public partial class PackageEditor : VBoxContainer
         static void Link(Button b, Color c)
         {
             StyleBoxFlat Line(Color bg, Color under) { var x = Ui.Box(bg, 2, 3); x.ContentMarginLeft = x.ContentMarginRight = 3; x.BorderWidthBottom = 1; x.BorderColor = under; return x; }
-            b.AddThemeStyleboxOverride("normal", Line(Colors.Transparent, c with { A = .35f })); b.AddThemeStyleboxOverride("hover", Line(new("3a4751"), Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Line(Ui.Ink, Ui.Accent)); b.AddThemeColorOverride("font_color", c); b.CustomMinimumSize = new(0, 32);
+            b.AddThemeStyleboxOverride("normal", Line(Colors.Transparent, c with { A = .35f })); b.AddThemeStyleboxOverride("hover", Line(new("554636"), Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Line(Ui.Ink, Ui.Accent)); b.AddThemeColorOverride("font_color", c); b.CustomMinimumSize = new(0, 32);
         }
 
         void Move(int to) { int n = _e.P![_part].Count; to = Math.Clamp(to, 0, n - 1); if (to == _i) return; _e.Edit(p => { var r = p[_part][_i]; p[_part].RemoveAt(_i); p[_part].Insert(to, r); }); }

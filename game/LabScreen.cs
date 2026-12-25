@@ -49,7 +49,7 @@ public partial class LabScreen : Control
 
     // ------------------------------------------------------------------ building the page
 
-    static StyleBoxFlat Pane => Ui.Box(Ui.Panel, 14, 6, new("333f47"));
+    static StyleBoxFlat Pane => Ui.Box(Ui.Panel, 14, 6, new("4a3c30"));
     public override void _Ready()
     {
         this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 14); AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 10); pad.AddChild(page);
@@ -68,7 +68,7 @@ public partial class LabScreen : Control
 
     Control Window(LabView v, Label label, Color tint, params Button[] more)
     {
-        var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Fill(); p.AddThemeStyleboxOverride("panel", Ui.Box(new("171b1e"), 2, 4, tint with { A = .6f })); p.AddChild(v); var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; bar.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 6, 0)); v.AddChild(bar); bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true }.Fill(); p.AddThemeStyleboxOverride("panel", Ui.Box(new("1a1511"), 2, 4, tint with { A = .6f })); p.AddChild(v); var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; bar.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 6, 0)); v.AddChild(bar); bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; label.ClipText = true; h.AddChild(label.Fill()); foreach (var b in more) h.AddChild(b); bar.AddChild(h); return p;
     }
 
@@ -93,7 +93,7 @@ public partial class LabScreen : Control
 
     Control Controls()
     {
-        var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 8, 6, new("333f47"))); var stack = new VBoxContainer(); p.AddChild(stack); _time = new Timeline().Fill(); _time.Sought += i => { Seek(i); _play = false; }; stack.AddChild(_time); var row = new HBoxContainer(); stack.AddChild(row); var again = Ui.Btn("Run again (R)", () => Rerun(_seed), 20); again.AddThemeColorOverride("font_color", Ui.Accent); row.AddChild(again);
+        var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 8, 6, new("4a3c30"))); var stack = new VBoxContainer(); p.AddChild(stack); _time = new Timeline().Fill(); _time.Sought += i => { Seek(i); _play = false; }; stack.AddChild(_time); var row = new HBoxContainer(); stack.AddChild(row); var again = Ui.Btn("Run again (R)", () => Rerun(_seed), 20); again.AddThemeColorOverride("font_color", Ui.Accent); row.AddChild(again);
         _playBtn = new IconBtn(() => _play ? Glyph.Pause : Glyph.Play, "Play or pause (Space)", TogglePlay, 40); row.With(new IconBtn(Glyph.First, "Back to the start", () => { Seek(0); _play = true; }, 40), new IconBtn(Glyph.StepBack, "A moment earlier (Left)", () => Nudge(-3), 40), _playBtn, new IconBtn(Glyph.StepOn, "A moment later (Right)", () => Nudge(3), 40));
         _clock = Ui.Label("", 18, Ui.Dim); _clock.CustomMinimumSize = new(62, 0); row.AddChild(_clock); row.AddChild(_speeds); Speeds(); row.AddChild(new Control().Fill()); row.AddChild(Ui.Btn("Where it turned", () => { Turn(); }, 18, "Jump to the moment the losing side fell behind for good (T)")); _sideBtn = Ui.Btn("Side by side", () => Compare(!_side), 18, "Watch two packages in the same fight (C)"); row.AddChild(_sideBtn); return p;
     }

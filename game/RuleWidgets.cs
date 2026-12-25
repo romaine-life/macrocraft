@@ -48,10 +48,10 @@ public partial class IconBtn : Button
     public IconBtn(Func<Glyph> icon, string tip, Action a, float size = 32, Color? tint = null)
     {
         _icon = icon; _tint = tint; TooltipText = tip; CustomMinimumSize = new(size, size); FocusMode = FocusModeEnum.None; SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        AddThemeStyleboxOverride("normal", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("disabled", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("hover", Ui.Box(new("3a4751"), 2)); AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 2)); Pressed += () => { Sfx.Play("click"); a(); };
+        AddThemeStyleboxOverride("normal", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("disabled", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("hover", Ui.Box(new("554636"), 2)); AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 2)); Pressed += () => { Sfx.Play("click"); a(); };
     }
     public IconBtn(Glyph icon, string tip, Action a, float size = 32, Color? tint = null) : this(() => icon, tip, a, size, tint) { }
-    public override void _Draw() => Paint(this, _icon(), Size / 2, Math.Min(Size.X, Size.Y) * .26f, Disabled ? new("4d575d") : IsHovered() ? Colors.White : _tint ?? Ui.Dim);
+    public override void _Draw() => Paint(this, _icon(), Size / 2, Math.Min(Size.X, Size.Y) * .26f, Disabled ? new("665a4c") : IsHovered() ? Colors.White : _tint ?? Ui.Dim);
     public static void Paint(CanvasItem c, Glyph i, Vector2 o, float r, Color k)
     {
         Vector2 P(float x, float y) => o + new Vector2(x, y) * r; void L(params Vector2[] p) => c.DrawPolyline(p, k, 2.2f, true); void F(params Vector2[] p) => c.DrawColoredPolygon(p, k);
@@ -64,7 +64,7 @@ public partial class IconBtn : Button
             case Glyph.Close: L(P(-.8f, -.8f), P(.8f, .8f)); L(P(.8f, -.8f), P(-.8f, .8f)); break;
             case Glyph.On: case Glyph.Off:
             {
-                bool on = i == Glyph.On; var b = Ui.Box(on ? new("3f6b3c") : Ui.Ink, 0, 9, on ? Ui.Good : new("5a666d")); c.DrawStyleBox(b, new(o - new Vector2(r * 1.55f, r * .85f), new(r * 3.1f, r * 1.7f))); c.DrawCircle(o + new Vector2(on ? r * .75f : -r * .75f, 0), r * .6f, on ? Colors.White : new("8b979d"), true, -1, true); break;
+                bool on = i == Glyph.On; var b = Ui.Box(on ? new("3f6b3c") : Ui.Ink, 0, 9, on ? Ui.Good : new("75695a")); c.DrawStyleBox(b, new(o - new Vector2(r * 1.55f, r * .85f), new(r * 3.1f, r * 1.7f))); c.DrawCircle(o + new Vector2(on ? r * .75f : -r * .75f, 0), r * .6f, on ? Colors.White : new("a89c8a"), true, -1, true); break;
             }
             case Glyph.Grip: for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x += 2) c.DrawCircle(P(x * .4f, y * .75f), 2, k); break;
             case Glyph.Undo: case Glyph.Redo: { float s = i == Glyph.Undo ? 1 : -1; c.DrawArc(P(0, .15f), r * .85f, s > 0 ? -2.6f : -.55f, s > 0 ? 1.4f : -4.5f, 20, k, 2.2f, true); F(P(-1.25f * s, -.6f), P(-.35f * s, -.75f), P(-.85f * s, .2f)); break; }
@@ -98,6 +98,6 @@ public partial class Modal : CanvasLayer
         var b = new Button { FocusMode = Control.FocusModeEnum.None, Text = "" }; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 0); b.AddChild(v.Full()); v.OffsetLeft = 12; v.OffsetRight = -12; v.OffsetTop = 6; v.OffsetBottom = -6;
         var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
         void Fit() => b.CustomMinimumSize = new(0, v.GetCombinedMinimumSize().Y + 14); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
-        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? new("3a3622") : Ui.Raised, 4, 5, current ? Ui.Accent : new("38444c"))); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
+        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? new("4a3b20") : Ui.Raised, 4, 5, current ? Ui.Accent : new("55463a"))); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
     }
 }

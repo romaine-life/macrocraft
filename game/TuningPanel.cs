@@ -22,7 +22,7 @@ public partial class TuningPanel : CanvasLayer
     void Fill()
     {
         var all = Profile.Tuning.Entries(); _live.Clear(); _groups.Clear(); _rows.Clear();
-        foreach (var g in all.GroupBy(e => e.Group)) { int n = g.Count(IsChanged); bool on = _find == "" && !_onlyChanged && g.Key == _group; var b = Ui.Btn(g.Key + (n > 0 ? $"  ({n})" : ""), () => { _group = g.Key; if (_find != "") { _find = ""; _search.Text = ""; } Fill(); }, 18); b.Alignment = HorizontalAlignment.Left; if (on || n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); if (on) b.AddThemeStyleboxOverride("normal", Ui.Box(new("3a3622"), 8, 5, Ui.Accent)); _groups.AddChild(b); }
+        foreach (var g in all.GroupBy(e => e.Group)) { int n = g.Count(IsChanged); bool on = _find == "" && !_onlyChanged && g.Key == _group; var b = Ui.Btn(g.Key + (n > 0 ? $"  ({n})" : ""), () => { _group = g.Key; if (_find != "") { _find = ""; _search.Text = ""; } Fill(); }, 18); b.Alignment = HorizontalAlignment.Left; if (on || n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); if (on) b.AddThemeStyleboxOverride("normal", Ui.Box(new("4a3b20"), 8, 5, Ui.Accent)); _groups.AddChild(b); }
         var words = _find.Split(' ', StringSplitOptions.RemoveEmptyEntries); var show = all.Where(e => (!_onlyChanged || IsChanged(e)) && (words.Length > 0 ? words.All(w => (e.Group + " " + e.Label).Contains(w, StringComparison.OrdinalIgnoreCase)) : _onlyChanged || e.Group == _group)).ToList(); string last = "";
         foreach (var e in show) { if (e.Group != last) { last = e.Group; _rows.AddChild(Ui.Label(e.Group, 23, Ui.Accent)); } Row(e); } if (show.Count == 0) _rows.AddChild(Ui.Label(_onlyChanged ? "Nothing has been changed." : "Nothing matches that search.", 19, Ui.Dim)); Count();
     }
