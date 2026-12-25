@@ -12,7 +12,7 @@ public partial class BattleView : Node3D
 
     sealed class UnitView
     {
-        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse; public Color PulseC; public Vector3 Push = Vector3.Right;
+        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public Vector3 Push = Vector3.Right;
         public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; M.Body.SetInstanceShaderParameter("flash", f); M.Arm.SetInstanceShaderParameter("flash", f); M.Base.SetInstanceShaderParameter("flash", MathF.Min(f, 0)); }
     }
     sealed class Fallen { public UnitView V = null!; public float T; public Vector3 From, Axis; public Basis Start; }
@@ -34,12 +34,19 @@ public partial class BattleView : Node3D
         AddChild(new DirectionalLight3D { RotationDegrees = new(-54, -42, 0), LightEnergy = 1.55f, LightColor = new("ffe6c0"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .9f, LightAngularDistance = .6f, ShadowOpacity = .88f });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-32, 140, 0), LightEnergy = .35f, LightColor = new("9fc0ff") });
         Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects());
+        for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); }
+        _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
     }
 
+    IReadOnlyList<V2> _minerals = [];
+    V2? Near(V2 p) { foreach (var m in _minerals) if (V2.DistanceSquared(m, p) < 2.6f) return m; return null; }
+
     void PlaceCamera(float dt)
     {
-        Focus = new(Mathf.Clamp(Focus.X, 0, _w), Mathf.Clamp(Focus.Y, 0, _h)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
+        // Stop before the view is mostly bare table.
+        static float Keep(float v, float lo, float hi, float mid) => lo < hi ? Math.Clamp(v, lo, hi) : mid;
+        Focus = new(Keep(Focus.X, Zoom * .4f, _w - Zoom * .4f, _w / 2), Keep(Focus.Y, Zoom * .26f, _h - Zoom * .2f, _h / 2)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
         var off = new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
     }
@@ -68,7 +75,8 @@ public partial class BattleView : Node3D
             if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
             v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 9); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
-            if (!building) Pose(v, f, moving, dt); v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
+            if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
+            if (vis && f.Making > 0 && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
             if (Selected.Contains(f.Id)) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
@@ -153,6 +161,7 @@ public partial class BattleView : Node3D
                 if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1.5f; var d = W(e.B - e.A).Normalized(); var at = W(e.A, 1.15f) + d * .5f; _fx.Glow(at, Fire, .75f, .09f, 2.4f, Shape.Star);
                 for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.72f, .68f, .62f, .5f), .14f, .42f, _fx.R(.4f, .7f)); if (sound) Say("lob", e.A, .55f); break;
             }
+            case EvKind.Mined: if (OnScreen(e.A, out _)) { for (int i = 0; i < 3; i++) _fx.Chip(W(e.A, .5f), new(_fx.R(-1.5f, 1.5f), _fx.R(1.5f, 3), _fx.R(-1.5f, 1.5f)), new("58d6dc"), .07f, .5f); if (sound) Say("mine", e.A, .14f); } break;
             case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
             case EvKind.Death:
             {

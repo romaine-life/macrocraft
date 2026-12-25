@@ -1,48 +1,40 @@
 using Godot;
 namespace Macrocraft.Game;
 
-/// <summary>Sounds synthesised at start-up, played through a small pool of voices.</summary>
+/// <summary>Plays the sounds made in <see cref="Synth"/> through a fixed set of voices.</summary>
 public static class Sfx
 {
-    static readonly Dictionary<string, AudioStreamWav> Bank = new(); static readonly List<AudioStreamPlayer> Pool = new(); static readonly Dictionary<string, ulong> Last = new();
-    static int _next; public static float Volume = 0.7f;
-    const int Hz = 32000;
+    static readonly Dictionary<string, List<AudioStreamWav>> Bank = new(); static readonly List<AudioStreamPlayer> Fight = new(), Desk = new(); static readonly Dictionary<string, ulong> Last = new(); static readonly Random Rng = new();
+    static int _fight, _desk; public static float Volume = 0.7f;
+    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose"]; const int Sides = 5;
 
     public static void Init(Node host)
     {
-        var rng = new Random(7); float N() => (float)rng.NextDouble() * 2 - 1;
-        static float S(float hz, float t) => MathF.Sin(MathF.Tau * hz * t);
-        // A low knock under a short burst of noise gives each sound some weight.
-        Make("shot", .11f, t => N() * MathF.Exp(-t * 60) * .55f + S(190 - t * 900, t) * MathF.Exp(-t * 38) * .7f);
-        Make("melee", .14f, t => N() * MathF.Exp(-t * 45) * .35f + S(110 - t * 250, t) * MathF.Exp(-t * 26) * .9f);
-        Make("block", .22f, t => (S(820, t) + S(1310, t) * .6f + S(2110, t) * .3f) * MathF.Exp(-t * 22) * .33f + N() * MathF.Exp(-t * 90) * .3f);
-        Make("lob", .28f, t => S(95 - t * 90, t) * MathF.Exp(-t * 12) * .9f + N() * MathF.Exp(-t * 35) * .35f);
-        float lp = 0; Make("boom", .65f, t => { lp += (N() - lp) * .16f; return lp * MathF.Exp(-t * 6) * 2.1f + S(58 - t * 30, t) * MathF.Exp(-t * 7) * .9f; });
-        Make("death", .3f, t => S(240 - t * 480, t) * MathF.Exp(-t * 11) * .45f + N() * MathF.Exp(-t * 28) * .25f);
-        Make("click", .12f, t => S(130, t) * MathF.Exp(-t * 42) * .95f + N() * MathF.Exp(-t * 220) * .5f + S(620, t) * MathF.Exp(-t * 110) * .25f);
-        Make("hover", .03f, t => S(900, t) * MathF.Exp(-t * 190) * .12f);
-        Make("package", .24f, t => (S(330, t) + S(495, MathF.Max(0, t - .06f)) * (t > .06f ? 1 : 0)) * MathF.Exp(-t * 14) * .33f + S(110, t) * MathF.Exp(-t * 30) * .5f);
-        Make("manual", .2f, t => (S(415, t) * (t < .07f ? 1 : 0) + S(277, t) * (t >= .07f ? 1 : 0)) * MathF.Exp(-t * 14) * .4f);
-        Make("order", .05f, t => S(480, t) * MathF.Exp(-t * 85) * .3f);
-        Make("win", 1.3f, t => (S(262, t) + (t > .16f ? S(330, t) : 0) + (t > .32f ? S(392, t) : 0) + (t > .5f ? S(523, t) : 0)) * MathF.Exp(-t * 2.6f) * .24f);
-        Make("lose", 1.2f, t => (S(196, t) + (t > .25f ? S(185, t) : 0) + (t > .5f ? S(147, t) : 0)) * MathF.Exp(-t * 2.6f) * .28f);
-        for (int i = 0; i < 20; i++) { var p = new AudioStreamPlayer(); host.AddChild(p); Pool.Add(p); }
-    }
-    static void Make(string name, float secs, Func<float, float> f)
-    {
-        int n = (int)(secs * Hz); var d = new byte[n * 2];
-        for (int i = 0; i < n; i++)
+        foreach (var s in Synth.All())
         {
-            float t = i / (float)Hz, fade = Math.Min(1, (n - i) / (Hz * .006f)); short v = (short)(Math.Clamp(MathF.Tanh(f(t)) * fade, -1, 1) * 30000);
-            d[i * 2] = (byte)v; d[i * 2 + 1] = (byte)(v >> 8);
+            var d = new byte[s.Data.Length * 2]; for (int i = 0; i < s.Data.Length; i++) { short v = (short)(s.Data[i] * 32767); d[i * 2] = (byte)v; d[i * 2 + 1] = (byte)(v >> 8); }
+            string name = s.Name.TrimEnd('2', '3', '4'); if (!Bank.TryGetValue(name, out var takes)) Bank[name] = takes = new(); takes.Add(new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Synth.Hz });
         }
-        Bank[name] = new AudioStreamWav { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Hz };
+        if (AudioServer.GetBusIndex("Fight") < 0)
+        {
+            // A big fight is squeezed on its own bus, so it cannot drown out the interface or overload the output.
+            AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1 });
+            int f = Bus("Fight", "Master"); AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -16, Ratio = 4, AttackUs = 2000, ReleaseMs = 140 });
+            for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Side" + i, "Fight"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .6f });
+        }
+        Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); }
     }
+    static int Bus(string name, string to) { AudioServer.AddBus(); int i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, name); AudioServer.SetBusSend(i, to); return i; }
+
+    /// <param name="pan">-1 is the left edge of the screen, 1 the right.</param>
     public static void Play(string name, float gain = 1, float pitch = 1, float pan = 0)
     {
-        if (Pool.Count == 0 || Volume <= 0) return; ulong now = Time.GetTicksMsec();
+        if (Fight.Count == 0 || Volume <= 0 || !Bank.TryGetValue(name, out var takes)) return; ulong now = Time.GetTicksMsec();
         // The same sound many times at once is just loud, so thin it out.
-        if (Last.TryGetValue(name, out var l) && now - l < 28) return; Last[name] = now;
-        var p = Pool[_next++ % Pool.Count]; p.Stream = Bank[name == "slash" ? "melee" : name]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (0.95f + (now % 11) * .01f); p.Play();
+        if (Last.TryGetValue(name, out var l) && now - l < 26) return; Last[name] = now;
+        bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : "Side" + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
+        p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
+    // Take a silent voice if there is one, so gunfire does not cut an explosion short.
+    static AudioStreamPlayer Free() { foreach (var p in Fight) if (!p.Playing) return p; return Fight[_fight++ % Fight.Count]; }
 }

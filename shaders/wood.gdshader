@@ -13,6 +13,6 @@ void fragment() {
 	if (plank > 0.0) { float id = floor(p.y / plank); float f = fract(p.y / plank); shift = fract(sin(id * 91.7) * 437.5); gap = smoothstep(0.0, 0.012, f) * smoothstep(1.0, 0.988, f); }
 	float warp = texture(soft, p * vec2(0.03, 0.11) + shift).r;
 	float g = texture(soft, vec2(p.x * 0.035 + shift, p.y * 0.55 + warp * 0.35)).r * 0.6 + texture(soft, vec2(p.x * 0.09, p.y * 1.9 + shift)).r * 0.4;
-	vec3 c = mix(dark, light, smoothstep(0.25, 0.8, g)) * (0.8 + 0.4 * shift) * mix(0.25, 1.0, gap);
+	vec3 c = mix(dark, light, smoothstep(0.1, 0.95, g)) * (0.8 + 0.4 * shift) * mix(0.25, 1.0, gap);
 	ALBEDO = c; ROUGHNESS = 0.42 + 0.25 * g; SPECULAR = 0.45;
 }

@@ -23,7 +23,8 @@ public static class Models
         }
     }
 
-    public sealed class Mini { public Node3D Root = new(); public MeshInstance3D Body = new(), Arm = new(), Base = new(); }
+    public sealed class Mini { public Node3D Root = new(); public MeshInstance3D Body = new(), Arm = new(), Base = new(); /// <summary>What a worker carries home. Hidden until it has something.</summary>
+        public MeshInstance3D? Load; }
     sealed record Kit(Mesh Base, Mesh Body, Mesh Arm, Vector3 ArmAt);
     static readonly Dictionary<(UnitKind, int, float), Kit> Kits = new();
 
@@ -31,8 +32,21 @@ public static class Models
     {
         if (!Kits.TryGetValue((k, team, r), out var kit)) kit = Kits[(k, team, r)] = Make(k, team, r);
         var u = new Mini(); u.Base.Mesh = kit.Base; u.Body.Mesh = kit.Body; u.Arm.Mesh = kit.Arm; u.Arm.Position = kit.ArmAt;
-        u.Root.AddChild(u.Base); u.Root.AddChild(u.Body); u.Body.AddChild(u.Arm); return u;
+        u.Root.AddChild(u.Base); u.Root.AddChild(u.Body); u.Body.AddChild(u.Arm);
+        if (k == UnitKind.Worker) u.Body.AddChild(u.Load = new() { Mesh = Chunk, Position = new(-.24f, .98f, 0), Visible = false }); return u;
     }
+
+    static readonly P Ice = new(new("3fc3c9"), .18f, .05f, .3f, .5f);
+    static ArrayMesh? _chunk; static ArrayMesh Chunk { get { if (_chunk != null) return _chunk; var s = new Sculpt(); Shard(s, new(0, -.12f, 0), new(.05f, .3f, .03f), .13f); Shard(s, new(.05f, -.1f, .1f), new(.15f, .16f, .14f), .09f); Shard(s, new(-.03f, -.1f, -.1f), new(-.08f, .18f, -.16f), .09f); return _chunk = s.Mesh(Paint); } }
+    static void Shard(Sculpt s, Vector3 a, Vector3 b, float r) { var m = a.Lerp(b, .68f); s.Bar(a, m, r * .8f, r, Ice, 6).Bar(m, b, r, .004f, Ice, 6); }
+    /// <summary>A cluster of crystals for workers to mine.</summary>
+    public static MeshInstance3D Crystals(int seed)
+    {
+        var s = new Sculpt(); var rng = new Random(seed); float R() => (float)rng.NextDouble(); for (int i = 0; i < 6; i++) { float an = i * 1.05f + R() * .5f, d = .32f + R() * .25f; s.Rock(new(.4f, .22f, .35f), new(MathF.Cos(an) * d, .05f, MathF.Sin(an) * d), Stone with { C = C("6b675f") }, rng, i * 50); }
+        Shard(s, new(0, 0, 0), new(.08f, 1.25f, -.05f), .24f); for (int i = 0; i < 5; i++) { float an = i * 1.256f + R() * .6f, l = .5f + R() * .4f; var o = new Vector3(MathF.Cos(an), 0, MathF.Sin(an)); Shard(s, o * .2f, o * (.4f + R() * .2f) + new Vector3(0, l, 0), .11f + R() * .06f); }
+        return new() { Mesh = s.Mesh(Paint) };
+    }
+
 
     static Color C(string s) => new(s);
     static readonly P Steel = new(C("aab4ba"), .32f, .75f, 0, .5f), Iron = new(C("4a5157"), .45f, .55f, 0, .45f), Gun = new(C("2b3035"), .45f, .4f, 0, .4f), Brass = new(C("d8a548"), .35f, .7f, 0, .4f), Skin = new(C("e0ab7c"), .7f),
@@ -109,7 +123,7 @@ public static class Models
             case UnitKind.Worker:
                 b.Bar(new(0, .12f, .1f), new(0, .42f, .07f), .07f, .085f, Leather).Bar(new(0, .12f, -.1f), new(0, .42f, -.07f), .07f, .085f, Leather).Box(new(.25f, .34f, .32f), new(0, .58f, 0), Hazard, default, .06f).Box(new(.27f, .1f, .34f), new(0, .57f, 0), T);
                 b.Ball(new(.22f, .23f, .22f), new(.03f, .86f, 0), Skin).Spin([new(.19f, 0), new(.19f, .025f), new(.13f, .05f), new(.1f, .13f), new(0, .16f)], new(.02f, .9f, 0), T, default, 14, false, 2);
-                b.Cyl(.2f, .14f, .34f, new(-.24f, .64f, 0), PaleWood, new(0, 0, 8), 8, true); foreach (var (x, z) in new[] { (-.27f, .06f), (-.2f, -.06f), (-.33f, -.04f) }) b.Rock(new(.15f, .15f, .14f), new(x, .84f, z), new(C("58c4d6"), .3f, .1f, .35f), rng, x * 900, 5);
+                b.Cyl(.2f, .14f, .34f, new(-.24f, .64f, 0), PaleWood, new(0, 0, 8), 8, true);
                 arm = new(.06f, .66f, .18f); a.Bar(new(0, 0, 0), new(.18f, -.04f, 0), .05f, .045f, Hazard, 8).Bar(new(.14f, -.22f, 0), new(.3f, .34f, 0), .025f, .025f, Wood, 6).Bar(new(.28f, .32f, 0), new(.52f, .2f, 0), .045f, .01f, Steel, 6).Bar(new(.28f, .32f, 0), new(.08f, .4f, 0), .045f, .01f, Steel, 6); break;
 
             case UnitKind.Depot:
