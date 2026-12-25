@@ -252,7 +252,7 @@ public partial class BasePanel : Control
         }
     }
 
-    World? _known; readonly HashSet<int> _up = new(); bool _learned; readonly HashSet<int> _empty = new(), _led = new(); readonly HashSet<Flag> _flags = new();
+    World? _known; readonly HashSet<int> _up = new(); bool _learned, _looking; readonly HashSet<int> _empty = new(), _led = new(); readonly HashSet<Flag> _flags = new();
     /// <summary>Says once when something is finished, when a captain comes into view, and when a patch runs out.</summary>
     void News()
     {
@@ -261,7 +261,7 @@ public partial class BasePanel : Control
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
         // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
         foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
-        if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
+        if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
         if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
     }
     readonly HashSet<string> _found = new();

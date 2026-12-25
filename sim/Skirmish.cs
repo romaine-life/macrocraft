@@ -183,6 +183,8 @@ public static class Skirmish
     public static List<BuildPlan> ForPlayer()
     {
         var list = new List<BuildPlan> { Steady(Hand), Greedy(Hand), Rush(Hand), new() { Name = "Barracks only", Note = "Keeps workers and rifles coming. For fights where nothing can be built.", Lines = { Worker(9), Train(UnitKind.Rifle, 40) } } };
-        foreach (var p in list) p.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do)); return list;
+        foreach (var p in list) p.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do));
+        // The careful plan has a look at them, which also shows a new player that looking is possible and what it tells.
+        list[0].Lines.Insert(1, new(PlanAct.Scout, After(75))); return list;
     }
 }

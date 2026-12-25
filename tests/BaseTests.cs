@@ -181,6 +181,12 @@ public class BaseTests
         // Without anything that trains people there is nothing to say.
         var f = new Scenario { Id = "t", Width = 40, Height = 30 }; f.Squads.Add(new(0, UnitKind.Rifle, 3, 10, 10)); var x = f.Build(new Tuning()); x.Minerals[0] = 900; Assert.Equal(Slack.None, x.Unspent(0));
     }
+    [Fact] public void TheSteadyPlanHasALookAtThem()
+    {
+        var w = Skirmish.Make(Level.Recruit, Opening.Greedy).Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: Skirmish.ForPlayer()[0].Clone(), StandingOn: true)); Run(w, 70); Assert.Empty(w.Bases[0].Met); Run(w, 60);
+        Assert.True(w.Bases[0].MetKinds.GetValueOrDefault(UnitKind.Depot) > 0);
+    }
+
     [Fact] public void ASaveFromBeforeSergeantsHadThatNameStillCounts()
     {
         Assert.Equal("Sergeant", Skirmish.Renamed("Captain")); Assert.Equal(Skirmish.Id(Level.Sergeant), Skirmish.Renamed("skirmish-captain")); foreach (var o in Enum.GetValues<Opening>()) Assert.Equal(Skirmish.Enemy(Level.Sergeant, o).Name, Skirmish.Renamed($"Captain's {o.ToString().ToLowerInvariant()}"));
