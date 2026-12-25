@@ -94,6 +94,14 @@ public partial class BattleScreen : Node3D
     void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = new(); w.See(Now, Groups.Ever(g), World.T); } }
     public bool OnScreen(V2 p) { var r = GetViewport().GetVisibleRect(); return new Rect2(r.Position + new Vector2(20, 30), r.Size - new Vector2(40, 220)).HasPoint(View.Screen(p)); }
 
+    /// <summary>Most of a squad was sent towards an enemy it could be fighting, has nothing in its package that shoots on the way, and is still walking. Backing off is not that, and walking on past them is.</summary>
+    bool WalksIntoFire(int g)
+    {
+        int all = 0, walks = 0, into = 0; foreach (int id in Groups[g]) if (World.Get(id) is { } u) { all++; if (u.Order.Kind != OrderKind.Move || !u.Kind.IsSoldier() || u.S.Damage <= 0 || u.Package?.Reflexes.Any(r => r.On && r.Do is Act.Shoot or Act.ShootInRange or Act.ShootAhead or Act.ShootStraight) == true) continue; walks++; if (World.SeenBy(0).Any(e => e.Alive && V2.Distance(e.Pos, u.Pos) < 7 && V2.Dot(e.Pos - u.Pos, u.Order.Point - u.Pos) > 0)) into++; }
+        if (walks * 2 <= all) _intoFire.Remove(g); else if (into * 2 > all) _intoFire.Add(g); return _intoFire.Contains(g);
+    }
+    readonly HashSet<int> _intoFire = new();
+
     /// <summary>Speaks up about squads in trouble that the player cannot see.</summary>
     void Notice()
     {
@@ -106,6 +114,7 @@ public partial class BattleScreen : Node3D
             if ((hit && !_wasHit.Contains(g) || losing && !_wasLosing.Contains(g)) && now - _saidAt > 1.5) { _saidAt = now; Sfx.Play("alert", losing ? .9f : .6f); }
             if (s.Hit) _wasHit.Add(g); else _wasHit.Remove(g); if (s.Losing) _wasLosing.Add(g); else _wasLosing.Remove(g);
         }
+        if (!_hints.Knows(KeyHints.Walk)) _hud.Hint(_hints.Walking(World.Dt, Groups.Keys.Count(g => WalksIntoFire(g) && Watches[g].State.Hit) > 0, Keys.Map.Cap("attack")));
         // A change of package that was waiting its turn is heard when it happens. The squad's own colours show where.
         if (Now.Events.Any(e => e.Kind == EvKind.PackageSet && e.Value > 0 && World.GetAny(e.Unit) is { Team: 0 }) && now - _switchedAt > .4) { _switchedAt = now; Sfx.Play("package", .6f); }
         // Workers and buildings have no number, but still need looking after.

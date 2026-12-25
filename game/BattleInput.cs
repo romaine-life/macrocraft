@@ -12,7 +12,7 @@ public partial class BattleScreen
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
     Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
-    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _acted; readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[4];
+    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[4];
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
     public bool Lent(string key) => _borrow.Held(key, Clock);
@@ -170,7 +170,7 @@ public partial class BattleScreen
     public void UsePackage(int slot, bool queue = false)
     {
         if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
-        _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle);
+        _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Sfx.Play(slot < 0 ? "manual" : "package"); }
     }
     /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
@@ -178,7 +178,7 @@ public partial class BattleScreen
     {
         if (Replaying || Over) return; bool any = false; var borrowed = id == "manual" ? null : Slots[id[^1] - '1'];
         foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key)); any = true; }
-        if (any) { Stamp(); Sfx.Play("package", .7f); }
+        if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Sfx.Play("package", .7f); }
     }
 
     void Press(InputEventKey k)
@@ -215,7 +215,7 @@ public partial class BattleScreen
         else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
     }
     /// <summary>After a squad's number was held for an order, back to whoever was selected before.</summary>
-    void GoBack(HashSet<int> before) { if (!_acted) return; before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
+    void GoBack(HashSet<int> before) { if (!_acted) return; _hints.Learned(KeyHints.Visit); before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
 
     /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
     void Lend(string id, int slot)
@@ -233,7 +233,7 @@ public partial class BattleScreen
         }
         Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
         ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
-        if (!twice) { _visit.Down("squad" + g, Clock, new(Sel)); _acted = false; } PickSquad(g, twice);
+        if (!twice) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, Groups.Keys.Where(x => Groups[x].Count > 0 && Sel.SetEquals(Groups[x])).Select(x => (int?)x).FirstOrDefault())); _visit.Down("squad" + g, Clock, new(Sel)); _acted = false; } PickSquad(g, twice);
     }
 
     void Spot(int i, bool save)

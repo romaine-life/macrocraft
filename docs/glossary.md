@@ -51,6 +51,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.
 - **Heat**: how hard a fight is right now, from 0 to 1, worked out from how much is happening and how badly it goes for the player. It decides how much of the battle music plays.
 - **Borrow**: holding a package key instead of tapping it. The units go back to their old package when the key comes up.
+- **Key hint**: one line over the squads that names a quicker key, shown once ever, right after the player did the same thing the long way twice. Also said once when a squad walks into enemies on a right-click.
 - **Queued switch**: Shift and a package key. The units change package once the orders they already have are done; the key is shown at that waypoint.
 - **Squad tab**: the tile above the selection for one numbered squad: how many are left, their health, their package, and whether they are being hit or losing.
 - **Losing** (of a squad): in the last four seconds it has lost a good part of its strength, and clearly more than it has dealt.

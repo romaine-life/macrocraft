@@ -16,6 +16,8 @@ public sealed partial class Profile
     /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
     public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public float MusicVolume { get; set; } = .5f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
+    /// <summary>Quicker keys the player has been told about or already uses.</summary>
+    public HashSet<string> KeysKnown { get; set; } = new();
     /// <summary>Keys the player has changed.</summary>
     public Dictionary<string, string> Keys { get; set; } = new();
 

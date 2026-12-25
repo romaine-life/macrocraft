@@ -13,7 +13,7 @@ public partial class Hud : Control
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddChild(_faces);
         this.With(new TopBar(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
-        _say = Ui.Label("", 20); AddChild(_say); _say.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _say.GrowHorizontal = GrowDirection.Both; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
+        _say = Ui.Label("", 20); AddChild(_say); /* Over the squads, and never under the rules beside them. */ _say.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); _say.OffsetLeft = Grid.MidLeft; _say.OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
         _center.MouseFilter = MouseFilterEnum.Ignore; AddChild(_center.Full()); AddChild(_brief = new(_b)); Refresh();
     }
 
@@ -25,10 +25,13 @@ public partial class Hud : Control
 
     /// <summary>A short line over the squads, for things that need saying once.</summary>
     public void Say(string s, float secs = 2.2f) { _say.Text = s; _sayFor = secs; }
+    /// <summary>A line worth reading that can wait until nothing more urgent is being said.</summary>
+    public void Hint(string? s) { if (s != null) { _hint = s; _hintFor = 7; } }
+    string _hint = ""; float _hintFor;
 
     public void Tick(float dt)
     {
-        _sayFor -= dt; _say.Modulate = new(1, 1, 1, Math.Clamp(_sayFor / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _b.Rulers.Clear(); _tip.Tick(dt); _rules.Tick(dt, _tip); _brief.Tick(dt); if (BasePanel.Now is { } bp && !_b.Replaying && !_b.Over) { _card.Visible = !bp.CardUp; _sel.Visible = !bp.InfoUp; }
+        _sayFor -= dt; if (_b.Over || _b.Replaying) _hintFor = 0; bool hint = _sayFor <= 0 && _hintFor > 0; if (hint) { _hintFor -= dt; _say.Text = _hint; } _say.Modulate = new(1, 1, 1, Math.Clamp((hint ? _hintFor : _sayFor) / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _b.Rulers.Clear(); _tip.Tick(dt); _rules.Tick(dt, _tip); _brief.Tick(dt); if (BasePanel.Now is { } bp && !_b.Replaying && !_b.Over) { _card.Visible = !bp.CardUp; _sel.Visible = !bp.InfoUp; }
         // Messages step up above a tip that is in their place.
         float low = _tip.Visible && _tip.OffsetLeft < Size.X / 2 + 300 ? Math.Max(300, Size.Y - _tip.GlobalPosition.Y + 10) : 300; _say.OffsetBottom = -low; _say.OffsetTop = -low - 30;
     }

@@ -239,3 +239,42 @@ public class TurnWordsTests(ITestOutputHelper log)
         Assert.Matches("^Squad 2 lost (all 3|[12] of 3) to brawlers in 3 seconds\\.$", s); Assert.Equal("", TurnWords.Say(r, 0, 0, 5));
     }
 }
+
+public class KeyHintTests
+{
+    static KeyHints New(params string[] told) => new(told.ToHashSet());
+
+    [Fact] public void BorrowingIsNamedAfterTwoQuickRoundTripsAndOnlyOnce()
+    {
+        var h = New(); Assert.Null(h.Switched(10, "T", "Kite", "Manual")); Assert.Null(h.Switched(12, "Q", "Manual", "Kite")); Assert.Null(h.Switched(20, "T", "Kite", "Manual"));
+        Assert.Equal("Try holding T instead of tapping it. Kite comes back when you let go.", h.Switched(23, "Q", "Manual", "Kite"));
+        for (int i = 0; i < 4; i++) { Assert.Null(h.Switched(30 + i * 4, "T", "Kite", "Manual")); Assert.Null(h.Switched(32 + i * 4, "Q", "Manual", "Kite")); }
+    }
+    [Fact] public void ChangingPlansIsNotBorrowing()
+    {
+        // A new package for each wave, a slow way back, and trips that are minutes apart.
+        var h = New(); for (int i = 0; i < 6; i++) Assert.Null(h.Switched(i * 9, i % 2 == 0 ? "W" : "Q", i % 2 == 0 ? "Kite" : "Press", i % 2 == 0 ? "Press" : "Kite"));
+        for (int i = 0; i < 3; i++) { Assert.Null(h.Switched(100 + i * 90, "T", "Kite", "Manual")); Assert.Null(h.Switched(102 + i * 90, "Q", "Manual", "Kite")); }
+        // Three packages in a row lead nowhere twice, and neither does a selection on several.
+        h = New(); Assert.Null(h.Switched(1, "Q", "Manual", "Kite")); Assert.Null(h.Switched(2, "W", "Kite", "Press")); Assert.Null(h.Switched(3, "E", "Press", "Encircle")); Assert.Null(h.Switched(4, "Q", null, "Kite")); Assert.Null(h.Switched(5, "E", "Kite", "Encircle"));
+    }
+    [Fact] public void VisitingASquadIsNamedAfterTwoTripsWithAnOrder()
+    {
+        var h = New(); Assert.Null(h.Picked(1, "2", 2, 1)); h.Ordered(); Assert.Null(h.Picked(2, "1", 1, 2)); h.Ordered(); Assert.Null(h.Picked(9, "2", 2, 1)); h.Ordered();
+        Assert.Equal("Try holding 2 while you give the order. Squad 1 comes back when you let go.", h.Picked(10, "1", 1, 2)); Assert.Null(h.Picked(12, "2", 2, 1)); h.Ordered(); Assert.Null(h.Picked(13, "1", 1, 2));
+    }
+    [Fact] public void LookingAroundWithoutAnOrderIsNoVisit()
+    {
+        var h = New(); for (int i = 0; i < 5; i++) { Assert.Null(h.Picked(i * 4, "2", 2, 1)); Assert.Null(h.Picked(i * 4 + 1, "1", 1, 2)); Assert.Null(h.Picked(i * 4 + 1.2, "1", 1, 1)); }
+    }
+    [Fact] public void WhoeverUsesTheKeyIsNotToldAboutIt()
+    {
+        var h = New(); h.Learned(KeyHints.Borrow); for (int i = 0; i < 3; i++) { Assert.Null(h.Switched(i * 5, "T", "Kite", "Manual")); Assert.Null(h.Switched(i * 5 + 1, "Q", "Manual", "Kite")); }
+        Assert.Null(New(KeyHints.Walk).Walking(9, true, "A"));
+    }
+    [Fact] public void WalkingIntoFireIsSaidOnceItLasts()
+    {
+        var h = New(); for (int i = 0; i < 50; i++) Assert.Null(h.Walking(1 / 30.0, true, "A")); Assert.Null(h.Walking(1 / 30.0, false, "A")); string? said = null; int n = 0;
+        for (int i = 0; i < 300; i++) if (h.Walking(1 / 30.0, true, "A") is { } s) { said = s; n++; } Assert.Equal(1, n); Assert.Equal("Right-click only walks. Press A, then click, and they fight on the way.", said);
+    }
+}
