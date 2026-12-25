@@ -39,7 +39,7 @@ public static class Challenges
         Id = "follow-the-ring", Title = "Follow the ring", Width = 46, Height = 36, CanEdit = true, Walls = [new(21, 15.5f, 9, 3)],
         Brief = "Hold the ring with at least half your squad in it. Every 20 seconds it jumps to the other side, and they know where it's going.",
         Hint = "Winning the fight outside the ring counts for nothing. Your packages don't know where the ring is, so you'll have to drive.",
-        Lesson = "A package that backs away backs out of the ring. Walk your squad to where it has to be, and give it a package that keeps shooting while it walks.",
+        Lesson = "A package that backs away backs out of the ring. Walk your squad to where it has to be, and give it a package that keeps shooting while it walks.", Answers = [Fault.Goal, Fault.Far],
         Given = { Packages.FireAsYouGo(), Packages.Press(), Packages.Kite() }, Spots = [new(15, 8), new(15, 28)], SpotEvery = 20, SpotSize = 5, HoldFor = 40, TimeLimit = 80,
         Squads =
         {
@@ -55,7 +55,7 @@ public static class Challenges
         Id = "you-know-this-one", Title = "You know this one", About = "The usual, or so it looks", Width = 58, Height = 50, CanEdit = true, Walls = [new(15, 28, 2, 6), new(15, 41, 2, 6), new(34, 16, 7, 2)],
         Brief = "Seven brawlers are coming for ten rifles. You've done this before: shoot, back away, shoot again. What could go wrong?",
         Hint = "Your package decides when to back away. Where to is decided by where you stand.",
-        Lesson = "There's a nest of lobbers behind you, and backing away took you right into it. Walk up to the open ground in the north first. Then the brawlers come from the south, and you back away from both.",
+        Lesson = "There's a nest of lobbers behind you, and backing away takes you right into it. Walk up to the open ground in the north first. Then the brawlers come from the south, and you back away from both.", Answers = [Fault.Shell, Fault.Led],
         Given = { Packages.Kite(), Packages.Sidestep() },
         Squads =
         {
@@ -71,7 +71,7 @@ public static class Challenges
         Id = "nobody-gets-past", Title = "Nobody gets past", Width = 62, Height = 40, CanEdit = true, Walls = [new(30, 9, 2.5f, 7), new(30, 24, 2.5f, 7)],
         Brief = "Runners are making a dash for the ring behind you. They don't care about you at all. If more than three get there, you've lost.",
         Hint = "There are three ways through, but they all end in the same place. The waves come the same way every time.",
-        Lesson = "Go out to meet them and they run round you. Backing away walks them home. Stand in front of the ring, stay there, and let them come to you.",
+        Lesson = "Go out to meet them and they run round you. Backing away walks them home. Stand in front of the ring, stay there, and let them come to you.", Answers = [Fault.Far, Fault.Chase, Fault.Walk],
         Given = { Packages.Press(), Packages.Kite(), Packages.Encircle() }, LetPast = 3, One = "runner", Many = "runners",
         Squads =
         {
@@ -91,7 +91,7 @@ public static class Challenges
         Id = "stop-thief", Title = "Stop, thief", Width = 74, Height = 44, CanEdit = true, Walls = [new(30, 14, 3, 16), new(48, 0, 3, 14), new(48, 30, 3, 14)],
         Brief = "Twelve thieves have your crystals and they're already running. A few of their friends have stayed behind to keep you busy.",
         Hint = "All but two have to be stopped. Something in your army is faster than they are.",
-        Lesson = "The nearest enemy is the wrong one. Give the runners a package that goes for workers first, and let the rifles deal with whoever stayed behind.",
+        Lesson = "The nearest enemy is the wrong one. Give the runners a package that goes for workers first, and let the rifles deal with whoever stayed behind.", Answers = [Fault.Goal, Fault.Aim, Fault.Package],
         Given = { Packages.Kite(), Packages.Press(), Packages.Headhunter() }, LetPast = 2, One = "thief", Many = "thieves",
         Squads =
         {
@@ -108,7 +108,7 @@ public static class Challenges
         Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, CanEdit = true, Walls = [new(26, 0, 3, 15.2f), new(26, 18.8f, 3, 15.2f)],
         Brief = "They all want to reach the ring behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
         Hint = "A cork is only useful in the bottle.",
-        Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.",
+        Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.", Answers = [Fault.Chaser, Fault.Package],
         Given = { Packages.Encircle(), Packages.Kite(), Packages.Bombard(), Packages.Bulwark() }, Gate = new(7, 17), LetPast = 2, SurviveFor = 55,
         Squads =
         {
@@ -126,7 +126,7 @@ public static class Challenges
         Id = "mind-the-corners", Title = "Mind the corners", About = "An ambush", Width = 76, Height = 30, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
         Brief = "There's a camp at the end of this road, and nobody on it as far as you can see. You can't see round the corners.",
         Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers.",
-        Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.",
+        Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.", Answers = [Fault.Blast],
         Given = { Packages.Kite(), Packages.Press(), Packages.LooseOrder() },
         Squads =
         {
@@ -142,7 +142,7 @@ public static class Challenges
         Id = "the-slow-walk", Title = "The slow walk", Width = 76, Height = 32, CanEdit = true, Walls = [new(18, 0, 10, 9), new(18, 23, 10, 9), new(40, 0, 10, 10), new(38, 24, 14, 8), new(60, 9, 3, 14)],
         Brief = "The porter has a long way to go and won't hurry or stop for anyone. Get it to the green ring alive.",
         Hint = "They want the porter, not you. The rest of them only want you to look the other way.",
-        Lesson = "Canvas lobbers on the hillside can't hurt anyone. The squad that ran after them wasn't there when the porter needed it. Walk beside the porter, and give your squads a rule about whom to ignore.",
+        Lesson = "Canvas lobbers on the hillside can't hurt anyone, and a squad that runs after them isn't there when the porter needs it. Walk beside the porter, and give your squads a rule about whom to ignore.", Answers = [Fault.Goal, Fault.Aim],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, BringHome = 1,
         Squads =
         {
@@ -164,7 +164,7 @@ public static class Challenges
         Id = "before-the-bell", Title = "Before the bell", Width = 66, Height = 40, CanEdit = true, Walls = [new(22, 12, 24, 3), new(22, 25, 24, 3)],
         Brief = "Burn down their depot before time runs out. Nothing else counts, and more of them turn up every few seconds.",
         Hint = "Three roads lead there. Units with a package ignore buildings unless a rule names them, or you click on one.",
-        Lesson = "You can't kill everyone in time, so don't try. Keep the guards busy with one squad and walk the other round to the depot.",
+        Lesson = "You can't kill everyone in time, so don't try. Keep the guards busy with one squad and walk the other round to the depot.", Answers = [Fault.Goal, Fault.Aim],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, TimeLimit = 60, One = "depot",
         Squads =
         {
@@ -183,7 +183,7 @@ public static class Challenges
         Id = "dead-air", Title = "Dead air", About = "A jammer", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
         Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
         Hint = "Orders still work in there. Your runners are hiding behind the wall, and nobody has seen them yet.",
-        Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the brawlers by hand. After that the package can do its job again.",
+        Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the brawlers by hand. After that the package can do its job again.", Answers = [Fault.Jam],
         Given = { Packages.Kite(), Packages.Press(), Packages.Encircle() },
         Squads =
         {
@@ -215,7 +215,7 @@ public static class Challenges
         Walls = [new(20, 16, 9.5f, 2), new(34.5f, 16, 9.5f, 2), new(20, 38, 9.5f, 2), new(34.5f, 38, 9.5f, 2), new(20, 18, 2, 7.5f), new(20, 30.5f, 2, 7.5f), new(42, 18, 2, 7.5f), new(42, 30.5f, 2, 7.5f)],
         Brief = "They're outside all four gates and all coming in at once. Together they're too much for you.",
         Hint = "Together they are. One gate at a time they aren't.",
-        Lesson = "Don't wait in the middle. Take everyone out through one gate and beat whoever is there. Then turn round: now the rest have to come through that same gate to reach you.",
+        Lesson = "Don't wait in the middle. Take everyone out through one gate and beat whoever is there. Then turn round: now the rest have to come through that same gate to reach you.", Answers = [Fault.Alone, Fault.Unused, Fault.Late, Fault.Still],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Kite(), Packages.Bulwark() },
         Squads =
         {
@@ -232,7 +232,7 @@ public static class Challenges
         Id = "four-gates", Title = "Four roads", About = "Four fights at once", Width = 72, Height = 66, CanEdit = true, Walls = [new(4, 15.5f, 64, 1.5f), new(4, 32, 64, 1.5f), new(4, 48.5f, 64, 1.5f)],
         Brief = "Four roads and four squads, and none of them wants the same thing. You have four keys. That's not a coincidence.",
         Hint = "Set each squad up before you start. Then watch the one that's going worst.",
-        Lesson = "Rifles against runners stand their ground. Rifles against brawlers back off. Runners against lobbers go straight in and dodge. Brawlers against shields surround.",
+        Lesson = "Rifles against runners stand their ground. Rifles against brawlers back off. Runners against lobbers go straight in and dodge. Brawlers against shields surround.", Answers = [Fault.Package, Fault.Planted, Fault.Chase, Fault.Close, Fault.Far, Fault.Shell, Fault.Shield],
         Given = { Packages.Kite(), Packages.Encircle(), Packages.Headhunter(), Packages.Press() },
         Squads =
         {
@@ -249,7 +249,7 @@ public static class Challenges
         Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs. You can't steer eighty units by hand. You can decide what they know.",
         Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics.",
-        Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.",
+        Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.", Answers = [Fault.Package],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Bombard(), Packages.Headhunter() },
         Squads =
         {

@@ -47,30 +47,40 @@ public class StoryTests(ITestOutputHelper log)
     static (Story S, Recording R, World W) Play(Scenario s, Action<World> start)
     {
         var w = s.Build(new Tuning()); start(w); var r = new Recording(); r.Add(w); while (w.Winner < 0) { w.Step(); r.Add(w); }
-        return (Story.Of(r, w.T, w.Winner, w.Protect), r, w);
+        return (new Inquest(s, w.T, w.Log, r, r.Frames.Count - 1, []).Hold(), r, w);
     }
     static int[] Mine(World w) => w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray();
+    /// <summary>As the player does it, so that the fight can be played again from its orders.</summary>
+    static void Give(World w, Package? p) => w.Issue(new(0, OrderKind.Idle, Mine(w), SetsPackage: true, Package: p));
     static Package Only(string name, params Rule[] rules) => new() { Name = name, Attack = rules.ToList(), LeftAlone = rules.Select(r => r.Clone()).ToList() };
 
     [Fact] public void SaysSoWhenASquadStoodStillUnderFire()
     {
-        var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 5, 24, 15) { Attack = new(12, 15) } } }, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = Only("Statue", new Rule(Act.HoldStill)); });
+        // One lobber shells them from farther away than they look for a fight on their own, and nobody tells them to do anything about it.
+        var t = new Tuning(); var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 6, 14, 15) { Group = 1 }, new(1, UnitKind.Lobber, 1, 14 + t[UnitKind.Lobber].Range + 1.5f, 15) { Attack = new(14, 15), Package = Packages.Straight() } } }, _ => { });
         Assert.Equal(1, w.Winner); Assert.Contains("stood still for", s.Lines[0]); Assert.Contains("without firing back", s.Lines[0]);
     }
     [Fact] public void SaysSoWhenThePackageOnlyEverRan()
     {
-        var (s, _, w) = Play(new() { TimeLimit = 40, Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Runner, 9, 26, 15) { Attack = new(12, 15), Package = Packages.Chaser() } } }, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = Only("Coward", new Rule(Act.BackAway) { Value = 14 }); w.Issue(new(0, OrderKind.Attack, Mine(w), new(20, 15))); });
-        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l.Contains("Coward never got to shoot") || l.Contains("moving away")); Assert.True(s.Squads[0].Backing > .5f);
+        var (s, _, w) = Play(new() { TimeLimit = 40, Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Runner, 9, 26, 15) { Attack = new(12, 15), Package = Packages.Chaser() } } }, w => { Give(w, Only("Coward", new Rule(Act.BackAway) { Value = 14 })); w.Issue(new(0, OrderKind.Attack, Mine(w), new(20, 15))); });
+        Assert.Equal(1, w.Winner); Assert.Contains("Coward backed away from runners", s.Lines[0]); Assert.Contains("moving away", s.Lines[0]); Assert.True(s.Squads[0].Backing > .5f);
     }
     [Fact] public void SaysSoWhenHitsWentIntoShields()
     {
-        var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 5, 26, 15) { Attack = new(12, 15), Package = Packages.Wall() } } }, w => w.Issue(new(0, OrderKind.Attack, Mine(w), new(20, 15))));
-        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l.Contains("front of a shield"));
+        // Brawlers by hand against shields: whoever goes round wins, so in the first of these that is lost it has to be the shields.
+        for (int n = 3; n < 12; n++)
+        {
+            var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Brawler, 8, 14, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, n, 26, 15) { Attack = new(12, 15), Package = Packages.Wall() } } }, w => w.Issue(new(0, OrderKind.Attack, Mine(w), new(24, 15)))); if (w.Winner == 0) continue;
+            Assert.Contains("landed on the front of a shield", s.Lines[0]); return;
+        }
+        Assert.Fail("Eight brawlers walk through eleven shieldbearers now, so this needs another fight.");
     }
-    [Fact] public void NamesTheSquadThatNeverFought()
+    [Fact] public void NamesTheSquadThatNeverFoughtIfItWasNeeded()
     {
-        var (s, _, w) = Play(new() { TimeLimit = 60, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 4, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, 6, 40, 15) { Attack = new(28, 15) } } }, _ => { });
-        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l == "Squad 2 never attacked anything."); Assert.Equal(0, s.Squads[1].Shots);
+        (Story, World) With(int brawlers) { var (s, _, w) = Play(new() { TimeLimit = 60, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 8, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, brawlers, 40, 15) { Attack = new(28, 15) } } }, _ => { }); return (s, w); }
+        var (s, w) = With(3); Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l == "Squad 2 never attacked anything."); Assert.Equal(0, s.Squads[1].Shots);
+        // Against a crowd that would have beaten everybody, it made no difference.
+        (s, w) = With(20); Assert.Equal(1, w.Winner); Assert.DoesNotContain(s.Lines, l => l.Contains("Squad 2 never"));
     }
     [Fact] public void TheSameTroubleInEverySquadIsToldOnce()
     {
@@ -89,21 +99,24 @@ public class StoryTests(ITestOutputHelper log)
     }
     [Fact] public void TheTurnAlwaysGoesAgainstTheLoser()
     {
-        foreach (var sc in Campaign.All) foreach (var p in sc.Given.Append(null))
+        Parallel.ForEach(Campaign.All.SelectMany(sc => sc.Given.Append(null).Select(p => (sc, p))), x =>
         {
-            var (s, _, w) = Play(sc, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = p; w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
-            foreach (var l in s.Lines) { Assert.DoesNotContain(" 1 seconds", l); Assert.DoesNotContain("  ", l); Assert.EndsWith(".", l); var m = System.Text.RegularExpressions.Regex.Match(l, @"you lost (\d+)% of your army and they lost (\d+|none)"); if (m.Success) Assert.True(int.Parse(m.Groups[1].Value) > (m.Groups[2].Value == "none" ? 0 : int.Parse(m.Groups[2].Value)), l); }
-        }
+            var (s, r, w) = Play(x.sc, w => { Give(w, x.p); w.Issue(new(0, OrderKind.Attack, Mine(w), new(x.sc.Width * .7f, x.sc.Height / 2))); });
+            foreach (var l in s.Lines) { Assert.DoesNotContain(" 1 seconds", l); Assert.DoesNotContain("  ", l); Assert.EndsWith(".", l); }
+            // What each side lost from there on, as a share of the most it ever had. Where the card is about one squad or one attack, HonestCardTests looks at just that.
+            float Lost(Func<Frame, float> of) { float sum = 0; for (int i = s.TurnedAt + 1; i < r.Frames.Count; i++) sum += MathF.Max(0, of(r.Frames[i - 1]) - of(r.Frames[i])); return sum / r.Frames.Max(of); }
+            float us = Lost(f => f.Strength0), them = Lost(f => f.Strength1); if (s.Cause is not { Band: >= 0 } and not { Squad: > 0 } && !s.Lines.Any(l => l.Contains("did the most harm"))) Assert.True(s.Won ? them > us : us > them, $"{x.sc.Id} with {x.p?.Name ?? "nothing"} turned at {s.TurnedAt / World.Rate}: we lost {us:0%} from there on, they lost {them:0%}. {string.Join(" / ", s.Lines)}");
+        });
     }
     [Fact] public void NumbersAddUp()
     {
-        foreach (var sc in Campaign.All)
+        foreach (var said in Campaign.All.AsParallel().AsOrdered().Select(sc =>
         {
-            var (s, r, w) = Play(sc, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = sc.Given[0]; w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
-            log.WriteLine($"{sc.Id} winner {w.Winner}: {string.Join(" / ", s.Lines)}"); foreach (var q in s.Squads) log.WriteLine($"   {q.Name} {q.Package} {q.Left}/{q.Size} dealt {q.Dealt:0} took {q.Taken:0} fight {q.Fighting:P0} move {q.Moving:P0} back {q.Backing:P0} wait {q.Waiting:P0} shots {q.Shots}");
+            var (s, r, w) = Play(sc, w => { Give(w, sc.Given[0]); w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
             Assert.InRange(s.Lines.Count, 1, 2); Assert.All(s.Squads, q => { Assert.InRange(q.Fighting + q.Moving + q.Backing + q.Waiting, 0, 1.001f); Assert.InRange(q.Left, 0, q.Size); });
             Assert.Equal(w.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), s.Squads.Sum(q => q.Left));
-        }
+            return $"{sc.Id} winner {w.Winner}: {string.Join(" / ", s.Lines)}" + string.Concat(s.Squads.Select(q => $"\n   {q.Name} {q.Package} {q.Left}/{q.Size} dealt {q.Dealt:0} took {q.Taken:0} fight {q.Fighting:P0} move {q.Moving:P0} back {q.Backing:P0} wait {q.Waiting:P0} shots {q.Shots}"));
+        })) log.WriteLine(said);
     }
     [Fact] public void TheCameraGoesToAClashAndNotBetweenTwo()
     {

@@ -45,7 +45,7 @@ public partial class BattleScreen : Node3D
     bool Settled => _endAt >= 0 && !Replaying && Rec.Frames.Count > _endAt + Tail;
     /// <summary>What the clock at the top says: it stops when the fight does.</summary>
     public int ClockTick => _endAt >= 0 ? Math.Min(Now.Tick, _endAt) : Now.Tick;
-    public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}";
+    public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     public virtual void Retry() => Main.I.Fight(Sc, true);
@@ -81,7 +81,7 @@ public partial class BattleScreen : Node3D
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
         }
-        Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); _hud.Tick(_covered ? 0 : dt); Shown();
+        Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown();
     }
 
     /// <summary>Hands an order to the battle. While the clock stands still it is carried out at once, so plans made on pause can be seen.</summary>
@@ -124,9 +124,9 @@ public partial class BattleScreen : Node3D
     protected virtual void BeforeStep() { }
     protected virtual void End()
     {
-        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); if (!won && Sc.Lesson != "") Story.Advice = Sc.Lesson; Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
+        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
-        LookForChance(); Settle(); _hud.ShowEnd(won);
+        LookForChance(); Settle(); Ask(); _hud.ShowEnd(won);
     }
     /// <summary>Leaves the last clash in view, above the result.</summary>
     protected void Settle()

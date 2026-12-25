@@ -5,21 +5,27 @@ namespace Macrocraft.Game;
 /// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
 public sealed class Take
 {
-    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was; public readonly string Reason;
+    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; readonly int _turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was; readonly string _plain;
     /// <summary>For a "what if": the frame where the packages changed, and what they were before. Minus one for an ordinary run.</summary>
     public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
     public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
         Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); _was = r.Fight.Packages.ToArray(); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
         Guarded = r.W.Protect; void Tell() { string now = r.W.GoalText(); Goal.Add(Goal.Count > 0 && Goal[^1].Text == now && Goal[^1].Risk == r.W.GoalAtRisk ? Goal[^1] : (now, r.W.GoalAtRisk)); } Tell();
-        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
-        // The same sentence the end of a real fight would show. When nothing stands out there is none, and the lab says so by leaving it out.
-        var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); Reason = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("Time ran out")) ?? "";
+        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; _turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        // What stands out, as the end of a real fight would show it. What decided a loss is known a little later; see LabStory.
+        var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); _plain = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("Time ran out")) ?? "";
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
     /// <summary>How the goal of the fight stood at each frame, in a fight that has one, and whether it was close to being lost.</summary>
     public readonly List<(string Text, bool Risk)> Goal = new(); public readonly int Guarded;
+    /// <summary>What decided it, once that has been worked out, and the moment it turned.</summary>
+    public Story? Why; public int Turn => Why?.TurnedAt ?? _turn;
+    /// <summary>One reason for how it ended, or nothing when none stands out. The same words the result of a real fight has.</summary>
+    public string Reason => Why == null ? _plain : Why.Cause?.Short ?? Why.Lines.Find(l => l.Contains("did the most harm")) ?? "";
+    /// <summary>What to say at the moment it turned.</summary>
+    public string AtTurn => Why?.AtTurn ?? _plain;
     /// <summary>Which of the fight's packages a unit is running at a frame, or minus one for none of them.</summary>
     public int SeatOf(in UnitFrame u) { if (u.Package is not { } p) return SquadOf.TryGetValue(u.Id, out int q) && Fight.Packages[q] == null && _was[q] == null ? q : -1; int at = Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p)); return at >= 0 ? at : Array.FindIndex(_was, x => ReferenceEquals(x, p)); }
     /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>

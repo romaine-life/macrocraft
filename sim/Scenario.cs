@@ -22,6 +22,8 @@ public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, 
 public sealed partial class Scenario
 {
     public string Id = "", Title = "", Brief = "", Lesson = "", Hint = "";
+    /// <summary>The mistakes the lesson is about. After a loss it is only given to a player who was shown to have made one of them.</summary>
+    public Fault[] Answers = [];
     public float Width = 48, Height = 32; public Wall[] Walls = []; /// <summary>Paint and light only.</summary>
     public TableTop Table;
     public List<Squad> Squads = new();

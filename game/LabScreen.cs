@@ -58,7 +58,7 @@ public partial class LabScreen : Control
     {
         var have = Profile.Available(b.Sc);
         // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
-        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b.Home };
+        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b.Home, _told = b.Asking ? null : b.Story, _toldPrint = f.Fingerprint() };
     }
 
     public static string GoalText(Drill d) => d.Goal.Words;
@@ -242,7 +242,7 @@ public partial class LabScreen : Control
 
     public override void _Process(double delta)
     {
-        float dt = (float)Math.Min(delta, .1); Collect(); 
+        float dt = (float)Math.Min(delta, .1); Collect(); Ask();
         // Tests start again as soon as the last ones finish, so the score keeps up with a slider being dragged.
         if (_dirty && _running == null && _runningB == null) { _dirty = false; Retest(); }
         if (_running is { } going && Time.GetTicksMsec() - going.Since > 350) { _bigSub.Text = $"Running: {going.B.Done} of 100..."; _bigSub.AddThemeColorOverride("font_color", Ui.Dim); _change.Text = ""; }
@@ -313,7 +313,7 @@ public partial class LabScreen : Control
         var r = _a!.Result; bool end = _at >= _a.Last, turn = !_play && _at == _a.Turn && !end, wait = _fork >= 0 && !_play && _a.Fork >= 0 && _shownPrint == _a.Before!.Fingerprint(), solved = end && r.Passed && _drill != null; _bannerBox.Visible = end || turn || wait;
         void Say(string big, Color c, string why, int size = 26) { if (_banner.Text != big) { _banner.Text = big; _banner.AddThemeColorOverride("font_color", c); _banner.AddThemeFontSizeOverride("font_size", size); } if (_because.Text != why) _because.Text = why; _because.Visible = why != ""; _solvedBtn.Visible = solved && HasNext; }
         if (wait) Say("Change a rule. The rest plays out from here.", Ui.Text, ""); else if (solved) Say("Goal met", Ui.Good, Dependable(), 44); else if (end && r.Passed) Say("Won", Ui.Good, _a.Reason, 34);
-        else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : _a.Reason, 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.Reason == "" ? "" : _a.Reason + " ") + "Click a unit to see why it does what it does.");
+        else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : _a.Reason, 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.AtTurn == "" ? "" : _a.AtTurn + " ") + "Click a unit to see why it does what it does.");
         if (_bannerBox.Visible) _bannerBox.ResetSize();
         Light(); Score(); History();
     }

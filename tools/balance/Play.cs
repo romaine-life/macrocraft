@@ -12,7 +12,7 @@ public static class Play
           attack 34,16 | move 10,20 | hold | stop
           hunt                              from now on, any idle squad attacks the nearest enemy
           wait 5 | until                    let time pass, or play to the end
-          say | squads | card               print the score, each squad, or what the end card says
+          say | squads | card | why         print the score, each squad, what the end card says, or that and everything it tested
         """;
 
     /// <summary>Every fight in the game, wherever it is listed.</summary>
@@ -69,7 +69,11 @@ public static class Play
                 case "until": while (w.Winner < 0) Step(); break;
                 case "say": if (talk) Console.WriteLine($"{w.Time,6:0.0}s  {(w.Winner < 0 ? "still fighting" : w.Winner == 0 ? "WON" : "LOST")}  yours: {Side(0)}   theirs: {Side(1)}"); break;
                 case "squads": if (talk) foreach (var g in Mine().GroupBy(u => u.Tag).OrderBy(g => g.Key)) { var m = g.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / g.Count(); Console.WriteLine($"         squad {g.Key}: {g.Count()} left at {g.Average(u => u.HpShare):P0} health, around {m.X:0},{m.Y:0}, {string.Join("/", g.Select(u => u.Package?.Name ?? "Manual").Distinct())}, {string.Join("/", g.Select(u => u.Order.Kind).Distinct())}"); } break;
-                case "card": if (talk) { if (w.Winner < 0) Console.WriteLine("         The card comes at the end of the fight."); else foreach (var l in Story.Of(rec, t, w.Winner, w.Protect).Lines) Console.WriteLine("         " + l); } break;
+                case "card": case "why":
+                    if (!talk) break; if (w.Winner < 0) { Console.WriteLine("         The card comes at the end of the fight."); break; }
+                    var q = new Inquest(s, t, w.Log, rec, rec.Frames.Count - 1, w.Log.Select(l => l.Cmd.Package)); var clock = System.Diagnostics.Stopwatch.StartNew(); var story = q.Hold(); foreach (var l in story.Lines) Console.WriteLine("         " + l); if (story.Advice != null) Console.WriteLine("         > " + story.Advice);
+                    if (verb == "why") { Console.WriteLine($"         turned at {story.TurnedAt / 30f:0.0}s. {q.Runs} replays in {clock.ElapsedMilliseconds} ms.{(q.Matched ? "" : " The replay did not match.")}"); foreach (var (kind, text, first, mean, ok) in q.Tried.OrderByDescending(x => x.Mean)) Console.WriteLine($"           {(ok ? "yes" : "no "),-4}{kind,-9} first {first:+0.00;-0.00} mean {mean:+0.00;-0.00}  {text}"); }
+                    break;
                 default: throw new FormatException($"Unknown step \"{raw}\".\n{Help}");
             }
         }

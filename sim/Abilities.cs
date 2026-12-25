@@ -64,7 +64,7 @@ public sealed partial class World
     public readonly List<Hook> Hooks = new();
 
     /// <summary>A side with only these left cannot win, so it has lost.</summary>
-    static bool CannotWin(UnitKind k) => k is UnitKind.Decoy or UnitKind.Medic or UnitKind.Jammer;
+    internal static bool CannotWin(UnitKind k) => k is UnitKind.Decoy or UnitKind.Medic or UnitKind.Jammer;
 
     // ---------------------------------------------------------------- orders by hand
 

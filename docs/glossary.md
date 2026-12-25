@@ -19,7 +19,12 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
 - **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
 - **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
-- **Where it turned**: the moment after which the losing side's share of the strength on the field only fell. The replay marks it when there was no last chance.
+- **Where it turned**: the last moment the losing side was still nearly as far ahead as it ever was, in the clash that decided the fight. From there it only slid. The replay marks it when there was no last chance.
+- **Cause**: the one thing that, taken away, would have clearly changed a fight. Only the most exact of the causes that mattered is named.
+- **Inquest**: finding the cause of a loss by playing the fight again with one thing taken away at a time (`sim/Inquest.cs`). Never called that on screen.
+- **Suspect**: something that may have been the cause and is still to be tried out.
+- **Varied start**: everybody a small step from their usual place, always the same step for the same number. A result that only holds from the usual place is luck.
+- **Band**: enemy squads that come at about the same time from about the same place. The result names it by what is in it: "the rifles", "the second runners". (A wave, on the top bar, only goes by time.)
 - **Version** (lab): every squad's package as it stood after one change, kept with its score so the player can go back.
 - **Ability**: what a keg, harpooner, medic or jammer does on the F key: light the fuse, throw a hook, stay with a friend, raise the field.
 - **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
