@@ -66,7 +66,7 @@ public sealed class Package
 /// <summary>Words and slider limits for each rule piece. The editor and the inspector both read from here.</summary>
 public static class RuleText
 {
-    /// <summary>{v} is the value, {t} the unit type, {w} the distance counted within.</summary>
+    /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {w} the distance counted within.</summary>
     public sealed record Info(string Text, float Min = 0, float Max = 0, float Step = 0, float Default = 0, float WithinDefault = 0);
 
     public static readonly Dictionary<Cond, Info> Conds = new()
@@ -85,12 +85,12 @@ public static class RuleText
         [Cond.TargetIs] = new("my target is {t}"),
         [Cond.TargetHealthBelow] = new("my target's health is below {v}%", 5, 100, 5, 40),
         [Cond.TargetComingAtMe] = new("my target is coming at me"),
-        [Cond.EnemiesSeen] = new("{v} or more of {t} are within {w}", 1, 30, 1, 3, 10),
-        [Cond.FewerEnemiesThan] = new("fewer than {v} of {t} are within {w}", 1, 30, 1, 3, 10),
+        [Cond.EnemiesSeen] = new("{v} or more {ts} are within {w}", 1, 30, 1, 3, 10),
+        [Cond.FewerEnemiesThan] = new("fewer than {v} {ts} are within {w}", 1, 30, 1, 3, 10),
         [Cond.AlliesNear] = new("{v} or more friends are within {w}", 1, 30, 1, 3, 4),
         [Cond.FewerAlliesThan] = new("fewer than {v} friends are within {w}", 1, 30, 1, 3, 4),
-        [Cond.WeOutnumber] = new("we are at least {v} times as strong nearby", 0.5f, 4, 0.1f, 1.5f, 9),
-        [Cond.TheyOutnumber] = new("they are at least {v} times as strong nearby", 0.5f, 4, 0.1f, 1.5f, 9),
+        [Cond.WeOutnumber] = new("we are at least {v} times as strong within {w}", 0.5f, 4, 0.1f, 1.5f, 9),
+        [Cond.TheyOutnumber] = new("they are at least {v} times as strong within {w}", 0.5f, 4, 0.1f, 1.5f, 9),
         [Cond.SurroundedOn] = new("my target is attacked from {v} or more sides", 1, 6, 1, 3),
         [Cond.ShellComing] = new("a shell is coming at me"),
         [Cond.EnemyDodgedInARow] = new("they dodged the last {v} shells", 1, 6, 1, 2),
@@ -107,7 +107,7 @@ public static class RuleText
         [Act.AimNearest] = new("aim at the nearest"),
         [Act.AimWeakest] = new("aim at the one with least health"),
         [Act.AimMostDangerous] = new("aim at the most dangerous-looking"),
-        [Act.AimType] = new("aim at {t} first"),
+        [Act.AimType] = new("aim at {ts} first"),
         [Act.AimWithSquad] = new("aim at what most of my squad is aiming at"),
         [Act.AimFarthest] = new("aim at the farthest in range"),
         [Act.AimFinishable] = new("aim at one my next shot would kill"),
@@ -128,8 +128,9 @@ public static class RuleText
     };
 
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();
+    public static string TypeNames(UnitKind? t) => t switch { null => "enemies", UnitKind.Barracks => "barracks", _ => t.ToString()!.ToLowerInvariant() + "s" };
     static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-    static string Fill(string s, float v, float w, UnitKind? t) => s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("{t}", TypeName(t));
+    static string Fill(string s, float v, float w, UnitKind? t) => s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("{ts}", TypeNames(t)).Replace("{t}", TypeName(t));
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
     public static string DescribeAct(Rule r) => Fill(Acts[r.Do].Text, r.Value, 0, r.Type);
     public static string Describe(Rule r)

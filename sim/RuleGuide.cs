@@ -1,0 +1,55 @@
+namespace Macrocraft.Sim;
+
+/// <summary>How rule pieces are grouped and explained when choosing one.</summary>
+public static class RuleGuide
+{
+    public sealed record Piece<T>(T Kind, string Help);
+    public sealed record Group<T>(string Name, Piece<T>[] Pieces);
+    static Piece<Cond> C(Cond k, string h) => new(k, h);
+    static Piece<Act> A(Act k, string h) => new(k, h);
+
+    public static readonly Group<Cond>[] Conditions =
+    [
+        new("Me", [C(Cond.Reloading, "Between shots."), C(Cond.WeaponReady, "Able to fire right now."), C(Cond.MovedSinceShot, "A rifle that has not moved since its shot reloads slowly."),
+            C(Cond.HealthBelow, "Hurt."), C(Cond.HealthAbove, "Still healthy."), C(Cond.TargetedBy, "Enemies that are hitting or shooting at me now."), C(Cond.NearWall, "Little room left to back away.")]),
+        new("My target", [C(Cond.TargetWithin, "Close enough."), C(Cond.TargetBeyond, "Too far."), C(Cond.TargetIs, "Only for one kind of unit."), C(Cond.TargetHealthBelow, "Nearly finished."),
+            C(Cond.TargetComingAtMe, "Moving toward me, not away."), C(Cond.SurroundedOn, "Friends are already hitting it from several sides.")]),
+        new("Enemies nearby", [C(Cond.EnemyWithin, "At least one is this close."), C(Cond.NoEnemyWithin, "None is this close."), C(Cond.EnemiesSeen, "A crowd."), C(Cond.FewerEnemiesThan, "Only a few left."),
+            C(Cond.TheyOutnumber, "Compares fighting strength, not heads."), C(Cond.WeOutnumber, "Compares fighting strength, not heads.")]),
+        new("My squad", [C(Cond.AlliesNear, "I am not alone."), C(Cond.FewerAlliesThan, "I have been separated.")]),
+        new("Shells", [C(Cond.ShellComing, "A lobber has fired at me or right next to me."), C(Cond.EnemyAimedStraightInARow, "They expect us to hold still."), C(Cond.EnemyLedInARow, "They expect us to dodge."),
+            C(Cond.EnemyDodgedInARow, "For lobbers: they dodge what we fire."), C(Cond.EnemyHeldInARow, "For lobbers: they do not dodge.")]),
+        new("Time and luck", [C(Cond.FightingFor, "Counts from the first enemy seen."), C(Cond.Chance, "Flipped again for each shot, so you are hard to predict.")]),
+    ];
+
+    public static readonly Group<Act>[] Aims =
+    [
+        new("By distance", [A(Act.AimNearest, "The simplest choice."), A(Act.AimFarthest, "Reaches past the front line.")]),
+        new("By health", [A(Act.AimWeakest, "Prefers enemies already in reach."), A(Act.AimFinishable, "Skipped when nobody in reach is that hurt.")]),
+        new("By kind", [A(Act.AimType, "Skipped when there are none."), A(Act.AimMostDangerous, "Goes by looks, so a decoy can fool it.")]),
+        new("Together", [A(Act.AimWithSquad, "Puts the squad's shots on one enemy.")]),
+    ];
+
+    public static readonly Group<Act>[] Actions =
+    [
+        new("Shoot or strike", [A(Act.Shoot, "Works for every unit."), A(Act.ShootStraight, "For lobbers: aims where the target is."), A(Act.ShootAhead, "For lobbers: aims where the target is heading, or would dodge to.")]),
+        new("Get closer", [A(Act.Chase, "Skipped once that close."), A(Act.Flank, "Gets behind a shield."), A(Act.Surround, "For brawlers: more sides attacked, more damage.")]),
+        new("Get away", [A(Act.BackAway, "Skipped once that far apart."), A(Act.Dodge, "Skipped when no shell is about to hit."), A(Act.BackToStart, "All the way home.")]),
+        new("Stay together or apart", [A(Act.BackToSquad, "Puts friends between me and the enemy."), A(Act.Regroup, "Skipped once everyone is close."), A(Act.Spread, "So one shell cannot hit us all.")]),
+        new("Wait", [A(Act.HoldStill, "Do nothing for now."), A(Act.Continue, "Carry on with the last order.")]),
+    ];
+
+    /// <summary>A new piece with sensible starting numbers.</summary>
+    public static Condition New(Cond k) { var i = RuleText.Conds[k]; return new(k, i.Default, k == Cond.TargetIs ? UnitKind.Brawler : null, i.WithinDefault); }
+    public static Rule New(Act a) => new(a) { Value = RuleText.Acts[a].Default, Type = a == Act.AimType ? UnitKind.Lobber : null };
+    /// <summary>Kinds a rule can name. A decoy is left out because it passes for a lobber.</summary>
+    public static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Worker, UnitKind.Depot, UnitKind.Barracks];
+
+    public static string PartTitle(Part p) => p switch { Part.Attack => "Attack", Part.LeftAlone => "Left alone", _ => "Reflexes" };
+    public static string PartHelp(Part p) => p switch
+    {
+        Part.Attack => "What the unit does when you tell it to attack.",
+        Part.LeftAlone => "What it does when it has no orders and sees an enemy.",
+        _ => "Checked first, always, even while you are moving the unit yourself. Leave empty to stay in full control.",
+    };
+}
