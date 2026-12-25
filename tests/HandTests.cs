@@ -53,6 +53,13 @@ public class HandTests(ITestOutputHelper log)
         Assert.InRange(rule, 0, 8); Assert.InRange(hand, 18, 24);
     }
 
+    [Fact] public void JammedUnitsCannotStepAsideSoAJammerOpensThemUpForHooks()
+    {
+        // The same money: a fourth harpooner, or a jammer.
+        Squad foe = Foe(K.Rifle, 7, 38, P.LooseOrder()); int hooks = Wins("four harpooners", null, Us(K.Harpooner, 4, 12, P.HookAndHaul()), foe), both = Wins("three and a jammer", null, Us(K.Harpooner, 3, 12, P.HookAndHaul()), Us(K.Jammer, 1, 11, P.Blackout()), foe), hand = Wins("three and a jammer, hooks by hand", Hooks, Us(K.Harpooner, 3, 12, Shoot()), Us(K.Jammer, 1, 11, P.Blackout()), foe);
+        Assert.InRange(hooks, 0, 2); Assert.InRange(both, 11, 24); Assert.InRange(hand, 19, 24);
+    }
+
     /// <summary>One click on the jammer once half the squad has lost its package.</summary>
     static void KillTheJammer(World w, List<Unit> us, Random r, Dictionary<int, int> memo)
     {

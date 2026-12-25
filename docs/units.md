@@ -38,7 +38,7 @@ Each of the four should reward a person who looks, and still be worth having for
 | 4 harpooners v 4 lobbers * | 4% | 66% | 100% |
 | 4 harpooners v 3 lobbers and 2 decoys * | 50% | 4% | 100% |
 | 4 harpooners v 7 rifles, Kite | 0% | 70% | 100% |
-| 4 harpooners v 6 rifles, Loose order (steps aside) | 0% | 0% | 0% |
+| 4 harpooners v 6 rifles, Loose order (steps aside; see "Better together") | 0% | 0% | 0% |
 | 6 brawlers and 2 medics v 8 brawlers * | 33% | 45% | 83% |
 | 4 shieldbearers and 2 medics v 10 brawlers * | 33% | 87% | 87% |
 | 9 kegs and 6 rifles v three waves of 8 runners * | 0% | 4% (spends them all on the first wave) | 87% (two at a time) |
@@ -59,10 +59,16 @@ The simulated player that checks the campaign, which is limited to a person's sp
 
 ## What each needs from a fight to shine
 
-- **Harpooner**: soft, valuable targets worth pulling out (lobbers, rifles that back away), with something in front that fools the package: decoys, a shieldbearer. About 4 harpooners against 4 lobbers or 7 rifles. Not against rifles that step aside: nothing works there.
+- **Harpooner**: soft, valuable targets worth pulling out (lobbers, rifles that back away), with something in front that fools the package: decoys, a shieldbearer. About 4 harpooners against 4 lobbers or 7 rifles. Against rifles that step aside, give the player a jammer as well.
 - **Enemy jammer**: a player squad that lives on its package (10 rifles with Kite) against 6 brawlers or 3 shieldbearers, with the jammer 4 to 5 behind them. With 5 brawlers it is too easy, with 7 even the click is not enough. Never with runners: they are gone before the field matters.
 - **Medic**: an even brawl or a tough front line, long enough for the beam to warm up, and enemies that go for the medics first. Behind rifles it adds next to nothing.
 - **Keg**: enemies that come in several groups with a pause between, and a few rifles alongside to finish what is left. In one big crowd the package does everything a person could.
+
+## Better together
+
+**A jammer makes units that step aside catchable.** Stepping out of a hook's path is a rule, and rules don't run inside the field. Against 7 rifles with Loose order (350), 4 harpooners (360) never win, by package or by hand. 3 harpooners and a jammer (370) win 70% with Hook and haul and Blackout, and 100% with the hooks thrown by hand. Two hooks thrown side by side catch more than one does (about 1 in 4 instead of 1 in 50), but that alone does not win the fight.
+
+**Harpooners and kegs need room between them.** A brawler hauled into your own kegs sets them off in the middle of your squad.
 
 ## What was measured
 
