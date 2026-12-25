@@ -27,7 +27,7 @@ public partial class PlanEditor : VBoxContainer
     /// <summary>A copy the player owns.</summary>
     public static BuildPlan Copy(BuildPlan p) { var c = p.Clone(); c.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do)); c.Name = FreeName(p.Name.StartsWith("My ") ? p.Name : "My " + char.ToLowerInvariant(p.Name[0]) + p.Name[1..]); c.Note = $"Made from {p.Name}."; Profile.Plans.Add(c); Profile.Save(); return c; }
     public static string FreeName(string want, BuildPlan? self = null) { bool Taken(string n) => Profile.Plans.Any(m => m != self && m.Name == n) || Profile.ShippedPlans.Any(m => m.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}"; }
-    void Undo() { if (P == null || _undo.Count == 0) return; var was = BuildPlan.FromJson(_undo[^1]); _undo.RemoveAt(_undo.Count - 1); string old = P.Name; P.Name = was.Name; P.Lines = was.Lines; _last = P.ToJson(); if (old != P.Name) Profile.PlanRenamed(old, P.Name); Profile.Save(); Changed?.Invoke(); Rebuild(); }
+    void Undo() { if (P == null || _undo.Count == 0) return; var was = BuildPlan.FromJson(_undo[^1]); _undo.RemoveAt(_undo.Count - 1); string old = P.Name; if (was.Name != old) P.Name = FreeName(was.Name, P); /* Another plan may have taken the old name since. */ P.Lines = was.Lines; _last = P.ToJson(); if (old != P.Name) Profile.PlanRenamed(old, P.Name); Profile.Save(); Changed?.Invoke(); Rebuild(); }
 
     void Rebuild()
     {

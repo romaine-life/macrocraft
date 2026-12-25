@@ -31,7 +31,9 @@ public partial class PackageEditor : VBoxContainer
     /// <summary>An enemy runs the package on show. Changing it makes a copy for that enemy, and what is on the player's keys stays there.</summary>
     public bool Theirs;
 
-    readonly List<string> _undo = new(), _redo = new(); string _last = ""; readonly VBoxContainer _head = new(); readonly VBoxContainer _rules = new(); ScrollContainer _scroll = null!; Label _status = null!; IconBtn _undoBtn = null!, _redoBtn = null!;
+    /// <summary>A step that can be taken back: the package as it was before, or something else on the page, which knows itself how to go back and on again.</summary>
+    readonly record struct Past(string Was, Action? Back = null, Action? Again = null);
+    readonly List<Past> _undo = new(), _redo = new(); string _last = ""; readonly VBoxContainer _head = new(); readonly VBoxContainer _rules = new(); ScrollContainer _scroll = null!; Label _status = null!; IconBtn _undoBtn = null!, _redoBtn = null!;
     readonly Dictionary<(Part, int), Card> _cards = new(); FlagView _flag = null!;
     public static bool Owned(Package p) => Profile.Mine.Contains(p);
 
@@ -67,11 +69,17 @@ public partial class PackageEditor : VBoxContainer
         if (done) Commit(); else Moving?.Invoke();
         if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say(Theirs ? $"The original is untouched. This is a copy, {P.Name}, for the enemy." : $"The original is untouched. This is your copy, {P.Name}.{Profile.Seated(P)}");
     }
-    void Commit() { string now = P!.ToJson(); if (now != _last) { _undo.Add(_last); _redo.Clear(); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
+    void Commit() { string now = P!.ToJson(); if (now != _last) { Did(new(_last)); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
+    void Did(Past step) { _undo.Add(step); _redo.Clear(); }
+    /// <summary>Something else on the page was changed, such as the moment of an order. There is one undo for all of it, and it takes back whatever was done last.</summary>
+    public void Did(Action back, Action again) { Did(new Past("", back, again)); Buttons(); }
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);
-    void Step(List<string> from, List<string> to)
+    void Step(List<Past> from, List<Past> to)
     {
-        if (P == null || from.Count == 0) return; to.Add(_last); _last = from[^1]; from.RemoveAt(from.Count - 1); string was = P.Name; Overwrite(P, Package.FromJson(_last)); if (P.Name != was) Profile.Renamed(was, P.Name); Profile.Save(); Rebuild(); Changed?.Invoke();
+        if (from.Count == 0) return; var step = from[^1]; if (step.Back == null && P == null) return; from.RemoveAt(from.Count - 1); if (step.Back != null) { to.Add(step); (from == _undo ? step.Back : step.Again!)(); Buttons(); return; }
+        to.Add(new(_last)); string was = P!.Name; Overwrite(P, Package.FromJson(step.Was));
+        // Another package may have taken the old name since, and two of one name can't be told apart.
+        if (P.Name != was) { P.Name = FreeName(P.Name, P); Profile.Renamed(was, P.Name); } _last = P.ToJson(); Profile.Save(); Rebuild(); Changed?.Invoke();
     }
     /// <summary>Replaces the rules, as one step that can be undone.</summary>
     public void Restore(Package other) => Edit(p => Rewrite(p, other));
@@ -81,7 +89,7 @@ public partial class PackageEditor : VBoxContainer
     static string Mine(string n) => FreeName(n.StartsWith("My ") ? n : "My " + char.ToLowerInvariant(n[0]) + n[1..]);
     public static string FreeName(string want, Package? self = null)
     {
-        bool Taken(string n) => Profile.Mine.Any(m => m != self && m.Name == n) || Packages.Starter().Any(m => m.Name == n) || Campaign.All.Any(s => s.Given.Any(g => g.Name == n)) || Drills.All.Any(d => d.Starter.Name == n || d.Answer.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}";
+        var all = Shelf.Everything().Concat(Drills.All.Select(d => d.Starter)).Select(p => p.Name).ToHashSet(); bool Taken(string n) => all.Contains(n) || Profile.Mine.Any(m => m != self && m.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}";
     }
     public void Say(string s) { if (_status != null && IsInstanceValid(_status)) _status.Text = s; }
 

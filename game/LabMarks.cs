@@ -38,9 +38,21 @@ public partial class LabScreen
     void Put(int no, int tick, int from, bool done)
     {
         if (_marks == null) return; EndFork(); _fight.Give(_marks, new Dictionary<int, int>(_fight.Played!.Moves) { [no] = tick }); if (!done) { _dirty = true; _play = false; Seek(tick); return; } // The picture shows the moment under the hand.
+        Settled(tick, from); if (tick != from) _edit.Did(() => Back(no, from, tick), () => Back(no, tick, from));
+    }
+    /// <summary>A step back or on again: the order stands there, as if the hand had put it there.</summary>
+    void Back(int no, int tick, int from) { if (_marks == null) return; EndFork(); _fight.Give(_marks, new Dictionary<int, int>(_fight.Played!.Moves) { [no] = tick }); Settled(tick, from); }
+    void Settled(int tick, int from)
+    {
         if (_fight.Never(_sel) && _sel != _fight.Seats[_sel].Squad) Pick(_fight.Seats[_sel].Squad);
         // Nothing is different before the earlier of the two moments, so that is where to start watching.
         int first = Math.Min(from < 0 ? int.MaxValue : from, tick < 0 ? int.MaxValue : tick); _lookFrom = first == int.MaxValue ? 0 : Math.Max(0, first - 2 * World.Rate); Sfx.Play("click"); Dirty(); if (_fork < 0) _replay = true;
+    }
+    /// <summary>All orders at once, for an earlier version. That is a step of its own.</summary>
+    void Reorder(IReadOnlyDictionary<int, int>? to)
+    {
+        var was = _fight.Played!.Moves; _fight.Give(_marks!, to); var now = _fight.Played.Moves; if (was.Count == now.Count && was.All(x => now.TryGetValue(x.Key, out int at) && at == x.Value)) return;
+        void Go(IReadOnlyDictionary<int, int> x) { EndFork(); _fight.Give(_marks!, x); Settled(0, 0); } _edit.Did(() => Go(was), () => Go(now));
     }
     /// <summary>The moments that were found here stand beside the next try.</summary>
     void Noted() { if (_marks != null) Name(true); LabNote.Keep(Sc, _marks is not { } all || !_fight.FollowsPlayer ? [] : _fight.Played!.Moves.Where(x => x.Value >= 0 && x.Value != all.All[x.Key].Given).Select(x => new LabNote.Line(x.Value * World.Dt, _rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name, Words(all.All[x.Key])))); }

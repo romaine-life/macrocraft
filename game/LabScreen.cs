@@ -218,7 +218,7 @@ public partial class LabScreen : Control
     /// <summary>A version is the whole setup, so every squad gets back the rules it had then.</summary>
     void GoBack(Version v)
     {
-        if (_marks != null) _fight.Give(_marks, v.Orders); if (!ReferenceEquals(v.Plan, _fight.Plan)) { _replanned = _fight.Plan = v.Plan; PlanName(); } bool others = false; var mine = _fight.Packages[_sel];
+        if (_marks != null) Reorder(v.Orders); if (!ReferenceEquals(v.Plan, _fight.Plan)) { _replanned = _fight.Plan = v.Plan; PlanName(); } bool others = false; var mine = _fight.Packages[_sel];
         for (int i = 0; i < Math.Min(v.All.Length, _fight.Packages.Length); i++) if (_fight.Packages[i] is { } p && !ReferenceEquals(p, mine) && v.All[i] is { } was && RulesOf(p) != RulesOf(was)) { PackageEditor.Rewrite(p, was); others = true; }
         if (others) Profile.Save(); if (mine != null && v.P != null && RulesOf(mine) != RulesOf(v.P)) _edit.Restore(v.P); else Dirty(); if (others) _edit.Say($"Version {v.No} is back, and with it the rules the other squads had then.");
     }
