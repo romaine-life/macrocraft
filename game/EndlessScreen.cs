@@ -14,6 +14,11 @@ public partial class EndlessScreen : Control
     static EndlessRun? Run => Profile.I.Endless;
 
     public static Node Battle(bool again) => Run is { Over: false, Owed: false } r ? new EndlessBattle(r.Fight(Profile.Tuning)) { Again = again } : new EndlessScreen();
+    /// <summary>For scripted runs: a run that lost nobody up to this round and let each kind of help join in turn.</summary>
+    public static Node At(int round, int start = 0)
+    {
+        var r = Profile.I.Endless = EndlessRun.New(start); while (r.Round < round) { r.Round++; r.Owed = true; r.Take(r.Round % 3, Profile.Tuning); } return new EndlessScreen();
+    }
     public override void _Ready()
     {
         this.Full(); Theme = Ui.Theme; AddChild(_faces); AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); foreach (var s in new[] { "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 40); AddChild(pad.Full());
