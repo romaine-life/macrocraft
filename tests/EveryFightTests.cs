@@ -36,6 +36,13 @@ public class EveryFightTests(ITestOutputHelper log)
         var list = Play(Packages.Kite(), 4, "overrun", "the-slow-walk"); Assert.True(list.Rows[1].Yours); Assert.Equal(0, list.Rows[1].Played); Assert.Equal(1, list.Of); Assert.Equal(4, list.Total);
     }
 
+    /// <summary>The player drags a number while the list is still being played. The results are those of the rules that were played, and the new rules have none yet.</summary>
+    [Fact] public void ResultsBelongToTheRulesThatWerePlayed()
+    {
+        var p = Packages.Kite(); string played = p.ToJson(); var list = new EveryFight(p, [Fight("overrun")], T, null, 4); var back = p.Attack.First(r => r.Do == Act.BackAway); back.Value = 1.5f; list.Work.Wait();
+        var b = new DareBook(); b.Note(list); Assert.Empty(b.Known(p)); Assert.Equal(["overrun"], b.Known(Package.FromJson(played)).Keys); b.Beats(list); Assert.Equal(played, b.Best!.Json);
+    }
+
     [Fact] public void ItStopsAtOnce() { var l = new EveryFight(Packages.Kite(), Campaign.All, T); l.Cancel(); Assert.ThrowsAny<Exception>(() => l.Work.Wait(8000)); Assert.False(l.Finished); Assert.True(l.Done < l.Total); }
 
     [Fact] public void WhatIsKnownIsNotPlayedAgain()
@@ -52,17 +59,17 @@ public class EveryFightTests(ITestOutputHelper log)
         Assert.False(EveryFight.Changed(First(20), First(20) << 20)); foreach (var x in new[] { UInt128.Zero, First(100), First(3) << 97 }) { Assert.True(EveryFight.Read(EveryFight.Text(x), out var back)); Assert.Equal(x, back); }
     }
 
-    static EveryFight Fake(params (string Id, int Won)[] wins) { var l = new EveryFight(Packages.Kite(), wins.Select(w => Fight(w.Id)), T, wins.ToDictionary(w => w.Id, w => (UInt128.One << w.Won) - 1)); l.Work.Wait(); return l; }
+    static EveryFight Fake(Package p, params (string Id, int Won)[] wins) { var l = new EveryFight(p, wins.Select(w => Fight(w.Id)), T, wins.ToDictionary(w => w.Id, w => (UInt128.One << w.Won) - 1)); l.Work.Wait(); return l; }
     static Package Named(string name, int rules) { var p = Packages.Kite(); p.Name = name; while (p.Attack.Count > rules) p.Attack.RemoveAt(p.Attack.Count - 1); return p; }
 
     [Fact] public void TheBookRemembersWhatAChangeDid()
     {
-        var b = new DareBook(); b.Open("1"); var before = Named("Mine", 2); Assert.Null(b.Before(before)); b.Note(before, Fake(("overrun", 5))); Assert.Null(b.Before(before)); Assert.Equal(5, EveryFight.Count(b.Known(before)["overrun"]));
-        var after = Named("Mine", 1); Assert.Empty(b.Known(after)); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"])); b.Note(after, Fake(("overrun", 17)));
+        var b = new DareBook(); b.Open("1"); var before = Named("Mine", 2); Assert.Null(b.Before(before)); b.Note(Fake(before, ("overrun", 5))); Assert.Null(b.Before(before)); Assert.Equal(5, EveryFight.Count(b.Known(before)["overrun"]));
+        var after = Named("Mine", 1); Assert.Empty(b.Known(after)); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"])); b.Note(Fake(after, ("overrun", 17)));
         // Looking again later still shows what the change did, and so does the save.
-        b = System.Text.Json.JsonSerializer.Deserialize<DareBook>(System.Text.Json.JsonSerializer.Serialize(b))!; b.Open("1"); Assert.Equal(17, EveryFight.Count(b.Known(after)["overrun"])); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"])); b.Note(after, Fake(("overrun", 17))); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"]));
+        b = System.Text.Json.JsonSerializer.Deserialize<DareBook>(System.Text.Json.JsonSerializer.Serialize(b))!; b.Open("1"); Assert.Equal(17, EveryFight.Count(b.Known(after)["overrun"])); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"])); b.Note(Fake(after, ("overrun", 17))); Assert.Equal(5, EveryFight.Count(b.Before(after)!.Value.Wins["overrun"]));
         // Taking the change back needs no new fights.
-        Assert.Equal(5, EveryFight.Count(new DareBook { Pages = b.Pages }.Before(after)!.Value.Wins["overrun"])); var c = new DareBook(); c.Note(before, Fake(("overrun", 5))); c.Note(after, Fake(("overrun", 17))); Assert.Equal(5, EveryFight.Count(c.Known(before)["overrun"])); Assert.Equal(17, EveryFight.Count(c.Before(before)!.Value.Wins["overrun"]));
+        Assert.Equal(5, EveryFight.Count(new DareBook { Pages = b.Pages }.Before(after)!.Value.Wins["overrun"])); var c = new DareBook(); c.Note(Fake(before, ("overrun", 5))); c.Note(Fake(after, ("overrun", 17))); Assert.Equal(5, EveryFight.Count(c.Known(before)["overrun"])); Assert.Equal(17, EveryFight.Count(c.Before(before)!.Value.Wins["overrun"]));
         // A copy is compared with what it was made from, once it says something else.
         var copy = Named("Mine 2", 1); copy.Note = "Made from Mine."; Assert.Equal(17, EveryFight.Count(b.Known(copy)["overrun"])); var other = Named("Mine 2", 0); other.Note = "Made from Mine."; Assert.Equal("Mine", b.Before(other)!.Value.Name);
         // After an update nothing old is believed.
@@ -71,10 +78,10 @@ public class EveryFightTests(ITestOutputHelper log)
 
     [Fact] public void OnlyMoreFightsBeatTheBest()
     {
-        var b = new DareBook(); b.Open("1"); var p = Named("First", 2); var q = Named("Second", 1); var one = Fake(("overrun", 90), ("ring", 10)); var two = Fake(("overrun", 60), ("ring", 50)); Assert.False(b.Beats(new Package { Name = "No package" }, two)); Assert.Null(b.Best); Assert.False(b.Beats(p, one)); Assert.Equal(("First", 1), (b.Best!.Name, b.Best.Won)); Assert.False(b.Beats(q, Fake(("overrun", 99), ("ring", 49)))); Assert.Equal("First", b.Best.Name);
-        Assert.True(b.Beats(q, two)); Assert.Equal(("Second", 2), (b.Best.Name, b.Best.Won)); Assert.Equal(DareBook.Mark(q), DareBook.Mark(b.Winner!)); Assert.False(b.Stale(two));
+        var b = new DareBook(); b.Open("1"); var p = Named("First", 2); var q = Named("Second", 1); var one = Fake(p, ("overrun", 90), ("ring", 10)); var two = Fake(q, ("overrun", 60), ("ring", 50)); Assert.False(b.Beats(Fake(new Package { Name = "No package" }, ("overrun", 60), ("ring", 50)))); Assert.Null(b.Best); Assert.False(b.Beats(one)); Assert.Equal(("First", 1), (b.Best!.Name, b.Best.Won)); Assert.False(b.Beats(Fake(q, ("overrun", 99), ("ring", 49)))); Assert.Equal("First", b.Best.Name);
+        Assert.True(b.Beats(two)); Assert.Equal(("Second", 2), (b.Best.Name, b.Best.Won)); Assert.Equal(DareBook.Mark(q), DareBook.Mark(b.Winner!)); Assert.False(b.Stale(two));
         Assert.NotEqual(EveryFight.Game(T), EveryFight.Game(new Tuning { ShellReveal = T.ShellReveal + 1 })); Assert.Equal(EveryFight.Game(T), EveryFight.Game(new Tuning { GameSpeed = T.GameSpeed + .5f }));
         // One more fight on the list, or an update: the best has to show it again first.
-        Assert.True(b.Stale(Fake(("overrun", 90), ("ring", 10), ("habits", 0)))); b.Open("2"); Assert.True(b.Stale(two)); b.Renew(one); Assert.Equal(1, b.Best.Won); Assert.False(b.Stale(two));
+        Assert.True(b.Stale(Fake(q, ("overrun", 90), ("ring", 10), ("habits", 0)))); b.Open("2"); Assert.True(b.Stale(two)); b.Renew(one); Assert.Equal(1, b.Best.Won); Assert.False(b.Stale(two));
     }
 }

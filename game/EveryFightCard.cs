@@ -127,10 +127,10 @@ public partial class EveryFightCard : VBoxContainer
     /// <summary>The list is complete: it is written down, compared with the best, and put in order.</summary>
     void Finish()
     {
-        _counted = true; var t = _t!; foreach (var l in _lines) l.Up = l.Turned; Book.Note(_p!, t); if (!Book.Stale(t)) Judge(); else if (Book.Winner is { } b) _check = new EveryFight(b, _lines.Select(l => l.S), Profile.Tuning, Book.Known(b)); else { Book.Best = null; Judge(); }
-        if (Main.Auto != null) GD.Print($"auto: every fight with {_p!.Name}: wins {t.Won} of {t.Of} in {t.Took:0.0} s. {string.Join(", ", t.Rows.Where(r => !r.Yours).Select(r => $"{r.Fight.Id} {r.Won}"))}"); Place(false); Say(); Counted?.Invoke();
+        _counted = true; var t = _t!; foreach (var l in _lines) l.Up = l.Turned; Book.Note(t); if (!Book.Stale(t)) Judge(); else if (Book.Winner is { } b) _check = new EveryFight(b, _lines.Select(l => l.S), Profile.Tuning, Book.Known(b)); else { Book.Best = null; Judge(); }
+        if (Main.Auto != null) GD.Print($"auto: every fight with {t.Package.Name}: wins {t.Won} of {t.Of} in {t.Took:0.0} s. {string.Join(", ", t.Rows.Where(r => !r.Yours).Select(r => $"{r.Fight.Id} {r.Won}"))}"); Place(false); Say(); Counted?.Invoke();
     }
-    void Judge() { if (_t is not { Of: > 0 } t || _p == null) return; if (Book.Beats(_p, t)) { _record = true; Sfx.Play("win", .7f); } Profile.Save(); }
+    void Judge() { if (_t is not { Of: > 0 } t) return; if (Book.Beats(t)) { _record = true; Sfx.Play("win", .7f); } Profile.Save(); }
 
     // ------------------------------------------------------------------ the picture
 

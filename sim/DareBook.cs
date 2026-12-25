@@ -37,10 +37,10 @@ public sealed class DareBook
         string from = p.Note.StartsWith(made) ? p.Note[made.Length..].TrimEnd('.') : ""; return Pages.TryGetValue(from, out var old) && old.Rules != rules ? (Read(old.Now), from) : null;
     }
 
-    /// <summary>Writes down a finished list.</summary>
-    public void Note(Package p, EveryFight list)
+    /// <summary>Writes down a finished list, for the rules it was played with.</summary>
+    public void Note(EveryFight list)
     {
-        var was = Before(p); var now = list.Rows.Where(r => r.Done).ToDictionary(r => r.Fight.Id, r => EveryFight.Text(r.Wins)); string rules = Mark(p);
+        var p = list.Package; var was = Before(p); var now = list.Rows.Where(r => r.Done).ToDictionary(r => r.Fight.Id, r => EveryFight.Text(r.Wins)); string rules = Mark(p);
         // Fights that were not on the list this time keep what is known about them.
         if (Same(rules) is { } same) foreach (var (id, s) in same.Now) now.TryAdd(id, s); _tried[rules] = now;
         Pages[p.Name] = new() { Rules = rules, Now = now, Was = was?.Wins.ToDictionary(x => x.Key, x => EveryFight.Text(x.Value)), From = was?.Name ?? "", No = Pages.Values.Select(x => x.No).DefaultIfEmpty(0).Max() + 1 };
@@ -53,7 +53,7 @@ public sealed class DareBook
     /// <summary>The best package, played again on the fights there are now.</summary>
     public void Renew(EveryFight again) { if (Best != null) (Best.Won, Best.Fights) = (again.Won, Counted(again)); }
     /// <summary>Compares a finished list with the best so far. Only more fights are better: a tie leaves the old one standing. A package without a rule is none at all.</summary>
-    public bool Beats(Package p, EveryFight list) { if (Best != null && list.Won <= Best.Won || Mark(p) == Mark(new())) return false; bool first = Best == null; Best = new() { Name = p.Name, Json = p.ToJson(), Won = list.Won, Fights = Counted(list) }; return !first; }
+    public bool Beats(EveryFight list) { var p = list.Package; if (Best != null && list.Won <= Best.Won || Mark(p) == Mark(new())) return false; bool first = Best == null; Best = new() { Name = p.Name, Json = p.ToJson(), Won = list.Won, Fights = Counted(list) }; return !first; }
     /// <summary>The best package as it was when it set the record, or nothing if this version can't read it.</summary>
     [JsonIgnore] public Package? Winner { get { if (Best == null) return null; try { return Package.FromJson(Best.Json); } catch (JsonException) { return null; } } }
 }

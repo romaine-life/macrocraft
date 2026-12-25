@@ -47,6 +47,8 @@ public sealed class EveryFight
         UInt128 Bits(int what) { UInt128 b = 0; for (int i = 0; i < _got.Length; i++) if (_got[i] == what) b |= UInt128.One << i; return b; }
     }
 
+    /// <summary>The package as it was when the list began. Whoever is still dragging one of its numbers gets results about this one, not about where the number is by then.</summary>
+    public Package Package { get; }
     readonly CancellationTokenSource _stop = new(); int _done; readonly long _since = Stopwatch.GetTimestamp();
     public IReadOnlyList<Row> Rows { get; } public Task Work { get; } public int Each { get; } public int Done => Volatile.Read(ref _done); public int Total { get; }
     /// <summary>How much of the work is done, from 0 to 1. A long fight counts for more than a short one.</summary>
@@ -59,7 +61,7 @@ public sealed class EveryFight
     /// <param name="known">Wins from earlier with the same rules and the same numbers, by fight. Those are not played again.</param>
     public EveryFight(Package p, IEnumerable<Scenario> fights, Tuning t, IReadOnlyDictionary<string, UInt128>? known = null, int starts = Starts)
     {
-        Each = starts; var tuning = t.Clone(); Rows = fights.Select(s => new Row(s, p, starts, starts == Starts && known != null && known.TryGetValue(s.Id, out var had) ? had : null)).ToList(); var play = Rows.Where(r => r is { Yours: false, Done: false }).OrderByDescending(r => Long(r.Fight)).ToList(); Total = play.Count * starts; int next = -1; float whole = play.Sum(r => Long(r.Fight)) * starts, done = 0; var gate = new object();
+        Each = starts; Package = p.Clone(); var tuning = t.Clone(); Rows = fights.Select(s => new Row(s, p, starts, starts == Starts && known != null && known.TryGetValue(s.Id, out var had) ? had : null)).ToList(); var play = Rows.Where(r => r is { Yours: false, Done: false }).OrderByDescending(r => Long(r.Fight)).ToList(); Total = play.Count * starts; int next = -1; float whole = play.Sum(r => Long(r.Fight)) * starts, done = 0; var gate = new object();
         // A few starts of every fight first, so that every line soon says something. Then the short fights to their end, which is most of the list in a fraction of the time, and the long ones last.
         var order = play.SelectMany(r => Enumerable.Range(0, starts).Select(i => (Row: r, Start: i))).OrderBy(x => x.Start < First ? -1 : Long(x.Row.Fight)).ThenBy(x => x.Start).ToArray();
         var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
