@@ -10,8 +10,9 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class AutoPlay : Node
 {
-    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); static AutoPlay() => Batch.Threads = 4; double _wait; /* Set while a script pretends to go to another window; scripted games ignore the real thing. */ public bool Leaving; public static BattleScreen? Battle; int _errors;
-    public AutoPlay(string script) { _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
+    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); double _wait; /* Set while a script pretends to go to another window; scripted games ignore the real thing. */ public bool Leaving; public static BattleScreen? Battle; int _errors;
+    // Here and not in a static constructor: every fight touches this class, and a player's lab should get all the processors it can.
+    public AutoPlay(string script) { Batch.Threads = 4; _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Process(double dt)
     {
