@@ -69,7 +69,7 @@ public sealed partial class Inquest
     /// Of the causes that mattered about as much, the one that says most exactly what went wrong is told. What the player's hands left undone comes first, and a whole package
     /// last: "Kite against the rifles" is all there is to say in a fight where its rules can't be changed, but otherwise the rule itself says more.
     /// </summary>
-    int Exact(Suspect s) => s.Kind switch { Fault.Goal => 7, Fault.Unused or Fault.Late or Fault.Still or Fault.Walk => 6, Fault.Horn or Fault.Awake => 5, Fault.Chase when !s.Common => 5, Fault.Alone => 3, Fault.Package => Edits || s.Pack == null ? 1 : 3, Fault.Rule => 2, Fault.Planted or Fault.Led when !Edits && s.Pack != null => 2, _ => 4 };
+    int Exact(Suspect s) => s.Kind switch { Fault.Goal => 7, Fault.Unused or Fault.Late or Fault.Still or Fault.Walk => 6, Fault.Horn or Fault.Awake => 5, /* hooks that brought in canvas */ Fault.Aim when s.Common => 5, Fault.Chase when !s.Common => 5, Fault.Alone => 3, Fault.Package => Edits || s.Pack == null ? 1 : 3, Fault.Rule => 2, Fault.Planted or Fault.Led when !Edits && s.Pack != null => 2, _ => 4 };
 
     /// <summary>What may have gone wrong between a squad and a band because of the package it carried, or for want of one.</summary>
     List<Suspect> Look(Facts f, int tag, int band, Package? p)
@@ -95,7 +95,7 @@ public sealed partial class Inquest
         {
             var kinds = Kinds(f, tag, band);
             foreach (var k in kinds) if (a.HitKind[(int)k] is var n && n >= (k == UnitKind.Decoy ? .25f : .4f) * a.Hits && kinds.Count > 1)
-                Add(Fault.Aim, Now(x => k == UnitKind.Decoy ? x.HitKind[(int)k] / (float)Math.Max(1, x.Hits) : x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()).Into = k; // what harpooners did wrong with canvas is told by Fooled
+                Add(Fault.Aim, Now(x => k == UnitKind.Decoy ? x.HitKind[(int)k] / (float)Math.Max(1, x.Hits) : x.Chosen[(int)k] / (float)Math.Max(1, x.Choices)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {(k == UnitKind.Decoy ? "canvas " : "")}{RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()).Into = k; // what harpooners did wrong with canvas is told by Fooled
         }
 
         // What the units did between shots.
@@ -221,20 +221,23 @@ public sealed partial class Inquest
         {
             story.AtTurn = beaten || story.Status == null ? Story.Heads(_rec.Frames[story.TurnedAt]) + "." : story.Status; var a = f.Sum(-1, band);
             if (beaten && Met(f, -1).Count > 1 && a.Lost > 0) said.Add(story.AtTurn = $"{Capital(The(f, -1, band))} did the most harm: you lost {a.Lost} and they lost {(a.Killed == 0 ? "nobody" : a.Killed)}.");
+            // With only one band to choose from, shells are told if they did much of it, and otherwise who got to whom.
+            else if (beaten && said.Count == 0 && Common(f, -1, -1).Find(x => x.Kind == Fault.Shell) is { } shells) said.Add(shells.Say());
             else if (reached != null && said.Count == 0) { said.Add(reached); reached = null; }
         }
         if (said.Count < 2 && (story.Quiet ?? story.Hooks ?? reached ?? turn) is { } more) said.Add(more); if (said.Count == 0) return; story.Lines.Clear(); story.Lines.AddRange(said);
         // The fight's own advice only helps whoever made the mistake it is about. Where it hands out a package, it is no use to somebody who already carries one.
         if (cause != null && _s.Lesson != "" && _s.Answers.Contains(cause.Kind) && (_s.LessonSquad == 0 || s!.Tag < 0 || s.Tag == _s.LessonSquad) && (Edits || s!.Pack == null || cause.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)) story.Advice = _rec.Named(_s.Lesson);
         // Two mistakes at once: putting right only one of them does not win it, so none is told as the reason. If one of them is what the advice is about, it still helps.
-        if (cause == null && _s.Lesson != "" && _s.LessonSquad == 0 && _s.HasObjective && Tried.Where(x => x.Mean >= Clear / 2 && _s.Answers.Contains(x.Kind) && x.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal).MaxBy(x => x.Mean) is { } half) (story.Advice, story.Half) = (_rec.Named(_s.Lesson), half.Of);
+        // That happens where the fight is about something besides killing, and where several squads each have a part to play.
+        if (cause == null && _s.Lesson != "" && _s.LessonSquad == 0 && (_s.HasObjective || f.Tags.Count > 1) && Tried.Where(x => x.Mean >= Clear / 2 && _s.Answers.Contains(x.Kind) && (!_s.HasObjective || x.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)).MaxBy(x => x.Mean) is { } half) (story.Advice, story.Half) = (_rec.Named(_s.Lesson), half.Of);
     }
     static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>When fighters who have to touch what they hit got to a squad that shoots, if that is how most of the damage was done.</summary>
+    /// <summary>When fighters who have to touch what they hit got to a squad that shoots, if that is how most of the damage was done. Of several squads, the one that lost the most to them.</summary>
     string? Reached(Facts f, int tag, int band)
     {
-        if (band < 0 && Met(f, tag) is { Count: 1 } one) band = one[0]; if (band < 0 || (tag < 0 && f.Tags.Count > 1)) return null; var a = f.Sum(tag, band); if (a.Close < .6f * a.Taken) return null;
+        if (band < 0 && Met(f, tag) is { Count: 1 } one) band = one[0]; if (band < 0) return null; if (tag < 0 && f.Tags.Count > 1) return f.Tags.OrderByDescending(t => f.Sum(t, band).Lost).Select(t => Reached(f, t, band)).FirstOrDefault(x => x != null); var a = f.Sum(tag, band); if (a.Close < .6f * a.Taken) return null;
         for (int i = 0; i <= _end; i++)
         {
             var fr = _rec.Frames[i]; foreach (var e in fr.Events)

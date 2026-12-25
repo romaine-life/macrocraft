@@ -157,23 +157,28 @@ public static class Campaign
 
     // ---- 9 to 12: enemies that play you
 
+    /// <summary>
+    /// What it is about: to a rule, canvas is a gun. Eyes know better, so the hands belong to the hooks and the packages to everybody else.
+    /// Nobody is lured out of this line. The guards used to run at whoever came near, and one step up to them and back brought them out one by one. Now they stay where they are until somebody touches a gun, and then all of them come together.
+    /// There are four hooks for three real guns, so one may miss, and there is a spot from which all three can be reached. The guns let people come that near, so there is time to look and to point.
+    /// The guards stand far enough back that all the hooks can be thrown before they are in the way of the ropes.
+    /// </summary>
     static Scenario FalseFace() => new()
     {
-        Id = "false-face", Title = "False face", Width = 44, Height = 30, Table = TableTop.Dusk, CanEdit = true,
-        Brief = "A row of guns, holding their fire until somebody comes near. Look closely. About half of them are canvas on a cart, with a straw man at the back. You can tell which are real. Your rules can't.",
+        Id = "false-face", Title = "False face", Width = 44, Height = 30, Table = TableTop.Dusk, CanEdit = true, ClearDay = true,
+        Brief = "Ten guns, holding their fire until somebody comes near. Only three are real. The rest are canvas on a cart, with a straw man at the back. You can tell which are which. Your rules can't. The guards behind them wait until you touch a gun. Then they all come.",
         Hint = "A harpooner drags whoever it hooks right out of the line. F throws one hook at the mouse, from whoever is ready and closest to it.",
-        Lesson = "To your rules, every gun in that row is real. You can see which ones are canvas. So who should aim the hooks?", Answers = [Fault.Aim],
+        Nudge = "To your rules, every gun in that row is real. You can see which ones are canvas. So who should aim the hooks?",
+        Lesson = "Give the rifles Kite on {Kite}, and walk the harpooners up to the row first. Point at a real gun and press F, once for each of the three. The first hook brings all the guards, so have the rifles close behind.", Answers = [Fault.Aim, Fault.Package, Fault.Shell],
         Given = { Packages.Kite(), Packages.HookAndHaul() },
         Squads =
-        {
+        [
             // The hands have the harpooners to look after, so the rifles on either side of them have to manage alone.
             new(0, UnitKind.Rifle, 6, 12, 9) { Group = 1, PerRow = 3 }, new(0, UnitKind.Harpooner, 4, 12.2f, 15) { Group = 2 }, new(0, UnitKind.Rifle, 6, 12, 21) { Group = 3, PerRow = 3 },
-            // Near enough to be seen, and told apart, before the fight starts. They don't fire until somebody takes a few steps. The canvas in the middle is closest to the harpooners.
-            new(1, UnitKind.Decoy, 1, 22, 7.2f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 22.6f, 9.15f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22, 11.1f) { Package = Packages.QuietGun() },
-            new(1, UnitKind.Decoy, 1, 22.6f, 13.05f) { Package = Packages.Canvas() }, new(1, UnitKind.Decoy, 1, 22, 15) { Package = Packages.Canvas() }, new(1, UnitKind.Decoy, 1, 22.6f, 16.95f) { Package = Packages.Canvas() },
-            new(1, UnitKind.Lobber, 1, 22, 18.9f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.6f, 20.85f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 22, 22.8f) { Package = Packages.Canvas() },
-            new(1, UnitKind.Brawler, 5, 26, 10) { PerRow = 5, Package = Packages.GunGuard() }, new(1, UnitKind.Brawler, 4, 26, 20) { Package = Packages.GunGuard() },
-        },
+            // A one is a gun and a nought is canvas. Canvas looks like a badly hurt gun crew, so it is what rules go for first.
+            .. "0011001000".Select((c, i) => new Squad(1, c == '1' ? UnitKind.Lobber : UnitKind.Decoy, 1, i % 2 == 0 ? 22 : 22.6f, 6.45f + 1.9f * i) { Package = c == '1' ? Packages.QuietGun() : Packages.Canvas() }),
+            new(1, UnitKind.Brawler, 6, 31, 10) { PerRow = 6, Package = Packages.GunGuard() }, new(1, UnitKind.Brawler, 7, 31, 20) { PerRow = 7, Package = Packages.GunGuard() },
+        ],
     };
 
     static Scenario Habits() => new()

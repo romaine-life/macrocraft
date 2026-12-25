@@ -115,8 +115,19 @@ public static partial class Packages
     };
     /// <summary>Stands where it was put: all looks.</summary>
     public static Package Canvas() => new() { Name = "Canvas", Note = "Stands still and looks like a hurt lobber.", LeftAlone = { R(Act.HoldStill) } };
-    /// <summary>A gun crew that holds its fire until somebody is close, and then shells like a Gunner.</summary>
-    public static Package QuietGun(float wakes = 8.5f) => new() { Name = "Quiet gun", Note = "Holds its fire until you come close.", Attack = Gunner().Attack, LeftAlone = { R(Act.AimNearest), R(Act.ShootAhead, C(Cond.EnemyDodgedInARow, 2), C(Cond.EnemyWithin, wakes)), R(Act.ShootStraight, C(Cond.EnemyWithin, wakes)), R(Act.HoldStill) } };
-    /// <summary>Waits by the guns and runs at whoever comes near.</summary>
-    public static Package GunGuard(float wakes = 10) => new() { Name = "Gun guard", Note = "Waits by the guns and runs at whoever comes near them.", Attack = Chaser().Attack, LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, wakes)), R(Act.HoldStill) } };
+    /// <summary>A gun crew that holds its fire until somebody is close, and then shells like a Gunner. It also fires at whoever is in reach once somebody attacks one of the guns, so nobody picks them off one at a time.</summary>
+    public static Package QuietGun(float wakes = 7.5f) => new()
+    {
+        Name = "Quiet gun", Note = "Holds its fire until you come close, or attack one of the guns.", Attack = Gunner().Attack,
+        LeftAlone = { R(Act.AimNearest), R(Act.ShootAhead, C(Cond.EnemyDodgedInARow, 2), C(Cond.EnemyWithin, wakes)), R(Act.ShootStraight, C(Cond.EnemyWithin, wakes)), R(Act.ShootStraight, C(Cond.FriendAttacked, 14), C(Cond.EnemyWithin, 10)), R(Act.HoldStill) },
+    };
+    /// <summary>
+    /// Stays by the guns, whoever dances about in front of them. But touch one gun, and all of the guards come at once. It is what <see cref="BackToBack"/> does, for somebody who stands behind what he guards.
+    /// When each of them ran at whoever came near, they came one by one, and whoever turned back in front of them could shoot them one by one too, at the end of their leash.
+    /// </summary>
+    public static Package GunGuard() => new()
+    {
+        Name = "Gun guard", Note = "Stays by the guns. Touch one of them, and all the guards come at once.", Attack = Chaser().Attack,
+        LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, 4)), R(Act.Shoot, C(Cond.TargetedBy, 1)), R(Act.Shoot, C(Cond.FriendAttacked, 14)), R(Act.BackToSpot, C(Cond.FarFromSpot, 1)), R(Act.HoldStill) },
+    };
 }

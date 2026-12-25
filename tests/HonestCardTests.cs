@@ -196,7 +196,7 @@ sealed class Check(Game g)
         // Two mistakes at once lose fights that putting right only one of them does not win. The advice may still show then, but only about one of them, and that one has to do half as much as a cause.
         else if (c.Advice != null)
         {
-            if (c.Advice != g.S.Lesson || !g.S.HasObjective || c.Half is not { } half || !g.S.Answers.Contains(half.Kind)) Bad("advice without a cause"); else { Read(half.Text); if (_bad.Count == 0 && prove) new Trial(g, _e).Run(half, half.Text, Bad, .5f); }
+            if (c.Advice != g.S.Lesson || !g.S.HasObjective && _e.Tags.Count < 2 || c.Half is not { } half || !g.S.Answers.Contains(half.Kind)) Bad("advice without a cause"); else { Read(half.Text); if (_bad.Count == 0 && prove) new Trial(g, _e).Run(half, half.Text, Bad, .5f); }
         }
         return _bad;
     }
@@ -245,7 +245,7 @@ sealed class Check(Game g)
         if (Is($@"(?<who>.+?)(?<sent> had got where you sent (?:it|them) and)? had no orders for {Share}{Vs}\."))
         {
             var w = Subject(G("who")); bool sent = _f.Any(f => f.Units.Any(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag) && u.Order != OrderKind.Idle)); if (sent != Has("sent") && (Has("sent") || G("share") == "the whole fight")) Bad(sent ? "it did get an order" : "it was never sent anywhere"); Fits("without orders", G("share"), Part(w, Band(G("foe"), w), (_, u) => u.Order == OrderKind.Idle), G("foe")); return true; }
-        if (Is(@"(?:Against (?<foe>the .+), )?(?<who>.+?) put (?<p>\d+)% of (?:its|their) hits into (?<kind>\w+)\."))
+        if (Is(@"(?:Against (?<foe>the .+), )?(?<who>.+?) put (?<p>\d+)% of (?:its|their) hits into (?:canvas )?(?<kind>\w+)\."))
         {
             var w = Subject(G("who")); int band = Band(G("foe"), w); var hits = Ours(w, band); Near("hits into " + G("kind"), N("p"), 100f * hits.Count(b => RuleText.TypeNames(_e.All[b.On].Kind) == G("kind")) / Math.Max(1, hits.Count), 4); return true;
         }
@@ -278,6 +278,7 @@ sealed class Check(Game g)
         }
         if (Is(@"You still had (?<a>\d+) minerals to spend when it ended\.")) { Near("minerals", N("a"), _f[^1].Minerals, .6f); return true; }
 
+        if (Is(@"(?<who>.+?) never threw a hook\.")) { var w = Subject(G("who")); if (_f.Any(f => f.Events.Any(e => e.Kind == EvKind.HookThrown && w.Tags.Contains(_e.All[e.Unit].Tag) && _e.All[e.Unit].Team == 0))) Bad("somebody did throw one"); if (!_e.All.Values.Any(u => u.Team == 0 && u.Kind == UnitKind.Harpooner && w.Tags.Contains(u.Tag))) Bad("nobody there has a hook"); return true; }
         if (Is(@"(?<who>.+?) threw (?<n>\d+) hooks(?: and caught (?<c>nobody|one enemy|\d+ enemies)\. (?:Shields turned (?<t>every one|\d+) of them aside\.|(?<dodge>They step out of a hook's way, but not inside a jammer's field\.)|(?<slow>A hook takes up to a second to arrive, so throw ahead of anyone who is walking\.))|, and (?<all>every one|\d+) of them caught somebody\.)"))
         {
             var w = Subject(G("who")); int thrown = _e.Other.Count(x => _f[x.At].Events.Any(e => e.Kind == EvKind.HookThrown && e.Unit == x.By) && Is2(w, x.At, x.By)), caught = _f.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Hooked && Is2(w, i, e.Other))).Count(); Near("hooks thrown", N("n"), thrown, 0);

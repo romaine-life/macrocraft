@@ -96,6 +96,8 @@ public sealed class Story
         {
             int turned = tally[q.Tag].Turned; s.Hooks = $"{q.Name} threw {q.Thrown} hooks and caught {(q.Caught == 0 ? "nobody" : q.Caught == 1 ? "one enemy" : $"{q.Caught} enemies")}. {(turned * 2 >= q.Thrown - q.Caught ? $"Shields turned {(turned == q.Thrown ? "every one" : turned.ToString())} of them aside." : dodged ? "They step out of a hook's way, but not inside a jammer's field." : "A hook takes up to a second to arrive, so throw ahead of anyone who is walking.")}"; break;
         }
+        // Or hooks that nobody threw, though they were near enough to somebody for a while.
+        if (!s.Won) foreach (var q in s.Squads) if (q is { Thrown: 0, Kind: UnitKind.Harpooner } && q.Engaged >= 2 * q.Size && q.Size >= .22f * mine.Count) { s.Hooks ??= $"{q.Name} never threw a hook."; break; }
         if (s.Won) { s.TellWin(shells, shellsHit, s.Killed == foes.Count); s.AtTurn = s.Lines[0]; return s; }
 
         var end = frames[^1]; int left = end.Units.Count(u => u.Team == 1);
