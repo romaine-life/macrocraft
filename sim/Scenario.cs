@@ -28,6 +28,8 @@ public sealed partial class Scenario
     public TableTop Table;
     public List<Squad> Squads = new();
     public List<Package> Given = new();
+    /// <summary>The packages go on the keys in the order they are listed, because the player decided which key each is on. Everywhere else a package has a key of its own (HomeKeys.cs).</summary>
+    public bool KeysInOrder;
     public bool CanEdit, Economy;
     /// <summary>The first try is by hand. The package is handed over once the player has lost, or won without it.</summary>
     public bool HandsFirst;

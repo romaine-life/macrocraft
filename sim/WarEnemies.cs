@@ -69,7 +69,7 @@ public sealed partial class ShortWar
     public Scenario Fight(Tuning t, int round = -1)
     {
         if (round < 0) round = Round; var e = Enemies[round]; var army = Army(round); var s = Lay(army, Ground.Open, Flag.None, Packs(round), Kinds(Fights - 1));
-        s.Table = e.Table; s.Title = $"Fight {round + 1}: {e.Name}"; s.Given = [Key(0), Key(1)]; s.Brief = $"The same army on both sides: {Troop.List(army)}."; return s;
+        s.Table = e.Table; s.Title = $"Fight {round + 1}: {e.Name}"; s.Given = [Key(0), Key(1)]; s.KeysInOrder = true; s.Brief = $"The same army on both sides: {Troop.List(army)}."; return s;
     }
 
     /// <summary>The same army twice, seen in a mirror, on some ground. Only they may have a captain.</summary>

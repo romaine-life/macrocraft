@@ -184,18 +184,18 @@ public partial class CommandCard : Drawn
         foreach (var u in B.Now.Units) if (u.Team == 0) { if (u.Kind.IsSoldier()) army.Add(u); if (B.Sel.Contains(u.Id) && (B.Kind == null || u.Kind == B.Kind)) sel.Add(u); }
         for (int i = 0; i < 5; i++)
         {
-            int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null) || army.Exists(u => u.Package != null);
+            int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; bool pair = i == HomeKeys.Lent && B.Spare.Count > 0; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, pair ? top - Small - 4 : top); if (pair) SpareTile(new(r.Position.X, 8 + top - Small, Grid.Cell, Small), sel); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null) || army.Exists(u => u.Package != null);
             if (i < 4 && p == null || i == 4 && !some)
             {
                 Cell(r, false, true); if (i == 4) { Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, Ui.Quiet with { A = .7f }); continue; }
-                bool open = B.Sc.CanEdit && !B.Started; if (open) Cell(r, false); Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, open ? Ui.Text : Ui.Quiet with { A = .7f }); if (open) Text(r.Position + new Vector2(10, 88), "Choose", 17, Over(r) ? Colors.White : Grid.Soft); Glow(r, id);
-                Spots.Add((r, _ => { B.Touch(id); B.ChooseFor(slot); }, open ? new("Choose a package", "Click or press the key, then pick what should be on it.", Keys.Map.Cap(id)) : new("Nothing on this key", B.Sc.CanEdit ? "You can fill it before a fight starts." : "This fight hands you its packages.", Keys.Map.Cap(id)))); continue;
+                bool open = B.Sc.CanEdit && !B.Started; if (open) Cell(r, false); Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, open ? Ui.Text : Ui.Quiet with { A = .7f }); if (open) Text(r.Position + new Vector2(10, r.Size.Y - 16), "Choose", 17, Over(r) ? Colors.White : Grid.Soft); Glow(r, id);
+                Spots.Add((r, _ => { B.Touch(id); B.ChooseFor(slot); }, open ? new("Choose a package", "Click or press the key, then pick what should be on it.", Keys.Map.Cap(id)) : new("Nothing on this key", $"It's for {HomeKeys.For[slot]}. {(B.Sc.CanEdit ? "You can fill it before a fight starts." : "This fight doesn't hand you one.")}", Keys.Map.Cap(id)))); continue;
             }
             var tint = BattleScreen.SlotTint(slot); bool Runs(UnitFrame u) => slot < 0 ? u.Package == null : B.SlotOf(u.Package) == slot; int using_ = sel.Count(Runs), all = army.Count(Runs); bool on = using_ > 0 && using_ == sel.Count;
             Cell(r, on); if (on) DrawRect(r.Grow(-1), Ui.Accent, false, 1);
             Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0 && !B.Lent(id)) Text(r.Position + new Vector2(Grid.Cell - 9, 27), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right);
             if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);
-            Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
+            Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, r.Size.Y - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
             if (B.PressThis == slot) { float beat = Options.Beat(.006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
             Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, !Over(r) ? null : new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
         }
@@ -209,8 +209,8 @@ public partial class CommandCard : Drawn
     void Wrapped(Rect2 r, string s, Color c)
     {
         // Two short lines read better than one cut off, and a long word is set smaller before it is cut.
-        const float wide = Grid.Cell - 18; int size = 17; var lines = Lines(s, size, wide); while (size > 14 && (lines.Count > 2 || lines.Any(l => Wide(l, size) > wide))) lines = Lines(s, --size, wide);
-        if (lines.Count > 2) lines = [lines[0], string.Join(" ", lines.Skip(1))]; for (int i = 0; i < lines.Count; i++) Text(r.Position + new Vector2(10, 88 - 21 * (lines.Count - 1 - i)), lines[i], size, c, wide);
+        const float wide = Grid.Cell - 18; int size = 17, most = r.Size.Y < 90 ? 1 : 2; var lines = Lines(s, size, wide); while (size > 14 && (lines.Count > most || lines.Any(l => Wide(l, size) > wide))) lines = Lines(s, --size, wide);
+        if (lines.Count > most) lines = [.. lines.Take(most - 1), string.Join(" ", lines.Skip(most - 1))]; for (int i = 0; i < lines.Count; i++) Text(r.Position + new Vector2(10, r.Size.Y - 16 - 21 * (lines.Count - 1 - i)), lines[i], size, c, wide);
     }
 }
 

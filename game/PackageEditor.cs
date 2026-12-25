@@ -55,10 +55,10 @@ public partial class PackageEditor : VBoxContainer
     void Edit(Action<Package> change, bool done = true, bool rebuild = true)
     {
         if (P == null) return; bool copied = false;
-        if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; change(P); Copied?.Invoke(old, P); }
+        if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; Profile.Replaced(old, P); change(P); Copied?.Invoke(old, P); }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
-        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say($"The original is untouched. This is your copy, {P.Name}.");
+        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say($"The original is untouched. This is your copy, {P.Name}.{Profile.Seated(P)}");
     }
     void Commit() { string now = P!.ToJson(); if (now != _last) { _undo.Add(_last); _redo.Clear(); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);

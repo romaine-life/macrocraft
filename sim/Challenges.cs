@@ -7,7 +7,7 @@ namespace Macrocraft.Sim;
 /// </summary>
 public static class Challenges
 {
-    static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() });
+    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() }));
     public static IReadOnlyList<Scenario> All => _all.Value;
     static readonly Lazy<List<Scenario>> _drafts = new(() => new() { });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>

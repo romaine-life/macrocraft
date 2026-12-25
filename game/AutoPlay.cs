@@ -95,6 +95,7 @@ public partial class AutoPlay : Node
             case "boot": Options.InScripts = true; Options.Read(); _wait = 1; break; // Puts the saved settings to work as the game does when a player starts it, window and frame rate included.
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
+            case "keys": GD.Print(arg == "all" ? Profile.KeyTable() : "keys: " + Profile.KeyLine(Battle!.Sc) + " | squads: " + string.Join(", ", Battle.World.StartGroups.Select(g => $"{g.Key} {Battle.World.GetAny(g.Value[0])?.Package?.Name ?? "Manual"}"))); break; // What is on the four keys here, or in every fight.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
             case "forget": SaveFile.Forget(Profile.File); break; // Drops the save of a run started with SAVE.
             case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } GetTree().Quit(); break;

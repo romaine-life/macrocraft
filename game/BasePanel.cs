@@ -44,7 +44,7 @@ public partial class BasePanel : Control
     public BuildPlan? Using => _using >= 0 && _using < _plans.Length ? _plans[_using] : null;
     void Send()
     {
-        if (Using is { } p) W.Issue(new(0, OrderKind.Idle, [], Plan: p.Clone().With(Profile.Available(_b.Sc)), StandingOn: true)); else W.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); _planFor = "?";
+        if (Using is { } p) W.Issue(new(0, OrderKind.Idle, [], Plan: Profile.Ready(p, _b.Sc), StandingOn: true)); else W.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); _planFor = "?";
     }
     /// <summary>Plans were edited or moved to other keys.</summary>
     public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; if (!_b.Started) _using = Profile.PlanOn(_b.Sc); Send(); }

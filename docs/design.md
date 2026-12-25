@@ -37,6 +37,7 @@ Orders and packages share a squad like this:
 - Moving is yours. Only a reflex may interrupt it.
 - An attack order does what the package says, even if that means walking backwards.
 - One key switches a squad to another package. Holding the key only borrows it.
+- A package key means the same in every fight: the first gives ground, the second stands, the third goes round the enemy, and the fourth is what the fight lends. A package you changed stays on its key in every later fight. ("A package key means the same thing in every fight.")
 - Each squad can have its own. Abilities, such as throwing a hook, can be left to a package, but a good hand is better at them.
 
 Enemies run the same kind of packages, so they can be read and fooled.

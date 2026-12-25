@@ -21,7 +21,7 @@ public partial class BaseStage : Node3D
     void SetUp()
     {
         _want = false; if (_table != null) { RemoveChild(_table); _table.QueueFree(); } var s = Skirmish.Make(_level, Opening.Steady); s.EnemyPlan = new() { Lines = { new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 8 } } };
-        _w = s.Build(Profile.Tuning.Clone()); _w.NoFog = true; if (_plan != null) _w.SetPlan(0, _plan.Clone().With(Profile.Available(s))); _acc = 0; _dealt = -1; _a = _b = Frame.Of(_w); AddChild(_table = new Node3D()); _table.AddChild(_view = new BattleView()); _view.SetUp(s); var (at, zoom) = Aim(); _view.Zoom = zoom * 1.1f; _view.Focus = new(at.X, at.Y); Shift(); Tell();
+        _w = s.Build(Profile.Tuning.Clone()); _w.NoFog = true; if (_plan != null) _w.SetPlan(0, Profile.Ready(_plan, s)); _acc = 0; _dealt = -1; _a = _b = Frame.Of(_w); AddChild(_table = new Node3D()); _table.AddChild(_view = new BattleView()); _view.SetUp(s); var (at, zoom) = Aim(); _view.Zoom = zoom * 1.1f; _view.Focus = new(at.X, at.Y); Shift(); Tell();
     }
 
     /// <summary>The ground is made on another thread, so the page is there at once and the picture a moment later. True when it is ready.</summary>

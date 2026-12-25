@@ -90,7 +90,7 @@ public partial class MakerScreen : Control
     void Table()
     {
         var s = D.Now; string room = $"{s.Table} {s.Width} {s.Height} {string.Join(' ', s.Walls)} {string.Join(' ', s.Gates)} {string.Join(' ', s.Minerals)}"; if (room == _room) return; _room = room; var old = _view;
-        AddChild(_view = new BattleView()); MoveChild(_view, 0); _view.SetUp(s); _view.Selected = _picked; _view.Preview = _over; _view.PackageTint = p => p == null ? BattleScreen.NoPackage : BattleScreen.SlotTint(D.Now.Given.FindIndex(g => g.Name == p.Name) is var i and < 4 ? i : -1);
+        AddChild(_view = new BattleView()); MoveChild(_view, 0); _view.SetUp(s); _view.Selected = _picked; _view.Preview = _over; _view.PackageTint = p => p == null ? BattleScreen.NoPackage : BattleScreen.SlotTint(Profile.KeyOf(D.Now, p));
         if (old != null) { bool all = MathF.Abs(old.ZoomTo - _whole) < .5f; _view.Focus = old.Focus; _view.Zoom = old.Zoom; RemoveChild(old); old.QueueFree(); Measure(); _view.ZoomTo = all ? _whole : Math.Min(old.ZoomTo, Farthest); } Shown = new(s.Width, s.Height);
     }
     /// <summary>The part of the screen no panel covers.</summary>

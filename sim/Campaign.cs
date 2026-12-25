@@ -3,7 +3,7 @@ namespace Macrocraft.Sim;
 
 public static class Campaign
 {
-    static readonly Lazy<List<Scenario>> _all = new(() => new() { Overrun(), Ring(), TwoFronts(), ChangeOfPlan(), ShortLeash(), PickYourTarget(), TheBet(), StopRunning(), FalseFace(), Habits(), ThreeFronts(), HomeFire() });
+    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { Overrun(), Ring(), TwoFronts(), ChangeOfPlan(), ShortLeash(), PickYourTarget(), TheBet(), StopRunning(), FalseFace(), Habits(), ThreeFronts(), HomeFire() }));
     public static IReadOnlyList<Scenario> All => _all.Value;
 
     // ---- 1 to 4: packages are handed to you
@@ -23,7 +23,7 @@ public static class Campaign
         Id = "ring", HandsFirst = true, Title = "All sides", Width = 44, Height = 30,
         Brief = "Six shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
-        Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press Q, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
+        Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press {Encircle}, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
         Given = { Packages.Encircle() },
         Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Package = Packages.Wall(), PerRow = 5 } },
     };

@@ -3,7 +3,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// All packages in one place, over whatever is on screen: the list, the rules of the one chosen, and that package at work with its score against everyone.
-/// In a fight that allows it, also what is on the four keys.
+/// Along the top, what is on the player's four keys.
 /// </summary>
 public partial class PackagesScreen : CanvasLayer
 {
@@ -22,15 +22,16 @@ public partial class PackagesScreen : CanvasLayer
         Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back));
         var about = new VBoxContainer(); about.AddThemeConstantOverride("separation", 0); about.With(Ui.Label("What your units do without being told.", 19, Colors.White), Ui.Label("Rules for when you say attack, for when they are left alone, and reflexes that always work.", 18, new("c3ccd3"))); back.AddChild(new PageBar(Bar, "Packages", Edge, Edge, [about], MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool(_battle != null ? "Back to the fight" : "Close", "Esc", Shut, "", () => false)));
         var page = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(page); page.SetAnchorsPreset(Control.LayoutPreset.Center); page.OffsetLeft = -MenuScreen.Wide / 2; page.OffsetRight = MenuScreen.Wide / 2; page.OffsetTop = -MenuScreen.Tall / 2; page.OffsetBottom = MenuScreen.Tall / 2; float top = MenuScreen.Top;
-        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(9)); page.AddChild(p.At(X(0), top, Across(12), 60)); p.AddChild(_keys = new HBoxContainer()); _keys.AddThemeConstantOverride("separation", 12); top += 72; }
+        var row = new PanelContainer(); row.AddThemeStyleboxOverride("panel", Skin.Plate(9)); page.AddChild(row.At(X(0), top, Across(12), 60)); row.AddChild(_keys = new HBoxContainer()); _keys.AddThemeConstantOverride("separation", 12); top += 72;
         var room = new MarginContainer().Fill(); room.AddThemeConstantOverride("margin_right", 12); _list.AddThemeConstantOverride("separation", 6); page.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(room.With(_list.Fill())).At(X(0), top, Across(3), Floor - top));
         var mid = new PanelContainer(); mid.AddThemeStyleboxOverride("panel", Skin.Plate(18)); page.AddChild(mid.With(_edit).At(X(3), top, Across(5), Floor - top)); _edit.Empty = "Choose a package on the left to read or change it."; if (_battle is { } fight) { var ours = fight.Sc.Squads.Where(s => s.Team == 0 && s.Kind.IsSoldier()).Select(s => s.Kind).Distinct().ToList(); _edit.For = ours.Count == 1 && !fight.Sc.Economy ? ours[0] : null; _edit.Against = fight.Sc.Economy ? null : fight.Sc.Squads.Where(s => s.Team == 1).Select(s => s.Kind).ToHashSet(); }
-        page.With(_view.At(X(8), top, Across(4), High), new SteelFrame().At(X(8), top, Across(4), High), _caption.At(X(8) + 16, top + High - 34, Across(4) - 32, 26)); _caption.ClipText = true;
-        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(card.At(X(8), top + High + 12, Across(4), Floor - top - High - 12)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); card.AddChild(v); _side.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        float high = _battle == null ? High - 60 : High; // From a menu there is a sentence under the numbers, and it needs the room.
+        page.With(_view.At(X(8), top, Across(4), high), new SteelFrame().At(X(8), top, Across(4), high), _caption.At(X(8) + 16, top + high - 34, Across(4) - 32, 26)); _caption.ClipText = true;
+        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(card.At(X(8), top + high + 12, Across(4), Floor - top - high - 12)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); card.AddChild(v); _side.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         _go = MenuParts.Go(Forward, 0, 56, () => (Says, _battle != null && !Fresh ? "F4" : "Enter", true, 0), 26); _go.SetMeta("says", Says); v.With(new HBoxContainer().With(MenuParts.Small("Against everyone", Ui.Dim, 15).Fill(), _force), _side, _go);
         _edit.Sweeps = q => { if (_all == null) return; var f = _all.Fight().Build(); SweepCard.Open(this, q, f, Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _now)).ToArray(), false); };
-        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
-        Choose(_battle != null ? Profile.SlotsFor(_battle.Sc).FirstOrDefault(p => p != null) : Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
+        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (_, now) => { _now = now; List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
+        Choose(_battle != null ? Profile.Keyed(_battle.Sc).InOrder.FirstOrDefault() : Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
     }
 
     // ------------------------------------------------------------------ the way forward
@@ -66,7 +67,7 @@ public partial class PackagesScreen : CanvasLayer
     {
         _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => { Choose(p); Calls.Show(p); }, ReferenceEquals(p, _now) || p.Name == _now?.Name));
         // What this fight uses comes first, so the package the player came to change is never out of sight.
-        var here = _battle == null ? new List<Package>() : Profile.SlotsFor(_battle.Sc).Concat(_battle.Sc.Given).Where(p => p != null).Select(p => p!).DistinctBy(p => p.Name).ToList(); bool Rest(Package p) => here.All(h => h.Name != p.Name); if (here.Count > 0) { Group("In this fight"); foreach (var p in here) One(p, p.Note); }
+        var here = _battle == null ? new List<Package>() : Profile.Keyed(_battle.Sc).InOrder.Concat(_battle.Sc.Given).DistinctBy(p => p.Name).ToList(); bool Rest(Package p) => here.All(h => h.Name != p.Name); if (here.Count > 0) { Group("In this fight"); foreach (var p in here) One(p, p.Note); }
         Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) }, AloneWithin = Package.UsualAlone }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); _list.AddChild(Modal.Choice("+ Paste a package", "", () => ShareCard.Paste(this, p => Choose(p)), false, Ui.Good)); foreach (var p in Profile.Mine.Where(Rest)) One(p, p.Note);
         void Shelved(string s, List<Shelf.Item> all, string none) { Group(s); foreach (var x in all.Where(x => Rest(x.P))) { var b = Modal.Choice(x.P.Name, x.Says, () => { Profile.Seen(x.P); Choose(x.P); }, x.P.Name == _now?.Name, fresh: x.New && x.P.Name != _now?.Name); b.MouseEntered += () => Profile.Seen(x.P); _list.AddChild(b); } if (none != "") _list.AddChild(Ui.Label(none, 17, Ui.Dim, true)); }
         var shelf = Profile.Shelf; Shelved("From the game", shelf.Game(), shelf.MoreToFind()); var foes = shelf.Foes(); Shelved("Learned from enemies", foes, foes.Count > 0 ? "" : "Win a fight, and the packages its enemies used are yours too.");
@@ -74,8 +75,8 @@ public partial class PackagesScreen : CanvasLayer
 
     void Keys()
     {
-        if (_battle == null) return; _keys.Clear(); var sc = _battle.Sc; if (!sc.CanEdit) { _keys.AddChild(Ui.Label($"{sc.Title} hands you its packages. From fight 5 on you can bring your own.", 19, Ui.Accent)); return; }
-        _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
+        _keys.Clear(); var sc = _battle?.Sc ?? Profile.Anywhere; if (!sc.CanEdit) { _keys.AddChild(Ui.Label($"{sc.Title} hands you its packages. From fight 5 on you can bring your own.", 19, Ui.Accent)); return; }
+        _keys.AddChild(Ui.Label(sc.Id == Matchup.Id ? $"Keys in {sc.Title.ToLowerInvariant()}" : "Your keys", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", Profile.Stays(sc, k), slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; b.TooltipText = $"This key is for {HomeKeys.For[k]}. {Profile.Stays(sc, k)}"; _keys.AddChild(b); }
         _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); Note();
     }
     void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }

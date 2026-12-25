@@ -33,9 +33,9 @@ public partial class BriefSquads : Drawn
     /// <summary>Gives a squad the next package on the keys. The first one is what its kind of unit usually runs, if that is there, and after the last one it has none again.</summary>
     void Next(Squad q, int by)
     {
-        var on = Enumerable.Range(0, 4).Where(i => B.Slots[i] != null).ToList(); if (on.Count == 0) return; string usual = q.Kind == UnitKind.Runner ? "Headhunter" : Packages.Usual(q.Kind, false).Name; int first = Math.Max(0, on.FindIndex(i => B.Slots[i]!.Name == usual));
-        var order = on.Skip(first).Concat(on.Take(first)).Append(-1).ToList(); int at = q.P == null ? order.Count - 1 : order.IndexOf(B.SlotOf(q.P)); if (at < 0) at = by > 0 ? order.Count - 1 : 0;
-        B.PickSquad(q.Id, false); B.UsePackage(order[((at + by) % order.Count + order.Count) % order.Count]);
+        var on = Enumerable.Range(0, HomeKeys.Count + B.Spare.Count).Where(i => B.At(i) != null).ToList(); if (on.Count == 0) return; string usual = Profile.Yours(q.Kind == UnitKind.Runner ? Packages.Headhunter() : Packages.Usual(q.Kind, false), B.Sc).Name; int first = Math.Max(0, on.FindIndex(i => B.At(i)!.Name == usual));
+        var order = on.Skip(first).Concat(on.Take(first)).Append(-1).ToList(); int at = q.P == null ? order.Count - 1 : order.IndexOf(B.PlaceOf(q.P)); if (at < 0) at = by > 0 ? order.Count - 1 : 0;
+        B.PickSquad(q.Id, false); B.UseAt(order[((at + by) % order.Count + order.Count) % order.Count]);
     }
 
     Rect2 Lane(int i) => new(0, Head + i * (Row + Gap), Size.X, Row);

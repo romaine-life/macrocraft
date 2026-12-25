@@ -27,8 +27,10 @@ public static class MenuText
     /// <summary>What will be on the four keys when the fight starts.</summary>
     public static string OnKeys(Scenario s)
     {
-        if (Profile.ByHand(s)) return "None on your first try. Use your hands."; var names = Profile.SlotsFor(s).Where(p => p != null).Select(p => p!.Name).Distinct().ToList();
-        return names.Count == 0 ? "None yet. Pick some with F4." : s.CanEdit ? $"{string.Join(", ", names)}, or your own" : List(names);
+        if (Profile.ByHand(s)) return "None on your first try. Use your hands."; var d = Profile.Keyed(s); var names = d.InOrder.Select(p => p.Name).ToList(); if (!s.CanEdit) return List(names);
+        // The player's own keys are the same everywhere, so what the fight lends is the news.
+        var yours = d.Keys.OfType<Package>().Select(p => p.Name).Distinct().ToList(); var lent = names.Where(n => s.Given.Any(g => !HomeKeys.First.Contains(g.Name) && (g.Name == n || Profile.Yours(g, s).Name == n))).ToList();
+        return $"{(yours.Except(lent).ToList() is { Count: > 0 } own ? $"Your own: {string.Join(", ", own)}." : "")} {(lent.Count > 0 ? $"It lends you {List(lent)}." : "")}".Trim() is { Length: > 0 } said ? said : "None yet. Pick some with F4.";
     }
     /// <summary>The player's best time, or nothing for a fight that is won by holding out, since that always takes as long.</summary>
     public static string Best(Scenario s) => s.SurviveFor <= 0 && Profile.I.Best.TryGetValue(s.Id, out var t) ? Hud.Clock(t) : "";

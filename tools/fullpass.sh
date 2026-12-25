@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
 # However busy the PC is: a part that takes seven minutes hangs.
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
-play() { local s=""; for f in "$@"; do s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key Q;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
+play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
 parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; done; parts+=("$1"); one "$@" & }
 # Every page, in the default window and in a small one. "cut" fails on words that are cut off or stand over other words.
 look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }

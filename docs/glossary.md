@@ -160,3 +160,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **From the lab** (in a fight; code: `LabNote`): the short list under the clock with the orders you moved in the lab and their new moments.
 - **Try every moment** (lab): right-clicking a mark plays the fight with that one order at every second and draws how well each moment did.
 - **Escapes** (your own fights): said of an enemy squad that runs past you to the end of its arrow and is gone there. The fight is lost when more get away than you allowed. In the code: `Errand.Escape`, `Squad.March`, `LetPast`.
+- **Your keys**: the four package keys, the same in every fight that lets you bring packages. What you put on the first three stays there for good. In the code: `FourKeys`.
+- **Home key**: the key a package belongs on because of what it does: giving ground, standing, or going round. Everything else belongs on the fourth. In the code: `HomeKeys`. On screen a key only says what it is for.
+- **To lend**: what a fight does with a package it hands out for the fourth key, such as Guard or Bombard. It is yours for that fight. (In the code a **lent** key is something else: one that is held to borrow a package.)
+- **A click away**: a second package a fight lends. It is on a small tile under the fourth key and has no key of its own. In the code: `Spare`.

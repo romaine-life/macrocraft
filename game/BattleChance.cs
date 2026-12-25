@@ -88,7 +88,7 @@ public partial class BattleScreen
     {
         int slot = SlotOf(press.Package); string key = press.Package == null ? Keys.Map.Cap("manual") : slot < 0 ? "" : Keys.Map.Cap("package" + (slot + 1)); var ids = press.Units.Where(id => World.GetAny(id)?.Kind.IsSoldier() == true).ToHashSet();
         var squads = Groups.Keys.Where(g => Groups.Ever(g).Any(ids.Contains)).ToList(); bool all = Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).All(u => ids.Contains(u.Id));
-        string who = squads.Count == 1 && !(all && Groups.Keys.Count() > 1) ? Groups.Keys.Count() > 1 ? $" for squad {squads[0]}" : "" : all ? " for everyone" : squads.Count > 1 ? $" for squads {string.Join(" and ", squads)}" : ""; return $"{key} ({press.Package?.Name ?? "Manual"}){who}";
+        string who = squads.Count == 1 && !(all && Groups.Keys.Count() > 1) ? Groups.Keys.Count() > 1 ? $" for squad {squads[0]}" : "" : all ? " for everyone" : squads.Count > 1 ? $" for squads {string.Join(" and ", squads)}" : ""; string name = press.Package?.Name ?? "Manual"; return (key == "" ? name : $"{key} ({name})") + who;
     }
 }
 

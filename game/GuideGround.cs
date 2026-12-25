@@ -96,7 +96,7 @@ public partial class GuideFight : BattleScreen
 {
     public GuideFight(Scenario s) : base(s) { }
     public static bool Is(Scenario s) => s.Id.StartsWith("guide-");
-    public static void Begin(Scenario s) { var ours = s.Given; for (int i = 0; i < 4; i++) Profile.SetSlot(s, i, ours.ElementAtOrDefault(i)); Main.I.Fight(s); }
+    public static void Begin(Scenario s) => Main.I.Fight(s);
     public static Control Back() { Callable.From(() => GuideScreen.Open("Ground")).CallDeferred(); return new MenuScreen(); }
     protected override void End() { base.End(); Profile.I.Won.Remove(Sc.Id); Profile.I.LostTo.Remove(Sc.Id); Profile.I.Best.Remove(Sc.Id); Profile.Save(); }
 }

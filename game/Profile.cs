@@ -1,13 +1,13 @@
 using System.Text.Json; using System.Text.Json.Serialization; using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
-/// <summary>What is kept between runs: progress, the player's packages, hotkey slots, tuning and settings.</summary>
+/// <summary>What is kept between runs: progress, the player's packages and what is on their keys, tuning and settings.</summary>
 public sealed partial class Profile
 {
     public HashSet<string> Won { get; set; } = new(); public HashSet<string> LostTo { get; set; } = new();
     public Dictionary<string, float> Best { get; set; } = new();
     public List<string> PackageJson { get; set; } = new();
-    /// <summary>Names of the packages on the four keys, per fight.</summary>
+    /// <summary>Names of the packages on the four keys of a matchup of the player's own. Every fight used to have four here; now see KeysProfile.cs.</summary>
     public Dictionary<string, string[]> Slots { get; set; } = new();
     /// <summary>What each squad took into the last try, per fight, and how many of its waves have ever been seen.</summary>
     public Dictionary<string, Dictionary<int, OnKey?[]>> Began { get; set; } = new(); public Dictionary<string, int> WavesSeen { get; set; } = new();
@@ -45,7 +45,7 @@ public sealed partial class Profile
     {
         Found = SaveFile.Open<Profile>(File); if (Found.How != Opened.New) I = Found.It; _written = "";
         Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
-        (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); LoadPlans(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
+        (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); LoadPlans(); if (I.Four == null) CarryKeys(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
         Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
         // One that was not whole is put right at once: the copy is already made, and the next start should find a good one.
         if (Found.How == Opened.Fine) _written = Text(); else if (Found.How is Opened.Partly or Opened.Older or Opened.Damaged) { GD.PushWarning($"The save could not be read ({Found.How}). It is kept as {Found.Copy}."); Save(); }
@@ -74,17 +74,8 @@ public sealed partial class Profile
 
     public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
 
-    public static Package?[] SlotsFor(Scenario s)
-    {
-        if (ByHand(s)) return new Package?[4];
-        var have = Available(s); var r = new Package?[4];
-        if (s.CanEdit && I.Slots.TryGetValue(s.Id, out var names)) for (int i = 0; i < 4; i++) r[i] = have.Find(p => p.Name == names.ElementAtOrDefault(i));
-        else for (int i = 0; i < 4 && i < s.Given.Count; i++) r[i] = have.Find(p => p.Name == s.Given[i].Name) ?? s.Given[i];
-        return r;
-    }
-    public static void SetSlot(Scenario s, int i, Package? p) { var cur = SlotsFor(s); cur[i] = p; I.Slots[s.Id] = cur.Select(x => x?.Name ?? "").ToArray(); Save(); }
     /// <summary>Keeps a renamed package on the keys it was on.</summary>
-    public static void Renamed(string old, string now) { foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; Save(); }
+    public static void Renamed(string old, string now) { Hand.Renamed(old, now); foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; Save(); }
     /// <summary>What to try next in this fight, word for word as the result card said it, or nothing if it has not been lost.</summary>
     public static string Advice(Scenario s) => I.Told.TryGetValue(s.Id, out var said) ? said : I.LostTo.Contains(s.Id) ? s.Lesson : "";
     /// <summary>Who starts a try with which package: what they took into the last one, as it is on the keys now.</summary>
@@ -92,7 +83,7 @@ public sealed partial class Profile
     /// <summary>Called when a fight is left, however it is left, so any way back in starts from the same setup.</summary>
     public static void Remember(BattleScreen b)
     {
-        if (!b.Remembers || b.Rec == null) return; GaveUp(b); var had = LastTry.Of(b.Rec, b.SlotOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
+        if (!b.Remembers || b.Rec == null) return; GaveUp(b); var had = LastTry.Of(b.Rec, b.PlaceOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
         if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; if (b.Over && b.World.Winner != 0 && b.TookOverAt == null) I.Told[b.Sc.Id] = (b.Handed ? b.Sc.Lesson : b.Story?.Advice) ?? ""; Save();
     }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>

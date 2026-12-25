@@ -15,7 +15,8 @@ public sealed class KeyMap
     {
         yield return new("attack", "Orders", "Attack, then click", "A"); yield return new("move", "Orders", "Move, then click", "M");
         yield return new("patrol", "Orders", "Patrol, then click", "D"); yield return new("stop", "Orders", "Stop", "S"); yield return new("hold", "Orders", "Hold position", "H"); yield return new("ability", "Orders", "Use ability, at the mouse", "F");
-        for (int i = 0; i < 4; i++) yield return new("package" + (i + 1), "Packages", "Package " + (i + 1), "QWER"[i].ToString(), Mods: true);
+        // What each of them is for never changes. See HomeKeys.cs.
+        string[] ways = ["Give ground", "Stand and fight", "Go round the enemy", "What the fight lends you"]; for (int i = 0; i < 4; i++) yield return new("package" + (i + 1), "Packages", ways[i], "QWER"[i].ToString(), Mods: true);
         yield return new("manual", "Packages", "Manual", "T", Mods: true); yield return new("rules", "Packages", "Show every unit's rule", "G", KeyWhen.Both);
         yield return new("army", "Choosing units", "Whole army", "F2"); yield return new("kind", "Choosing units", "Next kind in the selection", "Tab");
         for (int i = 1; i <= 10; i++) yield return new("squad" + i % 10, "Squads", "Squad " + i % 10, (i % 10).ToString(), KeyWhen.Both, Mods: true);

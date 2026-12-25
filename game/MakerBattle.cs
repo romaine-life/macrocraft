@@ -16,8 +16,8 @@ public partial class MakerBattle : BattleScreen
 {
     public MakerBattle(Scenario s) : base(s) { }
     public static void Begin(Scenario s) { Deal(s); Main.I.Show(new MakerBattle(s) { Again = true }); }
-    /// <summary>Puts on the keys what this fight hands out, instead of what the last one had there.</summary>
-    public static void Deal(Scenario s) { if (s.CanEdit) Profile.I.Slots[s.Id] = Enumerable.Range(0, 4).Select(i => s.Given.ElementAtOrDefault(i)?.Name ?? "").ToArray(); else Profile.I.Slots.Remove(s.Id); }
+    /// <summary>What this fight hands out goes on its keys, instead of what the last one had there.</summary>
+    public static void Deal(Scenario s) => Profile.FreshKeys(s);
     public override void _Ready() { base._Ready(); HudSays("Press Escape to go back to the drawing", 4); }
     public override bool Remembers => false; public override string LeaveSays => "Back to the drawing (Esc)";
     public override void Retry() => Main.I.Show(new MakerBattle(Sc) { Again = true });

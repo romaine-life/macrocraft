@@ -12,7 +12,7 @@ public partial class LabScreen : Control
     // Keeping score.
     sealed class Test { public Batch B = null!; public Task<LabResult> Fixed = null!; public string Print = ""; public readonly ulong Since = Time.GetTicksMsec(); public ulong At; public float Took => (At - Since) / 1000f; public int Pass => (int)MathF.Round(B.PassRate * 100); public bool Ready => B.Finished && Fixed.IsCompletedSuccessfully; }
     sealed class Version { public int No; public Package P = null!; public Package?[] All = []; public BuildPlan? Plan; public IReadOnlyDictionary<int, int>? Orders; public string Print = ""; public Test? T; }
-    Test? _test, _running, _testB, _runningB; bool _dirty; readonly List<Version> _versions = new(); Version? _cur, _before; string _nameB = ""; readonly Dictionary<Package, string> _from = new(ReferenceEqualityComparer.Instance);
+    Test? _test, _running, _testB, _runningB; bool _dirty; readonly List<Version> _versions = new(); Version? _cur, _before; string _nameB = "";
 
     // What each rule is worth, measured once a version has its score and nothing else is going on.
     Worth? _worth; string _worthKey = ""; ulong _weighAt; const float WorthLimit = 25; // Seconds of work a fight may ask for before this is left out.
@@ -45,7 +45,7 @@ public partial class LabScreen : Control
     public static LabScreen ForCampaign(Scenario s)
     {
         if (Fought.TryGetValue(s.Id, out var was) && ReferenceEquals(was.Scenario, s)) return new(was);
-        var slots = Profile.SlotsFor(s).Where(p => p != null).Select(p => p!).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, s.Squads[i].Kind), -slots.IndexOf(p)));
+        var slots = Profile.Keyed(s).InOrder; var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, s.Squads[i].Kind), -slots.IndexOf(p)));
         for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i] is { Team: 0, Kind: UnitKind.Barracks }) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, UnitKind.Rifle), -slots.IndexOf(p))); return new(f);
     }
     static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind.IsSoldier());
@@ -131,7 +131,7 @@ public partial class LabScreen : Control
         {
             var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; PlanFor(o); Fill(); About(); if (_fight.Seats[_sel].From > 0) _sel = _fight.Seats[_sel].Squad; Settle(); EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
             if (Sc.Economy) { _planBtn = Ui.Btn("", () => LabPlan.Open(this, _fight.Plan ?? _fight.PlanPlayed ?? Standing(), Replan), 18, "What your base trains and builds by itself"); act.AddChild(_planBtn); PlanName(); }
-            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.CanEdit ? "Puts these packages on your keys and starts the fight." : Sc.Id == FightMaker.Id ? "You give the orders." : "This fight hands you its packages. You can bring your own from fight 5 on."));
+            if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.CanEdit ? "Puts these packages on your keys, where they stay, and starts the fight." : Sc.Id == FightMaker.Id ? "You give the orders." : "This fight hands you its packages. You can bring your own from fight 5 on."));
         }
         return p;
     }
@@ -179,16 +179,16 @@ public partial class LabScreen : Control
     }
     /// <summary>The packages screen was open over the lab and may have changed what is on show.</summary>
     public void Reread() { if (!_edit.Reread()) return; Dirty(); if (_fork < 0) Rerun(_seed); }
-    void Swapped(Package old, Package now) { _from[now] = old.Name; for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }
+    void Swapped(Package old, Package now) { for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }
 
     // ------------------------------------------------------------------ the base
 
     Button? _planBtn; BuildPlan? _replanned;
     void PlanName() { if (_planBtn != null) _planBtn.Text = $"Standing orders: {(_fight.Plan ?? (_fight.FollowsPlayer ? null : Standing()))?.Name ?? "as you played"}"; }
     /// <summary>The plan on this fight's keys, or one that at least keeps units coming.</summary>
-    BuildPlan Standing() => (Profile.PlansFor(Sc).ElementAtOrDefault(Math.Max(0, Profile.PlanOn(Sc))) ?? Profile.PlansFor(Sc).FirstOrDefault(p => p != null) ?? Profile.ShippedPlans[^1]).Clone().With(Profile.Available(Sc));
+    BuildPlan Standing() => Profile.Ready(Profile.PlansFor(Sc).ElementAtOrDefault(Math.Max(0, Profile.PlanOn(Sc))) ?? Profile.PlansFor(Sc).FirstOrDefault(p => p != null) ?? Profile.ShippedPlans[^1], Sc);
     void GoBack(Version v) { if (_marks != null) _fight.Give(_marks, v.Orders); if (!ReferenceEquals(v.Plan, _fight.Plan)) { _replanned = _fight.Plan = v.Plan; PlanName(); } if (_fight.Packages[_sel] is { } p && v.P != null && RulesOf(p) != RulesOf(v.P)) _edit.Restore(v.P); else Dirty(); }
-    void Replan(BuildPlan p) { _replanned = _fight.Plan = p.Clone().With(Profile.Available(Sc)); PlanName(); int was = _sel; Settle(); if (_sel != was) Pick(_sel); Dirty(); }
+    void Replan(BuildPlan p) { _replanned = _fight.Plan = Profile.Ready(p, Sc); PlanName(); int was = _sel; Settle(); if (_sel != was) Pick(_sel); Dirty(); }
     /// <summary>Another plan may not hand out the package that was on show.</summary>
     void Settle() { if (_fight.Seats[_sel].Trained && _fight.Trained.All(x => x.Place != _sel)) _sel = _fight.Trained.Select(x => x.Place).DefaultIfEmpty(Math.Max(0, Sc.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier()))).First(); }
     /// <summary>Following the player means their plan too, until it is changed here.</summary>
@@ -202,10 +202,7 @@ public partial class LabScreen : Control
             bool renamed = plan.Lines.Any(l => _fight.NameNow(l.Package) is { } now && now != l.Package); var mine = Profile.Plans.Find(x => x.Name == plan.Name);
             if (renamed) { plan = mine ?? PlanEditor.Copy(plan); foreach (var l in plan.Lines) l.Package = _fight.NameNow(l.Package) ?? l.Package; } if (renamed || _replanned != null) { Profile.SetPlanKey(Sc, 0, plan); Profile.SetPlanOn(Sc, 0); }
         }
-        if (Sc.CanEdit) for (int i = 0; i < _fight.Packages.Length; i++)
-        {
-            if (At(i).Team != 0 || _fight.Seats[i].Trained || _fight.Packages[i] is not { } p) continue; var slots = Profile.SlotsFor(Sc); if (slots.Any(s => s?.Name == p.Name)) continue; int at = Array.FindIndex(slots, s => s != null && _from.TryGetValue(p, out var was) && s.Name == was); if (at < 0) at = Array.FindIndex(slots, s => s == null); Profile.SetSlot(Sc, at < 0 ? 3 : at, p);
-        }
+        if (Sc.CanEdit) Profile.Seat(Sc, Enumerable.Range(0, _fight.Packages.Length).Where(i => At(i).Team == 0 && !_fight.Seats[i].Trained).Select(i => _fight.Packages[i]).OfType<Package>());
         Noted(); Main.I.Fight(Sc);
     }
 

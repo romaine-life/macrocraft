@@ -37,12 +37,12 @@ public partial class BattleScreen : Node3D
     public override void _Ready()
     {
         Profile.Went(Sc);
-        AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
+        AutoPlay.Battle = this; DealKeys(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
         OpenView();
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
-        Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, Slots)) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
+        Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Again) Begin();
     }
@@ -188,7 +188,7 @@ public partial class BattleScreen : Node3D
         Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
-        var have = Profile.SlotsFor(Sc); for (int i = 0; i < 4; i++) if (Slots[i]?.ToJson() != have[i]?.ToJson()) Slots[i] = have[i]?.Clone();
+        DealKeys();
         _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");
     }
 
@@ -255,12 +255,12 @@ public partial class BattleScreen : Node3D
     /// <summary>Puts another package on a key, from the list. Only before the fight begins; after that an empty key says why nothing happened.</summary>
     public void ChooseFor(int slot)
     {
-        string cap = Keys.Map.Cap("package" + (slot + 1)); if (!Sc.CanEdit) { _hud.Say($"There's nothing on {cap} in this fight."); return; } if (Started) { _hud.Say($"There's nothing on {cap}. You can fill it before a fight starts."); return; }
-        PackagePicker.Open(this, $"Package on {cap}", null, Slots[slot], p => PutOn(slot, p), Sc.Given, extra: ("Change the rules", "Opens your packages, where every rule can be edited.", PackagesScreen.Toggle));
+        string cap = Keys.Map.Cap("package" + (slot + 1)); if (!Sc.CanEdit) { _hud.Say($"There's nothing on {cap} in this fight. It's for {HomeKeys.For[slot]}.", 3.5f); return; } if (Started) { _hud.Say($"There's nothing on {cap}. You can fill it before a fight starts."); return; }
+        PackagePicker.Open(this, $"Package on {cap}", Profile.Stays(Sc, slot), Slots[slot], p => PutOn(slot, p), Sc.Given, extra: ("Change the rules", "Opens your packages, where every rule can be edited.", PackagesScreen.Toggle));
     }
     void PutOn(int slot, Package? p)
     {
-        var was = Slots[slot]; Profile.SetSlot(Sc, slot, p); Slots[slot] = p?.Clone(); if (was == null) return;
+        var was = Slots[slot]; Profile.SetSlot(Sc, slot, p); DealKeys(); if (was == null || ReferenceEquals(Slots[slot], was)) return;
         // Whoever was on the old one goes along with the change.
         var ids = World.Units.Where(u => u.Team == 0 && ReferenceEquals(u.Package, was)).Select(u => u.Id).ToArray(); if (ids.Length > 0) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: Slots[slot]));
     }
@@ -277,7 +277,7 @@ public partial class BattleScreen : Node3D
     static Color[] Tints => Ui.Slots; public static readonly Color NoPackage = new("93a1ac");
     public static Color SlotTint(int i) => i < 0 ? NoPackage : Tints[i];
     /// <summary>The key a package just handed over is waiting on. Lit until the player presses it, because that press is what teaches what a package is.</summary>
-    public int? PressThis => Sc.HandsFirst && !Over && Slots[0] != null && !Now.Units.Any(u => u.Team == 0 && u.Package != null) ? 0 : null;
+    public int? PressThis => Sc.HandsFirst && !Over && Array.FindIndex(Slots, p => p != null) is var on and >= 0 && !Now.Units.Any(u => u.Team == 0 && u.Package != null) ? on : null;
     /// <summary>Which of the four keys a package is on, or -1.</summary>
     public int SlotOf(Package? p) { if (p == null) return -1; for (int i = 0; i < 4; i++) if (ReferenceEquals(Slots[i], p)) return i; for (int i = 0; i < 4; i++) if (Slots[i]?.Name == p.Name) return i; return -1; }
     public Color Tint(Package? p) => p == null ? NoPackage : SlotOf(p) is var i and >= 0 ? Tints[i] : new("cdd8df");

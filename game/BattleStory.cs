@@ -11,7 +11,7 @@ public partial class BattleScreen
     /// <summary>Called when a fight ends, once the plain facts are in.</summary>
     protected void Ask()
     {
-        if (Sc.FullBase) return; _stopAsking = new(); _asking = new Inquest(Sc, World.T, World.Log, Rec, _endAt, Slots).Start(_stopAsking.Token); TreeExiting += _stopAsking.Cancel;
+        if (Sc.FullBase) return; _stopAsking = new(); _asking = new Inquest(Sc, World.T, World.Log, Rec, _endAt, Slots.Concat(Spare)).Start(_stopAsking.Token); TreeExiting += _stopAsking.Cancel;
     }
     /// <summary>For scripted runs, which do not wait for a result card.</summary>
     void HearNow() { if (_asking is { } a) Task.WaitAny([a], 20000); Hear(); }

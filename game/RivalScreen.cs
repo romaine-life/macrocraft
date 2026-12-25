@@ -61,14 +61,15 @@ public partial class RivalScreen : Control
     public static Package? Chosen(UnitKind k) => _m!.Yours.TryGetValue(k, out var n) && n != "" ? Profile.Available(_m.Scenario()).Find(p => p.Name == n) : null;
     static void Defaults()
     {
-        foreach (var (k, _) in _m!.StageAt(_m.Played).Army) if (!_m.Yours.ContainsKey(k)) Choose(k, RivalMatch.First(k));
+        foreach (var (k, _) in _m!.StageAt(_m.Played).Army) if (!_m.Yours.ContainsKey(k)) Choose(k, Profile.Yours(RivalMatch.First(k), _m.Scenario()));
     }
-    /// <summary>Remembers the choice and makes sure it is on a key, in place of one nobody uses.</summary>
-    static void Choose(UnitKind k, Package? p)
-    {
-        _m!.Yours[k] = p?.Name ?? ""; if (p == null) return; var s = _m.Scenario(); var keys = Profile.SlotsFor(s); if (keys.Any(x => x?.Name == p.Name)) return;
-        int at = Array.FindIndex(keys, x => x == null); if (at < 0) at = Array.FindLastIndex(keys, x => !_m.Yours.ContainsValue(x!.Name)); Profile.SetSlot(s, at < 0 ? 3 : at, p);
-    }
+    static void Choose(UnitKind k, Package? p) => _m!.Yours[k] = p?.Name ?? "";
+    /// <summary>What these rounds are called wherever something is kept for a fight.</summary>
+    public const string Place = "rival";
+    /// <summary>What the squads start the round with, so that all of it can be on a key or a click away. It changes the player's keys for these rounds only.</summary>
+    public static IEnumerable<Package> Starting() => _m == null ? [] : _m.StageAt(_m.Played).Army.Select(a => Chosen(a.Kind)).OfType<Package>().ToList();
+    /// <summary>The player changed one of the game's packages, and their own copy takes its place.</summary>
+    public static void Replaced(string old, string now) { if (_m == null) return; foreach (var (k, n) in _m.Yours.ToList()) if (n == old) _m.Yours[k] = now; Save(); }
 
     public static void Finished(RivalBattle b, int winner)
     {
@@ -255,7 +256,7 @@ public partial class RivalScreen : Control
         v.With(Row().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"First to {m.Goal}", 17, Ui.Dim)), Ui.Label(title, 42), Ui.Label(hint, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("Your squads start with", Ui.Accent));
         var squads = Col(12); foreach (var (k, n) in m.StageAt(m.Played).Army)
         {
-            var name = Middle(Ui.Label($"{n} {RivalWords.Name(k, n == 1)}", 18)); name.CustomMinimumSize = new(128, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RivalWords.Name(k, n == 1)}", $"They start the round with it. You can still swap with {Game.Keys.Map.Cap("package1")}, {Game.Keys.Map.Cap("package2")}, {Game.Keys.Map.Cap("package3")} and {Game.Keys.Map.Cap("package4")}.", Chosen(k), p => { Choose(k, p); Save(); Yours(); }, _m!.Scenario().Given), 18, "Choose another package").Fill(); b.ClipText = true; b.CustomMinimumSize = new(0, 44); var one = Col(3).With(Row(10).With(Ui.Portrait(k, 0, 44), name, b)); squads.AddChild(one);
+            var name = Middle(Ui.Label($"{n} {RivalWords.Name(k, n == 1)}", 18)); name.CustomMinimumSize = new(128, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RivalWords.Name(k, n == 1)}", $"They start the round with it. You can still swap with {MenuText.List(Enumerable.Range(1, 4).Select(i => Game.Keys.Map.Cap("package" + i)).ToList())}.", Chosen(k), p => { Choose(k, p); Save(); Yours(); }, _m!.Scenario().Given), 18, "Choose another package").Fill(); b.ClipText = true; b.CustomMinimumSize = new(0, 44); var one = Col(3).With(Row(10).With(Ui.Portrait(k, 0, 44), name, b)); squads.AddChild(one);
             // Your rules stand here to be read against theirs.
             if (Chosen(k) is { } p) foreach (var (rule, i) in p.Attack.Concat(p.Reflexes).Select((r, i) => (r, i))) one.AddChild(Ui.Label(Line(RuleText.Describe(rule), i + 1, p.Attack.Count, i >= p.Attack.Count), 17, Soft, true)); else one.AddChild(Ui.Label("They only do what you tell them.", 17, Soft, true));
         }
@@ -361,7 +362,7 @@ public partial class RivalBattle : BattleScreen
         base._Ready(); _lead = new(1, Sc); _layer = new CanvasLayer { Layer = 5 }; AddChild(_layer); var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; _layer.AddChild(root.Full());
         _left = Ui.Label("", 20, Ui.Accent); _left.HorizontalAlignment = HorizontalAlignment.Center; root.AddChild(_left); _left.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); _left.OffsetLeft = -420; _left.OffsetRight = 420; _left.OffsetTop = 54; _left.OffsetBottom = 82;
         // Given as orders, so that a replay, a take-over and "why?" all start from the same thing.
-        foreach (var g in World.StartGroups.Values) if (RivalScreen.Chosen(World.GetAny(g[0])!.Kind) is { } want && Slots.FirstOrDefault(p => p?.Name == want.Name) is { } p) Give(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: p));
+        foreach (var g in World.StartGroups.Values) if (RivalScreen.Chosen(World.GetAny(g[0])!.Kind) is { } want && Slots.Concat(Spare).FirstOrDefault(p => p?.Name == want.Name) is { } p) Give(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: p));
     }
     protected override void BeforeStep()
     {

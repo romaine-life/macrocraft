@@ -26,7 +26,7 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 | A, then click | Attack, the way the package says |
 | 1 to 9 | Pick a squad. Twice to look at it. Ctrl and a number makes one |
 | F2 | Pick the whole army |
-| Q W E R | Tap to switch to that package, hold to borrow it |
+| Q W E R | Your packages: Q gives ground, W stands, E goes round them, R is what the fight lends you. Tap to switch, hold to borrow |
 | T | No package: only your own orders |
 | F | Use a unit's ability, at the mouse |
 | Space | Look where you are being hit |
