@@ -19,7 +19,7 @@ public sealed class FightJudge
     const int Starts = 9; const int MostWins = 4; /* Won more often than this with one order, it is too easy. */
     static readonly int[] Steps = [1, 2, 3, 4, 6, 8, 11, 15];
 
-    readonly Scenario _s; readonly Tuning _t; readonly CancellationToken _stop; int _fights;
+    readonly Scenario _s; readonly Tuning _t; readonly CancellationToken _stop; int _fights, _ways;
     /// <summary>Roughly how far along it is, from 0 to 1.</summary>
     public float Done { get; private set; }
     public FightJudge(Scenario s, Tuning t, CancellationToken stop = default) { _s = FightMaker.Copy(s); _t = t.Clone(); _stop = stop; }
@@ -38,7 +38,7 @@ public sealed class FightJudge
         }
         if (hands.Rate <= 0 && alone == 0)
         {
-            const string says = "Too hard. Not even a good player found a way to win.";
+            string says = $"Too hard. The game tried {_ways} ways to play it, and none won.";
             if (kind is { } k && Fewest(n => FightMaker.More(_s, k, -n)) is var (gone, m)) return R(Fit.TooHard, $"{says} Take away {Count(gone, k)}.", $"Take away {Count(gone, k, "", true)}", m);
             // Taking away the most of what they have doesn't do it. Then your side needs help.
             if (FightMaker.Most(_s, _t, 0) is { } o && Fewest(n => FightMaker.More(_s, o, n, 0)) is var (come, h)) return R(Fit.TooHard, $"{says} Give yourself {Count(come, o, "more ")}.", $"Give yourself {Count(come, o, "more ", true)}", h);
@@ -95,7 +95,10 @@ public sealed class FightJudge
         var all = new List<BotPlan>(); var keys = Keys(s); int given = Math.Min(FightMaker.MostGiven, s.Given.Count);
         for (int g = -1; g < given; g++) foreach (var step in new[] { StepWay.Back, StepWay.None, StepWay.Forward })
             all.Add(new() { Goal = s.HasObjective, Step = step, Use = g < 0 ? new Dictionary<int, PackageUse>() : keys.ToDictionary(k => k, _ => new PackageUse(g)) });
-        all.Add(all[0] with { Focus = FocusOn.Dangerous }); all.Add(all[0] with { Together = false }); all.Add(all[0] with { Wait = true }); return all;
+        all.Add(all[0] with { Focus = FocusOn.Dangerous }); all.Add(all[0] with { Together = false }); all.Add(all[0] with { Wait = true });
+        // With a base, what comes out of it matters as much as how it fights.
+        if (s.Economy) foreach (var train in World.FromBarracks.Take(4)) foreach (bool first in new[] { false, true }) all.Add(all[0] with { Train = train, BaseFirst = first });
+        return all;
     }
     static float Score(World w, float strength) => w.Winner == 0 ? 1 : .8f * (1 - Math.Clamp(w.Units.Where(u => u.Team == 1 && u.Kind.IsSoldier()).Sum(u => u.S.Cost * u.HpShare) / MathF.Max(1, strength), 0, 1));
 
@@ -106,6 +109,7 @@ public sealed class FightJudge
         float strength = s.Squads.Where(q => q.Team == 1 && q.Kind.IsSoldier()).Sum(q => q.Count * _t[q.Kind].Cost); var keys = Keys(s); int given = Math.Min(FightMaker.MostGiven, s.Given.Count); var tried = new List<(BotPlan P, float V)>(); var next = plans; var r = new Random(7);
         for (int round = 0; round < (hard ? 4 : 2); round++)
         {
+            if (hard) _ways += next.Count;
             var got = new float[next.Count]; var now = next; SideWork.For(now.Count, i => { Interlocked.Increment(ref _fights); got[i] = Score(HumanBot.Play(s, _t, BotSkill.Good, now[i], 100 + i), strength); }, _stop); tried.AddRange(now.Zip(got)); tried = tried.OrderByDescending(x => x.V).Take(6).ToList();
             // A few plans that win are enough to go on. Otherwise the most promising ones are changed a little.
             if (tried.Count(x => x.V >= 1) >= (hard ? 3 : 1)) break; next = Enumerable.Range(0, 20).Select(i => tried[i % tried.Count].P.Mutate(r, keys, given, s.Economy)).ToList();
