@@ -9,6 +9,8 @@ public sealed partial class Profile
     public List<string> PackageJson { get; set; } = new();
     /// <summary>Names of the packages on the four keys, per fight.</summary>
     public Dictionary<string, string[]> Slots { get; set; } = new();
+    /// <summary>What each squad took into the last try, per fight, and how many of its waves have ever been seen.</summary>
+    public Dictionary<string, Dictionary<int, OnKey?[]>> Began { get; set; } = new(); public Dictionary<string, int> WavesSeen { get; set; } = new();
     /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
     public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
@@ -56,6 +58,16 @@ public sealed partial class Profile
     public static void SetSlot(Scenario s, int i, Package? p) { var cur = SlotsFor(s); cur[i] = p; I.Slots[s.Id] = cur.Select(x => x?.Name ?? "").ToArray(); Save(); }
     /// <summary>Keeps a renamed package on the keys it was on.</summary>
     public static void Renamed(string old, string now) { foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; Save(); }
+    /// <summary>What losing this fight should have taught, or nothing if it has not been lost.</summary>
+    public static string Advice(Scenario s) => I.LostTo.Contains(s.Id) ? s.Lesson : "";
+    /// <summary>Who starts a try with which package: what they took into the last one, as it is on the keys now.</summary>
+    public static List<(Package P, int[] Units)> StartWith(Scenario s, World w, Package?[] keys) => I.Began.TryGetValue(s.Id, out var had) ? LastTry.Deal(w, had, keys) : new();
+    /// <summary>Called when a fight is left, however it is left, so any way back in starts from the same setup.</summary>
+    public static void Remember(BattleScreen b)
+    {
+        if (!b.Remembers || b.Rec == null) return; var had = LastTry.Of(b.Rec, b.SlotOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
+        if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; Save();
+    }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>
     public static bool Knows(Scenario s) => I.LostTo.Contains(s.Id) || I.Won.Contains(s.Id);
 }

@@ -4,11 +4,11 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | rival NAME [ROUNDS] (a new match, with some rounds already played) | think (waits until the rival has) | score (prints how that match stands) | skirmish LEVEL OPENING | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | stats (nodes, memory, frames recorded, frames a second) | latency N (times N orders) | snappy 0/1 | mouse X,Y
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | rival NAME [ROUNDS] (a new match, with some rounds already played) | think (waits until the rival has) | score (prints how that match stands) | skirmish LEVEL OPENING | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | stats (nodes, memory, frames recorded, frames a second) | leave (as if the player went to another window) | latency N (times N orders) | snappy 0/1 | mouse X,Y
 /// </summary>
 public partial class AutoPlay : Node
 {
-    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); static AutoPlay() => Batch.Threads = 4; double _wait; public static BattleScreen? Battle; int _errors;
+    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); static AutoPlay() => Batch.Threads = 4; double _wait; /* Set while a script pretends to go to another window; scripted games ignore the real thing. */ public bool Leaving; public static BattleScreen? Battle; int _errors;
     public AutoPlay(string script) { _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Process(double dt)
@@ -38,6 +38,7 @@ public partial class AutoPlay : Node
             case "rival": { var a = arg.Split(' '); Main.I.Show(RivalScreen.Begin(a[0], a.Length > 1 ? int.Parse(a[1]) : 0)); _wait = .5; break; }
             case "score": GD.Print("auto: ", RivalScreen.Report()); break;
             case "think": if (RivalScreen.Thinking) { _steps.Enqueue("think"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
+            case "leave": Leaving = true; GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut); Leaving = false; _wait = .1; break;
             case "menu": Main.I.ShowMenu(); _wait = .3; break;
             case "wait": _wait = F(arg); break;
             case "key": Key(arg, true); Key(arg, false); _wait = .05; break;

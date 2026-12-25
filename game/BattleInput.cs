@@ -21,6 +21,7 @@ public partial class BattleScreen
 
     public override void _Input(InputEvent ev)
     {
+        if (Covered) return;
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
@@ -36,14 +37,25 @@ public partial class BattleScreen
 
     public override void _UnhandledInput(InputEvent ev)
     {
+        if (Covered) return;
         if (ev is InputEventMouseButton { Pressed: true } b) { _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
     public override void _Notification(int what)
     {
-        // Alt-tabbing away swallows the release, so let go of everything.
-        if (what == NotificationApplicationFocusOut) { _borrow.Clear(); _visit.Clear(); _grab = null; _dragFrom = null; Preview.Clear(); }
+        // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
+        if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
+        if (World != null && what == NotificationApplicationFocusOut && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
+    void LetGo()
+    {
+        foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
+        _grab = null; _dragFrom = null; Preview.Clear();
+    }
+    /// <summary>The player went to another window. A fight never goes on without them, and the click that brings them back is not an order.</summary>
+    void LookedAway() { if (Running && !Over && !Replaying && !GetTree().Paused) _hud.OpenMenu(); }
+    /// <summary>A card is open over the fight. It holds everything, as the panels that stop the whole game do.</summary>
+    bool Covered => Modal.Top != null; bool _covered;
 
     void Button(InputEventMouseButton b)
     {
@@ -157,9 +169,9 @@ public partial class BattleScreen
         _acted = true; Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)); Stamp(); Sfx.Play(slot < 0 ? "manual" : "package");
     }
     /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
-    void GiveBack(Dictionary<int, Package?> was, Package? borrowed)
+    void GiveBack(string id, Dictionary<int, Package?> was)
     {
-        if (Replaying || Over) return; bool any = false;
+        if (Replaying || Over) return; bool any = false; var borrowed = id == "manual" ? null : Slots[id[^1] - '1'];
         foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key)); any = true; }
         if (any) { Stamp(); Sfx.Play("package", .7f); }
     }
@@ -167,10 +179,8 @@ public partial class BattleScreen
     void Press(InputEventKey k)
     {
         var key = k.Keycode;
-        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else _hud.ToggleMenu(); return; }
-        // While the menu is up nothing goes on behind it. Its own keys, and pause, still work.
-        if (_hud.MenuUp) { var on = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id; if (on == "restart") Retry(); else if (on == "pause") { _hud.ToggleMenu(); Paused = false; } return; }
-        if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) Retry(); else if (!Started) Begin(); return; }
+        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else _hud.OpenMenu(); return; }
+        if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
         if (_base != null && !Replaying && _base.Press(key)) return;
         var (id, mod) = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Replaying ? KeyWhen.Replay : KeyWhen.Fight); if (id == null) return;
@@ -196,9 +206,11 @@ public partial class BattleScreen
     void Release(InputEventKey k)
     {
         string? id = Keys.Map.Find(Keys.Name(k), false, false, false, Replaying ? KeyWhen.Replay : KeyWhen.Fight).Id; if (id == null) return;
-        if (id == "manual" || id.StartsWith("package")) { if (_borrow.Up(id, Clock) is { } was) GiveBack(was, id == "manual" ? null : Slots[id[^1] - '1']); }
-        else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before && _acted) { before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
+        if (id == "manual" || id.StartsWith("package")) { if (_borrow.Up(id, Clock) is { } was) GiveBack(id, was); }
+        else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
     }
+    /// <summary>After a squad's number was held for an order, back to whoever was selected before.</summary>
+    void GoBack(HashSet<int> before) { if (!_acted) return; before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
 
     /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
     void Lend(string id, int slot)

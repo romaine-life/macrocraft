@@ -22,7 +22,7 @@ public static class Sfx
             int f = Bus("Fight", "Master"); AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -16, Ratio = 4, AttackUs = 2000, ReleaseMs = 140 });
             for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Side" + i, "Fight"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .6f });
         }
-        host.AddChild(new Tidy()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); }
+        host.AddChild(new Tidy()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer { ProcessMode = i < 22 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Always }; host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); } // Buttons are still heard while a panel stops the game.
     }
     static int Bus(string name, string to) { AudioServer.AddBus(); int i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, name); AudioServer.SetBusSend(i, to); return i; }
 

@@ -16,14 +16,23 @@ public partial class Main : Node
     }
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());
-    public void Fight(Scenario s) => Show(s.Id == "rival" ? RivalScreen.Battle(s) : new BattleScreen(s));
+    /// <param name="again">Another go at the fight just played: no briefing, the clock runs at once.</param>
+    public void Fight(Scenario s, bool again = false) => Show(s.Id == "rival" ? RivalScreen.Battle(s) : new BattleScreen(s) { Again = again });
     // The packages and the tuning panel open over any screen.
     public override void _UnhandledKeyInput(InputEvent e)
     {
-        if (Modal.Top != null || e is not InputEventKey { Pressed: true, Echo: false } k) return;
-        if (k.Keycode == Key.F1) OpenSheet(Sheet.Controls()); else if (k.Keycode == Key.F10) TuningPanel.Toggle(); else if (k.Keycode == Key.F4 && !k.AltPressed) PackagesScreen.Toggle(); else return; GetViewport().SetInputAsHandled();
+        if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && OpenPanel(k)) GetViewport().SetInputAsHandled();
+    }
+    /// <summary>The menu in a fight answers to these keys as well.</summary>
+    public bool OpenPanel(InputEventKey k)
+    {
+        if (k.Keycode == Key.F1) OpenSheet(Sheet.Controls()); else if (k.Keycode == Key.F10) TuningPanel.Toggle(); else if (k.Keycode == Key.F4 && !k.AltPressed) PackagesScreen.Toggle(); else return false; return true;
     }
     /// <summary>Shows a sheet, pausing whatever is underneath.</summary>
-    public void OpenSheet(Sheet s) { bool was = GetTree().Paused; GetTree().Paused = true; s.Closed = () => GetTree().Paused = was; AddChild(s); }
+    public void OpenSheet(Sheet s) { s.Closed = Hold(); AddChild(s); }
+    /// <summary>Stops everything behind a panel: no clock, no camera, no keys. Call what it returns when the panel closes.</summary>
+    public Action Hold() { bool was = GetTree().Paused; GetTree().Paused = true; return () => GetTree().Paused = was; }
+    /// <summary>A panel is open over the whole screen.</summary>
+    public bool Covered => Modal.Top != null || GetChildren().Any(c => c is CanvasLayer && c != _screen && !c.IsQueuedForDeletion());
     public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Profile.Save(); }
 }

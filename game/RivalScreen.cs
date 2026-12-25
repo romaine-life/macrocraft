@@ -219,6 +219,7 @@ public partial class RivalBattle : BattleScreen
         foreach (var g in World.StartGroups.Values) if (RivalScreen.Chosen(World.GetAny(g[0])!.Kind) is { } want && Slots.FirstOrDefault(p => p?.Name == want.Name) is { } p) Give(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: p));
     }
     protected override void BeforeStep() => _lead.Act(World);
+    public override bool Remembers => false; // the army and its packages are picked for each round
     public override void _Process(double dt)
     {
         base._Process(dt); RivalScreen.Collect(); float left = Sc.TimeLimit - World.Time; _left.Text = Over || Replaying || left > 20 ? "" : $"{left:0} seconds left"; if (_end != null) _end.Visible = !Replaying && Over;

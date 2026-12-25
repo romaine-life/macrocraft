@@ -19,6 +19,11 @@ public partial class BattleScreen : Node3D
     Overlay _over = null!; Hud _hud = null!; BasePanel? _base; public V2? Alert; public bool ShowRules;
     public readonly Dictionary<int, SquadWatch> Watches = new(); readonly HashSet<int> _wasHit = new(), _wasLosing = new(); double _saidAt = -9;
 
+    /// <summary>Another go at the fight just played: it starts at once, with the advice beside it.</summary>
+    public bool Again;
+    /// <summary>The enemy's waves, if this fight has them.</summary>
+    public WaveWatch Waves = null!;
+
     public BattleScreen(Scenario s) => Sc = s;
 
     public override void _Ready()
@@ -26,28 +31,47 @@ public partial class BattleScreen : Node3D
         AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
         // Open on the first squad, looking a little ahead of it.
-        var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = View.ZoomTo = 27;
+        var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = View.ZoomTo = 27; ShowSquads();
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
+        Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, Slots)) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Profile.I.EdgeScroll && Main.Auto == null && GetWindow().Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen) Input.MouseMode = Input.MouseModeEnum.Confined;
+        if (Again) Begin();
     }
-    public override void _ExitTree() { if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
+    /// <summary>Squads that start close together are all in view from the start, clear of the panels. Ones on different roads are not worth zooming out for.</summary>
+    void ShowSquads()
+    {
+        var all = World.StartGroups.Values.SelectMany(g => g).Select(World.Get).Where(u => u is { Team: 0 } && u.Kind.IsSoldier()).Select(u => u!.Pos).ToList(); var was = View.Focus; const float top = 70; float foot = GetViewport().GetVisibleRect().Size.Y - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 20;
+        bool Clear() { View.PlaceCamera(0); return all.All(p => View.Screen(p).Y is var y && y > top && y < foot); }
+        if (all.Count == 0 || Clear()) return; var mid = FocusFor(new(was.X, (all.Min(p => p.Y) + all.Max(p => p.Y)) / 2), (top + foot) / 2); View.Focus = new(was.X, mid.Y); if (!Clear()) { View.Focus = was; View.PlaceCamera(0); }
+    }
+    public override void _ExitTree() { Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
     /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
     int _endAt = -1; const int Tail = 60; public int EndTick => _endAt < 0 ? World.Tick : _endAt;
+    /// <summary>The last clash has played out, and what is left of the fight stands still behind the result.</summary>
+    bool Settled => _endAt >= 0 && !Replaying && Rec.Frames.Count > _endAt + Tail;
     /// <summary>What the clock at the top says: it stops when the fight does.</summary>
     public int ClockTick => _endAt >= 0 && !Replaying ? Math.Min(Now.Tick, _endAt) : Now.Tick;
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";
 
-    public void Begin() { if (_hud.MenuUp) _hud.ToggleMenu(); Started = true; Paused = false; _hud.Refresh(); }
-    public virtual void Retry() => Main.I.Fight(Sc);
-    bool Running => Started && !Paused;
+    public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
+    public virtual void Retry() => Main.I.Fight(Sc, true);
+    /// <summary>The fight after this one, once this one has been won from the start.</summary>
+    public Scenario? Next { get { int at = Campaign.All.ToList().FindIndex(x => x.Id == Sc.Id); return at >= 0 && at + 1 < Campaign.All.Count && World.Winner == 0 && TookOverAt == null ? Campaign.All[at + 1] : null; } }
+    /// <summary>The last fight of the campaign has just been won, so there is nothing after it.</summary>
+    public bool WonLast => World.Winner == 0 && TookOverAt == null && Campaign.All.Count > 0 && Campaign.All[^1].Id == Sc.Id;
+    /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
+    public void GoOn() { if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.ShowMenu(); else Retry(); }
+    /// <summary>Whether another try starts with the packages of the last one. Not where the start is chosen somewhere else.</summary>
+    public virtual bool Remembers => !Sc.FullBase;
+    bool Running => Started && !Paused && !Covered;
 
     public override void _Process(double delta)
     {
-        float dt = (float)Math.Min(delta, .1); Camera(dt);
-        float speed = _speed * Profile.Tuning.GameSpeed; bool run = Running;
+        float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); } if (!_covered) Camera(dt);
+        float speed = _speed * Profile.Tuning.GameSpeed; bool run = Running && !Settled;
         if (run) _acc += dt * speed;
         // An order does not wait for the next step: the step is brought forward to this frame, and the clock pays the time back after.
         while (_acc >= World.Dt || (run && _rush && _acc >= 0 && !Replaying && !Over))
@@ -56,7 +80,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) Notice();
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Notice(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
@@ -134,12 +158,12 @@ public partial class BattleScreen : Node3D
     /// <summary>Plays on from this moment of the replay, with the player back in charge.</summary>
     public void TakeOver()
     {
-        if (!Replaying) return; if (_hud.MenuUp) _hud.ToggleMenu();
+        if (!Replaying) return;
         // Never from after the end: there would be nothing left to be in charge of.
         int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
-        World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
+        World = w; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); /* The loss may have handed over a package since. */ Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
         Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");
@@ -177,6 +201,8 @@ public partial class BattleScreen : Node3D
     // Never amber, blue or orange: those mean "look here", ours and theirs.
     static readonly Color[] Tints = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")]; public static readonly Color NoPackage = new("93a1ac");
     public static Color SlotTint(int i) => i < 0 ? NoPackage : Tints[i];
+    /// <summary>The key a package just handed over is waiting on. Lit until the player presses it, because that press is what teaches what a package is.</summary>
+    public int? PressThis => Sc.HandsFirst && !Over && Slots[0] != null && !Now.Units.Any(u => u.Team == 0 && u.Package != null) ? 0 : null;
     /// <summary>Which of the four keys a package is on, or -1.</summary>
     public int SlotOf(Package? p) { if (p == null) return -1; for (int i = 0; i < 4; i++) if (ReferenceEquals(Slots[i], p)) return i; for (int i = 0; i < 4; i++) if (Slots[i]?.Name == p.Name) return i; return -1; }
     public Color Tint(Package? p) => p == null ? NoPackage : SlotOf(p) is var i and >= 0 ? Tints[i] : new("cdd8df");
