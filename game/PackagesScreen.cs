@@ -75,7 +75,7 @@ public partial class PackagesScreen : CanvasLayer
         _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
         _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); Note();
     }
-    void Note() { _go.SetMeta("says", Says); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }
+    void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }
 
     void Shut() { _all?.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }

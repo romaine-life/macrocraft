@@ -17,7 +17,7 @@ public partial class LabHome : Control
     /// <summary>What was opened last, so coming back does not lose the player's place.</summary>
     static string? _was;
 
-    readonly MenuStage _stage = new(); readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore }, _cover = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly List<Tile> _tiles = new(); readonly VBoxContainer _words = new(); Label _caption = null!; Item _pick = null!, _shown = null!; Item? _over; float _wait; float _drawn = -1;
+    readonly MenuStage _stage = new(); readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore }, _cover = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly List<Tile> _tiles = new(); readonly VBoxContainer _words = new(); Label _caption = null!; Button _go = null!; Item _pick = null!, _shown = null!; Item? _over; float _wait; float _drawn = -1;
 
     static int Best(Drill d) => Profile.I.DrillBest.GetValueOrDefault(d.Id); static bool Done(Drill d) => Profile.I.DrillsDone.Contains(d.Id); static bool Sure(Drill d) => Done(d) && Best(d) >= Drills.Sturdy * 100;
     /// <summary>The drill to take next: the first not solved, or else the first that only works by luck.</summary>
@@ -89,7 +89,7 @@ public partial class LabHome : Control
     void BuildDetail()
     {
         const float own = 62; float top = Picture.End.Y + 14; var card = new PanelContainer(); var pad = new MarginContainer(); foreach (var m in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + m, 12); pad.AddThemeConstantOverride("margin_top", 2); pad.AddThemeConstantOverride("margin_bottom", 8); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 10); _words.SizeFlagsVertical = SizeFlags.ExpandFill; _words.AddThemeConstantOverride("separation", 0);
-        var go = MenuParts.Go(() => _shown.Open(), 0, 72, () => (_shown.D is not { } d ? "Open" : Done(d) ? "Open again" : Profile.I.DrillPackage.ContainsKey(d.Id) ? "Go on" : "Start", "Enter", true, 0)); go.SetMeta("says", "Start"); _page.AddChild(card.At(X(8), top, Across(4), Floor - own - 12 - top)); card.With(pad.With(v.With(_words, go)));
+        var go = _go = MenuParts.Go(() => _shown.Open(), 0, 72, () => (_shown.D is not { } d ? "Open" : Done(d) ? "Open again" : Profile.I.DrillPackage.ContainsKey(d.Id) ? "Go on" : "Start", "Enter", true, 0)); go.SetMeta("says", "Start"); _page.AddChild(card.At(X(8), top, Across(4), Floor - own - 12 - top)); card.With(pad.With(v.With(_words, go)));
         var (b, face) = MenuParts.Plate("Your own matchup", () => MatchupCard.Open(this), Across(4), own); _page.AddChild(b.At(X(8), Floor - own, Across(4), own)); face.With(Ui.Label("Your own matchup", 23).At(20, 4), Ui.Label("Any units, any packages, on either side.", 17, Ui.Dim.Lightened(.12f)).At(20, 32)); face.Draw += () => { var o = new Vector2(Across(4) - 30 + (b.IsHovered() ? 4 : 0), own / 2); face.DrawPolyline([o + new Vector2(-4, -8), o + new Vector2(4, 0), o + new Vector2(-4, 8)], b.IsHovered() ? Ui.Accent : Ui.Quiet, 2, true); };
         _page.AddChild((_caption = Ui.Label("", 17)).At(Picture.Position.X + 18, Picture.End.Y - 34, Picture.Size.X - 36, 26)); _caption.ClipText = true; _caption.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
     }
@@ -111,7 +111,7 @@ public partial class LabHome : Control
     {
         if ((_wait -= (float)dt) <= 0) Present(_over ?? _pick); if (_drawn != _stage.Cover) { _drawn = _stage.Cover; _cover.Visible = _drawn > 0; _cover.QueueRedraw(); }
         // Drills are shown without any package, so the picture gives nothing away and shows the trouble.
-        string say = _drawn > .5f ? "" : _shown.D != null ? "Without a package it goes like this." : _stage.Caption.Main; if (_caption.Text != say) _caption.Text = say;
+        string say = _drawn > .5f ? "" : _shown.D != null ? "Without a package it goes like this." : _stage.Caption.Main; if (_caption.Text != say) _caption.Text = say; _go.QueueRedraw();
     }
     void Step(Vector2 way) { var at = _tiles.First(t => t.It == (_over ?? _pick)).At.GetCenter(); var to = _tiles.Where(t => (t.At.GetCenter() - at).Dot(way) > 12).MinBy(t => { var d = t.At.GetCenter() - at; return MathF.Abs(d.Dot(way)) + 4 * MathF.Abs(d.Cross(way)); }); if (to == null) return; _over = null; _pick = to.It; Sfx.Play("hover"); Present(_pick); }
     public override void _UnhandledKeyInput(InputEvent e)
