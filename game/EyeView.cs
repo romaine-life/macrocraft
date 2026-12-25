@@ -6,7 +6,7 @@ namespace Macrocraft.Game;
 // While they are awake, a red line on the ground shows how far they reach. It goes when their eyes shut.
 public partial class Overlay
 {
-    sealed class Eye { public float Open = 1, Aim = 1, Jolt = 9; public Vector2 Look; public ulong Seen; }
+    sealed class Eye { public float Open = 1, Aim = 1, Jolt = 9; public Vector2 Look; }
     readonly Dictionary<int, Eye> _eyes = new(); readonly Vector2[] _lid = new Vector2[34], _ball = new Vector2[22], _edge = new Vector2[17]; ulong _eyeTick;
     static readonly Color Rim = new("140d0b"), White = new("fff1d6"), Skin = new("8f3a1c"), Iris = new("ff7a2e"), Awake = new("ffe27a");
 

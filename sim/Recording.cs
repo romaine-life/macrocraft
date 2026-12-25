@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Macrocraft.Sim;
 
-public partial struct UnitFrame
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)] public partial struct UnitFrame // Its fields are in several files, and none of them needs to be in a certain place.
 {
     public int Id, Team, Target; public UnitKind Kind; public Vector2 Pos, Vel; public float Facing, Hp, MaxHp, Radius, Reload, Sight;
     public Phase Phase; public OrderKind Order; public Vector2 OrderPoint; public Package? Package; public Part Part; public int Rule, Aim; public bool ShellComing; public int Sides, Tag; /* the other side could see it at that moment */ public bool Spotted; public bool Carrying; public int Making; public float MakeShare; public UnitKind MakingKind;

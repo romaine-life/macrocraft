@@ -20,7 +20,7 @@ public partial class ShortWarScreen : FightRoom
     public static int Beaten(ShortWar w) => w.Won ? ShortWar.Fights : w.Round + (w.Owed ? 1 : 0);
     static string Fights(int n) => n == 1 ? "1 fight" : $"{n} fights";
     static string Best => Profile.I.WarBest switch { 0 => "", ShortWar.Fights => "You have won a whole war", var n => $"Your best: {Fights(n)}" };
-    static string Cap(int key) => Macrocraft.Game.Keys.Map.Cap("package" + (key + 1)); static string Name(int key) => key == 0 ? "First key" : "Second key";
+    static string Cap(int key) => Macrocraft.Game.Keys.Map.Cap("package" + (key + 1)); static string KeyName(int key) => key == 0 ? "First key" : "Second key";
     bool Picking => War is { Over: false, Owed: true }; bool Ended => War is { Over: true };
 
     protected override Rect2 Picture => new(X(3), Top, Across(6), BodyTall);
@@ -50,7 +50,7 @@ public partial class ShortWarScreen : FightRoom
     // ------------------------------------------------------------------ the picture
 
     /// <summary>A fight with one package on everybody of ours, as nobody's hands would play it.</summary>
-    Scenario Shown(ShortWar w, Package p, int round) { var s = w.Fight(T, round); s.Given.Clear(); p.Name = p.Name == "First" ? Name(0) : Name(1); for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i].Team == 0) s.Squads[i] = s.Squads[i] with { Package = p }; return s; }
+    Scenario Shown(ShortWar w, Package p, int round) { var s = w.Fight(T, round); s.Given.Clear(); p.Name = p.Name == "First" ? KeyName(0) : KeyName(1); for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i].Team == 0) s.Squads[i] = s.Squads[i] with { Package = p }; return s; }
     void Play() { if (War is { } w) Show(Shown(w, w.Key(_key), w.Round)); }
 
     // ------------------------------------------------------------------ picking an army
@@ -89,7 +89,7 @@ public partial class ShortWarScreen : FightRoom
     /// <summary>One key and its three places. The numbers can be dragged at any time.</summary>
     Control Hold(ShortWar w, int key, bool open)
     {
-        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 6); var held = w.On(key); v.AddChild(new HBoxContainer().With(Ui.Label(Cap(key), 24, Ui.Slots[key]), new Control { CustomMinimumSize = new(6, 0) }, Ui.Label(Name(key), 19).Fill(), Ui.Label(held.Count == 0 ? "empty" : $"{held.Count} of {ShortWar.Places}", 17, Ui.Dim)));
+        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 6); var held = w.On(key); v.AddChild(new HBoxContainer().With(Ui.Label(Cap(key), 24, Ui.Slots[key]), new Control { CustomMinimumSize = new(6, 0) }, Ui.Label(KeyName(key), 19).Fill(), Ui.Label(held.Count == 0 ? "empty" : $"{held.Count} of {ShortWar.Places}", 17, Ui.Dim)));
         for (int i = 0; i < ShortWar.Places; i++) { var spot = new PanelContainer { CustomMinimumSize = new(0, open ? 44 : 38) }; var look = Ui.Box(i < held.Count ? Ui.Raised : Ui.Inset, 8, 3, Ui.Line); spot.AddThemeStyleboxOverride("panel", look); v.AddChild(spot); if (i < held.Count) spot.AddChild(new RuleLine(held[i], () => { Profile.Save(); Play(); })); else spot.AddChild(Ui.Label("Room for a rule", 16, Ui.Quiet)); }
         v.AddChild(Ui.Label("Then: attack whoever is nearest", 16, Ui.Quiet)); return v;
     }
@@ -113,7 +113,7 @@ public partial class ShortWarScreen : FightRoom
         if (!_ahead.TryGetValue((_choice, _key, _gone), out var s)) _ahead[(_choice, _key, _gone)] = s = Shown(w, w.With(_key, r, _gone), w.Round + 1); Show(s); Words.Clear(); Title($"Fight {w.Round + 1} won", Ui.Good, $"Next: {next.Name}", "Take one rule", ""); Tell($"{w.Enemy.Name}: “{w.Enemy.Beaten}”", 17, MenuParts.Steel.Lightened(.25f)); Space(12);
         for (int k = 0; k < 2; k++)
         {
-            int key = k; bool here = k == _key; var held = w.On(k); var head = MenuParts.Tool($"{Cap(k)}   {Name(k)}", "", () => Aim(key), "", () => _key == key); Words.AddChild(head); _lands = here ? null : _lands;
+            int key = k; bool here = k == _key; var held = w.On(k); var head = MenuParts.Tool($"{Cap(k)}   {KeyName(k)}", "", () => Aim(key), "", () => _key == key); Words.AddChild(head); _lands = here ? null : _lands;
             for (int i = 0; i < ShortWar.Places; i++)
             {
                 int place = i; bool goes = here && i == _gone, lands = here && (goes || _gone < 0 && i == held.Count); var b = Ui.Btn("", () => { if (_key != key) Aim(key); else Out(place); }, 15); b.CustomMinimumSize = new(0, 50); b.ClipContents = true; var l = Lines(goes ? $"{RuleText.Describe(held[i])}. Goes out for good" : i < held.Count ? RuleText.Describe(held[i]) : lands ? "It goes here" : "Room for a rule", 15, goes ? Ui.Bad.Lightened(.2f) : lands ? Ui.Accent : i < held.Count ? null : Ui.Quiet); l.VerticalAlignment = VerticalAlignment.Center; l.MouseFilter = MouseFilterEnum.Ignore; b.AddChild(l.Full()); l.OffsetLeft = 10; l.OffsetRight = -8; Words.AddChild(b); Space(4); if (lands) _lands = b; if (goes) _leaves = b;
@@ -139,7 +139,7 @@ public partial class ShortWarScreen : FightRoom
         if (w.Won)
         {
             Title("The war is won", Ui.Good, "", "They are yours now", ""); Tell($"{e.Name}: “{e.Beaten}”", 17, MenuParts.Steel.Lightened(.25f)); Rule(); Tell("Both packages join your own for good. Give them a name.", 17); Space(8);
-            for (int k = 0; k < 2; k++) { int key = k; if (w.On(k).Count == 0) { _names[k] = ""; continue; } _names[k] = PackageEditor.FreeName(k == 0 ? "War's first" : "War's second"); var name = new LineEdit { Text = _names[k], MaxLength = 28, CustomMinimumSize = new(0, 40) }; name.TextChanged += x => _names[key] = x; name.TextSubmitted += _ => Enter(); Words.With(Ui.Label(Name(k), 16, Ui.Dim), name); Space(6); }
+            for (int k = 0; k < 2; k++) { int key = k; if (w.On(k).Count == 0) { _names[k] = ""; continue; } _names[k] = PackageEditor.FreeName(k == 0 ? "War's first" : "War's second"); var name = new LineEdit { Text = _names[k], MaxLength = 28, CustomMinimumSize = new(0, 40) }; name.TextChanged += x => _names[key] = x; name.TextSubmitted += _ => Enter(); Words.With(Ui.Label(KeyName(k), 16, Ui.Dim), name); Space(6); }
         }
         else
         {
@@ -149,7 +149,7 @@ public partial class ShortWarScreen : FightRoom
     }
     void Keep(ShortWar w)
     {
-        if (!w.Won) { Profile.I.WarGift = w.Gift; return; } for (int k = 0; k < 2; k++) if (w.On(k).Count > 0) { var p = w.Key(k); p.Name = PackageEditor.FreeName(_names[k].Trim() is { Length: > 0 } said ? said : Name(k)); p.Note = "Won in a short war."; Profile.Mine.Add(p); }
+        if (!w.Won) { Profile.I.WarGift = w.Gift; return; } for (int k = 0; k < 2; k++) if (w.On(k).Count > 0) { var p = w.Key(k); p.Name = PackageEditor.FreeName(_names[k].Trim() is { Length: > 0 } said ? said : KeyName(k)); p.Note = "Won in a short war."; Profile.Mine.Add(p); }
     }
 
     // ------------------------------------------------------------------ the seven along the bottom
@@ -213,8 +213,8 @@ public partial class ShortWarBattle : BattleScreen
     static ShortWar War => Profile.I.War!; Control? _end; CanvasLayer _layer = null!; public ShortWarBattle(Scenario s) : base(s) { }
     public override void _Ready() { base._Ready(); AddChild(_layer = new CanvasLayer { Layer = 5 }); }
     public override void _Process(double dt) { base._Process(dt); if (_end != null) _end.Visible = !Replaying && Over; }
-    static void Back() => Main.I.Show(new ShortWarScreen()); public override bool Counts => Started && !Over && TookOverAt == null; public override Action Home => Back;
-    public override void Retry() { if (TookOverAt != null || Over && (World.Winner == 0 || War.Over)) Back(); else if (Over) Afresh(true); else if (Started) GiveUp("Start this fight over?", "Start over", () => { if (War.Over) Back(); else Afresh(true); }); }
+    static void ToWar() => Main.I.Show(new ShortWarScreen()); public override bool Counts => Started && !Over && TookOverAt == null; public override Action Home => ToWar;
+    public override void Retry() { if (TookOverAt != null || Over && (World.Winner == 0 || War.Over)) ToWar(); else if (Over) Afresh(true); else if (Started) GiveUp("Start this fight over?", "Start over", () => { if (War.Over) ToWar(); else Afresh(true); }); }
     public override void Depart(Action go) { if (Counts) GiveUp("Leave this fight?", "Leave", go); else go(); }
     void GiveUp(string ask, string yes, Action go) => AskFirst(ask, War.Left > 0 ? "It counts as lost and costs a second chance." : "It counts as lost, and that would end the war.", yes, () => { War.Lose(Rec, Profile.Tuning); Profile.Save(); go(); });
 

@@ -47,9 +47,9 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void VariedRunsDiffer() { var b = Many(Drills.All[0].Fight(Drills.All[0].Answer), 20); Assert.True(b.Results.Select(r => r.Seconds).Distinct().Count() > 5); Assert.Equal(20, b.Results.Count); }
 
-    [Fact] public void EditingDuringABatchDoesNotChangeIt()
+    [Fact] public async Task EditingDuringABatchDoesNotChangeIt()
     {
-        var d = Drills.All[0]; var p = d.Answer.Clone(); var f = d.Fight(p); var b = new Batch(f, T); p.Attack.Clear(); b.Work.Wait(); Assert.Equal(Many(d.Fight(d.Answer)).Results, b.Results);
+        var d = Drills.All[0]; var p = d.Answer.Clone(); var f = d.Fight(p); var b = new Batch(f, T); p.Attack.Clear(); await b.Work; Assert.Equal(Many(d.Fight(d.Answer)).Results, b.Results);
     }
 
     [Fact] public void ABatchCanBeStopped() { var b = new Batch(Drills.All[0].Fight(), T, 100000); b.Cancel(); Assert.ThrowsAny<Exception>(() => b.Work.Wait(5000)); Assert.False(b.Finished); }
@@ -266,14 +266,14 @@ public class LabTests(ITestOutputHelper log)
         }
     }
 
-    [Fact] public void ASweepFindsTheGoodRangeAndAdmitsLuck()
+    [Fact] public async Task ASweepFindsTheGoodRangeAndAdmitsLuck()
     {
         var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); int at = p.Attack.FindIndex(r => r.Do == Act.BackAway); Assert.True(at >= 0); float now = p.Attack[at].Value;
-        var s = new Sweep(d.Fight(p), T, [0], new(Part.Attack, at), Sweep.Range(1, 14, .25f, now), 40); s.Work.Wait(); Assert.Equal(s.Total, s.Done); int mine = Array.IndexOf(s.Values, now); Assert.Contains(mine, s.AsGood); Assert.DoesNotContain(0, s.AsGood); Assert.False(s.Beats(mine, mine)); Assert.Contains("as good as any", s.Verdict(now, v => v.ToString()));
+        var s = new Sweep(d.Fight(p), T, [0], new(Part.Attack, at), Sweep.Range(1, 14, .25f, now), 40); await s.Work; Assert.Equal(s.Total, s.Done); int mine = Array.IndexOf(s.Values, now); Assert.Contains(mine, s.AsGood); Assert.DoesNotContain(0, s.AsGood); Assert.False(s.Beats(mine, mine)); Assert.Contains("as good as any", s.Verdict(now, v => v.ToString()));
         // The same runs as an ordinary test of that value.
-        var b = new Batch(d.Fight(p), T, 40); b.Work.Wait(); Assert.Equal(b.PassRate, s.Pass(mine).Rate, 4);
+        var b = new Batch(d.Fight(p), T, 40); await b.Work; Assert.Equal(b.PassRate, s.Pass(mine).Rate, 4);
         // A number that does nothing must not be given a winner.
-        var idle = d.Fight(p); idle.Packages[0]!.Attack.Add(new(Act.Spread) { Value = 2, On = false }); var z = new Sweep(idle, T, [0], new(Part.Attack, idle.Packages[0]!.Attack.Count - 1), Sweep.Range(1, 3, .25f, 2), 20); z.Work.Wait(); Assert.Equal(z.Values.Length, z.AsGood.Length); Assert.DoesNotContain("best", z.Verdict(2, v => v.ToString()));
+        var idle = d.Fight(p); idle.Packages[0]!.Attack.Add(new(Act.Spread) { Value = 2, On = false }); var z = new Sweep(idle, T, [0], new(Part.Attack, idle.Packages[0]!.Attack.Count - 1), Sweep.Range(1, 3, .25f, 2), 20); await z.Work; Assert.Equal(z.Values.Length, z.AsGood.Length); Assert.DoesNotContain("best", z.Verdict(2, v => v.ToString()));
     }
 
     [Fact] public void TheScoreSaysHowSureItIs()
@@ -393,9 +393,9 @@ public class LabTests(ITestOutputHelper log)
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }
 
-    [Fact] public void EveryRuleCanSayWhatItIsWorth()
+    [Fact] public async Task EveryRuleCanSayWhatItIsWorth()
     {
-        var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); p.Attack.Add(new(Act.Spread) { Value = 2, On = false }); p.LeftAlone.Add(new(Act.AimNearest)); var f = d.Fight(p); var b = Many(f, 40); var w = new Worth(f, T, [0], b.Results); w.Work.Wait(); var all = w.Known.ToList(); Assert.Equal(p.Attack.Count + 1, all.Count);
+        var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); p.Attack.Add(new(Act.Spread) { Value = 2, On = false }); p.LeftAlone.Add(new(Act.AimNearest)); var f = d.Fight(p); var b = Many(f, 40); var w = new Worth(f, T, [0], b.Results); await w.Work; var all = w.Known.ToList(); Assert.Equal(p.Attack.Count + 1, all.Count);
         var back = all.First(x => x.Part == Part.Attack && p.Attack[x.Rule].Do == Act.BackAway); log.WriteLine(string.Join("\n", all.Select(x => $"{x.Part} {x.Rule}: {x.Label}. {x.Tip(true)}"))); Assert.Equal(Worth.Side.Helps, back.Verdict); Assert.True(back.Clear); Assert.StartsWith("Without it: ", back.Label); Assert.Equal(b.Results.Count(r => r.Passed), back.As);
         // A rule below the one that takes every case, or in a part that never applies, changes nothing.
         Assert.All(all.Where(x => !x.On || x.Part == Part.LeftAlone), x => { Assert.Equal(Worth.Side.Nothing, x.Verdict); Assert.Equal(x.As, x.Other); }); Assert.Equal(d.Answer.ToJson(), d.Answer.Clone().ToJson()); Assert.False(p.Attack[^1].On);
@@ -408,9 +408,9 @@ public class LabTests(ITestOutputHelper log)
         var little = Worth.Judge(Part.Attack, 0, true, Enumerable.Range(0, 100).Select(i => R(i, false, 0, 2 + i % 2)).ToList(), Enumerable.Range(0, 100).Select(i => R(i, false, 0, 5 + i % 2)).ToList()); Assert.Equal("Helps a little", little.Label); Assert.Contains("they had 5.5 instead of 2.5", little.Tip(true));
     }
 
-    [Theory, InlineData(UnitKind.Rifle), InlineData(UnitKind.Medic)] public void APackageCanBeTriedAgainstEveryone(UnitKind k)
+    [Theory, InlineData(UnitKind.Rifle), InlineData(UnitKind.Medic)] public async Task APackageCanBeTriedAgainstEveryone(UnitKind k)
     {
-        var a = new AllRound(k, Packages.Usual(k, false), T, 8); a.Work.Wait(); Assert.Equal(a.Total, a.Done); log.WriteLine(string.Join("\n", a.Rows.Select(r => $"{r.Foe.Name}: {string.Join(" and ", r.Fight.Ours.Select(e => $"{e.Count} {e.Kind}"))} v {string.Join(" and ", r.Fight.Theirs.Select(e => $"{e.Count} {e.Kind}"))}: {r.Rate:0%}, no package {r.BareRate:0%}")) + "\n" + a.Verdict()); Assert.All(a.Rows, r => Assert.Equal(8, r.N)); Assert.EndsWith(".", a.Verdict());
+        var a = new AllRound(k, Packages.Usual(k, false), T, 8); await a.Work; Assert.Equal(a.Total, a.Done); log.WriteLine(string.Join("\n", a.Rows.Select(r => $"{r.Foe.Name}: {string.Join(" and ", r.Fight.Ours.Select(e => $"{e.Count} {e.Kind}"))} v {string.Join(" and ", r.Fight.Theirs.Select(e => $"{e.Count} {e.Kind}"))}: {r.Rate:0%}, no package {r.BareRate:0%}")) + "\n" + a.Verdict()); Assert.All(a.Rows, r => Assert.Equal(8, r.N)); Assert.EndsWith(".", a.Verdict());
         // Both sides cost about the same, and what is tested is what opens in the lab.
         int Cost(List<Matchup.Entry> l) => l.Sum(e => e.Count * (int)T[e.Kind].Cost); Assert.All(a.Rows, r => Assert.InRange(Cost(r.Fight.Theirs), Cost(r.Fight.Ours) * .75f, Cost(r.Fight.Ours) * 1.3f)); var row = a.Rows[2]; Assert.Equal(row.Rate, Many(AllRound.Setup(k, Packages.Usual(k, false), row.Foe, T).Build(), 8).WinRate, 4);
     }

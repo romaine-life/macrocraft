@@ -29,7 +29,7 @@ public partial class BattleView : Node3D
     public TableLook Look = TableLook.Of(TableTop.Meadow); Color Dust => Look.Dust;
     static Vector2[][] Ways(Scenario s) => Roads.Of(s).Select(r => r.Select(p => new Vector2(p.X, p.Y)).ToArray()).ToArray();
     /// <summary>Builds the ground of a fight ahead of time. Called on another thread, and once before that with nothing, for what every table shares.</summary>
-    public static void Ready(Scenario? s = null) { if (s != null) Terrain.Ready(s.Width, s.Height, s.Walls, s.Table, Ways(s)); else { _ = Terrain.Soft; _ = Models.Paint; } }
+    public new static void Ready(Scenario? s = null) { if (s != null) Terrain.Ready(s.Width, s.Height, s.Walls, s.Table, Ways(s)); else { _ = Terrain.Soft; _ = Models.Paint; } }
     bool _clearDay;
     public void SetUp(Scenario s)
     {

@@ -8,7 +8,7 @@ public partial class PlanEditor : VBoxContainer
     readonly VBoxContainer _head = new(), _lines = new(); readonly HFlowContainer _add = new(); ScrollContainer _scroll = null!; readonly List<Control> _cards = new(); readonly List<string> _undo = new(); string _last = "";
     /// <summary>Set when a fight with a table to point at is underneath.</summary>
     public Action<PlanLine>? AskSpot;
-    public static readonly Color Tint = new("f2c14e"), Free = new("6fc7d6");
+    public static readonly Color Tint = new("f2c14e"), NoCost = new("6fc7d6");
     static bool Owned(BuildPlan p) => Profile.Plans.Contains(p);
 
     public override void _Ready()
@@ -45,7 +45,7 @@ public partial class PlanEditor : VBoxContainer
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
         // A change to somebody else's plan is made in the copy, where every line has the place it has here without the red ones.
         int at = 0, last = P.Lines.Count(l => !PlanText.IsArmyOrder(l.Do)) - 1; for (int i = 0; i < P.Lines.Count; i++) { var l = P.Lines[i]; var c = PlanText.IsArmyOrder(l.Do) ? Army(i + 1, l) : Card(mine ? i : at++, l, i + 1, mine ? P.Lines.Count - 1 : last); _cards.Add(c); _lines.AddChild(c); }
-        _add.AddChild(Word("Add a line:")); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => { Edit(p => p.Lines.Add(New(act))); ShowEnd(); }, 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); _add.AddChild(b); }
+        _add.AddChild(Word("Add a line:")); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => { Edit(p => p.Lines.Add(New(act))); ShowEnd(); }, 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : NoCost); _add.AddChild(b); }
     }
     /// <summary>New lines go to the end of the plan, which may be out of sight.</summary>
     async void ShowEnd() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (IsInsideTree()) _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue; }
@@ -64,7 +64,7 @@ public partial class PlanEditor : VBoxContainer
     /// <param name="i">Its place in the plan that will hold the change.</param>
     Control Card(int i, PlanLine l, int number, int last)
     {
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; var tint = Bought(l.Do) ? Tint : Free; var st = Ui.Box(Ui.Raised, 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; var tint = Bought(l.Do) ? Tint : NoCost; var st = Ui.Box(Ui.Raised, 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
         var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{number}", 17, tint); num.CustomMinimumSize = new(26, 0); row.AddChild(num); var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 5); f.AddThemeConstantOverride("v_separation", 4); if (!l.On) f.Modulate = new(1, 1, 1, .4f); row.AddChild(f);
         for (int n = 0; n < l.When.Count; n++)
         {

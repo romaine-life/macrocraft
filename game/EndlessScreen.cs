@@ -44,7 +44,7 @@ public partial class EndlessScreen : FightRoom
 
     /// <summary>A round as it looks from here. Nobody carries a flag in it: which ones come is for the player to find out in the fight.</summary>
     static Scenario Ahead(List<Troop> army, int round) { var s = new EndlessRun { Army = army, Round = round }.Fight(Profile.Tuning); for (int i = 0; i < s.Squads.Count; i++) s.Squads[i] = s.Squads[i] with { Captain = Flag.None, Band = 0 }; return s; }
-    static string Name(Scenario s) => s.Title[(s.Title.IndexOf(':') + 2)..];
+    static string Called(Scenario s) => s.Title[(s.Title.IndexOf(':') + 2)..];
     static string Tries(int n) => n == 1 ? "1 try left" : $"{n} tries left";
     static string Record(int beaten) => Profile.I.EndlessBest is var best && best > beaten ? $"Your best is {Rounds(best)}" : beaten > 0 ? "Your best yet" : "";
 
@@ -81,7 +81,7 @@ public partial class EndlessScreen : FightRoom
 
     static readonly string[] Kinds = ["Guns, for hurting them from far off.", "Muscle, to stand in front of the rest.", "Something odd, for a trick or two."];
     void Offers(EndlessRun r) { var three = r.Offers(Profile.Tuning); Choices(three.Select((who, i) => (Troop.List(who), Kinds[i], who))); Track(r.Army, r.Round); Pick(_choice); }
-    void Won(EndlessRun r, Scenario s) { Title($"Round {r.Beaten} won", Ui.Good, Record(r.Beaten), "Who joins you?", "Your wounded are patched up."); Tell(r.Quiet ? "Not a single horn was blown, so a bigger group can join. Pick one on the left." : "Pick one group on the left. Whoever you lose from now on stays lost."); Rule(); Row("Next", $"Round {r.Round}. {Name(s)}"); Row("Tries", $"{Tries(r.Tries)}, of {MenuText.Number(EndlessRun.MaxTries)}"); Row("Army", $"{MenuText.Everyone(s, 0)}"); }
+    void Won(EndlessRun r, Scenario s) { Title($"Round {r.Beaten} won", Ui.Good, Record(r.Beaten), "Who joins you?", "Your wounded are patched up."); Tell(r.Quiet ? "Not a single horn was blown, so a bigger group can join. Pick one on the left." : "Pick one group on the left. Whoever you lose from now on stays lost."); Rule(); Row("Next", $"Round {r.Round}. {Called(s)}"); Row("Tries", $"{Tries(r.Tries)}, of {MenuText.Number(EndlessRun.MaxTries)}"); Row("Army", $"{MenuText.Everyone(s, 0)}"); }
 
     void Camp(EndlessRun r)
     {
@@ -92,7 +92,7 @@ public partial class EndlessScreen : FightRoom
         v.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); v.AddChild(new Hairline(Ui.Line)); Room(10); v.AddChild(new HBoxContainer().With(Middle(Ui.Label("Tries left", 20)).Fill(), new TryMarks(r.Tries))); Room(4);
         var rule = Ui.Label($"Losing a round costs one, and so does walking out. Every {EndlessRun.Relief}th round you beat gives one back.", 17, Ui.Dim, true); rule.AddThemeConstantOverride("line_spacing", 0); v.AddChild(rule); Room(14); v.AddChild(Ui.Btn("Give up this run", GiveUp, 18)); Track(r.Army, r.Round);
 
-        var s = _fight = r.Fight(Profile.Tuning); Show(Ahead(r.Army, r.Round)); Title($"Round {r.Round}", Ui.Accent, Record(r.Beaten), Name(s), ""); Tell(s.Brief); Space(6); Tell(s.Hint, 17, Ui.Dim.Lightened(.12f)); Rule();
+        var s = _fight = r.Fight(Profile.Tuning); Show(Ahead(r.Army, r.Round)); Title($"Round {r.Round}", Ui.Accent, Record(r.Beaten), Called(s), ""); Tell(s.Brief); Space(6); Tell(s.Hint, 17, Ui.Dim.Lightened(.12f)); Rule();
         // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
         if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come." + (s.Squads.Any(q => q.Turns) ? " Some of them change theirs during the fight." : ""), 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } Space(6); Tell("If no horn is blown at all, a bigger group can join you afterwards.", 17); }
         Armies(s);
@@ -116,7 +116,7 @@ public partial class EndlessScreen : FightRoom
     sealed partial class RoundTile : Control
     {
         readonly int _n, _side; readonly Scenario? _s;
-        public RoundTile(int n, Scenario? s, int side) { _n = n; _s = s; _side = side; MouseFilter = MouseFilterEnum.Ignore; var l = Ui.Label(s == null ? "" : Name(s), 17, side > 0 ? MenuParts.Shut : null, true); l.AddThemeConstantOverride("line_spacing", -2); this.With(l.At(12, 97, Cell - 18, 48), Ui.Label($"{n}", 20, side > 0 ? MenuParts.Shut : null).At(12, 4)); }
+        public RoundTile(int n, Scenario? s, int side) { _n = n; _s = s; _side = side; MouseFilter = MouseFilterEnum.Ignore; var l = Ui.Label(s == null ? "" : Called(s), 17, side > 0 ? MenuParts.Shut : null, true); l.AddThemeConstantOverride("line_spacing", -2); this.With(l.At(12, 97, Cell - 18, 48), Ui.Label($"{n}", 20, side > 0 ? MenuParts.Shut : null).At(12, 4)); }
         public override void _Draw()
         {
             var f = ThemeDB.FallbackFont; DrawStyleBox(Ui.Theme.GetStylebox(_side == 0 ? "pressed" : _side < 0 ? "normal" : "disabled", "Button"), new(Vector2.Zero, Size)); if (_s != null) MenuParts.Plan(this, new(10, 34, Size.X - 20, 58), _s, _side > 0 ? .55f : 1); else DrawString(f, new(0, 74), "?", HorizontalAlignment.Center, Size.X, 26, Ui.Quiet);

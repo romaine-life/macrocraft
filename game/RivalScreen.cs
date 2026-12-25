@@ -110,7 +110,7 @@ public partial class RivalScreen : Control
     /// <summary>What they say about a round.</summary>
     static string About(int winner, bool yours)
     {
-        var who = _m!.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
+        var who = _m!.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m!.Seed + _m.Played) % l.Length];
         return winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : yours ? who.WonYourWay : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss);
     }
     public static string Report() => _m == null ? "no match" : $"rival {_m.Who} {_m.You}-{_m.Them} rounds={_m.Played} says='{_m.Thought?.Says}' yours={string.Join(",", _m.Yours)} thinking={Thinking} owed={_m.Pondering}";
@@ -226,7 +226,7 @@ public partial class RivalScreen : Control
         page.With((_caption = Ui.Label("", 18)).At(p.Position.X + 24, p.End.Y - 70, p.Size.X - 48, 26), (_more = Ui.Label("", 17, Soft)).At(p.Position.X + 24, p.End.Y - 43, p.Size.X - 48, 26), (_score = new(_stage)).At(p.Position.X, p.Position.Y + 8, p.Size.X, 36)); Fill();
     }
     /// <summary>Everything that changes when they have made up their mind.</summary>
-    void Fill() { Theirs(); Yours(); Race(); Show(); }
+    void Fill() { Theirs(); Yours(); Race(); ShowPlans(); }
 
     /// <summary>The bar along the top: which round it is, the score, and the ways out.</summary>
     static void Bar(Control page, string title, RivalMatch m)
@@ -241,7 +241,7 @@ public partial class RivalScreen : Control
     static RivalThought? Look => _m!.Thought is { Copy.Count: > 0 } t ? t : _lookAt == (_m, _m.Played) ? _look : null;
 
     /// <summary>Starts the picture: their packages against the player as they see them. After a round they won there was nothing to think about, so they take that look now.</summary>
-    void Show()
+    void ShowPlans()
     {
         if (_stage == null || Thinking) return; var m = _m!; if (Look is { } t) { if (_shown != t) { _shown = t; _stage.Practise(m, t); } return; }
         if (_study != null) return; var mind = new RivalMind(m, Profile.Tuning.Clone()); var stop = (_enough = new()).Token; _study = Task.Factory.StartNew(() => mind.Study(stop), stop, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -382,7 +382,7 @@ public partial class RivalScreen : Control
     public override void _Process(double dt)
     {
         Collect(); if (_wasThinking && !Thinking) { _wasThinking = false; if (_stage == null) Build(); else { Fill(); if (_m is { Played: > 0 }) Sfx.Play("package"); } }
-        if (_study is { IsCompleted: true } done) { _study = null; if (done.IsFaulted) GD.PushError(done.Exception!.ToString()); else if (!done.IsCanceled) { _look = done.Result; _lookAt = (_m, _m!.Played); Theirs(); Show(); } }
+        if (_study is { IsCompleted: true } done) { _study = null; if (done.IsFaulted) GD.PushError(done.Exception!.ToString()); else if (!done.IsCanceled) { _look = done.Result; _lookAt = (_m, _m!.Played); Theirs(); ShowPlans(); } }
         _go?.QueueRedraw(); if (_cards.Count > 0) { float most = _texts.Max(t => t.Size.Y); foreach (var t in _texts) if (t.Size.Y < most) t.CustomMinimumSize = new(0, most); } if (_stage == null) return; if ((_since += dt) > .35) { _since = 0; _dots = (_dots + 1) % 4; if (_keys != Named()) Yours(); }
         // Until there is a practice round to watch, the plan of the next fight stands in the frame with what they are doing under it.
         bool busy = Thinking || _study != null; if (_face != null) { float k = Thinking ? .78f + .16f * MathF.Sin(Time.GetTicksMsec() * .0022f) : 1; _face.Modulate = new(k, k, k); }

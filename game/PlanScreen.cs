@@ -16,7 +16,7 @@ public partial class PlanScreen : CanvasLayer
         var gap = new MarginContainer().Fill(); gap.AddThemeConstantOverride("margin_right", 10); _list.AddThemeConstantOverride("separation", 6); left.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(gap.With(_list.Fill())));
         var right = new PanelContainer(); right.AddThemeStyleboxOverride("panel", Skin.Plate(20)); page.AddChild(right.At(BasePages.X(3), top, BasePages.Across(9), tall).With(_edit));
         // Along the bottom: what is on the keys, and the one thing to do next.
-        var low = new PanelContainer(); low.AddThemeStyleboxOverride("panel", Skin.Plate(12)); page.AddChild(low.At(BasePages.X(0), top + tall + 16, BasePages.Across(12), strip)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 24); _keys.AddThemeConstantOverride("separation", 10); _go = MenuParts.Go(Use, BasePages.Across(3) - 12, 0, () => (Ready ? "Done" : "Use this plan", Ready ? "Esc" : "Enter", true, 0)); _go.SetMeta("says", "Use this plan"); low.AddChild(row.With(_keys.Fill(), _go));
+        var low = new PanelContainer(); low.AddThemeStyleboxOverride("panel", Skin.Plate(12)); page.AddChild(low.At(BasePages.X(0), top + tall + 16, BasePages.Across(12), strip)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 24); _keys.AddThemeConstantOverride("separation", 10); _go = MenuParts.Go(Use, BasePages.Across(3) - 12, 0, () => (Settled ? "Done" : "Use this plan", Settled ? "Esc" : "Enter", true, 0)); _go.SetMeta("says", "Use this plan"); low.AddChild(row.With(_keys.Fill(), _go));
         if (_battle is { Over: false } b && b.World.FullBase) _edit.AskSpot = l => { Shut(); BasePanel.Now?.PickSpot(l.Make, at => { l.Where = Place.Spot; (l.X, l.Y) = (at.X, at.Y); Profile.Save(); BasePanel.Now?.PlansChanged(); }); };
         _edit.Changed += () => { List(); Keys(); }; _edit.Copied += p => { if (_sc != null && _now != null) { var s = Profile.PlansFor(_sc); for (int i = 0; i < 3; i++) if (s[i]?.Name == _now.Name) Profile.SetPlanKey(_sc, i, p); } _now = p; List(); Keys(); }; _edit.Deleted += _ => Choose(Profile.ShippedPlans[0]);
         var on = _sc == null ? null : Profile.PlansFor(_sc).ElementAtOrDefault(Math.Max(0, Profile.PlanOn(_sc))); Choose(on ?? Profile.Plans.FirstOrDefault() ?? Profile.ShippedPlans[0]);
@@ -33,12 +33,12 @@ public partial class PlanScreen : CanvasLayer
     /// <summary>The plan that runs the base now, or will when the fight starts.</summary>
     string? Running => _sc == null ? null : BasePanel.Now is { } live && _battle != null ? live.Using?.Name : Profile.PlanOn(_sc) is >= 0 and var i ? Profile.PlansFor(_sc)[i]?.Name : null;
     /// <summary>Nothing left to do here: the plan being read is the one in charge, or there is no base to run.</summary>
-    bool Ready => _sc == null || _now == null || _now.Name == Running;
+    bool Settled => _sc == null || _now == null || _now.Name == Running;
 
     /// <summary>Puts the plan being read in charge of the base. One that is on no key yet takes the key of the plan it replaces.</summary>
     void Use()
     {
-        if (Ready) { Shut(); return; } var p = Mine(_now!); int k = OnKey(p); if (k < 0) { k = Math.Max(0, Running is { } r ? Array.FindIndex(Profile.PlansFor(_sc!), x => x?.Name == r) : 0); Profile.SetPlanKey(_sc!, k, p); }
+        if (Settled) { Shut(); return; } var p = Mine(_now!); int k = OnKey(p); if (k < 0) { k = Math.Max(0, Running is { } r ? Array.FindIndex(Profile.PlansFor(_sc!), x => x?.Name == r) : 0); Profile.SetPlanKey(_sc!, k, p); }
         if (_battle == null) Profile.SetPlanOn(_sc!, k); Shut(); if (_battle != null && BasePanel.Now is { } live) { if (live.Using?.Name == p.Name) live.Say($"The plan \"{p.Name}\" runs your base now."); else live.Use(k); }
     }
     /// <summary>An enemy's plan would move the army, so a copy without those lines is what goes on a key.</summary>

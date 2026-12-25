@@ -6,7 +6,7 @@ namespace Macrocraft.Game;
 public partial class GroundStage : MenuStage, IStage
 {
     static readonly Scenario None = new(); Scenario IStage.Sc => Playing ?? None; Frame IStage.Now => Moment; BattleView IStage.View => Table; int IStage.Guarded => 0; bool IStage.AtRisk => Fight?.GoalAtRisk ?? false;
-    public bool Set => Playing != null;
+    public bool Runs => Playing != null;
     protected override World Make(Scenario s, int run, Tuning t) => GroundGuide.Build(s, t, (ulong)run + 1);
     protected override void Lead(World w, Scenario s, bool due) { if (due) GroundGuide.Lead(w, s); }
     protected override (string, string) Words(Scenario s) => ("", "");
@@ -42,7 +42,7 @@ public partial class GuideGround : GuidePage
         }
         _under = Go("Play it yourself", X(10), Across(2)).Under; Choose(_pick);
     }
-    public override void _Process(double d) { _cover.QueueRedraw(); if (_marks == null && _stage.Set) _over.AddChild(_marks = new GoalMarks(_stage)); if (_marks != null) _marks.Visible = _stage.Cover < .5f; }
+    public override void _Process(double d) { _cover.QueueRedraw(); if (_marks == null && _stage.Runs) _over.AddChild(_marks = new GoalMarks(_stage)); if (_marks != null) _marks.Visible = _stage.Cover < .5f; }
 
     void Choose(int i)
     {
@@ -96,6 +96,6 @@ public partial class GuideFight : BattleScreen
     public GuideFight(Scenario s) : base(s) { }
     public static bool Is(Scenario s) => s.Id.StartsWith("guide-");
     public static void Begin(Scenario s) => Main.I.Fight(s);
-    public static Control Back() { Callable.From(() => GuideScreen.Open("Ground")).CallDeferred(); return new MenuScreen(); }
+    public static Control ToGuide() { Callable.From(() => GuideScreen.Open("Ground")).CallDeferred(); return new MenuScreen(); }
     protected override void End() { base.End(); Profile.I.Won.Remove(Sc.Id); Profile.I.LostTo.Remove(Sc.Id); Profile.I.Best.Remove(Sc.Id); Profile.Save(); }
 }

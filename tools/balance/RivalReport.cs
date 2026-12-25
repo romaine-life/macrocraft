@@ -69,7 +69,7 @@ public static class RivalReport
         // How long a first round takes to get going: the first hit, the first death and the end, for a few armies and for starting closer together.
         if (mode == "slow")
         {
-            const UnitKind R = UnitKind.Rifle, S = UnitKind.Shieldbearer, B = UnitKind.Brawler, L = UnitKind.Lobber;
+            const UnitKind R = UnitKind.Rifle, S = UnitKind.Shieldbearer, B = UnitKind.Brawler;
             foreach (var who in all) foreach (var army in who.Id != "fen" ? new[] { who.Stages[0].Army } : [who.Stages[0].Army, [(R, 8), (S, 1)], [(R, 6), (S, 1)], [(R, 8), (S, 2)], [(R, 8)], [(R, 6), (B, 2)]]) foreach (float closer in new[] { 0f, 3, 5 })
             {
                 var m = new Matchup { Ground = Ground.Open }; foreach (var (k, n) in army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n }); } var s = m.Build().Scenario; s.TimeLimit = 90; for (int i = 0; i < s.Squads.Count; i++) s.Squads[i] = s.Squads[i] with { X = s.Squads[i].X + (s.Squads[i].Team == 0 ? closer : -closer) };

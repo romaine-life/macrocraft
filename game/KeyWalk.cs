@@ -61,7 +61,7 @@ public partial class KeyWalk : CanvasLayer
     /// <summary>For scripted runs: what has the keys now, what they are on, what Enter would press, and whether the arrow keys get everywhere from there.</summary>
     public static string Where()
     {
-        string Name(Control? c) => c == null ? "nothing" : c is Button b ? $"'{AutoPlay.Says(b)}'" : c.GetType().Name; if (Page() is not { } page) return $"{Main.I.Current.GetType().Name} has its own keys"; var all = All(page); var first = Amber(page) ?? all.FirstOrDefault(); var got = new HashSet<Control>(); var next = new Queue<Control>(); if (first != null) { got.Add(first); next.Enqueue(first); }
+        string Name(Control? c) => c == null ? "nothing" : c is Button b ? $"'{AutoPlay.Says(b)}'" : c.GetType().Name; if (Page() is not { } page) return $"{Main.I.Current?.GetType().Name} has its own keys"; var all = All(page); var first = Amber(page) ?? all.FirstOrDefault(); var got = new HashSet<Control>(); var next = new Queue<Control>(); if (first != null) { got.Add(first); next.Enqueue(first); }
         while (next.TryDequeue(out var c)) foreach (var way in new[] { Vector2.Left, Vector2.Right, Vector2.Up, Vector2.Down }) if (Ahead(all, c, way) is { } to && got.Add(to)) next.Enqueue(to);
         var missed = all.Where(c => !got.Contains(c)).Select(Name).ToList(); return $"{page.GetType().Name}: {all.Count} to press, on {Name(At)}, Enter for {Name(Amber(page))}{(all.Count(c => c.HasMeta(MenuParts.Amber)) is > 1 and var n ? $" and {n - 1} more in amber" : "")}{(missed.Count > 0 ? $", arrows miss {string.Join(" ", missed.Take(12))}" : "")}";
     }

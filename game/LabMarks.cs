@@ -24,7 +24,7 @@ public partial class LabScreen
             _read = true; if (j.Exception != null) { GD.PushError(j.Exception.ToString()); return; } _marks = _rows.Marks = j.Result; _rows.Squads = Marked(); _rows.CustomMinimumSize = new(0, _rows.Squads.Length * MarkRows.Tall); _shelf.CustomMinimumSize = new(0, Math.Min(5, _rows.Squads.Length) * MarkRows.Tall); var keys = Profile.SlotsFor(Sc);
             foreach (var m in _marks.All) _rows.Caps[m.No] = m.Kind switch { MarkKind.Ability => Keys.Map.Cap("ability"), MarkKind.Package when m.Package == null => Keys.Map.Cap("manual"), MarkKind.Package when Array.FindIndex(keys, p => p?.Name == m.Package!.Name) is var at and >= 0 => Keys.Map.Cap("package" + (at + 1)), _ => "" }; Mark(); /* The first version is the fight as it was played. */ var spot = new OrderSpot(_va, _rows).Full(); _va.AddChild(spot); _va.MoveChild(spot, 1); // Over the ground, under the words of the units.
         }
-        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) Name(); if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last), _time.First, _time.Span); Alone();
+        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) NameMarks(); if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last), _time.First, _time.Span); Alone();
     }
     /// <summary>Our squads, each with a name for its row. Where there are many, only those that were given an order.</summary>
     (int, string)[] Marked()
@@ -55,7 +55,7 @@ public partial class LabScreen
         void Go(IReadOnlyDictionary<int, int> x) { EndFork(); _fight.Give(_marks!, x); Settled(0, 0); } _edit.Did(() => Go(was), () => Go(now));
     }
     /// <summary>The moments that were found here stand beside the next try.</summary>
-    void Noted() { if (_marks != null) Name(true); LabNote.Keep(Sc, _marks is not { } all || !_fight.FollowsPlayer ? [] : _fight.Played!.Moves.Where(x => x.Value >= 0 && x.Value != all.All[x.Key].Given).Select(x => new LabNote.Line(x.Value * World.Dt, _rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name, Words(all.All[x.Key])))); }
+    void Noted() { if (_marks != null) NameMarks(true); LabNote.Keep(Sc, _marks is not { } all || !_fight.FollowsPlayer ? [] : _fight.Played!.Moves.Where(x => x.Value >= 0 && x.Value != all.All[x.Key].Given).Select(x => new LabNote.Line(x.Value * World.Dt, _rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name, Words(all.All[x.Key])))); }
     /// <summary>Which orders stood elsewhere in a version of this fight, a line for each.</summary>
     string Elsewhere(Version v) => _marks is not { } all || v.Orders is not { } to ? "" : string.Concat(to.Where(x => x.Value != all.All[x.Key].Given).OrderBy(x => x.Key).Take(8).Select(x => $"\n{_rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name}: {Words(all.All[x.Key])} {(x.Value < 0 ? "left out" : $"at {OrderMarks.Clock(x.Value * World.Dt)}, not {OrderMarks.Clock(all.All[x.Key].Given * World.Dt)}")}"));
 
@@ -70,12 +70,12 @@ public partial class LabScreen
     string Words(OrderMark m) => _rows.Caps[m.No] is { Length: > 0 } k ? $"{k} {_rows.Said(m)}" : _rows.Said(m);
     /// <summary>What a package key hands over by now. Changing one of the game's packages makes a copy with a name of its own, so a mark goes by the name its package has now, and by the key that one is on.</summary>
     /// <param name="next">For the next try: with the keys as they are now that the packages from here are on them. A fight that hands out its own packages does not take ours.</param>
-    void Name(bool next = false)
+    void NameMarks(bool next = false)
     {
         Package?[]? keys = null; foreach (var m in _marks!.All)
         {
             if (m.Package is not { } was || _fight.SeatOf(m.Squad, was) is not (>= 0 and var at)) continue; var now = next && !Sc.CanEdit ? was : _fight.Packages[at]; string says = m.Words[..^was.Name.Length] + (now?.Name ?? "Manual"); if (!next && _rows.Said(m) == says) continue;
-            keys ??= Profile.SlotsFor(Sc); int k = now == null ? -1 : Array.FindIndex(keys, p => p?.Name == now.Name); if (k >= 0 || next) _rows.Caps[m.No] = k < 0 ? "" : Keys.Map.Cap("package" + (k + 1)); _rows.Names[m.No] = says; _rows.Renamed();
+            keys ??= Profile.SlotsFor(Sc); int k = now == null ? -1 : Array.FindIndex(keys, p => p?.Name == now.Name); if (k >= 0 || next) _rows.Caps[m.No] = k < 0 ? "" : Keys.Map.Cap("package" + (k + 1)); _rows.Names[m.No] = says; _rows.Reworded();
         }
     }
 
@@ -103,7 +103,7 @@ public partial class LabScreen
 public partial class MarkRows : Control
 {
     public const float Left = 122, Tall = 26; const float High = 21, Icon = 20, Push = 44; const int Type = 16;
-    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); /* What a mark says, where that is no longer what it said when it was given. */ public readonly Dictionary<int, string> Names = new(); public string Said(OrderMark m) => Names.GetValueOrDefault(m.No, m.Words); public void Renamed() { _drawn = null; QueueRedraw(); } IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1; float _first, _span = 1;
+    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); /* What a mark says, where that is no longer what it said when it was given. */ public readonly Dictionary<int, string> Names = new(); public string Said(OrderMark m) => Names.GetValueOrDefault(m.No, m.Words); public void Reworded() { _drawn = null; QueueRedraw(); } IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1; float _first, _span = 1;
     /// <summary>The mark, the tick it was moved to (below zero: left out), the one it came from, and whether the hand has let go.</summary>
     public event Action<int, int, int, bool>? Moved; public event Action<int>? Asked, Sought; /* The wheel: a place on the timeline, and how much shorter or longer the part of it that shows. */ public event Action<float, float>? Closer;
     int _over = -1, _held = -1, _from, _to; float _grab, _pressed; bool _dragged, _seeking, _cross; ulong _cut;

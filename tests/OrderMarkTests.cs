@@ -78,14 +78,14 @@ public class OrderMarkTests(ITestOutputHelper log)
     }
 
     /// <summary>The critic's own case: "Dead air" with the packages of the worked answer and the click on the jammer six seconds late.</summary>
-    [Fact] public void TheRightMomentWinsAFightThatTheWrongOneLost()
+    [Fact] public async Task TheRightMomentWinsAFightThatTheWrongOneLost()
     {
         var s = Challenges.All.First(x => x.Id == "dead-air"); var plan = ChallengeSolutions.For["dead-air"].ToArray(); int step = Array.FindIndex(plan, x => x.Kill != null); float on = plan[step].At; plan[step] = plan[step] with { At = on + 6 };
         var w = ChallengeSolutions.Run(s, plan, 1, 0, T); var f = LabFight.AsPlayed(s, w.Log.ToArray(), w.Tick, T); var m = OrderMarks.Of(f, T); foreach (var x in m.All) log.WriteLine($"{x.No}: squad {x.Squad}, {x.Given / 30f:0.0} s, {x.Words}"); var click = Assert.Single(m.All, x => x.Words == "click the jammer");
         int Won(LabFight x) { var b = new Batch(x, T, 25); b.Work.Wait(); return b.Results.Count(r => r.Won); } int late = Won(f), alone = Won(f.WithoutOrders()); f.Give(m, To((click.No, click.Given - 180))); int good = Won(f); log.WriteLine($"late {late}, on time {good}, without orders {alone}");
         Assert.True(good >= late + 10, $"{good} of 25 on time, {late} six seconds late"); Assert.True(good >= alone + 10, $"{good} of 25 with the orders, {alone} without");
         // Every moment, from the fight as it was lost: the chart finds the right one, and says so.
-        f.Give(m, null); var at = OrderMarks.Moments(click.Given, w.Tick).Where(x => MathF.Abs(x - on - 3) < 5.6f).ToArray(); Assert.Contains(at, x => OrderMarks.Tick(x) == click.Given); at = [-1, .. at]; var c = System.Diagnostics.Stopwatch.StartNew(); var all = m.Try(f, T, click.No, at, 40); all.Work.Wait(); string says = m.Verdict(all, click.No, click.Given * World.Dt);
+        f.Give(m, null); var at = OrderMarks.Moments(click.Given, w.Tick).Where(x => MathF.Abs(x - on - 3) < 5.6f).ToArray(); Assert.Contains(at, x => OrderMarks.Tick(x) == click.Given); at = [-1, .. at]; var c = System.Diagnostics.Stopwatch.StartNew(); var all = m.Try(f, T, click.No, at, 40); await all.Work; string says = m.Verdict(all, click.No, click.Given * World.Dt);
         log.WriteLine($"{all.Total} fights in {c.ElapsedMilliseconds} ms: " + string.Join(" ", at.Select((x, i) => $"{OrderMarks.Clock(x)}={all.Pass(i).Rate * 100:0}"))); log.WriteLine(says);
         Assert.InRange(all.Values[all.Best], on - 2, on + 2); Assert.StartsWith("This click ", says); Assert.Contains($"You gave it at {OrderMarks.Clock(click.Given * World.Dt)}, which wins ", says); Assert.EndsWith("Without it: 0%.", says);
         // A moment that is clearly no good stops early. The best one and the player's own always play every start.

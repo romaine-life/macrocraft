@@ -36,7 +36,7 @@ public class WatcherTests(ITestOutputHelper log)
             if (w.Tick % 5 != 0) return; var f = Look(w);
             foreach (var u in f.Units) if (u.Team == 0) Assert.False(u.Watches); else { Assert.True(u.Watches); Assert.InRange(u.Belief, 0, 1); Assert.Equal(u.Belief == 0, u.WornOut > 0); }
         });
-        Assert.False(Look(Campaign.All.First(s => s.Id == "the-bet").Build(new Tuning())).Units.Any(u => u.Watches));
+        Assert.DoesNotContain(Look(Campaign.All.First(s => s.Id == "the-bet").Build(new Tuning())).Units, u => u.Watches);
     }
 
     [Fact] public void WalkingStraightInLoses()

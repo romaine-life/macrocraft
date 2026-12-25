@@ -18,9 +18,9 @@ public class EveryFightTests(ITestOutputHelper log)
     }
 
     /// <summary>A click on a line opens the lab, which plays the starts 1 to 100 of the very same fight.</summary>
-    [Fact] public void TheLabShowsTheSameNumber()
+    [Fact] public async Task TheLabShowsTheSameNumber()
     {
-        var list = Play(Packages.Kite(), 100, "overrun"); var lab = new Batch(EveryFight.Setup(Fight("overrun"), Packages.Kite()), T); lab.Work.Wait(); Assert.Equal(lab.Results.Count(r => r.Won), list.Rows[0].Won); Assert.Equal(1, list.Of); Assert.Equal(list.Rows[0].Won >= 50 ? 1 : 0, list.Won);
+        var list = Play(Packages.Kite(), 100, "overrun"); var lab = new Batch(EveryFight.Setup(Fight("overrun"), Packages.Kite()), T); await lab.Work; Assert.Equal(lab.Results.Count(r => r.Won), list.Rows[0].Won); Assert.Equal(1, list.Of); Assert.Equal(list.Rows[0].Won >= 50 ? 1 : 0, list.Won);
     }
 
     [Fact] public void EverySoldierCarriesThePackageAlsoTheOnesTrainedLater()
@@ -37,9 +37,9 @@ public class EveryFightTests(ITestOutputHelper log)
     }
 
     /// <summary>The player drags a number while the list is still being played. The results are those of the rules that were played, and the new rules have none yet.</summary>
-    [Fact] public void ResultsBelongToTheRulesThatWerePlayed()
+    [Fact] public async Task ResultsBelongToTheRulesThatWerePlayed()
     {
-        var p = Packages.Kite(); string played = p.ToJson(); var list = new EveryFight(p, [Fight("overrun")], T, null, 4); var back = p.Attack.First(r => r.Do == Act.BackAway); back.Value = 1.5f; list.Work.Wait();
+        var p = Packages.Kite(); string played = p.ToJson(); var list = new EveryFight(p, [Fight("overrun")], T, null, 4); var back = p.Attack.First(r => r.Do == Act.BackAway); back.Value = 1.5f; await list.Work;
         var b = new DareBook(); b.Note(list); Assert.Empty(b.Known(p)); Assert.Equal(["overrun"], b.Known(Package.FromJson(played)).Keys); b.Beats(list); Assert.Equal(played, b.Best!.Json);
     }
 

@@ -16,7 +16,7 @@ static class CallCheck
     {
         int bad = 0; void Fail(string s) { bad++; Console.WriteLine("  WRONG: " + s); }
         Console.WriteLine($"{"package",-20}{"its call",-24}{"pitch off by (cents)",-24}{"lasts",7}{"level",7}{"peak",6}{"start",8}{"end",8}{"join",7}{"held 3 s",10}");
-        foreach (var (name, c) in All().Select(p => (p.Name, PackageCall.Of(p))).Append((Name: "Manual", C: PackageCall.Of(null))))
+        foreach (var (name, c) in All().Select(p => (p.Name, PackageCall.Of(p))).Append(("Manual", PackageCall.Of(null))))
         {
             var (d, from, to) = FieldHorn.Blow(c); var off = c.Beats.Select((b, i) => (Cents: Off(d, b.At + .028f, Math.Min(b.Len - .035f, .15f), c.Notes[i]), i)).ToList(); float peak = d.Max(MathF.Abs), start = d.Take((int)(PackageCall.First * Hz) - 1).Max(MathF.Abs), end = d.TakeLast(3).Max(MathF.Abs);
             double lasts = Lasts(d), level = to > 0 ? Rms(d, from, to) : Rms(d, (int)(.09 * Hz), (int)(.135 * Hz)); string join = "-", held = "-";

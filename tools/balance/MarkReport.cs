@@ -220,7 +220,7 @@ public static class MarkReport
             {
                 Unit? one = null; int near = 0; foreach (int id in ids) if (w.Get(id) is { } u && u.Kind.IsSoldier()) { one ??= u; if (w.Units.Any(e => e.Team == 1 && Mastery.Counts(e.Kind) && e.Hp <= e.S.Hp * _weak && Vector2.Distance(e.Pos, u.Pos) <= u.S.Range + 1)) near++; } if (one != null && near > best.Near) best = (g, near, one);
             }
-            if (best.Near == 0 || _tools.FirstOrDefault(p => !_d.Had(p) && (best.One.Package == null || Mastery.Spell(best.One.Package) != Mastery.Spell(p))) is not { } tool) return; (_squad, _now, _back, _till) = (best.Squad, tool, best.One.Package, w.Time + _hold); Give(w, _squad, tool);
+            if (best.One?.Package is var has && best.Near == 0 || _tools.FirstOrDefault(p => !_d.Had(p) && (has == null || Mastery.Spell(has) != Mastery.Spell(p))) is not { } tool) return; (_squad, _now, _back, _till) = (best.Squad, tool, has, w.Time + _hold); Give(w, _squad, tool);
         }
         static void Give(World w, int squad, Package? p) => w.Issue(new(0, OrderKind.Idle, w.StartGroups[squad].ToArray(), SetsPackage: true, Package: p));
     }

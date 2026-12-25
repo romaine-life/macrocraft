@@ -289,7 +289,7 @@ public partial class BasePanel : Control
         if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("notice", .6f); }
     }
     /// <summary>What the plan in charge does about an early attack, or what would help if it does nothing.</summary>
-    string Ready() { const string help = "A tower and a few rifles at home would help."; return !W.Bases[0].PlanOn || W.Bases[0].Plan is not { } p ? help : PlanText.Answer(p) ?? "Your plan has no answer to that. " + help; }
+    string Answer() { const string help = "A tower and a few rifles at home would help."; return !W.Bases[0].PlanOn || W.Bases[0].Plan is not { } p ? help : PlanText.Answer(p) ?? "Your plan has no answer to that. " + help; }
     readonly HashSet<Finale> _ending = new(); int _asked;
     /// <summary>A game has to end, so the moments that decide it are called out, each of them once.</summary>
     string? Ending()
@@ -309,7 +309,7 @@ public partial class BasePanel : Control
         bool early = W.Time < 270;
         foreach (var t in W.Tells(0)) if (_found.Add(t)) return t switch
         {
-            Tell.Growing => "No barracks yet. They are growing first, so few soldiers for now.", Tell.Coming => $"Brawlers this early. They mean to attack soon. {Ready()}", Tell.TwoBarracks => _found.Contains(Tell.Coming) ? "They have two barracks now, and no second depot." : $"Two barracks and no second depot. They mean to attack early. {Ready()}",
+            Tell.Growing => "No barracks yet. They are growing first, so few soldiers for now.", Tell.Coming => $"Brawlers this early. They mean to attack soon. {Answer()}", Tell.TwoBarracks => _found.Contains(Tell.Coming) ? "They have two barracks now, and no second depot." : $"Two barracks and no second depot. They mean to attack early. {Answer()}",
             Tell.SecondDepot => early ? "They have a second depot already, so few soldiers for now." : "They have a second depot.", Tell.Tower => early ? "They have a tower. They will hardly come early, so this is a good time to grow." : "They have a tower.", _ => "They have a workshop. Lobbers will follow.",
         };
         return null;

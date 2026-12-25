@@ -86,7 +86,7 @@ public partial class Calls : Node
     }
     void Start(PackageCall call, Func<float>? side, string? key, float gain, bool stroke = true)
     {
-        var v = Take(side); if (stroke) Beat(v, call.Broken, gain); var w = v.Wav = Ready(call); w.LoopMode = key != null && w.LoopEnd > 0 ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
+        var v = Take(side); if (stroke) Beat(v, call.Broken, gain); var w = v.Wav = Made(call); w.LoopMode = key != null && w.LoopEnd > 0 ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
         v.Key = key; v.T = 0; v.Gain = gain; v.Left = 1; v.Cut = -1; v.Falling = false; v.Going = true; v.Horn.Stream = w; v.Horn.PitchScale = 1; v.Horn.VolumeDb = Db(v); v.Horn.Play(); Music.StepBack(.6f); if (stroke) Sfx.StepAside(); Note("on", v, call.Key);
     }
     void Beat(Voice v, bool loose, float gain)
@@ -115,10 +115,10 @@ public partial class Calls : Node
             float live = Math.Clamp((v.T - PackageCall.Ends) / .5f, 0, 1); v.Horn.PitchScale = 1 + .0026f * live * MathF.Sin(v.T * MathF.Tau * 5.1f); v.Horn.VolumeDb = Db(v);
         }
         // The calls of the packages on the keys are written before anybody needs them, one in a frame.
-        if (b != null && Loud > 0) { int i = _look++ % 6; if (i == 5) { if (!_manual) { _manual = true; Ready(PackageCall.Of(null)); } } else if ((i < 4 ? b.Slots[i] : b.Spare.FirstOrDefault()) is { } p && !ReferenceEquals(_seen[i], p)) { _seen[i] = p; Ready(PackageCall.Of(p)); } }
+        if (b != null && Loud > 0) { int i = _look++ % 6; if (i == 5) { if (!_manual) { _manual = true; Made(PackageCall.Of(null)); } } else if ((i < 4 ? b.Slots[i] : b.Spare.FirstOrDefault()) is { } p && !ReferenceEquals(_seen[i], p)) { _seen[i] = p; Made(PackageCall.Of(p)); } }
     }
 
-    AudioStreamWav Ready(PackageCall c)
+    AudioStreamWav Made(PackageCall c)
     {
         if (_ready.TryGetValue(c.Key, out var w)) return w; var (data, from, to) = FieldHorn.Blow(c); w = Wav(data); w.LoopBegin = from; w.LoopEnd = to; return _ready[c.Key] = w;
     }

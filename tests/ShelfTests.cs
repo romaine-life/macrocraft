@@ -23,7 +23,7 @@ public class LabShelfTests(ITestOutputHelper log)
     {
         var all = Have(Fights.Select(s => s.Id), Drills.All.Select(d => d.Id)); var names = all.Game().Select(x => x.P.Name).ToHashSet(); foreach (var p in Shelf.Shipped()) Assert.Contains(p.Name, names); Assert.Equal(0, all.ToFind()); Assert.Equal("", all.MoreToFind());
         // What no fight hands out is the reward of a drill. (If this fails, a fight has stopped handing out a package: give it to a drill in Drills.Rewards.)
-        var given = Fights.SelectMany(s => s.Given).Concat(Drills.Rewards.Values).Select(p => p.Name).ToHashSet(); Assert.Empty(Shelf.Shipped().Select(p => p.Name).Where(n => !given.Contains(n))); Assert.All(Drills.Rewards.Keys, id => Assert.Contains(Drills.All, d => d.Id == id));
+        var given = Fights.SelectMany(s => s.Given).Concat(Drills.Rewards.Values).Select(p => p.Name).ToHashSet(); Assert.All(Shelf.Shipped(), p => Assert.Contains(p.Name, given)); Assert.All(Drills.Rewards.Keys, id => Assert.Contains(Drills.All, d => d.Id == id));
         foreach (var (id, p) in Drills.Rewards) log.WriteLine($"{Drills.All.First(d => d.Id == id).Title}: {p.Name}");
     }
 
@@ -55,18 +55,18 @@ public class LabShelfTests(ITestOutputHelper log)
     }
 
     public static IEnumerable<object[]> OneNumber => Drills.All.Take(3).Select(d => new object[] { d.Id });
-    [Theory, MemberData(nameof(OneNumber))] public void AFirstDrillIsSolvedByDraggingOneNumber(string id)
+    [Theory, MemberData(nameof(OneNumber))] public async Task AFirstDrillIsSolvedByDraggingOneNumber(string id)
     {
         var d = Drills.All.First(x => x.Id == id); Assert.NotNull(d.Knob); var (part, i) = d.Knob!.Value; var info = RuleText.Acts[d.Starter[part][i].Do]; float bad = d.Starter[part][i].Value, good = d.Answer[part][i].Value; Assert.NotEqual(bad, good);
         Package With(float v) { var p = d.Starter.Clone(); p[part][i].Value = v; return p; } Assert.Equal(Rules(d.Answer), Rules(With(good)));
         // A few places on the slider do it, next to each other, so nobody has to hit one number to the hair.
-        int wide = 0, best = 0; for (float v = info.Min; v <= info.Max + .001f; v += info.Step) { if (MathF.Abs(v - good) > 1.01f) continue; var f = d.Fight(With(v)); var b = new Batch(f, T); b.Work.Wait(); bool ok = b.PassRate >= Drills.Sturdy && f.Run(T).Passed; wide = ok ? wide + 1 : 0; best = Math.Max(best, wide); log.WriteLine($"{v:0.##}: {b.PassRate:0%}{(ok ? "" : ", not enough")}"); }
+        int wide = 0, best = 0; for (float v = info.Min; v <= info.Max + .001f; v += info.Step) { if (MathF.Abs(v - good) > 1.01f) continue; var f = d.Fight(With(v)); var b = new Batch(f, T); await b.Work; bool ok = b.PassRate >= Drills.Sturdy && f.Run(T).Passed; wide = ok ? wide + 1 : 0; best = Math.Max(best, wide); log.WriteLine($"{v:0.##}: {b.PassRate:0%}{(ok ? "" : ", not enough")}"); }
         Assert.True(best >= 3, $"only {best} places next to each other on the slider are good enough"); Assert.True(d.Counts(d.Fight(With(good)).Packages));
     }
 
-    [Theory, InlineData("step-back"), InlineData("shield-wall"), InlineData("focus"), InlineData("decoy")] public void FailedRunsFallIntoPiles(string id)
+    [Theory, InlineData("step-back"), InlineData("shield-wall"), InlineData("focus"), InlineData("decoy")] public async Task FailedRunsFallIntoPiles(string id)
     {
-        var d = Drills.All.First(x => x.Id == id); var a = new Batch(d.Fight(), T); a.Work.Wait(); var b = new Batch(d.Fight(d.Answer), T); b.Work.Wait(); var piles = Pile.Of(a); foreach (var p in piles) log.WriteLine(p.Words); Assert.InRange(piles.Count, 1, 4); if (id == "decoy") Assert.Equal(Wrong.Fooled, piles[0].What);
+        var d = Drills.All.First(x => x.Id == id); var a = new Batch(d.Fight(), T); await a.Work; var b = new Batch(d.Fight(d.Answer), T); await b.Work; var piles = Pile.Of(a); foreach (var p in piles) log.WriteLine(p.Words); Assert.InRange(piles.Count, 1, 4); if (id == "decoy") Assert.Equal(Wrong.Fooled, piles[0].What);
         Assert.Equal(a.Failures.Count, piles.Sum(p => p.Now)); Assert.Equal(a.Failures.Select(r => r.Seed).Order(), piles.SelectMany(p => p.Runs).Order()); Assert.All(a.Results, r => Assert.Equal(r.Passed, r.Mishap.What == Wrong.Nothing));
         // A run says the same when it is recorded, and its moment is the one the lab jumps to.
         foreach (var r in a.Failures.Where(r => !r.Won && r.Left == 0).Take(5)) { var rec = new Recording(); Assert.Equal(r, d.Fight().Run(T, r.Seed, rec)); Assert.Equal(rec.TurningPoint() * World.Dt, r.Mishap.At, 2f * World.Dt); }

@@ -30,7 +30,7 @@ public partial class LabHome : Control
         var port = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; port.AddChild(_stage); var view = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; view.AddChild(port); var window = new Control { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore }; window.AddChild(view.At(0, -Picture.Size.Y * .4f, Picture.Size.X, Picture.Size.Y * 1.8f));
         _cover.Draw += () => { float c = _stage.Cover, ink = Math.Clamp(c * 2 - 1, 0, 1); _cover.DrawRect(new(Vector2.Zero, _cover.Size), Ui.Ink with { A = MathF.Min(1, c * 2) }); if (ink > 0) MenuParts.Plan(_cover, new(90, 44, _cover.Size.X - 180, _cover.Size.Y - 88), _shown.S, .62f * ink, 2.6f); };
         _page.With(window.At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), _cover.At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), new MenuFrame(Picture, Bar, Base).Full()); BuildBar(); BuildDrills(); BuildFights(); BuildDetail();
-        _pick = (_tiles.FirstOrDefault(t => t.It.S.Id == _was && (t.It.D == null || !Done(t.It.D))) ?? _tiles.First(t => t.It.D == Next)).It; Present(_pick); AddChild(new OnKeys(() => { if (_shown is { } it) { _shown = null; Present(it); } }));
+        _pick = (_tiles.FirstOrDefault(t => t.It.S.Id == _was && (t.It.D == null || !Done(t.It.D))) ?? _tiles.First(t => t.It.D == Next)).It; Present(_pick); AddChild(new OnKeys(() => { if (_shown is { } it) { _shown = null!; Present(it); } }));
     }
 
     void BuildBar()
