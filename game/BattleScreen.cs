@@ -91,6 +91,7 @@ public partial class BattleScreen : Node3D
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
     }
 
+    public float CardTop => _hud.CardTop;
     void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = new(); w.See(Now, Groups.Ever(g), World.T); } }
     public bool OnScreen(V2 p) { var r = GetViewport().GetVisibleRect(); return new Rect2(r.Position + new Vector2(20, 30), r.Size - new Vector2(40, 220)).HasPoint(View.Screen(p)); }
 

@@ -32,7 +32,7 @@ public partial class RulePanel : Drawn
     }
     readonly List<UnitFrame> _us = new(), _top = new(); readonly List<(Package? P, int N)> _runs = new();
     void Ruler(Package p, IEnumerable<Rule> rules) { foreach (float d in rules.SelectMany(Words.SpotDistances).Distinct()) B.SpotRulers.Add((d, B.Tint(p))); foreach (float d in rules.SelectMany(Words.Distances).Distinct().OrderBy(d => d).Take(3)) B.Rulers.Add((d, B.Tint(p))); }
-    const int Size1 = 17, Size2 = 16; static float Room(bool reflex) => Grid.CardWide - 70 - (reflex ? Wide("Reflex", Grid.Small) + 8 : 0); static float High(string s, bool reflex) => Wide(s, Size1) > Room(reflex) ? Tall : Row;
+    const int Size1 = 17, Size2 = 16; static float Room(bool reflex) => Grid.CardWide - 70 - (reflex ? Wide("Reflex", Grid.Small) + 8 : 0); static float High(string s, bool reflex) => Wide(s, Size1) > Room(reflex) && Wide(s, Size2) > Room(reflex) ? Tall : Row;
     enum Counting { All, Reflexes, None } Counting _count; string _title = "", _state = ""; Color _tint; int _others, _over = -1; float _reach; readonly List<(string Text, float Share, bool Reflex, Rule R, float Kept)> _rows = new();
 
     public override void _Draw()
@@ -42,7 +42,7 @@ public partial class RulePanel : Drawn
         {
             float high = High(text, reflex), room = Room(reflex); bool counts = _count == Counting.All || _count == Counting.Reflexes && reflex; var ink = counts ? Grid.Soft.Lerp(Colors.White, Math.Min(1, share * 1.6f)) : Grid.Soft with { A = .45f }; if (at++ == _over && Words.Distances(rule).Any()) DrawRect(new(3, y, Size.X - 4, high - 3), Ui.Hover with { A = .6f });
             if (share > .02f) DrawRect(new(3, y, (Size.X - 4) * share, high - 3), _tint with { A = .10f + .16f * share }); float x = 14; if (reflex) x += Text(new(x, y + 20), "Reflex", Grid.Small, counts ? Ui.Accent : Ui.Accent with { A = .45f }) + 8;
-            if (high == Row) Text(new(x, y + 20), text, Size1, ink, room); else { var two = Lines(text, Size2, room); Text(new(x, y + 19), two[0], Size2, ink, room); if (two.Count > 1) Text(new(x, y + 40), string.Join(" ", two.Skip(1)), Size2, ink, room); }
+            if (high == Row) Text(new(x, y + 20), text, Wide(text, Size1) > room ? Size2 : Size1, ink, room); else { var two = Lines(text, Size2, room); Text(new(x, y + 19), two[0], Size2, ink, room); if (two.Count > 1) Text(new(x, y + 40), string.Join(" ", two.Skip(1)), Size2, ink, room); }
             // A rule being kept up says how much longer, and its line runs down.
             if (kept > 0) { DrawRect(new(3, y + high - 5, (Size.X - 4) * Math.Min(1, kept / rule.For), 2), Ui.Accent); Text(new(Size.X - 12, y + high / 2 + 4), $"{kept:0.0} s", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right); }
             else if (share > .06f) Text(new(Size.X - 12, y + high / 2 + 4), $"{MathF.Round(share * 20) * 5:0}%", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right); y += high;

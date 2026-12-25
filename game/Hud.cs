@@ -46,6 +46,9 @@ public partial class Hud : Control
     /// <summary>Where the result starts, or the squads if there is none.</summary>
     public float EndTop => _end is MarginContainer m && m.GetChildCount() > 0 && m.GetChild(0) is Control { Size.Y: > 0 } p ? p.GetGlobalRect().Position.Y : Size.Y - Grid.Edge - Grid.Tall - Grid.TabTall;
 
+    /// <summary>Where the panels on the right start: the rules, or the orders if no rules are shown.</summary>
+    public float CardTop => _rules.Visible ? _rules.GetGlobalRect().Position.Y : Size.Y - Grid.Edge - Grid.Tall;
+
     public void OpenMenu() { if (!_b.Over || _b.Replaying) _b.AddChild(new PausePanel(_b)); }
 }
 
