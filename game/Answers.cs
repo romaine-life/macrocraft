@@ -25,8 +25,8 @@ public static partial class Synth
     static (float At, float Loud, float High)[] Feet(UnitKind who) => who switch
     {
         UnitKind.Brawler => [(.17f, 1.05f, .8f), (.31f, .8f, .78f)], UnitKind.Lobber => [(.19f, .75f, .86f), (.32f, .6f, .84f)], UnitKind.Harpooner => [(.185f, .8f, .95f), (.31f, .55f, .92f)],
-        // Four quick feet of a runner, one step behind a big shield, a barrel that begins to roll.
-        UnitKind.Runner => [(.095f, .4f, 1.7f), (.155f, .36f, 1.62f), (.215f, .32f, 1.75f), (.275f, .26f, 1.66f)], UnitKind.Shieldbearer => [(.215f, 1.15f, .68f)], UnitKind.Keg => [(.17f, .9f, .9f), (.225f, .5f, 1.05f), (.28f, .62f, .86f), (.335f, .36f, 1)],
+        // Quick feet of a runner, two and two, one step behind a big shield, a barrel that rolls off faster and faster. Evenly spaced they would sound like a machine.
+        UnitKind.Runner => [(.095f, .4f, 1.7f), (.15f, .34f, 1.6f), (.232f, .34f, 1.75f), (.285f, .26f, 1.64f)], UnitKind.Shieldbearer => [(.215f, 1.15f, .68f)], UnitKind.Keg => [(.16f, .9f, .9f), (.235f, .5f, 1.05f), (.295f, .62f, .86f), (.34f, .36f, 1)],
         UnitKind.Worker => [(.2f, .42f, 1.25f), (.255f, .34f, 1.35f)], UnitKind.Medic => [(.2f, .34f, 1.45f), (.285f, .28f, 1.4f)], UnitKind.Jammer => [(.24f, .6f, 1.05f)], _ => [(.15f, .8f, 1), (.255f, .55f, 1)],
     };
 
