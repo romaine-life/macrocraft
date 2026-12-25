@@ -33,7 +33,7 @@ public static class MenuText
     /// <summary>The player's best time, or nothing for a fight that is won by holding out, since that always takes as long.</summary>
     public static string Best(Scenario s) => s.SurviveFor <= 0 && Profile.I.Best.TryGetValue(s.Id, out var t) ? Hud.Clock(t) : "";
     /// <summary>How the player has done in it so far.</summary>
-    public static string Record(Scenario s) => Profile.I.Won.Contains(s.Id) ? Best(s) is { Length: > 0 } t ? $"Won. Your fastest is {t}." : "Won." : Profile.I.LostTo.Contains(s.Id) ? "Lost so far. The enemy won't change." : "Not fought yet.";
+    public static string Record(Scenario s) => Profile.I.Won.Contains(s.Id) ? Best(s) is { Length: > 0 } t ? $"Won. Your fastest is {t}." : "Won." : Profile.I.LostTo.Contains(s.Id) ? "Lost. The enemy won't change." : "Not fought yet.";
 
     /// <summary>Who stands in front when an army lines up.</summary>
     static int Rank(UnitKind k) => k switch { UnitKind.Shieldbearer => 0, UnitKind.Brawler or UnitKind.Keg => 1, UnitKind.Runner => 2, UnitKind.Decoy => 3, UnitKind.Rifle or UnitKind.Harpooner => 4, UnitKind.Lobber => 5, UnitKind.Medic or UnitKind.Jammer => 6, UnitKind.Worker => 7, _ => 8 };
