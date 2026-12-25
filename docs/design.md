@@ -107,4 +107,5 @@ The menu starts with the campaign alone. The lab and the rival open with the fif
 - **No person has listened to it.** Loudness, pitch and clicks were measured, taste was not.
 - **How much good hands add on top of good packages.** Next to nothing before gates and captains came in, and not shown for every fight since.
 - **How hard running a base by hand should be.** The owner likes it very hard. Today a build plan does nearly all of it, and only overtime needs hands.
+- **The short war.** Seven even fights in a row. It is built, and no menu leads to it yet. ("The short war stays off the menu until its numbers hold.")
 - **Other people.** You only play against the computer. Whether that stays so is not decided.
