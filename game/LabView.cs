@@ -123,23 +123,32 @@ public partial class LabView : Control, IStage
 public partial class Timeline : Control
 {
     public Take? A, B; public int At; public event Action<int>? Sought; bool _held;
-    public Timeline() { CustomMinimumSize = new(300, 50); MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment."; }
+    public Timeline() { CustomMinimumSize = new(300, 50); ClipContents = true; MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment. The wheel looks closer."; }
     public int Last => Math.Max(A?.Last ?? 0, B?.Last ?? 0);
+
+    // The part of the run it shows. The wheel makes it shorter, ten seconds at least, and it turns the page when the run plays past its end.
+    float _from, _span; int _was; public float Span => _span <= 0 || _span >= Last ? Math.Max(1, Last) : _span; public float First => Math.Clamp(_from, 0, Math.Max(0, Last - Span));
+    float X(float tick) => (tick - First) / Span * Size.X;
+    /// <param name="x">What stays in its place, counted from the left edge.</param>
+    public void Closer(float x, float by) { float part = Math.Clamp(x / Math.Max(1, Size.X), 0, 1), at = First + part * Span; _span = Math.Max(10 * World.Rate, Span * by); if (_span >= Last) _span = 0; _from = at - part * Span; QueueRedraw(); }
+    void Turn() { float end = First + Span; bool jumped = Math.Abs(At - _was) > World.Rate; if (_span > 0 && (At < First || At > end) && (jumped || _was <= end && At > end)) _from = At - Span * .1f; _was = At; }
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m && _held) Go(m.Position.X);
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } w) { Closer(w.Position.X, w.ButtonIndex == MouseButton.WheelUp ? .8f : 1.25f); AcceptEvent(); }
+        else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m && _held) Go(m.Position.X);
     }
     // The last few pixels are the end itself, where the result is shown.
-    void Go(float x) => Sought?.Invoke(x > Size.X - 6 ? Last : (int)(Math.Clamp(x / Size.X, 0, 1) * Last));
+    void Go(float x) => Sought?.Invoke(x > Size.X - 6 && First + Span >= Last - 1 ? Last : (int)(First + Math.Clamp(x / Size.X, 0, 1) * Span));
     public override void _Draw()
     {
-        float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(Ui.Theirs.Darkened(.72f), 0, 4), new(0, 0, w, h)); if (A == null) return; int last = Math.Max(1, Last); float X(int i) => w * i / last;
-        Vector2[] Line(Take t) { int n = Math.Max(2, Math.Min((int)(w / 3), t.Share.Length)); var p = new Vector2[n]; for (int k = 0; k < n; k++) { int i = k * (t.Share.Length - 1) / (n - 1); p[k] = new(X(i), 3 + (h - 6) * (1 - t.Share[i])); } return p; }
-        var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], Ui.Mine.Darkened(.5f)); DrawPolyline(a, Ui.Mine.Lightened(.4f), 2, true); if (X(A.Last) < w - 2) DrawRect(new(X(A.Last), 0, w - X(A.Last), h), Ui.Ink with { A = .75f });
+        float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(Ui.Theirs.Darkened(.72f), 0, 4), new(0, 0, w, h)); if (A == null) return; Turn(); float first = First, span = Span;
+        Vector2[] Line(Take t) { float end = Math.Min(t.Share.Length - 1, first + span); if (end <= first) return [new(-9, h / 2), new(-8, h / 2)]; int n = Math.Max(2, Math.Min((int)(w / 3), (int)(end - first) + 1)); var p = new Vector2[n]; for (int k = 0; k < n; k++) { float i = first + k * (end - first) / (n - 1); p[k] = new(X(i), 3 + (h - 6) * (1 - t.Share[Math.Clamp((int)i, 0, t.Share.Length - 1)])); } return p; }
+        var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], Ui.Mine.Darkened(.5f)); DrawPolyline(a, Ui.Mine.Lightened(.4f), 2, true); if (X(A.Last) < w - 2) DrawRect(new(Math.Max(0, X(A.Last)), 0, w - Math.Max(0, X(A.Last)), h), Ui.Ink with { A = .75f });
         DrawDashedLine(new(0, h / 2), new(w, h / 2), new(1, 1, 1, .25f), 1, 6); if (B != null) DrawPolyline(Line(B), Ui.Accent with { A = .85f }, 2, true);
         if (A.Last > 10) { float t = X(A.Turn); DrawLine(new(t, 0), new(t, h), Colors.White with { A = .8f }, 1.5f); DrawColoredPolygon([new(t - 6, 0), new(t + 6, 0), new(t, 9)], Colors.White); }
-        if (A.Fork >= 0) { float t = X(A.Fork); DrawRect(new(0, 0, t, h), Ui.Ink with { A = .5f }); DrawLine(new(t, 0), new(t, h), Ui.Good, 2); }
+        if (A.Fork >= 0) { float t = X(A.Fork); if (t > 0) DrawRect(new(0, 0, Math.Min(t, w), h), Ui.Ink with { A = .5f }); DrawLine(new(t, 0), new(t, h), Ui.Good, 2); }
         DrawRect(new(X(At) - 1.5f, 0, 3, h), Ui.Accent);
+        if (_span > 0) { DrawRect(new(0, h - 4, w, 4), Ui.Ink); DrawRect(new(first / Math.Max(1, Last) * w, h - 4, Math.Max(12, span / Math.Max(1, Last) * w), 4), Ui.Dim); } // Which part of the whole this is.
     }
 }
 

@@ -12,7 +12,7 @@ public partial class LabScreen
     Control Marked(Timeline time)
     {
         _share.CustomMinimumSize = new(MarkRows.Left, 0); _share.HorizontalAlignment = HorizontalAlignment.Right; _share.SizeFlagsVertical = SizeFlags.ShrinkCenter; _share.Visible = false; var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 0); _under.AddThemeConstantOverride("separation", 4);
-        _rows.Sought += i => { Seek(i); _play = false; }; _rows.Moved += Put; _rows.Asked += EveryMoment; _hands.MouseFilter = MouseFilterEnum.Stop; _hands.Visible = false; TreeExiting += () => _alone?.Cancel(); _shelf.AddChild(_rows.Fill()); _under.AddChild(_shelf); return top.With(_share, time);
+        _rows.Sought += i => { Seek(i); _play = false; }; _rows.Moved += Put; _rows.Asked += EveryMoment; _rows.Closer += time.Closer; _hands.MouseFilter = MouseFilterEnum.Stop; _hands.Visible = false; TreeExiting += () => _alone?.Cancel(); _shelf.AddChild(_rows.Fill()); _under.AddChild(_shelf); return top.With(_share, time);
     }
 
     /// <summary>Keeps the rows and the score without orders up to date. Called for every picture.</summary>
@@ -24,7 +24,7 @@ public partial class LabScreen
             _read = true; if (j.Exception != null) { GD.PushError(j.Exception.ToString()); return; } _marks = _rows.Marks = j.Result; _rows.Squads = Marked(); _rows.CustomMinimumSize = new(0, _rows.Squads.Length * MarkRows.Tall); _shelf.CustomMinimumSize = new(0, Math.Min(5, _rows.Squads.Length) * MarkRows.Tall); var keys = Profile.SlotsFor(Sc);
             foreach (var m in _marks.All) _rows.Caps[m.No] = m.Kind switch { MarkKind.Ability => Keys.Map.Cap("ability"), MarkKind.Package when m.Package == null => Keys.Map.Cap("manual"), MarkKind.Package when Array.FindIndex(keys, p => p?.Name == m.Package!.Name) is var at and >= 0 => Keys.Map.Cap("package" + (at + 1)), _ => "" }; Mark(); /* The first version is the fight as it was played. */ var spot = new OrderSpot(_va, _rows).Full(); _va.AddChild(spot); _va.MoveChild(spot, 1); // Over the ground, under the words of the units.
         }
-        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last)); Alone();
+        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last), _time.First, _time.Span); Alone();
     }
     /// <summary>Our squads, each with a name for its row. Where there are many, only those that were given an order.</summary>
     (int, string)[] Marked()
@@ -81,17 +81,17 @@ public partial class LabScreen
 public partial class MarkRows : Control
 {
     public const float Left = 122, Tall = 26; const float High = 21, Icon = 20, Push = 44; const int Type = 16;
-    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1;
+    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1; float _first, _span = 1;
     /// <summary>The mark, the tick it was moved to (below zero: left out), the one it came from, and whether the hand has let go.</summary>
-    public event Action<int, int, int, bool>? Moved; public event Action<int>? Asked, Sought;
+    public event Action<int, int, int, bool>? Moved; public event Action<int>? Asked, Sought; /* The wheel: a place on the timeline, and how much shorter or longer the part of it that shows. */ public event Action<float, float>? Closer;
     int _over = -1, _held = -1, _from, _to; float _grab, _pressed; bool _dragged, _seeking, _cross; ulong _cut;
     /// <summary>The mark under the mouse or in the hand.</summary>
     public OrderMark? Lit => Marks == null ? null : _held >= 0 ? Marks.All[_held] : _over >= 0 ? Marks.All[_over] : null;
     public MarkRows() { MouseExited += () => { if (_held < 0) { _over = -1; QueueRedraw(); } }; }
 
-    public void Show(IReadOnlyDictionary<int, int> moves, int at, int last) { if (_at == at && _last == last && ReferenceEquals(_moves, moves)) return; (_moves, _at, _last) = (moves, at, last); QueueRedraw(); }
+    public void Show(IReadOnlyDictionary<int, int> moves, int at, int last, float first, float span) { if (_at == at && _last == last && _first == first && _span == span && ReferenceEquals(_moves, moves)) return; (_moves, _at, _last, _first, _span) = (moves, at, last, first, span); QueueRedraw(); }
     static Font F => ThemeDB.FallbackFont; readonly Dictionary<string, float> _wide = new(); float Wide(string s) => _wide.TryGetValue(s, out float w) ? w : _wide[s] = F.GetStringSize(s, HorizontalAlignment.Left, -1, Type).X;
-    float Room => Size.X - Left; float X(int tick) => Left + Room * Math.Min(tick, _last) / _last; int Tick(float x) => (int)MathF.Round(Math.Clamp((x - Left) / Math.Max(1, Room), 0, 1) * _last);
+    float Room => Size.X - Left; float X(int tick) => Left + Room * (Math.Min(tick, _last) - _first) / _span; bool Seen(float x) => x >= Left - .5f && x <= Size.X + .5f; int Tick(float x) => (int)MathF.Round(_first + Math.Clamp((x - Left) / Math.Max(1, Room), 0, 1) * _span);
     int Now(int no) => _held == no && _dragged ? _to : Marks!.At(no, _moves); int Row(int no) => Array.FindIndex(Squads, s => s.Squad == Marks!.All[no].Squad);
     // The colours an order's ring has on the ground in a fight.
     public static Color Tint(MarkKind k) => k switch { MarkKind.Package => Ui.Mine.Lightened(.25f), MarkKind.Move => Ui.Good, MarkKind.Stop or MarkKind.Hold => Ui.Dim, _ => Ui.Bad };
@@ -104,10 +104,10 @@ public partial class MarkRows : Control
     List<Chip>[] _rows = []; object? _drawn;
     void Arrange()
     {
-        var key = (_moves, _held, _to, _last, Size.X, Squads.Length); if (key.Equals(_drawn)) return; _drawn = key;
+        var key = (_moves, _held, _to, _last, _first, _span, Size.X, Squads.Length); if (key.Equals(_drawn)) return; _drawn = key;
         _rows = Squads.Select(s =>
         {
-            var all = Marks!.All.Where(m => m.Squad == s.Squad).Select(m => new Chip { M = m, At = Now(m.No), Form = 2 }).ToList(); foreach (var c in all) c.X = X(c.At < 0 ? c.M.Given : c.At); all = all.OrderBy(c => c.X).ThenBy(c => c.M.No).ToList();
+            var all = Marks!.All.Where(m => m.Squad == s.Squad).Select(m => new Chip { M = m, At = Now(m.No), Form = 2 }).ToList(); foreach (var c in all) c.X = X(c.At < 0 ? c.M.Given : c.At); all = all.Where(c => Seen(c.X)).OrderBy(c => c.X).ThenBy(c => c.M.No).ToList();
             // Everybody gets words at first. Where that pushes a mark too far from its moment, those before it make room: clicks before packages, the longest first.
             while (true)
             {
@@ -145,6 +145,8 @@ public partial class MarkRows : Control
         }
         else if (e is InputEventMouseButton b)
         {
+            // With many squads the wheel moves the rows up and down, unless Ctrl is held.
+            if (b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) { if (Squads.Length > 5 && !b.CtrlPressed) return; AcceptEvent(); if (b.Pressed && _held < 0) Closer?.Invoke(b.Position.X - Left, b.ButtonIndex == MouseButton.WheelUp ? .8f : 1.25f); return; }
             if (b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return; AcceptEvent(); if (b is { Pressed: true, ButtonIndex: MouseButton.Right } && Hit(b.Position) is var ask and >= 0) { Sfx.Play("click"); Asked?.Invoke(ask); return; } if (b.ButtonIndex != MouseButton.Left) return;
             if (!b.Pressed) { _seeking = false; if (_held < 0) return; int no = _held; bool far = _dragged; (_held, _dragged) = (-1, false); if (far) Moved?.Invoke(no, _to, _from, true); else Sought?.Invoke(_from); QueueRedraw(); return; }
             int hit = Hit(b.Position); if (hit < 0) { _seeking = b.Position.X >= Left; if (_seeking) Sought?.Invoke(Tick(b.Position.X)); return; } _over = hit; int at = Now(hit); if (at < 0) { if (Time.GetTicksMsec() - _cut > 400) Moved?.Invoke(hit, Marks.All[hit].Given, -1, true); return; }
@@ -153,7 +155,7 @@ public partial class MarkRows : Control
     }
     public override string _GetTooltip(Vector2 at)
     {
-        int no = Marks == null || _held >= 0 ? -1 : Hit(at); if (no < 0) return ""; string was = OrderMarks.Clock(Marks!.All[no].Given * World.Dt); if (Now(no) < 0) return $"You gave this order at {was}. It is left out here. Click to put it back.";
+        int no = Marks == null || _held >= 0 ? -1 : Hit(at); if (no < 0) return at.X < Left ? "" : Squads.Length > 5 ? "Ctrl and the wheel look closer." : "The wheel looks closer."; string was = OrderMarks.Clock(Marks!.All[no].Given * World.Dt); if (Now(no) < 0) return $"You gave this order at {was}. It is left out here. Click to put it back.";
         return (_cross ? "Leave this order out" : "Drag it to another moment.\nRight-click to try every moment.\nThe cross, or Delete, leaves it out.") + (Now(no) == Marks.All[no].Given ? "" : $"\nYou gave it at {was}. Drag it back there to undo.");
     }
     // A second click that comes right after the first is not a wish to have it back.
@@ -174,10 +176,10 @@ public partial class MarkRows : Control
         {
             float y = r * Tall, mid = y + Tall / 2; DrawRect(new(Left, y + 1, Room, Tall - 2), Ui.Inset); DrawRect(new(Left, y + 1, Room, Tall - 2), Ui.Line with { A = .45f }, false); string name = Squads[r].Name; DrawString(F, new(Left - 10 - Wide(name), y + 19), name, HorizontalAlignment.Left, -1, Type, Ui.Mine.Lightened(.45f));
             // Where an order stood before it was moved.
-            foreach (var c in _rows[r]) if (c.At >= 0 && c.At != c.M.Given) { float was = X(c.M.Given); DrawDashedLine(new(was, mid), new(c.X, mid), Tint(c.M.Kind) with { A = .6f }, 1.5f, 5); DrawRect(new(was - 2.5f, y + 4, 5, Tall - 8), Tint(c.M.Kind) with { A = .8f }, false, 1); }
+            foreach (var c in _rows[r]) if (c.At >= 0 && c.At != c.M.Given) { float was = X(c.M.Given); DrawDashedLine(new(Math.Clamp(was, Left, Size.X), mid), new(c.X, mid), Tint(c.M.Kind) with { A = .6f }, 1.5f, 5); if (Seen(was)) DrawRect(new(was - 2.5f, y + 4, 5, Tall - 8), Tint(c.M.Kind) with { A = .8f }, false, 1); }
             foreach (var c in _rows[r]) if (c.M.No != top) Paint(c.M, c.X, c.Box(y), c.At, c.Form, false);
         }
-        DrawRect(new(X(_at) - 1.5f, 0, 3, Size.Y), Ui.Accent with { A = .7f }); if (top >= 0 && Row(top) >= 0) Paint(Marks.All[top], X(Now(top) < 0 ? Marks.All[top].Given : Now(top)), Open(top), Now(top), 2, true);
+        if (Seen(X(_at))) DrawRect(new(X(_at) - 1.5f, 0, 3, Size.Y), Ui.Accent with { A = .7f }); if (top >= 0 && Row(top) >= 0 && Seen(X(Now(top) < 0 ? Marks.All[top].Given : Now(top)))) Paint(Marks.All[top], X(Now(top) < 0 ? Marks.All[top].Given : Now(top)), Open(top), Now(top), 2, true);
     }
     void Paint(OrderMark m, float x, Rect2 box, int at, int form, bool lit)
     {
