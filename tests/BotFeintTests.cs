@@ -14,7 +14,7 @@ public class BotFeintTests(ITestOutputHelper log)
     {
         foreach (var hands in BotSkill.All)
         {
-            int fooled = 0; for (int seed = 1; seed <= 6; seed++) if (Fooled(seed)) fooled++; Assert.True(fooled >= 4, $"{hands.Name} fooled them {fooled} times in 6"); // Now and then the shells win.
+            int fooled = 0; for (int seed = 1; seed <= 6; seed++) if (Fooled(seed)) fooled++; Assert.True(fooled >= 5, $"{hands.Name} fooled them {fooled} times in 6"); // Now and then the shells win.
             for (int seed = 1; seed <= 4; seed++) Play(Fight("habits"), Plain, seed, w => Assert.False(Rest(w)), hands);
             bool Fooled(int seed)
             {
