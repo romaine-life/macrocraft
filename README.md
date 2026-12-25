@@ -8,4 +8,18 @@ See [docs/design.md](docs/design.md) for the design and [docs/glossary.md](docs/
 
 ## Running
 
-Built with [Godot 4](https://godotengine.org/). Open `project.godot` in the Godot editor (4.5 or newer) and press F5.
+You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as `godot`, and the .NET 10 SDK. This builds the game and starts it:
+
+```sh
+./play.sh
+```
+
+## Checking a change
+
+The battle itself is plain C# in `sim/`, with no Godot in it. The game around it is in `game/`. [docs/architecture.md](docs/architecture.md) says what is where.
+
+```sh
+dotnet test tests                                                       # the rules of the battle
+tools/playtest.sh "fight overrun; key Space; until; shot /tmp/end.png"  # plays the real game from a script, on an invisible display
+dotnet run -c Release --project tools/balance -- campaign 20 overrun    # how often simulated players win a fight
+```

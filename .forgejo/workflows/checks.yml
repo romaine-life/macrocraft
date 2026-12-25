@@ -1,7 +1,8 @@
 name: Checks
 
-# The check no suite runs here: Godot imports the project, checks every GDScript and starts
-# the main scene headless. The docs suite checks the Markdown (pipeline-templates fleet.json).
+# The checks no suite runs here: the game builds, its tests pass, and Godot imports the project
+# and starts the main scene headless. The docs suite checks the Markdown (pipeline-templates
+# fleet.json).
 
 on:
   pull_request:
@@ -14,9 +15,12 @@ jobs:
   check-godot:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
-      GODOT_VERSION: 4.5.1
+      # The same version as Godot.NET.Sdk in macrocraft.csproj.
+      GODOT_VERSION: "4.7"
+      DOTNET_SDK_VERSION: 10.0.116
+      DOTNET_SDK_SHA512: 8b338a75393d4e3d1b0fbd9030dacfe6a4c6701c923f9734b92e8716bd44ca95dcf8c0e9278a4950b4295d51d2d1ce09009e9fbfdc5cbb3236f1e2a76b8f4e12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,33 +31,72 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if git diff --name-only "$BASE...HEAD" | grep -qvE '\.md$|^docs/|^LICENSE$'; then echo code=true >> "$GITHUB_OUTPUT"; fi
-      # The editor is kept in the runner's tool cache, checked against Godot's SHA512 sums once.
+      - name: Fetch NuGet packages through Artifact Keeper
+        if: steps.diff.outputs.code == 'true'
+        uses: romaine-life/pipeline-templates/actions/home-cache@main
+      # pipeline-templates' setup-dotnet pins no .NET 10 yet. This keeps the SDK where that action
+      # would, so it can take over once it does.
+      - name: .NET SDK
+        if: steps.diff.outputs.code == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="${RUNNER_TOOL_CACHE:-$HOME/.cache}/dotnet"
+          dir="$root/${DOTNET_SDK_VERSION}/x64"
+          mkdir -p "$root"
+          # Jobs on one runner share the tool cache: one installs while the others wait.
+          exec 9>"$root/.lock"
+          flock 9
+          if [ ! -e "$dir.complete" ]; then
+            file="dotnet-sdk-${DOTNET_SDK_VERSION}-linux-x64.tar.gz"
+            curl -fsSL "https://artifacts.home.romaine.life/general/dotnet/Sdk/${DOTNET_SDK_VERSION}/$file" -o "$RUNNER_TEMP/$file"
+            echo "${DOTNET_SDK_SHA512}  $RUNNER_TEMP/$file" | sha512sum --check -
+            rm -rf "$dir"
+            mkdir -p "$dir"
+            tar -xzf "$RUNNER_TEMP/$file" -C "$dir"
+            touch "$dir.complete"
+          fi
+          flock -u 9
+          {
+            echo "DOTNET_ROOT=$dir"
+            echo DOTNET_CLI_TELEMETRY_OPTOUT=1
+            echo DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
+            echo DOTNET_NOLOGO=1
+          } >> "$GITHUB_ENV"
+          echo "$dir" >> "$GITHUB_PATH"
+      - name: Build and test
+        if: steps.diff.outputs.code == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build macrocraft.csproj -v q
+          dotnet test tests
+      # The .NET build of the editor, which needs the GodotSharp folder beside it. It is kept in the
+      # runner's tool cache, checked against Godot's SHA512 sums once.
       - name: Godot
         if: steps.diff.outputs.code == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          asset="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          dir="${RUNNER_TOOL_CACHE:-$HOME/.cache}/godot/${GODOT_VERSION}"
-          if [ ! -x "$dir/$asset" ]; then
+          asset="Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64"
+          dir="${RUNNER_TOOL_CACHE:-$HOME/.cache}/godot/${GODOT_VERSION}-mono"
+          godot="$dir/$asset/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64"
+          if [ ! -x "$godot" ]; then
             release="https://artifacts.home.romaine.life/general/github/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
             curl -fsSL "$release/$asset.zip" -o "$RUNNER_TEMP/$asset.zip"
             curl -fsSL "$release/SHA512-SUMS.txt" -o "$RUNNER_TEMP/SHA512-SUMS.txt"
             (cd "$RUNNER_TEMP"; awk -v asset="$asset.zip" '$2 == asset { print }' SHA512-SUMS.txt | sha512sum --check -)
             mkdir -p "$dir"
             unzip -q -o "$RUNNER_TEMP/$asset.zip" -d "$dir"
-            chmod +x "$dir/$asset"
+            chmod +x "$godot"
           fi
-          echo "GODOT=$dir/$asset" >> "$GITHUB_ENV"
-      - name: Import and check every GDScript
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Import
         if: steps.diff.outputs.code == 'true'
         shell: bash
         run: |
           set -euo pipefail
           "$GODOT" --headless --path . --import
-          while IFS= read -r -d '' script; do
-            "$GODOT" --headless --path . --check-only --script "$script"
-          done < <(git ls-files -z '*.gd')
       - name: Start the main scene without a display
         if: steps.diff.outputs.code == 'true'
         shell: bash
