@@ -92,7 +92,7 @@ public partial class FlagView : Control
         if (!_known) { _known = true; (_now, _tint) = (s, tint); Say(); QueueRedraw(); } else if (s != _now || tint != _tint) { (_was, _wasTint, _now, _tint, _t) = (_now, _tint, s, tint, 0); Say(); QueueRedraw(); }
         if (_t < PackageFlag.Lasts) { _t += dt; QueueRedraw(); }
     }
-    void Say() { if (_reads) TooltipText = "This flag is drawn from the rules, and changes when they do.\n" + string.Join("\n", FlagPaint.Reads(_now)) + (_look == FlagLook.Ours && Calls.On ? "\n" + Calls.Words(_now) + " Click to hear it." : ""); }
+    void Say() { if (_reads) TooltipText = "This flag is drawn from the rules, and changes when they do.\n" + (_look == FlagLook.Theirs ? "The pole is them, the dot is you.\n" : "The pole is whoever runs the package, the dot is their enemy.\n") + string.Join("\n", FlagPaint.Reads(_now)) + (_look == FlagLook.Ours && Calls.On ? "\n" + Calls.Words(_now) + " Click to hear it." : ""); }
     public override void _Draw() { if (_known) PackageFlag.Turn(this, Vector2.Zero, _was, _now, (float)_t, _high, _wasTint, _tint, _look); }
 }
 

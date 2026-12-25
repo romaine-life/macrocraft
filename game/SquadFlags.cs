@@ -19,7 +19,7 @@ public partial class SquadFlags : Node3D
         {
             // What most of the squad runs, as its tab says. A captain has a flag of his own to carry.
             _run.Clear(); int next = -1; float best = float.MaxValue; _all.TryGetValue(g, out var flag); bool still = false;
-            foreach (int id in _b.Groups[g])
+            foreach (int id in _b.Groups.Ever(g)) // Also those who have fallen since: in a replay they are back.
             {
                 if (!_at.TryGetValue(id, out int i)) continue; ref var u = ref f.Units[i]; if (!u.Kind.IsSoldier()) continue; var has = u.Package; int k = _run.Count - 1; while (k >= 0 && !Same(_run[k].P, has)) k--; if (k < 0) _run.Add((has, 1)); else _run[k] = (_run[k].P, _run[k].N + 1); if (u.Captain) continue;
                 if (flag?.Who == id) still = true; // The one farthest up the screen, whose flag covers the fewest of his own. When he falls, somebody close to him.

@@ -92,5 +92,8 @@ public class FlagPaintTests
         var press = FlagPaint.Arrows(PackageSign.Of(Packages.Press())); Assert.Equal([1, 1, -1], press.Select(a => a.Way)); Assert.True(press[2].H < press[0].H * .8f && press[2].X > press[1].X);
     }
 
+    /// <summary>On a rival's page the dot is blue and is the player, and in one colour setting it is orange. So the sentences name no colour and no owner.</summary>
+    [Fact] public void TheWordsAreTrueOnTheirFlagsToo() { foreach (var s in Signs) foreach (string x in FlagPaint.Reads(s with { Own = false })) Assert.DoesNotMatch(@"\b(red|blue|you|your)\b", x); }
+
     [Fact] public void EveryMarkIsExplained() { foreach (var s in Signs) { var l = FlagPaint.Reads(s); Assert.NotEmpty(l); Assert.All(l, x => Assert.True(x.EndsWith('.') && !x.Contains('{') && char.IsUpper(x[0]))); Assert.Equal(1 + (s.Main is Sign.Back && s.In > 0 && s.Back < 3 || s.Main is Sign.In && s.Back > 0 && s.In < 3 ? 1 : 0) + (s.Apart && s.Main != Sign.Stands ? 1 : 0) + (s.Reflex ? 1 : 0) + (s.Own ? 1 : 0), l.Count); } }
 }

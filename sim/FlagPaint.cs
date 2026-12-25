@@ -138,23 +138,23 @@ public static class FlagPaint
 
     // ---------------------------------------------------------------- in words
 
-    /// <summary>What there is to see on a flag and what it means, one sentence for each mark, for whoever rests the mouse on it.</summary>
+    /// <summary>What there is to see on a flag and what it means, one sentence for each mark, for whoever rests the mouse on it. The words have to be true on their flags as well, where the dot is the player, and in every colour setting, so they name no colour and no owner.</summary>
     public static List<string> Reads(PackageSign s)
     {
         if (s.Main == Sign.Manual) return ["A bare pole: no package."]; var l = new List<string>(); static string Heads(int n) => n == 1 ? "One arrowhead" : n == 2 ? "Two arrowheads" : "Three arrowheads"; static string Point(int n) => n == 1 ? "points" : "point";
         switch (s.Main)
         {
             case Sign.Nothing: l.Add("Plain cloth: it has no rules yet."); break;
-            case Sign.Back: l.Add($"{Heads(s.Back)} {Point(s.Back)} back to the pole: it steps back {(s.Back == 1 ? "a step" : s.Back == 2 ? "a good way" : "far")}."); if (s.In > 0 && s.Back < 3) l.Add("A small one points at the red dot: it also closes in."); break;
-            case Sign.In: l.Add($"{Heads(s.In)} {Point(s.In)} at the red dot: it closes in{(s.In == 1 ? " a little" : s.In == 2 ? "" : ", right up to them")}."); if (s.Back > 0 && s.In < 3) l.Add("A small one points back: it also steps back."); break;
+            case Sign.Back: l.Add($"{Heads(s.Back)} {Point(s.Back)} back to the pole: it steps back {(s.Back == 1 ? "a little" : s.Back == 2 ? "a good way" : "far")}."); if (s.In > 0 && s.Back < 3) l.Add("A small one points at the dot: it also closes in."); break;
+            case Sign.In: l.Add($"{Heads(s.In)} {Point(s.In)} at the dot: it closes in{(s.In == 1 ? " a little" : s.In == 2 ? "" : ", right up to them")}."); if (s.Back > 0 && s.In < 3) l.Add("A small one points back: it also steps back."); break;
             case Sign.Stands: l.Add(s.Apart ? "Bars set wide: they stand their ground, well apart." : "Upright bars: they stand their ground."); break;
-            case Sign.Around: l.Add(s.Behind ? "An arrow round the red dot: it goes round behind them." : "A broken ring: they surround their target."); break;
-            case Sign.Place: l.Add(s.Place > 1 ? "A square in a wide ring: it keeps to a place, but strays far from it." : "A square in a ring: it keeps to the place you sent it to."); break;
+            case Sign.Around: l.Add(s.Behind ? "An arrow round the dot: it goes round behind its target." : "A broken ring round the dot: they surround their target."); break;
+            case Sign.Place: l.Add(s.Place > 1 ? "A square in a wide ring: it keeps to a place, but strays far from it." : "A square in a ring: it keeps to the place it was sent to."); break;
             case Sign.Keg: l.Add("A burst: it lights its kegs."); break;
             case Sign.Hook: l.Add("A hook: it throws hooks."); break;
             case Sign.Beam: l.Add("A cross: it mends friends."); break;
             case Sign.Field: l.Add("Waves: it raises its jamming field."); break;
-            case Sign.Horn: l.Add("A horn: it blows your captain's horn."); break;
+            case Sign.Horn: l.Add("A horn: it blows the captain's horn."); break;
         }
         if (s.Apart && s.Main != Sign.Stands) l.Add("Three small squares: they keep apart."); if (s.Reflex) l.Add("A border: it has a reflex."); if (s.Own) l.Add("A notch at the end: it's your own."); return l;
     }
