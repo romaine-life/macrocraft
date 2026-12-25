@@ -24,7 +24,7 @@ public sealed partial class Tuning
         Units[(int)UnitKind.Keg] = new() { Name = "Keg", BuildTime = 7, Hp = 40, Speed = 3.9f, Radius = 0.42f, Range = 0.2f, Damage = 40, Splash = 2.1f, Windup = 0.05f, Backswing = 0.1f, Cooldown = 1f, Threat = 5, Cost = 45, Prepare = 0.3f };
         Units[(int)UnitKind.Harpooner] = new() { Name = "Harpooner", BuildTime = 14, Hp = 100, Speed = 2.8f, Radius = 0.48f, Range = 0.5f, Damage = 12, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 4, Cost = 90, Reach = 8f, Rest = 5f, Prepare = 0.45f };
         Units[(int)UnitKind.Medic] = new() { Name = "Medic", BuildTime = 12, Hp = 60, Speed = 3.2f, Radius = 0.38f, Range = 3f, Damage = 0, Cooldown = 1f, Threat = 1, Cost = 75, Reach = 5f };
-        Units[(int)UnitKind.Jammer] = new() { Name = "Jammer", BuildTime = 14, Hp = 90, Speed = 3.3f, Radius = 0.48f, Range = 3f, Damage = 0, Cooldown = 1f, Threat = 4, Cost = 100, Reach = 7.5f, Prepare = 0.8f };
+        Units[(int)UnitKind.Jammer] = new() { Name = "Jammer", BuildTime = 14, Hp = 55, Speed = 3.3f, Radius = 0.48f, Range = 3f, Damage = 0, Cooldown = 1f, Threat = 4, Cost = 100, Reach = 10f, Prepare = 0.8f };
     }
 
     void AddAbilityEntries(List<TuningEntry> list)
@@ -176,7 +176,9 @@ public sealed partial class World
 
     void StepMend(Unit u)
     {
-        var f = Get(u.MendId); u.Mending = !u.Helpless && CanMend(u, f) && Gap(u, f!) <= u.S.Reach + 0.2f; if (!u.Mending) { u.MendFor = 0; return; }
+        // Told by hand to stay with a friend, it warms up the beam before that friend is hurt. No rule does that: it takes seeing who will be hit next.
+        var f = Get(u.MendId); bool told = f != null && u.Order.Kind == OrderKind.Ability && u.Order.Target == f.Id && f.Kind != UnitKind.Keg;
+        u.Mending = !u.Helpless && (told || CanMend(u, f)) && Gap(u, f!) <= u.S.Reach + 0.2f; if (!u.Mending) { u.MendFor = 0; return; }
         if (u.MendFor <= 0) Events.Add(new(EvKind.MendStart, u.Pos, f!.Pos, u.Id, f.Id, 0));
         u.MendFor += Dt; f!.Hp = MathF.Min(f.S.Hp, f.Hp + Dt * float.Lerp(T.MendSlow, T.MendFast, MathF.Min(1, u.MendFor / MathF.Max(.01f, T.MendWarmUp))));
         if (u.MoveTo == null) Face(u, f.Pos);
@@ -214,7 +216,7 @@ public sealed partial class World
     {
         if (u.Kind == UnitKind.Jammer) return u.FieldWanted && u.Order.Kind is OrderKind.Idle or OrderKind.Hold;
         if (u.Kind != UnitKind.Medic) return false;
-        if (u.Order.Kind == OrderKind.Ability) { var f = Get(u.Order.Target); if (f == null) { Finish(u); return false; } if (!Mend(u, f) && Gap(u, f) > 1.5f) u.MoveTo = f.Pos; return true; }
+        if (u.Order.Kind == OrderKind.Ability) { var f = Get(u.Order.Target); if (f == null) { Finish(u); return false; } if (u.MendId != f.Id) { u.MendId = f.Id; u.MendFor = 0; } if (Gap(u, f) > u.S.Reach * 0.7f) u.MoveTo = f.Pos; return true; }
         if (u.Order.Kind == OrderKind.Move) return false;
         float look = u.Order.Kind == OrderKind.Hold ? u.S.Reach : u.S.Reach + 3;
         if (Mend(u, Patient(u, look, false))) return true;

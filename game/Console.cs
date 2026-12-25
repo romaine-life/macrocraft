@@ -88,10 +88,11 @@ public partial class SquadTabs : Drawn
         string count = building ? $"{us.Count}" : $"{us.Count}/{s.Size}"; float cw = Text(p + new Vector2(right, 22), gone ? "gone" : count, 17, gone ? dim : Ui.Text, -1, HorizontalAlignment.Right); if (g >= 0) Glow(r, "squad" + g);
         if (!gone)
         {
+            bool jam = AbilityBar.Off(us);
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
             var by = us.GroupBy(u => u.Package, ReferenceEqualityComparer.Instance).Select(q => (P: (Package?)q.Key, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = pk?.Name ?? (building ? us.All(u => u.Kind == us[0].Kind) ? char.ToUpperInvariant(RuleText.TypeNoun(us[0].Kind)[0]) + RuleText.TypeNoun(us[0].Kind)[1..] : "Buildings" : "Manual"); int slot = B.SlotOf(pk);
-            if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
-            else if (pk != null || !building) Text(p + new Vector2(right, 43), slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, tint, -1, HorizontalAlignment.Right);
+            if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
+            else if (pk != null || !building) Text(p + new Vector2(right, 43), jam ? "off" : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, jam ? Models.Violet : tint, -1, HorizontalAlignment.Right);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
         }
         Bar(new(p + new Vector2(3, r.Size.Y - 6), new(r.Size.X - 4, 5)), s.Health, HealthTint(s.Health));

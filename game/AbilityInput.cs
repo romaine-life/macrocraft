@@ -22,6 +22,9 @@ public static class AbilityBar
     /// <summary>In a mixed selection the key belongs to one kind. Kegs come last, so choosing the whole army and pressing it never blows it up.</summary>
     public static UnitKind? Active(IEnumerable<UnitKind> kinds) { var have = kinds.ToHashSet(); foreach (var k in Order) if (have.Contains(k)) return k; return null; }
 
+    /// <summary>Most of these units have a package, and a jammer's field has switched it off.</summary>
+    public static bool Off(IReadOnlyCollection<UnitFrame> us) => us.Count > 0 && us.Count(u => u.Jammed && u.Package != null) * 2 >= us.Count;
+
     public static List<string> Lines(IEnumerable<UnitFrame> selected, UnitKind? only = null)
     {
         var sel = selected.Where(u => u.Team == 0 && (only == null || u.Kind == only)).ToList(); if (Active(sel.Select(u => u.Kind)) is not { } k) return [];

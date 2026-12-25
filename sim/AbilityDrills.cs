@@ -30,9 +30,9 @@ public static partial class Drills
             P("See it through", "Stays with one friend until it is nearly well.", R(Act.BackToSquad, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad))),
 
         new("lights-out", "Switch their packages off", "These rifles live by their package: they back away between shots. Inside a jammer's field, nobody's package works.",
-            ["The field only helps if the rifles are inside it.", "Your jammer raises its field late and hangs back. Follow closer.", "Raise the field as soon as an enemy would be inside it, 7.5 away, and stay about 3 from your target."],
+            ["The field only helps if the rifles are inside it.", "Your jammer raises its field late and hangs back. Follow closer.", "Raise the field when an enemy is within 9.5, so that it covers them at once, and stay about 3 from your target."],
             S("lights-out", "Switch their packages off", 44, 26, [], Us(UnitKind.Jammer, 1, 9, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Rifle, 10, 34, 13, Packages.Kite())), new(1),
             P("Hang back", "Raises its field when somebody comes close.", R(Act.RaiseField, C(Cond.EnemyWithin, 4)), V(Act.Chase, 4.5f)),
-            P("In step", "Keeps up with the squad and raises its field in time.", R(Act.RaiseField, C(Cond.EnemyWithin, 7.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3))),
+            P("In step", "Keeps up with the squad and raises its field in time.", R(Act.RaiseField, C(Cond.EnemyWithin, 9.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3))),
     ];
 }

@@ -53,6 +53,14 @@ public class AbilityTests(ITestOutputHelper log)
         Use(w, m, a.Pos, a.Id); Run(w, .5f); float early = a.Hp - 20; Run(w, 2.5f); float was = a.Hp; Run(w, .5f); float late = a.Hp - was; Assert.True(late > early * 2, $"{early} then {late}"); Assert.Equal(20, b.Hp);
         Use(w, m, b.Pos, b.Id); Run(w, .5f); Assert.True(b.Hp - 20 < late * .6f); Assert.True(m.MendFor < .6f);
     }
+    [Fact] public void AMedicToldByHandWarmsItsBeamBeforeAnybodyIsHurt()
+    {
+        var w = new Scenario { Width = 40, Height = 20, Squads = { new(0, UnitKind.Medic, 1, 10, 10) { Package = Packages.PatchUp() }, new(0, UnitKind.Shieldbearer, 1, 13, 10), new(1, UnitKind.Rifle, 1, 38, 2) } }.Build(new Tuning()); var m = w.Units[0]; var f = w.Units[1];
+        for (int i = 0; i < 90; i++) w.Step(); Assert.False(m.Mending); // left to its package it waits until somebody is hurt
+        w.Issue(new(0, OrderKind.Ability, [m.Id], f.Pos, f.Id)); for (int i = 0; i < 90; i++) w.Step(); Assert.True(m.Mending); Assert.True(m.MendFor >= w.T.MendWarmUp);
+        f.Hp -= 60; float hp = f.Hp; for (int i = 0; i < 30; i++) w.Step(); Assert.InRange(f.Hp - hp, w.T.MendFast * .9f, w.T.MendFast * 1.1f);
+    }
+
     [Fact] public void AMedicOrJammerAloneHasLost()
     {
         foreach (var k in new[] { UnitKind.Medic, UnitKind.Jammer }) { var w = Field(); w.MoreComing = false; w.Spawn(UnitKind.Rifle, 0, new(5, 5)); w.Spawn(k, 1, new(40, 25)); w.Step(); Assert.Equal(0, w.Winner); }
