@@ -6,6 +6,7 @@ public static class Play
 {
     public const string Help = """
         play <fight> "<steps>" [copies]     steps are separated by semicolons; copies repeats the fight with slightly shifted starts
+        play <fight> "<steps>" late [3]     the same steps begun later and later, by a tenth of a second each time: does it still win for slow fingers?
           select 2 | select all             which squads the next steps are for (all at first)
           pack Kite | pack none             give them a package by name, as a hotkey would
           edit Kite attack 2 6              set the number in rule 2 of its Attack part to 6, for everyone who has it (attack, alone, reflex)
@@ -27,6 +28,18 @@ public static class Play
             if (copies <= 1) { One(s, script, 1, 0, true); return 0; }
             var ends = Runner.Map(Enumerable.Range(1, copies).ToList(), i => One(s, script + "; until", (ulong)i, .4f, false));
             Console.WriteLine($"{fight}: won {ends.Count(w => w.Winner == 0)} of {copies} shifted copies"); return 0;
+        }
+        catch (FormatException e) { Console.WriteLine(e.Message); return 1; }
+    }
+
+    /// <summary>Nobody presses a key at exactly the same moment twice, so an answer the game hands out has to win at any of them.</summary>
+    public static int Late(string fight, string script, float upTo)
+    {
+        var s = Fights().FirstOrDefault(x => x.Id == fight); if (s == null) { Console.WriteLine($"No fight called {fight}."); return 1; }
+        try
+        {
+            var at = Enumerable.Range(0, (int)MathF.Round(upTo * 10) + 1).Select(i => i / 10f).ToList(); var ends = Runner.Map(at, x => One(s, FormattableString.Invariant($"wait {x}; {script}; until"), 1, 0, false).Winner == 0);
+            var lost = at.Where((_, i) => !ends[i]).ToList(); Console.WriteLine($"{fight}: won {at.Count - lost.Count} of {at.Count}, begun 0 to {upTo:0.#} seconds late.{(lost.Count == 0 ? "" : $" Lost at {string.Join(", ", lost.Select(x => x.ToString("0.0", CultureInfo.InvariantCulture)))}")}"); return 0;
         }
         catch (FormatException e) { Console.WriteLine(e.Message); return 1; }
     }
@@ -58,7 +71,7 @@ public static class Play
                 case "edit":
                 {
                     var a = arg.Split(' '); if (a.Length < 4) throw new FormatException("edit needs a package, a part, a rule number and a value"); var part = a[^3] switch { "attack" => Part.Attack, "alone" => Part.LeftAlone, "reflex" => Part.Reflexes, var x => throw new FormatException($"No part called {x}") };
-                    var rules = Find(string.Join(' ', a[..^3]))[part]; int n = int.Parse(a[^2]); if (n < 1 || n > rules.Count) throw new FormatException($"That part has {rules.Count} rules"); rules[n - 1].Value = F(a[^1]); break;
+                    var rules = Find(string.Join(' ', a[..^3]))[part]; int n = int.Parse(a[^2]); if (n < 1 || n > rules.Count) throw new FormatException($"That part has {rules.Count} rules"); Number(rules[n - 1], F(a[^1])); break;
                 }
                 case "attack": w.Issue(new(0, OrderKind.Attack, Chosen(), P(arg))); break;
                 case "move": w.Issue(new(0, OrderKind.Move, Chosen(), P(arg))); break;
@@ -81,6 +94,13 @@ public static class Play
 
         Package Find(string name) => known.TryGetValue(name, out var p) ? p : throw new FormatException($"No package called {name}. There are: {string.Join(", ", known.Keys)}");
         string Side(int team) => string.Join(", ", w.Units.Where(u => u.Team == team && u.Alive).GroupBy(u => u.Kind).Select(g => $"{g.Count()} {t[g.Key].Name.ToLowerInvariant()}")) is { Length: > 0 } x ? x : "nobody";
+    }
+    /// <summary>Sets the number a rule shows: the one in its action, or else the first one in its conditions.</summary>
+    static void Number(Rule r, float v)
+    {
+        if (RuleText.Acts[r.Do].Max > 0) { r.Value = v; return; }
+        for (int i = 0; i < r.When.Count; i++) if (RuleText.Conds[r.When[i].Kind].Max > 0) { r.When[i].Value = v; return; }
+        throw new FormatException("That rule has no number in it");
     }
     internal static Dictionary<string, Package> Known(Scenario s) => Search.Shipped().Concat(s.Given).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Last().Clone(), StringComparer.OrdinalIgnoreCase);
     static float F(string x) => float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : throw new FormatException($"\"{x}\" is not a number");

@@ -61,6 +61,7 @@ public static class MenuParts
         float px = Px(c); float On(float v) => MathF.Round(v * px) / px; float Whole(float v) => MathF.Max(1, MathF.Round(v * px)) / px; void Mark(float x, float y, float w, float h, Color q) => c.DrawRect(new(On(x), On(y), Whole(w), Whole(h)), q);
         for (int i = 1; i < 6; i++) { float x = r.Position.X + r.Size.X * i / 6; c.DrawLine(new(x, r.Position.Y), new(x, r.End.Y), new(1, 1, 1, .035f)); } for (int i = 1, n = z > 1 ? 5 : 2; i < n; i++) { float y = r.Position.Y + r.Size.Y * i / n; c.DrawLine(new(r.Position.X, y), new(r.End.X, y), new(1, 1, 1, .035f)); }
         foreach (var w in s.Walls) { var o = P(w.X, w.Y); Mark(o.X, o.Y, MathF.Max(3, w.W * k.X), MathF.Max(3, w.H * k.Y), L(new("56646f"), z > 1 ? .5f : 1)); }
+        foreach (var g in s.Gates) { var o = P(g.X, g.Y); Mark(o.X, o.Y, MathF.Max(3 * z, g.W * k.X), g.H * k.Y, L(Ui.Bad, .85f)); }
         foreach (var m in s.Minerals) { var o = P(m.X, m.Y) - Vector2.One * z; Mark(o.X, o.Y, 2.5f * z, 2.5f * z, L(new("58d6dc"))); }
         var ours = new List<(float Y, float Front)>(); foreach (var q in s.Squads.Where(q => q.Team == 0 && q.Kind != UnitKind.Worker)) ours.Add((q.Y, Stand(q, P(q.X, q.Y).X)));
         foreach (var road in s.Squads.Where(q => q.Team == 1).GroupBy(q => (int)(q.Y / 6)))

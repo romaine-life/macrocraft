@@ -32,6 +32,8 @@ public sealed partial class World
     public int DecidedAt = -1;
     float Counted => DecidedAt >= 0 ? DecidedAt * Dt : Time;
     int ThroughInTime => DecidedAt < 0 ? Through.Count : Through.Count(x => x.Tick < DecidedAt);
+    /// <summary>More of them got through the gate than may.</summary>
+    public bool GateLost => Winner == 1 && _goal is { Gates.Length: > 0 } g && ThroughInTime > g.LetPast;
 
     /// <summary>A canvas cart wants nothing at the gate, so it never counts.</summary>
     static bool IsThrough(Scenario s, Unit u) { if (u.Team != 1 || !u.Kind.IsSoldier() || u.Kind == UnitKind.Decoy) return false; foreach (var g in s.Gates) if (g.Covers(u.Pos)) return true; return false; }

@@ -5,7 +5,7 @@ var rest = args.Skip(1).ToArray(); int Num(int i, int d) => rest.Length > i && i
 switch (args.FirstOrDefault())
 {
     case "campaign": CampaignReport.Run(Num(0, 60), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
-    case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return Play.Run(rest[0], rest[1], Num(2, 1));
+    case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return rest.ElementAtOrDefault(2) == "late" ? Play.Late(rest[0], rest[1], Num(3, 3)) : Play.Run(rest[0], rest[1], Num(2, 1));
     case "lastchance": if (rest.Length < 2) { Console.WriteLine(Chances.Help); return 1; } return Chances.Run(rest[0], rest[1], rest.Length > 2 ? rest[2] : "");
     case "march": return March.Run(rest);
     case "ship": Search.Ship(rest); return 0;

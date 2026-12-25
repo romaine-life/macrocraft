@@ -13,7 +13,8 @@ public sealed record Played(IReadOnlyList<(int Tick, Command Cmd)> Log, int End)
 public readonly record struct Seat(int Squad, float From) { public bool Trained => From < 0; }
 
 /// <summary>How one lab fight went.</summary>
-public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int Started, int EnemyLeft, int EnemyStarted, float Health, float Seconds);
+/// <param name="GateLost">Lost because more of them got through the gate than may.</param>
+public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int Started, int EnemyLeft, int EnemyStarted, float Health, float Seconds, bool GateLost = false);
 
 /// <summary>What a drill asks for beyond winning.</summary>
 public sealed record Goal(int KeepAlive = 0, float Within = 0)
@@ -191,7 +192,7 @@ public sealed class LabRun
     public LabResult Result()
     {
         var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy); foreach (var u in mine) _mine.Add(u.Id);
-        return new(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time);
+        return new(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost);
     }
     static bool Soldier(Unit u) => u.Kind.IsSoldier();
 
