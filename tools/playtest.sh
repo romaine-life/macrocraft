@@ -6,20 +6,21 @@
 #   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it)
 #   NOBUILD=1  skip the build
 #   SHOW=1     use a normal window with sound
-#   AT_ONCE=3  how many scripted games may run at the same time on this PC; the rest wait their turn
+#   AT_ONCE=4  how many scripted games may run at the same time on this PC; the rest wait their turn
+#   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${NOBUILD:-}" ]; then
   out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
-game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps 60 --resolution 1600x900)
+game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution 1600x900)
 play=(--play "$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
 if [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
 else
   t0=$SECONDS
-  until for i in $(seq 1 "${AT_ONCE:-3}"); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
+  until for i in $(seq 1 "${AT_ONCE:-4}"); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
   (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
   game+=(--audio-driver Dummy)
   if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
