@@ -108,7 +108,7 @@ public partial class LabView : Control, IStage
                 if (!_v.Labels || !new Rect2(Vector2.Zero, Size).Grow(12).HasPoint(p) || (u.Team == 1 && !_v.EnemyLabels)) continue;
                 string s = Words.Doing(u, _v.Take!.Tuning); if (s == "") continue; bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
             }
-            var placed = new List<Rect2>();
+            var placed = new List<Rect2>(); if (_v._goalBox.Visible) placed.Add(new Rect2(_v._goalBox.Position, _v._goalBox.Size).Grow(3));
             foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))
             {
                 string s = t.N > 1 ? $"{t.S}  ×{t.N}" : t.S; var z = font.GetStringSize(s, HorizontalAlignment.Left, -1, 15); var r = new Rect2(t.Mid.X - z.X / 2 - 6, t.Top - 28, z.X + 12, 21); r.Position = new(Math.Clamp(r.Position.X, 4, Math.Max(4, Size.X - r.Size.X - 4)), Math.Max(44, r.Position.Y));

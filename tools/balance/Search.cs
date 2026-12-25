@@ -141,6 +141,7 @@ public static class Search
         Row("(untouched)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter)); for (int g = 0; g < 2; g++) { int n = g; Row(n == 0 ? "(1st given, alone)" : "(2nd given, alone)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter, _ => s.Given.ElementAtOrDefault(n))); }
         // Nobody presses a key at the very first moment: here the twelve copies are the same fight, begun a quarter of a second later each time.
         for (int g = 0; g < 2; g++) { int n = g; Row(n == 0 ? "(1st given, later)" : "(2nd given, later)", (s, k, jitter) => Runner.Alone(s, t, _ => s.Given.ElementAtOrDefault(n), 1, 0, null, jitter == 0 ? 0 : k * .25f)); } Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
+        for (int g = -1; g < 2; g++) { int n = g; Row(n < 0 ? "(all together)" : n == 0 ? "(together, 1st)" : "(together, 2nd)", (s, seed, jitter) => Runner.Alone(s, t, _ => n < 0 ? null : s.Given.ElementAtOrDefault(n), seed, jitter, together: true)); }
         foreach (var p in quick ? all.SelectMany(s => s.Given).DistinctBy(p => p.Name) : Ideas().Concat(Champions.All).Concat(Packages.Starter()).Concat([Packages.Behind(), Packages.Gunner()])) Row(p.Name, (s, seed, jitter) => Runner.Alone(s, t, _ => p, seed, jitter));
     }
 

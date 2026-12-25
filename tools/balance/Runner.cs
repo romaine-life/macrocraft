@@ -55,7 +55,8 @@ public static class Runner
     /// It sees only what the side sees, plus where enemies start.
     /// </summary>
     /// <param name="late">Seconds before the first key is pressed: the package and the order both come then.</param>
-    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null, float late = 0)
+    /// <param name="together">Select everybody, attack: the whole army goes for one enemy after the other, and nobody stays behind to look after a gate.</param>
+    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null, float late = 0, bool together = false)
     {
         Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? late > 0 ? null : pick(q) : q.Package); var (a, b) = Strengths(s, t);
         if (late > 0)
@@ -73,10 +74,12 @@ public static class Runner
             else if (w.Tick % 15 == 0)
             {
                 foreach (var l in idle.Values) l.Clear();
-                foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle) { if (!idle.TryGetValue(u.Tag, out var l)) idle[u.Tag] = l = new(); l.Add(u); }
+                foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier() && (together || u.Order.Kind == OrderKind.Idle)) { int of = together ? 0 : u.Tag; if (!idle.TryGetValue(of, out var l)) idle[of] = l = new(); l.Add(u); }
+                // The army goes on once most of it has arrived.
+                if (together && idle.TryGetValue(0, out var army) && army.Count(u => u.Order.Kind == OrderKind.Idle) * 2 < army.Count) army.Clear();
                 foreach (var l in idle.Values)
                 {
-                    if (l.Count == 0 || w.MindPost(s, l, w.SeenBy(0))) continue; Vector2 mid = default; foreach (var u in l) mid += u.Pos; mid /= l.Count;
+                    if (l.Count == 0 || !together && w.MindPost(s, l, w.SeenBy(0))) continue; Vector2 mid = default; foreach (var u in l) mid += u.Pos; mid /= l.Count;
                     places.RemoveAll(p => l.Any(u => Vector2.Distance(u.Pos, p) < 3));
                     Vector2? goal = null; float bd = float.MaxValue;
                     foreach (var e in w.SeenBy(0)) { float d = Vector2.Distance(e.Pos, mid); if (d < bd) { bd = d; goal = e.Pos; } }

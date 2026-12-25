@@ -35,6 +35,7 @@ public static class Vary
         var from = Campaign.All.FirstOrDefault(s => s.Id == id); if (from == null || versions.Length == 0) { Console.WriteLine(Help); return 1; } var t = new Tuning(); var fights = versions.Select(v => Version(from, v)).ToList();
         var cols = new List<(string Name, Func<Scenario, ulong, float, bool> Win)> { ("ANSWER", (s, k, j) => Solutions.Run(s, k, j, null, Solutions.For[id]).Winner == 0), ("nothing", (s, k, j) => Runner.Untouched(s, t, k, j).Win), ("no pack", (s, k, j) => Runner.Alone(s, t, _ => null, k, j).Win) };
         foreach (var p in from.Given) { cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win)); cols.Add((p.Name + " later", (s, k, j) => Runner.Alone(s, t, _ => p, 1, 0, null, j == 0 ? 0 : k * .25f).Win)); cols.Add((p.Name + " alone", (s, k, j) => Runner.Untouched(s, t, k, j, _ => p).Win)); }
+        cols.Add(("all together", (s, k, j) => Runner.Alone(s, t, _ => null, k, j, together: true).Win));
         int plain = cols.Count; foreach (var p in Search.Shipped().Concat(Champions.All).Concat(Contenders.All).DistinctBy(p => p.Name)) cols.Add((p.Name, (s, k, j) => Runner.Alone(s, t, _ => p, k, j).Win));
         var got = Runner.Map(fights.SelectMany(f => cols.SelectMany(c => Enumerable.Range(0, 13).Select(k => (f, c, k)))).ToList(), x => x.c.Win(x.f, x.k == 0 ? 1 : (ulong)x.k, x.k == 0 ? 0 : .4f)).Chunk(13).ToArray();
         Console.WriteLine($"{id}: W won the fight as it is, then how many of 12 shifted copies (\"later\": of 12 moments, a quarter of a second apart, to begin)\n");
