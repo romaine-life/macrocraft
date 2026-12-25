@@ -44,7 +44,7 @@ public partial class AutoPlay : Node
             case "type": foreach (char c in arg) { Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = true }); Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = false }); } _wait = .2; break;
             case "rival": { var a = arg.Split(' '); Main.I.Show(RivalScreen.Begin(a[0], a.Length > 1 ? int.Parse(a[1]) : 0)); _wait = .5; break; }
             case "round": if (RivalScreen.Going) { var rest = _steps.ToArray(); _steps.Clear(); foreach (var x in "key Enter;wait .8;key Space;wait .2;attackall;until;wait 1;key Enter;wait .3;think;wait .3;score".Split(';').Concat(rest)) _steps.Enqueue(x); } break; // The next round of a match, by a plain attack.
-            case "decide": foreach (var u in Battle!.World.Units) if (u.Team != int.Parse(arg)) u.Hp = 0; break; // The named side wins there and then.
+            case "decide": { var ab = arg.Split(' '); foreach (var u in Battle!.World.Units.Where(u => u.Team != int.Parse(ab[0])).Skip(ab.Length > 1 ? int.Parse(ab[1]) : 0)) u.Hp = 0; break; } // The named side wins there and then, or nearly: a second number says how many of the others stay.
             case "score": GD.Print("auto: ", RivalScreen.Report()); break;
             case "face": { var ab = arg.Split(' '); RivalPicture.Save(ab[0], ab[1]); _wait = 1.5; break; } // face NAME FILE saves a rival's picture in full size.
             case "think": if (RivalScreen.Thinking) { _steps.Enqueue("think"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;

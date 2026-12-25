@@ -67,6 +67,42 @@ public partial class RivalRoundTests(ITestOutputHelper log)
         Assert.True(far.Back > on.Back + .2f, $"{far.Back} {on.Back}"); Assert.True(on.Forward > far.Forward + .2f, $"{on.Forward} {far.Forward}"); Assert.True(far.Weakest > on.Weakest); Assert.True(Habit.Apart(far, on) > 1); Assert.Equal(0, Habit.Apart(on, on));
     }
 
+    /// <summary>What they claim about somebody has to be what that somebody was plainly seen doing. It may still be the wrong reason, but never the wrong habit.</summary>
+    [Fact] public void TheyOnlySayWhatTheySaw()
+    {
+        Package Lobbers() => new() { Attack = [new(Act.AimType) { Type = UnitKind.Lobber }, new(Act.AimNearest), new(Act.Shoot)] }; Package Mates() => new() { Attack = [new(Act.AimWithSquad), new(Act.AimNearest), new(Act.Shoot)] };
+        var players = new (string Name, Func<Package> Rifles)[] { ("Press", Packages.Press), ("Kite", () => Packages.Kite()), ("far away", () => Packages.Kite(9)), ("lobbers first", Lobbers), ("all at one", Mates) }; var said = new Dictionary<string, List<string>>(); foreach (var p in players) said[p.Name] = []; int claims = 0;
+        foreach (var who in Names.Take(2)) for (int stage = 0; stage < 3; stage++) foreach (var (name, rifles) in players)
+        {
+            var m = RivalMatch.Start(who); for (int i = 0; i < stage * m.StageRounds; i++) m.Finish(-1, new()); var eyes = new Spectator(0, T); RivalFight.Play(m.Scenario(), T, k => k == UnitKind.Rifle ? rifles() : RivalMatch.First(k), m.Theirs.GetValueOrDefault, 3, eyes: eyes); m.Finish(0, eyes.Habits()); var t = new RivalMind(m, T).Study(); said[name].AddRange(t.Beliefs);
+            log.WriteLine($"{who} stage {stage + 1}, {name}: {string.Join(" ", t.Beliefs)}   ({string.Join(", ", m.Seen.Where(x => x.Value.Shots >= 4).Select(x => $"{x.Key}: back {x.Value.Back:0.00}, forward {x.Value.Forward:0.00}, still {x.Value.Still:0.00}, nearest {x.Value.Nearest:0.00}, weakest {x.Value.Weakest:0.00}, together {x.Value.Together:0.00}, dodge {x.Value.Dodge:0.00}, ahead {x.Value.Ahead:0.00}, {string.Join(" ", x.Value.Picks.Select(y => $"{y.Key} {y.Value:0.00}"))}"))})");
+            foreach (var (k, h) in m.Seen) foreach (var b in t.Beliefs.Where(b => b.StartsWith($"Your {RuleText.TypeNames(k)} ")))
+            {
+                claims++; bool ok = b.Contains("back away") ? h.Back >= .25f : b.Contains("step forward") ? h.Forward >= .25f : b.Contains("stand still") ? h.Still >= .6f : b.Contains("least health") ? h.Weakest >= .6f && h.Weakest > h.Nearest : b.Contains("same target") ? h.Together >= .6f : b.Contains("nearest") ? h.Nearest >= .6f : b.Contains("aim where") ? h.Ahead >= .6f : b.Contains("aim straight") ? h.Ahead <= .35f : b.Contains("seldom still there") ? h.Dodge >= .6f : b.Contains("usually still there") ? h.Dodge <= .35f : b.EndsWith("s first.") && h.Nearest < .7f && h.Picks.Any(x => x.Value >= .6f && b.Contains($"go for {RuleText.TypeNames(x.Key)} first"));
+                Assert.True(ok, $"{who} stage {stage + 1}, {name}: {b}");
+            }
+        }
+        log.WriteLine($"{claims} claims"); Assert.True(claims > 40); Assert.Contains("Your rifles go for lobbers first.", said["lobbers first"]); Assert.Contains("Your rifles all go for the same target.", said["all at one"]); Assert.DoesNotContain("Your rifles stand still between shots.", said["Press"]); Assert.Contains(said["far away"], b => b.StartsWith("Your rifles back away"));
+    }
+
+    /// <summary>Two shieldbearers against a whole army walk round the table for a minute. Nobody should have to go after them.</summary>
+    [Fact] public void ARivalGivesUpOnceHardlyAnythingIsLeft()
+    {
+        float? Quit(int left, float until = 20, bool fight = false)
+        {
+            var m = RivalMatch.Start("fen"); var s = m.Scenario(); var w = s.Build(T, 1, 0, q => q.Team == 0 ? RivalMatch.First(q.Kind) : m.Theirs[q.Kind]); foreach (var u in w.Units.Where(u => u.Team == 1).OrderByDescending(u => u.Kind).Skip(left)) u.Hp = 0;
+            var nerve = new RivalNerve(); while (w.Time < until) { if (fight && w.Tick % 30 == 0) w.Units.First(u => u.Team == 0).Hp *= .8f; if (nerve.Gone(w)) return w.Time; w.Step(); } return null;
+        }
+        Assert.InRange(Quit(1) ?? 0, T.RivalQuitAfter, T.RivalQuitAfter + 1); Assert.Null(Quit(8)); Assert.Null(Quit(5)); Assert.Null(Quit(1, 6 - .5f)); Assert.True(Quit(1, 9, true) is null or > 7, "they don't give up while they still hurt somebody"); foreach (string name in new[] { "They give up below this share of your strength (%)", "Once nobody of yours was hurt for (seconds)" }) Assert.Contains(new Tuning().Entries(), e => e.Group == "Rival" && e.Label == name);
+    }
+
+    [Fact] public void TheLabDoesNotGiveAwayNewUnits()
+    {
+        var m = RivalMatch.Start("rusk"); for (int i = 0; i < 3; i++) m.Finish(-1, new()); m.Theirs[UnitKind.Brawler].Attack.Insert(0, new(Act.AimWeakest)); var lab = m.ForLab(RivalMatch.First).Theirs; Package In(UnitKind k) => lab.First(x => x.Kind == k).Package!;
+        Assert.Equal("Only a guess", In(UnitKind.Brawler).Name); Assert.NotEqual(m.Theirs[UnitKind.Brawler].Attack.Count, In(UnitKind.Brawler).Attack.Count); Assert.Equal(m.Theirs[UnitKind.Rifle].ToJson(), In(UnitKind.Rifle).ToJson());
+        m.Finish(-1, new()); lab = m.ForLab(RivalMatch.First).Theirs; Assert.Equal(m.Theirs[UnitKind.Brawler].ToJson(), In(UnitKind.Brawler).ToJson());
+    }
+
     /// <summary>A round in which the player gives the first order only after so many seconds.</summary>
     static Dictionary<UnitKind, Habit> Saw(RivalMatch m, Func<UnitKind, Package?> yours, float after)
     {
@@ -109,6 +145,11 @@ public partial class RivalTests
                 Assert.Equal(All(t.Before[c.Kind]), string.Join("|", c.Package.Where(l => l.Mark <= 0).Select(l => l.Text))); Assert.Equal(All(t.After[c.Kind]), string.Join("|", c.Package.Where(l => l.Mark >= 0).Select(l => l.Text))); Assert.Contains(c.Package, l => l.Mark != 0);
                 var known = c.Package.SelectMany(l => Regex.Matches(l.Text, @"[\d.]+").Select(n => n.Value.TrimEnd('.'))).ToHashSet(); foreach (Match n in Regex.Matches(c.Says, @"\d+(\.\d+)?")) Assert.Contains(n.Value, known); Assert.DoesNotContain("{", c.Says); Assert.DoesNotContain("  ", c.Says);
             }
+            // Even when a second change was dropped, what is left has to be worth something. A reason for going after one kind of unit is about that kind.
+            if (t.Thought is { Changes.Count: > 0, Bored: false, Gamble: false }) Assert.True(t.Thought.With - t.Thought.Without > 3.9f, $"{t.Thought.With} with it, {t.Thought.Without} without");
+            // Only somebody about to lose the match takes a chance, and they say so.
+            if (t.Thought.Gamble) { Assert.True(t.Thought.With >= t.Thought.Without); Assert.StartsWith("They have nothing to lose, so ", t.Thought.Says); }
+            if (t.Thought is { Because: var why and not "", Changes: [{ Added: var l }, ..] } && l.Count == 1 && t.Thought.Changes[0].Says is var says && Regex.Match(says, @"(?:shoot|go for) your (\w+) first") is { Success: true } first) Assert.StartsWith($"your {first.Groups[1].Value} ", why);
             // Units that are not mentioned have not changed. New ones are not told about: the page says they are new.
             var fresh = p.Match.NewAt(t.Round + 1); foreach (var k in t.Before.Keys.Except(fresh)) if (t.Thought.Changes.All(c => c.Kind != k)) Assert.Equal(All(t.Before[k]), All(t.After[k])); if (t.Thought.Because != "") Assert.Contains(RivalWords.Cap(t.Thought.Because) + ".", t.Thought.Beliefs);
             // Nothing changes that has not been met yet, and nothing at all when what they have is good enough.
@@ -123,7 +164,7 @@ public partial class RivalTests
         {
             var m = RivalMatch.Start(who.Id); for (int i = 0; i < played; i++) m.Finish(-1, new()); foreach (var c in new RivalMind(m, T).Possible())
             {
-                n++; bool one = m.StageAt(played).Army.First(a => a.Kind == c.Kind).Count == 1; Assert.StartsWith($"their {RivalWords.Name(c.Kind, one)} ", c.Says); if (one) Assert.Matches("^their [a-z]+ (will|threw|now copies) ", c.Says); Assert.DoesNotMatch(@"[{}]|  | ,|\bI\b|\bmy\b|\bme\b|\.$", c.Says); Assert.True(c.Says.Length < 230, c.Says); Assert.All(c.Added, x => Assert.DoesNotMatch(@"within 0(?!\.)", x)); Assert.Contains(m.StageAt(played - 1).Army, a => a.Kind == c.Kind); log.WriteLine($"{who.Name}, round {played}: {c.Says}.");
+                n++; bool one = m.StageAt(played).Army.First(a => a.Kind == c.Kind).Count == 1; Assert.StartsWith($"their {RivalWords.Name(c.Kind, one)} ", c.Says); if (one) Assert.Matches("^their [a-z]+ (will|threw|now copies) ", c.Says); Assert.DoesNotMatch(@"[{}]|  | ,|\bI\b|\bmy\b|\bme\b|\.$", c.Says); Assert.True(c.Says.Length < 230, c.Says); Assert.All(c.Added, x => Assert.DoesNotMatch(@"within 0(?!\.)|last 1 ", x)); Assert.Contains(m.StageAt(played - 1).Army, a => a.Kind == c.Kind); log.WriteLine($"{who.Name}, round {played}: {c.Says}.");
             }
         }
         log.WriteLine($"{n} changes"); Assert.True(n > 200);
@@ -138,7 +179,7 @@ public partial class RivalTests
     {
         // Against the player they had in mind, on starts they never practised.
         float with = 0, without = 0; int n = 0, worse = 0;
-        foreach (var (p, t) in Every.Where(x => x.T.Thought is { Changes.Count: > 0, Bored: false }))
+        foreach (var (p, t) in Every.Where(x => x.T.Thought is { Changes.Count: > 0, Bored: false, Gamble: false }))
         {
             float a = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough), b = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.Before.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough); with += a; without += b; n++; if (a <= b) worse++; log.WriteLine($"{p.Who} round {t.Round + 1}: {a:0%} with, {b:0%} without");
         }
@@ -242,6 +283,18 @@ public partial class RivalRoundTests
         // Two players who were seen doing the same get the same answer, whatever their packages were called and whatever was in them.
         var rec = new Recording(); RivalFight.Play(RivalMatch.Start("rusk", 5).Scenario(), T, Kite, _ => Packages.Press(), 0, rec: rec); RivalThought Ask(Package p) { var x = RivalMatch.Start("rusk", 5); x.Take(new() { Warm = true }); x.Finish(0, RivalEyes.Habits(rec, 0, T), Use(p)); return new RivalMind(x, T).Think(); }
         string Told(RivalThought t) => System.Text.Json.JsonSerializer.Serialize(t); Assert.Equal(Told(Ask(Packages.Kite())), Told(Ask(Packages.Headhunter())));
+    }
+
+    /// <summary>At match point a rival with no real answer still does something, says that it is a gamble, and only does it then.</summary>
+    [Fact] public void NobodyStandsStillAtMatchPoint()
+    {
+        int gambles = 0; foreach (var who in Names) foreach (int you in new[] { 4, 1 })
+        {
+            // Somebody who has just been beaten soundly by a player far stronger than any copy: hardly anything can help.
+            var m = RivalMatch.Start(who, 3); m.Finish(0, new()); var rec = new Recording(); RivalFight.Play(m.Scenario(), T, Kite, m.Theirs.GetValueOrDefault, 5, rec: rec); m.Finish(0, RivalEyes.Habits(rec, 0, T)); m.You = you; var t = new RivalMind(m, T).Think();
+            log.WriteLine($"{who} with {you} rounds against them: {(t.Says == "" ? "(nothing)" : t.Says)}   {t.With}/{t.Without} of {t.Of}, {t.Fights} fights"); Assert.True(t.Fights < 1600); if (you == 1) Assert.False(t.Gamble); if (!t.Gamble) continue; gambles++; Assert.Single(t.Changes.Select(c => c.Kind).Distinct()); Assert.True(t.With >= t.Without); Assert.Equal("", t.Because); Assert.StartsWith("They have nothing to lose, so ", t.Says);
+        }
+        log.WriteLine($"{gambles} gambles");
     }
 
     [Fact] public void ThinkingStopsWhenTold()

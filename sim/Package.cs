@@ -202,7 +202,7 @@ public static class RuleText
     public static string TypeNoun(UnitKind? t) => t is null ? "enemy" : t.ToString()!.ToLowerInvariant();
     public static string TypeNames(UnitKind? t) => t switch { null => "enemies", UnitKind.Barracks => "barracks", _ => t.ToString()!.ToLowerInvariant() + "s" };
     internal static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-    static string Fill(string s, float v, float w, UnitKind? t) => Kinds(s.Replace("{v}", Num(v)).Replace("{w}", Num(w)), t);
+    static string Fill(string s, float v, float w, UnitKind? t) => Kinds(s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("last 1 shells were", "last shell was").Replace("last 1 shells", "last shell"), t);
     /// <summary>Puts a kind of unit into a phrase wherever it has room for one.</summary>
     public static string Kinds(string s, UnitKind? t)
     {

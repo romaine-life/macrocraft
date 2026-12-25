@@ -7,12 +7,13 @@ public sealed record RivalStage(Ground Ground, (UnitKind Kind, int Count)[] Army
 // The numbers of a match, for the tuning panel. A match keeps the ones it started with.
 public sealed partial class Tuning
 {
-    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7;
+    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7, RivalQuit = 30, RivalQuitAfter = 6;
     void AddRivalEntries(List<TuningEntry> list)
     {
         void G(string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new("Rival", label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
         G("Rounds to win a match", 1, 9, 1, "RivalGoal"); G("Rounds between new units", 1, 9, 1, "RivalStage"); G("Longest round (seconds)", 30, 240, 10, "RivalTime"); G("Bored when this many rounds ahead", 1, 9, 1, "RivalBored");
         G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep");
+        G("They give up below this share of your strength (%)", 0, 60, 5, "RivalQuit"); G("Once nobody of yours was hurt for (seconds)", 2, 20, 1, "RivalQuitAfter");
     }
 }
 
@@ -110,11 +111,12 @@ public sealed class RivalMatch
         var s = m.Build().Scenario; s.Id = "rival"; s.Table = Person.Table; s.Title = $"Round {round + 1} against {Person.Name}"; s.TimeLimit = RoundTime; s.Given = Offer(stage);
         s.Brief = $"The same army on both sides: {RivalWords.Army(stage)}. After {RoundTime:0} seconds, whoever has more left takes the round."; return s;
     }
-    /// <summary>The same matchup for the lab, with their packages in it.</summary>
+    /// <summary>The same matchup for the lab, with their packages in it. What new units do is found out by meeting them, so until then the lab has only a guess.</summary>
     public Matchup ForLab(Func<UnitKind, Package?> yours)
     {
-        var stage = StageAt(Played); var m = new Matchup { Ground = stage.Ground }; foreach (var (k, n) in stage.Army) { m.Ours.Add(new() { Kind = k, Count = n, Package = yours(k) }); m.Theirs.Add(new() { Kind = k, Count = n, Package = Theirs[k].Clone() }); } return m;
+        var stage = StageAt(Played); var fresh = NewAt(Played); var m = new Matchup { Ground = stage.Ground }; foreach (var (k, n) in stage.Army) { m.Ours.Add(new() { Kind = k, Count = n, Package = yours(k) }); m.Theirs.Add(new() { Kind = k, Count = n, Package = fresh.Contains(k) ? Guess(k) : Theirs[k].Clone() }); } return m;
     }
+    static Package Guess(UnitKind k) { var p = First(k).Clone(); p.Name = "Only a guess"; p.Note = "You haven't met these yet, so this is just what everybody starts with."; return p; }
     /// <summary>What each kind of the player's units starts a match with, until the player picks something else.</summary>
     public static Package First(UnitKind k) => k switch { UnitKind.Runner => Packages.Headhunter(), _ => Packages.Usual(k, false) };
     static List<Package> Offer(RivalStage s)
@@ -151,8 +153,22 @@ public sealed class RivalLeader
     }
 }
 
+/// <summary>Knows when a rival is beaten: hardly anything left, and nothing done with it for a while. Then they give up, so nobody has to chase the last two round the table.</summary>
+public sealed class RivalNerve
+{
+    float _since = -1, _you;
+    /// <summary>Call once before each step. True once they give up.</summary>
+    public bool Gone(World w)
+    {
+        if (w.Tick % 6 != 0 || w.Winner >= 0) return false; var (you, them) = RivalFight.Left(w); if (them <= 0 || them >= you * w.T.RivalQuit / 100) { _since = -1; return false; }
+        if (_since < 0 || you < _you * .98f) { _since = w.Time; _you = you; } return w.Time - _since >= w.T.RivalQuitAfter;
+    }
+}
+
 public static class RivalFight
 {
+    /// <summary>What is left of each side: what its units cost, for the health they still have.</summary>
+    public static (float You, float Them) Left(World w) { float a = 0, b = 0; foreach (var u in w.Units) if (u.Kind != UnitKind.Decoy) { float s = u.S.Cost * u.HpShare; if (u.Team == 0) a += s; else b += s; } return (a, b); }
     /// <summary>Who took the round: 0 for you, 1 for them, -1 if time ran out with both about as strong.</summary>
     public static int Judge(World w) => Judge(w, out _);
     /// <param name="ended">Judge it as it stands now, as if time had run out.</param>
@@ -226,7 +242,7 @@ public static class Rivals
         },
         new()
         {
-            Id = "fen", Name = "Fen", Title = "Never in a hurry", About = "Fen gives ground, gathers up and lets you come. They have never ordered a charge.", Tell = "Expect distance, patience and very few gifts.",
+            Id = "fen", Name = "Fen", Title = "Never in a hurry", About = "Fen shoots, gives ground and gathers up again. They have never chased anybody.", Tell = "Expect distance, patience and very few gifts.",
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2)]), new(Ground.Choke, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"),
@@ -249,8 +265,8 @@ public static class Rivals
             },
             Dull = ["You look tired. I'll try something new while you rest."],
             Hello = ["Take your time. I have plenty of it."],
-            OnWin = ["No need to change what isn't broken.", "You came to me. Thank you.", "I'll wait here.", "The ground does most of the work.", "Sit down. We're not finished."],
-            OnLoss = ["Hm. Let me think about that.", "I watched it twice. I see it now.", "That was worth losing a round for.", "You moved well. I'll move less.", "Good. Now I know where you hurry."],
+            OnWin = ["No need to change what isn't broken.", "Slow is a kind of fast.", "I can do this all day.", "The ground does most of the work.", "Sit down. We're not finished."],
+            OnLoss = ["Hm. Let me think about that.", "I watched it twice. I see it now.", "That was worth losing a round for.", "You moved well. I was watching your feet.", "Good. Now I know where you hurry."],
             OnLevel = ["A draw is a very patient answer."], OneMore = "One more. There's no rush.", OneLeft = "You need one more, so I'll give you nothing.",
             Stuck = ["I have thought about it, and I have nothing better. Perhaps you'll do something different."],
             WonMatch = "Patience isn't a trick. It just looks like one from your side.", LostMatch = "You outwaited me. That doesn't happen.",

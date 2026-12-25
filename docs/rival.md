@@ -11,9 +11,9 @@ An opponent who watches how you fight and rewrites their packages to beat you. Y
 
 The score sheet keeps both sides of the race: what they changed after each round, and what you changed. Your side of it is for you alone, and they never look at it.
 
-Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it.
+Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it. The lab keeps to that too: until you have met a unit, it only has a guess there, the package everybody starts with.
 
-If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. Closing the game in the middle of a round costs nothing, and the round is played again.
+If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and nobody of yours has been hurt for 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. Closing the game in the middle of a round costs nothing, and the round is played again.
 
 The rounds to win, the rounds between new units, the time limit, when they get bored and how strong a change they look for are in the tuning panel, under Rival. A match keeps the numbers it started with.
 
@@ -21,7 +21,9 @@ The rounds to win, the rounds between new units, the time limit, when they get b
 
 Only what a spectator could: where your units were, how they moved, what they shot, what they dodged. `RivalEyes` copies those facts out of the recording and throws the recording away, so nothing after it can reach your packages, rules or orders. A test blanks those fields and checks that nothing changes.
 
-From that they form beliefs ("your rifles back away until about 4.5 apart between shots"), and the newest round counts for most. The beliefs are shown to you. They can be wrong, and making them wrong is a way to win.
+From that they form beliefs ("your rifles back away until about 4.5 apart between shots"), and the newest round counts for most. The beliefs are shown to you.
+
+They only say what they plainly saw. "Your rifles stand still between shots" means that yours stood still for at least 60% of the time between shots. Anything seen only now and then is left out, and so is anything the copy of you does that you were not seen doing. With several kinds of enemy in reach they also notice which kind your units go for first. What they make of it can still be wrong: they do not know what you will do next, or how much of it was your hands. Making them wrong is a way to win.
 
 You are only said to wait for them if your army had several seconds to set out and stayed put until the two sides could see each other. Setting out a little late, as everyone does who has to look round and click first, is not waiting.
 
@@ -38,8 +40,9 @@ The picture in the middle is a rival practising: their packages in red, and you 
 1. **Copy you.** Try a few dozen simple packages in your place, and keep the one whose behaviour looks most like yours.
 2. **Respect you.** If that copy loses to the army you just beat, it is too weak, so it gets extra health until it wins. That covers your hands. If they were the ones who won, it gets less health until it loses.
 3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. They try up to 48 at a time: always the ones they enjoy, and of the rest whatever comes to mind. Each gets two fights against the copy, the better ones four more, and the best few twelve more. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style. They only change units that have already fought, because a change to something you never met could not be read as one.
-4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped.
-5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. If several qualify, the one that has to do with the change is told. If none does, the change is told without a reason.
+4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped. With two changes each has to earn its place, and they stay a pair only if one alone would hardly be worth it.
+5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. It also has to make sense as a reason: going for your lobbers first can only be explained by something your lobbers do. If no habit passes both, the change is told without a reason.
+6. **Take a chance.** One round from losing the match, with nothing that helps, they take whatever came closest and did no harm in practice, and they say that they have nothing to lose. Otherwise the last round would be the one before it all over again.
 
 The sentence is made from the two packages, never written by hand, so every number in it is the number in the rule.
 
