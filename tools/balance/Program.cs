@@ -14,6 +14,7 @@ switch (args.FirstOrDefault())
     case "challenges": return ChallengeReport.Run(Num(0, 0), rest.Where(a => !int.TryParse(a, out _)).ToArray());
     case "trace": ChallengeReport.Trace(rest[0], Num(1, 5), rest.Contains("plain"), (ulong)Num(2, 0), rest.FirstOrDefault(a => a.StartsWith("all="))?[4..]); return 0;
     case "endless": EndlessReport.Run(rest); return 0;
+    case "war": return WarReport.Run(rest);
     case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
     case "hunt": Search.Run(Num(0, 40), false, rest.Contains("harder")); return 0;
     case "vary": return Vary.Run(rest.FirstOrDefault() ?? "", rest.Skip(1).ToArray());
@@ -40,5 +41,6 @@ switch (args.FirstOrDefault())
         Console.WriteLine("search [seconds]                    solve, then hunt");
         Console.WriteLine("captains [us=11] [them=6] [react] [Name=value...]   the same two armies under each flag");
         Console.WriteLine("guide [look|check]                  who beats whom for the field guide: measure and write it down, show it, or say what is out of date");
+        Console.WriteLine("war                                 the short war: which packages win which of its seven fights");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }
