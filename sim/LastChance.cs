@@ -105,7 +105,8 @@ public sealed class LastChance
         return us.TrueForAll(u => Book.Same(u.Package, p)) ? null : new(0, OrderKind.Idle, us.Select(u => u.Id).ToArray(), SetsPackage: true, Package: p);
     }
 
-    static void Shift(World w, int copy)
+    /// <summary>Nudges everybody a little, always the same way for the same copy at the same moment.</summary>
+    internal static void Shift(World w, int copy)
     {
         var r = new Random(copy * 7919 + w.Tick); foreach (var u in w.Units) if (!u.S.Building) u.Pos = u.Prev = w.Map.PushOut(u.Pos + new Vector2(r.NextSingle() - .5f, r.NextSingle() - .5f) * 2 * Nudge, u.S.Radius); for (int i = 0; i < copy; i++) w.Rand();
     }

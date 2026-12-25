@@ -10,6 +10,9 @@ public sealed class SquadStory
     public float Dealt, Taken, Fighting, Moving, Backing, Waiting, Engaged;
     /// <summary>It carried the same package from start to finish.</summary>
     public bool OnePackage;
+    /// <summary>"Kite, then Press at 0:15", and shorter ways to say it for where there is less room. See <see cref="PackageRuns"/>.</summary>
+    public string[] Ran = []; /// <summary>The first of them by name, empty for none.</summary>
+    public string Began = "";
 }
 
 /// <summary>
@@ -77,7 +80,7 @@ public sealed class Story
         foreach (var (tag, a) in tally.OrderBy(x => x.Key == 0 ? 99 : x.Key))
         {
             var us = mine.Values.Where(m => m.Tag == tag).ToList(); float all = Math.Max(1, us.Sum(m => m.Engaged));
-            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = Most(a.Fought) ?? Most(a.Used) ?? "", OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
+            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = Most(a.Fought) ?? Most(a.Used) ?? "", OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Ran = PackageRuns.Words(rec, tag, out string began), Began = began, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
         }
         static void Count(Dictionary<string, int> all, string what) => all[what] = all.GetValueOrDefault(what) + 1; static string? Most(Dictionary<string, int> all) => all.Count == 0 ? null : all.MaxBy(x => x.Value).Key;
         s.TurnedAt = rec.TurningPoint(s.Won ? 1 : 0);
@@ -102,7 +105,7 @@ public sealed class Story
     }
     internal static string Heads(Frame f) => $"{f.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier())} of yours left against {f.Units.Count(u => u.Team == 1 && u.Kind.IsSoldier())} of theirs";
 
-    /// <summary>What went well. These are counts, and are told as counts.</summary>
+    /// <summary>What went well, in one line. This only counts. What won the fight has to be proven, and <see cref="WonBy"/> does that.</summary>
     void TellWin(int shells, int shellsHit)
     {
         var found = new List<(float Weight, string Text)>(); float all = Math.Max(1, Squads.Sum(q => q.Dealt));
@@ -114,7 +117,7 @@ public sealed class Story
             if (q.Backing > .25f && q.Dealt > q.Taken * 1.3f) found.Add((.5f, $"{(pkg == "" ? q.Name : Squads.Count == 1 ? pkg : $"{Owned(q.Name)} {pkg}")} kept its distance: {q.Dealt:0} damage dealt for {q.Taken:0} taken."));
         }
         if (shells >= 4 && shellsHit < shells * .55f) found.Add((.6f, $"{(shellsHit == 0 ? "None" : $"Only {shellsHit}")} of the {shells} shells they fired hit anybody."));
-        Lines.AddRange(found.OrderByDescending(x => x.Weight).Take(2).Select(x => x.Text)); if (Lines.Count == 0) Lines.Add(Lost == 0 ? $"You took down all {Killed} without losing anybody." : $"You lost {Lost} and took down {Killed}.");
+        Lines.AddRange(found.OrderByDescending(x => x.Weight).Take(1).Select(x => x.Text)); if (Lines.Count == 0) Lines.Add(Lost == 0 ? $"You took down all {Killed} without losing anybody." : $"You lost {Lost} and took down {Killed}.");
     }
 
     static Act? Doing(in UnitFrame u) => u.Package is { } p && u.Rule >= 0 && u.Rule < p[u.Part].Count ? p[u.Part][u.Rule].Do : null;

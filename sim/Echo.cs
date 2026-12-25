@@ -104,7 +104,8 @@ public sealed class OrderBook
 /// Units given a new package are left to it: of their old orders only the attacks remain, which say where to go next.
 /// Without this, the old moves, stops and package keys come as they did.
 /// </param>
-public sealed class Echo(OrderBook book, int from, bool handsOff = false)
+/// <param name="leave">Lines of the book that are not given this time, by their place in it. From the first of them on it is another fight.</param>
+public sealed class Echo(OrderBook book, int from, bool handsOff = false, IReadOnlySet<int>? leave = null)
 {
     int _at = book.Lines.FindIndex(l => l.Tick >= from) is var i and >= 0 ? i : book.Lines.Count; readonly OrderBook.Names _now = new(); readonly HashSet<int> _taken = new(), _left = new(); readonly Dictionary<int, int> _quiet = new();
     /// <summary>The player has done something that was not in the book, so the fight is no longer the old one.</summary>
@@ -115,7 +116,7 @@ public sealed class Echo(OrderBook book, int from, bool handsOff = false)
     /// <summary>Call once for the moment to start from, and again after every step. Whatever the player does next then comes after the old orders and wins.</summary>
     public void Give(World w)
     {
-        _now.Read(w); while (_at < book.Lines.Count && book.Lines[_at].Tick <= w.Tick) { var l = book.Lines[_at++]; if (Changed) Again(w, l); else w.Issue(l.Cmd); }
+        _now.Read(w); while (_at < book.Lines.Count && book.Lines[_at].Tick <= w.Tick) { if (leave?.Contains(_at) == true) { Changed = true; _at++; continue; } var l = book.Lines[_at++]; if (Changed) Again(w, l); else w.Issue(l.Cmd); }
         if (w.Tick >= book.End && w.Tick % 15 == 0) SendOn(w);
     }
 

@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 # Thinking rivals, drills and lab scores, stories of whole fights, captains, random fights, searches and the simulated player: over nine tenths of the time.
-slow=(RivalTests RivalRoundTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests WhatIfTests AbilityTests BotTests HonestCardTests CaptainTests HandTests SameFightTests LastTryTests AimingInABigFight HomeFireTests AFirstDrillIsSolved)
+slow=(RivalTests RivalRoundTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests WhatIfTests AbilityTests BotTests HonestCardTests HonestWinTests CaptainTests HandTests SameFightTests LastTryTests AimingInABigFight HomeFireTests AFirstDrillIsSolved)
 # Single tests that take several seconds each, in classes that are quick otherwise.
 long=(PickTargetTests.TheCardNamesTheRunners WhileAwayTests.WhatItSaysIsTrue ChallengeAllRoundTests.NoSinglePackage RaceTests.TheSameLosses RaceTests.TheWordsNeverFlash RaceTests.TheSameOrdersTwice BaseRandomTests.NoMineralIsLost
   GuideTests.A_package_played_on_the_spot OrderMarkTests.TheRightMoment OrderMarkTests.WithNothingMoved ChallengeTests.HasAWorkedAnswer FightMakerTests.TheJudge ShortLeashTests.EverythingYouKnow ShortLeashTests.TheCardPoints

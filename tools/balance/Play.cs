@@ -16,6 +16,7 @@ public static class Play
           wait 5 | until                    let time pass, or play to the end
           say | squads | card | why         print the score, each squad, what the end card says, or that and everything it tested
           away 1                            after a win, what the picture on the card would show if the camera had been on squad 1
+          wonby                             after a win, what won it: every change of package, and what was proven
         """;
 
     /// <summary>Every fight in the game, wherever it is listed.</summary>
@@ -95,6 +96,11 @@ public static class Play
                     if (!talk) break; if (w.Winner != 0) { Console.WriteLine("         Only a win has a picture."); break; } int on = int.Parse(arg); var looks = new Looks();
                     for (int i = 0; i < rec.Frames.Count; i += Looks.Every) { var us = rec.Frames[i].Units.Where(u => w.StartGroups[on].Contains(u.Id)).ToList(); if (us.Count == 0) continue; var m = us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / us.Count; looks.See(i, m, m + new Vector2(-12, -7), m + new Vector2(12, -7), m + new Vector2(12, 7), m + new Vector2(-12, 7)); }
                     var find = new WhileAway(s, t, w.Log, rec, rec.Frames.Count - 1, w.StartGroups.Select(g => (g.Key, (IEnumerable<int>)g.Value)), looks); var time = System.Diagnostics.Stopwatch.StartNew(); var it = find.Find(); Console.WriteLine($"         {(it == null ? "Nothing to show." : $"{it.Text}   [{it.Credit}, frames {it.From} to {it.To}]")} {find.Runs} short replays, {time.ElapsedMilliseconds} ms"); break;
+                }
+                case "wonby":
+                {
+                    if (!talk) break; if (w.Winner != 0) { Console.WriteLine("         Only a win can be won by something."); break; } var time = System.Diagnostics.Stopwatch.StartNew(); var look = new WonBy(new(s, t, w.Log, w.Log.Select(l => l.Cmd.Package), rec.Frames.Count - 1)); var it = look.Look(default, 60);
+                    Console.WriteLine($"         {it?.Text ?? (look.Differs ? "The replay did not match." : "Nothing could be proven.")}   [{look.Fights} fights in {time.ElapsedMilliseconds} ms]"); foreach (var c in look.Changes) Console.WriteLine($"           {(it?.Named.Contains(c) == true ? "won it " : c.Late ? "change " : "went in")} {c.InWords}"); foreach (var row in Story.Of(rec, t, 0).Squads) Console.WriteLine($"           {row.Name}: {string.Join(" | ", row.Ran)}"); break;
                 }
                 default: throw new FormatException($"Unknown step \"{raw}\".\n{Help}");
             }
