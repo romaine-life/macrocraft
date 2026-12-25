@@ -23,7 +23,7 @@ public static class MenuText
     public static string Number(int n) => n is >= 0 and < 7 ? new[] { "no", "one", "two", "three", "four", "five", "six" }[n] : n.ToString();
 
     /// <summary>What wins the fight, and how long there is for it.</summary>
-    public static string Goal(Scenario s) => s.Gates.Length > 0 ? $"{(s.SurviveFor > 0 ? $"Hold the gate for {Hud.Clock(s.SurviveFor)}." : "Beat them all.")} {(s.LetPast == 0 ? "Nobody may get through the gate." : $"No more than {Number(s.LetPast)} may get through{(s.SurviveFor > 0 ? "" : " the gate")}.")}" : s.SurviveFor > 0 ? $"Hold for {Hud.Clock(s.SurviveFor)} and keep your depot." : $"Beat them all within {Hud.Clock(s.TimeLimit)}.";
+    public static string Goal(Scenario s) => s.Gates.Length > 0 ? $"{(s.SurviveFor > 0 ? $"Hold the gate for {Hud.Clock(s.SurviveFor)}." : "Beat them all.")} {(s.LetPast == 0 ? $"Nobody may get through the {(s.Gates.Length > 1 ? "gates" : "gate")}." : $"No more than {Number(s.LetPast)} may get through{(s.SurviveFor > 0 ? "" : " the gate")}.")}" : s.SurviveFor > 0 ? $"Hold for {Hud.Clock(s.SurviveFor)} and keep your depot." : $"Beat them all within {Hud.Clock(s.TimeLimit)}.";
     /// <summary>What will be on the four keys when the fight starts.</summary>
     public static string OnKeys(Scenario s)
     {

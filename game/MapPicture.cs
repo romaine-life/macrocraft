@@ -19,16 +19,16 @@ public partial class MapPicture : Control
             var at = P(spots[i]); DrawCircle(at, _s.SpotSize * k, Ui.Accent with { A = i == 0 ? .2f : .1f }); DrawArc(at, _s.SpotSize * k, 0, MathF.Tau, 40, Ui.Accent with { A = i == 0 ? 1 : .6f }, 2, true);
             if (spots.Length > 1) { string n = i == 0 ? "first" : i == 1 ? "then here" : "then"; var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-z.X / 2, _s.SpotSize * k - 8), n, HorizontalAlignment.Left, -1, 15, Ui.Accent); }
         }
-        foreach (var g in _s.Gates) Strip(this, new(P(new(g.X, g.Y)), new Vector2(g.W, g.H) * k), true);
+        for (int i = 0; i < _s.Gates.Length; i++) { var g = _s.Gates[i]; Strip(this, new(P(new(g.X, g.Y)), new Vector2(g.W, g.H) * k), i > 0 ? "" : _s.Gates.Length > 1 ? "gates" : "gate"); }
         foreach (var (team, way) in _s.Routes)
         {
             var c = team == 0 ? Ui.Good : Ui.Bad; if (team == 0) { var q = _s.Squads.First(x => x.March == way); var at = P(new(q.X, q.Y)); foreach (var p in way) { DrawDashedLine(at, P(p), c with { A = .7f }, 2, 7); at = P(p); } }
             DrawCircle(P(way[^1]), World.ExitSize * k, c with { A = .18f }); DrawArc(P(way[^1]), World.ExitSize * k, 0, MathF.Tau, 32, c, 2, true);
         }
-        var taken = new List<Rect2>(); var ours = Apart(_s.Squads.Where(q => q.Team == 0 && q.Group > 0).Select(q => P(new(q.X, q.Y))).ToArray(), 23); int nth = 0;
+        var taken = new List<Rect2>(); var ours = Apart(_s.Squads.Where(q => q.Team == 0 && q.Group > 0).Select(q => P(new(q.X, q.Y))).ToArray(), 23); int nth = 0; bool packed = _s.Squads.Count(q => q.Team == 1) > 6; if (Them && packed) Lots(P, font);
         foreach (var q in _s.Squads)
         {
-            var at = q.Team == 0 && q.Group > 0 ? ours[nth++] : P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them) Enemy(q, at, font, taken); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
+            var at = q.Team == 0 && q.Group > 0 ? ours[nth++] : P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them && !packed) Enemy(q, at, font, taken); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
             if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
             if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
             DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
@@ -55,16 +55,33 @@ public partial class MapPicture : Control
     {
         float r = 8 + 2.2f * MathF.Sqrt(q.Count); // Lots that set out from the same place are listed one below the other, or above where there is no room below.
         Rect2 Room(float y) => new(at.X - 45, y - r, 90, r * 2 + 20); float up = at.Y, down = at.Y; while (taken.Any(t => t.Intersects(Room(down)))) down += 4; while (taken.Any(t => t.Intersects(Room(up)))) up -= 4; at.Y = down + r + 22 < Size.Y && down - at.Y <= at.Y - up || up - r < 0 ? down : up; taken.Add(Room(at.Y));
-         var c = Ui.Theirs with { A = q.At > 0 ? .55f : .95f }; DrawCircle(at, r, c); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = q.Count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
-        string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
+         Mark(at, r, q.Count, q.At > 0, font);
+        string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); var z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
+    }
+
+    void Mark(Vector2 at, float r, int count, bool later, Font font)
+    {
+        DrawCircle(at, r, Ui.Theirs with { A = later ? .55f : .95f }); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
+    }
+
+    /// <summary>With more than six lots their names would run into each other and out of the picture. Then every place just shows how many wait there.</summary>
+    void Lots(Func<V2, Vector2> place, Font font)
+    {
+        var lots = new List<(V2 At, int N, bool Later)>();
+        foreach (var q in _s.Squads)
+        {
+            if (q.Team != 1 || !q.Kind.IsSoldier()) continue; V2 at = new(q.X, q.Y); int i = lots.FindIndex(l => V2.Distance(l.At, at) < 6);
+            if (i < 0) lots.Add((at, q.Count, q.At > 0)); else { var l = lots[i]; lots[i] = ((l.At * l.N + at * q.Count) / (l.N + q.Count), l.N + q.Count, l.Later && q.At > 0); }
+        }
+        foreach (var l in lots) Mark(place(l.At), 8 + 2.2f * MathF.Sqrt(l.N), l.N, l.Later, font);
     }
 
     /// <summary>A gate to keep shut. On a small map it is only a few dots wide, so it never gets thinner than can be seen.</summary>
-    public static void Strip(CanvasItem c, Rect2 r, bool named = false)
+    public static void Strip(CanvasItem c, Rect2 r, string name = "")
     {
-        if (r.Size.X < 5) r.Size = new(5, r.Size.Y); if (r.Size.Y < 5) r.Size = new(r.Size.X, 5); c.DrawRect(r, Ui.Bad with { A = .35f }); c.DrawRect(r, Ui.Bad, false, 2); if (!named) return;
+        if (r.Size.X < 5) r.Size = new(5, r.Size.Y); if (r.Size.Y < 5) r.Size = new(r.Size.X, 5); c.DrawRect(r, Ui.Bad with { A = .35f }); c.DrawRect(r, Ui.Bad, false, 2); if (name == "") return;
         // The word goes above it, or below when there is no room, so the number of the squad in front of it does not cover it.
-        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; c.DrawString(font, new(r.Position.X + 3, r.Position.Y > 22 ? r.Position.Y - 5 : r.End.Y + 15), "gate", HorizontalAlignment.Left, -1, 15, Ui.Bad);
+        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; c.DrawString(font, new(r.Position.X + 3, r.Position.Y > 22 ? r.Position.Y - 5 : r.End.Y + 15), name, HorizontalAlignment.Left, -1, 15, Ui.Bad);
     }
 
     /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>

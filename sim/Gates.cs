@@ -59,14 +59,14 @@ public sealed partial class World
     string HurryLine() => !Hurry ? "" : Winner == 0 ? $"All beaten with {Clock(TimeLimit - Counted)} to spare" : Winner < 0 ? $"Beat them all before time runs out. {Clock(TimeLimit - Time)} left" : Counted >= TimeLimit - Dt / 2 ? "Time ran out" : "";
     string GateLine(int spare)
     {
-        int n = ThroughInTime; string who = n == 0 ? "Nobody" : n.ToString(); if (Winner >= 0 || spare < 0) return $"{who} through the gate";
+        int n = ThroughInTime; string who = n == 0 ? "Nobody" : n.ToString(), gate = _goal?.Gates.Length > 1 ? "the gates" : "the gate"; if (Winner >= 0 || spare < 0) return $"{who} through {gate}";
         string left = spare > 0 ? $"{spare} {(n > 0 ? "more " : "")}may still pass" : n == 0 ? "If one gets there, you lose" : "If one more gets there, you lose";
-        return $"{(SurviveFor > 0 ? $"Hold the gate for {Clock(SurviveFor - Time)}. " : "")}{who} through{(SurviveFor > 0 ? "" : " the gate")}. {left}{(Hurry ? $". {Clock(TimeLimit - Time)} left" : "")}";
+        return $"{(SurviveFor > 0 ? $"Hold {gate} for {Clock(SurviveFor - Time)}. " : "")}{who} through{(SurviveFor > 0 ? "" : $" {gate}")}. {left}{(Hurry ? $". {Clock(TimeLimit - Time)} left" : "")}";
     }
     /// <summary>How the gate went, in one line for the result card. Null when the fight was lost some other way.</summary>
     string? GateStory(Scenario g, bool won)
     {
-        int n = ThroughInTime; if (won) return n == 0 ? "Nobody got through the gate." : $"{n} got through the gate. {(g.LetPast - n <= 0 ? "One more and you'd have lost." : $"You could spare {g.LetPast - n} more.")}";
+        int n = ThroughInTime; if (won) return n == 0 ? $"Nobody got through the {(g.Gates.Length > 1 ? "gates" : "gate")}." : $"{n} got through the gate. {(g.LetPast - n <= 0 ? "One more and you'd have lost." : $"You could spare {g.LetPast - n} more.")}";
         if (n <= g.LetPast) return null; var last = Through[n - 1]; float near = MathF.Round(Through.Take(n).Skip(Math.Max(0, n - g.LetPast - 1)).Min(x => x.Nearest));
         string who = n == 1 ? $"A {RuleText.TypeNoun(last.Kind)}" : Through.Take(n).All(x => x.Kind == last.Kind) ? $"{n} {RuleText.TypeNames(last.Kind)}" : $"{n} of them";
         return $"{who} got through the gate, {(n == 1 ? "at" : "the last at")} {PlanText.Clock(last.Tick * Dt)}. {(near >= 900 ? "Nobody was left to stop them." : near < 2.5f ? "Your units were right beside them." : $"The nearest of yours was {near:0} away.")}";
