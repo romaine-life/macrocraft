@@ -27,7 +27,7 @@ public partial class BattleScreen
     public void UseSpare(Package p, bool queue)
     {
         if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
-        _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, null); }
+        Acted(); bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, null); }
     }
     /// <summary>Before the fight: it goes on the key, and what was there is a click away instead. Every squad keeps the package it has.</summary>
     public void SwapSpare(Package p) { Profile.SetSlot(Sc, HomeKeys.Lent, p); DealKeys(); Sfx.Play("click"); }

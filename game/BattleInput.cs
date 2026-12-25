@@ -12,14 +12,16 @@ public partial class BattleScreen
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
     Vector2? _dragFrom; readonly EdgePush _edge = new(); Vector2 _mouse => new(_edge.At.X, _edge.At.Y); V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
-    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
+    readonly HeldPackages _borrow = new(); readonly HeldSquads _visit = new(); void Acted() { _visit.Ordered(); _hints.Ordered(); } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
     public bool Lent(string key) => _borrow.Held(key, Clock);
     /// <summary>This soldier runs a package only for as long as a key is held.</summary>
-    public bool Borrowing(int unit) { foreach (var was in _borrow.Out(Clock)) if (was.ContainsKey(unit)) return true; return false; }
+    public bool Borrowing(int unit) => _borrow.Borrowed(unit, Runs(unit), Clock);
+    /// <summary>What a unit runs, orders that wait for the next step included.</summary>
+    Package? Runs(int unit) => World.Get(unit) is { } u ? World.PackageToBe(u) : null;
     /// <summary>The squad number being held after an order, so letting go brings the old selection back. Zero counts as a number, so none is -1.</summary>
-    public int Visiting => _acted ? Enumerable.Range(0, 10).FirstOrDefault(g => _visit.Held("squad" + g, Clock), -1) : -1;
+    public int Visiting => _visit.Visiting(Clock)?.Squad ?? -1;
 
     /// <summary>Counts every key and button, so the panels know to draw themselves again at once.</summary>
     public int Inputs { get; private set; }
@@ -57,7 +59,7 @@ public partial class BattleScreen
     void FindMouse() { var at = Main.Auto == null || AutoPlay.Real ? GetViewport().GetMousePosition() : AutoPlay.Mouse; _edge.Found(new(at.X, at.Y)); }
     void LetGo()
     {
-        Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
+        Calls.LetGo(); GiveBack(_borrow.UpAll(Clock, Runs)); GoBack(_visit.UpAll(Clock));
         if (_chain) Aim = Cursor.None; _chain = false; _grab = null; _dragFrom = null; Preview.Clear();
     }
     /// <summary>The player went to another window. A fight never goes on without them, and the click that brings them back is not an order.</summary>
@@ -169,7 +171,7 @@ public partial class BattleScreen
 
     void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
     {
-        if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
+        if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); Acted();
         Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, loop ? Overlay.Patrol : k == OrderKind.Move ? Ui.Good : Ui.Bad); Answer(true);
     }
     void Nobody() { _hud.Say("Nobody is selected."); }
@@ -185,15 +187,15 @@ public partial class BattleScreen
     public void UsePackage(int slot, bool queue = false, string? key = null)
     {
         if (Replaying || Over || Waits()) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
-        _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
+        Acted(); bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, key); }
     }
-    /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
-    void GiveBack(string id, Dictionary<int, Package?> was)
+    /// <summary>Letting go of a held package key gives back what each unit had before.</summary>
+    void GiveBack(Dictionary<int, Package?> back)
     {
-        if (Replaying || Over) return; bool any = false; var borrowed = id == "manual" ? null : Slots[id[^1] - '1'];
-        foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key, Loop: true /* how sim/WonBy.cs knows that a key came up */)); any = true; }
-        if (any) { _hints.Learned(KeyHints.Borrow); Stamp(); Calls.Back(SideOf(was.Keys)); }
+        var ids = back.Keys.Where(id => World.Get(id) != null).ToList(); if (Replaying || Over || ids.Count == 0) return;
+        foreach (var g in ids.GroupBy(id => back[id], ReferenceEqualityComparer.Instance)) Give(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: (Package?)g.Key, Loop: true /* how sim/WonBy.cs knows that a key came up */));
+        _hints.Learned(KeyHints.Borrow); Stamp(); Calls.Back(SideOf(ids));
     }
 
     /// <summary>What is listening for keys. Fight and base are asked together, because a key with Ctrl, Shift or Alt goes before the same one without, whoever has it.</summary>
@@ -230,20 +232,20 @@ public partial class BattleScreen
     {
         if (k.Keycode == Key.Shift) { if (_chain) Aim = Cursor.None; _chain = false; return; }
         string? id = Keys.Map.Find(Keys.Name(k), false, false, false, Replaying ? KeyWhen.Replay : KeyWhen.Fight).Id; if (id == null) return;
-        if (id == "manual" || id.StartsWith("package")) { Calls.LetGo(id); if (_borrow.Up(id, Clock) is { } was) GiveBack(id, was); }
-        else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
+        if (id == "manual" || id.StartsWith("package")) { Calls.LetGo(id); GiveBack(_borrow.Up(id, Clock, Runs)); }
+        else if (id.StartsWith("squad")) GoBack(_visit.Up(id[^1] - '0', Clock));
     }
     /// <summary>After a squad's number was held for an order, back to whoever was selected before.</summary>
-    void GoBack(HashSet<int> before)
+    void GoBack(HashSet<int>? before)
     {
-        if (!_acted) return; _hints.Learned(KeyHints.Visit); before.RemoveWhere(x => World.Get(x) == null); if (before.Count == 0) return; bool same = Sel.SetEquals(before);
+        if (before == null) return; _hints.Learned(KeyHints.Visit); before.RemoveWhere(x => World.Get(x) == null); if (before.Count == 0) return; bool same = Sel.SetEquals(before);
         Sel.Clear(); Sel.UnionWith(before); Kind = null; if (same || Over || Replaying) return; if (NumberOf(before) is { } g) Touch("squad" + g); _note.Say("Back to " + Named(before), true);
     }
 
     /// <summary>A tap switches package for good. A hold lends it until the key comes up. While the clock stands still nobody could have used it meanwhile, so there a slow press is a tap as well.</summary>
     void Lend(string id, int slot)
     {
-        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Running && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Running && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, slot < 0 ? null : Slots[slot], ids.ToDictionary(x => x, Runs)); UsePackage(slot, key: id);
     }
 
     void Squad(int g, InputEventKey k)
@@ -256,7 +258,7 @@ public partial class BattleScreen
         }
         Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
         ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
-        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down("squad" + g, Clock, new(Sel)); } _acted = false; } PickSquad(g, twice);
+        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down(g, Clock, Sel); } } PickSquad(g, twice);
     }
 
     void Spot(int i, bool save)

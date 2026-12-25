@@ -145,10 +145,65 @@ public class WaveTests
     [Fact] public void FirstWaveStillOnItsWay() { var s = Waves(); s.Squads.RemoveAt(1); var v = After(s, 1); Assert.Equal(0, v.Here); Assert.Equal("2 waves to come", v.Say()); Assert.True(v.Strength(new Tuning()) > 0); }
 }
 
+/// <summary>Tap a key to switch, hold it to borrow: package keys, and the numbers of squads.</summary>
 public class HeldKeyTests
 {
-    [Fact] public void LettingGoOfEverythingPutsBackOnlyWhatWasHeldLongEnough()
+    static readonly Package Kite = Packages.Kite(), Hold = Packages.HoldTheLine(), Circle = Packages.Encircle();
+    /// <summary>A hand on the package keys, W for Hold the line and E for Encircle, as the battle does it: every key gives its package at once.</summary>
+    sealed class Hand(params int[] units)
     {
-        var h = new HoldToBorrow<string>(); h.Down("a", 0, "was a"); h.Down("b", 1, "was b"); Assert.Equal([("a", "was a")], h.UpAll(1.1)); Assert.Null(h.Up("a", 9)); Assert.Null(h.Up("b", 9));
+        public readonly Dictionary<int, Package?> On = units.ToDictionary(u => u, _ => (Package?)Kite); readonly HeldPackages _keys = new(); public string All => string.Join(", ", On.OrderBy(x => x.Key).Select(x => x.Value?.Name ?? "Manual"));
+        public Hand Down(string key, double at, params int[] who) { var p = key switch { "W" => Hold, "E" => Circle, _ => null }; if (who.Length == 0) who = On.Keys.ToArray(); _keys.Down(key, at, p, who.ToDictionary(u => u, u => On[u])); foreach (int u in who) On[u] = p; return this; }
+        public Hand Up(string key, double at) => Back(_keys.Up(key, at, u => On[u])); public Hand Away(double at) => Back(_keys.UpAll(at, u => On[u])); Hand Back(Dictionary<int, Package?> back) { foreach (var (u, p) in back) On[u] = p; return this; } public bool Borrowed(int u, double at) => _keys.Borrowed(u, On[u], at);
+    }
+    [Fact] public void TapSwitchesAndHoldPutsBack()
+    {
+        Assert.Equal("Hold the line", new Hand(1).Down("W", 10).Up("W", 10.1).All); Assert.Equal("Kite", new Hand(1).Down("W", 10).Up("W", 10.5).All); Assert.Equal("Kite", new Hand(1).Down("manual", 10).Up("manual", 10.5).All); Assert.Equal("Encircle", new Hand(1).Down("W", 10).Down("E", 10.6).Up("E", 10.7).Up("W", 11).All);
+        var h = new Hand(1).Down("W", 10); Assert.False(h.Borrowed(1, 10.1)); Assert.True(h.Borrowed(1, 10.5)); h.Down("E", 10.6).Up("E", 10.7); Assert.False(h.Borrowed(1, 10.8)); // the tap was for good
+    }
+    [Fact] public void LettingGoOfEverythingPutsBackOnlyWhatWasHeldLongEnough() => Assert.Equal("Kite, Encircle", new Hand(1, 2).Down("W", 0, 1).Down("E", 1, 2).Away(1.1).All);
+    [Fact] public void RollingFromOneHeldKeyToTheNextGivesBackWhatWasThereBeforeBoth()
+    {
+        // The first key comes up while the second is down, as fingers do it, and that changes nothing yet. In the other order each gives back what it found.
+        var h = new Hand(1).Down("W", 0).Down("E", .6).Up("W", 1); Assert.Equal("Encircle", h.All); Assert.Equal("Kite", h.Up("E", 1.4).All);
+        h = new Hand(1).Down("W", 0).Down("E", .6).Up("E", 1); Assert.Equal("Hold the line", h.All); Assert.Equal("Kite", h.Up("W", 1.4).All);
+        // Back and forth, three at once, and all of them let go because another window came to the front.
+        Assert.Equal("Kite", new Hand(1).Down("W", 0).Down("E", .5).Up("W", 1).Down("W", 1.5).Up("E", 2).Up("W", 2.5).All); Assert.Equal("Kite", new Hand(1).Down("W", 0).Down("E", .5).Down("manual", 1).Up("W", 1.5).Up("E", 2).Up("manual", 2.5).All);
+        Assert.Equal("Kite", new Hand(1).Down("W", 0).Down("E", .6).Away(1.2).All);
+        // The first was only tapped, so it was for good, and the second gives that back.
+        Assert.Equal("Hold the line", new Hand(1).Down("W", 0).Down("E", .2).Up("W", .3).Up("E", .8).All);
+        // The same key twice: the squad was on Encircle for good before any of it.
+        h = new Hand(1); h.On[1] = Circle; Assert.Equal("Encircle", h.Down("E", 0).Down("W", .5).Up("E", 1).Up("W", 1.5).All);
+        // Two squads, and the second key went to one of them.
+        h = new Hand(1, 2).Down("W", 0).Down("E", .6, 2).Up("W", 1); Assert.Equal("Kite, Encircle", h.All); Assert.Equal("Kite, Kite", h.Up("E", 1.4).All);
+    }
+    [Fact] public void APackageOnItsWayCountsAlready()
+    {
+        // Between two steps of the battle a hand can press one key and let go of another. What the next step is going to do counts then, not what a unit still runs.
+        var w = new Scenario { Squads = { new(0, UnitKind.Rifle, 2, 10, 10), new(1, UnitKind.Depot, 1, 44, 28) } }.Build(new Tuning()); var (a, b) = (w.Units[0], w.Units[1]); void Give(Package? p, bool queue, params Unit[] who) => w.Issue(new(0, OrderKind.Idle, who.Select(u => u.Id).ToArray(), Queue: queue, SetsPackage: true, Package: p));
+        Give(Hold, false, a, b); Give(Circle, false, b); Assert.Null(a.Package); Assert.Same(Hold, w.PackageToBe(a)); Assert.Same(Circle, w.PackageToBe(b)); Give(null, false, b); Assert.Null(w.PackageToBe(b)); w.Step(); Assert.Same(Hold, w.PackageToBe(a)); Assert.Null(b.Package);
+        // One that waits for another order to be done is not on its way yet.
+        w.Issue(new(0, OrderKind.Move, [a.Id], new(30, 10))); w.Step(); Give(Kite, true, a, b); Assert.Same(Hold, w.PackageToBe(a)); Assert.Same(Kite, w.PackageToBe(b));
+    }
+
+    /// <summary>A hand on the numbers of three squads. Squad 1 is selected to begin with, and the last thing that happened is told in numbers of squads.</summary>
+    sealed class Numbers
+    {
+        readonly HeldSquads _keys = new(); public int Picked = 1; HashSet<int> Now => [Picked]; public Numbers Down(int g, double at) { _keys.Down(g, at, Now); Picked = g; return this; } public Numbers Order() { _keys.Ordered(); return this; }
+        public Numbers Up(int g, double at) => Back(_keys.Up(g, at)); public Numbers Away(double at) => Back(_keys.UpAll(at)); Numbers Back(HashSet<int>? s) { if (s != null) Picked = s.Single(); return this; } public int Leads(double at) => _keys.Visiting(at) is var (_, back) ? back.Single() : 0;
+    }
+    [Fact] public void ASquadIsVisitedOnlyWhileItsNumberIsHeldAndOnlyForAnOrder()
+    {
+        Assert.Equal(1, new Numbers().Down(2, 0).Order().Up(2, .5).Picked); Assert.Equal(2, new Numbers().Down(2, 0).Up(2, .5).Picked); Assert.Equal(2, new Numbers().Down(2, 0).Order().Up(2, .2).Picked);
+        var h = new Numbers().Down(2, 0); Assert.Equal(0, h.Leads(1)); Assert.Equal(1, h.Order().Leads(1)); Assert.Equal(0, h.Leads(.2));
+    }
+    [Fact] public void RollingFromOneNumberToTheNextLeadsBackToTheSquadBeforeBoth()
+    {
+        // Letting go of the first while a finger is on the second changes nothing yet: the second squad stays selected.
+        var h = new Numbers().Down(2, 0).Order().Down(3, .6); Assert.Equal(0, h.Leads(1)); h.Order().Up(2, 1); Assert.Equal(3, h.Picked); Assert.Equal(1, h.Leads(1.1)); Assert.Equal(1, h.Up(3, 1.4).Picked);
+        h = new Numbers().Down(2, 0).Order().Down(3, .6).Up(2, 1); Assert.Equal(1, h.Order().Up(3, 1.4).Picked); // its order comes after the first number is up
+        h = new Numbers().Down(2, 0).Order().Down(3, .6).Order().Up(3, 1); Assert.Equal(2, h.Picked); Assert.Equal(1, h.Up(2, 1.4).Picked); Assert.Equal(1, new Numbers().Down(2, 0).Order().Down(3, .6).Order().Away(1).Picked);
+        // A tap picks a squad for good, whatever is held down beside it, and so does a number that was held without an order.
+        Assert.Equal(3, new Numbers().Down(2, 0).Order().Down(3, .6).Up(3, .7).Up(2, 1).Picked); Assert.Equal(3, new Numbers().Down(2, 0).Order().Down(3, .6).Up(2, 1).Up(3, 1.4).Picked); Assert.Equal(2, new Numbers().Down(2, 0).Down(3, .6).Order().Up(2, 1).Up(3, 1.4).Picked);
     }
 }

@@ -164,10 +164,6 @@ public class SquadTests
         UnitKind[] k = [UnitKind.Runner, UnitKind.Rifle, UnitKind.Rifle]; Assert.Equal(UnitKind.Rifle, KindCycle.Next(k, null)); Assert.Equal(UnitKind.Runner, KindCycle.Next(k, UnitKind.Rifle));
         Assert.Null(KindCycle.Next(k, UnitKind.Runner)); Assert.Equal(UnitKind.Runner, KindCycle.Next(k, null, back: true)); Assert.Null(KindCycle.Next([UnitKind.Rifle], null));
     }
-    [Fact] public void TapSwitchesAndHoldPutsBack()
-    {
-        var h = new HoldToBorrow<string>(); h.Down("T", 10, "kite"); Assert.Null(h.Up("T", 10.1)); h.Down("T", 11, "kite"); Assert.True(h.Held("T", 11.5)); Assert.Equal("kite", h.Up("T", 11.5)); Assert.Null(h.Up("T", 11.6));
-    }
     [Fact] public void WarnsAboutTheSquadThatIsLosingAndOnlyThatOne()
     {
         var w = Worlds.TwoRoads().Build(new Tuning()); var kite = Packages.Kite(); var a = w.StartGroups[1].ToHashSet(); var b = w.StartGroups[2].ToHashSet();

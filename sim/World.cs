@@ -91,6 +91,11 @@ public sealed partial class World
     public Unit? GetAny(int id) => (uint)(id - 1) < (uint)_byId.Count ? _byId[id - 1] : null;
     public IReadOnlyList<Unit> SeenBy(int team) => _seen[team];
     public void Issue(Command c) => _pending.Add(c);
+    /// <summary>The package a unit will be on once every order given so far has been carried out. Between two steps that can be another one than now.</summary>
+    public Package? PackageToBe(Unit u)
+    {
+        for (int i = _pending.Count - 1; i >= 0; i--) if (_pending[i] is { SetsPackage: true } c && c.Team == u.Team && !(c.Queue && u.Order.Kind != OrderKind.Idle) && c.Units.Contains(u.Id)) return c.Package; return u.Package;
+    }
 
     public static float Gap(Unit a, Unit b) => Vector2.Distance(a.Pos, b.Pos) - a.S.Radius - b.S.Radius;
 

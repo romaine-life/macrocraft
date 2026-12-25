@@ -26,7 +26,7 @@ public partial class BattleScreen
 {
     MouseNote _note = null!;
     /// <summary>What letting go of a held squad number brings back, or null when nothing would change.</summary>
-    public string? GoesBackTo => Visiting is >= 0 and var g && _visit.Was("squad" + g) is { } was && Named(was) is { } back && back != Squad(g) ? back : null;
+    public string? GoesBackTo => _visit.Visiting(Clock) is var (g, was) && Named(was) is { } back && back != Squad(g) ? back : null;
     static string Squad(int g) => "squad " + Keys.Map.Cap("squad" + g);
     /// <summary>A selection by its squad number if it has one, or null if nobody in it is left.</summary>
     string? Named(HashSet<int> was)

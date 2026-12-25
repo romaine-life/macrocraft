@@ -12,7 +12,7 @@ public partial class BattleScreen
         if (own.Where(id => World.Get(id)!.Horn is { Flag: Flag.Own } h && World.Get(h.Captain) != null).ToArray() is { Length: > 0 } led)
         {
             if (!led.Any(id => World.HornReady(World.Get(id)!))) { var h = World.Get(led[0])!.Horn!; No(h.Raised ? "He's lifting it now." : h.Rest > 0 ? $"He needs {MathF.Ceiling(h.Rest):0} more seconds to blow it again." : "He can't blow it right now."); return; }
-            if (!Started) Begin(); _acted = true; Give(new(0, OrderKind.Ability, led, View.Ground(_mouse), 0)); Stamp(); return;
+            if (!Started) Begin(); Acted(); Give(new(0, OrderKind.Ability, led, View.Ground(_mouse), 0)); Stamp(); return;
         }
         var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) { No("Nobody you selected has an ability."); return; }
         var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0; // or, for a keg, the enemy to go after
@@ -22,7 +22,7 @@ public partial class BattleScreen
         int free = ids.Count(id => World.Get(id) is { } u && (kind == UnitKind.Harpooner ? u.AbilityLeft <= 0 && !u.Helpless : kind == UnitKind.Keg && u.Fuse <= 0 && !World.OnItsWay(u.Order.Kind))) - (_asked.Tick == World.Tick ? _asked.N : 0);
         if (kind == UnitKind.Harpooner && free <= 0) { No("No hook is ready yet."); return; }
         if (!Started) Begin(); if (Running) _asked = (World.Tick, 1 + (_asked.Tick == World.Tick ? _asked.N : 0));
-        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Answer(kind.Value, true, 1);
+        Acted(); Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Answer(kind.Value, true, 1);
         // One press spends one of them, and how many are left matters most while the next one is being aimed.
         if (ids.Length > 1 && free > 0) _note.Say(kind == UnitKind.Keg ? free == 1 ? "The last keg" : $"{free - 1} more to send" : free == 1 ? "The last hook" : $"{free - 1} more ready");
     }

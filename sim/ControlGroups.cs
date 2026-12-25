@@ -51,21 +51,55 @@ public static class KindCycle
     }
 }
 
-/// <summary>Tap a key to switch. Hold it, and letting go puts things back.</summary>
-public sealed class HoldToBorrow<T> where T : class
+/// <summary>Tap a package key to switch. Hold it, and letting go gives back what each unit ran before.</summary>
+public sealed class HeldPackages
 {
     public const float HoldFor = 0.35f;
-    readonly Dictionary<string, (double At, T Was)> _down = new();
-    public void Down(string key, double now, T was) => _down[key] = (now, was);
-    /// <returns>What to put back, or null if the key was only tapped.</returns>
-    public T? Up(string key, double now) => _down.Remove(key, out var d) && now - d.At >= HoldFor ? d.Was : null;
-    /// <summary>Lets go of every key at once, for when their releases will never arrive. Gives what to put back, by key.</summary>
-    public List<(string Key, T Was)> UpAll(double now) { var held = _down.Where(d => now - d.Value.At >= HoldFor).Select(d => (d.Key, d.Value.Was)).ToList(); _down.Clear(); return held; }
-    /// <summary>What letting go of this key would put back, if it is held long enough.</summary>
-    public T? Was(string key) => _down.TryGetValue(key, out var d) ? d.Was : null;
-    public bool Held(string key, double now) => _down.TryGetValue(key, out var d) && now - d.At >= HoldFor;
-    public bool Any(double now) => _down.Values.Any(d => now - d.At >= HoldFor);
-    /// <summary>What will be put back for every key that is still held.</summary>
-    public IEnumerable<T> Out(double now) { foreach (var d in _down.Values) if (now - d.At >= HoldFor) yield return d.Was; }
-    public void Clear() => _down.Clear();
+    sealed record Loan(string Key, double At, Package? Lent, Dictionary<int, Package?> Before) { public bool Long(double now) => now - At >= HoldFor; }
+    readonly List<Loan> _down = new(); // In the order the keys went down.
+
+    /// <param name="before">Everybody the package goes to, and what they ran until now.</param>
+    public void Down(string key, double now, Package? lent, Dictionary<int, Package?> before) { _down.RemoveAll(l => l.Key == key); _down.Add(new(key, now, lent, before)); }
+    /// <param name="runs">The package a unit is on.</param>
+    /// <returns>Who gets which package back. Nobody, if the key was only tapped.</returns>
+    public Dictionary<int, Package?> Up(string key, double now, Func<int, Package?> runs)
+    {
+        var back = new Dictionary<int, Package?>(); int i = _down.FindIndex(l => l.Key == key); if (i < 0) return back; var over = _down[i]; _down.RemoveAt(i); if (!over.Long(now)) return back;
+        foreach (var (unit, before) in over.Before)
+        {
+            // Fingers roll: the next key is often down before this one comes up. What that one found was then only lent, so it gives back what was there before the loan.
+            if (_down.Skip(i).FirstOrDefault(l => l.Before.ContainsKey(unit)) is { } next) { if (ReferenceEquals(next.Before[unit], over.Lent)) next.Before[unit] = before; }
+            // Whoever has been put on something else since keeps it.
+            else if (ReferenceEquals(runs(unit), over.Lent) && !ReferenceEquals(before, over.Lent)) back[unit] = before;
+        }
+        return back;
+    }
+    /// <summary>Lets go of every key at once, for when their releases will never arrive.</summary>
+    public Dictionary<int, Package?> UpAll(double now, Func<int, Package?> runs) { var back = new Dictionary<int, Package?>(); while (_down.Count > 0) foreach (var (unit, p) in Up(_down[0].Key, now, runs)) back[unit] = p; return back; }
+    public bool Held(string key, double now) => _down.Exists(l => l.Key == key && l.Long(now));
+    /// <summary>Whether the package this unit is on goes back when a key comes up.</summary>
+    public bool Borrowed(int unit, Package? runs, double now) => _down.Exists(l => l.Long(now) && l.Before.ContainsKey(unit) && ReferenceEquals(runs, l.Lent));
+}
+
+/// <summary>Hold a squad's number while it gets an order, and letting go selects again whoever was selected before. After a tap, or without an order, the squad stays selected.</summary>
+public sealed class HeldSquads
+{
+    sealed class Visit { public int Squad; public double At; public HashSet<int> Before = new(); public bool Ordered; public bool Counts(double now) => Ordered && now - At >= HeldPackages.HoldFor; }
+    readonly List<Visit> _down = new(); // In the order the numbers went down.
+
+    public void Down(int squad, double now, IEnumerable<int> selected) { _down.RemoveAll(v => v.Squad == squad); _down.Add(new() { Squad = squad, At = now, Before = selected.ToHashSet() }); }
+    /// <summary>Whoever is selected got an order.</summary>
+    public void Ordered() { if (_down.Count > 0) _down[^1].Ordered = true; }
+    /// <returns>Whom to select again, or null to leave the selection as it is.</returns>
+    public HashSet<int>? Up(int squad, double now)
+    {
+        int i = _down.FindIndex(v => v.Squad == squad); if (i < 0) return null; var over = _down[i];
+        // Picked for good, so letting go of a number held since before that changes nothing any more either.
+        if (!over.Counts(now)) { _down.RemoveRange(0, i + 1); return null; }
+        // With a finger on the next number already, it is that one that leads back to before the first.
+        _down.RemoveAt(i); if (i == _down.Count) return over.Before; _down[i].Before = over.Before; return null;
+    }
+    public HashSet<int>? UpAll(double now) { HashSet<int>? back = null; while (_down.Count > 0) back = Up(_down[0].Squad, now); return back; }
+    /// <summary>The number that brings another selection back when it comes up, and who that is.</summary>
+    public (int Squad, HashSet<int> Before)? Visiting(double now) => _down.Count > 0 && _down[^1] is var v && v.Counts(now) ? (v.Squad, v.Before) : null;
 }
