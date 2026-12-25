@@ -23,21 +23,22 @@ public static class Terrain
 
     static readonly List<(string Key, Node3D Made)> Kept = new();
     /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant. Room for the whole campaign, because the main menu shows any of it.</summary>
-    public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow)
+    /// <param name="gates">Places a road should lead to.</param>
+    public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow, Vector2[]? gates = null)
     {
-        string key = $"{top} {w} {h} {string.Join(' ', walls)}"; int i = Kept.FindIndex(x => x.Key == key);
-        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top); Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
+        gates ??= []; string key = $"{top} {w} {h} {string.Join(' ', walls)} {string.Join(' ', gates)}"; int i = Kept.FindIndex(x => x.Key == key);
+        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top, gates); Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
         else { Kept.Add(Kept[i]); Kept.RemoveAt(i); i = Kept.Count - 1; }
         into.AddChild(Kept[i].Made.Duplicate());
     }
     public static void Forget() { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); }
 
-    static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top)
+    static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top, Vector2[] gates)
     {
         var look = TableLook.Of(top);
         int seed = (int)(w * 31 + h * 57) + walls.Length * 101; foreach (var q in walls) seed = seed * 17 + (int)(q.X * 3 + q.Y * 5 + q.W * 7 + q.H * 11);
         using var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
-        var paths = Paths(w, h, walls, n, seed);
+        var paths = Paths(w, h, walls, n, seed, gates);
 
         const int res = 6; int iw = (int)(w * res), ih = (int)(h * res); var px = new byte[iw * ih * 4];
         // Broad noise is sampled on a coarse grid; the shader adds the fine detail.
@@ -69,7 +70,7 @@ public static class Terrain
 
     // ------------------------------------------------------------------ paths
 
-    static List<Vector2[]> Paths(float w, float h, Wall[] walls, FastNoiseLite n, int seed)
+    static List<Vector2[]> Paths(float w, float h, Wall[] walls, FastNoiseLite n, int seed, Vector2[] gates)
     {
         var list = new List<Vector2[]>(); const int c = 48;
         Vector2[] Line(Func<float, Vector2> f)
@@ -89,6 +90,8 @@ public static class Terrain
         }
         list.Add(Line(t => new(t * w, h * .52f + n.GetNoise2D(t * w * .7f, 900) * h * .42f)));
         float at = w * (.32f + .36f * ((seed & 1023) / 1023f)); list.Add(Line(t => new(at + n.GetNoise2D(t * h, 400) * 7, t * h)));
+        // A gate stands across a road that comes from the middle.
+        foreach (var g in gates) { var mid = list[0][c / 2]; list.Add(Line(t => g.Lerp(mid, t) + (mid - g).Normalized().Orthogonal() * n.GetNoise2D(t * 24, 60 + g.Y) * 7 * MathF.Sin(t * MathF.PI))); }
         return list;
     }
     static float PathAt(List<Vector2[]> paths, float x, float y)

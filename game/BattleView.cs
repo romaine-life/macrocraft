@@ -8,7 +8,7 @@ public partial class BattleView : Node3D
     public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21, ZoomTo = 21;
     readonly Dictionary<int, UnitView> _views = new(); readonly List<Fallen> _fallen = new(); readonly List<(V2 P, Color C, float T)> _pings = new();
     readonly Dictionary<int, UnitFrame> _old = new(), _before = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
-    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(), Preview = new(); public int Hovered; /* How far past the edge of the table the camera may go. */ public float Slack; public bool HoverHostile; public Func<Package?, Color>? PackageTint; Effects _fx = null!; bool _jumped;
+    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(), Preview = new(); public int Hovered; /* How far past the edge of the table the camera may go. */ public float Slack; public bool HoverHostile; public Func<Package?, Color>? PackageTint; Effects _fx = null!; bool _jumped, _loud;
 
     sealed class UnitView
     {
@@ -36,7 +36,7 @@ public partial class BattleView : Node3D
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
         AddChild(new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
-        Terrain.Build(this, _w, _h, s.Walls, s.Table); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
+        Terrain.Build(this, _w, _h, s.Walls, s.Table, GatesOf(s).Select(g => new Vector2(g.At.X + g.Size.X / 2, g.At.Y + g.Size.Y / 2)).ToArray()); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
@@ -98,7 +98,7 @@ public partial class BattleView : Node3D
     public void MarkPath(V2 a, V2 b, Color c, float wide = .07f) => _fx.MarkPath(W(a, .045f), W(b, .045f), c, wide);
 
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
-    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); foreach (var (f, _, _) in _lost) f.QueueFree(); _lost.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
+    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); foreach (var (f, _, _) in _lost) f.QueueFree(); _lost.Clear(); foreach (var (m, _, _, _) in _slipping) m.Root.QueueFree(); _slipping.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
 
     /// <param name="k">How far from a to b. Below zero means b was brought forward for an order: everyone else is still on the way from <paramref name="older"/> to a.</param>
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
@@ -126,8 +126,8 @@ public partial class BattleView : Node3D
             else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : new("ff8a66", .85f), .07f, .3f, 1);
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
-        _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { Lower(_views[id]); _views[id].M.Root.QueueFree(); _views.Remove(id); }
-        Topple(dt); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
+        bool jumped = _jumped; _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { var v = _views[id]; Lower(v); if (jumped || !SlipThrough(v)) v.M.Root.QueueFree(); _views.Remove(id); }
+        Topple(dt); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); DrawGates(b, dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
         _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
     }
 
@@ -179,7 +179,7 @@ public partial class BattleView : Node3D
 
     public void Play(Frame f, bool sound)
     {
-        if (sound) Music.Feel(f); HearHearts(f, sound);
+        _loud = sound; if (sound) Music.Feel(f); HearHearts(f, sound);
         foreach (var e in f.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown) PlayHorn(e, sound); else if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;

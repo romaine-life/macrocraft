@@ -30,7 +30,7 @@ public partial class Effects : Node3D
         }
         _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
         // Painted marks come after the fog, which is drawn at 100: a goal is something the player knows, seen or not.
-        _markMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 101 }, MarkCap);
+        _markMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 102 }, MarkCap);
         var s = new Sculpt(); s.Rock(new(1, .8f, .9f), Vector3.Zero, new(Colors.White, .9f), new Random(2), 0, 5); _chipMesh = Make(s.Mesh(), Models.Paint, ChipCap);
         for (int i = 0; i < _lights.Length; i++) { var l = new OmniLight3D { LightColor = new("ff9a4a"), OmniRange = 7, LightEnergy = 0, Visible = false }; AddChild(l); _lights[i] = (l, 0); }
     }
@@ -67,6 +67,8 @@ public partial class Effects : Node3D
     public void Mark(Shape s, Vector3 at, float r, Color c, float wide, float more = 0, float energy = 1) => Put(_mark, ref _m, MarkCap, new(r, 0, 0), new(0, 0, r), Vector3.Up, at, c, (float)s, more, wide / MathF.Max(.1f, r), energy);
     /// <summary>A filled strip with a border as wide as asked for on every side.</summary>
     public void MarkStrip(Vector3 at, float halfX, float halfY, Color c, float wide, float fill) => Put(_mark, ref _m, MarkCap, new(halfX, 0, 0), new(0, 0, halfY), Vector3.Up, at, c, (float)Shape.Strip, fill, wide / halfX, wide / halfY);
+    /// <summary>A light that shines through the fog, facing the camera, for one frame.</summary>
+    public void Over(Shape s, Vector3 at, float r, Color c, float energy = 1) => Put(_mark, ref _m, MarkCap, _right * r, _up * r, -_look, at, c, (float)s, 0, 1, energy);
     /// <summary>A dashed line that flows from a to b.</summary>
     public void MarkPath(Vector3 a, Vector3 b, Color c, float wide)
     {

@@ -17,10 +17,12 @@ public sealed partial class Frame
     public bool[] Seen = []; public float Minerals;
     /// <summary>Share left of each mineral patch, or null when they never run out.</summary>
     public float[]? Ore;
+    /// <summary>How many enemies had got away or through a gate by now.</summary>
+    public int GotPast;
 
     public static Frame Of(World w)
     {
-        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count], Strength0 = w.AwayStrength[0], Strength1 = w.AwayStrength[1] };
+        var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count], Strength0 = w.AwayStrength[0], Strength1 = w.AwayStrength[1], GotPast = w.GotAway[1] };
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = w.Units[i];

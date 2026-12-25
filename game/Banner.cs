@@ -11,7 +11,7 @@ public partial class Banner : Node3D
     {
         _h = h; bool hound = h == Flag.Hound; var size = hound ? new Vector2(2.75f, 1.02f) : new Vector2(1.62f, 1.84f); AddChild(_staff); _staff.AddChild(new MeshInstance3D { Mesh = Pole(h), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // Drawn after the fog, so a captain in plain sight never has his flag hidden by mist behind him.
-        _m = new() { Shader = GD.Load<Shader>("res://shaders/banner.gdshader"), RenderPriority = 102 }; _m.SetShaderParameter("cloth", FlagArt.Cloth(h, team)); _m.SetShaderParameter("hanging", hound ? 0f : 1f); _m.SetShaderParameter("size", size);
+        _m = new() { Shader = GD.Load<Shader>("res://shaders/banner.gdshader"), RenderPriority = 103 }; _m.SetShaderParameter("cloth", FlagArt.Cloth(h, team)); _m.SetShaderParameter("hanging", hound ? 0f : 1f); _m.SetShaderParameter("size", size);
         _staff.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = size, SubdivideWidth = hound ? 30 : 10, SubdivideDepth = hound ? 4 : 10, Orientation = PlaneMesh.OrientationEnum.Z }, MaterialOverride = _m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = hound ? new(.04f, Tall - .1f - size.Y / 2, .03f) : new(0, Tall - .16f - size.Y / 2, .09f), CustomAabb = new(new(-4, -4, -2), new(8, 8, 4)) });
         // While the horn is up his animal stands in the air over him, over everything else.
         var art = FlagArt.Emblem(h); float wide = hound ? 3.1f : 2.1f; _air = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, BillboardKeepScale = true, NoDepthTest = true, AlbedoTexture = art, RenderPriority = 104 };
