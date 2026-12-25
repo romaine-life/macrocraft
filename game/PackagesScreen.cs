@@ -35,6 +35,6 @@ public partial class PackagesScreen : CanvasLayer
     }
     void Note() { if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; if (_changed && _battle.Started && (_restart == null || !IsInstanceValid(_restart))) _keys.AddChild(_restart = Ui.Btn("Start over now", () => { var s = _battle.Sc; Shut(); Main.I.Fight(s); })); }
 
-    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); QueueFree(); }
+    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
 }

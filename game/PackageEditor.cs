@@ -38,6 +38,9 @@ public partial class PackageEditor : VBoxContainer
         if (ReferenceEquals(p, P)) return; P = p; _undo.Clear(); _redo.Clear(); _last = p?.ToJson() ?? ""; if (IsInsideTree()) { Rebuild(); _scroll.ScrollVertical = 0; }
     }
 
+    /// <summary>Draws the package again if it was changed somewhere else, so no card is left pointing at a rule that has moved or gone.</summary>
+    public bool Reread() { if (P is not { } p || p.ToJson() == _last) return false; P = null; Show(p); return true; }
+
     // ------------------------------------------------------------------ changes
 
     /// <summary>Every change goes through here, so a shipped package is copied before its first change and undo always works.</summary>

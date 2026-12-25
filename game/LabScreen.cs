@@ -133,6 +133,8 @@ public partial class LabScreen : Control
         if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, Sc.Squads.Count).Any(i => Sc.Squads[i].Team != Sc.Squads[_sel].Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
         _fight.Packages[_sel] = p; Pick(_sel); NewLine(); Dirty(); if (_fork < 0) Rerun(_seed);
     }
+    /// <summary>The packages screen was open over the lab and may have changed what is on show.</summary>
+    public void Reread() { if (!_edit.Reread()) return; Dirty(); if (_fork < 0) Rerun(_seed); }
     void Swapped(Package old, Package now) { _from[now] = old.Name; for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }
 
     void ToBattle()
@@ -246,7 +248,9 @@ public partial class LabScreen : Control
 
     void Drilled(Test t)
     {
-        if (_drill == null || !t.Fixed.Result.Passed) return; if (RulesOf(t.B.Fight.Packages[_sel]) == RulesOf(_drill.Answer)) return;
+        if (_drill == null || !t.Fixed.Result.Passed) return; var used = t.B.Fight.Packages; if (Ours(Sc).All(i => RulesOf(used[i]) == RulesOf(_drill.Answer))) return;
+        // Trying other enemies is welcome, but beating an easier one does not solve the drill.
+        if (Enumerable.Range(0, used.Length).Any(i => Sc.Squads[i].Team == 1 && RulesOf(used[i]) != RulesOf(Sc.Squads[i].Package))) return;
         bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (first) Sfx.Play("win", .7f); Profile.Save();
     }
     static string RulesOf(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
