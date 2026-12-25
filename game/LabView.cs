@@ -1,0 +1,134 @@
+using Godot; using Macrocraft.Sim;
+using V2 = System.Numerics.Vector2;
+namespace Macrocraft.Game;
+
+/// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
+public sealed class Take
+{
+    public readonly LabFight Fight; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
+    public Take(LabFight f, Tuning t, ulong seed)
+    {
+        Fight = f; Result = f.Run(t, seed, Rec); Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
+    }
+    public int Last => Rec.Frames.Count - 1;
+}
+
+/// <summary>A window onto a lab run, with its own small 3D world, so two can play next to each other.</summary>
+public partial class LabView : Control
+{
+    readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
+    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked;
+    /// <summary>The player clicked a unit, or empty ground (zero).</summary>
+    public event Action<int>? Clicked;
+
+    public LabView()
+    {
+        ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new Marks(this)).Full());
+    }
+
+    public void Load(Take t)
+    {
+        if (_for != t.Fight.Scenario) { _view?.QueueFree(); _port.AddChild(_view = new BattleView()); _view.SetUp(t.Fight.Scenario); _for = t.Fight.Scenario; _snap = true; }
+        Take = t; Seek(0); _snap = true;
+    }
+    public void Seek(int at) { if (Take == null) return; At = Math.Clamp(at, 0, Take.Last); _prev = _now = Take.Rec.Frames[At]; _view!.Reset(); }
+    /// <summary>One simulation step forward. False at the end.</summary>
+    public bool Step() { if (Take == null || At >= Take.Last) { _prev = _now; return false; } _prev = _now; _now = Take.Rec.Frames[++At]; _view!.Play(_now, Sound); return true; }
+    public Frame? Now => _now;
+
+    public void Draw(float k, float dt, float real)
+    {
+        if (_view == null || _now == null) return; Follow(real); _view.Selected.Clear(); if (Picked != 0) _view.Selected.Add(Picked); _view.Draw(_prev!, _now, k, dt, true); _marks.QueueRedraw();
+    }
+
+    /// <summary>Keeps everyone still fighting in the picture.</summary>
+    void Follow(float dt)
+    {
+        if (_now!.Units.Length == 0) return; float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; foreach (var u in _now.Units) { x0 = Math.Min(x0, u.Pos.X); x1 = Math.Max(x1, u.Pos.X); y0 = Math.Min(y0, u.Pos.Y); y1 = Math.Max(y1, u.Pos.Y); }
+        float aspect = Size.X / Math.Max(1, Size.Y), z = Math.Clamp(Math.Max((x1 - x0 + 5) / (.66f * aspect), (y1 - y0 + 6) / .8f), 12, 55) * _zoom; var c = new Vector2((x0 + x1) / 2, (y0 + y1) / 2); float s = _snap ? 1 : 1 - MathF.Exp(-dt * 2.5f); _snap = false;
+        _view!.Focus = _view.Focus.Lerp(c, s); _view.Zoom = Mathf.Lerp(_view.Zoom, z, s);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { Pressed: true } b) return;
+        if (b.ButtonIndex == MouseButton.WheelUp) _zoom = Math.Max(.4f, _zoom * .9f); else if (b.ButtonIndex == MouseButton.WheelDown) _zoom = Math.Min(1.8f, _zoom * 1.1f);
+        else if (b.ButtonIndex == MouseButton.Left && _now != null && _view != null)
+        {
+            int best = 0; float bd = 36; foreach (var u in _now.Units) { float d = _view.Screen(u.Pos, .5f).DistanceTo(b.Position); if (d < bd) { bd = d; best = u.Id; } } Clicked?.Invoke(best);
+        }
+        else return; AcceptEvent();
+    }
+
+    static string Short(string s) { int i = s.IndexOf(','); return i < 0 ? s : s[..i]; }
+
+    /// <summary>Health bars, and what each unit is doing in words. Neighbours doing the same thing share one label.</summary>
+    sealed partial class Marks : Control
+    {
+        readonly LabView _v; public Marks(LabView v) { _v = v; MouseFilter = MouseFilterEnum.Ignore; }
+        sealed class Tag { public string S = ""; public int Team, N; public Vector2 Sum; public float Top = 1e9f; public bool Hot; public Vector2 Mid => Sum / N; }
+        public override void _Draw()
+        {
+            var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>();
+            foreach (var u in f.Units)
+            {
+                if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind >= UnitKind.Depot ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
+                if (share < .999f || u.Id == _v.Picked) { DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs); }
+                if (u.ShellComing) DrawString(font, p + new Vector2(-4, -4), "!", HorizontalAlignment.Left, -1, 24, Ui.Accent);
+                if (!_v.Labels || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;
+                string s = Short(RuleText.DescribeAct(u.Package[u.Part][u.Rule])); bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
+            }
+            var placed = new List<Rect2>();
+            foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))
+            {
+                string s = t.N > 1 ? $"{t.S}  ×{t.N}" : t.S; var z = font.GetStringSize(s, HorizontalAlignment.Left, -1, 15); var r = new Rect2(t.Mid.X - z.X / 2 - 6, t.Top - 28, z.X + 12, 21); r.Position = new(Math.Clamp(r.Position.X, 4, Math.Max(4, Size.X - r.Size.X - 4)), Math.Max(44, r.Position.Y));
+                for (int tries = 0; tries < 12 && placed.Any(q => q.Intersects(r)); tries++) r.Position = new(r.Position.X, tries < 6 ? r.Position.Y - 23 : r.Position.Y + (tries == 6 ? 23 * 7 : 23)); placed.Add(r);
+                var c = t.Team == 0 ? new Color("16324d") : new("4a2015"); DrawStyleBox(Ui.Box(c with { A = .88f }, 0, 4, t.Hot ? Ui.Accent : t.Team == 0 ? Ui.Mine : Ui.Theirs), r); DrawString(font, r.Position + new Vector2(6, 16), s, HorizontalAlignment.Left, -1, 15, Colors.White);
+            }
+        }
+    }
+}
+
+/// <summary>The fight as a line: how much of the strength on the field is ours, moment by moment. Click or drag to go there.</summary>
+public partial class Timeline : Control
+{
+    public Take? A, B; public int At; public event Action<int>? Sought; bool _held;
+    public Timeline() { CustomMinimumSize = new(300, 58); MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment."; }
+    public int Last => Math.Max(A?.Last ?? 0, B?.Last ?? 0);
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m && _held) Go(m.Position.X);
+    }
+    void Go(float x) => Sought?.Invoke((int)(Math.Clamp(x / Size.X, 0, 1) * Last));
+    public override void _Draw()
+    {
+        float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(new("4a2a20"), 0, 4), new(0, 0, w, h)); if (A == null) return; int last = Math.Max(1, Last); float X(int i) => w * i / last;
+        Vector2[] Line(Take t) { int n = Math.Max(2, Math.Min((int)(w / 3), t.Share.Length)); var p = new Vector2[n]; for (int k = 0; k < n; k++) { int i = k * (t.Share.Length - 1) / (n - 1); p[k] = new(X(i), 3 + (h - 6) * (1 - t.Share[i])); } return p; }
+        var a = Line(A); for (int i = 0; i + 1 < a.Length; i++) DrawColoredPolygon([a[i], a[i + 1], new(a[i + 1].X, h - 1), new(a[i].X, h - 1)], new("28527e")); DrawPolyline(a, new("8cc4ff"), 2, true); if (X(A.Last) < w - 2) DrawRect(new(X(A.Last), 0, w - X(A.Last), h), Ui.Ink with { A = .75f });
+        DrawDashedLine(new(0, h / 2), new(w, h / 2), new(1, 1, 1, .25f), 1, 6); if (B != null) DrawPolyline(Line(B), Ui.Accent with { A = .85f }, 2, true);
+        if (A.Last > 10) { float t = X(A.Turn); DrawLine(new(t, 0), new(t, h), Colors.White with { A = .8f }, 1.5f); DrawColoredPolygon([new(t - 6, 0), new(t + 6, 0), new(t, 9)], Colors.White); }
+        DrawRect(new(X(At) - 1.5f, 0, 3, h), Ui.Accent);
+    }
+}
+
+/// <summary>A hundred small squares, one per varied run. Red ones can be clicked to watch.</summary>
+public partial class RunGrid : Control
+{
+    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
+    public RunGrid() { CustomMinimumSize = new(Cols * 21, 5 * 21); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    public void Show(IReadOnlyList<LabResult> r) { _r = r; QueueRedraw(); }
+    int Hit(Vector2 p) { int i = (int)(p.Y / 21) * Cols + (int)(p.X / 21); return p.X < 0 || p.X >= Cols * 21 || i < 0 || i >= _r.Count ? -1 : i; }
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseMotion m) { _over = Hit(m.Position); MouseDefaultCursorShape = _over >= 0 ? CursorShape.PointingHand : CursorShape.Arrow; TooltipText = _over < 0 ? "" : $"{(_r[_over].Passed ? "Success" : _r[_over].Won ? "Won, but missed the goal" : "Lost")}: {_r[_over].Left} of yours left after {_r[_over].Seconds:0} seconds. Click to watch."; QueueRedraw(); }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b && Hit(b.Position) is var i and >= 0) { AcceptEvent(); Sfx.Play("click"); Clicked?.Invoke(_r[i].Seed); }
+    }
+    public override void _Draw()
+    {
+        for (int i = 0; i < Total; i++)
+        {
+            var r = new Rect2(i % Cols * 21 + 1, i / Cols * 21 + 1, 18, 18); var c = i >= _r.Count ? new Color("2a333a") : _r[i].Passed ? new("4d8a4a") : _r[i].Won ? new("b08a35") : new("c4512f"); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+        }
+    }
+}

@@ -9,6 +9,8 @@ public sealed class Profile
     public List<string> PackageJson { get; set; } = new();
     /// <summary>Names of the packages on the four keys, per fight.</summary>
     public Dictionary<string, string[]> Slots { get; set; } = new();
+    /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
+    public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; }
 
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
@@ -28,7 +30,7 @@ public sealed class Profile
     }
 
     /// <summary>Packages on offer in a fight: the ones it gives you, then your own once editing is unlocked.</summary>
-    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given.Where(g => Mine.All(m => m.Name != g.Name))).ToList() : s.Given.ToList();
+    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(Packages.Starter()).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
 
     public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
 
@@ -41,4 +43,8 @@ public sealed class Profile
         return r;
     }
     public static void SetSlot(Scenario s, int i, Package? p) { var cur = SlotsFor(s); cur[i] = p; I.Slots[s.Id] = cur.Select(x => x?.Name ?? "").ToArray(); Save(); }
+    /// <summary>Keeps a renamed package on the keys it was on.</summary>
+    public static void Renamed(string old, string now) { foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; Save(); }
+    /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>
+    public static bool Knows(Scenario s) => I.LostTo.Contains(s.Id) || I.Won.Contains(s.Id);
 }

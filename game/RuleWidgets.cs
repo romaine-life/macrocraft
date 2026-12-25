@@ -1,0 +1,101 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>A slider small enough to sit inside a sentence: the number is on it, and dragging or the wheel changes it.</summary>
+public partial class NumberChip : Control
+{
+    readonly float _min, _max, _step; readonly string _unit; bool _held, _over; public float Value { get; private set; }
+    /// <summary>Raised on every change. The flag is false while still dragging.</summary>
+    public event Action<float, bool>? Moved; double _wheel;
+    public NumberChip(float value, float min, float max, float step, string unit = "", float width = 92)
+    {
+        (_min, _max, _step, _unit) = (min, Math.Max(max, value), step, unit); Value = value; CustomMinimumSize = new(width, 32); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseDefaultCursorShape = CursorShape.Hsize; TooltipText = "Drag, or use the mouse wheel";
+        MouseEntered += () => { _over = true; QueueRedraw(); }; MouseExited += () => { _over = false; QueueRedraw(); };
+    }
+    public static string Text(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    public void Show(float v) { Value = v; QueueRedraw(); }
+    void To(float v, bool done) { v = Math.Clamp(_min + MathF.Round((v - _min) / _step) * _step, _min, _max); if (MathF.Abs(v - Value) < _step * .01f && !done) return; Value = MathF.Round(v, 4); QueueRedraw(); Moved?.Invoke(Value, done); }
+    public override void _GuiInput(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } b: _held = b.Pressed; if (b.Pressed) At(b.Position.X, false); else To(Value, true); AcceptEvent(); break;
+            case InputEventMouseMotion m when _held: At(m.Position.X, false); AcceptEvent(); break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }: To(Value + _step, false); _wheel = .35; AcceptEvent(); break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }: To(Value - _step, false); _wheel = .35; AcceptEvent(); break;
+        }
+    }
+    // A run of wheel clicks counts as one change.
+    public override void _Process(double dt) { if (_wheel > 0 && (_wheel -= dt) <= 0) To(Value, true); }
+    void At(float x, bool done) => To(_min + Math.Clamp((x - 5) / (Size.X - 10), 0, 1) * (_max - _min), done);
+    public override void _Draw()
+    {
+        float k = _max <= _min ? 0 : (Value - _min) / (_max - _min), w = Size.X, h = Size.Y; bool hot = _over || _held;
+        DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : new("6b5c2e")), new(0, 0, w, h)); if (k > 0) DrawStyleBox(Ui.Box(new(hot ? "9a7f35" : "6f5d2b"), 0, 4), new(2, 2, Math.Max(4, (w - 4) * k), h - 4));
+        DrawRect(new(2 + (w - 4) * k - 2, 4, 3, h - 8), Ui.Accent);
+        var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, 18); var at = new Vector2((w - z.X) / 2, h / 2 + 6.5f); DrawStringOutline(f, at, s, HorizontalAlignment.Left, -1, 18, 5, new(0, 0, 0, .7f)); DrawString(f, at, s, HorizontalAlignment.Left, -1, 18, Colors.White);
+    }
+}
+
+public enum Icon { Up, Down, Copy, Trash, On, Off, Grip, Undo, Redo, Play, Pause, First, Close, StepBack, StepOn }
+
+/// <summary>A small square button with a drawn symbol, so no font has to have it.</summary>
+public partial class IconBtn : Button
+{
+    readonly Func<Icon> _icon; readonly Color? _tint;
+    public IconBtn(Func<Icon> icon, string tip, Action a, float size = 32, Color? tint = null)
+    {
+        _icon = icon; _tint = tint; TooltipText = tip; CustomMinimumSize = new(size, size); FocusMode = FocusModeEnum.None; SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        AddThemeStyleboxOverride("normal", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("disabled", Ui.Box(Colors.Transparent, 2)); AddThemeStyleboxOverride("hover", Ui.Box(new("3a4751"), 2)); AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 2)); Pressed += () => { Sfx.Play("click"); a(); };
+    }
+    public IconBtn(Icon icon, string tip, Action a, float size = 32, Color? tint = null) : this(() => icon, tip, a, size, tint) { }
+    public override void _Draw() => Paint(this, _icon(), Size / 2, Math.Min(Size.X, Size.Y) * .26f, Disabled ? new("4d575d") : IsHovered() ? Colors.White : _tint ?? Ui.Dim);
+    public static void Paint(CanvasItem c, Icon i, Vector2 o, float r, Color k)
+    {
+        Vector2 P(float x, float y) => o + new Vector2(x, y) * r; void L(params Vector2[] p) => c.DrawPolyline(p, k, 2.2f, true); void F(params Vector2[] p) => c.DrawColoredPolygon(p, k);
+        switch (i)
+        {
+            case Icon.Up: L(P(-.9f, .45f), P(0, -.5f), P(.9f, .45f)); break;
+            case Icon.Down: L(P(-.9f, -.45f), P(0, .5f), P(.9f, -.45f)); break;
+            case Icon.Copy: L(P(-.9f, -.9f), P(.35f, -.9f), P(.35f, .4f), P(-.9f, .4f), P(-.9f, -.9f)); L(P(.35f, -.4f), P(.9f, -.4f), P(.9f, .95f), P(-.35f, .95f), P(-.35f, .4f)); break;
+            case Icon.Trash: L(P(-1, -.6f), P(1, -.6f)); L(P(-.35f, -.6f), P(-.35f, -1), P(.35f, -1), P(.35f, -.6f)); L(P(-.75f, -.6f), P(-.6f, 1), P(.6f, 1), P(.75f, -.6f)); break;
+            case Icon.Close: L(P(-.8f, -.8f), P(.8f, .8f)); L(P(.8f, -.8f), P(-.8f, .8f)); break;
+            case Icon.On: case Icon.Off:
+            {
+                bool on = i == Icon.On; var b = Ui.Box(on ? new("3f6b3c") : Ui.Ink, 0, 9, on ? Ui.Good : new("5a666d")); c.DrawStyleBox(b, new(o - new Vector2(r * 1.55f, r * .85f), new(r * 3.1f, r * 1.7f))); c.DrawCircle(o + new Vector2(on ? r * .75f : -r * .75f, 0), r * .6f, on ? Colors.White : new("8b979d"), true, -1, true); break;
+            }
+            case Icon.Grip: for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x += 2) c.DrawCircle(P(x * .4f, y * .75f), 2, k); break;
+            case Icon.Undo: case Icon.Redo: { float s = i == Icon.Undo ? 1 : -1; c.DrawArc(P(0, .15f), r * .85f, s > 0 ? -2.6f : -.55f, s > 0 ? 1.4f : -4.5f, 20, k, 2.2f, true); F(P(-1.25f * s, -.6f), P(-.35f * s, -.75f), P(-.85f * s, .2f)); break; }
+            case Icon.Play: F(P(-.6f, -.95f), P(.95f, 0), P(-.6f, .95f)); break;
+            case Icon.Pause: c.DrawRect(new(P(-.75f, -.9f), new(r * .5f, r * 1.8f)), k); c.DrawRect(new(P(.25f, -.9f), new(r * .5f, r * 1.8f)), k); break;
+            case Icon.First: c.DrawRect(new(P(-.9f, -.9f), new(r * .3f, r * 1.8f)), k); F(P(.85f, -.95f), P(-.5f, 0), P(.85f, .95f)); break;
+            case Icon.StepBack: L(P(.4f, -.8f), P(-.45f, 0), P(.4f, .8f)); break; case Icon.StepOn: L(P(-.4f, -.8f), P(.45f, 0), P(-.4f, .8f)); break;
+        }
+    }
+}
+
+/// <summary>A card over a dimmed screen. Escape or a click outside closes it.</summary>
+public partial class Modal : CanvasLayer
+{
+    static readonly List<Modal> Open = new(); public static Modal? Top { get { Open.RemoveAll(m => !IsInstanceValid(m)); return Open.LastOrDefault(); } }
+    public readonly VBoxContainer Body = new(); readonly PanelContainer _card = new(); public event Action? Closed; bool _done;
+    public Modal(string title, string? sub = null, float width = 0)
+    {
+        Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Ui.Theme }; AddChild(back.Full()); back.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
+        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(mid.Full()); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 22, 8, Ui.Line)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
+        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); Body.AddChild(new HBoxContainer().With(words, new IconBtn(Icon.Close, "Close (Escape)", Close, 40)));
+    }
+    public Modal On(Node host) { Open.Add(this); host.GetTree().Root.AddChild(this); return this; }
+    public void Close() { if (_done) return; _done = true; Open.Remove(this); QueueFree(); Closed?.Invoke(); }
+    public override void _ExitTree() => Open.Remove(this);
+    public override void _Input(InputEvent e) { if (Top == this && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }
+
+    /// <summary>One choice: what it is, and a line about it.</summary>
+    public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null)
+    {
+        var b = new Button { FocusMode = Control.FocusModeEnum.None, Text = "" }; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 0); b.AddChild(v.Full()); v.OffsetLeft = 12; v.OffsetRight = -12; v.OffsetTop = 6; v.OffsetBottom = -6;
+        var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
+        void Fit() => b.CustomMinimumSize = new(0, v.GetCombinedMinimumSize().Y + 14); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
+        b.AddThemeStyleboxOverride("normal", Ui.Box(current ? new("3a3622") : Ui.Raised, 4, 5, current ? Ui.Accent : new("38444c"))); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
+    }
+}

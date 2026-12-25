@@ -1,0 +1,36 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>Cards for choosing a package, and for reading one without changing it.</summary>
+public static class PackagePicker
+{
+    /// <summary>Packages of enemies the player has met, one of each name, with the fight they came from.</summary>
+    public static List<(Package P, string From)> Enemies() => Campaign.All.Where(Profile.Knows).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (P: q.Package!, From: s.Title))).DistinctBy(x => x.P.Name).ToList();
+    public static List<Package> Shipped() => Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).DistinctBy(p => p.Name).ToList();
+
+    public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action Go)? extra = null)
+    {
+        var m = new Modal(title, sub, 1320); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 20); void Done(Package? p) { m.Close(); got(p); }
+        VBoxContainer Col(string name)
+        {
+            var outer = new VBoxContainer().Fill(); outer.AddChild(Ui.Label(name, 20, Ui.Accent)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);
+            outer.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 600), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad)); row.AddChild(outer); return v;
+        }
+        Button One(Package p, string help) => Modal.Choice(p.Name, help, () => Done(p), ReferenceEquals(p, now));
+        var mine = Col("Yours"); if (extra is { } x) mine.AddChild(Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go(); }));
+        mine.AddChild(Modal.Choice("+ New package", "Starts empty.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
+        var ship = Col("From the game"); foreach (var p in (here ?? []).Concat(Shipped()).DistinctBy(p => p.Name)) ship.AddChild(One(p, p.Note)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null));
+        var foes = Col("Learned from enemies"); var known = Enemies(); foreach (var (p, from) in known) foes.AddChild(One(p, $"{p.Note} From {from}.")); if (known.Count == 0) foes.AddChild(Ui.Label("Finish a campaign fight, won or lost, and the packages its enemies used show up here.", 17, Ui.Dim, true));
+        m.Body.AddChild(row); m.On(host);
+    }
+
+    public static void Read(Node host, Package p, string? useText = null, Action? use = null)
+    {
+        var m = new Modal(p.Name, p.Note, 760); foreach (var part in Enum.GetValues<Part>())
+        {
+            if (p[part].Count == 0) continue; m.Body.AddChild(Ui.Label(RuleGuide.PartTitle(part), 20, Ui.Accent)); int n = 0; bool any = false;
+            foreach (var r in p[part].Where(r => r.On)) { string s = RuleText.Describe(r); if (!r.IsAim && !any && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; any |= !r.IsAim; m.Body.AddChild(Ui.Label($"{++n}.  {s}", 18, r.IsAim ? PackageEditor.AimTint : null, true)); }
+        }
+        if (use != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn(useText!, () => { m.Close(); use(); }, 19))); m.On(host);
+    }
+}

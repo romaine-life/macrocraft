@@ -1,0 +1,40 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>All packages in one place, over whatever is on screen. In a fight that allows it, also what is on the four keys.</summary>
+public partial class PackagesScreen : CanvasLayer
+{
+    static PackagesScreen? _open; readonly PackageEditor _edit = new(); readonly VBoxContainer _list = new(); readonly HBoxContainer _keys = new(); readonly Label _note = Ui.Label("", 18, Ui.Accent, true); Button? _restart; bool _was, _changed; BattleScreen? _battle; Package? _now;
+    public static void Toggle() { if (_open != null) _open.Shut(); else Main.I.AddChild(_open = new PackagesScreen()); }
+
+    public override void _Ready()
+    {
+        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink with { A = .97f }, Theme = Ui.Theme }; AddChild(back.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); pad.AddThemeConstantOverride("margin_top", 30); pad.AddThemeConstantOverride("margin_bottom", 30); back.AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 14); pad.AddChild(page);
+        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Packages", 40), Ui.Label("A package is what your units do without being told: when they attack, when they're left alone, and by reflex.", 19, Ui.Dim, true)), new IconBtn(Icon.Close, "Close (F4)", Shut, 46)));
+        if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 12, 6, Ui.Line)); page.AddChild(p.With(_keys)); _keys.AddThemeConstantOverride("separation", 12); }
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 24); page.AddChild(body); var pad2 = new MarginContainer().Fill(); pad2.AddThemeConstantOverride("margin_right", 14); _list.AddThemeConstantOverride("separation", 6); body.AddChild(new ScrollContainer { CustomMinimumSize = new(520, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad2.With(_list.Fill())));
+        var right = new PanelContainer().Fill(); right.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 18, 6, Ui.Line)); body.AddChild(right.With(_edit)); _edit.Empty = "Choose a package on the left to read or change it.";
+        _edit.Changed += () => { _changed = true; Names(); Note(); }; _edit.Copied += (old, now) => { _now = now; if (_battle is { Sc.CanEdit: true } b) { var slots = Profile.SlotsFor(b.Sc); for (int i = 0; i < 4; i++) if (slots[i]?.Name == old.Name) Profile.SetSlot(b.Sc, i, now); } List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
+        Choose(_battle != null ? Profile.SlotsFor(_battle.Sc).FirstOrDefault(p => p != null) : Profile.Mine.FirstOrDefault() ?? PackagePicker.Shipped()[0]);
+    }
+    void Choose(Package? p) { _now = p; _edit.Show(p); List(); Keys(); }
+    void Names() { List(); Keys(); }
+
+    void List()
+    {
+        _list.Clear(); void Group(string s) => _list.AddChild(Ui.Label(s, 20, Ui.Accent)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => Choose(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
+        Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) One(p, p.Note);
+        Group("From the game"); foreach (var p in PackagePicker.Shipped()) One(p, p.Note); var foes = PackagePicker.Enemies(); if (foes.Count > 0) { Group("Learned from enemies"); foreach (var (p, from) in foes) One(p, $"{p.Note} From {from}."); }
+    }
+
+    void Keys()
+    {
+        if (_battle == null) return; _keys.Clear(); var sc = _battle.Sc; if (!sc.CanEdit) { _keys.AddChild(Ui.Label($"{sc.Title} hands you its packages. From fight 5 on you can bring your own.", 19, Ui.Accent)); return; }
+        _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{"QWER"[i]}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {"QWER"[k]}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
+        _keys.AddChild(_note.GetParent() == null ? _note.Fill() : _note); Note();
+    }
+    void Note() { if (_battle == null) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; if (_changed && _battle.Started && (_restart == null || !IsInstanceValid(_restart))) _keys.AddChild(_restart = Ui.Btn("Start over now", () => { var s = _battle.Sc; Shut(); Main.I.Fight(s); })); }
+
+    void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); QueueFree(); }
+    public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
+}
