@@ -26,7 +26,7 @@ public static class ChallengeSolutions
     /// <summary>Goes for whoever can hurt the porter and walks on past the bait.</summary>
     public static readonly Package Bodyguard = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 9, UnitKind.Runner)), T(Act.AimType, UnitKind.Brawler, C(Cond.EnemyWithin, 9, UnitKind.Brawler)), V(Act.Chase, 3f, C(Cond.Reloading), C(Cond.TargetWithin, 8)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Runner)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Brawler)), R(Act.Continue));
 
-    /// <summary>One moment of the plan. A squad that is told to stay is not sent after the next enemy when it runs out of orders. With means it walks beside the porter, that far from it. Ring means it is steered back into the ring whenever too many have drifted out. Kill means clicking the nearest enemy of that kind.</summary>
+    /// <summary>One moment of the plan. A squad that is told to stay is not sent after the next enemy when it runs out of orders. With means it walks beside the porter, that far from it. Ring means it is steered back into the ring whenever too many have drifted out. Kill means clicking the nearest enemy of that kind, as soon as one can be seen.</summary>
     public sealed record Step(float At, int Group, Package? Package = null, Vector2? Attack = null, Vector2? Move = null, bool Stay = false, Vector2? With = null, bool Ring = false, UnitKind? Kill = null);
 
     public static readonly Dictionary<string, Step[]> For = new()
@@ -39,7 +39,7 @@ public static class ChallengeSolutions
         ["mind-the-corners"] = [new(0, 1, Packages.Press(), Stay: true), new(0, 2, null, Move: new(23, 14), Stay: true), new(0, 3, null, Move: new(8, 15), Stay: true), new(0, 4, null, Stay: true), new(11, 3, null, Move: new(38, 16), Stay: true), new(13, 1, Packages.Press(), Move: new(17, 15), Stay: true), new(14, 4, null, Move: new(21, 15), Stay: true), new(25, 4, null, Move: new(53, 14), Stay: true), new(27, 1, Packages.Press(), Move: new(30, 15), Stay: true), new(39, 1, Packages.LooseOrder())],
         ["the-slow-walk"] = [new(0, 1, Bodyguard, With: new(2, 0)), new(0, 2, Bodyguard, With: new(-2, 0))],
         ["before-the-bell"] = [new(0, 1, Packages.Sidestep(), Move: new(41, 32), Stay: true), new(0, 2, Packages.Pack(), Move: new(61, 27)), new(13, 1, Packages.Sidestep()), new(35, 1, Packages.Press(), Stay: true)],
-        ["dead-air"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, null, Move: new(36, 5), Stay: true), new(8, 2, null, Kill: UnitKind.Jammer), new(8, 1, Packages.Kite(), Move: new(6, 30), Stay: true), new(12, 1, Packages.Kite())],
+        ["dead-air"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, null, Stay: true), new(11.5f, 2, null, Kill: UnitKind.Jammer), new(12.3f, 1, Packages.Kite(), Move: new(6, 28), Stay: true), new(17, 1, Packages.Kite())],
         ["the-way-out"] = [new(0, 1, Smart, Attack: new(32, 50), Stay: true), new(0, 2, Packages.Encircle(), Attack: new(32, 50), Stay: true), new(0, 3, Packages.Bulwark(), Attack: new(32, 45), Stay: true), new(12, 3, Packages.Bulwark(), Move: new(32, 42), Stay: true), new(12, 1, Smart), new(12, 2, Packages.Encircle())],
         ["four-gates"] = [new(0, 1, Smart), new(0, 2, Packages.Kite()), new(0, 3, LobberKiller), new(0, 4, Packages.Encircle())],
         ["the-big-one"] = [new(0, 1, Packages.Bulwark(), Attack: new(30, 28), Stay: true), new(0, 2, Packages.Encircle(), Move: new(26, 28), Stay: true), new(0, 3, Smart, Move: new(22, 28), Stay: true), new(0, 4, Packages.Bombard(), Move: new(17, 28), Stay: true), new(0, 5, LobberKiller, Move: new(14, 44), Stay: true), new(0, 6, Packages.PatchUp(), Move: new(20, 28), Stay: true), new(14, 1, Packages.Bulwark()), new(14, 2, Packages.Encircle()), new(14, 3, Smart), new(14, 4, Packages.Bombard()), new(14, 6, Packages.PatchUp()), new(20, 5, LobberKiller)],
@@ -52,10 +52,13 @@ public static class ChallengeSolutions
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
             {
-                todo.Remove(st); if (!w.StartGroups.TryGetValue(st.Group, out var g)) continue; var ids = g.ToArray(); if (st.Stay) stay.Add(st.Group); else stay.Remove(st.Group); with.Remove(st.Group); if (st.Ring) ring.Add(st.Group); else ring.Remove(st.Group);
+                if (!w.StartGroups.TryGetValue(st.Group, out var g)) { todo.Remove(st); continue; } var ids = g.ToArray();
+                // A click needs something to click: the step waits until the squad's side can see one.
+                Unit? prey = null; if (st.Kill is { } kind) { var one = g.Select(w.Get).FirstOrDefault(u => u != null); if (one == null) { todo.Remove(st); continue; } prey = w.SeenBy(0).Where(u => u.Kind == kind).MinBy(u => Vector2.Distance(u.Pos, one.Pos)); if (prey == null) continue; }
+                todo.Remove(st); if (st.Stay) stay.Add(st.Group); else stay.Remove(st.Group); with.Remove(st.Group); if (st.Ring) ring.Add(st.Group); else ring.Remove(st.Group);
                 w.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: st.Package)); if (st.With is { } off) with[st.Group] = off;
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, ids, mv));
-                if (st.Kill is { } kind && g.Select(w.Get).FirstOrDefault(u => u != null) is { } one && w.Units.Where(u => u.Team == 1 && u.Kind == kind).MinBy(u => Vector2.Distance(u.Pos, one.Pos)) is { } prey) w.Issue(new(0, OrderKind.AttackUnit, ids, prey.Pos, prey.Id));
+                if (prey != null) w.Issue(new(0, OrderKind.AttackUnit, ids, prey.Pos, prey.Id));
                 if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, ids, at, Queue: st.Move != null));
             }
             if (s.Holds)

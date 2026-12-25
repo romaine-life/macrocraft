@@ -180,14 +180,14 @@ public static class Challenges
     /// <summary>A jammer. Inside its field no package works, so the player's hands have to deal with it.</summary>
     static Scenario DeadAir() => new()
     {
-        Id = "dead-air", Title = "Dead air", Width = 64, Height = 38, CanEdit = true, Walls = [new(20, 9.5f, 26, 2.5f), new(20, 26, 26, 2.5f)],
+        Id = "dead-air", Title = "Dead air", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
         Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
-        Hint = "Orders still work in there. Your runners are quick, and there are lanes on both sides of the road.",
-        Lesson = "Send the runners round by a side lane and click the jammer itself. Until it's down, walk your rifles away from the field by hand. After that the package can do its job again.",
+        Hint = "Orders still work in there. Your runners are hiding behind the wall, and nobody has seen them yet.",
+        Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the field by hand. After that the package can do its job again.",
         Given = { Packages.Kite(), Packages.Press(), Packages.Encircle() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 11, 14, 19) { Group = 1, PerRow = 6 }, new(0, UnitKind.Runner, 6, 13, 9) { Group = 2, PerRow = 3 },
+            new(0, UnitKind.Rifle, 11, 14, 19) { Group = 1, PerRow = 6 }, new(0, UnitKind.Runner, 6, 33, 9) { Group = 2, PerRow = 3 },
             new(1, UnitKind.Brawler, 14, 55, 19) { Attack = new(12, 19), Delay = 1, Package = Packages.Chaser(), PerRow = 7 }, new(1, UnitKind.Jammer, 1, 60, 19) { Attack = new(12, 19), Delay = 1.5f, Package = Packages.Smother() },
         },
     };
