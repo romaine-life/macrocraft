@@ -7,7 +7,9 @@ public sealed class Take
 {
     public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; readonly int _turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was; readonly string _plain;
     /// <summary>For a "what if": the frame where something changed, and how the fight was before. Minus one for an ordinary run.</summary>
-    public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
+    public readonly int Fork = -1; public readonly LabFight? Before; readonly (Dictionary<(Part Part, int Rule), float> Times, float All)[] _use;
+    /// <summary>How much of the time each rule was at work, for whoever has these places.</summary>
+    public Dictionary<(Part Part, int Rule), float> Use(int[] places) => RuleUse.Of([.. places.Where(i => i < _use.Length).Select(i => _use[i])]);
     public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
         Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); _was = r.Fight.Packages.ToArray(); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
@@ -15,7 +17,7 @@ public sealed class Take
         while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; _turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
         // What stands out, as the end of a real fight would show it. What decided a loss is known a little later; see LabStory.
         var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); _plain = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("You were still in it") && !l.StartsWith("Time ran out")) ?? TurnWords.Say(Rec, _turn, Result.Won ? 1 : 0);
-        Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
+        _use = f.Packages.Select(p => p == null ? (new(), 0) : RuleUse.Count(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
     /// <summary>How the goal of the fight stood at each frame, in a fight that has one, and whether it was close to being lost.</summary>
@@ -36,7 +38,9 @@ public sealed class Take
 public partial class LabView : Control, IStage
 {
     readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks; readonly FlagWords _words;
-    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1, Edits = -1;
+    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked;
+    /// <summary>The squads the picture stays with, by their numbers in the scenario, or none for everybody, and the squads whose package is being changed.</summary>
+    public int[] Near = [], Edits = [];
     Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; bool IStage.AtRisk => Take?.Goal[At].Risk ?? false; int IStage.Pointed => Main.Auto == null && GetViewport().GuiGetHoveredControl() != this ? 0 : Under(GetLocalMousePosition()); bool IStage.Chosen(int id) => id == Picked; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
     /// <summary>A distance to keep drawn on the ground, faintly, even while nobody touches its number.</summary>
     public float? Far;
@@ -67,7 +71,7 @@ public partial class LabView : Control, IStage
     void Follow(float dt)
     {
         if (_now!.Units.Length == 0) return; float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; IEnumerable<UnitFrame> who = _now.Units;
-        if (Near >= 0) { var sq = _now.Units.Where(u => Take!.SquadOf.TryGetValue(u.Id, out int s) && s == Near).ToList(); if (sq.Count > 0) who = sq.Concat(_now.Units.Where(u => u.Team != sq[0].Team && sq.Any(m => V2.Distance(m.Pos, u.Pos) < 13))); }
+        if (Near.Length > 0) { var sq = _now.Units.Where(u => Take!.SquadOf.TryGetValue(u.Id, out int s) && Near.Contains(s)).ToList(); if (sq.Count > 0) who = sq.Concat(_now.Units.Where(u => u.Team != sq[0].Team && sq.Any(m => V2.Distance(m.Pos, u.Pos) < 13))); }
         foreach (var u in who) { x0 = Math.Min(x0, u.Pos.X); x1 = Math.Max(x1, u.Pos.X); y0 = Math.Min(y0, u.Pos.Y); y1 = Math.Max(y1, u.Pos.Y); }
         float aspect = Size.X / Math.Max(1, Size.Y), z = Math.Clamp(Math.Max((x1 - x0 + 5) / (.66f * aspect), (y1 - y0 + 7) / .68f), 12, 80) * _zoom; var c = new Vector2((x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * .04f); float s = _snap ? 1 : 1 - MathF.Exp(-dt * 2.5f); _snap = false;
         _view!.Focus = _view.Focus.Lerp(c, s); _view.Zoom = Mathf.Lerp(_view.Zoom, z, s);
@@ -96,7 +100,7 @@ public partial class LabView : Control, IStage
         /// <summary>The distance being changed, drawn round the unit it matters to most: the one asked about, or the one nearest to an enemy.</summary>
         void Reach(Frame f, float far, Font font, bool faint = false)
         {
-            var us = f.Units.Where(u => _v.Take!.SquadOf.GetValueOrDefault(u.Id, -1) == _v.Edits).ToList(); if (us.Count == 0) return; float Gap(UnitFrame u) => f.Units.Where(e => e.Team != u.Team).Select(e => V2.Distance(e.Pos, u.Pos) - e.Radius).DefaultIfEmpty(99).Min();
+            var us = f.Units.Where(u => _v.Edits.Contains(_v.Take!.SquadOf.GetValueOrDefault(u.Id, -1))).ToList(); if (us.Count == 0) return; float Gap(UnitFrame u) => f.Units.Where(e => e.Team != u.Team).Select(e => V2.Distance(e.Pos, u.Pos) - e.Radius).DefaultIfEmpty(99).Min();
             int at = us.FindIndex(u => u.Id == _v.Picked); if (at < 0) at = us.IndexOf(us.MinBy(Gap)); var one = us[at]; float r = far + one.Radius; var p = new Vector2[65]; for (int i = 0; i < p.Length; i++) { float a = i * Mathf.Tau / 64; p[i] = _v.OnScreen(one.Pos + new V2(MathF.Cos(a), MathF.Sin(a)) * r, .03f); }
             DrawColoredPolygon(p[..^1], Ui.Accent with { A = faint ? .06f : .10f }); DrawPolyline(p, Ui.Accent with { A = faint ? .5f : .9f }, 2, true); string s = NumberChip.Text(far); var q = p.MinBy(x => x.Y); DrawString(font, q + new Vector2(-font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X / 2, -5), s, HorizontalAlignment.Left, -1, 18, Ui.Accent);
         }

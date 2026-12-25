@@ -145,7 +145,7 @@ public partial class EveryFightCard : VBoxContainer
     /// <summary>Begins the fight on show again. Where squads stand on roads of their own, each round follows the next one.</summary>
     void Begin()
     {
-        if (_take is not { } t) return; _acc = _hold = 0; var s = t.Fight.Scenario; var us = Squads(s); bool apart = us.Count > 1 && us.Max(i => s.Squads[i].Y) - us.Min(i => s.Squads[i].Y) > 16; int near = apart ? us[_round++ % us.Count] : -1; _view.Near = near;
+        if (_take is not { } t) return; _acc = _hold = 0; var s = t.Fight.Scenario; var us = Squads(s); bool apart = us.Count > 1 && us.Max(i => s.Squads[i].Y) - us.Min(i => s.Squads[i].Y) > 16; int near = apart ? us[_round++ % us.Count] : -1; _view.Near = near < 0 ? [] : [near];
         // It starts shortly before the squad in the picture meets somebody.
         int meet = t.Rec.Frames.FindIndex(f => f.Units.Any(u => u.Team == 0 && (near < 0 || t.SquadOf.GetValueOrDefault(u.Id, -1) == near) && f.Units.Any(e => e.Team == 1 && System.Numerics.Vector2.Distance(e.Pos, u.Pos) < 11))); _view.Seek(Math.Max(0, meet - 30));
     }

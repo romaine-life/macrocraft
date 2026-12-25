@@ -37,7 +37,7 @@ public sealed record Goal(int KeepAlive = 0, float Within = 0)
 }
 
 /// <summary>One fight set up in the lab: a scenario, who runs which package, and what each side is told.</summary>
-public sealed class LabFight
+public sealed partial class LabFight
 {
     public readonly Scenario Scenario; public readonly Goal Goal; public LabOrder Order;
     /// <summary>One for each of the scenario's squads, in the same order, then one for each package a squad was switched to later and one for each package a plan hands to new units. <see cref="Seats"/> says whose is whose.</summary>
@@ -313,7 +313,8 @@ public sealed partial class Batch
 /// <summary>How much each rule was used in a recorded fight, as a share of the time units spent under orders from the package.</summary>
 public static class RuleUse
 {
-    public static Dictionary<(Part Part, int Rule), float> Of(Recording rec, Package p)
+    /// <summary>For how many units and moments each rule was at work, and how many there were in all.</summary>
+    public static (Dictionary<(Part Part, int Rule), float> Times, float All) Count(Recording rec, Package p)
     {
         var n = new Dictionary<(Part, int), float>(); float all = 0;
         foreach (var f in rec.Frames) foreach (var u in f.Units)
@@ -321,8 +322,11 @@ public static class RuleUse
             if (!ReferenceEquals(u.Package, p) || u.Rule < 0) continue; all++;
             n[(u.Part, u.Rule)] = n.GetValueOrDefault((u.Part, u.Rule)) + 1; if (u.Aim >= 0) n[(u.Part, u.Aim)] = n.GetValueOrDefault((u.Part, u.Aim)) + 1;
         }
-        foreach (var k in n.Keys.ToList()) n[k] /= Math.Max(1, all); return n;
+        return (n, all);
     }
+    /// <summary>The share of the time each rule was at work, for everybody who was counted.</summary>
+    public static Dictionary<(Part Part, int Rule), float> Of(params (Dictionary<(Part Part, int Rule), float> Times, float All)[] counts) { float all = Math.Max(1, counts.Sum(c => c.All)); return counts.SelectMany(c => c.Times).GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value) / all); }
+    public static Dictionary<(Part Part, int Rule), float> Of(Recording rec, Package p) => Of(Count(rec, p));
 }
 
 /// <summary>Goes back to one moment of a fight and asks every unit what it was thinking.</summary>

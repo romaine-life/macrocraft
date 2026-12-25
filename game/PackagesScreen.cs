@@ -61,7 +61,7 @@ public partial class PackagesScreen : CanvasLayer
     void Turn(bool every, bool here = false)
     {
         _here = here; if (!here) EveryFightCard.On = every; every &= !here; if (_this != null) { _this.Visible = here; _this.Stop(); } _every.Visible = every; _side.Visible = _force.Visible = !every && !here; _tabs.Clear(); (string, bool, Action)[] all = [("Against everyone", !every && !here, () => Turn(false)), ("Every fight", every, () => Turn(true))]; _tabs.AddChild(MatchupCard.Pair(null, _this == null ? all : [("This fight", here, () => Turn(EveryFightCard.On, true)), .. all]));
-        _all?.Stop(); _side.ProcessMode = ProcessModeEnum.Disabled; _every.Stop(); _every.Reset(); _job = null; _take = null; _view.Near = -1; List(); if (_now != null) Again();
+        _all?.Stop(); _side.ProcessMode = ProcessModeEnum.Disabled; _every.Stop(); _every.Reset(); _job = null; _take = null; _view.Near = []; List(); if (_now != null) Again();
     }
     /// <summary>Plays the fight on show and the whole table again, a moment after the last change.</summary>
     void Again(bool score = true) { _ask = .2f; _score |= score; }

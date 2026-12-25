@@ -109,7 +109,7 @@ public static partial class Drills
             P("Know who it is", "Backs off from brawlers, and closes in on the rest.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.EnemyWithin, 4.5f, UnitKind.Brawler)), V(Act.Chase, 0, C(Cond.Reloading)), R(Act.Shoot))),
 
         new("wait-for-the-rest", "Wait for the rest", "Half of your brawlers come late. Five against seven is a bad fight, and ten against seven is a good one. Give ground until everyone is here.",
-            ["Your first five have to notice that they are too few.", "Add the Do rule \"back away\" and move it to the top. Give it the condition \"they are at least 1.5 times as strong\".", "Seven against five is less than 1.5 times as strong, so your brawlers think they can win. Try 1.2."],
+            ["Your first five have to notice that they are too few.", "Add the Do rule \"back away\" and move it to the top. Give it the condition \"they are at least 1.5 times as strong\".", "Seven against five is less than 1.5 times as strong, so your brawlers still think they can win. Turn the 1.5 in \"they are at least 1.5 times as strong\" down to 1.2."],
             S("wait-for-the-rest", "Wait for the rest", 48, 26, [], Us(UnitKind.Brawler, 5, 18, 13), Us(UnitKind.Brawler, 5, 5, 9) with { At = 8 }, Foe(UnitKind.Brawler, 7, 40, 13, Packages.Chaser())), new(5),
             P("Rush in", "Hits whoever is nearest.", R(Act.AimNearest), R(Act.Shoot)),
             P("Not without the others", "Gives ground while they are stronger.", R(Act.AimNearest), V(Act.BackAway, 6, C(Cond.TheyOutnumber, 1.2f, null, 9)), R(Act.Shoot))),
