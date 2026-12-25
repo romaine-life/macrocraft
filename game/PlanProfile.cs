@@ -15,7 +15,7 @@ public sealed partial class Profile
     static void LoadPlans()
     {
         // A plan that cannot be read is kept in the save as it is, never thrown away.
-        Plans = new(); _unreadPlans = new(); foreach (string s in I.PlanJson) try { Plans.Add(BuildPlan.FromJson(s)); } catch (JsonException) { _unreadPlans.Add(s); }
+        Plans = new(); _unreadPlans = new(); foreach (string s in I.PlanJson.OfType<string>()) try { Plans.Add(BuildPlan.FromJson(s)); } catch (JsonException) { _unreadPlans.Add(s); }
         RenameLevels();
         if (_unreadPlans.Count > 0) GD.PushWarning($"{_unreadPlans.Count} saved build plans could not be read. They are kept in the save.");
     }

@@ -1,4 +1,4 @@
-using System.Text.Json; using Godot; using Macrocraft.Sim;
+using System.Text.Json; using System.Text.Json.Serialization; using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>What is kept between runs: progress, the player's packages, hotkey slots, tuning and settings.</summary>
@@ -24,27 +24,39 @@ public sealed partial class Profile
     /// <summary>The match against a rival that is still going, matches won and lost against each, and how the last one went.</summary>
     public string Rival { get; set; } = ""; public Dictionary<string, string> RivalPast { get; set; } = new(); public Dictionary<string, int> RivalWins { get; set; } = new(); public Dictionary<string, int> RivalLosses { get; set; } = new();
 
+    /// <summary>What a newer version of the game keeps in the save. This one does nothing with it but carry it along.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Newer { get; set; }
+
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
     /// <summary>Scripted runs use their own save so they never touch the player's.</summary>
-    public static string Path = "user://save.json";
+    public static string Path = "user://save.json"; public static string File => ProjectSettings.GlobalizePath(Path);
     /// <summary>A scripted run has thrown its save away and is closing. Whatever is still open must not write it again.</summary>
     public static bool Gone;
 
+    /// <summary>What the game found when it opened the save.</summary>
+    public static Save<Profile> Found = new(I, Opened.New); /// <summary>False when the save could not be opened. Then nothing is written, so that it stays as it was.</summary>
+    public static bool Kept => Found.How != Opened.Locked;
+    /// <summary>Why nothing can be saved right now, or null when all is well.</summary>
+    public static string? Unsaved; static string _written = "";
+
     public static void Load()
     {
-        try { if (FileAccess.FileExists(Path)) I = JsonSerializer.Deserialize<Profile>(FileAccess.GetFileAsString(Path)) ?? new(); }
-        catch (JsonException e) { GD.PushWarning("The save could not be read, keeping a copy: " + e.Message); DirAccess.CopyAbsolute(Path, Path + ".bad"); I = new(); }
+        Found = SaveFile.Open<Profile>(File); if (Found.How != Opened.New) I = Found.It; _written = "";
         Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
-        (Mine, _unread) = Package.ReadAll(I.PackageJson); LoadPlans(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
+        (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); LoadPlans(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
         Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
+        // One that was not whole is put right at once: the copy is already made, and the next start should find a good one.
+        if (Found.How == Opened.Fine) _written = Text(); else if (Found.How is Opened.Partly or Opened.Older or Opened.Damaged) { GD.PushWarning($"The save could not be read ({Found.How}). It is kept as {Found.Copy}."); Save(); }
+        if (Found.Trouble is { } why) { _written = ""; Failed(why); }
     }
+    static string Text() { SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.MusicVolume = Music.Volume; I.Keys = Game.Keys.Map.Changed; return JsonSerializer.Serialize(I); }
     public static void Save()
     {
-        if (Gone) return; SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.MusicVolume = Music.Volume; I.Keys = Game.Keys.Map.Changed;
-        // Written beside the old save, then put in its place, so a crash or a full disk halfway never costs the player anything.
-        string fresh = Path + ".new"; using (var f = FileAccess.Open(fresh, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning("Could not save."); return; } f.StoreString(JsonSerializer.Serialize(I)); f.Flush(); if (f.GetError() != Error.Ok) { GD.PushWarning("Could not save: " + f.GetError()); return; } }
-        if (DirAccess.RenameAbsolute(fresh, Path) is not Error.Ok and var bad) GD.PushWarning("Could not save: " + bad);
+        // With nothing new there is nothing to write. So a second copy of the game that was left open can be closed without putting an old evening over a new one.
+        if (Gone || !Kept) return; string text = Text(); if (text == _written) { Unsaved = null; return; }
+        if (SaveFile.Write(File, text) is { } why) Failed(why); else { _written = text; Unsaved = null; }
     }
+    static void Failed(string why) { if (Unsaved == null) GD.PushWarning("Could not save. " + why); Unsaved = why; SaveCards.Watch(); }
     /// <summary>Packages in the save that this version cannot read. They are written back as they were.</summary>
     static List<string> _unread = new();
 

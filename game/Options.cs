@@ -17,6 +17,8 @@ public sealed class Options
     public float Loud { get; set; } = 1; /* Buttons, orders and warnings. Below zero until chosen: as loud as the battle was. */ public float Desk { get; set; } = -1;
     /// <summary>How fast the view moves, as a share of normal.</summary>
     public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true;
+    /// <summary>Settings that only a newer version of the game knows. They are kept in the save.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Newer { get; set; }
 
     /// <summary>Scripted games leave the window and the frame rate to the script, unless it asks for them.</summary>
     public static bool InScripts;
@@ -27,11 +29,13 @@ public sealed class Options
     /// <summary>How bright a flash is.</summary>
     public static float Flash => Now.Calm ? .4f : 1;
 
-    /// <summary>Called once, after the save is read. Settings are worth nothing if a broken number in the save can spoil them.</summary>
-    public static void Start(Node host)
+    /// <summary>Called once, after the save is read.</summary>
+    public static void Start(Node host) { host.AddChild(new WindowKeys()); Read(); }
+    /// <summary>Puts what the save says to work. Settings are worth nothing if a broken number in the save can spoil them.</summary>
+    public static void Read()
     {
         var s = Now; s.Cover ??= Profile.I.FullScreen ? Game.Cover.Full : Game.Cover.Window; if (s.Desk < 0) s.Desk = Sfx.Volume; s.Scroll = Math.Clamp(s.Scroll, .4f, 2); s.Loud = Math.Clamp(s.Loud, 0, 1); s.Desk = Math.Clamp(s.Desk, 0, 1); if (s.Cap != 0) s.Cap = Math.Clamp(s.Cap, 30, 1000); if (!Enum.IsDefined(s.Detail)) s.Detail = Detail.High; if (!Enum.IsDefined(s.Cover.Value)) s.Cover = Game.Cover.Window;
-        host.AddChild(new WindowKeys()); if (Mine) Put(s.Cover.Value); Apply();
+        if (Mine) Put(s.Cover.Value); Apply();
     }
     /// <summary>Puts everything but the window to work at once. Cheap, and safe to call as often as you like.</summary>
     public static void Apply()

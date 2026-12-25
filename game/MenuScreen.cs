@@ -43,7 +43,7 @@ public partial class MenuScreen : Control
         _page.With(name.At(Edge, 0, Across(3), Bar - 2), Ui.Label("A real-time strategy game that needs more hands than you have.", 19, Colors.White).At(Picture.Position.X, 10), Ui.Label("Write rules, and your squads fight by them while you look away.", 18, new("c3ccd3")).At(Picture.Position.X, 37));
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 900 + 12, 0, 900, Bar - 2));
         if (!Profile.I.UnlockAll && Campaign.All.Count(Won) < Campaign.All.Count - 1) _unlock = Tool("Unlock every fight", "", Unlock, "Open the whole campaign without winning in order.");
-        Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Sound, full screen and your own keys."); Tool("Quit", "", Leave, "Your progress is saved.");
+        Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Sound, full screen and your own keys."); Tool("Quit", "", Leave, "Close the game.");
         Button Tool(string name, string key, Action go, string about) { Button b = null!; b = MenuParts.Tool(name, key, go, "", () => _tool >= 0 && _tools[_tool].B == b); Explain(b, () => about); row.AddChild(b); _tools.Add((b, go)); return b; }
     }
 
@@ -144,7 +144,7 @@ public partial class MenuScreen : Control
     {
         var m = _ask = new Modal(title, about, 460); _yes = () => { m.Close(); then(); }; m.Closed += () => { _ask = null; _yes = null; }; m.Body.AddChild(new HBoxContainer().With(Ui.Btn($"{yes} (Enter)", _yes, 19), Ui.Btn($"{no} (Esc)", m.Close, 19))); m.On(this);
     }
-    void Leave() => Ask("Quit the game?", "Your progress is saved.", "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); });
+    void Leave() { Profile.Save(); Ask("Quit the game?", SaveCards.OnQuit, "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); }); }
     void Unlock() => Ask("Open every fight?", "Each one builds on the one before, so in order is easier. Once they are open they stay open.", "Open them all", "Not yet", () =>
     {
         Profile.I.UnlockAll = true; Profile.Save(); if (_unlock != null) { _tools.RemoveAll(t => t.B == _unlock); _unlock.QueueFree(); _unlock = null; } Turn(0); var s = _pick; _words.Clear(); Choose(s);

@@ -12,7 +12,7 @@ public partial class Main : Node
         Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
         Options.Start(this);
-        ShowMenu();
+        ShowMenu(); Callable.From(SaveCards.AtStart).CallDeferred();
     }
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());

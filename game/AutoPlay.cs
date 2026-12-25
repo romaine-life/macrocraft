@@ -29,7 +29,7 @@ public partial class AutoPlay : Node
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
-            case "reload": RivalScreen.Forget(); Profile.Load(); Main.I.ShowMenu(); _wait = .3; break; // What a restart would bring back from the save file.
+            case "reload": RivalScreen.Forget(); Profile.Load(); Options.Read(); Main.I.ShowMenu(); _wait = .3; break; // What a restart would bring back from the save file.
             case "unit": { var ab = arg.Split(','); Click(Main.I.Current is LabScreen l ? l.UnitAt(arg) : Battle!.View.Screen(Battle.Now.Units.Where(x => x.Team == int.Parse(ab[0]) && x.Kind.IsSoldier()).ElementAt(int.Parse(ab[1]) - 1).Pos), MouseButton.Left); _wait = .4; break; }
             case "size": { var p = P(arg); GetWindow().Size = new((int)p.X, (int)p.Y); _wait = .5; break; }
             case "grip": { var ab = arg.Split(' '); var g = All<Control>().Where(x => x.TooltipText == "Drag to reorder").ToList(); var a = g[int.Parse(ab[0]) - 1].GetGlobalRect().GetCenter(); var b = g[int.Parse(ab[1]) - 1].GetGlobalRect().GetCenter(); Drag(a, b + new Vector2(0, Math.Sign(b.Y - a.Y) * 12)); _wait = .3; break; }
@@ -84,8 +84,8 @@ public partial class AutoPlay : Node
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
-            case "forget": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); break; // Drops the save of a run started with SAVE.
-            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); } GetTree().Quit(); break;
+            case "forget": SaveFile.Forget(Profile.File); break; // Drops the save of a run started with SAVE.
+            case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }
     }
