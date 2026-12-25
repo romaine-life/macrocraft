@@ -265,7 +265,10 @@ public partial class LabScreen : Control
 
     void Retest(bool force = false)
     {
-        string print = Print(); if (!force && _test?.Print == print && _running == null && (!_side || _testB != null)) return;
+        string print = Print(); if (!force && _test?.Print == print && _running == null && (!_side || _testB != null))
+        {
+            if (_cur is { T: null } && _cur.Print == print) _cur.T = _test; return; // It was played while a mark or a number was still in the hand.
+        }
         Test New(LabFight f) { var s = f.Snapshot(); var t = Profile.Tuning.Clone(); return new() { B = new Batch(f, t), Fixed = Task.Run(() => s.Run(t)), Print = print }; }
         _running?.B.Cancel(); _running = New(_fight); if (_cur?.Print == print) _cur.T = _running; _runningB?.B.Cancel(); _runningB = null; if (_side) _runningB = New(OtherFight());
     }
