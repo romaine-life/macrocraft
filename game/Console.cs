@@ -21,7 +21,7 @@ public abstract partial class Drawn : Control
 {
     protected readonly BattleScreen B; protected readonly List<(Rect2 R, Action<InputEventMouseButton> Go, Tip? Tip)> Spots = new(); protected Vector2 At = new(-1, -1);
     protected Drawn(BattleScreen b) { B = b; MouseExited += () => At = new(-1, -1); }
-    protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; static Font Face(int size) => size >= 22 ? Ui.Heading : Font;
+    protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; protected static Font Face(int size) => size >= 22 ? Ui.Heading : Font;
     protected static float Wide(string s, int size) => Face(size).GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
     double _since; int _inputs; Vector2 _was;
     /// <summary>For what must keep up with the camera rather than with the fight.</summary>

@@ -17,7 +17,7 @@ public partial class MapPicture : Control
         var spots = _s.Spots ?? []; for (int i = 0; i < spots.Length; i++)
         {
             var at = P(spots[i]); DrawCircle(at, _s.SpotSize * k, Ui.Accent with { A = i == 0 ? .2f : .1f }); DrawArc(at, _s.SpotSize * k, 0, MathF.Tau, 40, Ui.Accent with { A = i == 0 ? 1 : .6f }, 2, true);
-            if (spots.Length > 1) { string n = i == 0 ? "first" : i == 1 ? "then here" : "then"; var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-z.X / 2, _s.SpotSize * k - 8), n, HorizontalAlignment.Left, -1, 15, Ui.Accent); }
+            if (spots.Length > 1) { string n = i == 0 ? "first" : i == 1 ? "then here" : "then"; var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 15); Say(this, at + new Vector2(-z.X / 2, _s.SpotSize * k - 8), n, Ui.Accent); }
         }
         for (int i = 0; i < _s.Gates.Length; i++) { var g = _s.Gates[i]; Strip(this, new(P(new(g.X, g.Y)), new Vector2(g.W, g.H) * k), i > 0 ? "" : _s.Gates.Length > 1 ? "gates" : "gate"); }
         foreach (var (team, way) in _s.Routes)
@@ -30,7 +30,7 @@ public partial class MapPicture : Control
         {
             var at = q.Team == 0 && q.Group > 0 ? ours[nth++] : P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them && !packed) Enemy(q, at, font, taken); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
             if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
-            if (q.Kind == UnitKind.Tower) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), Ui.Mine); var w = font.GetStringSize("tower", HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-w.X / 2, 21), "tower", HorizontalAlignment.Left, -1, 15, Ui.Mine.Lightened(.35f)); continue; }
+            if (q.Kind == UnitKind.Tower) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), Ui.Mine); var w = font.GetStringSize("tower", HorizontalAlignment.Left, -1, 15); Say(this, at + new Vector2(-w.X / 2, 21), "tower", Ui.Mine.Lightened(.35f)); continue; }
             if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
             DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
         }
@@ -57,7 +57,7 @@ public partial class MapPicture : Control
         float r = 8 + 2.2f * MathF.Sqrt(q.Count); // Lots that set out from the same place are listed one below the other, or above where there is no room below.
         Rect2 Room(float y) => new(at.X - 45, y - r, 90, r * 2 + 20); float up = at.Y, down = at.Y; while (taken.Any(t => t.Intersects(Room(down)))) down += 4; while (taken.Any(t => t.Intersects(Room(up)))) up -= 4; at.Y = down + r + 22 < Size.Y && down - at.Y <= at.Y - up || up - r < 0 ? down : up; taken.Add(Room(at.Y));
          Mark(at, r, q.Count, q.At > 0, font);
-        string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); var z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
+        string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); var z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; Say(this, new(x, y), say, Ui.Theirs.Lightened(.35f));
     }
 
     void Mark(Vector2 at, float r, int count, bool later, Font font)
@@ -82,7 +82,13 @@ public partial class MapPicture : Control
     {
         if (r.Size.X < 5) r.Size = new(5, r.Size.Y); if (r.Size.Y < 5) r.Size = new(r.Size.X, 5); c.DrawRect(r, Ui.Bad with { A = .35f }); c.DrawRect(r, Ui.Bad, false, 2); if (name == "") return;
         // The word goes above it, or below when there is no room, so the number of the squad in front of it does not cover it.
-        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; c.DrawString(font, new(r.Position.X + 3, r.Position.Y > 22 ? r.Position.Y - 5 : r.End.Y + 15), name, HorizontalAlignment.Left, -1, 15, Ui.Bad);
+        Say(c, new(r.Position.X + 3, r.Position.Y > 22 ? r.Position.Y - 5 : r.End.Y + 15), name, Ui.Bad.Lightened(.2f));
+    }
+
+    /// <summary>A word on the map. Snow and sand are nearly as light as the words themselves, so each has a dark edge of its own.</summary>
+    static void Say(CanvasItem c, Vector2 at, string s, Color ink)
+    {
+        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; c.DrawStringOutline(font, at, s, HorizontalAlignment.Left, -1, 15, 6, Ui.Ink with { A = .85f }); c.DrawString(font, at, s, HorizontalAlignment.Left, -1, 15, ink);
     }
 
     /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>

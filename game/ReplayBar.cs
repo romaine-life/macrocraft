@@ -31,21 +31,23 @@ public partial class ReplayBar : PanelContainer
 
     sealed partial class Timeline : Drawn
     {
-        Vector2[] _line = []; List<(float X, bool Ours)> _deaths = new(); (float Wide, Frame? Last) _for; bool _held; /* Another ending can be just as long, but never has the same last frame. */ public Timeline(BattleScreen b) : base(b) { TooltipText = "Click or drag to go to any moment."; }
+        Vector2[] _line = []; List<(float X, bool Ours)> _deaths = new(); (Vector2 Size, Frame? Last) _for; bool _held; /* Another ending can be just as long, but never has the same last frame. */ public Timeline(BattleScreen b) : base(b) { TooltipText = "Click or drag to go to any moment."; }
         float X(int i) => i / (float)Math.Max(1, B.Rec.Frames.Count - 1) * Size.X;
         void Go(float x) { bool play = !B.Paused; B.Seek((int)(Math.Clamp(x / Size.X, 0, 1) * (B.Rec.Frames.Count - 1))); B.Paused = !play; }
         public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m) { At = m.Position; if (_held) Go(m.Position.X); } }
         public override void _Draw()
         {
             var fr = B.Rec.Frames; float h = Size.Y;
-            if (_for != (Size.X, fr[^1]))
+            if (_for != (Size, fr[^1]))
             {
-                _for = (Size.X, fr[^1]); int n = (int)Math.Max(2, Size.X / 2); _line = new Vector2[n]; for (int i = 0; i < n; i++) { var f = fr[(int)(i / (n - 1f) * (fr.Count - 1))]; float s = f.Strength0 + f.Strength1 <= 0 ? .5f : f.Strength0 / (f.Strength0 + f.Strength1); _line[i] = new(i / (n - 1f) * Size.X, h * s); }
+                _for = (Size, fr[^1]); int n = (int)Math.Max(2, Size.X / 2); _line = new Vector2[n]; for (int i = 0; i < n; i++) { var f = fr[(int)(i / (n - 1f) * (fr.Count - 1))]; float s = f.Strength0 + f.Strength1 <= 0 ? .5f : f.Strength0 / (f.Strength0 + f.Strength1); _line[i] = new(i / (n - 1f) * Size.X, h * s); }
                 _deaths = fr.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Death).Select(e => (X(i), e.Other == 0))).ToList();
             }
             DrawRect(new(Vector2.Zero, Size), Ui.Theirs.Darkened(.45f)); DrawColoredPolygon([.. _line, new(Size.X, 0), Vector2.Zero], Ui.Mine.Darkened(.35f)); DrawPolyline(_line, new(1, 1, 1, .55f), 1.2f, true); DrawLine(new(0, h / 2), new(Size.X, h / 2), new(1, 1, 1, .22f), 1);
             foreach (var (x, ours) in _deaths) DrawRect(new(x - 1, ours ? 0 : h - 9, 2, 9), (ours ? Ui.MinePale : Ui.TheirsPale).Lightened(.4f));
-            float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 90; Text(new(turn + (right ? -7 : 7), h - 14), B.ChanceWords == null ? "it turned" : "last chance", Grid.Small, Ui.Accent, -1, right ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 90;
+            // With many squads the balance is only as high as one line of text. The words stay inside it, on a dark edge, since every death leaves a stroke there.
+            string mark = B.ChanceWords == null ? "it turned" : "last chance"; var spot = new Vector2(turn + (right ? -7 - Wide(mark, Grid.Small) : 7), MathF.Max(h - 14, MathF.Min(h - 4, 15))); DrawStringOutline(Face(Grid.Small), spot, mark, HorizontalAlignment.Left, -1, Grid.Small, 6, Ui.Ink with { A = .85f }); Text(spot, mark, Grid.Small, Ui.Accent);
             DrawRect(new(at - 1.5f, -3, 3, h + 6), Colors.White); DrawColoredPolygon([new(at - 6, -4), new(at + 6, -4), new(at, 4)], Colors.White); DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
             if (At.X >= 0) { DrawLine(new(At.X, 0), new(At.X, h), new(1, 1, 1, .4f), 1); Text(new(Math.Clamp(At.X, 20, Size.X - 20), 15), Hud.Clock(At.X / Size.X * fr[^1].Tick * World.Dt), Grid.Small, Colors.White, -1, HorizontalAlignment.Center); }
         }

@@ -245,6 +245,7 @@ public partial class BattleScreen : Node3D
     /// <summary>
     /// Moves the view so that nobody of theirs who is already in sight stands under the briefing, as long as the player's own squads stay in the picture too.
     /// Where they are too many for that, at least the captains do: their flags are what there is to read before the start. A view that shows them all stays as it is.
+    /// It goes no farther than it has to: a squad on Kite backs away to the left from the first second, and with the picture in the middle of the room it was out of it after four.
     /// </summary>
     void Uncover(Rect2 room, float near)
     {
@@ -255,12 +256,15 @@ public partial class BattleScreen : Node3D
             for (float zoom = near; zoom <= 34; zoom += .5f)
             {
                 View.Focus = was; View.Zoom = View.ZoomTo = zoom; View.PlaceCamera(0);
-                for (int i = 0; i < 3; i++) { var all = both.Select(u => Space(u)).Aggregate((a, b) => a.Merge(b)); View.Focus += (all.GetCenter() - room.GetCenter()) / View.PixelsPerUnit * new Vector2(1, 1.2f); View.PlaceCamera(0); }
+                for (int i = 0; i < 4; i++) { var all = both.Select(u => Space(u)).Aggregate((a, b) => a.Merge(b)); View.Focus += new Vector2(Out(all.Position.X, all.End.X, room.Position.X + 6, room.End.X - 28), Out(all.Position.Y, all.End.Y, room.Position.Y + 6, room.End.Y - 6)) / View.PixelsPerUnit * new Vector2(1, 1.2f); View.PlaceCamera(0); }
                 if (Shown(both)) return;
             }
             View.Focus = was; View.Zoom = View.ZoomTo = zoomed; View.PlaceCamera(0);
         }
     }
+
+    /// <summary>How far something from a to b sticks out of the room between low and high. Where it is too long for the room, both ends stick out alike.</summary>
+    static float Out(float a, float b, float low, float high) => b - a > high - low ? (a + b - low - high) / 2 : b > high ? b - high : a < low ? a - low : 0;
 
     /// <summary>Scripted games have no hand on the mouse, so there the edges only work when a script asks for them.</summary>
     public static bool EdgesInScripts; bool Edges => Profile.I.EdgeScroll && (Main.Auto == null || EdgesInScripts);
