@@ -40,7 +40,10 @@ public sealed class LastChance
     public readonly OrderBook Book; public readonly List<Try> Tries = new(); public int Fights; readonly List<World> _at = new(); CancellationToken _stop; Chance? _best; int _cap;
     public LastChance(OrderBook book) => Book = book;
 
-    /// <summary>The last chance there was, or null if no single key press would have won. The same fight always gives the same answer.</summary>
+    /// <summary>What to say when there was none. A press that wins by luck is not told as a chance, but it did win, so nobody may read that none would have.</summary>
+    public const string None = "No single key press would have won this for sure.";
+
+    /// <summary>The last chance there was, or null if no single key press would have won for sure. The same fight always gives the same answer.</summary>
     /// <param name="all">Finds the last moment for every key instead of stopping at the best.</param>
     /// <exception cref="InvalidOperationException">The fight cannot be played again the way it went, so there is no saying.</exception>
     public Chance? Look(CancellationToken stop = default, bool all = false) { try { return Find(stop, all); } finally { _at.Clear(); foreach (var t in Tries) t.Won.Clear(); } }

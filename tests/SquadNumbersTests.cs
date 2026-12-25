@@ -90,6 +90,23 @@ public class SquadNumbersTests
         var first = new Try(Nine()); first.Number(2, 5, 6, 7, 8); var t = new Try(Nine(), first.Play()); Assert.Equal(2, t.Own(5)); t.Play();
         foreach (int at in new[] { 100, 1, 0 }) { t.Back(at); Assert.True(t.Own(5) == 2, $"going back to {at} forgot the numbers"); Assert.Equal(0, t.Own(0)); t.Play(); Assert.Equal(2, new Try(Nine(), t).Own(5)); }
     }
+    // Eight rifles as squad 1 and five brawlers as squad 2, against too many.
+    static Scenario Pair() => new() { Id = "pair", Width = 60, Height = 40, Squads = { new(0, UnitKind.Rifle, 8, 12, 14) { Group = 1 }, new(0, UnitKind.Brawler, 5, 12, 26) { Group = 2 }, new(1, UnitKind.Brawler, 14, 36, 14) { Attack = new(10, 14) }, new(1, UnitKind.Rifle, 9, 36, 26) { Attack = new(10, 26) } } };
+    static readonly int[] Rifles = [0, 1, 2, 3, 4, 5, 6, 7], Brawlers = [8, 9, 10, 11, 12];
+
+    [Fact] public void TheCardCallsASquadByTheNumberOnItsKey()
+    {
+        static List<(string, int)> Card(Try t) { t.Play(); t.Rec.Names = t.N.Names(t.W, t.G); return Story.Of(t.Rec, new Tuning(), t.W.Winner).Squads.Select(q => (q.Name, q.Size)).ToList(); }
+        var t = new Try(Pair()); Assert.Null(t.N.Names(t.W, t.G)); Assert.Equal([("Squad 1", 8), ("Squad 2", 5)], Card(t)); Assert.Null(t.Rec.Names);
+        t = new Try(Pair()); t.Number(3, Rifles); t.Number(1, Brawlers); t.Number(2, Rifles); Assert.Equal([("Squad 1", 5), ("Squad 2", 8)], Card(t));
+        Assert.Equal("Send squad 2. Squad 1 waits, and there is no squad 7.", t.Rec.Named("Send squad 1. Squad 2 waits, and there is no squad 7."));
+        // The next try starts with these squads, so its card and its advice call them the same.
+        t = new Try(Pair(), t); Assert.Equal("squad 2", new Recording { Names = t.N.Names(t.W, t.G) }.Named("squad 1")); Assert.Equal([("Squad 1", 5), ("Squad 2", 8)], Card(t));
+        // Key 0 comes after 9. The brawlers are on 1 as well, but their old number still picks them.
+        t = new Try(Pair()); t.Number(0, Rifles); t.Number(1, Brawlers); Assert.Equal([("Squad 2", 5), ("Squad 0", 8)], Card(t));
+        // Two rifles went to the brawlers, so no key picks just the five any more.
+        t = new Try(Pair()); t.Number(2, [0, 1, .. Brawlers]); Assert.Equal([("Squad 1", 8), ("Your squad of 5 brawlers", 5)], Card(t));
+    }
     [Fact] public void NumberingASquadNeverStopsIt()
     {
         var w = Nine().Build(new Tuning()); var ids = w.StartGroups[1].ToArray(); w.Issue(new(0, OrderKind.Attack, ids, new(34, 20))); w.Flush();

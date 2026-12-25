@@ -119,7 +119,7 @@ public sealed partial class Inquest
     public Inquest(LabFight f, Tuning t, ulong seed, Recording rec, IEnumerable<Package?> offer) : this(f.Scenario, t, rec, rec.Frames.Count - 1) { _lab = f.Snapshot(); _seed = seed; _offer = offer.OfType<Package>().Select(p => p.Clone()).DistinctBy(p => p.Name).ToList(); }
     Inquest(Scenario s, Tuning t, Recording rec, int end)
     {
-        _s = s; _t = t.Clone(); _end = Math.Clamp(end, 0, rec.Frames.Count - 1); _rec.Frames.AddRange(rec.Frames.Take(_end + 1)); _winner = _rec.Frames[^1].Winner; _offer = []; _bands = Band.Of(s);
+        _s = s; _t = t.Clone(); _end = Math.Clamp(end, 0, rec.Frames.Count - 1); _rec.Frames.AddRange(rec.Frames.Take(_end + 1)); _rec.Names = rec.Names; _winner = _rec.Frames[^1].Winner; _offer = []; _bands = Band.Of(s);
         _bandOfSquad = s.Squads.Select((_, i) => _bands.FindIndex(w => w.Squads.Contains(i))).ToArray(); _theirs = MathF.Max(1, s.Squads.Where(q => q.Team == 1 && t[q.Kind].Damage > 0).Sum(q => q.Count * t[q.Kind].Cost));
         // Those who head for a gate: what they cost, all together.
         _raider = s.Squads.Select(q => q.Team == 1 && t[q.Kind].Damage > 0 && q.Attack is { } to && s.Gates.Any(g => g.Distance(to) < 3)).ToArray(); _raiders = s.Squads.Where((_, i) => _raider[i]).Sum(q => q.Count * t[q.Kind].Cost);

@@ -100,6 +100,22 @@ public sealed class SquadNumbers
         }
         bool plain = kept.Latest.All(x => x == 0) && kept.Squads.Count == _given.Count && kept.Squads.All(q => _given.TryGetValue(q.Key, out var ids) && ids.ToHashSet().SetEquals(q.Value.Select(i => _ids[i]))); return plain ? null : kept;
     }
+    /// <summary>
+    /// What to call each squad of the fight, by its number there, so that it is the squad on the player's key of that number: the way they were when the fighting began, as in the next try.
+    /// A squad that is on no key as it is, because the player split it or put it together with another, is told by who is in it. Null if every squad still has the number the fight gave it.
+    /// </summary>
+    public Dictionary<int, string>? Names(World w, ControlGroups groups)
+    {
+        if (Kept(w, groups) is not { } kept) return null; var names = new Dictionary<int, string>(); bool other = false;
+        foreach (var (squad, ids) in _given)
+        {
+            var who = Enumerable.Range(0, _ids.Length).Where(i => ids.Contains(_ids[i])).ToHashSet(); if (who.Count == 0) continue; var on = kept.Squads.Where(q => who.SetEquals(q.Value)).Select(q => q.Key).ToList(); int last = kept.Latest[who.First()];
+            var kinds = who.GroupBy(i => w.GetAny(_ids[i])!.Kind).Select(k => k.Count() == 1 ? $"1 {RuleText.TypeNoun(k.Key)}" : $"{k.Count()} {RuleText.TypeNames(k.Key)}").ToList();
+            // A squad can be on several keys. Its old number is still the best name, then the one it was given last.
+            names[squad] = on.Count == 0 ? $"Your squad of {(kinds.Count == 1 ? kinds[0] : string.Join(", ", kinds.SkipLast(1)) + " and " + kinds[^1])}" : $"Squad {(on.Contains(squad) ? squad : on.FirstOrDefault(g => Code(g) == last, -1) is >= 0 and var g ? g : on.Min(Code) % 10)}"; other |= names[squad] != $"Squad {squad}";
+        }
+        return other ? names : null;
+    }
     /// <summary>The player's own number for each unit that has one.</summary>
     public Dictionary<int, int> NumberOf(Numbered? kept) => kept == null ? new() : Enumerable.Range(0, _ids.Length).Where(i => kept.Latest[i] > 0).ToDictionary(i => _ids[i], i => kept.Latest[i]);
 }

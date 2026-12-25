@@ -310,7 +310,7 @@ public static class Challenges
     {
         Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, Table = TableTop.Dusk, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs, under two flags: a hound in the middle and a ram in the north. You can't steer eighty units by hand. You can decide what they know.",
-        Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics. The hound charges whoever backs away, the ram whoever stands still.",
+        Hint = "Squad 1 is the shields, squad 2 the brawlers, squad 3 the rifles, squad 4 the lobbers, squad 5 the runners and squad 6 the medics. The hound charges whoever backs away, the ram whoever stands still.",
         Lesson = "No single package answers both flags. Shields first, facing the rifles, and everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.", Answers = [Fault.Package],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Bombard(), Packages.Headhunter() },
         Squads =

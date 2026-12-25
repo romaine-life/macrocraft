@@ -225,9 +225,9 @@ public sealed partial class Inquest
         }
         if (said.Count < 2 && (story.Quiet ?? story.Hooks ?? reached ?? turn) is { } more) said.Add(more); if (said.Count == 0) return; story.Lines.Clear(); story.Lines.AddRange(said);
         // The fight's own advice only helps whoever made the mistake it is about. Where it hands out a package, it is no use to somebody who already carries one.
-        if (cause != null && _s.Lesson != "" && _s.Answers.Contains(cause.Kind) && (_s.LessonSquad == 0 || s!.Tag < 0 || s.Tag == _s.LessonSquad) && (Edits || s!.Pack == null || cause.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)) story.Advice = _s.Lesson;
+        if (cause != null && _s.Lesson != "" && _s.Answers.Contains(cause.Kind) && (_s.LessonSquad == 0 || s!.Tag < 0 || s.Tag == _s.LessonSquad) && (Edits || s!.Pack == null || cause.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal)) story.Advice = _rec.Named(_s.Lesson);
         // Two mistakes at once: putting right only one of them does not win it, so none is told as the reason. If one of them is what the advice is about, it still helps.
-        if (cause == null && _s.Lesson != "" && _s.LessonSquad == 0 && _s.HasObjective && Tried.Where(x => x.Mean >= Clear / 2 && _s.Answers.Contains(x.Kind) && x.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal).MaxBy(x => x.Mean) is { } half) (story.Advice, story.Half) = (_s.Lesson, half.Of);
+        if (cause == null && _s.Lesson != "" && _s.LessonSquad == 0 && _s.HasObjective && Tried.Where(x => x.Mean >= Clear / 2 && _s.Answers.Contains(x.Kind) && x.Kind is Fault.Package or Fault.Alone or Fault.Unused or Fault.Late or Fault.Goal).MaxBy(x => x.Mean) is { } half) (story.Advice, story.Half) = (_rec.Named(_s.Lesson), half.Of);
     }
     static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 

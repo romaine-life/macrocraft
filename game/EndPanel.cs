@@ -41,7 +41,7 @@ public partial class EndPanel : PanelContainer
             float k = w - 148, d = w - 70; T(k, 13, "left", Ui.Dim, 14, true); T(d, 13, "dealt", Ui.Dim, 14, true); T(w, 13, "taken", Ui.Dim, 14, true);
             for (int i = 0; i < _s.Squads.Count; i++)
             {
-                var q = _s.Squads[i]; float y = Head + i * Each; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(0, y + 20, q.Name, Ui.Text); float at = Wide(q.Name, 16) + 12; PackageFlag.Row(this, new(at, y + 3), q.Began, k - 62 - at, q.Ran); T(k, y + 20, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 20, $"{q.Dealt:0}", Ui.Text, 16, true); T(w, y + 20, $"{q.Taken:0}", Ui.Text, 16, true);
+                var q = _s.Squads[i]; float y = Head + i * Each; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); string name = q.Name.Replace("Your squad of ", ""); T(0, y + 20, name, Ui.Text); float at = Wide(name, 16) + 12; PackageFlag.Row(this, new(at, y + 3), q.Began, k - 62 - at, q.Ran); T(k, y + 20, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 20, $"{q.Dealt:0}", Ui.Text, 16, true); T(w, y + 20, $"{q.Taken:0}", Ui.Text, 16, true);
                 if (q.Engaged < 1) { T(0, y + 36, "never met the enemy", Ui.Dim, 14); continue; } float x = 0;
                 foreach (var (share, c) in new[] { q.Fighting, q.Moving, q.Backing, q.Waiting }.Zip(Did, (n, e) => (n, e.C))) { float l = w * share; DrawRect(new(x, y + 27, Math.Max(0, l - 1), 9), c); x += l; }
             }

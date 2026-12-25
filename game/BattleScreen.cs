@@ -22,8 +22,8 @@ public partial class BattleScreen : Node3D
     /// <summary>This fight has never been lost before, so the result only gives a push in the right direction, if the fight has one.</summary>
     bool _firstLoss;
     /// <summary>What to try next, for the result and for the next try.</summary>
-    public string? Advice => Handed && Sc.Lesson != "" ? Sc.Lesson : Say(Story?.Advice);
-    string? Say(string? found) => found != null && _firstLoss && Sc.Nudge != "" ? Sc.Nudge : found;
+    public string? Advice => Handed && Sc.Lesson != "" ? Rec.Named(Sc.Lesson) : Say(Story?.Advice);
+    string? Say(string? found) => found != null && _firstLoss && Sc.Nudge != "" ? Rec.Named(Sc.Nudge) : found;
     /// <summary>Where the player took over from a replay, in seconds. A win from there is practice and is not counted.</summary>
     public float? TookOverAt;
     public Story? Story;
@@ -109,7 +109,7 @@ public partial class BattleScreen : Node3D
             {
                 if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World, kept: true); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
-                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); End(); Profile.Ended(this); }
+                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); Rec.Names = Numbers.Names(World, Groups); End(); Profile.Ended(this); }
             }
         }
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown(); NoteLooks();

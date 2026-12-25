@@ -163,6 +163,15 @@ public class LastChanceTests
         var s = Sleepers(1, 12); var lost = Play(s); Assert.Null(new LastChance(new(s, new Tuning(), lost.Log, [Awake, Coward])).Look());
     }
 
+    /// <summary>A press that won by luck is not told as a chance. But it did win, so what is said instead may not deny it.</summary>
+    [Fact]
+    public void WhatOnlyLuckWouldHaveWonIsNotDenied()
+    {
+        // Which of these sizes needs luck depends on the game's numbers, so the first one that does is taken.
+        static bool OnlyLuck(int mine) { var s = Sleepers(mine); var lost = Play(s); if (lost.Winner != 1) return false; var x = new LastChance(new(s, new Tuning(), lost.Log, [Awake, Coward])); return x.Look() == null && x.Tries.Any(t => t.LastWin >= 0); }
+        Assert.Contains(new[] { 7, 8, 6, 9, 5 }, OnlyLuck); Assert.Contains("for sure", LastChance.None);
+    }
+
     /// <summary>Somebody who keeps putting the squad back to sleep would undo any press, so the result has to ask for hands off. It only does so when it must.</summary>
     [Theory, InlineData(true), InlineData(false)]
     public void AsksForHandsOffOnlyWhenTheOldHandsWouldUndoIt(bool toTheEnd)

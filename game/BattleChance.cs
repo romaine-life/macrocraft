@@ -125,7 +125,7 @@ public partial class ChanceLine : VBoxContainer
         if (x.Wrong is { } e) { if (e is not System.OperationCanceledException) GD.PushError(e.ToString()); Visible = false; return; }
         // Before there is an editor there are no rules to change, and no rule can read a captain's flag or tell canvas from a gun, gunners who watch are fooled by where you walk, and no rule knows which guns fire at its own squad. Then it is up to the hands after all.
         bool hands = !_b.Sc.CanEdit || _b.Sc.Squads.Any(q => q.Team == 1 && (q.Captain != Flag.None || q.Kind == UnitKind.Decoy || World.Watches(q.Package) || HumanBot.Guesses(q.Package)));
-        if (x.Found is not { } c) { Say("No single key press would have won this.", Ui.Text, hands ? "It takes more than one." : _b.Sc.HasObjective || _b.Sc.SurviveFor > 0 ? "Change where you fight, or change a rule." : "Try changing a rule.", 19); return; }
+        if (x.Found is not { } c) { Say(LastChance.None, Ui.Text, hands ? "It takes more than one." : _b.Sc.HasObjective || _b.Sc.SurviveFor > 0 ? "Change where you fight, or change a rule." : "Try changing a rule.", 19); return; }
         string at = Hud.Clock(c.Last * World.Dt);
         if (!_b.Trying) { Say($"Last chance: {at}.", Ui.Accent, _b.ChanceStill); Do("Take over there", () => _b.TryChance()); return; }
         if (_b.World.Winner == 0)

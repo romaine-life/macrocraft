@@ -55,7 +55,7 @@ public partial class HandsCard : VBoxContainer
         go.Pressed += () => new HandsNote(b, led, (p, key) => { says.Text = $"{p.Name} is on {key} for the next try."; says.AddThemeColorOverride("font_color", Ui.Good); go.Visible = false; }).On(b); return row.With(says, go);
     }
     /// <summary>"your rifles", or "the rifles of squad 2" if there are more squads.</summary>
-    public static string Called(BattleScreen b, HandSquad s) => b.Groups.Keys.Count() > 1 && s.Tag > 0 ? $"the {RuleText.TypeNames(s.Kind)} of squad {s.Tag}" : $"your {RuleText.TypeNames(s.Kind)}";
+    public static string Called(BattleScreen b, HandSquad s) => b.Groups.Keys.Count() > 1 && s.Tag > 0 ? $"the {RuleText.TypeNames(s.Kind)} of {Story.Lower(Story.Called(b.Rec, s.Tag))}" : $"your {RuleText.TypeNames(s.Kind)}";
 
     /// <summary>
     /// Which key it goes on: the one that already has it, then an empty one, and otherwise the fourth, which belongs to the fight. The other three mean the same in

@@ -67,7 +67,7 @@ public partial class LabScreen : Control
         if (b is RivalBattle { Started: false } next) return RivalScreen.InLab(next);
         var have = Profile.Available(b.Sc);
         // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
-        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b is OwnFight ? OwnFight.Beyond : b.Home, _told = b.Asking ? null : b.Story, _toldPrint = f.Fingerprint() };
+        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && RulesOf(live) == RulesOf(p) ? live : p); if (Campaign.All.Contains(b.Sc) || Challenges.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f) { Home = b is OwnFight ? OwnFight.Beyond : b.Home, _told = b.Asking || b.Rec.Names != null /* The lab calls the squads by their numbers in the fight. */ ? null : b.Story, _toldPrint = f.Fingerprint() };
     }
 
     public static string GoalText(Drill d) => d.Goal.Words;

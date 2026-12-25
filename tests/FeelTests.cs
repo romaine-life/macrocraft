@@ -316,6 +316,28 @@ public class TurnWordsTests(ITestOutputHelper log)
         int fell = r.Frames.FindIndex(f => f.Events.Any(e => e.Kind == EvKind.Death && mine.Any(m => m.Id == e.Unit && m.Tag == crowd))); string s = TurnWords.Say(r, Math.Max(0, fell - 30), 0); log.WriteLine(s);
         Assert.Matches("^Squad 2 lost (all 3|[12] of 3) to brawlers in 3 seconds\\.$", s); Assert.Equal("", TurnWords.Say(r, 0, 0, 5));
     }
+    [Fact] public void WhoeverFallsAfterTheEndIsNotCounted()
+    {
+        // The clock ends it while the last of them are being cut down, and what comes after it is only there to be looked at.
+        Scenario Last(float limit) => new() { TimeLimit = limit, Squads = { new(0, UnitKind.Rifle, 6, 10, 24) { Group = 1 }, new(1, UnitKind.Brawler, 9, 14, 24) } }; var whole = Play(Last(60), out _); int Left(Frame f) => f.Units.Count(u => u.Team == 0);
+        int end = whole.Frames.FindIndex(f => Left(f) <= 3); var sc = Last(end * World.Dt); var r = Play(sc, out var w); int over = r.Frames.Count - 1, left = Left(r.Frames[over]); Assert.Equal(1, w.Winner); Assert.InRange(left, 2, 3); for (int i = 0; i < 60; i++) { w.Step(); r.Add(w); } Assert.True(Left(r.Frames[^1]) < left, "nobody fell after the end, so this says nothing");
+        int at = over - 45, were = Left(r.Frames[at]); string s = TurnWords.Say(r, at, 0); log.WriteLine(s); Assert.StartsWith($"Your squad lost {were - left} of {were} to brawlers", s); Assert.EndsWith(" in 2 seconds.", s);
+    }
+}
+
+public class WinWordsTests
+{
+    /// <summary>What the result says about a fight that is won by holding out, against a crowd that is too far away or only just gets there.</summary>
+    static (string Line, int Killed, int Left) Held(float seconds, float from, UnitKind foe, int many)
+    {
+        var s = new Scenario { SurviveFor = seconds, Width = 90, Squads = { new(0, UnitKind.Rifle, 6, 10, 14) { Group = 1 }, new(1, foe, many, from, 14) { Attack = new(10, 14) } } }; var w = s.Build(new Tuning()); var r = new Recording(); r.Add(w); while (w.Winner < 0) { w.Step(); r.Add(w); }
+        Assert.Equal(0, w.Winner); var card = Story.Of(r, w.T, w.Winner); Assert.Equal(0, card.Lost); return (string.Join(" ", card.Lines), card.Killed, w.Units.Count(u => u.Team == 1));
+    }
+    [Fact] public void AWinByTheClockDoesNotSayThatAllOfThemFell()
+    {
+        var (line, killed, left) = Held(5, 80, UnitKind.Brawler, 9); Assert.Equal(0, killed); Assert.Equal(9, left); Assert.Equal("Nobody fell on either side.", line);
+        (line, killed, left) = Held(20, 24, UnitKind.Runner, 2); Assert.Equal(0, left); Assert.Equal($"You took down all {killed} without losing anybody.", line);
+    }
 }
 
 public class KeyHintTests

@@ -14,8 +14,9 @@ public partial class PackageStrip : Drawn
 
     public override void _Process(double d)
     {
-        base._Process(d); var fr = B.Rec.Frames; if (!B.Replaying || _for == fr.Count) return; _for = fr.Count; _rows.Clear();
-        foreach (int tag in fr.SelectMany(f => f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag)).Distinct().OrderBy(t => t == 0 ? 99 : t))
+        // Two fights can be equally long, so it goes by the picture they end in.
+        base._Process(d); var fr = B.Rec.Frames; if (!B.Replaying || ReferenceEquals(_for, fr[^1])) return; _for = fr[^1]; _rows.Clear();
+        foreach (int tag in fr.SelectMany(f => f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag)).Distinct().OrderBy(t => Story.Place(B.Rec, t)))
         {
             // Keys pressed after the last blow changed nothing, so the last package stays until the picture ends.
             var runs = PackageRuns.Of(B.Rec, u => u.Tag == tag && u.Kind.IsSoldier(), B.EndTick + 1); if (runs.Count > 0 && runs[^1].To > B.EndTick) runs[^1] = runs[^1] with { To = fr.Count }; _rows.Add((tag, runs));
@@ -30,7 +31,7 @@ public partial class PackageStrip : Drawn
     }
     bool Won(int tag, PackageRuns.Run r) => B.Winning?.Found?.Named.Any(c => Math.Abs(c.Tick - r.From) <= 2 && c.Units.Any(id => B.World.GetAny(id)?.Tag == tag)) == true;
 
-    public override string _GetTooltip(Vector2 at) => Hit(at) is not { } h ? "" : $"{(_rows.Count == 1 ? "" : h.Tag == 0 ? "New units: " : $"Squad {h.Tag}: ")}{h.Run.Name}, {Hud.Clock(h.Run.From * World.Dt)} to {Hud.Clock(Math.Min(h.Run.To, B.EndTick) * World.Dt)}{(Won(h.Tag, h.Run) ? ". This won it" : "")}{(h.First ? "" : ". Click to watch the change")}";
+    public override string _GetTooltip(Vector2 at) => Hit(at) is not { } h ? "" : $"{(_rows.Count == 1 ? "" : $"{Story.Called(B.Rec, h.Tag)}: ")}{h.Run.Name}, {Hud.Clock(h.Run.From * World.Dt)} to {Hud.Clock(Math.Min(h.Run.To, B.EndTick) * World.Dt)}{(Won(h.Tag, h.Run) ? ". This won it" : "")}{(h.First ? "" : ". Click to watch the change")}";
     public override void _GuiInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m) At = m.Position; if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b) return; AcceptEvent(); bool play = !B.Paused;

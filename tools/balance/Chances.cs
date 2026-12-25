@@ -42,7 +42,7 @@ public static class Chances
     static void Show(OrderBook book)
     {
         var sw = Stopwatch.StartNew(); var quick = new LastChance(book); var c = quick.Look(); double secs = sw.Elapsed.TotalSeconds; string id = book.Fight.Id;
-        Console.WriteLine($"{id}: lost at {Clock(book.End)}. " + (c == null ? "No single key press would have won it." : $"Last chance {Clock(c.Last)}, from {Clock(c.From)}: {Name(c.Package)} for {Who(c.Squad)}{(c.HandsOff ? ", then hands off" : "")}.") + $"   ({quick.Fights} fights in {secs:0.0} s)");
+        Console.WriteLine($"{id}: lost at {Clock(book.End)}. " + (c == null ? LastChance.None : $"Last chance {Clock(c.Last)}, from {Clock(c.From)}: {Name(c.Package)} for {Who(c.Squad)}{(c.HandsOff ? ", then hands off" : "")}.") + $"   ({quick.Fights} fights in {secs:0.0} s)");
         var full = new LastChance(book); full.Look(all: true);
         foreach (var t in full.Tries.Where(t => t.LastWin >= 0).OrderByDescending(t => t.Chance?.Last ?? -1).ThenByDescending(t => t.LastWin)) Console.WriteLine($"   {Name(t.Package),-20}{Who(t.Squad),-10}{(t.HandsOff ? "hands off" : ""),-11}{(t.Chance is { } x ? "until " + Clock(x.Last) : "never for sure"),-16}by luck until {Clock(t.LastWin)}");
         var none = full.Tries.GroupBy(t => Name(t.Package)).Where(g => g.All(t => t.LastWin < 0)).Select(g => g.Key).ToList(); if (none.Count > 0) Console.WriteLine($"   never: {string.Join(", ", none)}");

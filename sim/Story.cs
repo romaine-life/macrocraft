@@ -77,7 +77,7 @@ public sealed class Story
         }
 
         bool one = tally.Count(x => x.Key > 0) + (tally.ContainsKey(0) ? 1 : 0) == 1;
-        foreach (var (tag, a) in tally.OrderBy(x => x.Key == 0 ? 99 : x.Key))
+        foreach (var (tag, a) in tally.OrderBy(x => Place(rec, x.Key)))
         {
             var us = mine.Values.Where(m => m.Tag == tag).ToList(); float all = Math.Max(1, us.Sum(m => m.Engaged));
             s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = Most(a.Fought) ?? Most(a.Used) ?? "", OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Ran = PackageRuns.Words(rec, tag, out string began), Began = began, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
@@ -89,7 +89,7 @@ public sealed class Story
         {
             int turned = tally[q.Tag].Turned; s.Hooks = $"{q.Name} threw {q.Thrown} hooks and caught {(q.Caught == 0 ? "nobody" : q.Caught == 1 ? "one enemy" : $"{q.Caught} enemies")}. {(turned * 2 >= q.Thrown - q.Caught ? $"Shields turned {(turned == q.Thrown ? "every one" : turned.ToString())} of them aside." : dodged ? "They step out of a hook's way, but not inside a jammer's field." : "A hook takes up to a second to arrive, so throw ahead of anyone who is walking.")}"; break;
         }
-        if (s.Won) { s.TellWin(shells, shellsHit); s.AtTurn = s.Lines[0]; return s; }
+        if (s.Won) { s.TellWin(shells, shellsHit, s.Killed == foes.Count); s.AtTurn = s.Lines[0]; return s; }
 
         var end = frames[^1]; int left = end.Units.Count(u => u.Team == 1);
         if (protect != 0 && end.Units.All(u => u.Id != protect)) s.Status = "Your depot was destroyed.";
@@ -106,7 +106,8 @@ public sealed class Story
     internal static string Heads(Frame f) => $"{f.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier())} of yours left against {f.Units.Count(u => u.Team == 1 && u.Kind.IsSoldier())} of theirs";
 
     /// <summary>What went well, in one line. This only counts. What won the fight has to be proven, and <see cref="WonBy"/> does that.</summary>
-    void TellWin(int shells, int shellsHit)
+    /// <param name="everyone">None of theirs who were ever there is left.</param>
+    void TellWin(int shells, int shellsHit, bool everyone)
     {
         var found = new List<(float Weight, string Text)>(); float all = Math.Max(1, Squads.Sum(q => q.Dealt));
         foreach (var q in Squads)
@@ -117,7 +118,9 @@ public sealed class Story
             if (q.Backing > .25f && q.Dealt > q.Taken * 1.3f) found.Add((.5f, $"{(pkg == "" ? q.Name : Squads.Count == 1 ? pkg : $"{Owned(q.Name)} {pkg}")} kept its distance: {q.Dealt:0} damage dealt for {q.Taken:0} taken."));
         }
         if (shells >= 4 && shellsHit < shells * .55f) found.Add((.6f, $"{(shellsHit == 0 ? "None" : $"Only {shellsHit}")} of the {shells} shells they fired hit anybody."));
-        Lines.AddRange(found.OrderByDescending(x => x.Weight).Take(1).Select(x => x.Text)); if (Lines.Count == 0) Lines.Add(Lost == 0 ? $"You took down all {Killed} without losing anybody." : $"You lost {Lost} and took down {Killed}.");
+        Lines.AddRange(found.OrderByDescending(x => x.Weight).Take(1).Select(x => x.Text)); if (Lines.Count > 0) return;
+        // A fight can be won by the clock, with some of them, or all, still standing.
+        Lines.Add(Lost > 0 ? $"You lost {Lost} and took down {(Killed == 0 ? "nobody" : Killed)}." : Killed == 0 ? "Nobody fell on either side." : $"You took down {(everyone ? "all " : "")}{Killed} without losing anybody.");
     }
 
     static Act? Doing(in UnitFrame u) => u.Package is { } p && u.Rule >= 0 && u.Rule < p[u.Part].Count ? p[u.Part][u.Rule].Do : null;
@@ -125,10 +128,12 @@ public sealed class Story
     internal static string Pct(float x) => x <= 0 ? "0%" : x >= .9999f ? "100%" : $"{Math.Clamp(MathF.Round(x * 20) * 5, 5, 95):0}%";
     internal static string Clock(int frame) => $"{frame / World.Rate / 60}:{frame / World.Rate % 60:00}";
     internal static string Secs(float s) => s < 1.95f ? $"{s.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} seconds" : $"{s:0} seconds";
+    /// <summary>Its place in a list of squads: by the number on the player's key, then the ones that are on no key, and new units last.</summary>
+    public static int Place(Recording rec, int tag) => tag == 0 ? 99 : rec.Names?.GetValueOrDefault(tag) is not { } name ? tag : name.StartsWith("Squad ") ? (int.Parse(name[6..]) + 9) % 10 + 1 /* key 0 comes after 9 */ : 50 + tag;
     /// <summary>Soldiers carry the number of the barracks that trained them. On the player's keys that number is the barracks, so nobody calls them "squad 4".</summary>
-    internal static string Called(Recording rec, int tag) => tag == 0 ? "New units" : rec.Frames[0].Units.Any(u => u.Team == 0 && u.Tag == tag && u.Kind.IsBuilding()) ? "New squad" : "Squad " + tag;
+    public static string Called(Recording rec, int tag) => rec.Names?.GetValueOrDefault(tag) is { } name ? name : tag == 0 ? "New units" : rec.Frames[0].Units.Any(u => u.Team == 0 && u.Tag == tag && u.Kind.IsBuilding()) ? "New squad" : "Squad " + tag;
     internal static string Owned(string name) => name.EndsWith('s') ? name + "'" : name + "'s";
-    internal static string Lower(string name) => name.StartsWith("Your") || name.StartsWith("New") ? char.ToLowerInvariant(name[0]) + name[1..] : name.ToLowerInvariant();
+    public static string Lower(string name) => name.StartsWith("Your") || name.StartsWith("New") ? char.ToLowerInvariant(name[0]) + name[1..] : name.ToLowerInvariant();
 
     /// <summary>
     /// Where the fighting is around a moment: the hit with the most other hits close by, deaths counting for more.

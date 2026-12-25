@@ -46,6 +46,10 @@ public sealed partial class Frame
 public sealed partial class Recording
 {
     public readonly List<Frame> Frames = new();
+    /// <summary>What to call the squads of the fight when the player gave them numbers of their own, by the number each one has in the fight. Null when nobody did. See <see cref="SquadNumbers.Names"/>.</summary>
+    public IReadOnlyDictionary<int, string>? Names;
+    /// <summary>Puts the player's own numbers into words that were written for the fight, where "squad 1" is the one the fight calls so.</summary>
+    public string Named(string words) => Names == null ? words : System.Text.RegularExpressions.Regex.Replace(words, @"\b([Ss])quad (\d+)", m => !Names.TryGetValue(int.Parse(m.Groups[2].Value), out var name) ? m.Value : m.Groups[1].Value == "S" ? name : Story.Lower(name));
 
     /// <summary>
     /// The frame where the fight turned: the last moment the losing side was still nearly as far ahead as it ever was,
