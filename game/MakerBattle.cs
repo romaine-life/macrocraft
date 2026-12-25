@@ -14,7 +14,8 @@ public partial class BattleScreen
 /// <summary>A fight the player made, being tried out. It starts at once, Escape goes back to the drawing, and it leaves no mark on the campaign.</summary>
 public partial class MakerBattle : BattleScreen
 {
-    public MakerBattle(Scenario s) : base(s) { }
+    /// <summary>Always the fight as it left the desk. If a package has changed since, the one on the desk has followed it, and the one that was being played has not.</summary>
+    public MakerBattle(Scenario s) : base(MakerScreen.Out ?? s) { }
     public static void Begin(Scenario s) { Deal(s); Main.I.Show(new MakerBattle(s) { Again = true }); }
     /// <summary>What this fight hands out goes on its keys, instead of what the last one had there.</summary>
     public static void Deal(Scenario s) => Profile.FreshKeys(s);

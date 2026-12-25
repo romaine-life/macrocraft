@@ -31,6 +31,12 @@ public sealed class Desk(Scenario s)
     public void Unmark() { if (_back.Count > 0) _back.RemoveAt(_back.Count - 1); _key = null; }
     bool Go(List<(Scenario S, Thing On)> from, List<(Scenario S, Thing On)> to) { if (from.Count == 0) return false; to.Add((Now, On)); (Now, On) = from[^1]; from.RemoveAt(from.Count - 1); if (On.What == What.Several) On = default; _key = null; Said = null; return true; }
     public bool Undo() => Go(_back, _ahead); public bool Redo() => Go(_ahead, _back);
+    /// <summary>A package of the player's has changed. The copies in the fight follow, and those in every step that can be taken back do too: undo is about the drawing, and must not bring back old rules.</summary>
+    public bool Follow(string was, Package now)
+    {
+        foreach (var steps in new[] { _back, _ahead }) for (int i = 0; i < steps.Count; i++) if (FightMaker.Follow(steps[i].S, was, now) is { } old) steps[i] = (old, steps[i].On);
+        if (FightMaker.Follow(Now, was, now) is not { } s) return false; Now = s; Said = null; return true;
+    }
 }
 
 /// <summary>
@@ -59,6 +65,17 @@ public partial class MakerScreen : Control
     public static void Keep() { var all = Profile.I.Fights; int i = Profile.I.FightOpen; if (_desk == null) return; string s = FightText.Write(D.Now); if (i >= 0 && i < all.Count) all[i] = s; else { all.Add(s); Profile.I.FightOpen = all.Count - 1; } Profile.Save(); }
     /// <summary>Adds a fight to the player's own and puts it on the table.</summary>
     public static void Add(Scenario s) { Keep(); s.Title = System.Text.RegularExpressions.Regex.Replace(s.Title, @"(?<=\S) \d+$", ""); string name = s.Title; for (int n = 2; Profile.I.Fights.Any(t => NameOf(t) == name); n++) name = $"{(s.Title.Length > FightMaker.NameLength - 3 ? s.Title[..(FightMaker.NameLength - 3)].TrimEnd() : s.Title)} {n}"; s.Title = name; Profile.I.Fights.Add(FightText.Write(s)); Turn(Profile.I.Fights.Count - 1); }
+    /// <summary>The save was read again, so nothing that was on the desk before counts any more.</summary>
+    public static void Forget() { _desk = null; Out = null; }
+    /// <summary>The fight as it left the desk last, for a try or for the lab. Copies in it follow their packages too, so starting over starts with the package as it is by then.</summary>
+    public static Scenario? Out;
+    /// <summary>The player has changed one of their packages, on whatever page. See <see cref="FightMaker.Follow"/>.</summary>
+    /// <param name="was">The package before, as shared text.</param>
+    public static void Follow(string was, Package now)
+    {
+        var all = Profile.I.Fights; int open = _desk == null ? -1 : Profile.I.FightOpen; for (int i = 0; i < all.Count; i++) if (i != open && FightText.Read(all[i]).Fight is { } f && FightMaker.Follow(f, was, now) is { } next) all[i] = FightText.Write(next);
+        if (Out != null) Out = FightMaker.Follow(Out, was, now) ?? Out; if (_desk?.Follow(was, now) != true) return; if (open >= 0 && open < all.Count) all[open] = FightText.Write(_desk.Now); (Main.I.Current as MakerScreen)?.Changed();
+    }
     public static void Turn(int i) { Profile.I.FightOpen = i; _desk = null; _ = D; Keep(); }
     public static string NameOf(string line) => line.LastIndexOf('[') is var i and > 0 ? line[..i].Trim() : line;
     void Leave() { Keep(); Main.I.Show((_from ?? (() => new LabHome()))()); }
@@ -66,15 +83,15 @@ public partial class MakerScreen : Control
     /// <summary>Everything as it is on the table, played at once.</summary>
     void Play()
     {
-        if (Modal.Top != null) return; if (FightMaker.Missing(D.Now) is { } no) { Tell(no); Sfx.Play("error"); return; } Remember(); Keep(); MakerBattle.Begin(FightMaker.Copy(D.Now));
+        if (Modal.Top != null) return; if (FightMaker.Missing(D.Now) is { } no) { Tell(no); Sfx.Play("error"); return; } Remember(); Keep(); Out = FightMaker.Copy(D.Now); MakerBattle.Begin(Out);
     }
     /// <summary>The same fight in the lab, with this page as the way back.</summary>
-    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } Remember(); Keep(); var s = FightMaker.Copy(D.Now); MakerBattle.Deal(s); Main.I.Show(LabScreen.ForCampaign(s)); }
+    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } Remember(); Keep(); Out = FightMaker.Copy(D.Now); MakerBattle.Deal(Out); Main.I.Show(LabScreen.ForCampaign(Out)); }
     void Remember() { D.Focus = _view.Focus; D.Zoom = _view.ZoomTo; }
 
     public override void _Ready()
     {
-        this.Full(); Theme = Ui.Theme; MouseFilter = MouseFilterEnum.Stop; AddChild(_marks = new MakerMarks(this)); BuildBar(); BuildTray(); BuildRight(); BuildClock(); Renew(); Table(); Show_(); Resized += Refit; CustomMinimumSize = new(1480, 960); // What the panels need at their fullest.
+        this.Full(); Theme = Ui.Theme; MouseFilter = MouseFilterEnum.Stop; AddChild(_marks = new MakerMarks(this)); BuildBar(); BuildTray(); BuildRight(); BuildClock(); Table(); Show_(); Resized += Refit; CustomMinimumSize = new(1480, 960); // What the panels need at their fullest.
     }
     public override void _ExitTree() { if (IsInstanceValid(_view)) Remember(); StopJudging(true); if (_save >= 0) Keep(); }
     /// <summary>Closing the window keeps what was changed in the last second.</summary>
@@ -138,7 +155,7 @@ public partial class MakerScreen : Control
 
     public override void _Process(double d)
     {
-        float dt = MathF.Min((float)d, .1f); Place(); if ((_look -= d) < 0) { _look = 1; if (_hold == Hold.None) Renew(); } if (_hold == Hold.None && _hand == null) { if (_stale) Show_(); } if (_dirty) { Stand(); _dirty = false; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; }
+        float dt = MathF.Min((float)d, .1f); Place(); if (_hold == Hold.None && _hand == null) { if (_stale) Show_(); } if (_dirty) { Stand(); _dirty = false; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; }
         if (_save >= 0 && (_save -= d) < 0) { Keep(); _saved.Text = "Saved"; } else if (_save >= 0) _saved.Text = "";
         Glide(dt); Shift(); _marks.Ground(_view); _view.Draw(_frame, _frame, 1, dt, true); _marks.QueueRedraw(); _clock.QueueRedraw(); Judging();
     }
@@ -148,28 +165,6 @@ public partial class MakerScreen : Control
         if (MathF.Abs(_view.Zoom - _view.ZoomTo) < .02f) return; Shift(); _view.PlaceCamera(0); var on = Ground(_mouse); _view.Zoom = Mathf.Lerp(_view.Zoom, _view.ZoomTo, 1 - MathF.Exp(-dt * 20)); Shift(); _view.PlaceCamera(0); var now = Ground(_mouse); _view.Focus += new Vector2(on.X - now.X, on.Y - now.Y); _view.PlaceCamera(0);
     }
     bool Typing => GetViewport().GuiGetFocusOwner() is LineEdit;
-
-    // ------------------------------------------------------------------ packages that change meanwhile
-
-    static readonly Dictionary<string, string> _knew = new(); double _look = 1;
-    /// <summary>
-    /// A fight keeps its own copies of packages, so it is the same fight wherever it goes. But when the player changes a package of theirs, the copies that were just like it change along.
-    /// One from a friend that only has the same name stays as it came.
-    /// </summary>
-    void Renew()
-    {
-        bool any = false; var s = D.Now; foreach (var p in Profile.Mine)
-        {
-            string now = ShareText.Write(p); if (_knew.TryGetValue(p.Name, out var was) && was != now)
-            {
-                bool Old(Package? x) => x?.Name == p.Name && ShareText.Write(x) == was;
-                for (int i = 0; i < s.Squads.Count; i++) if (Old(s.Squads[i].Package)) { s.Squads[i] = s.Squads[i] with { Package = p.Clone() }; any = true; }
-                for (int i = 0; i < s.Given.Count; i++) if (Old(s.Given[i])) { s.Given[i] = p.Clone(); any = true; }
-            }
-            _knew[p.Name] = now;
-        }
-        if (any) Changed();
-    }
 
     // ------------------------------------------------------------------ the bar along the top
 

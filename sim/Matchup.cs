@@ -45,6 +45,17 @@ public sealed class Matchup
         }
         return new(s, null, OurOrder) { Across = new(w - front + 3, h / 2) };
     }
+    /// <summary>
+    /// Takes over what the lab has made of this matchup: who runs which package by now, and what our side is told. So setting it up again goes on from there, and not from where it began.
+    /// </summary>
+    /// <returns>False if that is another fight. Then nothing changes.</returns>
+    public bool Take(LabFight f)
+    {
+        var all = Ours.OrderBy(e => Depth(e.Kind)).Concat(Theirs.OrderBy(e => Depth(e.Kind))).ToList(); if (f.Scenario.Id != Id || !f.Scenario.Squads.Select(q => (q.Kind, q.Count)).SequenceEqual(all.Select(e => (e.Kind, e.Count)))) return false;
+        for (int i = 0; i < all.Count; i++) all[i].Package = f.Packages[i]; if (f.Order != LabOrder.AsPlayed) OurOrder = f.Order; return true;
+    }
+    /// <summary>A package of the player's has changed, so copies of it here change along, just as <see cref="FightMaker.Follow"/> does it for a fight.</summary>
+    public bool Follow(string was, Package now) { bool any = false; foreach (var e in Ours.Concat(Theirs)) if (e.Package is { } p && ShareText.Write(p) == was) { e.Package = now.Clone(); any = true; } return any; }
     static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
     public string ToJson() => JsonSerializer.Serialize(this, Opt);
     public static Matchup FromJson(string s) { try { var m = JsonSerializer.Deserialize<Matchup>(s, Opt); return m == null || m.Ours.Count == 0 || m.Theirs.Count == 0 ? Default() : m; } catch (JsonException) { return Default(); } }

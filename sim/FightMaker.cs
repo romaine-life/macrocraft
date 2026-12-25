@@ -38,6 +38,18 @@ public static class FightMaker
     /// <summary>One of the game's own fights to start from. What it said about itself stays behind, because it stops being true with the first change.</summary>
     public static Scenario From(Scenario s) { var c = Copy(s); c.Brief = c.Lesson = c.Hint = ""; c.Answers = []; c.About = null; c.HandsFirst = false; return Tidy(c); }
 
+    /// <summary>
+    /// A fight keeps its own copies of packages, so it is the same fight wherever it goes. But when the player changes a package of theirs, or its name, the copies that were just like it change along.
+    /// One from a friend that only has the same name stays as it came.
+    /// </summary>
+    /// <param name="was">The package before the change, as <see cref="ShareText"/> writes it.</param>
+    /// <returns>The fight with the package as it is now, or nothing if no copy in it was like that.</returns>
+    public static Scenario? Follow(Scenario s, string was, Package now)
+    {
+        bool Old(Package? p) => p != null && ShareText.Write(p) == was; if (!s.Given.Exists(Old) && !s.Squads.Exists(q => Old(q.Package))) return null;
+        var c = Copy(s); c.Given = c.Given.Select(p => Old(p) ? now.Clone() : p).DistinctBy(p => p.Name).ToList(); c.Squads = c.Squads.Select(q => Old(q.Package) ? q with { Package = now.Clone() } : q).ToList(); return c;
+    }
+
     // ------------------------------------------------------------------ within bounds
 
     static float In(float v, float lo, float hi, float other) => float.IsFinite(v) ? Math.Clamp(v, lo, Math.Max(lo, hi)) : other;

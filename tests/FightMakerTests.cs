@@ -32,6 +32,18 @@ public class FightMakerTests(ITestOutputHelper say)
         var a = FightMaker.Fresh(); string was = FightText.Plain(a); var b = FightMaker.Copy(a); b.Squads.RemoveAt(0); b.Given.Clear(); FightMaker.AddRing(b, new(10, 10)); FightMaker.AddGate(b, FightMaker.NewGate(new(4, 14))); b.Walls = []; Assert.Equal(was, FightText.Plain(a));
     }
 
+    /// <summary>Decision 285, for every fight there is and not only for the one on the desk.</summary>
+    [Fact] public void CopiesOfAPackageFollowItAndNamesakesDoNot()
+    {
+        Package Mine(float back) { var p = Packages.Kite(); (p.Name, p.Note) = ("My kite", "Made from Kite."); p.Attack.First(r => r.Do == Act.BackAway).Value = back; return p; } float Back(Package? p) => p!.Attack.First(r => r.Do == Act.BackAway).Value;
+        var s = FightMaker.Fresh(); s.Given = [Mine(4.5f), Packages.HoldTheLine()]; s.Squads[0] = s.Squads[0] with { Package = Mine(4.5f) }; s.Squads.Add(s.Squads[0] with { X = 12, Package = Mine(3) }); var kept = FightText.Read(FightText.Write(s)).Fight!; string before = FightText.Plain(kept), was = ShareText.Write(Mine(4.5f)); var now = Mine(12.75f);
+        // The save has no room for notes, so a fight that has been in it holds a copy without one.
+        foreach (var f in new[] { s, kept }) { var next = FightMaker.Follow(f, was, now)!; Assert.Equal([12.75f, 12.75f, 3], new[] { Back(next.Given[0]), Back(next.Squads[0].Package), Back(next.Squads[^1].Package) }); Assert.NotSame(now, next.Given[0]); Assert.Equal(12.75f, Back(FightText.Read(FightText.Write(next)).Fight!.Given[0])); }
+        Assert.Equal(before, FightText.Plain(kept)); /* The first is left as it was, and so is every step that can be taken back. */ Assert.Null(FightMaker.Follow(FightMaker.Follow(s, was, now)!, was, now)); Assert.Null(FightMaker.Follow(FightMaker.Fresh(), was, now));
+        // A new name is a change like any other.
+        now = Mine(4.5f); now.Name = "Foo"; var named = FightMaker.Follow(s, was, now)!; Assert.Equal(["Foo", "Hold the line"], named.Given.Select(p => p.Name)); Assert.Equal("Foo", named.Squads[0].Package!.Name);
+    }
+
     [Fact] public void BadTextIsExplainedAndNeverCrashes()
     {
         string line = FightText.Write(FightMaker.Fresh()); Assert.Equal((null, ""), FightText.Read("")); Assert.Contains("isn't a fight", FightText.Read("hello").Problem); Assert.Contains("a package", FightText.Read(ShareText.Write(Packages.Kite())).Problem); Assert.Contains("missing", FightText.Read(line[..^9] + "]").Problem);

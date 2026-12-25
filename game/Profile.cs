@@ -47,17 +47,23 @@ public sealed partial class Profile
     {
         Found = SaveFile.Open<Profile>(File); if (Found.How != Opened.New) I = Found.It; _written = "";
         Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
-        (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); LoadPlans(); if (I.Four == null) CarryKeys(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
+        (Mine, _unread) = Package.ReadAll(I.PackageJson.OfType<string>()); _were.Clear(); _once.Clear(); MakerScreen.Forget(); Follow(); LoadPlans(); if (I.Four == null) CarryKeys(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume; Music.Volume = I.MusicVolume;
         Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
         // One that was not whole is put right at once: the copy is already made, and the next start should find a good one.
         if (Found.How == Opened.Fine) _written = Text(); else if (Found.How is Opened.Partly or Opened.Older or Opened.Damaged) { GD.PushWarning($"The save could not be read ({Found.How}). It is kept as {Found.Copy}."); Save(); }
         if (Found.Trouble is { } why) { _written = ""; Failed(why); }
     }
+    /// <summary>Each of the player's packages as it was when everything was last kept, so that a change can be told, whichever page made it. And everything they have been since the game was started.</summary>
+    static readonly Dictionary<Package, string> _were = new(ReferenceEqualityComparer.Instance); static readonly Dictionary<string, Package> _once = new();
+    /// <summary>The player's own fights and their matchup hold copies of packages, and those that were just like a package go on being like it.</summary>
+    static void Follow()
+    {
+        foreach (var p in Mine) { string now = ShareText.Write(p); if (_were.TryGetValue(p, out var was) && was != now) { MakerScreen.Follow(was, p); if (Macrocraft.Sim.Matchup.FromJson(I.Matchup) is var m && m.Follow(was, p)) I.Matchup = m.ToJson(); } _were[p] = now; _once[now] = p; }
+    }
     static string Text() { SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.MusicVolume = Music.Volume; I.Keys = Game.Keys.Map.Changed; return JsonSerializer.Serialize(I); }
     public static void Save()
     {
-        // With nothing new there is nothing to write. So a second copy of the game that was left open can be closed without putting an old evening over a new one.
-        if (Gone || !Kept) return; string text = Text(); if (text == _written) { Unsaved = null; return; }
+        Follow(); if (Gone || !Kept) return; string text = Text(); if (text == _written) { Unsaved = null; return; } // With nothing new there is nothing to write.
         if (SaveFile.Write(File, text) is { } why) Failed(why); else { _written = text; Unsaved = null; }
     }
     static void Failed(string why) { if (Unsaved == null) GD.PushWarning("Could not save. " + why); Unsaved = why; SaveCards.Watch(); }
@@ -66,6 +72,10 @@ public sealed partial class Profile
 
     /// <summary>What can be on a key in a fight: the packages it gives you, or once editing is unlocked your own and everything else the picker offers.</summary>
     public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(Shelf.Everything()).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
+    /// <summary>Fights, matchups and replays hold copies of packages. A copy that is just like a package of the player's own is that package, so whoever changes it changes the real one.</summary>
+    public static Package Live(Package p) => Mine.Find(m => m.Name == p.Name) is { } own && ShareText.Same(own, p) ? own : p;
+    /// <summary>What has become of a copy: the player's own package as it is now, if it was just like the copy at any time since the game was started. Null if it never was.</summary>
+    public static Package? Now(Package p) => Mine.Contains(p) ? p : Live(p) is var own && own != p ? own : _once.TryGetValue(ShareText.Write(p), out var once) && Mine.Contains(once) ? once : null;
 
     /// <summary>What the player has been handed so far. Lists show this. A fight that is to be tried by hand first keeps its package until then.</summary>
     public static Shelf Shelf => new(s => MenuScreen.Open(Campaign.All.TakeWhile(x => x != s).Count()) && !ByHand(s), Knows, I.Won, I.DrillsDone, I.PackagesSeen, I.UnlockAll);
