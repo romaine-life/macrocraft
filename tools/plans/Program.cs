@@ -167,7 +167,7 @@ switch (args.FirstOrDefault())
     {
         var w = Skirmish.Versus(Skirmish.Enemy(Level.Sergeant, Opening.Steady), Skirmish.Enemy(Level.Sergeant, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
         while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
-        return 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew(); Story.Of(rec, w.T, w.Winner, w.Protect); Console.WriteLine($"working out how it went took {clock.ElapsedMilliseconds} ms"); return 0;
     }
     default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   stuck [runs]   memory"); return 1;
 }

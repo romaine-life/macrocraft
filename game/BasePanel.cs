@@ -257,11 +257,22 @@ public partial class BasePanel : Control
     void News()
     {
         // Taking over a replay swaps the whole world, and what was finished long ago is no news.
-        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); _led.Clear(); } string? s = null;
+        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); _led.Clear(); _found.Clear(); while (Found() != null) { } } string? s = null;
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
         // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
         foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
+        if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
+    }
+    readonly HashSet<string> _found = new();
+    /// <summary>What a building of theirs gives away, the first time somebody sees it.</summary>
+    string? Found()
+    {
+        var met = W.Bases[0].MetKinds; int Met(UnitKind k) => met.GetValueOrDefault(k); bool early = W.Time < 270;
+        if (Met(UnitKind.Depot) > 1 && _found.Add("depot")) return early ? "They have a second depot already, so few soldiers for now." : "They have a second depot.";
+        if (early && Met(UnitKind.Barracks) > 1 && Met(UnitKind.Depot) < 2 && _found.Add("barracks")) return "Two barracks and no second depot. They mean to attack early.";
+        if (Met(UnitKind.Tower) > 0 && _found.Add("tower")) return early ? "They have a tower. They will hardly come early, so this is a good time to grow." : "They have a tower.";
+        return Met(UnitKind.Workshop) > 0 && _found.Add("workshop") ? "They have a workshop. Lobbers will follow." : null;
     }
 
     /// <summary>What the clock panel says about the base.</summary>
