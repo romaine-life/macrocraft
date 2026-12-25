@@ -90,17 +90,17 @@ public class HandTests(ITestOutputHelper log)
         Assert.InRange(hand, rule + 5, 24);
     }
 
-    /// <summary>Two kegs for each group that comes close, with two presses of the ability key. The rest wait.</summary>
-    static void TwoAtATime(World w, List<Unit> us, Random r, Dictionary<int, int> memo)
+    /// <summary>One press of the ability key every 0.8 seconds, for as long as three or more enemies are close. The rest of the kegs wait.</summary>
+    static void OneAtATime(World w, List<Unit> us, Random r, Dictionary<int, int> memo)
     {
         var kegs = us.Where(u => u.Kind == K.Keg).ToList(); if (kegs.Count == 0) return; if (memo.TryAdd(0, 1)) w.Issue(new(0, OrderKind.Hold, Ids(kegs)));
-        var rifles = us.Where(u => u.Kind != K.Keg).ToList(); var home = rifles.Count > 0 ? Mid(rifles) : Mid(kegs); var close = w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, home) < 9).ToList(); bool again = memo.Remove(2); if (close.Count < (again ? 1 : 3) || !again && w.Tick - memo.GetValueOrDefault(1, -999) < 120) return;
-        var on = close.MinBy(e => Vector2.Distance(e.Pos, Mid(close)))!; w.Issue(new(0, OrderKind.Ability, Ids(kegs), on.Pos, on.Id)); if (!again) { memo[1] = w.Tick; memo[2] = 1; }
+        var rifles = us.Where(u => u.Kind != K.Keg).ToList(); var home = rifles.Count > 0 ? Mid(rifles) : Mid(kegs); var close = w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, home) < 9).ToList(); if (close.Count < 3 || w.Tick - memo.GetValueOrDefault(1, -999) < 24) return;
+        var on = close.MinBy(e => Vector2.Distance(e.Pos, Mid(close)))!; w.Issue(new(0, OrderKind.Ability, Ids(kegs), on.Pos, on.Id)); memo[1] = w.Tick;
     }
     [Fact] public void SavingKegsForLaterWavesBeatsSpendingThemAll()
     {
         Squad brawlers = Foe(K.Brawler, 6, 38, P.Chaser()); int none = Wins("one crowd, no package", null, Us(K.Keg, 10, 10), brawlers), rule = Wins("one crowd, Roll in", null, Us(K.Keg, 10, 10, P.RollIn()), brawlers); Assert.InRange(rule, none + 8, 24);
         Squad[] waves = [Us(K.Keg, 9, 8, P.RollIn()), Us(K.Rifle, 6, 13, P.Kite()), .. Enumerable.Range(0, 3).Select(i => Foe(K.Runner, 8, 44, P.Chaser()) with { At = i * 12 })];
-        rule = Wins("three waves, Roll in", null, waves); int hand = Wins("three waves, two kegs at a time", TwoAtATime, waves); Assert.InRange(rule, 0, 8); Assert.InRange(hand, 16, 24);
+        rule = Wins("three waves, Roll in", null, waves); int hand = Wins("three waves, one keg at a time", OneAtATime, waves); Assert.InRange(rule, 0, 8); Assert.InRange(hand, 16, 24);
     }
 }
