@@ -23,8 +23,8 @@ public sealed partial class World
         readonly Dictionary<object, object> _done = new(ReferenceEqualityComparer.Instance);
         public void Put(object from, object to) => _done[from] = to;
 
-        /// <summary>Never changed while a fight goes on.</summary>
-        static bool Fixed(Type t) => t.IsPrimitive || t.IsEnum || t.IsPointer || t == typeof(string) || t == typeof(Vector2) || t == typeof(Package) || t == typeof(Command) || t == typeof(Squad) || t == typeof(Scenario) || t == typeof(Tuning) || t == typeof(BuildPlan) || typeof(Delegate).IsAssignableFrom(t) || Compares(t);
+        /// <summary>Never changed while a fight goes on. Rules have to stay the very same objects, because a unit knows the one it is keeping up by that.</summary>
+        static bool Fixed(Type t) => t.IsPrimitive || t.IsEnum || t.IsPointer || t == typeof(string) || t == typeof(Vector2) || t == typeof(Package) || t == typeof(Rule) || t == typeof(Command) || t == typeof(Squad) || t == typeof(Scenario) || t == typeof(Tuning) || t == typeof(BuildPlan) || typeof(Delegate).IsAssignableFrom(t) || Compares(t);
         static bool Compares(Type t) => typeof(IEqualityComparer).IsAssignableFrom(t) || t.GetInterfaces().Append(t).Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEqualityComparer<>));
         static bool Holds(Type t) => Hold.GetOrAdd(t, static t => !Fixed(t) && (!t.IsValueType || Plan(t).Length > 0));
         static FieldInfo[] Plan(Type t) => Plans.GetOrAdd(t, static t =>

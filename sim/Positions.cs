@@ -10,6 +10,8 @@ sealed class Positions
     float[] _x = new float[40], _y = new float[40], _r = new float[40]; public int Count { get; private set; }
     /// <summary>Eight places past the end hold somebody who is far from everyone, so the last few need no special care.</summary>
     const float Nowhere = 1e15f;
+    /// <summary>Farther than anyone on a map can be. A distance without end is cut to this, or it would reach those eight places too.</summary>
+    const float Everywhere = 1e6f;
 
     void Size(int n)
     {
@@ -26,7 +28,7 @@ sealed class Positions
     public void FillEyes(List<Unit> list, int team, bool everything)
     {
         var us = CollectionsMarshal.AsSpan(list); Size(us.Length);
-        for (int i = 0; i < us.Length; i++) { var u = us[i]; if (u.Team != team) { _x[i] = _y[i] = Nowhere; _r[i] = 0; continue; } _x[i] = u.Pos.X; _y[i] = u.Pos.Y; _r[i] = everything ? 1e6f : u.S.Sight; }
+        for (int i = 0; i < us.Length; i++) { var u = us[i]; if (u.Team != team) { _x[i] = _y[i] = Nowhere; _r[i] = 0; continue; } _x[i] = u.Pos.X; _y[i] = u.Pos.Y; _r[i] = everything ? Everywhere : u.S.Sight; }
     }
     public bool Match(List<Unit> list) { if (Count != list.Count) return false; for (int i = 0; i < Count; i++) if (list[i].Pos != new Vector2(_x[i], _y[i])) return false; return true; }
     public void Put(int i, Vector2 p) { _x[i] = p.X; _y[i] = p.Y; }
@@ -55,7 +57,7 @@ sealed class Positions
     public ref struct Nearby
     {
         readonly Positions _s; readonly Vector256<float> _px, _py, _pr; int _at; uint _mask;
-        public Nearby(Positions s, Vector2 p, float within) { _s = s; _px = Vector256.Create(p.X); _py = Vector256.Create(p.Y); _pr = Vector256.Create(within + .01f); _at = -8; }
+        public Nearby(Positions s, Vector2 p, float within) { _s = s; _px = Vector256.Create(p.X); _py = Vector256.Create(p.Y); _pr = Vector256.Create(MathF.Min(within, Everywhere) + .01f); _at = -8; }
         public readonly Nearby GetEnumerator() => this; public int Current { get; private set; }
         public bool MoveNext()
         {
