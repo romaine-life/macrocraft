@@ -44,6 +44,14 @@ public class BaseTests
     {
         var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
     }
+    [Fact] public void ChangingAPlanDoesNotSendItsScoutAgain()
+    {
+        BuildPlan Plan(params PlanLine[] more) => new() { Name = "Mine", Lines = [.. more, new(PlanAct.Scout)] }; var w = Empty(); w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(), StandingOn: true)); Run(w, 2); Assert.Equal(1, w.Units.Count(u => u.Scouting)); Run(w, 100);
+        w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(new PlanLine(PlanAct.HideWorkers)), StandingOn: true)); for (int i = 0; i < 150; i++) { w.Step(); Assert.DoesNotContain(w.Units, u => u.Scouting); }
+        // Another plan is another matter.
+        var other = Plan(); other.Name = "Another"; w.Issue(new(0, OrderKind.Idle, [], Plan: other, StandingOn: true)); Run(w, 2); Assert.Equal(1, w.Units.Count(u => u.Scouting));
+    }
+
     // ---- towers at the enemy's door
 
     static Vector2 Door(World w) => w.Bases[1].Home + new Vector2(-6, 5);

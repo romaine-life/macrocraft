@@ -100,7 +100,15 @@ public sealed partial class World
     }
 
     UnitStats StatsFor(UnitKind k, int team) => Bases[team].Stats?[(int)k] ?? T[k];
-    public void SetPlan(int team, BuildPlan? p) { Bases[team].Plan = p; Bases[team].States = new LineState[p?.Lines.Count ?? 0]; Bases[team].Scouted.Clear(); }
+    public void SetPlan(int team, BuildPlan? p)
+    {
+        // Looking at a plan, or changing a word in it, is no reason to send its scouts all over again.
+        var s = Bases[team]; var gone = new List<int>(); if (p != null && s.Plan is { } was && was.Name == p.Name)
+        {
+            var now = p.Lines.Select((l, i) => (l, i)).Where(x => x.l.Do == PlanAct.Scout).Select(x => x.i).ToList(); int n = 0; for (int i = 0; i < was.Lines.Count; i++) if (was.Lines[i].Do == PlanAct.Scout) { if (s.Scouted.Contains(i) && n < now.Count) gone.Add(now[n]); n++; }
+        }
+        s.Plan = p; s.States = new LineState[p?.Lines.Count ?? 0]; s.Scouted.Clear(); s.Scouted.UnionWith(gone);
+    }
 
     public int CountOf(UnitKind k, int team)
     {
