@@ -5,7 +5,7 @@ namespace Macrocraft.Sim;
 /// Where a list of units stands, laid out so that eight of them can be measured at once. It is a copy, right only until one of them moves.
 /// Everything here finds units in list order and with the same sums as <see cref="World.Gap"/>, so a fight comes out the same as with a plain loop.
 /// </summary>
-sealed class Positions
+sealed partial class Positions
 {
     float[] _x = new float[40], _y = new float[40], _r = new float[40]; public int Count { get; private set; }
     /// <summary>Eight places past the end hold somebody who is far from everyone, so the last few need no special care.</summary>

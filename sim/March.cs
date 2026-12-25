@@ -95,58 +95,6 @@ public sealed partial class World
         var lane = o.Point - o.Way * (left - look); if (Map.Walls.Length == 0 || Map.Clear(u.Pos, lane, u.S.Radius * .95f)) u.MoveTo = lane;
     }
 
-    // ---------------------------------------------------------------- flowing round one another
-
-    /// <summary>Turns a unit's way just enough to pass whoever is in front of it: slower friends, friends who stand and shoot, another squad crossing.</summary>
-    Vector2 Steer(Unit u, Vector2 dir, float dist, ref float pace)
-    {
-        const float Ahead = .9f; Span<Vector2> at = stackalloc Vector2[Near], going = stackalloc Vector2[Near]; Span<float> size = stackalloc float[Near], soft = stackalloc float[Near], slack = stackalloc float[Near]; int n = 0; float look = pace * Ahead;
-        // On the march, whoever is ahead of its place in the squad takes it a little easier, so the squad closes up on the way. Never with an enemy about.
-        bool march = u.Order.Way != default && u.SinceEnemy > 1 && u.Order.Kind is OrderKind.Move or OrderKind.Attack; float mine = march ? Vector2.Dot(u.Order.Point - u.Prev, u.Order.Way) : 0, lead = 0; int mates = 0;
-        foreach (int i in _moving.Near(u.Prev, u.S.Radius + MathF.Max(6, look * 1.6f)))
-        {
-            var o = Units[i]; if (march && o != u && o.Order.Group == u.Order.Group && o.MoveTo != null) { lead += Vector2.Dot(o.Order.Point - o.Prev, u.Order.Way) - mine; mates++; }
-            // Kegs do not go round enemies: rolling into the middle of them is the point.
-            if (o == u || (Ghost(u) && Ghost(o) && u.Team == o.Team) || (o.Team != u.Team && u.Kind == UnitKind.Keg) || (u.Fire == null && o.Id == u.Target && u.Order.Kind != OrderKind.Move)) continue;
-            var r = o.Prev - u.Prev; float reach = u.S.Radius + o.S.Radius, l2 = r.LengthSquared(), far = reach + look * 1.6f; if (l2 > far * far || Vector2.Dot(r, dir) < -reach * .5f) continue;
-            // Somebody who sets off just now counts as already on the way, so a squad starts as one.
-            var v = o.MoveTo is not { } goes || o.Phase == Phase.Windup ? default : o.Was != default ? o.Was : Dir(goes - o.Prev) * o.S.Speed;
-            // Only the nearest few matter in a crowd.
-            int k = n < Near ? n++ : Near - 1; if (k == Near - 1 && n == Near && at[k] != default && at[k].LengthSquared() < l2) continue;
-            for (; k > 0 && at[k - 1].LengthSquared() > l2; k--) { at[k] = at[k - 1]; going[k] = going[k - 1]; size[k] = size[k - 1]; soft[k] = soft[k - 1]; slack[k] = slack[k - 1]; }
-            // Friends with nothing to do can be nudged aside; those who fight cannot.
-            at[k] = r; going[k] = v; size[k] = reach + (o.Team == u.Team ? .03f : .08f); soft[k] = o.Team == u.Team && v == default && o.Fire == null && o.Phase == Phase.Ready && o.Order.Kind == OrderKind.Idle && !o.S.Building ? .45f : 1;
-            // Someone from the same squad who is only a little slower is followed, not overtaken.
-            slack[k] = o.Team == u.Team && o.Order.Group == u.Order.Group && v != default ? .3f * pace : 0;
-        }
-        if (mates > 0 && mine > 3) pace *= 1 - Math.Clamp(lead / mates * .12f, 0, .12f);
-        if (n == 0) return dir;
-        float Blocked(Vector2 d, float speed, Span<Vector2> at, Span<Vector2> going, Span<float> size, Span<float> soft, Span<float> slack)
-        {
-            float worst = 0;
-            for (int i = 0; i < n; i++)
-            {
-                var v = d * speed - going[i]; float b = Vector2.Dot(at[i], v), far = at[i].LengthSquared(), c = far - size[i] * size[i]; if (b <= 0 || b < slack[i] * MathF.Sqrt(far)) continue;
-                float a = v.LengthSquared(), t; if (c <= 0) { if (b < .12f * MathF.Sqrt(far)) continue; t = 0; } else { float q = b * b - a * c; if (q < 0) continue; t = (b - MathF.Sqrt(q)) / a; }
-                if (t * speed > dist + .1f) continue; if (t < Ahead) worst = MathF.Max(worst, (1 - t / Ahead) * soft[i]);
-            }
-            return worst;
-        }
-        float now = Blocked(dir, pace, at, going, size, soft, slack); if (now <= 0) { return dir; }
-        ref var f = ref u.Feet; int side = Tick - f.SideTick < 20 ? f.Side : 0; float best = now * 1.7f, was = now; var way = dir; int took = 0;
-        for (int k = 1; k <= 4; k++) for (int s = -1; s <= 1; s += 2)
-        {
-            float a = k * .42f; var d = Rotate(dir, a * s); if (Map.Walls.Length > 0 && Map.Blocked(u.Pos + d * .5f, u.S.Radius * .9f)) continue;
-            float hit = Blocked(d, pace, at, going, size, soft, slack), cost = hit * 1.7f + (1 - MathF.Cos(a)) * .9f + (side != 0 && side != s ? .25f : 0) + (s < 0 ? .02f : 0);
-            if (cost < best - 1e-4f) { best = cost; way = d; took = s; was = hit; }
-        }
-        if (took != 0) { f.Side = took; f.SideTick = Tick; }
-        // Nowhere to go: ease off rather than shove.
-        if (was > .8f) pace *= 1 - (was - .8f) * 2.5f;
-        return way;
-    }
-    const int Near = 12;
-
     // ---------------------------------------------------------------- a place to fight from
 
     /// <summary>

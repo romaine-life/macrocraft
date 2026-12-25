@@ -355,22 +355,23 @@ public sealed partial class World
     // ---------------------------------------------------------------- movement
 
     static Vector2 Dir(Vector2 v) { float l = v.Length(); return l < 1e-5f ? default : v / l; }
+    internal static Vector2 Towards(Vector2 v) => Dir(v);
 
     void Move()
     {
         // Everyone steps at once: a unit sees where the others stood, not where those listed before it have already gone.
         foreach (var u in Units) { u.Prev = u.Pos; u.Was = u.Vel; }
         _moving.Fill(Units);
-        foreach (var u in Units)
+        for (int me = 0; me < Units.Count; me++)
         {
-            u.Vel = default;
-            if (OnTheRun(u) && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Vector2.Distance(u.Pos, prey.Prev) - u.S.Radius - prey.S.Radius > 0.05f && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) u.MoveTo = prey.Prev;
+            var u = Units[me]; u.Vel = default;
+            if (OnTheRun(u) && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Vector2.Distance(u.Pos, prey.Prev) - u.S.Radius - prey.S.Radius > 0.05f && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) { u.MoveTo = prey.Prev; if (_traffic.Tick == Tick) _traffic.See(me, u); }
             if (u.MoveTo is not { } to || (u.Phase == Phase.Windup && !OnTheRun(u)) || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
             var next = Map.Next(u.Pos, to, u.S.Radius); var d = next - u.Pos; float dist = d.Length();
             if (dist < 0.02f) continue;
             var dir = d / dist;
             float pace = Pace(u);
-            dir = Steer(u, dir, dist, ref pace);
+            dir = Steer(u, me, dir, dist, ref pace);
             u.Vel = dir * MathF.Min(pace, dist / Dt);
             u.Pos += u.Vel * Dt;
             if (u.S.FrontBlock > 0) FaceThreat(u); else Face(u, u.Pos + dir);
