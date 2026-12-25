@@ -22,8 +22,8 @@ public sealed record Glimpse(int Tick, Dot[] Units, Blow[] Blows)
 public sealed class Habit
 {
     public int Shots { get; set; }
-    /// <summary>Between shots: how much of the time it moved away from, toward, or not at all.</summary>
-    public float Back { get; set; } public float Forward { get; set; } public float Still { get; set; }
+    /// <summary>Between shots: how much of the time it moved away from, toward, or neither: sideways, or not at all.</summary>
+    public float Back { get; set; } public float Forward { get; set; } public float Side { get; set; } public float Still { get; set; }
     /// <summary>How far apart it was when it had backed off about as far as it goes.</summary>
     public float BackTo { get; set; }
     public float Nearest { get; set; } = -1; public float Weakest { get; set; } = -1; public float Together { get; set; } = -1;
@@ -36,18 +36,23 @@ public sealed class Habit
     /// </summary>
     public float Came { get; set; } = Unsure; public const float Unsure = .3f, Waits = .2f, Comes = .35f;
 
+    /// <summary>Where it stood when the first blow fell: how far toward the other side, and how far to the left (below 0) or right of the straight way there.</summary>
+    public float Along { get; set; } public float Aside { get; set; } public const float Far = 6;
+
     static float Mix(float old, float now, float k) => old < 0 ? now : now < 0 ? old : old + (now - old) * k;
     /// <summary>What was seen before and what was seen now, with now counting for more.</summary>
     public static Habit Blend(Habit? old, Habit now)
     {
         if (old == null || old.Shots == 0) return now; if (now.Shots == 0) return old; const float k = .7f;
-        return new() { Shots = now.Shots, Back = Mix(old.Back, now.Back, k), Forward = Mix(old.Forward, now.Forward, k), Still = Mix(old.Still, now.Still, k), BackTo = now.Back < .1f ? old.BackTo : old.Back < .1f ? now.BackTo : Mix(old.BackTo, now.BackTo, k), Nearest = Mix(old.Nearest, now.Nearest, k), Weakest = Mix(old.Weakest, now.Weakest, k), Together = Mix(old.Together, now.Together, k), Dodge = Mix(old.Dodge, now.Dodge, k), Ahead = Mix(old.Ahead, now.Ahead, k), Came = Mix(old.Came, now.Came, k), Picks = old.Picks.Keys.Union(now.Picks.Keys).ToDictionary(x => x, x => Mix(old.Picks.GetValueOrDefault(x, -1), now.Picks.GetValueOrDefault(x, -1), k)) };
+        return new() { Shots = now.Shots, Back = Mix(old.Back, now.Back, k), Forward = Mix(old.Forward, now.Forward, k), Side = Mix(old.Side, now.Side, k), Still = Mix(old.Still, now.Still, k), BackTo = now.Back < .1f ? old.BackTo : old.Back < .1f ? now.BackTo : Mix(old.BackTo, now.BackTo, k), Nearest = Mix(old.Nearest, now.Nearest, k), Weakest = Mix(old.Weakest, now.Weakest, k), Together = Mix(old.Together, now.Together, k), Dodge = Mix(old.Dodge, now.Dodge, k), Ahead = Mix(old.Ahead, now.Ahead, k), Came = Mix(old.Came, now.Came, k), Along = old.Along + (now.Along - old.Along) * k, Aside = old.Aside + (now.Aside - old.Aside) * k, Picks = old.Picks.Keys.Union(now.Picks.Keys).ToDictionary(x => x, x => Mix(old.Picks.GetValueOrDefault(x, -1), now.Picks.GetValueOrDefault(x, -1), k)) };
     }
+    /// <summary>Two rounds closer together than this look like the same way of fighting.</summary>
+    public const float Alike = .6f;
     static float Off(float a, float b) => a < 0 || b < 0 ? 0 : MathF.Abs(a - b);
     /// <summary>How differently two units behave. Zero is the same.</summary>
     public static float Apart(Habit a, Habit b)
     {
-        float d = Off(a.Back, b.Back) + Off(a.Forward, b.Forward) + Off(a.Still, b.Still) * .7f + Off(a.Nearest, b.Nearest) * .8f + Off(a.Weakest, b.Weakest) * .8f + Off(a.Together, b.Together) * .5f + Off(a.Ahead, b.Ahead) * .8f; foreach (var (k, share) in a.Picks) if (b.Picks.TryGetValue(k, out float other)) d += MathF.Abs(share - other) * .8f / a.Picks.Count;
+        float d = Off(a.Back, b.Back) + Off(a.Forward, b.Forward) + Off(a.Side, b.Side) * .7f + Off(a.Still, b.Still) * .7f + Off(a.Nearest, b.Nearest) * .8f + Off(a.Weakest, b.Weakest) * .8f + Off(a.Together, b.Together) * .5f + Off(a.Ahead, b.Ahead) * .8f; foreach (var (k, share) in a.Picks) if (b.Picks.TryGetValue(k, out float other)) d += MathF.Abs(share - other) * .8f / a.Picks.Count;
         if (a.Back > .12f && b.Back > .12f) d += MathF.Min(1, MathF.Abs(a.BackTo - b.BackTo) / 3); return d;
     }
 }
@@ -67,15 +72,16 @@ public static class RivalEyes
 /// <summary>Watches one side of a fight as it goes by and counts what it does where the other side could see it. Only the moment before is remembered.</summary>
 public sealed class Spectator(int team, Tuning t)
 {
-    sealed class Count { public int Shots, Back, Forward, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(); public readonly Dictionary<UnitKind, (int Of, int N)> Sorts = new(); }
+    sealed class Count { public int Shots, Back, Forward, Side, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(); public readonly Dictionary<UnitKind, (int Of, int N)> Sorts = new(); }
     readonly Dictionary<UnitKind, Count> _n = new(); readonly Dictionary<int, int> _fired = new(); readonly Dictionary<int, (int At, int Tick, UnitKind Kind)> _aim = new(); readonly List<(int Victim, Vector2 From, int Lands, UnitKind Kind)> _flying = new();
-    Glimpse? _first, _last; int _i = -1, _met = -1; readonly Dictionary<int, (float Mine, float Theirs)> _out = new(); /* below zero: no telling */ readonly Dictionary<int, float> _came = new(); Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
+    Glimpse? _first, _last; int _i = -1, _met = -1; readonly Dictionary<int, (float Mine, float Theirs)> _out = new(); /* below zero: no telling */ readonly Dictionary<int, float> _came = new(); (float Along, float Aside)? _stood; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
     static float Gap(in Dot a, in Dot b) => Vector2.Distance(a.Pos, b.Pos) - a.Radius - b.Radius;
     static int Find(Dot[] all, int id) { for (int i = 0; i < all.Length; i++) if (all[i].Id == id) return i; return -1; }
 
     public void See(Glimpse m)
     {
         _i++; _first ??= m; if (m.Tick % 6 == 0) Meet(m); if (_last == null) { _last = m; return; } var before = _last.Units; _last = m;
+        if (_stood == null && m.Blows.Length > 0) _stood = Stood(m);
         foreach (var b in m.Blows)
         {
             int by = Find(before, b.By), at = Find(before, b.At); if (by < 0 || at < 0) continue; var u = before[by]; var v = before[at];
@@ -98,7 +104,7 @@ public sealed class Spectator(int team, Tuning t)
             if (u.Team != team || !u.Spotted || !_fired.TryGetValue(u.Id, out int shot) || m.Tick - shot < 3 || m.Tick - shot > t[u.Kind].Cooldown * World.Rate) continue;
             float near = 10; Vector2 foe = default; foreach (var e in m.Units) if (e.Team != team && t[e.Kind].Threat >= .3f) { float g = Gap(u, e); if (g < near) { near = g; foe = e.Pos; } } if (near >= 10) continue;
             var c = Of(u.Kind); float speed = u.Vel.Length(), toward = speed < .4f ? 0 : Vector2.Dot(u.Vel / speed, Vector2.Normalize(foe - u.Pos));
-            if (toward < -.3f) { c.Back++; c.Gaps.Add(near); } else if (toward > .3f) c.Forward++; else c.Still++;
+            if (toward < -.3f) { c.Back++; c.Gaps.Add(near); } else if (toward > .3f) c.Forward++; else if (speed < .4f) c.Still++; else c.Side++;
         }
     }
 
@@ -107,11 +113,18 @@ public sealed class Spectator(int team, Tuning t)
         float came = _came.Values.Where(x => x >= 0).DefaultIfEmpty(Habit.Unsure).Average(); var all = _first == null ? [] : _first.Units.Where(u => u.Team == team).Select(u => u.Kind).Distinct();
         return all.ToDictionary(k => k, k =>
         {
-            var c = Of(k); float moments = MathF.Max(1, c.Back + c.Forward + c.Still); c.Gaps.Sort(); float Share(int a, int of) => of < 3 ? -1 : (float)a / of;
-            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Came = came, Picks = c.Sorts.Where(x => x.Value.Of >= 5).ToDictionary(x => x.Key, x => (float)x.Value.N / x.Value.Of) };
+            var c = Of(k); float moments = MathF.Max(1, c.Back + c.Forward + c.Side + c.Still); c.Gaps.Sort(); float Share(int a, int of) => of < 3 ? -1 : (float)a / of;
+            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Side = c.Side / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Came = came, Along = _stood?.Along ?? 0, Aside = _stood?.Aside ?? 0, Picks = c.Sorts.Where(x => x.Value.Of >= 5).ToDictionary(x => x.Key, x => (float)x.Value.N / x.Value.Of) };
         });
     }
 
+    /// <summary>How far everybody in view has come from where they started: along the straight way to the other side, and off to one side of it. Nothing if nobody is in view yet.</summary>
+    (float Along, float Aside)? Stood(Glimpse m)
+    {
+        var first = _first!.Units; Vector2 Mid(bool ours) { Vector2 s = default; int n = 0; foreach (var u in first) if (u.Team == team == ours) { s += u.Pos; n++; } return n == 0 ? s : s / n; }
+        var way = Mid(false) - Mid(true); if (way.Length() < 1) return null; way = Vector2.Normalize(way); Vector2 gone = default; int seen = 0; foreach (var u in m.Units) if (u.Team == team && u.Spotted && Find(first, u.Id) is >= 0 and var at) { gone += u.Pos - first[at].Pos; seen++; }
+        return seen == 0 ? null : (Vector2.Dot(gone / seen, way), Vector2.Dot(gone / seen, new(-way.Y, way.X)));
+    }
     /// <summary>
     /// Notices who has set out by the time the two sides can see each other, and how far each of them and the other side have gone since when it comes into view itself.
     /// From then on units left alone go for the enemy by themselves, so nothing later can be told from an order. Whoever never comes into view does not count, because it could have been anywhere.

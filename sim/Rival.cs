@@ -7,12 +7,12 @@ public sealed record RivalStage(Ground Ground, (UnitKind Kind, int Count)[] Army
 // The numbers of a match, for the tuning panel. A match keeps the ones it started with.
 public sealed partial class Tuning
 {
-    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7, RivalAimWon = 4, RivalQuit = 30, RivalQuitAfter = 6;
+    public float RivalGoal = 5, RivalStage = 3, RivalTime = 90, RivalBored = 2, RivalAim = 58, RivalAimStep = 7, RivalAimWon = 4, RivalAimSame = 12, RivalQuit = 30, RivalQuitAfter = 6;
     void AddRivalEntries(List<TuningEntry> list)
     {
         void G(string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new("Rival", label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
         G("Rounds to win a match", 1, 9, 1, "RivalGoal"); G("Rounds between new units", 1, 9, 1, "RivalStage"); G("Longest round (seconds)", 30, 240, 10, "RivalTime"); G("Bored when this many rounds ahead", 1, 9, 1, "RivalBored");
-        G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep"); G("Added for each round you have won (%)", 0, 20, 1, "RivalAimWon");
+        G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep"); G("Added for each round you have won (%)", 0, 20, 1, "RivalAimWon"); G("Added for each round you fought just like the one before (%)", 0, 40, 1, "RivalAimSame");
         G("They give up below this share of your strength (%)", 0, 60, 5, "RivalQuit"); G("And hardly hurting you for (seconds)", 2, 20, 1, "RivalQuitAfter");
     }
 }
@@ -63,6 +63,8 @@ public sealed class RivalMatch
     public Dictionary<UnitKind, Package> Theirs { get; set; } = new();
     /// <summary>What they have seen of each kind of your units, with the newest round counting for most.</summary>
     public Dictionary<UnitKind, Habit> Seen { get; set; } = new();
+    /// <summary>What they saw in the last round alone, and for how many rounds running it has looked just like the round before.</summary>
+    public Dictionary<UnitKind, Habit> Latest { get; set; } = new(); public int Same { get; set; }
     /// <summary>They still have to make up their mind about the last round. Saved, so a match put down while they think can be picked up later.</summary>
     public bool Pondering { get; set; }
     /// <summary>A round is being fought. Saved as it starts, so closing the game cannot undo a round that goes badly.</summary>
@@ -103,9 +105,11 @@ public sealed class RivalMatch
     {
         if (used != null) { if (Played > 0) Rounds[^1] = Rounds[^1] with { Yours = RivalWords.Yours(Used, used, k => StageAt(Played).Army.Any(a => a.Kind == k && a.Count == 1)) }; foreach (var (k, p) in used) Used[k] = p?.Clone(); }
         if (winner == 1) { var p = Theirs[Person.Main]; int i = Trust.FindIndex(t => RivalWords.Diff(t.Package, p) is { Gone.Count: 0, Added.Count: 0 }); if (i < 0) Trust.Add(new(p.Clone(), 1)); else Trust[i] = Trust[i] with { Won = Trust[i].Won + 1 }; }
-        Running = false; Rounds.Add(new(winner, "", "", Thought is { Changes.Count: > 0, Of: > 0 } t ? t.With / t.Of * 100 : -1)); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
+        Running = false; Rounds.Add(new(winner, "", "", Thought is { Changes.Count: > 0, Of: > 0 } t ? t.With / t.Of * 100 : -1)); if (winner == 0) You++; else if (winner == 1) Them++; if (saw.Count > 0) Same = Alike(Latest, saw) is >= 0 and < Habit.Alike ? Same + 1 : 0; foreach (var (k, h) in saw) { Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h); if (h.Shots >= 4) Latest[k] = h; }
         Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || Bored || NewAt(Played).Length > 0);
     }
+    /// <summary>How differently the units behaved that were seen both times, going by the one that differed most. -1 if there were none.</summary>
+    public static float Alike(Dictionary<UnitKind, Habit> was, Dictionary<UnitKind, Habit> now) => now.Where(x => x.Value.Shots >= 4 && was.ContainsKey(x.Key)).Select(x => Habit.Apart(was[x.Key], x.Value)).DefaultIfEmpty(-1).Max();
     /// <summary>Takes in what they worked out after a round.</summary>
     public void Take(RivalThought t) { Pondering = false; if (t.Warm) { foreach (var (k, p) in t.Now) Theirs[k] = p; return; } if (t.Changes.Count > 0) Whim = t.Bored ? t.Now.Keys.Where(Theirs.ContainsKey).ToDictionary(k => k, k => Theirs[k]) : null; Thought = t; foreach (var (k, p) in t.Now) Theirs[k] = p; Rounds[^1] = Rounds[^1] with { Change = t.Says }; }
 
@@ -136,19 +140,27 @@ public sealed class RivalMatch
     public static RivalMatch? FromJson(string s) { try { var m = s == "" ? null : JsonSerializer.Deserialize<RivalMatch>(s, Opt); if (m == null || Rivals.All.All(r => r.Id != m.Who)) return null; m.Arm(m.Played); return m; } catch (JsonException) { return null; } }
 }
 
+/// <summary>How a side opens a round: it goes straight in, waits where it stands, or first goes off to one side and lets them come there.</summary>
+public readonly record struct RivalOpening(bool Waits, float Along = 0, float Aside = 0) { public static implicit operator RivalOpening(bool waits) => new(waits); }
+
 /// <summary>Gives a side's idle units their next attack order: at the nearest enemy it can see, or else to where one might be.</summary>
 public sealed class RivalLeader
 {
-    readonly int _team; readonly bool _waits; readonly List<Vector2> _places; int _next;
-    public RivalLeader(int team, Scenario s, bool waits = false)
+    readonly int _team; readonly bool _waits; readonly List<Vector2> _places; readonly Vector2? _spot; int _next;
+    public RivalLeader(int team, Scenario s, RivalOpening open = default)
     {
-        _team = team; _waits = waits; float w = s.Width, h = s.Height; bool left = team == 0;
+        _team = team; _waits = open.Waits; if (open.Aside != 0) { var own = s.Squads.Where(q => q.Team == team).ToList(); float ahead = team == 0 ? 1 : -1; _spot = new(Math.Clamp(own.Average(q => q.X) + open.Along * ahead, 2, s.Width - 2), Math.Clamp(own.Average(q => q.Y) + open.Aside * ahead, 2, s.Height - 2)); } float w = s.Width, h = s.Height; bool left = team == 0;
         _places = s.Squads.Where(q => q.Team != team).Select(q => new Vector2(q.X, q.Y)).ToList(); foreach (var (x, y) in new[] { (.8f, .2f), (.8f, .8f), (.5f, .5f), (.2f, .2f), (.2f, .8f) }) _places.Add(new(w * (left ? x : 1 - x), h * y));
     }
     /// <summary>Call once before each step.</summary>
     public void Act(World w)
     {
-        if (w.Tick % 15 != 0 || w.Winner >= 0 || (_waits && w.Time < 25 && w.SeenBy(_team).Count == 0)) return;
+        if (w.Tick % 15 != 0 || w.Winner >= 0) return; bool quiet = w.Time < 25 && w.SeenBy(_team).Count == 0;
+        if (_spot is { } spot && quiet)
+        {
+            foreach (var g in w.Units.Where(u => u.Team == _team && u.Order.Kind == OrderKind.Idle && u.Kind.IsSoldier() && Vector2.Distance(u.Pos, spot) > 5).GroupBy(u => u.Kind)) w.Issue(new(_team, OrderKind.Attack, g.Select(u => u.Id).ToArray(), spot)); return;
+        }
+        if (_waits && quiet) return;
         foreach (var g in w.Units.Where(u => u.Team == _team && u.Order.Kind == OrderKind.Idle && u.Kind.IsSoldier()).GroupBy(u => u.Kind))
         {
             Vector2 mid = default; int n = 0; foreach (var u in g) { mid += u.Pos; n++; } mid /= n; Vector2? goal = null; float bd = float.MaxValue;
@@ -196,11 +208,11 @@ public static class RivalFight
     /// Plays a round with nobody at the keyboard. Returns how it went for them: 1 for a win, half for level, plus a little for how clear it was.
     /// Unless it is recorded, a round stops early once one side has almost everything that is left, or nobody has been hurt for half a minute.
     /// </summary>
-    public static (float Win, float Score) Play(Scenario s, Tuning t, Func<UnitKind, Package?> yours, Func<UnitKind, Package?> theirs, ulong seed, bool youWait = false, float tough = 1, Recording? rec = null, CancellationToken stop = default, Spectator? eyes = null)
+    public static (float Win, float Score) Play(Scenario s, Tuning t, Func<UnitKind, Package?> yours, Func<UnitKind, Package?> theirs, ulong seed, RivalOpening you = default, float tough = 1, Recording? rec = null, CancellationToken stop = default, Spectator? eyes = null)
     {
         var w = s.Build(t, seed + 1, seed == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? yours(q.Kind) : theirs(q.Kind)); if (tough != 1) Toughen(w, 0, tough);
         // With nobody telling them otherwise, both sides are sent in at the start.
-        var a = new RivalLeader(0, s, youWait); var b = new RivalLeader(1, s); rec?.Add(w); eyes?.See(Glimpse.Of(w));
+        var a = new RivalLeader(0, s, you); var b = new RivalLeader(1, s); rec?.Add(w); eyes?.See(Glimpse.Of(w));
         float before = -1; int calm = 0; bool cut = false;
         while (w.Winner < 0 && !cut)
         {

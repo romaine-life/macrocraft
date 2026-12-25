@@ -11,7 +11,7 @@ public partial class RivalTests(ITestOutputHelper log)
 
     internal static Package? Kite(UnitKind k) => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite();
     static Package? Press(UnitKind k) => k switch { UnitKind.Lobber => Packages.Bombard(), UnitKind.Rifle => Packages.Press(), _ => Packages.Encircle() };
-    internal static float Rate(Scenario s, Func<UnitKind, Package?> you, Func<UnitKind, Package?> them, int from = 1, int n = 30, bool waits = false, float tough = 1) { var got = new float[n]; SideWork.For(n, i => got[i] = RivalFight.Play(s, T, you, them, (ulong)(from + i), waits, tough).Win); return got.Average(); }
+    internal static float Rate(Scenario s, Func<UnitKind, Package?> you, Func<UnitKind, Package?> them, int from = 1, int n = 30, RivalOpening open = default, float tough = 1) { var got = new float[n]; SideWork.For(n, i => got[i] = RivalFight.Play(s, T, you, them, (ulong)(from + i), open, tough).Win); return got.Average(); }
 
     /// <summary>Plays a match without hands. A player who answers looks at the packages they lost to and picks the best of a short list against them.</summary>
     static Played Play(string who, Func<UnitKind, Package?> start, bool answers, int from = 0, int rounds = 5, int seed = 1)
@@ -121,6 +121,16 @@ public partial class RivalRoundTests(ITestOutputHelper log)
         }
     }
 
+    /// <summary>Where a player goes is their hands and not their package. Running to a corner first must not look the same as walking straight in or standing still.</summary>
+    [Fact] public void GoingOffToOneSideIsNoticed()
+    {
+        foreach (var who in Names) foreach (float aside in new[] { 0f, 11, -11 })
+        {
+            var m = RivalMatch.Start(who); m.Take(new() { Warm = true }); var eyes = new Spectator(0, T); RivalFight.Play(m.Scenario(), T, RivalMatch.First, m.Theirs.GetValueOrDefault, 2, new RivalOpening(false, 0, aside), eyes: eyes); m.Finish(0, eyes.Habits()); var t = new RivalMind(m, T).Study(); var h = m.Seen.Values.First();
+            log.WriteLine($"{who}, {aside} to the side: seen {h.Along:0.0} along and {h.Aside:0.0} aside, came {h.Came:0.00}. {string.Join(" ", t.Beliefs)}"); bool off = aside != 0; Assert.Equal(off, t.Beliefs.Contains("You go off to one side and fight there.")); if (off) { Assert.Equal(MathF.Sign(aside), MathF.Sign(t.Open.Aside)); Assert.DoesNotContain("You wait for them to come to you.", t.Beliefs); } else Assert.Equal(0, t.Open.Aside);
+        }
+    }
+
     [Fact] public void BothSidesGetTheSameArmyOnEveryStage()
     {
         foreach (var who in Rivals.All) for (int r = 0; r < 12; r++)
@@ -183,7 +193,7 @@ public partial class RivalTests
         float with = 0, without = 0; int n = 0, worse = 0;
         foreach (var (p, t) in Every.Where(x => x.T.Thought is { Changes.Count: > 0, Bored: false, Gamble: false }))
         {
-            float a = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough), b = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.Before.GetValueOrDefault, 40000, 90, t.Thought.Waits, t.Thought.Tough); with += a; without += b; n++; if (a <= b) worse++; log.WriteLine($"{p.Who} round {t.Round + 1}: {a:0%} with, {b:0%} without");
+            float a = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 90, t.Thought.Open, t.Thought.Tough), b = Rate(t.Next, t.Thought.Copy.GetValueOrDefault, t.Before.GetValueOrDefault, 40000, 90, t.Thought.Open, t.Thought.Tough); with += a; without += b; n++; if (a <= b) worse++; log.WriteLine($"{p.Who} round {t.Round + 1}: {a:0%} with, {b:0%} without");
         }
         Assert.True(with / n > without / n + .15f, $"{with / n:0%} with, {without / n:0%} without"); Assert.True(worse <= n / 10, $"{worse} of {n} changes did not hold up");
     }
@@ -220,7 +230,7 @@ public partial class RivalTests
         {
             var th = t.Thought; log.WriteLine($"{p.Who} round {t.Round + 1}: {(th.If == "" ? $"no single habit, at least {th.IfWon}" : $"if {th.If}, {th.IfWon} rounds of {th.Of}, not {th.With}")}"); if (th.If == "") continue;
             Assert.True(th.With - th.IfWon > 7.9f); Assert.DoesNotContain("{", th.If); Assert.Matches("^your? ", th.If); if (n++ >= 8) continue;
-            float a = Rate(t.Next, th.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 40, th.Waits, th.Tough), b = Rate(t.Next, th.IfCopy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 40, th.IfWaits, th.Tough); kept += a; turned += b; log.WriteLine($"   on new starts: {a:0%} with the habit, {b:0%} with it turned round");
+            float a = Rate(t.Next, th.Copy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 40, th.Open, th.Tough), b = Rate(t.Next, th.IfCopy.GetValueOrDefault, t.After.GetValueOrDefault, 40000, 40, th.IfOpen, th.Tough); kept += a; turned += b; log.WriteLine($"   on new starts: {a:0%} with the habit, {b:0%} with it turned round");
         }
         int looked = Math.Min(n, 8); Assert.True(looked >= 3); Assert.True(kept / looked > turned / looked + .15f, $"{kept / looked:0%} with the habits, {turned / looked:0%} without");
     }

@@ -27,6 +27,10 @@ They only say what they plainly saw. "Your rifles stand still between shots" mea
 
 You are only said to wait for them if your army had several seconds to set out and stayed put until the two sides could see each other. Setting out a little late, as everyone does who has to look round and click first, is not waiting.
 
+Some of what they see is your hands and not your package. If the first blow falls while your army stands well off to one side, they say so, and the copy of you goes there too before it fights. What they do not notice yet is a package swapped in the middle of a fight: they see one way of fighting per round and kind of unit, a mix of both.
+
+They also compare the last two rounds. If your units looked the same both times, the page says so, and they are surer of you.
+
 ## Between two rounds
 
 The page stands on the main menu's grid, with its steel frame. On the left is what they changed, what they think you do, and their packages, with the unchanged ones folded away behind a button. When they had changed something for the last round, the page also says how often it had won in practice and whether that came true. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
@@ -56,8 +60,8 @@ Nothing depends on the clock, so the same round always leads to the same thought
 
 ## Staying near your level
 
-- They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are, and a little higher with every round you have won. New units come in for an even fight, or a bit better than even for them if you lead.
-- A package that is never touched does not win a match. It may take the first rounds, but sooner or later they have seen enough of it. A test holds that for the package that wins most first rounds.
+- They change only after a round they did not win, and they do not pick the strongest idea. They look for one that beats the copy of you a bit more than half the time. They aim higher when you are ahead and lower when they are, a little higher with every round you have won, and a good deal higher for every round you fought just like the one before. New units come in for an even fight, or a bit better than even for them if you lead.
+- A package that is never touched does not win a match. It may take the first rounds, but sooner or later they have seen enough of it. A test holds that for the package that wins most first rounds. Whoever changes something after a loss meets a rival who has to start guessing again.
 - Two rounds ahead, with the last two won and the same setting coming up a third time, they get **bored**, and take up something they enjoy that makes them weaker on purpose. You are told it is a gamble. If it costs them a round they may take it back: "They've had their fun."
 
 ## The cast

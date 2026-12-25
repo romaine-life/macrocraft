@@ -25,7 +25,7 @@ public static class RivalReport
         while (!m.Over && m.Played < 15)
         {
             var s = m.Scenario(); var rec = new Recording(); int won; if (p.Hands != null) won = RivalFight.Judge(Hands(s, t, p, seed * 100 + m.Played, rec)); else { var x = RivalFight.Play(s, t, p.For, m.Theirs.GetValueOrDefault, (ulong)(seed * 100 + m.Played), rec: rec); won = x.Win == 1 ? 1 : x.Win == 0 ? 0 : -1; }
-            m.Finish(won, RivalEyes.Habits(RivalEyes.Watch(rec), 0, t)); say?.Invoke($"  round {m.Played}: {(won == 0 ? "player" : won == 1 ? m.Person.Name : "level")} ({m.You}-{m.Them})"); if (m.Over) break;
+            var saw = RivalEyes.Habits(RivalEyes.Watch(rec), 0, t); float like = RivalMatch.Alike(m.Latest, saw); m.Finish(won, saw); say?.Invoke($"  round {m.Played}: {(won == 0 ? "player" : won == 1 ? m.Person.Name : "level")} ({m.You}-{m.Them})   {like:0.00} from the round before, the same {m.Same} times"); if (m.Over) break;
             if (m.Pondering) { var sw = Stopwatch.StartNew(); var th = new RivalMind(m, t).Think(); m.Take(th); if (th.Warm) say?.Invoke($"     tried out the new units, {th.Fights} fights, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms"); else say?.Invoke($"     {(th.Says == "" ? "(no change)" : th.Says)}\n       practice {th.With}/{th.Of} with, {th.Without}/{th.Of} without; {th.Ideas} ideas, {th.Fights} fights, copy x{th.Tough:0.00}, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms\n       beliefs: {string.Join(" ", th.Beliefs)}"); }
             if (won == 1 && p.Answers) { var note = Answer(m, p, t, r); say?.Invoke("     player: " + note); }
         }

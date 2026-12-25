@@ -233,7 +233,7 @@ public partial class RivalScreen : Control
         else { head = "What they changed"; says = t.Says; more = $"In practice they won {Count(t.With)} rounds of {t.Of} with it, and {Count(t.Without)} without it."; if (t.YourWay) more = $"They tried {t.Ideas} ideas first. This is how they think you fight, and it won {Count(t.With)} practice rounds of {t.Of}, against {Count(t.Without)} for what they had."; else if (t.Bored) more = "It's a gamble. " + more; else if (t.Gamble) more = $"Nothing they tried made a real difference, so this is a gamble. {more}"; else if (t.With < t.Of * .5f) more = "They practise against the way they think you fight, and there they still lose more than they win. Against your real packages it can go quite differently. The lab shows you."; }
         v.With(MenuParts.Small(head, Ui.Accent, 17), Ui.Label(says, t is { Changes.Count: > 0 } ? 23 : 20, null, true)); if (more != "") v.AddChild(Ui.Label(more, 18, Soft, true)); if (!Thinking && t is { Changes.Count: > 0 } && Tested(t) is { Length: > 0 } tested) v.AddChild(Ui.Label(tested, 19, null, true)); v.AddChild(new Hairline(Ui.Line));
         // What they think of you comes first, then every package they will bring, the changed ones in front. What a new kind of unit does is found out by meeting it.
-        var list = Col(12); v.AddChild(Scroll(list)); if (Hoped(m) is { Length: > 0 } hoped) list.AddChild(Ui.Label(hoped, 18, Soft, true)); if (!Thinking && Look is { Beliefs.Count: > 0 } look) { var think = Col(2); think.AddChild(MenuParts.Small("What they think you do", Ui.Accent, 17)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); list.With(think, new Hairline(Ui.Line)); }
+        var list = Col(12); v.AddChild(Scroll(list)); if (Hoped(m) is { Length: > 0 } hoped) list.AddChild(Ui.Label(hoped, 18, Soft, true)); if (!Thinking && Look is { Beliefs.Count: > 0 } look) { var think = Col(2); think.AddChild(MenuParts.Small("What they think you do", Ui.Accent, 17)); if (look.Same > 0) think.AddChild(Ui.Label(look.Same == 1 ? "You fought just like the round before. The longer you do, the surer they are of you." : $"You have fought the same way for {look.Same + 1} rounds now, so they are quite sure of you.", 18, null, true)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); list.With(think, new Hairline(Ui.Line)); }
         bool edited = !Thinking && t is { Changes.Count: > 0 }; foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
             if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) { var edit = t?.Changes.Find(c => c.Kind == k)?.Package; list.AddChild(Rules(k, n == 1, edit, null, edited && edit == null)); } else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
     }
@@ -242,7 +242,7 @@ public partial class RivalScreen : Control
     /// <summary>Whether they were right about the change they brought to the last round.</summary>
     static string Hoped(RivalMatch m)
     {
-        if (m.Played == 0 || m.Rounds[^1] is not { Hoped: >= 0 } r) return ""; string n = $"{r.Hoped:0} rounds of 100"; bool sure = r.Hoped >= 50;
+        if (m.Played == 0 || m.Rounds[^1] is not { Hoped: >= 0 } r) return ""; string n = $"{Count(r.Hoped * RivalMind.Checks / 100)} rounds of {RivalMind.Checks}"; bool sure = r.Hoped >= 50;
         return r.Winner == 1 ? sure ? $"They had counted on winning about {n} like the last one, and this time they were right." : $"In practice they won only {n} like the last one, so it went better than they hoped." : sure ? $"They had counted on winning about {n} like the last one. They are still wrong about something you do." : $"They had won only {n} like the last one in practice, so losing it was no surprise to them.";
     }
 
@@ -387,7 +387,7 @@ public partial class RivalBattle : BattleScreen
     }
 
     /// <summary>Squads that were wiped out without hurting anybody: the plainest reason there is for losing a round.</summary>
-    string Wasted() => RivalWords.List(Story!.Squads.Where(q => q.Left == 0 && q.Dealt < 1 && q.Size > 0 && !World.CannotWin(q.Kind)).Select(q => $"your {(q.Size == 1 ? RuleText.TypeNoun(q.Kind) : $"{q.Size} {RuleText.TypeNames(q.Kind)}")}").ToList()) is { Length: > 0 } s ? RivalWords.Cap(s) + " died without hurting anybody." : "";
+    string Wasted() => RivalWords.List(Story!.Squads.Where(q => q.Left == 0 && q.Dealt < 1 && q.Size > 0 && q.Kind is not (UnitKind.Decoy or UnitKind.Medic or UnitKind.Jammer)).Select(q => $"your {(q.Size == 1 ? RuleText.TypeNoun(q.Kind) : $"{q.Size} {RuleText.TypeNames(q.Kind)}")}").ToList()) is { Length: > 0 } s ? RivalWords.Cap(s) + " died without hurting anybody." : "";
 
     protected override void End()
     {
