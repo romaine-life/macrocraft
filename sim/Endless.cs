@@ -122,7 +122,7 @@ public static class EndlessRounds
 
     public static Scenario Make(int round, Tuning t)
     {
-        float money = t.EndlessBudget(round); int again = (round - 1) / Kinds; var s = new Scenario { Id = "endless", CanEdit = true, Width = 60, Height = 36, Muster = (18, 18), TimeLimit = 240, Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.Bulwark(), Packages.Encircle() } };
+        float money = t.EndlessBudget(round); int again = (round - 1) / Kinds; var s = new Scenario { Id = "endless", Table = (TableTop)((round - 1) % 4), CanEdit = true, Width = 60, Height = 36, Muster = (18, 18), TimeLimit = 240, Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.Bulwark(), Packages.Encircle() } };
         void Send(UnitKind k, float share, float x, float y, Vector2? to = null, float at = 0, Package? p = null, float delay = 1.5f)
         {
             int n = Math.Max(1, (int)MathF.Round(money * share / t[k].Cost)); s.Squads.Add(new(1, k, n, x, y) { At = at, Attack = to, Delay = delay, Package = p ?? Packages.Usual(k, true), PerRow = PerRow(n) });

@@ -88,7 +88,7 @@ public static class Challenges
     /// <summary>A chase. Shooting whoever is nearest means shooting the ones who stayed behind to be shot.</summary>
     static Scenario StopThief() => new()
     {
-        Id = "stop-thief", Title = "Stop, thief", Width = 74, Height = 44, CanEdit = true, Walls = [new(30, 14, 3, 16), new(48, 0, 3, 14), new(48, 30, 3, 14)],
+        Id = "stop-thief", Title = "Stop, thief", Width = 74, Height = 44, Table = TableTop.Dusk, CanEdit = true, Walls = [new(30, 14, 3, 16), new(48, 0, 3, 14), new(48, 30, 3, 14)],
         Brief = "Twelve thieves have your crystals and they're already running. A few of their friends have stayed behind to keep you busy.",
         Hint = "All but two have to be stopped. Something in your army is faster than they are.",
         Lesson = "The nearest enemy is the wrong one. Give the runners a package that goes for workers first, and let the rifles deal with whoever stayed behind.", Answers = [Fault.Goal, Fault.Aim, Fault.Package],
@@ -105,7 +105,7 @@ public static class Challenges
     /// <summary>A choke, and the one thing the shields must not do is go after someone.</summary>
     static Scenario TheStopper() => new()
     {
-        Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, CanEdit = true, Walls = [new(26, 0, 3, 15.2f), new(26, 18.8f, 3, 15.2f)],
+        Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, Table = TableTop.Snow, CanEdit = true, Walls = [new(26, 0, 3, 15.2f), new(26, 18.8f, 3, 15.2f)],
         Brief = "They all want to reach the gate behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
         Hint = "A cork is only useful in the bottle.",
         Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.", Answers = [Fault.Chaser, Fault.Package],
@@ -123,7 +123,7 @@ public static class Challenges
     /// <summary>Ambushes from out of sight. Whoever goes first sets them off, and the fastest go first unless somebody says otherwise.</summary>
     static Scenario MindTheCorners() => new()
     {
-        Id = "mind-the-corners", Title = "Mind the corners", About = "An ambush", Width = 76, Height = 30, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
+        Id = "mind-the-corners", Title = "Mind the corners", About = "An ambush", Width = 76, Height = 30, Table = TableTop.Desert, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
         Brief = "There's a camp at the end of this road, and nobody on it as far as you can see. You can't see round the corners.",
         Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers.",
         Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.", Answers = [Fault.Blast],
@@ -139,7 +139,7 @@ public static class Challenges
     /// <summary>An escort, with bait on both sides of the road.</summary>
     static Scenario TheSlowWalk() => new()
     {
-        Id = "the-slow-walk", Title = "The slow walk", Width = 76, Height = 32, CanEdit = true, Walls = [new(18, 0, 10, 9), new(18, 23, 10, 9), new(40, 0, 10, 10), new(38, 24, 14, 8), new(60, 9, 3, 14)],
+        Id = "the-slow-walk", Title = "The slow walk", Width = 76, Height = 32, Table = TableTop.Snow, CanEdit = true, Walls = [new(18, 0, 10, 9), new(18, 23, 10, 9), new(40, 0, 10, 10), new(38, 24, 14, 8), new(60, 9, 3, 14)],
         Brief = "The porter has a long way to go and won't hurry or stop for anyone. Get it to the green ring alive.",
         Hint = "They want the porter, not you. The rest of them only want you to look the other way.",
         Lesson = "Canvas lobbers on the hillside can't hurt anyone, and a squad that runs after them isn't there when the porter needs it. Walk beside the porter, and give your squads a rule about whom to ignore.", Answers = [Fault.Goal, Fault.Aim],
@@ -161,7 +161,7 @@ public static class Challenges
     /// <summary>A race. The safe way to fight is too slow.</summary>
     static Scenario BeforeTheBell() => new()
     {
-        Id = "before-the-bell", Title = "Before the bell", Width = 66, Height = 40, CanEdit = true, Walls = [new(22, 12, 24, 3), new(22, 25, 24, 3)],
+        Id = "before-the-bell", Title = "Before the bell", Width = 66, Height = 40, Table = TableTop.Desert, CanEdit = true, Walls = [new(22, 12, 24, 3), new(22, 25, 24, 3)],
         Brief = "Burn down their depot before time runs out. Nothing else counts, and more of them turn up every few seconds.",
         Hint = "Three roads lead there. Units with a package ignore buildings unless a rule names them, or you click on one.",
         Lesson = "You can't kill everyone in time, so don't try. Keep the guards busy with one squad and walk the other round to the depot.", Answers = [Fault.Goal, Fault.Aim],
@@ -180,7 +180,7 @@ public static class Challenges
     /// <summary>A jammer. Inside its field no package works, so the player's hands have to deal with it.</summary>
     static Scenario DeadAir() => new()
     {
-        Id = "dead-air", Title = "Dead air", About = "A jammer", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
+        Id = "dead-air", Title = "Dead air", About = "A jammer", Width = 64, Height = 38, Table = TableTop.Dusk, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
         Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
         Hint = "Orders still work in there. Your runners are hiding behind the wall, and nobody has seen them yet.",
         Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the brawlers by hand. After that the package can do its job again.", Answers = [Fault.Jam],
@@ -195,7 +195,7 @@ public static class Challenges
     /// <summary>Kegs are spent once. A package can't know that more are coming, so it uses them all on the first lot.</summary>
     static Scenario SaveSome() => new()
     {
-        Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
+        Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, Table = TableTop.Desert, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
         Brief = "Runners, in three packs, through the same gap. Your rifles can't stop even one pack. Your kegs can, but each goes off once.",
         Hint = "Your kegs are squads 2, 3 and 4. A squad on Manual waits until you send it.",
         Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send one squad for each pack, early enough to meet it in the gap, well away from your rifles.", Answers = [Fault.Package, Fault.Alone, Fault.Unused, Fault.Late],
@@ -242,7 +242,7 @@ public static class Challenges
     /// <summary>Surrounded. Every side alone is weaker than you, and all of them together are not.</summary>
     static Scenario TheWayOut() => new()
     {
-        Id = "the-way-out", Title = "The way out", About = "Surrounded", Width = 64, Height = 56, CanEdit = true,
+        Id = "the-way-out", Title = "The way out", About = "Surrounded", Width = 64, Height = 56, Table = TableTop.Snow, CanEdit = true,
         Walls = [new(20, 16, 9.5f, 2), new(34.5f, 16, 9.5f, 2), new(20, 38, 9.5f, 2), new(34.5f, 38, 9.5f, 2), new(20, 18, 2, 7.5f), new(20, 30.5f, 2, 7.5f), new(42, 18, 2, 7.5f), new(42, 30.5f, 2, 7.5f)],
         Brief = "They're outside all four gates and all coming in at once. Together they're too much for you.",
         Hint = "Together they are. One gate at a time they aren't.",
@@ -277,7 +277,7 @@ public static class Challenges
     /// <summary>A very big battle. Hands cannot run eighty units, so what they carry decides it.</summary>
     static Scenario TheBigOne() => new()
     {
-        Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
+        Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, Table = TableTop.Dusk, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs. You can't steer eighty units by hand. You can decide what they know.",
         Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics.",
         Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.", Answers = [Fault.Package],

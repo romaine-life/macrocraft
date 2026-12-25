@@ -20,6 +20,8 @@ public sealed partial class Tuning
 public sealed class RivalPerson
 {
     public string Id = "", Name = "", Title = "", About = "", Tell = "";
+    /// <summary>The table they like to play on.</summary>
+    public TableTop Table;
     public RivalStage[] Stages = [];
     /// <summary>The kind of unit they bring to every round.</summary>
     public UnitKind Main => Stages[0].Army[0].Kind;
@@ -105,7 +107,7 @@ public sealed class RivalMatch
     {
         var stage = StageAt(round); var m = new Matchup { Ground = stage.Ground, OurOrder = LabOrder.Attack, TheirOrder = LabOrder.Attack };
         foreach (var (k, n) in stage.Army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n, Package = Theirs.GetValueOrDefault(k) }); }
-        var s = m.Build().Scenario; s.Id = "rival"; s.Title = $"Round {round + 1} against {Person.Name}"; s.TimeLimit = RoundTime; s.Given = Offer(stage);
+        var s = m.Build().Scenario; s.Id = "rival"; s.Table = Person.Table; s.Title = $"Round {round + 1} against {Person.Name}"; s.TimeLimit = RoundTime; s.Given = Offer(stage);
         s.Brief = $"The same army on both sides: {RivalWords.Army(stage)}. After {RoundTime:0} seconds, whoever has more left takes the round."; return s;
     }
     /// <summary>The same matchup for the lab, with their packages in it.</summary>
@@ -192,7 +194,7 @@ public static class Rivals
     [
         new()
         {
-            Id = "rusk", Name = "Rusk", Title = "Always charging", About = "Rusk believes most fights are won by whoever gets there first. Nothing they own backs off to reload.", Tell = "Expect them to close in, hunt the hurt and gang up.",
+            Id = "rusk", Name = "Rusk", Table = TableTop.Desert, Title = "Always charging", About = "Rusk believes most fights are won by whoever gets there first. Nothing they own backs off to reload.", Tell = "Expect them to close in, hunt the hurt and gang up.",
             Stages =
             [
                 new(Ground.Open, [(UnitKind.Rifle, 8)]), new(Ground.Open, [(UnitKind.Rifle, 8), (UnitKind.Brawler, 5)], "5 brawlers"),
@@ -255,7 +257,7 @@ public static class Rivals
         },
         new()
         {
-            Id = "quill", Name = "Quill", Title = "Never the same twice", Steals = true, About = "Quill flips coins, circles behind and shoots the one you weren't watching. They get bored of their own ideas.", Tell = "Expect odd targets, chance, and two changes at once.", Two = true,
+            Id = "quill", Name = "Quill", Table = TableTop.Dusk, Title = "Never the same twice", Steals = true, About = "Quill flips coins, circles behind and shoots the one you weren't watching. They get bored of their own ideas.", Tell = "Expect odd targets, chance, and two changes at once.", Two = true,
             Dull = ["This is getting predictable, and it's my fault. Watch this."],
             Stages =
             [
