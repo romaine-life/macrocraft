@@ -82,6 +82,30 @@ public class ChallengeTests
         }
     }
 
+    static string Told(World w, Recording rec) { var s = Story.Of(rec, w.T, w.Winner, w.Protect); w.TellGoal(s); return s.Lines[0]; }
+    static (World W, Recording Rec) Recorded(Scenario s) { var w = s.Build(new Tuning()); var rec = new Recording(); rec.Add(w); while (w.Winner < 0) { w.Step(); rec.Add(w); } return (w, rec); }
+    [Fact] public void AnEscortWonByFightingSaysSo()
+    {
+        // Two brawlers against eight rifles, far from the end of the road: beaten long before the porter is there.
+        Scenario Make(float limit, params Squad[] who) => new() { TimeLimit = limit, BringHome = 1, Squads = [new(0, UnitKind.Worker, 1, 6, 15) { Porter = true, March = [new(20, 15), new(90, 15)] }, .. who], Width = 100 };
+        var (w, rec) = Recorded(Make(240, new(0, UnitKind.Rifle, 8, 9, 15), new(1, UnitKind.Brawler, 2, 24, 15) { Attack = new(6, 15) })); Assert.Equal(0, w.Winner); Assert.Equal(0, w.GotAway[0]); var porter = w.Units.First(u => u.Kind == UnitKind.Worker);
+        string s = Told(w, rec); Assert.DoesNotContain("got there", s); Assert.Equal($"You beat them all with the porter still on its way. It had {MathF.Round(porter.HpShare * 100):0}% of its health left.", s);
+        // Out of time is not killed.
+        (w, rec) = Recorded(Make(5, new Squad(1, UnitKind.Rifle, 1, 90, 2) { Package = new() })); Assert.Equal(1, w.Winner); Assert.Contains(w.Units, u => u.Kind == UnitKind.Worker); s = Told(w, rec); Assert.DoesNotContain("killed", s); Assert.StartsWith("Time ran out with the porter ", s);
+        (w, rec) = Recorded(Make(240, new Squad(1, UnitKind.Rifle, 6, 18, 15) { Package = new() })); Assert.Equal(1, w.Winner); Assert.StartsWith("The porter was killed ", Told(w, rec));
+    }
+    /// <summary>On screen the world goes on for a moment after the end. The goal line, and whatever is told later, keep to how it stood when the fight was decided.</summary>
+    [Fact] public void TheGoalLineStopsWithTheFight()
+    {
+        var escape = new Scenario { LetPast = 0, Squads = { new(0, UnitKind.Rifle, 1, 4, 28), new(1, UnitKind.Worker, 1, 12, 5) { March = [new(4, 5)] }, new(1, UnitKind.Worker, 3, 16, 5) { March = [new(4, 5)] } } };
+        var burn = new Scenario { TimeLimit = 18, Squads = { new(0, UnitKind.Rifle, 12, 32, 15) { Attack = new(40, 15) }, new(1, UnitKind.Depot, 1, 40, 15) { Target = true }, new(1, UnitKind.Rifle, 1, 4, 2) { Package = new() } } };
+        foreach (var (s, winner, says) in new[] { (Ring(new Vector2(10, 10)), 0, "12 seconds to spare"), (Ring(new Vector2(40, 10)), 1, ""), (escape, 1, ""), (burn, 0, "") })
+        {
+            var (w, rec) = Recorded(s); Assert.Equal(winner, w.Winner); string line = w.GoalText(), told = Told(w, rec); float spare = w.SpareSeconds; bool risk = w.GoalAtRisk; Assert.Contains(says, line); Assert.Contains(says, told); Assert.False(winner == 0 && risk, line);
+            for (int i = 0; i < 4 * World.Rate; i++) { w.Step(); Assert.Equal(line, w.GoalText()); Assert.Equal(risk, w.GoalAtRisk); } Assert.Equal(spare, w.SpareSeconds); Assert.Equal(told, Told(w, rec));
+        }
+    }
+
     [Fact] public void ASquadSentToOnePointSettlesThere()
     {
         for (int n = 2; n <= 12; n++)

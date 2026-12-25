@@ -116,7 +116,7 @@ public sealed partial class World
             var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; else if (u.Kind.IsSoldier()) Bases[u.Team].SoldiersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i); _march.Remove(u.Id);
         }
         Tick++;
-        Judge(); if (Winner >= 0 && DecidedAt < 0) DecidedAt = Tick;
+        Judge(); if (Winner >= 0 && DecidedAt < 0) Decided();
     }
 
     void Judge()
