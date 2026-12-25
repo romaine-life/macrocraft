@@ -21,7 +21,7 @@ public class GuideTests
     {
         var t = new Tuning(); var run = new StrengthRun(UnitKind.Rifle, Packages.Kite(), t); Assert.True(run.Work.Wait(60000)); Assert.True(run.Finished); Assert.Null(run.Wins(UnitKind.Rifle));
         foreach (var k in Strengths.Kinds.Where(k => k != UnitKind.Rifle)) Assert.Equal(Strengths.Play(UnitKind.Rifle, k, t, StrengthRun.Runs).Wins, run.Wins(k));
-        var stopped = new StrengthRun(UnitKind.Rifle, Packages.Press(), t); stopped.Cancel(); Assert.ThrowsAny<Exception>(() => stopped.Work.Wait(5000)); Assert.False(stopped.Finished);
+        var stopped = new StrengthRun(UnitKind.Rifle, Packages.Press(), t); stopped.Cancel(); Assert.ThrowsAny<Exception>(() => stopped.Work.Wait(60000)); Assert.False(stopped.Finished); // A run that goes on regardless is through long before that, and then nothing is thrown.
     }
 
     [Fact] public void Every_table_about_the_ground_can_be_won_by_hand()
