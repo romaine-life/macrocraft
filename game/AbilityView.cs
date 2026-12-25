@@ -4,6 +4,8 @@ namespace Macrocraft.Game;
 
 public partial class Effects
 {
+    /// <summary>A strip of flat paint on the table with soft edges, drawn for one frame.</summary>
+    public void Lane(Vector3 a, Vector3 b, float half, Color c) { var d = (b - a) / 2; if (d.LengthSquared() < 1e-4f) return; Put(_flat, ref _n, Cap, d, Vector3.Up.Cross(d).Normalized() * half, Vector3.Up, (a + b) / 2, c, (float)Shape.Dash, 0, 0, 1); }
     /// <summary>A straight streak lying on the table, drawn for one frame.</summary>
     public void Strip(Vector3 a, Vector3 b, float half, Color c, float add = 0, float energy = 1) { var d = (b - a) / 2; if (d.LengthSquared() < 1e-4f) return; Put(_flat, ref _n, Cap, d, Vector3.Up.Cross(d).Normalized() * half, Vector3.Up, (a + b) / 2, c, (float)Shape.Beam, -1, add, energy); }
 }
@@ -50,8 +52,8 @@ public partial class BattleView
                     if (u.Field > 0)
                     {
                         // The edge matters most: a unit is either under it or not.
-                        float r = u.Reach * MathF.Min(1, u.Field); var c = Models.Violet; bool up = u.Field >= 1; var low = at + new Vector3(0, .05f, 0); _fx.Flat(Shape.Danger, low, r, c with { A = up ? .34f : .2f }, 1, .15f, up ? .7f : .5f); _fx.Flat(Shape.Ring, low, r, c with { A = .7f }, .012f, .4f, 1.2f);
-                        if (up) for (int j = 0; j < 2; j++) { float t = (now * .55f + j * .5f) % 1; _fx.Flat(Shape.Ring, low, r * t, c with { A = .28f * (1 - t) }, .05f, .6f, 1); }
+                        float r = u.Reach * MathF.Min(1, u.Field); var c = Models.Violet; bool up = u.Field >= 1; var low = at + new Vector3(0, .05f, 0); _fx.Flat(Shape.Zone, low, r, c with { A = up ? .8f : .5f }, up ? .13f : .05f, .055f / r);
+                        if (up) { float t = now * .45f % 1; _fx.Flat(Shape.Ring, low, r * t, c with { A = .16f * (1 - t) }, .04f, .5f, 1); }
                     }
                     else if (chosen) _fx.Flat(Shape.Ring, at + new Vector3(0, .04f, 0), u.Reach, Models.Violet with { A = .3f }, .02f, .3f, 1); break;
             }
@@ -70,8 +72,8 @@ public partial class BattleView
     /// <summary>The path a hook will take, filling up as the throw gets near.</summary>
     void Line(Vector3 at, Vector3 dir, float len, Color c, float ready)
     {
-        var low = at + new Vector3(0, .055f, 0); _fx.Strip(low, low + dir * len, .62f, c with { A = .3f }, .3f); _fx.Strip(low, low + dir * len * ready, .5f, c with { A = .75f }, .45f, 1.3f);
-        for (int j = 1; j <= (int)len; j++) _fx.Flat(Shape.Arc, low + dir * j, .42f, c with { A = j / len <= ready ? .95f : .4f }, .55f, .5f, 1.4f, MathF.Atan2(dir.Z, dir.X));
+        var low = at + new Vector3(0, .055f, 0); _fx.Lane(low, low + dir * len, .6f, c with { A = .2f }); _fx.Lane(low, low + dir * len * ready, .6f, c with { A = .34f });
+        for (int j = 1; j <= (int)len; j++) _fx.Flat(Shape.Arc, low + dir * j, .42f, c with { A = j / len <= ready ? .9f : .35f }, .5f, .3f, 1.15f, MathF.Atan2(dir.Z, dir.X));
     }
 
     void PlayAbility(Ev e, bool sound)
