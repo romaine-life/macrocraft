@@ -9,7 +9,7 @@ namespace Macrocraft.Sim;
 public sealed class Steady
 {
     /// <summary>He trembles when his last few turns lie within this many steps of the fight, and the newest is this fresh. Once he is held, he stays so until he hasn't turned for a while, so that a shot in between doesn't set him off again.</summary>
-    public const int Turns = 5, Within = 20, Fresh = 4, Stay = 12;
+    public const int Turns = 4, Within = 24, Fresh = 8, Stay = 15;
     /// <summary>He is never drawn farther than this from where he is: less than the width of a soldier.</summary>
     public const float Most = .3f;
     readonly int[] _turned = new int[Turns]; int _next, _tick = -1; Vector2 _way, _rest, _look; bool _knows;
