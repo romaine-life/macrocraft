@@ -96,6 +96,68 @@ public class BaseTests
         }
     }
 
+    [Fact] public void OneBrawlerDoesNotStopAWholeMineralLine()
+    {
+        // Seven workers fought him, the other four ran, and the next one found a base without a mineral. So a barracks near their base beat a General who grew first, every time.
+        for (ulong seed = 1; seed < 4; seed++)
+        {
+            var w = Skirmish.Versus(new BuildPlan(), Skirmish.Enemy(Level.General, Opening.Greedy), seed, .6f); while (w.Time < 50) w.Step(); float before = w.Bases[1].Mined; while (w.Time < 75) w.Step(); before = w.Bases[1].Mined - before; int had = Count(w, UnitKind.Worker, 1);
+            var foe = w.Spawn(UnitKind.Brawler, 0, w.Bases[1].Home + new Vector2(-13, 6)); w.Issue(new(0, OrderKind.Attack, [foe.Id], w.Bases[1].Home)); float from = w.Bases[1].Mined; int fought = 0, hid = 0;
+            for (int i = 0; i < 20 * 30; i++) { w.Step(); int now = w.Units.Count(u => u.Fending); fought = Math.Max(fought, now); if (now > 0) hid = Math.Max(hid, w.Units.Count(u => u.Hiding)); }
+            string how = $"seed {seed}: {fought} fought, {hid} hid meanwhile, {had - Count(w, UnitKind.Worker, 1)} fell, {w.Bases[1].Mined - from:0} brought in instead of {before * .8f:0}"; Assert.True(fought > 3 && !foe.Alive, how); Assert.True(hid == 0, how); Assert.True(had - Count(w, UnitKind.Worker, 1) <= 2, how); Assert.True(w.Bases[1].Mined - from > before * .2f, how);
+        }
+    }
+
+    // ---- the first rifles
+
+    static List<Unit> EarlyRifles(World w, int many)
+    {
+        var us = Enumerable.Range(0, many).Select(i => w.Spawn(UnitKind.Rifle, 0, w.Bases[1].Front + Vector2.Normalize(w.Bases[1].Front - w.Bases[1].Home) * 16 + new Vector2(i, 0))).ToList(); foreach (var u in us) u.Package = Packages.Usual(UnitKind.Rifle, false);
+        w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), w.Bases[1].Home)); return us;
+    }
+    [Fact] public void WorkersNeverRunAfterSomebodyWhoShootsAndStepsBack()
+    {
+        // One such rifle shot twenty-three of them, and none of them ever reached him. So they get out of his way, and a tower goes up. Only against a brawler do they fight.
+        var w = Skirmish.Versus(new BuildPlan(), Skirmish.Enemy(Level.Sergeant, Opening.Greedy), 1, .6f); while (w.Time < 70) w.Step(); var us = EarlyRifles(w, 1); for (int i = 0; i < 40 * 30 && us[0].Alive; i++) { w.Step(); Assert.DoesNotContain(w.Units, u => u.Fending); } Assert.False(us[0].Alive); Assert.True(w.Has(UnitKind.Tower, 1));
+        w = Skirmish.Versus(new BuildPlan(), Skirmish.Enemy(Level.Sergeant, Opening.Greedy), 1, .6f); while (w.Time < 70) w.Step(); var foe = w.Spawn(UnitKind.Brawler, 0, w.Bases[1].Home + new Vector2(-13, 6)); w.Issue(new(0, OrderKind.Attack, [foe.Id], w.Bases[1].Home)); bool met = false; for (int i = 0; i < 15 * 30; i++) { w.Step(); met |= w.Units.Exists(u => u.Fending); } Assert.True(met);
+    }
+    [Fact] public void TheSoldiersAtHomeGoForAnIntruderTogether()
+    {
+        // Each used to wait until somebody came close to him, and three rifles beat four, one after the other.
+        var w = Planned(0, new PlanLine(PlanAct.March, new PlanWhen(PlanCond.Waiting, 50)), new PlanLine(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack))); var post = w.Bases[0].Front; var mine = Enumerable.Range(0, 4).Select(i => w.Spawn(UnitKind.Rifle, 0, post + new Vector2(i * 3, 0))).ToList();
+        foreach (var u in mine) { u.Squad = 1; u.Package = Packages.Behind(); } Run(w, 2); var at = post + new Vector2(-9, 0); var foe = w.Spawn(UnitKind.Rifle, 1, at); foe.Hp = 1e4f; foe.Order = new() { Kind = OrderKind.Hold }; Run(w, 1.2f); Assert.All(mine, u => Assert.Equal(OrderKind.Attack, u.Order.Kind));
+        Run(w, 3); Assert.All(mine, u => Assert.True(Vector2.Distance(u.Pos, at) < 9, $"{Vector2.Distance(u.Pos, at):0.0} away"));
+    }
+    [Fact] public void WorkersRunOnWhenSomebodyComesAfterThem()
+    {
+        // They used to run nine steps and stand there until all of them were dead.
+        var plan = new BuildPlan(); plan.Lines.Add(new(PlanAct.HideWorkers)); var w = Skirmish.Versus(new BuildPlan(), plan, 1, .6f); Run(w, 5); var us = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Brawler, 0, w.Bases[1].Front + new Vector2(i, 0))).ToList();
+        for (int i = 0; i < 60 * 30; i++) { if (i % 30 == 0 && w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos)) is { } prey) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), prey.Pos)); w.Step(); } Assert.True(Count(w, UnitKind.Worker, 1) >= 5, $"{Count(w, UnitKind.Worker, 1)} of 6 left");
+    }
+    [Fact] public void WhoeverPutsUpATowerAgainstAFewStaysAtIt()
+    {
+        // With everybody running, the tower that would have saved them was never finished. Against many it would not save anybody.
+        foreach (int many in new[] { 1, 6 })
+        {
+            var plan = new BuildPlan(); plan.Lines.Add(new(PlanAct.HideWorkers)); plan.Lines.Add(new(PlanAct.Build, new PlanWhen(PlanCond.UnderAttack)) { Make = UnitKind.Tower, Where = Macrocraft.Sim.Place.AtMinerals });
+            var w = Skirmish.Versus(new BuildPlan(), plan, 1, .6f); w.Minerals[1] = 100; Run(w, 5); var us = Enumerable.Range(0, many).Select(i => w.Spawn(UnitKind.Rifle, 0, w.Bases[1].Home + new Vector2(-9, i))).ToList(); foreach (var u in us) u.Package = Packages.Usual(u.Kind, false);
+            for (int i = 0; i < 25 * 30; i++) { if (i % 30 == 0) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos))?.Pos ?? w.Bases[1].Home)); w.Step(); }
+            Assert.Equal(many == 1, w.Has(UnitKind.Tower, 1));
+        }
+    }
+    public static IEnumerable<object[]> ReadyForRifles => new[] { (Level.Sergeant, Opening.Rush), (Level.Sergeant, Opening.Greedy), (Level.General, Opening.Rush), (Level.General, Opening.Greedy), (Level.General, Opening.Steady) }.Select(x => new object[] { x.Item1, x.Item2 });
+    [Theory, MemberData(nameof(ReadyForRifles))] public void TheFirstThreeRiflesDoNotEmptyTheMineralLine(Level l, Opening o)
+    {
+        // Barracks first, and three rifles straight at the workers: that won nearly nine games in ten.
+        int held = 0; string all = ""; for (ulong seed = 1; seed <= 3; seed++)
+        {
+            var plan = new BuildPlan(); plan.Lines.AddRange([new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 8 }, new(PlanAct.Build) { Make = UnitKind.Barracks }, new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = 3 }, new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 11 }]);
+            var w = Skirmish.Versus(plan, Skirmish.Enemy(l, o), seed, .6f); w.Bases[0].Suits = true; int had = 0; while (w.Time < 200 && w.Winner < 0) { w.Step(); if (w.Tick % 30 != 0) continue; var us = w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Rifle).ToList(); if (had == 0 && us.Count < 3) continue; had = Math.Max(had, Count(w, UnitKind.Worker, 1)); w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), w.Bases[1].Home)); }
+            int left = Count(w, UnitKind.Worker, 1); held += left >= had - 4 ? 1 : 0; all += $"seed {seed}: {left} of {had} workers left, and {Count(w, UnitKind.Rifle)} of three rifles. ";
+        }
+        Assert.True(held >= 2, all);
+    }
+
     // ---- nothing but workers
 
     [Theory, MemberData(nameof(Enemies))] public void SixWorkersSentAcrossAtTheStartDoNotWin(Level l, Opening o)
@@ -383,8 +445,8 @@ public class BaseTests
         foreach (var l in Enum.GetValues<Level>()) foreach (var o in Enum.GetValues<Opening>())
         {
             var w = Skirmish.Make(l, o).Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: Skirmish.ForPlayer()[0].Clone(), StandingOn: true)); var told = new HashSet<Tell>(); while (w.Time < 140) { w.Step(); told.UnionWith(w.Tells(0)); }
-            // A General has had a look as well. A greedy one puts up a tower at the sight of the first rifle, and then a tower is what there is to see.
-            bool growing = told.Overlaps([Tell.Growing, Tell.SecondDepot]) || l == Level.General && o == Opening.Greedy && told.Contains(Tell.Tower);
+            // Better ones have had a look as well. If they are greedy they put up a tower at the sight of the first rifles, and then a tower is what there is to see.
+            bool growing = told.Overlaps([Tell.Growing, Tell.SecondDepot]) || l != Level.Recruit && o == Opening.Greedy && told.Contains(Tell.Tower);
             if (told.Contains(Tell.Coming) != (o == Opening.Rush) || growing != (o == Opening.Greedy)) wrong.Add($"{l} {o}: {string.Join(", ", told)}");
         }
         Assert.Empty(wrong);

@@ -85,15 +85,15 @@ public static class Skirmish
         Name = "Rush", Note = "Few workers, soldiers at once. Win early or fall behind.",
         Lines =
         [
-            Worker(8), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Worker, 12, Seen(1, UnitKind.Tower)), Train(UnitKind.Brawler, 2), Train(UnitKind.Rifle, 3), Train(UnitKind.Brawler, 3), Train(UnitKind.Rifle, 5), Build(UnitKind.Barracks, 2, Place.NearHome), Worker(10),
+            Worker(8), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Worker, 12, Seen(1, UnitKind.Tower)), Train(UnitKind.Brawler, 1), Train(UnitKind.Rifle, 3), Train(UnitKind.Brawler, 3), Train(UnitKind.Rifle, 5), Build(UnitKind.Barracks, 2, Place.NearHome), Worker(10),
             Train(UnitKind.Brawler, 4, Early(240)), Train(UnitKind.Rifle, 9, Early(240)), Worker(12), Build(UnitKind.Depot, 2, Place.NearHome), Worker(18), Build(UnitKind.Workshop, 1, Place.NearHome), Learn(Doctrine.LongBarrels),
             Build(UnitKind.Depot, 3, Place.NearHome, Dry(35)), .. Army, .. Joining(pack), Squad(PlanAct.March, 1, Waiting(6), Early(300)), .. Orders(18),
         ],
     };
-    /// <summary>With somebody at the door already, a barracks comes before everything else.</summary>
-    static PlanLine Door => Build(UnitKind.Barracks, 1, Place.NearHome, Attacked);
-    /// <summary>Before anything else, a tower where they will come from and rifles beside it. Enough to live through a rush, and not so much that a rush is hopeless. Once they are there, a tower would never be finished.</summary>
-    static PlanLine[] Alarm(Func<PlanWhen[]> when) => [Build(UnitKind.Tower, 1, Place.Front, [.. when(), new(PlanCond.Quiet)]), Build(UnitKind.Barracks, 1, Place.NearHome, when()), Train(UnitKind.Rifle, 4, when())];
+    /// <summary>Before anything else, somewhere to train rifles, and a tower where they will come from. Enough to live through a rush, and not so much that a rush is hopeless. Once they are there, a tower would never be finished.</summary>
+    static PlanLine[] Alarm(Func<PlanWhen[]> when) => [Build(UnitKind.Barracks, 1, Place.NearHome, when()), Train(UnitKind.Rifle, 2, when()), Build(UnitKind.Tower, 1, Place.Front, [.. when(), new(PlanCond.Quiet)]), Train(UnitKind.Rifle, 4, when())];
+    /// <summary>With the first soldiers at the door and nobody at home, a tower is up sooner than a barracks and a rifle, and somebody who grows first has saved enough for one.</summary>
+    static PlanLine Door => Build(UnitKind.Tower, 1, Place.AtMinerals, Attacked, Early(180));
     /// <summary>The look at them, and what a plan does if it finds brawlers.</summary>
     static bool IsAlarm(PlanLine l) => l.Do == PlanAct.Scout || l.When.Any(w => w.Kind == PlanCond.Seen && w.Type == UnitKind.Brawler);
     public static BuildPlan Greedy(Func<UnitKind, Package?> pack) => new()
@@ -111,9 +111,9 @@ public static class Skirmish
         Name = "Steady", Note = "Soldiers and towers first, then a second depot once it is safe.",
         Lines =
         [
-            new(PlanAct.HideWorkers), Worker(8), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Rifle, 3), Build(UnitKind.Tower, 1, Place.AtMinerals), Train(UnitKind.Rifle, 5), Worker(12), Build(UnitKind.Tower, 2, Place.AtMinerals),
-            .. Guard, Build(UnitKind.Workshop, 1, Place.NearHome), Train(UnitKind.Shieldbearer, 2), Train(UnitKind.Lobber, 1), Build(UnitKind.Depot, 2, Place.NearHome), Worker(20), Build(UnitKind.Barracks, 2, Place.NearHome), Build(UnitKind.Tower, 3, Place.AtMinerals), Learn(Doctrine.LongBarrels),
-            Build(UnitKind.Barracks, 3, Place.NearHome), Build(UnitKind.Depot, 3, Place.NearHome, Dry(35)), .. Army, .. Joining(pack), .. Orders(22),
+            new(PlanAct.HideWorkers), Worker(8), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Rifle, 3), Build(UnitKind.Tower, 1, Place.AtMinerals), Train(UnitKind.Rifle, 5), Worker(12), Build(UnitKind.Tower, 2, Place.AtMinerals), .. Guard,
+            Build(UnitKind.Depot, 2, Place.NearHome), Worker(17), Build(UnitKind.Barracks, 2, Place.NearHome), Worker(20), Build(UnitKind.Workshop, 1, Place.NearHome), Train(UnitKind.Shieldbearer, 2), Train(UnitKind.Lobber, 1), Train(UnitKind.Rifle, 9), Learn(Doctrine.LongBarrels),
+            Build(UnitKind.Barracks, 3, Place.NearHome), Build(UnitKind.Tower, 3, Place.AtMinerals), Build(UnitKind.Depot, 3, Place.NearHome, Dry(35)), .. Army, .. Joining(pack), .. Orders(22),
         ],
     };
     static BuildPlan Of(Opening o, Func<UnitKind, Package?> pack) => o switch { Opening.Rush => Rush(pack), Opening.Greedy => Greedy(pack), _ => Steady(pack) };
@@ -129,9 +129,10 @@ public static class Skirmish
         if (level == Level.Sergeant) Specials(p, p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Lobber && l.UpTo == 2) + 1, (UnitKind.Keg, 2, Packages.Usual(UnitKind.Keg, true)));
         // Bought before the army stood, these cost a General the big fight against a Sergeant.
         if (level == Level.General) Specials(p, After4(p), (UnitKind.Harpooner, 2, Packages.Usual(UnitKind.Harpooner, true)), (UnitKind.Jammer, 1, Packages.Usual(UnitKind.Jammer, true)));
-        // Only a General looks in time. A Sergeant who grows first is still open to a rush.
-        if (level == Level.Sergeant) foreach (var l in p.Lines) if (l.Do == PlanAct.Scout) l.When[0].Value = 75;
-        p.Lines.Insert(p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do)), new(PlanAct.HitBack)); p.Lines.Insert(0, Train(UnitKind.Worker, 14, new PlanWhen(PlanCond.Mobbed))); p.Lines.Add(new(PlanAct.GiveUp)); p.Name = $"{level}'s {o.ToString().ToLowerInvariant()}"; return p;
+        // A Sergeant looks later than a General, and waits for the second soldier before he does something about it. With an eye for brawlers only, two early rifles beat him every time.
+        if (level == Level.Sergeant) foreach (var l in p.Lines) { if (l.Do == PlanAct.Scout) l.When[0].Value = 75; foreach (var w in l.When) if (w.Kind == PlanCond.Seen && w.Type == UnitKind.Brawler) { w.Type = null; w.Value = 2; } }
+        p.Lines.Insert(p.Lines.FindIndex(l => l.Do == PlanAct.HideWorkers || PlanText.IsArmyOrder(l.Do)), new(PlanAct.HitBack)); // first the ones who fight, then nobody else has to run
+        p.Lines.Insert(0, Train(UnitKind.Worker, 14, new PlanWhen(PlanCond.Mobbed))); p.Lines.Add(new(PlanAct.GiveUp)); p.Name = $"{level}'s {o.ToString().ToLowerInvariant()}"; return p;
     }
     /// <summary>The place in a plan after its fourth lobber, when the army stands and there is money for something special.</summary>
     static int After4(BuildPlan p) => p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Lobber && l.UpTo == 4) + 1;
@@ -159,15 +160,19 @@ public static class Skirmish
         // A greedy opening is in danger from the first soldier it sees. Others can wait for two.
         PlanWhen[] Rushed() => [Seen(o == Opening.Greedy ? 1 : 2), Early(240)]; PlanWhen Towers() => Seen(1, UnitKind.Tower); PlanWhen Grow() => Seen(2, UnitKind.Depot);
         PlanLine[] Follow(Func<PlanWhen> when) => [Train(UnitKind.Worker, 12, when()), Build(UnitKind.Depot, 2, Place.NearHome, when(), Have(3)), Train(UnitKind.Worker, 17, when(), Have(2, UnitKind.Depot)), Build(UnitKind.Barracks, 2, Place.NearHome, when(), Have(2, UnitKind.Depot)), Train(UnitKind.Worker, 23, when(), Have(2, UnitKind.Depot))];
-        p.Lines.RemoveAll(l => IsAlarm(l) || l is { Do: PlanAct.Build, Make: UnitKind.Barracks, When: [{ Kind: PlanCond.UnderAttack }] }); /* a General has better ones */ var top = new List<PlanLine> { Door, Train(UnitKind.Rifle, 10, Attacked) }; top.Add(new(PlanAct.Scout, After(o switch { Opening.Greedy => 60, Opening.Steady => 75, _ => 80 }))); /* a second depot goes up after the first look */ if (o != Opening.Rush) top.Add(new(PlanAct.Scout, After(175)));
+        p.Lines.RemoveAll(IsAlarm); /* a General has better ones */ var top = new List<PlanLine> { Train(UnitKind.Rifle, 10, Attacked) }; top.Add(new(PlanAct.Scout, After(o switch { Opening.Greedy => 60, Opening.Steady => 75, _ => 80 }))); /* a second depot goes up after the first look */ if (o != Opening.Rush) top.Add(new(PlanAct.Scout, After(175)));
         // Somebody who hides behind towers is not coming soon, so this is the moment to grow: a depot, workers for it, and a second barracks for what they bring in.
         top.AddRange(Follow(Towers));
-        if (o != Opening.Rush) top.AddRange([.. Alarm(Rushed), Build(UnitKind.Tower, 2, Place.Front, Rushed()), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.Front, Attacked, Early(300))]);
+        // One tower after the other: two at once were both still scaffolding when the workers had gone.
+        if (o == Opening.Greedy) top.AddRange([.. Alarm(Rushed), Build(UnitKind.Tower, 2, Place.Front, [.. Rushed(), Have(1, UnitKind.Tower)]), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.Front, Attacked, Early(300), Have(2, UnitKind.Tower))]);
+        // A steady opening has a tower and rifles anyway. A second tower puts off the second depot, and whoever sees it grows, so only a brawler this early is worth one.
+        PlanWhen[] Coming() => [Seen(1, UnitKind.Brawler), Early(240)];
+        if (o == Opening.Steady) top.AddRange([Build(UnitKind.Barracks, 1, Place.NearHome, Rushed()), Train(UnitKind.Rifle, 5, Rushed()), Build(UnitKind.Tower, 2, Place.Front, [.. Coming(), new(PlanCond.Quiet)]), Train(UnitKind.Rifle, 8, Coming())]);
         // An early attack on somebody greedy was tried and cost more than it won: they see it coming and stay ahead. So it is a race, unless this is a rush anyway.
         if (o == Opening.Rush) top.Add(Train(UnitKind.Rifle, 8, Grow(), Early(270))); else top.AddRange(Follow(Grow));
         // A tower helps most beside the soldiers it fights with.
-        foreach (var l in p.Lines) if (l.Make == UnitKind.Tower) l.Where = Place.Front;
-        if (p.Lines[0].Do != PlanAct.HideWorkers) p.Lines.Insert(0, new(PlanAct.HideWorkers)); p.Lines.InsertRange(1, top);
+        foreach (var l in p.Lines) if (l.Make == UnitKind.Tower && l.When is not [{ Kind: PlanCond.UnderAttack }, ..]) l.Where = Place.Front;
+        if (p.Lines[0].Do != PlanAct.HideWorkers) p.Lines.Insert(0, new(PlanAct.HideWorkers)); p.Lines.InsertRange(o == Opening.Greedy ? 2 : 1, top);
         int army = p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Rifle && l.UpTo == 12); p.Lines.Insert(army, Train(UnitKind.Brawler, 6, Seen(3, UnitKind.Lobber)));
         if (o == Opening.Rush) p.Lines.Insert(p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do)), Squad(PlanAct.BringHome, 1, Seen(1, UnitKind.Tower), Early(330)));
         // A player can call overtime by hand, and nobody else has hands. So a General's plan does it, about as often as a busy person would.
@@ -202,7 +207,7 @@ public static class Skirmish
         foreach (var p in list) p.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do));
         // The careful plan has a look at them, which also shows a new player that looking is possible and what it tells.
         list[0].Lines.Insert(1, new(PlanAct.Scout, After(75)));
-        // A player's greedy plan is a little more careful than a Sergeant's: with one tower it lost to a Recruit's rush more often than not.
-        int more = list[1].Lines.FindLastIndex(IsAlarm) + 1; list[1].Lines.InsertRange(more, [Build(UnitKind.Tower, 2, Place.Front, Seen(1, UnitKind.Brawler), Early(270)), Train(UnitKind.Rifle, 6, Seen(1, UnitKind.Brawler), Early(270))]); return list;
+        // A player's greedy plan is a little more careful than an enemy's.
+        list[1].Lines.FindLast(IsAlarm)!.UpTo = 7; return list;
     }
 }

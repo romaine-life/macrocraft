@@ -90,12 +90,12 @@ public partial class SkirmishScreen : Control
         readonly Scenario _s; public BaseMap(Scenario s) { _s = s; MouseFilter = MouseFilterEnum.Ignore; }
         public override void _Draw()
         {
-            float k = Size.X / _s.Width; Vector2 P(System.Numerics.Vector2 p) => new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; void Name(Vector2 at, string t, Color c) { var z = font.GetStringSize(t, HorizontalAlignment.Left, -1, 17); DrawString(font, at - new Vector2(z.X / 2, 0), t, HorizontalAlignment.Left, -1, 17, c); }
+            float k = Size.X / _s.Width; Vector2 P(System.Numerics.Vector2 p) => new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; void Name(Vector2 at, string t) { float z = font.GetStringSize(t, HorizontalAlignment.Left, -1, 17).X; DrawString(font, at + new Vector2(at.X < Size.X / 2 ? -6 : 6 - z, -12), t, HorizontalAlignment.Left, -1, 17, Colors.White); } // Away from the minerals, which lie on the outer side.
             DrawRect(new(Vector2.Zero, Size), new Color("0a0e12") with { A = .88f }); foreach (var w in _s.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); foreach (var m in _s.Minerals) DrawCircle(P(m), 2, new("7fd4e6"));
             foreach (var d in _s.Sites)
             {
                 var at = P(d); int team = _s.Squads.FirstOrDefault(q => q.Kind == UnitKind.Depot && new System.Numerics.Vector2(q.X, q.Y) == d)?.Team ?? -1; var c = team == 0 ? Ui.Mine : team == 1 ? Ui.Theirs : Ui.Dim with { A = .8f };
-                if (team >= 0) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), c); Name(at + new Vector2(0, -12), team == 0 ? "You" : "Them", Colors.White); } else DrawArc(at, 6, 0, MathF.Tau, 24, c, 1.6f, true);
+                if (team >= 0) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), c); Name(at, team == 0 ? "You" : "Them"); } else DrawArc(at, 6, 0, MathF.Tau, 24, c, 1.6f, true);
             }
             foreach (var r in new Rect2[] { new(0, 0, Size.X, 2), new(0, Size.Y - 2, Size.X, 2), new(0, 0, 2, Size.Y), new(Size.X - 2, 0, 2, Size.Y) }) DrawRect(r, Ui.Line);
         }
@@ -114,17 +114,20 @@ public partial class SkirmishScreen : Control
         foreach (var (t, c, i) in new[] { ("", Ui.Dim, 0), ("You", Ui.Mine.Lightened(.35f), 1), ("Them", Ui.Theirs.Lightened(.3f), 2) }) { var h = MenuParts.Small(t, c); h.CustomMinimumSize = new(i == 0 ? 320 : 220, 0); if (i > 0) h.HorizontalAlignment = HorizontalAlignment.Right; g.AddChild(h); }
         Row("Minerals brought in", $"{us.Mined:0}", $"{them.Mined:0}"); Row("Left unspent", $"{w.Minerals[0]:0}", $"{w.Minerals[1]:0}"); Row("Trained", $"{us.UnitsMade}", $"{them.UnitsMade}"); Row("Soldiers lost", $"{us.SoldiersLost}", $"{them.SoldiersLost}"); Row("Workers lost", $"{us.WorkersLost}", $"{them.WorkersLost}"); Line();
         if (Advice(w, won) is { } tip) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); v.AddChild(row.With(new ColorRect { Color = Ui.Accent, CustomMinimumSize = new(4, 0) }, Ui.Label(tip, 20, null, true).Fill())); Space(12); }
-        v.AddChild(Ui.Label($"Their plan was {b.Sc.EnemyPlan!.Name}. {b.Sc.EnemyPlan.Note}", 18, Ui.Dim, true)); Space(18);
+        v.AddChild(Ui.Label($"Their plan: {b.Sc.EnemyPlan!.Name}. {b.Sc.EnemyPlan.Note}", 18, Ui.Dim, true)); Space(18);
         // One amber button, and Enter does the same. After a win that is somebody better.
         var on = Onward(b); string says = on != null ? $"Face a {l + 1}" : "Play again"; var go = MenuParts.Go(on ?? b.Retry, 0, 72, () => (says, "Enter", true, 0)); go.SetMeta("says", says); v.AddChild(go.Fill()); Space(12); var others = new HBoxContainer(); v.AddChild(others); if (on != null) others.AddChild(Ui.Btn($"Play again ({Keys.Map.Cap("restart")})", b.Retry, 18).Fill());
         others.With(Ui.Btn("Read their plan", () => Read(b, b.Sc.EnemyPlan), 18).Fill(), Ui.Btn("Watch replay", () => b.StartReplay(0), 18).Fill(), Ui.Btn("New game", () => Main.I.Show(new SkirmishScreen()), 18).Fill(), Ui.Btn("Leave (Esc)", Main.I.ShowMenu, 18).Fill()); var pad = new MarginContainer(); foreach (var (side, m) in new[] { ("left", 12), ("right", 12), ("top", 4), ("bottom", 8) }) pad.AddThemeConstantOverride("margin_" + side, m); return new PanelContainer().With(pad.With(v));
     }
-    /// <summary>The one thing that would have helped most, going by the numbers.</summary>
+    /// <summary>The one thing that would have helped most, going by the numbers. It never asks for what the player's plan did anyway.</summary>
     static string? Advice(World w, bool won)
     {
         var (us, them) = (w.Bases[0], w.Bases[1]); float left = w.Minerals[0]; int rifles = (int)(left / w.T[UnitKind.Rifle].Cost); if (won) return left > 500 ? $"You still had {left:0} minerals. Spent sooner, that is {rifles} more rifles and a quicker win." : null;
         if (left > 400) return $"{left:0} minerals were never spent. That is {rifles} rifles who never fought."; if (w.Time < 330) return "They came early. A tower by the minerals and your first soldiers close to home buy you time.";
-        if (us.WorkersLost > 9) return $"You lost {us.WorkersLost} workers. A tower by the minerals helps, and so does the line that makes workers run from the enemy."; if (them.Mined > us.Mined * 1.25f) return $"They brought in {them.Mined / us.Mined * 100 - 100:0}% more minerals than you. A second depot sooner, or overtime at your depot, closes that gap.";
+        if (us.SoldiersLost > 14 && us.SoldiersLost > them.SoldiersLost * 1.6f) return $"You lost {us.SoldiersLost} soldiers for {them.SoldiersLost} of theirs. A few at a time lose to many. Wait until a dozen are together, or let them come to your towers.";
+        if (them.Mined > us.Mined * 1.25f) return $"They brought in {them.Mined / us.Mined * 100 - 100:0}% more minerals than you. A second depot sooner, or overtime at your depot, closes that gap.";
+        bool Does(Func<PlanLine, bool> f) => us.PlanOn && us.Plan?.Lines.Exists(l => l.On && f(l)) == true; bool tower = Does(l => l.Do == PlanAct.Build && l.Make == UnitKind.Tower), run = Does(l => l.Do == PlanAct.HideWorkers);
+        if (us.WorkersLost > 9 && !(tower && run)) return $"You lost {us.WorkersLost} workers. " + (run ? "A tower by the minerals helps." : tower ? "The line that makes workers run from the enemy helps." : "A tower by the minerals helps, and so does the line that makes workers run from the enemy.");
         return "You had as much to spend as they did, so it was lost in the fighting. The replay shows which package let you down.";
     }
     static void Read(Node host, BuildPlan p)

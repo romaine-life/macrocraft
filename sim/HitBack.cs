@@ -13,13 +13,14 @@ public sealed partial class World
 {
     /// <summary>For how long workers who came to fight are taken for just that after their last blow, and for how long three who walk in are before their first.</summary>
     const int Alarmed = 6 * Rate;
-    /// <summary>A worker who has just struck somebody.</summary>
-    bool Strikes(Unit e) => e.Kind == UnitKind.Worker && e.StruckAt > 0 && Tick - e.StruckAt < Alarmed;
-    /// <summary>Everybody of theirs who fights in the base. One or two workers have to strike first. Three or more mean trouble as soon as they are there, but only until it turns out that they just run about, so nobody can keep a mineral line busy that way.</summary>
+    /// <summary>Somebody who has just struck.</summary>
+    bool Strikes(Unit e) => e.StruckAt > 0 && Tick - e.StruckAt < Alarmed;
+    /// <summary>Everybody of theirs who fights in the base. Soldiers count once they strike or stand among the workers: they come by themselves, and whoever walks toward them does not mine. One or two workers have to strike first. Three or more mean trouble as soon as they are there, but only until it turns out that they just run about, so nobody can keep a mineral line busy that way.</summary>
     List<Unit> Intruders(int team)
     {
         var s = Bases[team]; var here = _seen[team].Where(e => e.Alive && e.Fights && !e.S.Building && Units.Exists(b => b.Team == team && b.S.Building && Gap(b, e) < 11)).ToList(); bool crowd = here.Count(e => e.Kind == UnitKind.Worker) >= 3;
-        if (crowd) { if (Tick - s.CrowdAt > 20 * Rate) s.CrowdCame = Tick; s.CrowdAt = Tick; } if (!crowd || Tick - s.CrowdCame > Alarmed && !here.Exists(Strikes)) here.RemoveAll(e => e.Kind == UnitKind.Worker && !Strikes(e)); return here;
+        if (crowd) { if (Tick - s.CrowdAt > 20 * Rate) s.CrowdCame = Tick; s.CrowdAt = Tick; } if (!crowd || Tick - s.CrowdCame > Alarmed && !here.Exists(e => e.Kind == UnitKind.Worker && Strikes(e))) here.RemoveAll(e => e.Kind == UnitKind.Worker && !Strikes(e));
+        here.RemoveAll(e => e.Kind != UnitKind.Worker && !Strikes(e) && !Units.Exists(u => u.Team == team && u.Kind == UnitKind.Worker && Gap(u, e) < 6)); return here;
     }
     /// <summary>Whether nobody but workers attacks the base.</summary>
     bool Mobbed(int team) => FullBase && Intruders(team) is { Count: > 0 } all && all.TrueForAll(e => e.Kind == UnitKind.Worker);
@@ -29,11 +30,12 @@ public sealed partial class World
 
     /// <summary>
     /// Workers fight for the base when soldiers alone can't and there are enough of them to win: against others of their kind always, since nobody can run from those. As many go as it takes, all for the same few.
+    /// Never after somebody who shoots: whoever steps back between shots is never caught. One rifle shot twenty-three of them that way and was not even scratched.
     /// Whoever is putting something up stays at it, unless a whole crowd has come. Afterwards everybody goes back to the minerals.
     /// </summary>
     void HitBack(int team)
     {
-        var foes = Intruders(team); var go = new List<Unit>(); Unit Prey(Unit u) => foes.MinBy(e => Vector2.Distance(e.Pos, u.Pos) + e.Hp / 12)!;
+        var foes = Intruders(team); if (foes.Exists(e => e.S.Range > 1.5f)) foes.RemoveAll(e => e.Kind != UnitKind.Worker); var go = new List<Unit>(); Unit Prey(Unit u) => foes.MinBy(e => Vector2.Distance(e.Pos, u.Pos) + e.Hp / 12)!;
         if (foes.Count > 0)
         {
             float them = Might(foes); bool mob = foes.TrueForAll(e => e.Kind == UnitKind.Worker); var guard = Units.FindAll(u => u.Team == team && u.Ready && u.Fights && u.Kind != UnitKind.Worker && foes.Exists(e => Gap(u, e) < 9));

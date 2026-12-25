@@ -238,7 +238,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Packed** (of a recording): frames older than half a minute, kept as what changed from one to the next. Nobody can tell from outside.
 - **Give up** (skirmish): what an enemy does once everybody it has is worth less than 30% of everybody you have, for 15 seconds. The numbers are under F10, group Base. In the code: `PlanAct.GiveUp`, `World.Beaten`.
 - **Helpless** (in the code): a side that has nobody who can fight, nobody on the way and no money for a worker. It has lost, whatever still stands.
-- **Hit back** (in the code, `sim/HitBack.cs`): workers of an enemy leave the minerals to fight for their base, if together they are stronger than whoever attacks it.
+- **Hit back** (in the code, `sim/HitBack.cs`): workers of an enemy leave the minerals to fight for their base, if together they are stronger than whoever attacks it. They never run after somebody who shoots.
 - **Answer** (of a squad): the short sound a squad makes with its gear when it is picked or given an order, such as a bolt pushed home. Each kind of soldier has its own, in three takes (`Answers.cs`).
 - **Warning**: a sound that says the player is needed elsewhere. There are three. In the code: `trouble` (a squad is hit or losing), `besieged` (the base is under attack) and `notice` (something that can wait).
 - **Volley** (code: `Sfx.Volley`): all sounds of one step of a fight. They are spread over the step, and a few of each kind stand for all of them.

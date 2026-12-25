@@ -41,11 +41,15 @@ static class Whole
     /// <summary>What a side has that can fight or earn, each at what it cost and by how much health it has left.</summary>
     static float Strength(World w, int team) { float n = 0; foreach (var u in w.Units) if (u.Team == team && (!u.S.Building || u.Kind == UnitKind.Tower && u.Ready)) n += u.S.Cost * u.HpShare; return n; }
 
+    /// <summary>Nobody plays the same opening to the second twice, so each side starts with a little more or less money. A trick in the first minute is tried with what both really start with.</summary>
+    static World SetUp(Job j)
+    {
+        var w = j.Swap ? Skirmish.Versus(j.B(), j.A(), (ulong)j.Seed, .6f) : Skirmish.Versus(j.A(), j.B(), (ulong)j.Seed, .6f); w.TimeLimit = 0;
+        if (j.Kind == "tricks") { w.Bases[0].Suits = true; return w; } /* what they train by hand has a package, as in the game */ var luck = new Random(j.Seed * 31 + 7); for (int t = 0; t < 2; t++) w.Minerals[t] += luck.Next(0, 6) * 10; return w;
+    }
     public static Result Play(Job j)
     {
-        var w = j.Swap ? Skirmish.Versus(j.B(), j.A(), (ulong)j.Seed, .6f) : Skirmish.Versus(j.A(), j.B(), (ulong)j.Seed, .6f); int us = j.Swap ? 1 : 0; w.TimeLimit = 0;
-        // Nobody plays the same opening to the second twice, so each side starts with a little more or less money.
-        var luck = new Random(j.Seed * 31 + 7); for (int t = 0; t < 2; t++) w.Minerals[t] += luck.Next(0, 6) * 10; var hand = j.Hand?.Invoke(); var even = new float[2]; var course = new List<(float, float)>();
+        var w = SetUp(j); int us = j.Swap ? 1 : 0; var hand = j.Hand?.Invoke(); var even = new float[2]; var course = new List<(float, float)>();
 #if !BASE
         if (_toTheEnd) for (int t = 0; t < 2; t++) w.Bases[t].Plan!.Lines.RemoveAll(l => l.Do == PlanAct.GiveUp);
 #endif
@@ -115,8 +119,20 @@ static class Whole
             if (prey.Id != _prey || fit.Any(u => u.Order.Target != prey.Id)) { _prey = prey.Id; w.Issue(new(0, OrderKind.AttackUnit, fit.Select(u => u.Id).ToArray(), prey.Pos, prey.Id)); }
         }
     }
+    /// <summary>Rifles who step back between shots go straight for the workers, the first few together and every other two after them.</summary>
+    public sealed class Hunt(int first) : Hand
+    {
+        readonly HashSet<int> _out = new();
+        public override void Act(World w)
+        {
+            if (w.Tick % 30 != 0) return; var men = Mine(w, UnitKind.Rifle); if (Note == "" && w.Time > 210) Note = $"{men.Count} rifles against {w.CountOf(UnitKind.Worker, 1)} workers at 3:30";
+            var fresh = men.Where(u => !_out.Contains(u.Id)).ToList(); if (fresh.Count >= (_out.Count == 0 ? first : 2)) foreach (var u in fresh) _out.Add(u.Id);
+            var go = men.Where(u => _out.Contains(u.Id)).ToList(); if (go.Count == 0) return; var mid = Middle(go); var prey = w.Units.Where(e => e.Team == 1 && e.Kind == UnitKind.Worker && w.Sees(0, e)).MinBy(e => Vector2.Distance(e.Pos, mid)) ?? w.Units.Where(e => e.Team == 1 && w.Sees(0, e)).MinBy(e => Vector2.Distance(e.Pos, mid));
+            w.Issue(new(0, OrderKind.Attack, go.Select(u => u.Id).ToArray(), prey?.Pos ?? w.Bases[1].Home));
+        }
+    }
     /// <summary>One worker builds a barracks near their base, and everybody it trains attacks at once. "Along": five workers come too when the first soldier steps out.</summary>
-    public sealed class Doorstep(bool along) : Hand
+    public sealed class Doorstep(bool along, UnitKind kind = UnitKind.Brawler) : Hand
     {
         int _builder; bool _went; readonly HashSet<int> _sent = new();
         public override void Act(World w)
@@ -124,13 +140,14 @@ static class Whole
             if (w.Tick % 10 != 0) return; var them = w.Bases[1].Home; var spot = them + new Vector2(-17, 9); var workers = Mine(w, UnitKind.Worker);
             if (_builder == 0) { _builder = workers[0].Id; w.Issue(new(0, OrderKind.Move, [_builder], spot)); } var halls = Mine(w, UnitKind.Barracks);
             if (halls.Count == 0 && w.CountOf(UnitKind.Barracks, 0) == 0 && w.Minerals[0] >= 150 && w.Get(_builder) is { } b && Vector2.Distance(b.Pos, spot) < 8 && w.FindSpot(UnitKind.Barracks, 0, Place.Spot, spot) is { } at) w.Issue(new(0, OrderKind.Idle, [_builder], at, Build: UnitKind.Barracks));
-            foreach (var h in halls) if (h.Ready && h.Making.Count < 2 && w.Minerals[0] >= 75) w.Issue(new(0, OrderKind.Idle, [h.Id], Train: UnitKind.Brawler)); var men = Mine(w, UnitKind.Brawler, UnitKind.Rifle);
+            foreach (var h in halls) if (h.Ready && h.Making.Count < 2 && w.Minerals[0] >= w.T[kind].Cost) w.Issue(new(0, OrderKind.Idle, [h.Id], Train: kind)); var men = Mine(w, UnitKind.Brawler, UnitKind.Rifle);
             if (along && !_went && men.Count > 0) { _went = true; w.Issue(new(0, OrderKind.Attack, workers.Where(u => u.Id != _builder).Take(5).Select(u => u.Id).ToArray(), them)); }
             foreach (var u in men) if (_sent.Add(u.Id) || u.Order.Kind == OrderKind.Idle && w.Tick % 60 == 0) w.Issue(new(0, OrderKind.Attack, [u.Id], them)); if (Note == "" && w.Time > 180) Note = $"{men.Count} soldiers there at 3:00, theirs {w.Units.Count(u => u.Team == 1 && u.Kind.IsSoldier())}";
         }
     }
     static BuildPlan OnlyWorkers => new() { Name = "Only workers", Lines = { new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 60 } } };
     static BuildPlan Eight => new() { Name = "Eight workers", Lines = { new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 9 } } };
+    static BuildPlan OnlyRifles => new() { Name = "Only rifles", Lines = { new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 8 }, new(PlanAct.Build) { Make = UnitKind.Barracks }, new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = 3 }, new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 11 }, new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = 40 } } };
     static BuildPlan Average(int plan) => Led(Ours[plan], People[1].Army);
     public static readonly (string Name, Func<BuildPlan> Plan, Func<Hand>? Hand)[] Tricks =
     [
@@ -139,6 +156,7 @@ static class Whole
         ("six workers, all at one, while the Steady plan runs", () => Average(0), () => new WorkerRush(6, 0, true, false)), ("six workers after the builder, while the Rush plan runs", () => Average(2), () => new WorkerRush(6, 0, true, false, true)),
         ("two workers, all at one, while the Steady plan runs", () => Average(0), () => new WorkerRush(2, 0, true, false)), ("nine workers at 0:35, all new ones follow", () => OnlyWorkers, () => new WorkerRush(9, 35, true, true)),
         ("a barracks near their base", () => Eight, () => new Doorstep(false)), ("a barracks near their base, five workers along", () => Eight, () => new Doorstep(true)),
+        ("a barracks near their base, only rifles", () => Eight, () => new Doorstep(false, UnitKind.Rifle)), ("the first three rifles go for their workers", () => OnlyRifles, () => new Hunt(3)), ("the first two rifles go for their workers", () => OnlyRifles, () => new Hunt(2)),
     ];
     static IEnumerable<Job> Cheap(int n, string only) { foreach (var (name, plan, hand) in Tricks) if (name.Contains(only)) foreach (var l in Levels) foreach (var o in Openings) for (int g = 0; g < n; g++) yield return new("tricks", name, Name(l, o), plan, () => Skirmish.Enemy(l, o), g + 1, 1800, hand); }
 
@@ -196,7 +214,7 @@ static class Whole
     public static int Trace(string[] args)
     {
         string them = args[1], only = args.Length > 3 ? args[3] : ""; int seed = int.Parse(args[2]); float step = args.Length > 4 ? float.Parse(args[4]) : 5, until = args.Length > 5 ? float.Parse(args[5]) : 150, from = args.Length > 6 ? float.Parse(args[6]) : 0; var j = Cheap(seed, only).Concat(Persons(seed)).Concat(Ladder(seed)).Concat(Mirrors(seed)).First(x => x.Seed == seed && x.Them == them && x.Us.Contains(only)); Console.WriteLine($"{j.Us} against {j.Them}{(j.Swap ? ", sides changed: the first is on the right" : "")}");
-        var w = j.Swap ? Skirmish.Versus(j.B(), j.A(), (ulong)j.Seed, .6f) : Skirmish.Versus(j.A(), j.B(), (ulong)j.Seed, .6f); w.TimeLimit = 0; var luck = new Random(j.Seed * 31 + 7); for (int t = 0; t < 2; t++) w.Minerals[t] += luck.Next(0, 6) * 10; var hand = j.Hand?.Invoke();
+        var w = SetUp(j); var hand = j.Hand?.Invoke();
         while (w.Winner < 0 && w.Time < until)
         {
             if (j.Overtime > 0 && w.Tick % j.Overtime == 0) foreach (var u in w.Units) if (u.Team == 0 && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(0, OrderKind.Idle, [u.Id], Overtime: true));

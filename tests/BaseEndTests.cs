@@ -47,7 +47,7 @@ public class BaseEndTests
 
     [Fact] public void TheGameSaysWhatEachPlanDoesAboutBrawlersThisEarly()
     {
-        var p = Skirmish.ForPlayer().ToDictionary(x => x.Name); Assert.Equal("Your plan answers with a tower, a barracks and rifles.", PlanText.Answer(p["Greedy"])); Assert.Equal("Your plan has a tower and soldiers coming.", PlanText.Answer(p["Steady"])); Assert.Equal("Your plan has soldiers coming.", PlanText.Answer(p["Rush"]));
+        var p = Skirmish.ForPlayer().ToDictionary(x => x.Name); Assert.Equal("Your plan answers with a barracks, rifles and a tower.", PlanText.Answer(p["Greedy"])); Assert.Equal("Your plan has a tower and soldiers coming.", PlanText.Answer(p["Steady"])); Assert.Equal("Your plan has soldiers coming.", PlanText.Answer(p["Rush"]));
         Assert.Null(PlanText.Answer(Plan(new PlanLine(PlanAct.Build) { Make = UnitKind.Depot, UpTo = 2 }, new PlanLine(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = 9 })));
     }
 
