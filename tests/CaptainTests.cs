@@ -26,6 +26,20 @@ public class CaptainTests(ITestOutputHelper log)
         var (right, wrong) = f == Flag.Hound ? (hold, back) : (back, hold); Assert.True(right >= 17, $"right answer won {right} of 20"); Assert.True(wrong <= 6, $"wrong answer won {wrong} of 20");
     }
 
+    /// <summary>The same as for a captain of your own. Whoever hooks him while his horn is up has stopped the charge, and he cannot lift it on the rope either.</summary>
+    [Fact] public void AHookTakesTheHornOutOfHisHands()
+    {
+        var s = new Scenario { Id = "t", Width = 60, Height = 40, ClearDay = true, Squads = { new(0, UnitKind.Harpooner, 1, 15, 20), new(0, UnitKind.Rifle, 4, 14, 24), new(1, UnitKind.Brawler, 1, 20.5f, 20) { Captain = Flag.Ram } } };
+        var w = s.Build(new Tuning()); foreach (var u in w.Units) { u.Order = new() { Kind = OrderKind.Hold }; u.Hp = 1e6f; } var horn = w.Horns[0]; var him = w.Get(horn.Captain)!; int raised = 0, blown = 0, called = 0, caught = -1;
+        while (w.Time < 9)
+        {
+            if (horn.Raised && raised == 1 && called++ == 0) w.Issue(new(0, OrderKind.Ability, [w.Units[0].Id], him.Pos)); bool caughtNow = him.Caught; w.Step(); if (him.HookedBy != 0 && caught < 0) { caught = w.Tick; Assert.Equal(0, blown); }
+            foreach (var e in w.Events) if (e.Kind == EvKind.HornRaised) { raised++; Assert.False(caughtNow); } else if (e.Kind == EvKind.HornBlown) { blown++; Assert.Equal(2, raised); } else if (e.Kind == EvKind.HornLowered) Assert.True(him.Caught);
+            if (him.Caught) Assert.False(horn.Raised);
+        }
+        Assert.True(caught > 0, "the hook never caught him"); Assert.True(blown > 0, "once he is free he lifts it again");
+    }
+
     /// <summary>Most people press a key 0.4 to 0.7 seconds after they see something. That has to be enough, and dozing off must not be.</summary>
     [Theory, InlineData(Flag.Hound, .7f, true), InlineData(Flag.Ram, .7f, true), InlineData(Flag.Hound, 2f, false), InlineData(Flag.Ram, 2f, false)]
     public void ChangingYourStanceWhileTheHornIsUpCallsTheChargeOff(Flag f, float late, bool safe)

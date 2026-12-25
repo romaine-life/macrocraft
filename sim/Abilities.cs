@@ -60,7 +60,9 @@ public sealed partial class Unit
     // Jammer: whether it wants the field up, and how far up it is.
     public bool FieldWanted; public float Field;
     /// <summary>Busy with a hook, or caught by one: neither orders nor rules move it.</summary>
-    public bool Helpless => HookAim > 0 || Rope != null || HookedBy != 0 || Dazed > 0;
+    public bool Helpless => HookAim > 0 || Rope != null || Caught;
+    /// <summary>On somebody else's hook, or still dazed by it.</summary>
+    public bool Caught => HookedBy != 0 || Dazed > 0;
 }
 
 public sealed class Hook { public int Team, From, Caught; public Vector2 Start, Pos, Dir; public float Left; }

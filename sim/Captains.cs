@@ -96,6 +96,8 @@ public sealed partial class World
             h.Men.RemoveAll(m => Get(m.Id) == null); if (h.Rest > 0) h.Rest -= Dt; if (h.Flag == Flag.None || Get(h.Captain) is not { } c) { h.Raise = 0; continue; }
             if (h.Flag == Flag.Own) { StepOwnHorn(h, c); continue; }
             var (near, giving) = Ground(h); h.Giving = giving; if (h.Turns && ChangesFlag(h, c)) continue;
+            // A hook takes the horn out of his hands, as it does for a captain of your own.
+            if (c.Caught) { if (h.Raised) { h.Raise = h.Watched = 0; Events.Add(new(EvKind.HornLowered, c.Pos, c.Pos, c.Id, (int)h.Flag, giving)); } continue; }
             // He stops to blow it, so there is a moment to pick him out.
             if (h.Raised)
             {
