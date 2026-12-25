@@ -66,4 +66,10 @@ public class RivalPromiseTests(ITestOutputHelper log)
     {
         var m = At("fen", 2); m.Yours[UnitKind.Rifle] = m.Yours[UnitKind.Medic] = "Kite"; m.Yours[UnitKind.Lobber] = "Press"; Assert.True(m.Renamed("Kite", "My kite")); Assert.Equal("My kite", m.Yours[UnitKind.Rifle]); Assert.Equal("My kite", m.Yours[UnitKind.Medic]); Assert.Equal("Press", m.Yours[UnitKind.Lobber]); Assert.False(m.Renamed("Kite", "Another"));
     }
+
+    /// <summary>Nobody has to beat them all in a round: when the time is up, whoever has more left takes it. And a rival who gives up stops the clock, which is not the time running out.</summary>
+    [Fact] public void TheBarNeverAsksForMoreThanARoundTakes()
+    {
+        var w = At("rusk", 0).Scenario().Build(T); w.TimeLimit = w.Time + 5; while (w.Winner < 0) { Assert.Equal("", w.GoalText()); w.Step(); } Assert.Equal("", w.GoalText());
+    }
 }

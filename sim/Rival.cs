@@ -121,7 +121,7 @@ public sealed class RivalMatch
     {
         var stage = StageAt(round); var m = new Matchup { Ground = stage.Ground, OurOrder = LabOrder.Attack, TheirOrder = LabOrder.Attack };
         foreach (var (k, n) in stage.Army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n, Package = Theirs.GetValueOrDefault(k) }); }
-        var s = m.Build().Scenario; s.Id = "rival"; s.Table = Person.Table; s.Title = $"Round {round + 1} against {Person.Name}"; s.TimeLimit = RoundTime; s.Given = Offer(stage); s.Varied = 1_000_000 + (ulong)Seed * 100 + (ulong)(round + 1);
+        var s = m.Build().Scenario; s.Id = "rival"; s.Table = Person.Table; s.Title = $"Round {round + 1} against {Person.Name}"; s.TimeLimit = RoundTime; s.MoreLeftWins = true; s.Given = Offer(stage); s.Varied = 1_000_000 + (ulong)Seed * 100 + (ulong)(round + 1);
         s.Brief = $"The same army on both sides: {RivalWords.Army(stage)}. After {RoundTime:0} seconds, whoever has more left takes the round."; return s;
     }
     /// <summary>The same matchup for the lab, with their packages in it. What new units do is found out by meeting them, so until then the lab has only a guess.</summary>

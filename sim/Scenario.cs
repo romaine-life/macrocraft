@@ -44,6 +44,8 @@ public sealed partial class Scenario
     public float SurviveFor, TimeLimit = 240;
     /// <summary>A clear day over open ground: both sides see each other from the start, and there is no fog.</summary>
     public bool ClearDay;
+    /// <summary>When the time is up, whoever has more left wins, as in a round against a rival.</summary>
+    public bool MoreLeftWins;
     public float StartMinerals;
     /// <summary>A whole game with two bases. Minerals run out after <see cref="NodeSize"/>, and depots go on <see cref="Sites"/>.</summary>
     public bool FullBase; public float NodeSize; public List<Vector2> Sites = new(); public BuildPlan? EnemyPlan;
@@ -57,7 +59,7 @@ public sealed partial class Scenario
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
     {
         if (jitter == 0 && Varied != 0) (seed, jitter) = (Varied, Loose);
-        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = ClearDay };
+        var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = ClearDay, MoreLeftWins = MoreLeftWins };
         w.SetUpObjective(this); w.Schedule(Squads, jitter, pick);
         w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
         return w;

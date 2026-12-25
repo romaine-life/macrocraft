@@ -69,8 +69,10 @@ public sealed partial class World
         if (near <= 14 || Vector2.Distance(mid, post) >= 3) foreach (var u in squad) Issue(new(0, OrderKind.Attack, [u.Id], u.Start)); return true;
     }
 
+    /// <summary>When the time is up, whoever has more left wins. Nobody has to beat them all, so nothing on screen may say so.</summary>
+    public bool MoreLeftWins;
     /// <summary>A fight against the clock, or any fight whose time is nearly up.</summary>
-    bool Hurry => SurviveFor <= 0 && _goal is not { Holds: true } && !FullBase && (TimeLimit <= 60 || TimeLimit - Counted < 30);
+    bool Hurry => !MoreLeftWins && SurviveFor <= 0 && _goal is not { Holds: true } && !FullBase && (TimeLimit <= 60 || TimeLimit - Counted < 30);
     string HurryLine() => !Hurry ? "" : Winner == 0 ? $"All beaten with {Clock(TimeLimit - Counted)} to spare" : Winner < 0 ? $"Beat them all before time runs out. {Clock(TimeLimit - Time)} left" : Counted >= TimeLimit - Dt / 2 ? "Time ran out" : "";
     string GateLine(int spare)
     {
