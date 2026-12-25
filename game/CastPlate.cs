@@ -18,7 +18,7 @@ public partial class CastPlate : Control
     /// <summary>Narrower than this and they say nothing.</summary>
     const float Narrow = 340;
     readonly BattleScreen _b; readonly (CastPart Part, int At, int Of)? _in; readonly bool _won, _known; readonly float _best;
-    Control? _plate, _card; string? _line; bool _big, _began, _judged, _heard; double _shown;
+    Control? _plate, _card; CastFacts? _facts; string? _line; bool _big, _began, _judged, _chosen, _heard; double _shown;
 
     public CastPlate(BattleScreen b)
     {
@@ -32,10 +32,15 @@ public partial class CastPlate : Control
         if (!_b.Started) { Brief(dt); return; }
         if (!_b.Over || _b.Story == null) { Drop(); _judged = false; return; }
         if (!_judged) { Drop(); Judge(); }
+        // The reason for the result comes first. They wait until it is there, because it is what they talk about, and then a moment longer.
+        if (!_chosen && !_b.Asking) { _chosen = true; _line = _facts is { } f ? Cast.After(_in!.Value.Part, f.Because(_b.Story.Cause), _big, Profile.I.CastSaid) : null; }
         if (_line == null || _b.Replaying) { if (_plate != null) _plate.Visible = false; return; }
-        // The reason for the result comes first. They wait until it is there, and then a moment longer.
-        if (!_b.Asking) _shown += dt; Beside(Math.Clamp((float)(_shown - .7) / .35f, 0, 1));
+        if (_card == null || !IsInstanceValid(_card) || _card.IsQueuedForDeletion()) _card = Result(GetParent()); if (_card == null) return;
+        // Never before the result itself, which may still be on its way in from the side.
+        if (_card.GetGlobalRect().End.X <= Size.X + 2) _shown += dt; Beside(Math.Clamp((float)(_shown - .7) / .35f, 0, 1));
     }
+    /// <summary>The result, wherever on the screen it hangs.</summary>
+    static EndPanel? Result(Node under) { foreach (var n in under.GetChildren()) if (!n.IsQueuedForDeletion() && (n as EndPanel ?? Result(n)) is { } e) return e; return null; }
     void Drop() { _plate?.QueueFree(); _plate = null; _card = null; _shown = 0; _heard = false; }
 
     // ------------------------------------------------------------------ before
@@ -50,13 +55,13 @@ public partial class CastPlate : Control
 
     // ------------------------------------------------------------------ after
 
-    /// <summary>What there is to say about the fight that has just ended.</summary>
+    /// <summary>What there is to know about the fight that has just ended, before the reason for it is known.</summary>
     void Judge()
     {
-        _judged = true; _line = null; _big = false; if (_b.TookOverAt != null || _b.Trying) return; // practice
+        _judged = true; _chosen = false; _facts = null; _line = null; _big = false; if (_b.TookOverAt != null || _b.Trying) return; // practice
         var part = _in!.Value.Part; string id = _b.Sc.Id; var p = Profile.I; int lost = p.CastLosses.GetValueOrDefault(id);
         var f = CastFacts.Of(_b.World, _b.Sc) with { LostBefore = lost, Again = _won, FirstTry = !_known && p.CastStarts.GetValueOrDefault(id) == 1, Faster = _won && p.Best.GetValueOrDefault(id, 0) < _best - .5f };
-        p.CastLosses[id] = f.Won ? 0 : lost + 1; bool last = Cast.Fights(part).All(s => p.Won.Contains(s.Id)); _big = f.Won && last && !f.Again; _line = Cast.After(part, f, last, p.CastSaid);
+        p.CastLosses[id] = f.Won ? 0 : lost + 1; _facts = f; _big = f.Won && !f.Again && Cast.Fights(part).All(s => p.Won.Contains(s.Id));
     }
 
     void Beside(float light)

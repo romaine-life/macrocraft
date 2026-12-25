@@ -52,9 +52,9 @@ public class CastTests
             var said = new List<string>();
             for (int i = 0; i < 4000; i++)
             {
-                var f = new CastFacts { Won = B(), LostBefore = rng.Next(7), Again = B(), FirstTry = B(), Faster = B(), OutOfTime = B(), ThroughGate = B(), Close = B(), OneLeft = B(), Flawless = B() }; bool last = rng.Next(4) == 0; string? s = Cast.After(p, f, last, said);
+                var f = new CastFacts { Won = B(), LostBefore = rng.Next(7), Again = B(), FirstTry = B(), Faster = B(), Horn = B(), Led = B(), Cart = B(), OutOfTime = B(), ThroughGate = B(), Close = B(), OneLeft = B(), Flawless = B() }; bool last = rng.Next(4) == 0; string? s = Cast.After(p, f, last, said);
                 if (s == null) { Assert.True(f.Won ? f.Again && !f.Faster : f.LostBefore >= Cast.Patience); continue; }
-                Assert.True(p.Won.Contains(s) ? f.Won : p.Lost.Contains(s) ? !f.Won : s == p.Clock ? !f.Won && f.OutOfTime : s == p.Gate ? !f.Won && f.ThroughGate : s == p.Close ? !f.Won && f.Close : f.Won && (s == p.Stubborn ? f.LostBefore > Cast.Patience : s == p.FirstTry ? f.FirstTry : s == p.OneLeft ? f.OneLeft : s == p.Flawless ? f.Flawless : s == p.Faster ? f.Again && f.Faster : s == p.Beaten && last && !f.Again), s);
+                Assert.True(p.Won.Contains(s) ? f.Won : p.Lost.Contains(s) ? !f.Won : s == p.Horn ? !f.Won && f.Horn : s == p.Led ? !f.Won && f.Led : s == p.Cart ? !f.Won && f.Cart : s == p.Clock ? !f.Won && f.OutOfTime : s == p.Gate ? !f.Won && f.ThroughGate : s == p.Close ? !f.Won && f.Close : f.Won && (s == p.Stubborn ? f.LostBefore > Cast.Patience : s == p.FirstTry ? f.FirstTry : s == p.OneLeft ? f.OneLeft : s == p.Flawless ? f.Flawless : s == p.Faster ? f.Again && f.Faster : s == p.Beaten && last && !f.Again), s);
                 said.Remove(s); said.Add(s);
             }
             Assert.Equal(p.Everything.Except([p.Meet, p.Final, p.Back, p.Hello, .. p.Between]).Order(), said.Order()); // Everything they could say was heard.
@@ -64,6 +64,17 @@ public class CastTests
     [Fact] public void NobodyRepeatsALineWhileAnotherFits()
     {
         var said = new List<string>(); for (int i = 0; i < 9; i++) { string s = Cast.After(Rusk, new() { Won = true }, false, said)!; Assert.DoesNotContain(s, said.TakeLast(Rusk.Won.Length - 1)); said.Remove(s); said.Add(s); }
+    }
+
+    [Fact] public void TheyTalkAboutTheReasonOnTheResult()
+    {
+        Cause C(Fault k, string says = "") => new(k, 1, 0, "Kite", says, .5f); var lost = new CastFacts { OutOfTime = true };
+        foreach (var p in Cast.Parts)
+        {
+            Assert.Equal(p.Horn, Cast.After(p, lost.Because(C(Fault.Horn)), false, [])); Assert.Equal(p.Led, Cast.After(p, lost.Because(C(Fault.Led)), false, [])); Assert.Equal(p.Cart, Cast.After(p, lost.Because(C(Fault.Aim, "Squad 1, with Kite, put 40% of its hits into decoys.")), false, []));
+            Assert.Equal(p.Clock, Cast.After(p, lost.Because(C(Fault.Aim, "Squad 1, with Kite, put 40% of its hits into brawlers.")), false, [])); Assert.Equal(p.Clock, Cast.After(p, lost.Because(null), false, [])); Assert.Equal(p.Clock, Cast.After(p, lost.Because(C(Fault.Horn)), false, [p.Horn]));
+        }
+        Assert.Equal(new CastFacts { Won = true }, new CastFacts { Won = true }.Because(C(Fault.Horn)));
     }
 
     // ---- what they can tell from the field

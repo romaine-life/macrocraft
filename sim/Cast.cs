@@ -16,6 +16,8 @@ public sealed class CastPart
     public string[] Lost = [];
     /// <summary>Only said when that is how you lost: time ran out, too many got through a gate, or they had next to nobody left.</summary>
     public string Clock = "", Gate = "", Close = "";
+    /// <summary>Only said when the result names that as the reason: you did what a captain's flag was waiting for, dodged into shells aimed ahead of you, or shot at decoys.</summary>
+    public string Horn = "", Led = "", Cart = "";
     /// <summary>After you win a fight for the first time, however it went.</summary>
     public string[] Won = [];
     /// <summary>Only said when it is so: won after many losses, won on the first try, won with one unit left, or without losing any.</summary>
@@ -30,7 +32,7 @@ public sealed class CastPart
     public RivalPerson Person => Rivals.Get(Who);
     /// <summary>On the button that starts a match against them.</summary>
     public string Rematch => $"{Person.Name} wants a rematch";
-    public IEnumerable<string> Everything => [Meet, .. Between, Final, Back, .. Lost, Clock, Gate, Close, .. Won, Stubborn, FirstTry, OneLeft, Flawless, Faster, Beaten, Hello];
+    public IEnumerable<string> Everything => [Meet, .. Between, Final, Back, .. Lost, Horn, Led, Cart, Clock, Gate, Close, .. Won, Stubborn, FirstTry, OneLeft, Flawless, Faster, Beaten, Hello];
 }
 
 /// <summary>What is true about a campaign fight that has just ended, as far as a commander has anything to say about it.</summary>
@@ -45,8 +47,11 @@ public readonly record struct CastFacts
     public bool FirstTry { get; init; }
     /// <summary>Quicker than the best time so far.</summary>
     public bool Faster { get; init; }
+    public bool Horn { get; init; } public bool Led { get; init; } public bool Cart { get; init; }
     public bool OutOfTime { get; init; } public bool ThroughGate { get; init; } public bool Close { get; init; } public bool OneLeft { get; init; } public bool Flawless { get; init; }
 
+    /// <summary>The same, once it is known what decided the fight.</summary>
+    public CastFacts Because(Cause? c) => this with { Horn = !Won && c?.Kind == Fault.Horn, Led = !Won && c?.Kind == Fault.Led, Cart = !Won && c is { Kind: Fault.Aim } && c.Text.Contains(RuleText.TypeNames(UnitKind.Decoy)) };
     /// <summary>What can be read from the field at the end. The rest is known only to the save.</summary>
     public static CastFacts Of(World w, Scenario s)
     {
@@ -72,6 +77,7 @@ public static class Cast
             Between = ["Someone told me to wait for you. I'm not good at that.", "People tell me to slow down. They're usually behind me."],
             Final = "Last one. I've stopped being polite.", Back = "You again. Good.",
             Lost = ["You'll want to think about that. I won't.", "Go again. I'm still warm.", "Get up. It's more fun with two."],
+            Horn = "The flag says when I charge. You picked the moment.", Led = "You ran into that one. Saved me the trouble.", Cart = "You shot a cart. It never even shot back.",
             Clock = "Time. I'd have kept going.", Gate = "I didn't come to fight you. I came to get past you.", Close = "That was closer than I like. Don't tell anyone.",
             Won = ["All right. That one's yours.", "I'd have done it faster. It still counts.", "That was all I had. It's usually enough."],
             Stubborn = "You kept coming. I'd have done the same.", FirstTry = "First try. Don't get used to it.", OneLeft = "One left. One is enough, I suppose.", Flawless = "Not one of yours fell. I'll remember that.",
@@ -86,6 +92,7 @@ public static class Cast
             Between = ["Every rule has a number in it that's slightly wrong. I look for that one.", "Come closer, or don't. I've planned for both."],
             Final = "This is the last of my ground. I've had time to arrange it.", Back = "Back already? I kept your place.",
             Lost = ["There's no hurry. Change one thing and try again.", "Good rule, wrong moment. Or the other way round.", "I'll be here. The ground isn't going anywhere."],
+            Horn = "That flag was a question. You answered a different one.", Led = "I aimed where you were going. You went there.", Cart = "You shot the cart. That's what it was for.",
             Clock = "You ran out of time. I've never understood how people do that.", Gate = "All I wanted was the gate. I could wait for it.", Close = "One more of yours, and I'd be the one thinking it over.",
             Won = ["That's an answer. I was hoping you'd miss it.", "I see. Don't explain it, I'd like to work it out.", "Well done. I'd like a minute."],
             Stubborn = "You took your time over that. Good.", FirstTry = "Already? I'd set aside the whole evening.", OneLeft = "One left standing. That's one more than I planned for.", Flawless = "You didn't lose anyone. That's how I like to do it.",
@@ -100,6 +107,7 @@ public static class Cast
             Between = ["Look closely. Your rules can't.", "If it looks easy, it's one of mine."],
             Final = "I tossed a coin about this one. I'm not telling you what it said.", Back = "You know the trick already. Act surprised.",
             Lost = ["Almost everything you saw was true.", "Don't look at me. Look at what you do twice.", "You did what I'd have done. That's the trouble with it."],
+            Horn = "A flag and a horn. What more do you want, a letter?", Led = "You dodged exactly where I hoped you would.", Cart = "You shot the canvas. I painted that myself.",
             Clock = "Time's up. I was only stalling.", Gate = "Somebody walked past you just now. One of mine, I think.", Close = "I had almost nothing left. I probably shouldn't say that.",
             Won = ["That was supposed to work.", "Oh, you looked. Nobody looks.", "Right. I'll need a new trick."],
             Stubborn = "You ran out of mistakes before I ran out of tricks.", FirstTry = "First go. I'd only just started enjoying myself.", OneLeft = "One left. The coin had you losing, if that helps.", Flawless = "Everyone came home. Where's the drama in that?",
@@ -136,7 +144,8 @@ public static class Cast
         if (!f.Won)
         {
             if (f.LostBefore >= Patience) return null;
-            if (f.OutOfTime) fits.Add(p.Clock); if (f.ThroughGate) fits.Add(p.Gate); if (f.Close) fits.Add(p.Close); fits.AddRange(p.Lost);
+            // The reason on the result first, then how it ended, then anything else.
+            if (f.Horn) fits.Add(p.Horn); if (f.Led) fits.Add(p.Led); if (f.Cart) fits.Add(p.Cart); if (f.OutOfTime) fits.Add(p.Clock); if (f.ThroughGate) fits.Add(p.Gate); if (f.Close) fits.Add(p.Close); fits.AddRange(p.Lost);
         }
         else if (f.Again) return f.Faster ? p.Faster : null;
         else if (last) return p.Beaten;
