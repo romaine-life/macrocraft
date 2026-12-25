@@ -149,12 +149,12 @@ public static class Challenges
             new(0, UnitKind.Worker, 1, 8, 16) { Porter = true, March = [new(23, 16), new(45, 17), new(61, 27), new(71, 16)] },
             new(0, UnitKind.Rifle, 9, 12, 16) { Group = 1, PerRow = 5 }, new(0, UnitKind.Brawler, 6, 4, 16) { Group = 2, PerRow = 6 },
             new(1, UnitKind.Decoy, 2, 34, 5) { Attack = new(20, 14), Delay = 3, Package = Packages.Bait() },
-            new(1, UnitKind.Runner, 6, 3, 28) { At = 12, Attack = new(20, 16), Package = Robber() },
+            new(1, UnitKind.Runner, 5, 3, 28) { At = 12, Attack = new(20, 16), Package = Robber() },
             new(1, UnitKind.Decoy, 2, 34, 28) { At = 16, Attack = new(27, 17), Package = Packages.Bait() },
-            new(1, UnitKind.Brawler, 5, 34, 4) { At = 22, Attack = new(30, 16), Package = Robber() },
+            new(1, UnitKind.Brawler, 4, 34, 4) { At = 22, Attack = new(30, 16), Package = Robber() },
             new(1, UnitKind.Decoy, 2, 56, 4) { At = 27, Attack = new(42, 14), Package = Packages.Bait() },
-            new(1, UnitKind.Runner, 7, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
-            new(1, UnitKind.Brawler, 5, 72, 4) { At = 40, Attack = new(56, 24), Package = Robber() },
+            new(1, UnitKind.Runner, 6, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
+            new(1, UnitKind.Brawler, 4, 72, 4) { At = 40, Attack = new(56, 24), Package = Robber() },
         },
     };
 
