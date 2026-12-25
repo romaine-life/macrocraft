@@ -1,0 +1,54 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>Pictures of the miniatures themselves. Each kind is photographed once for each side, and every screen shares the result.</summary>
+public static class UnitPicture
+{
+    const int Side = 256; static readonly Dictionary<(UnitKind, int), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
+
+    /// <summary>The picture alone, on a clear background. The very first time it is asked for it stays blank for a frame or two, then fills in by itself.</summary>
+    public static Texture2D Of(UnitKind kind, int team = 0)
+    {
+        if (All.TryGetValue((kind, team), out var t)) return t;
+        using var blank = Image.CreateEmpty(Side, Side, true, Image.Format.Rgba8); t = All[(kind, team)] = ImageTexture.CreateFromImage(blank); Waiting.Enqueue((kind, team));
+        if (!_busy) { _busy = true; Callable.From(Shoot).CallDeferred(); } return t;
+    }
+
+    /// <summary>The picture in a dark steel frame with its side's colour along the bottom.</summary>
+    public static Control Framed(UnitKind kind, int team, float size)
+    {
+        var frame = new PanelContainer { CustomMinimumSize = new(size, size), MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, ClipContents = true };
+        var box = Ui.Box(Ui.Inset, 0, 2, Ui.Line); box.BorderWidthBottom = size < 40 ? 2 : 3; box.BorderColor = team == 0 ? Ui.Mine : Ui.Theirs; box.BorderWidthLeft = box.BorderWidthRight = box.BorderWidthTop = 0; box.ContentMarginBottom = box.BorderWidthBottom; frame.AddThemeStyleboxOverride("panel", box);
+        frame.AddChild(new TextureRect { Texture = _back ??= new GradientTexture2D { Width = 4, Height = 64, FillFrom = new(0, 0), FillTo = new(0, 1), Gradient = new() { Offsets = [0, 1], Colors = [new("0b0e12"), new("242d36")] } }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore });
+        frame.AddChild(new TextureRect { Texture = Of(kind, team), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore }); return frame;
+    }
+
+    static async void Shoot()
+    {
+        // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.
+        while (Waiting.Count > 0)
+        {
+            var set = new List<((UnitKind, int) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team)));
+            for (int i = 0; i < 2; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); }
+        }
+        _busy = false;
+    }
+    static SubViewport Studio(UnitKind kind, int team)
+    {
+        var v = new SubViewport { Size = new(Side, Side), TransparentBg = true, OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; Main.I.AddChild(v);
+        v.AddChild(new WorldEnvironment { Environment = _light ??= new() { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("9db2cf"), AmbientLightEnergy = .5f, Sky = BattleView.Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.1f } });
+        v.AddChild(new DirectionalLight3D { RotationDegrees = new(-42, -38, 0), LightEnergy = 2.1f, LightColor = new("ffe2bd"), ShadowEnabled = true }); v.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 152, 0), LightEnergy = 1.3f, LightColor = new("8fb4f0") });
+        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; v.AddChild(cam); cam.MakeCurrent(); var m = Models.Build(kind, team, kind.IsBuilding() ? 1.5f : .42f); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); m.Base.MaterialOverride = _calm ??= Calm(); v.AddChild(m.Root); Frame(cam, m); return v;
+    }
+    // The rings under the figures glow in a dark battle. In a picture that only draws the eye away from the figure.
+    static ShaderMaterial Calm() { var c = (ShaderMaterial)Models.Paint.Duplicate(); c.SetShaderParameter("glow", .7f); return c; }
+    static Godot.Environment? _light; static ShaderMaterial? _calm;
+    /// <summary>Fits the figure to the picture, whatever its shape. The base may run off the bottom, so the figure itself can be larger.</summary>
+    static void Frame(Camera3D cam, Models.Mini m)
+    {
+        cam.LookAtFromPosition(new(0, 3.2f, 6), Vector3.Zero); var b = cam.GlobalBasis; float l = 99, r = -99, lo = 99, hi = -99;
+        foreach (var part in new[] { m.Body, m.Arm }) { if (part.Mesh == null) continue; var box = part.Mesh.GetAabb(); var to = part.GlobalTransform; for (int i = 0; i < 8; i++) { var p = to * box.GetEndpoint(i); float x = p.Dot(b.X), y = p.Dot(b.Y); l = MathF.Min(l, x); r = MathF.Max(r, x); lo = MathF.Min(lo, y); hi = MathF.Max(hi, y); } }
+        cam.Size = MathF.Max(r - l, hi - lo) * 1.02f; cam.GlobalPosition = b.X * ((l + r) / 2) + b.Y * ((lo + hi) / 2) + b.Z * 6;
+    }
+}

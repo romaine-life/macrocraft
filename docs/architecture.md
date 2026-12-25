@@ -26,3 +26,5 @@
 **Fog and who sees what.** `Frame.Seen` says which units the player's side sees; `Vision` says which ground. `BattleView.OnlySeen = true` makes a replay show only what the player's side could see at the time. `BattleView.ShowsAll` tells overlays and picking whether hidden units are on screen. `BattleView.Fog.Map` is a picture of the whole map to draw over a minimap: `DrawTextureRect(view.Fog.Map, rect, false, Colors.Black)`.
 
 **Music.** `Score.cs` writes the pieces note by note at start-up, on a thread of its own; `Music.cs` plays them. It looks at `Main.I.Current` for where the player is and hears about the fight from `BattleView.Play`. `Sfx.Play("win")` and `Sfx.Play("lose")` play the end phrases, or the short sounds when music is off.
+
+**Pictures of units.** `Ui.Portrait(kind, team, size)` is a framed picture to add to any screen; 32 pixels is still readable. `UnitPicture.Of(kind, team)` is the bare texture, for `DrawTextureRect`. Each is made on first use and shared by all screens; it is blank for two or three frames, then fills in by itself.

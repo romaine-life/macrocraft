@@ -53,7 +53,7 @@ public partial class BattleView : Node3D
 
     static Sky? _room;
     /// <summary>What metal reflects: a dark room with one warm lamp and one cold window. Never seen directly.</summary>
-    static Sky Room()
+    internal static Sky Room()
     {
         if (_room != null) return _room; const int w = 128, h = 64; using var i = Image.CreateEmpty(w, h, false, Image.Format.Rgbh);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
@@ -201,6 +201,7 @@ public partial class BattleView : Node3D
             {
                 if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
                 bool blast = v.Blast > 0; if (blast) { var from = v.At - v.BlastAt; from.Y = 0; if (from.LengthSquared() > .01f) v.Push = from.Normalized(); }
+                if (v.Marked) { v.Marked = false; v.M.Body.SetInstanceShaderParameter("mark", 0f); v.M.Arm.SetInstanceShaderParameter("mark", 0f); }
                 _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized(), Force = big ? 0 : blast ? 1.6f : .6f }); int n = big ? 46 : 8; var chest = v.At + new Vector3(0, .65f, 0);
                 for (int i = 0; i < n; i++) _fx.Chip(chest, new Vector3(_fx.R(-1.6f, 1.6f), _fx.R(1.5f, 4.2f), _fx.R(-1.6f, 1.6f)) + v.Push * _fx.R(1, 4), i % 3 == 0 ? c : i % 3 == 1 ? new("2a2c2f") : new("5a5d60"), _fx.R(.06f, .13f), _fx.R(.5f, 1f));
                 for (int i = 0; i < (big ? 16 : 3); i++) _fx.Smoke(v.At + new Vector3(0, .2f, 0), v.Push * _fx.R(0, 1.5f) + new Vector3(_fx.R(-1, 1), _fx.R(.2f, .8f), _fx.R(-1, 1)), new(.12f, .11f, .1f, .5f), .2f, big ? 1.6f : .55f, big ? 1.4f : .7f);

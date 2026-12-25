@@ -2,6 +2,7 @@ shader_type spatial;
 // Painted miniature: vertex colour is the paint, UV holds roughness and metal, alpha below 1 glows.
 instance uniform float flash : instance_index(0) = 0.0; // above 0: struck. Below 0: out of the fight.
 uniform float wear = 0.0;
+uniform float glow = 3.2; // how bright a glowing part is
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 op;
 void vertex() { op = VERTEX; }
@@ -23,5 +24,5 @@ void fragment() {
 	METALLIC = metal * (1.0 - hit * 0.5);
 	SPECULAR = 0.45;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c * lamp * 3.2 * (1.0 - gone) + c * rim * 0.35 * (1.0 - gone) + vec3(1.0, 0.8, 0.55) * hit * 0.1;
+	EMISSION = c * lamp * glow * (1.0 - gone) + c * rim * 0.35 * (1.0 - gone) + vec3(1.0, 0.8, 0.55) * hit * 0.1;
 }

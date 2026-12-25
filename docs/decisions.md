@@ -48,7 +48,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved to B.
 45. **A side left with only medics, jammers or decoys has lost.** They cannot win, and hunting down a fleeing medic is no fun.
 46. **Units wear dark metal and leather; team colour is kept for shoulders, crests, bases and lights.** All-over team paint read as toys, and in a crowd each side became one blob of colour.
-47. **Every miniature has a thin dark outline, green when selected.** In a 60-unit melee, kinds and selection could not be told apart by colour alone. A health ring on the base was tried and dropped: bodies hide it in a crowd, and the bars stay readable.
+47. **Every miniature has a thin dark outline, pale when selected.** In a 60-unit melee, kinds and selection could not be told apart by colour alone. A bright green line was tried first and washed out the blue of the player's own side. A health ring on the base was tried and dropped: bodies hide it in a crowd, and the bars stay readable.
 48. **"Why?" replays the fight up to that moment and asks the unit again.** Fights are exact, so nothing extra has to be recorded, and the answer comes from the same code that made the choice. A test compares every explanation with what the unit really did.
 49. **"What if" changes only your packages, and only from the chosen moment on.** Everything before it is what really happened, so any difference between the two views comes from the change.
 50. **Screens are dark gunmetal with hairline edges, and amber is the only accent.** Wooden keys and brown panels looked like a toy; one accent means amber always says "on" or "look here".
@@ -78,3 +78,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 74. **Music follows how hard a fight is, not how loud.** Drums and brass come in when the player is outnumbered or losing units quickly, so a walkover stays calm and the music says something true.
 75. **All music is in D minor, written by code at start-up.** The menu, the battle and the end phrases share one tune, so one can fade into another; nothing has to be stored or licensed.
 76. **The game's own code is always built at full speed, like the simulation.** Music was ready after 5 seconds instead of 18 on a busy PC, and nobody steps through it in a debugger.
+77. **Music follows how hard a fight is, not how loud.** Drums and brass come in when the player is outnumbered or losing units quickly, so a walkover stays calm and the music says something true.
+78. **All music is in D minor, written by code at start-up.** The menu, the battle and the end phrases share one tune, so one can fade into another; nothing has to be stored or licensed.
+79. **The game's own code is always built at full speed, like the simulation.** Music was ready after 5 seconds instead of 18 on a busy PC, and nobody steps through it in a debugger.
+80. **Pictures of units are photographs of the miniatures, taken once by the game.** They can never go out of date when a model changes, and every screen shows the same picture.

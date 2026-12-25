@@ -89,7 +89,7 @@ public partial class SquadTabs : Drawn
 public partial class SelectionPanel : Drawn
 {
     readonly Portraits _faces;
-    public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+    public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
 
     public override void _Draw()
     {
@@ -206,13 +206,5 @@ public partial class Minimap : Drawn
 /// <summary>Small pictures of the miniatures themselves, each rendered once.</summary>
 public partial class Portraits : Node
 {
-    readonly Dictionary<(UnitKind, int), SubViewport> _all = new();
-    public Texture2D Of(UnitKind k, int team)
-    {
-        if (_all.TryGetValue((k, team), out var have)) return have.GetTexture();
-        var v = _all[(k, team)] = new SubViewport { Size = new(144, 144), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X }; AddChild(v); float r = k.IsBuilding() ? 1.5f : .42f, h = k.IsBuilding() ? 1.1f : .78f;
-        v.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("b8c8de"), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4 } });
-        v.AddChild(new DirectionalLight3D { RotationDegrees = new(-38, -40, 0), LightEnergy = 1.9f, LightColor = new("ffe9cc") }); v.AddChild(new DirectionalLight3D { RotationDegrees = new(-20, 150, 0), LightEnergy = .7f, LightColor = new("9fc0ff") });
-        var m = Models.Build(k, team, r); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); v.AddChild(m.Root); var at = new Vector3(0, h, 0); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = k.IsBuilding() ? 4.4f : 1.95f, Position = at + new Vector3(0, 2.2f, 5) }; v.AddChild(cam); cam.LookAtFromPosition(cam.Position, at); cam.MakeCurrent(); return v.GetTexture();
-    }
+    public Texture2D Of(UnitKind k, int team) => UnitPicture.Of(k, team);
 }
