@@ -211,7 +211,7 @@ public partial class RivalScreen : Control
         Load(); if (_m is { Over: false } m && m.Who == who) { Main.I.Show(new RivalScreen()); return; }
         if (_m is not { Over: false, Played: > 0 }) { Start(Rivals.Get(who)); return; } var ask = new RivalScreen(true); Main.I.Show(ask); ask.Ask(Rivals.Get(who));
     }
-    static string Score(RivalMatch m) => m.You == m.Them ? $"{m.You} rounds each" : $"{Math.Max(m.You, m.Them)} to {Math.Min(m.You, m.Them)} {(m.You > m.Them ? "to you" : "to them")}";
+    static string Score(RivalMatch m) => m.You == m.Them ? $"{m.You} {(m.You == 1 ? "round" : "rounds")} each" : $"{Math.Max(m.You, m.Them)} to {Math.Min(m.You, m.Them)} {(m.You > m.Them ? "to you" : "to them")}";
     static Label Middle(Label l) { l.VerticalAlignment = VerticalAlignment.Center; l.SizeFlagsVertical = SizeFlags.ExpandFill; return l; }
 
     // ------------------------------------------------------------------ between two rounds
