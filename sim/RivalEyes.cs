@@ -28,6 +28,8 @@ public sealed class Habit
     public float BackTo { get; set; }
     public float Nearest { get; set; } = -1; public float Weakest { get; set; } = -1; public float Together { get; set; } = -1;
     public float Dodge { get; set; } = -1; public float Ahead { get; set; } = -1;
+    /// <summary>How long it usually took from one shot to the next, in reload times. A rifle that stands still reloads slowly, so this tells a side that always keeps moving from one that only looks like it.</summary>
+    public float Pace { get; set; } = -1;
     /// <summary>With more than one kind of enemy in reach: how often it went for each of them.</summary>
     public Dictionary<UnitKind, float> Picks { get; set; } = new();
     /// <summary>
@@ -44,7 +46,7 @@ public sealed class Habit
     public static Habit Blend(Habit? old, Habit now)
     {
         if (old == null || old.Shots == 0) return now; if (now.Shots == 0) return old; const float k = .7f;
-        return new() { Shots = now.Shots, Back = Mix(old.Back, now.Back, k), Forward = Mix(old.Forward, now.Forward, k), Side = Mix(old.Side, now.Side, k), Still = Mix(old.Still, now.Still, k), BackTo = now.Back < .1f ? old.BackTo : old.Back < .1f ? now.BackTo : Mix(old.BackTo, now.BackTo, k), Nearest = Mix(old.Nearest, now.Nearest, k), Weakest = Mix(old.Weakest, now.Weakest, k), Together = Mix(old.Together, now.Together, k), Dodge = Mix(old.Dodge, now.Dodge, k), Ahead = Mix(old.Ahead, now.Ahead, k), Came = Mix(old.Came, now.Came, k), Along = old.Along + (now.Along - old.Along) * k, Aside = old.Aside + (now.Aside - old.Aside) * k, Picks = old.Picks.Keys.Union(now.Picks.Keys).ToDictionary(x => x, x => Mix(old.Picks.GetValueOrDefault(x, -1), now.Picks.GetValueOrDefault(x, -1), k)) };
+        return new() { Shots = now.Shots, Back = Mix(old.Back, now.Back, k), Forward = Mix(old.Forward, now.Forward, k), Side = Mix(old.Side, now.Side, k), Still = Mix(old.Still, now.Still, k), BackTo = now.Back < .1f ? old.BackTo : old.Back < .1f ? now.BackTo : Mix(old.BackTo, now.BackTo, k), Nearest = Mix(old.Nearest, now.Nearest, k), Weakest = Mix(old.Weakest, now.Weakest, k), Together = Mix(old.Together, now.Together, k), Dodge = Mix(old.Dodge, now.Dodge, k), Ahead = Mix(old.Ahead, now.Ahead, k), Pace = Mix(old.Pace, now.Pace, k), Came = Mix(old.Came, now.Came, k), Along = old.Along + (now.Along - old.Along) * k, Aside = old.Aside + (now.Aside - old.Aside) * k, Picks = old.Picks.Keys.Union(now.Picks.Keys).ToDictionary(x => x, x => Mix(old.Picks.GetValueOrDefault(x, -1), now.Picks.GetValueOrDefault(x, -1), k)) };
     }
     /// <summary>Two rounds closer together than this look like the same way of fighting.</summary>
     public const float Alike = .6f;
@@ -52,7 +54,7 @@ public sealed class Habit
     /// <summary>How differently two units behave. Zero is the same.</summary>
     public static float Apart(Habit a, Habit b)
     {
-        float d = Off(a.Back, b.Back) + Off(a.Forward, b.Forward) + Off(a.Side, b.Side) * .7f + Off(a.Still, b.Still) * .7f + Off(a.Nearest, b.Nearest) * .8f + Off(a.Weakest, b.Weakest) * .8f + Off(a.Together, b.Together) * .5f + Off(a.Ahead, b.Ahead) * .8f; foreach (var (k, share) in a.Picks) if (b.Picks.TryGetValue(k, out float other)) d += MathF.Abs(share - other) * .8f / a.Picks.Count;
+        float d = Off(a.Back, b.Back) + Off(a.Forward, b.Forward) + Off(a.Side, b.Side) * .7f + Off(a.Still, b.Still) * .7f + Off(a.Nearest, b.Nearest) * .8f + Off(a.Weakest, b.Weakest) * .8f + Off(a.Together, b.Together) * .5f + Off(a.Ahead, b.Ahead) * .8f + MathF.Min(1, Off(a.Pace, b.Pace)); foreach (var (k, share) in a.Picks) if (b.Picks.TryGetValue(k, out float other)) d += MathF.Abs(share - other) * .8f / a.Picks.Count;
         if (a.Back > .12f && b.Back > .12f) d += MathF.Min(1, MathF.Abs(a.BackTo - b.BackTo) / 3); return d;
     }
 }
@@ -72,7 +74,7 @@ public static class RivalEyes
 /// <summary>Watches one side of a fight as it goes by and counts what it does where the other side could see it. Only the moment before is remembered.</summary>
 public sealed class Spectator(int team, Tuning t)
 {
-    sealed class Count { public int Shots, Back, Forward, Side, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(); public readonly Dictionary<UnitKind, (int Of, int N)> Sorts = new(); }
+    sealed class Count { public int Shots, Back, Forward, Side, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(), Rests = new(); public readonly Dictionary<UnitKind, (int Of, int N)> Sorts = new(); }
     readonly Dictionary<UnitKind, Count> _n = new(); readonly Dictionary<int, int> _fired = new(); readonly Dictionary<int, (int At, int Tick, UnitKind Kind)> _aim = new(); readonly List<(int Victim, Vector2 From, int Lands, UnitKind Kind)> _flying = new();
     Glimpse? _first, _last; int _i = -1, _met = -1; readonly Dictionary<int, (float Mine, float Theirs)> _out = new(); /* below zero: no telling */ readonly Dictionary<int, float> _came = new(); (float Along, float Aside)? _stood; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
     static float Gap(in Dot a, in Dot b) => Vector2.Distance(a.Pos, b.Pos) - a.Radius - b.Radius;
@@ -86,7 +88,7 @@ public sealed class Spectator(int team, Tuning t)
         {
             int by = Find(before, b.By), at = Find(before, b.At); if (by < 0 || at < 0) continue; var u = before[by]; var v = before[at];
             if (u.Team != team) { if (b.Shell && v.Team == team) _flying.Add((v.Id, v.Pos, m.Tick + (int)(b.Flight * World.Rate), v.Kind)); continue; }
-            if (!u.Spotted) continue; var c = Of(u.Kind); c.Shots++; _fired[u.Id] = m.Tick; if (b.Shell) { c.Lobs++; if (Vector2.Distance(b.To, v.Pos) > .5f) c.Lead++; }
+            if (!u.Spotted) continue; var c = Of(u.Kind); c.Shots++; float full = t[u.Kind].Cooldown * World.Rate; if (_fired.TryGetValue(u.Id, out int shot) && m.Tick - shot < full * 3) c.Rests.Add((m.Tick - shot) / full); _fired[u.Id] = m.Tick; if (b.Shell) { c.Lobs++; if (Vector2.Distance(b.To, v.Pos) > .5f) c.Lead++; }
             float reach = MathF.Max(t[u.Kind].Range, 1.2f) + .6f, near = float.MaxValue, weak = float.MaxValue; int choice = 0, kinds = 0;
             foreach (var e in before) if (e.Team != team) { float g = Gap(u, e); if (g > reach) continue; choice++; kinds |= 1 << (int)e.Kind; near = MathF.Min(near, g); weak = MathF.Min(weak, e.Hp); }
             if (choice > 1) { c.Pick++; if (Gap(u, v) <= near + .3f) c.Near++; if (v.Hp <= weak + .1f) c.Weak++; }
@@ -113,8 +115,8 @@ public sealed class Spectator(int team, Tuning t)
         float came = _came.Values.Where(x => x >= 0).DefaultIfEmpty(Habit.Unsure).Average(); var all = _first == null ? [] : _first.Units.Where(u => u.Team == team).Select(u => u.Kind).Distinct();
         return all.ToDictionary(k => k, k =>
         {
-            var c = Of(k); float moments = MathF.Max(1, c.Back + c.Forward + c.Side + c.Still); c.Gaps.Sort(); float Share(int a, int of) => of < 3 ? -1 : (float)a / of;
-            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Side = c.Side / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Came = came, Along = _stood?.Along ?? 0, Aside = _stood?.Aside ?? 0, Picks = c.Sorts.Where(x => x.Value.Of >= 5).ToDictionary(x => x.Key, x => (float)x.Value.N / x.Value.Of) };
+            var c = Of(k); float moments = MathF.Max(1, c.Back + c.Forward + c.Side + c.Still); c.Gaps.Sort(); c.Rests.Sort(); float Share(int a, int of) => of < 3 ? -1 : (float)a / of;
+            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Side = c.Side / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Pace = c.Rests.Count < 3 ? -1 : c.Rests[c.Rests.Count / 2], Came = came, Along = _stood?.Along ?? 0, Aside = _stood?.Aside ?? 0, Picks = c.Sorts.Where(x => x.Value.Of >= 5).ToDictionary(x => x.Key, x => (float)x.Value.N / x.Value.Of) };
         });
     }
 

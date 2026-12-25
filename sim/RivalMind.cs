@@ -196,10 +196,10 @@ public sealed class RivalMind
             if (h.Back > .12f) foreach (float off in new[] { -1f, -.5f, 0, .5f, 1, 2 }) { var away = V(Act.BackAway, Math.Clamp(MathF.Round((h.BackTo + off) * 2) / 2, 1, 10), reload); steps.Add([away]); if (h.Side > .12f && off is 0 or 1) steps.Add([away, V(Act.Spread, 2, reload)]); }
             if (h.Forward > .12f && !Melee(k)) foreach (float to in new[] { 1.5f, 3 }) { var on = V(Act.Chase, to, reload); steps.Add([on]); steps.Add([on, V(Act.Spread, 2, reload)]); steps.Add([on, V(Act.BackAway, to, reload)]); } if (h.Side > .25f && !Melee(k)) steps.Add([V(Act.Spread, 2, reload)]);
             Rule[] ends = k == UnitKind.Lobber ? [R(Act.ShootStraight), R(Act.ShootAhead)] : k == UnitKind.Brawler ? [R(Act.Shoot), R(Act.Surround)] : [R(Act.Shoot)]; var aims = new List<Rule[]> { new[] { R(Act.AimNearest) }, new[] { R(Act.AimWeakest) }, new[] { R(Act.AimWithSquad), R(Act.AimNearest) } }; if (h.Nearest < .7f && h.Weakest < .8f) foreach (var (o, share) in h.Picks) if (share >= Sure) aims.Add([new Rule(Act.AimType) { Type = o }, R(Act.AimNearest)]); // whoever stands in front gets shot first anyway
-            // One look at every way of fighting, then a second look at the ones that came close.
+            // One look at every way of fighting, then two more at the ones that came close.
             var tries = (from st in steps from a in aims from e in ends select Make([.. a, .. st, e], dodge)).ToList(); var apart = new float[tries.Count];
             void Look(int i, ulong seed) { var eyes = new Spectator(0, _t); var mine = new Dictionary<UnitKind, Package>(packs) { [k] = tries[i] }; RivalFight.Play(_last, _t, mine.GetValueOrDefault, theirs.GetValueOrDefault, seed, open, 1, null, _stop, eyes); apart[i] += Habit.Apart(h, eyes.Habits()[k]); }
-            Everyone(tries.Count, i => Look(i, 0)); var near = Enumerable.Range(0, tries.Count).OrderBy(i => apart[i]).Take(8).ToList(); Everyone(near.Count, i => Look(near[i], 1)); packs[k] = tries[near.MinBy(i => apart[i])];
+            Everyone(tries.Count, i => Look(i, 0)); var near = Enumerable.Range(0, tries.Count).OrderBy(i => apart[i]).Take(8).ToList(); for (ulong seed = 1; seed <= 2; seed++) Everyone(near.Count, i => Look(near[i], seed)); packs[k] = tries[near.MinBy(i => apart[i])];
         }
         // The player just beat this army, or has just lost to it twice running. A copy that would have done the opposite gets more or less health until it wouldn't.
         var copy = new Copied(packs, open, 1); Copied At(int step) => copy with { Tough = 1 + step * (_won ? -.07f : .15f) }; bool Fits(int step) { float w = Many(_last, At(step), theirs, 300, 16).Win; return _won ? w >= .7f : w <= .4f; }
@@ -218,7 +218,8 @@ public sealed class RivalMind
         var l = new List<Belief>(); string N(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         foreach (var k in _army)
         {
-            if (Special(k) || seen.GetValueOrDefault(k) is not { Shots: >= 4 } h) continue; var p = copy.Packs[k]; string who = "your " + RuleText.TypeNames(k); var step = p.Attack.Find(Between); var aim = p.Attack[0]; var end = p.Attack[^1];
+            if (Special(k) || One(k) || seen.GetValueOrDefault(k) is not { Shots: >= 4 } h) continue; // one unit alone is no way of fighting
+            var p = copy.Packs[k]; string who = "your " + RuleText.TypeNames(k); var step = p.Attack.Find(Between); var aim = p.Attack[0]; var end = p.Attack[^1];
             void Say(bool sure, About about, string what, string turned, Func<Copied, Copied> without) { if (sure) l.Add(new(about, $"{who} {what}", $"{who} {turned}", without, k)); } string stay = Melee(k) ? "kept at it between blows" : "stood still between shots";
             if (step?.Do == Act.BackAway) Say(h.Back >= .25f && h.Back > h.Forward, About.Step, $"back away until about {N(step.Value)} apart {(Melee(k) ? "between blows" : "between shots")}", stay, c => Swap(c, k, Between, null));
             else if (step?.Do == Act.Chase) Say(h.Forward >= .25f && h.Forward > h.Back, About.Step, "step forward between shots", stay, c => Swap(c, k, Between, null));

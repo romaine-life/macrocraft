@@ -271,8 +271,8 @@ public static class Rivals
             Id = "fen", Name = "Fen", Title = "Never in a hurry", About = "Fen shoots, gives ground and gathers up again. They have never chased anybody of their own accord.", Tell = "Expect distance, patience and very few gifts.",
             Stages =
             [
-                new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2)]), new(Ground.Choke, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"),
-                new(Ground.Open, [(UnitKind.Rifle, 6), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 2), (UnitKind.Medic, 1)], "a medic, back on open ground"), // two medics mend faster than anybody can hurt, and most rounds end level
+                new(Ground.Open, [(UnitKind.Rifle, 8), (UnitKind.Shieldbearer, 1)]), new(Ground.Choke, [(UnitKind.Rifle, 8), (UnitKind.Shieldbearer, 1), (UnitKind.Lobber, 2)], "2 lobbers, and the fight moves to a narrow gap"), // behind two shieldbearers nobody falls for half a minute
+                new(Ground.Open, [(UnitKind.Rifle, 8), (UnitKind.Shieldbearer, 1), (UnitKind.Lobber, 2), (UnitKind.Medic, 1)], "a medic, back on open ground"), // two medics mend faster than anybody can hurt, and most rounds end level
             ],
             Opening = k => k switch
             {

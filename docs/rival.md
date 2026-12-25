@@ -13,7 +13,7 @@ The score sheet keeps both sides of the race: what they changed after each round
 
 Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it. The lab keeps to that too: until you have met a unit, it only has a guess there, the package everybody starts with.
 
-If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. So does closing the game, because the match is saved as the round starts, and on return the page says who took it. A take-over from the replay is practice and never counts.
+If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last shieldbearer round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. So does closing the game, because the match is saved as the round starts, and on return the page says who took it. A take-over from the replay is practice and never counts.
 
 The rounds to win, the rounds between new units, the time limit, when they get bored and how strong a change they look for are in the tuning panel, under Rival. A match keeps the numbers it started with.
 
@@ -67,7 +67,7 @@ Nothing depends on the clock, so the same round always leads to the same thought
 ## The cast
 
 - **Rusk** charges. Never backs away, falls back or spreads out. Likes hunting the hurt. Rifles, then brawlers, then kegs.
-- **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles and shieldbearers, then lobbers, then a medic.
+- **Fen** is patient. Gives ground, holds, gathers, and never charges. Rifles behind a shieldbearer, then lobbers, then a medic.
 - **Quill** is a trickster. Coin flips, flanks and odd targets, often changes two things at once, and may simply start fighting the way you were seen fighting. Lobbers, then runners, then harpooners.
 
 Each has their own first packages, armies, and moves they would never make (a rule they do not like is not even tried until nothing else helps), so the same player meets three different races.
