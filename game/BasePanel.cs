@@ -44,7 +44,7 @@ public partial class BasePanel : Control
     public BuildPlan? Using => _using >= 0 && _using < _plans.Length ? _plans[_using] : null;
     void Send()
     {
-        if (Using is { } p) W.Issue(new(0, OrderKind.Idle, [], Plan: Profile.Ready(p, _b.Sc), StandingOn: true)); else W.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); _planFor = "?";
+        Command c = Using is { } p ? new(0, OrderKind.Idle, [], Plan: Profile.Ready(p, _b.Sc), StandingOn: true) : new(0, OrderKind.Idle, [], StandingOn: false); if (_b.Started) _b.Give(c); else W.Issue(c); _planFor = "?";
     }
     /// <summary>Plans were edited or moved to other keys.</summary>
     public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; if (!_b.Started) _using = Profile.PlanOn(_b.Sc); Send(); }
@@ -122,13 +122,13 @@ public partial class BasePanel : Control
         CardUp = Live && _spot == null && (build || kind != null); InfoUp = Live && kind != null; _card.Visible = CardUp; _info.Visible = InfoUp; Cells = new(); Extras = new(); if (!CardUp) return;
         if (build) foreach (var k in World.Buildings) { int have = W.CountOf(k, 0); Cells.Add(new("", k.ToString(), About(k), () => k == UnitKind.Workshop && !W.Has(UnitKind.Barracks, 0) ? "You need a barracks before a workshop." : Poor(W.T[k].Cost), () => Place(k), k, W.T[k].Cost, On: _placing == k)); }
         else if (raw) { }
-        else if (_learning) foreach (var d in Enum.GetValues<Doctrine>()) Cells.Add(new("", PlanText.Name(d), PlanText.Help(d, W.T) + " You can only ever learn one.", () => Poor(W.T.DoctrineCost), () => { W.Issue(new(0, OrderKind.Idle, Ids(), Learn: d)); _learning = false; }, null, W.T.DoctrineCost));
+        else if (_learning) foreach (var d in Enum.GetValues<Doctrine>()) Cells.Add(new("", PlanText.Name(d), PlanText.Help(d, W.T) + " You can only ever learn one.", () => Poor(W.T.DoctrineCost), () => { _b.Give(new(0, OrderKind.Idle, Ids(), Learn: d)); _learning = false; }, null, W.T.DoctrineCost));
         else if (kind is { } c)
         {
             foreach (var k in W.MadeBy(c))
             {
                 int n = those.Sum(u => u.Making.Count(m => m == k)); float share = -1; foreach (var u in those) if (u.Making.Count > 0 && u.Making[0] == k) share = Math.Max(share, 1 - u.MakeLeft / W.T[k].BuildTime);
-                Cells.Add(new("", k.ToString(), About(k), () => Poor(W.T[k].Cost) ?? (W.People(0) >= W.Room(0) ? "Your depots can't feed any more. Build another one." : null), () => W.Issue(new(0, OrderKind.Idle, Ids(), Train: k)), k, W.T[k].Cost, n, share));
+                Cells.Add(new("", k.ToString(), About(k), () => Poor(W.T[k].Cost) ?? (W.People(0) >= W.Room(0) ? "Your depots can't feed any more. Build another one." : null), () => _b.Give(new(0, OrderKind.Idle, Ids(), Train: k)), k, W.T[k].Cost, n, share));
             }
             if (c == UnitKind.Workshop) Cells.Add(W.Knows(0) is { } known ? new("", PlanText.Name(known), PlanText.Help(known, W.T), () => W.Bases[0].Doctrine == null ? "It's being worked on." : "You already know it. One is all you get.", () => { }) : new("", "Learn", "One lasting improvement for the whole army. You can only ever pick one.", () => null, () => _learning = true));
         }
@@ -155,8 +155,8 @@ public partial class BasePanel : Control
         UnitKind.Shieldbearer => "Stops most of the damage from the front.", UnitKind.Lobber => "Lobs shells from far away. Slow and fragile.", UnitKind.Keg => "Rolls into a crowd and blows up.", UnitKind.Harpooner => "Hooks an enemy and drags it over.", UnitKind.Medic => "Mends one friend at a time, until its bandages run out.", UnitKind.Jammer => "Raises a field that switches off enemy packages.", _ => "",
     };
 
-    void Overtime() { var u = Of(Kind()).Where(x => x.OvertimeWait <= 0 && x.Ready).OrderByDescending(x => x.Making.Count).Select(x => x.Id).Take(1).ToArray(); if (u.Length > 0) { W.Issue(new(0, OrderKind.Idle, u, Overtime: true)); Sfx.Play("package"); } }
-    void Cancel() { var u = Of(Kind()).Where(x => !x.Ready || x.Making.Count > 0 || x.Learning != null).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) W.Issue(new(0, OrderKind.Idle, u, Cancel: true)); }
+    void Overtime() { var u = Of(Kind()).Where(x => x.OvertimeWait <= 0 && x.Ready).OrderByDescending(x => x.Making.Count).Select(x => x.Id).Take(1).ToArray(); if (u.Length > 0) { _b.Give(new(0, OrderKind.Idle, u, Overtime: true)); Sfx.Play("package"); } }
+    void Cancel() { var u = Of(Kind()).Where(x => !x.Ready || x.Making.Count > 0 || x.Learning != null).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) _b.Give(new(0, OrderKind.Idle, u, Cancel: true)); }
 
     // ------------------------------------------------------------------ placing
 
@@ -182,7 +182,7 @@ public partial class BasePanel : Control
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
         if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
         if (!W.Units.Any(u => u.Team == 0 && u.Kind == UnitKind.Worker)) { Say("You have no worker left to build it."); Sfx.Play("manual", .6f); return true; }
-        W.Issue(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Queue: b.ShiftPressed, Build: k)); if (!_b.Started) _b.Begin(); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
+        if (!_b.Started) _b.Begin(); _b.Give(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Queue: b.ShiftPressed, Build: k)); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
     }
 
     // ------------------------------------------------------------------ keys

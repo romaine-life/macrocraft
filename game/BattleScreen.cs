@@ -110,7 +110,7 @@ public partial class BattleScreen : Node3D
     }
 
     /// <summary>Hands an order to the battle. While the clock waits for a plan it is carried out at once, so the plan can be seen.</summary>
-    protected void Give(Command c)
+    public void Give(Command c)
     {
         Took(c); World.Issue(c); if (Running) { _rush = true; return; }
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
