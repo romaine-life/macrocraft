@@ -1,11 +1,11 @@
 using System.Numerics;
 namespace Macrocraft.Sim;
 
-public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability }
+public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only ever waits in a queue: changes package when its turn comes */ Swap }
 public enum Phase { Ready, Windup, Backswing }
 public enum ShotAim { Normal, Straight, Ahead }
 
-public struct Order { public OrderKind Kind; public Vector2 Point; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; }
+public struct Order { public OrderKind Kind; public Vector2 Point; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; public Package? Package; }
 
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
 public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Hurry = false, Doctrine? Learn = null);
@@ -135,7 +135,12 @@ public sealed partial class World
         foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team && !IsMarching(id)) us.Add(u);
         if (us.Count == 0) return;
         if (c.Train is { } make) { TrainAt(us, make); return; }
-        if (c.SetsPackage) { foreach (var u in us) { u.Package = c.Package; u.RuleIndex = u.AimIndex = -1; } Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, us.Count, 0)); return; }
+        if (c.SetsPackage)
+        {
+            // Queued behind other orders, the change waits for its turn: go there, then switch.
+            foreach (var u in us) if (c.Queue && u.Order.Kind != OrderKind.Idle) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
+            int now = c.Queue ? us.Count(u => u.Order.Kind == OrderKind.Idle) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
+        }
         if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
         int group = _nextGroup++;
         Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
@@ -157,9 +162,11 @@ public sealed partial class World
         }
     }
 
+    static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; }
     void Finish(Unit u)
     {
         if (u.Order.Loop) u.Queue.Add(u.Order);
+        while (u.Queue.Count > 0 && u.Queue[0].Kind == OrderKind.Swap) { Take(u, u.Queue[0].Package); u.Queue.RemoveAt(0); Events.Add(new(EvKind.PackageSet, u.Pos, u.Pos, u.Id, 1, 1)); }
         if (u.Queue.Count > 0) { u.Order = u.Queue[0]; u.Queue.RemoveAt(0); if (u.Order.Kind == OrderKind.AttackUnit) u.Target = u.Order.Target; }
         else u.Order = default;
     }

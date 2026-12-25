@@ -29,7 +29,7 @@ public sealed partial class World
     /// <summary>Works out what a unit would do this instant with a package, its own or another, and leaves the unit exactly as it was.</summary>
     public Thinking Think(Unit u, Unit? near, Package? p)
     {
-        var (order, target, moveTo, fire, aim, away, awayTick) = (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick); var queue = u.Queue.ToArray();
+        var (order, target, moveTo, fire, aim, away, awayTick) = (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick); var queue = u.Queue.ToArray(); var (pack, ruleAt, aimAt) = (u.Package, u.RuleIndex, u.AimIndex);
         var (hookAim, hookDir, phase, mend, mendFor, field, fuse, events) = (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse, Events.Count);
         var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = p }; bool aiming = u.Phase == Phase.Windup, own = ReferenceEquals(p, u.Package);
         try
@@ -42,7 +42,7 @@ public sealed partial class World
             Part? part = null;
             if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
             {
-                if (near != null && !settled && u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) Finish(u);
+                if (near != null && !settled && u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) { Finish(u); if (!ReferenceEquals(u.Package, pack)) { w.Doing = "Its target is gone, so it switches to the package you had waiting."; Skip(w, p); return w; } }
                 if (u.Order.Kind != OrderKind.Idle) part = Part.Attack;
             }
             else if (u.Order.Kind == OrderKind.Idle && u.Job == 0) part = Part.LeftAlone;
@@ -54,7 +54,7 @@ public sealed partial class World
             else w.Doing = u.Order.Kind switch { OrderKind.Move => "Moving because it was told to. Only reflexes can interrupt that.", OrderKind.Hold => "Holding its ground because it was told to.", _ => "No rule fits, so " + Plain(u.Kind) };
             return w;
         }
-        finally { (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
+        finally { (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex) = (pack, ruleAt, aimAt); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
     }
     static void Skip(Thinking w, Package? p) { if (p != null) foreach (var x in Enum.GetValues<Part>()) w.Rules[(int)x] = p[x].Select(r => new RuleTruth(r.On ? Verdict.Unread : Verdict.Off, [], r.On ? "" : "Turned off.")).ToArray(); }
 

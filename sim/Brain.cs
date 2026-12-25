@@ -23,7 +23,8 @@ public sealed partial class World
             {
                 if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
                 {
-                    if (u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) Finish(u);
+                    // If a change of package was waiting behind that target, it starts on the new one next step.
+                    if (u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) { Finish(u); if (!ReferenceEquals(u.Package, p)) return; }
                     if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit && Run(u, p.Attack, Part.Attack, false)) return;
                 }
                 else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && p.LeftAlone.Count > 0 && Run(u, p.LeftAlone, Part.LeftAlone, false)) return;

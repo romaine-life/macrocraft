@@ -17,7 +17,7 @@ public partial class BattleScreen : Node3D
     /// <summary>In a replay the camera keeps the fighting in view until the player moves it.</summary>
     public bool Watching; public int Follow; V2? _glide; float _sinceLook;
     Overlay _over = null!; Hud _hud = null!; BasePanel? _base; public V2? Alert; public bool ShowRules;
-    public readonly Dictionary<int, SquadWatch> Watches = new(); readonly HashSet<int> _wasHit = new(), _wasLosing = new(); double _saidAt = -9;
+    public readonly Dictionary<int, SquadWatch> Watches = new(); readonly HashSet<int> _wasHit = new(), _wasLosing = new(); double _saidAt = -9, _switchedAt = -9;
 
     /// <summary>Another go at the fight just played: it starts at once, with the advice beside it.</summary>
     public bool Again;
@@ -102,6 +102,8 @@ public partial class BattleScreen : Node3D
             if ((hit && !_wasHit.Contains(g) || losing && !_wasLosing.Contains(g)) && now - _saidAt > 1.5) { _saidAt = now; Sfx.Play("alert", losing ? .9f : .6f); }
             if (s.Hit) _wasHit.Add(g); else _wasHit.Remove(g); if (s.Losing) _wasLosing.Add(g); else _wasLosing.Remove(g);
         }
+        // A change of package that was waiting its turn is heard when it happens. The squad's own colours show where.
+        if (Now.Events.Any(e => e.Kind == EvKind.PackageSet && e.Value > 0 && World.GetAny(e.Unit) is { Team: 0 }) && now - _switchedAt > .4) { _switchedAt = now; Sfx.Play("package", .6f); }
         // Workers and buildings have no number, but still need looking after.
         foreach (var e in Now.Events) if (e.Kind is EvKind.Hit && World.GetAny(e.Unit) is { Team: 0 } u && !Groups.Any(u.Id) && !OnScreen(e.A)) { Alert = e.A; if (now - _saidAt > 6) { _saidAt = now; Sfx.Play("alert", .6f); } }
     }

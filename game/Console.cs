@@ -73,6 +73,12 @@ public partial class SquadTabs : Drawn
     }
 
     static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", _ => "no orders" };
+    /// <summary>The package this squad will change to once it gets where it is going.</summary>
+    string? Then(List<UnitFrame> us)
+    {
+        if (!B.Replaying) foreach (var u in us) if (B.World.Get(u.Id) is { } w) foreach (var o in w.Queue) if (o.Kind == OrderKind.Swap) return $"then {o.Package?.Name ?? "Manual"}"; return null;
+    }
+    static string Busy(List<UnitFrame> us) { int n = us.Count(u => u.Making > 0); return n == 0 ? "doing nothing" : n == us.Count ? "training" : $"{n} training"; }
     void Tab(Rect2 r, string key, List<UnitFrame> us, SquadState s, bool on, int g, float blink)
     {
         bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on || Over(r)) DrawRect(r.Grow(-1), on ? Ui.Hover : Ui.Raised);
@@ -83,8 +89,8 @@ public partial class SquadTabs : Drawn
         if (!gone)
         {
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
-            var by = us.GroupBy(u => u.Package, ReferenceEqualityComparer.Instance).Select(q => (P: (Package?)q.Key, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = pk?.Name ?? (building ? "" : "Manual"); int slot = B.SlotOf(pk);
-            if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? "" : Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
+            var by = us.GroupBy(u => u.Package, ReferenceEqualityComparer.Instance).Select(q => (P: (Package?)q.Key, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = pk?.Name ?? (building ? us.All(u => u.Kind == us[0].Kind) ? char.ToUpperInvariant(RuleText.TypeNoun(us[0].Kind)[0]) + RuleText.TypeNoun(us[0].Kind)[1..] : "Buildings" : "Manual"); int slot = B.SlotOf(pk);
+            if (!small) { Text(p + new Vector2(tx, 22), name, 17, tint, right - cw - 8 - tx); string word = s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? Busy(us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 ? B.Tint(by[1].P) : Grid.Soft, right - tx); }
             else if (pk != null || !building) Text(p + new Vector2(right, 43), slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, tint, -1, HorizontalAlignment.Right);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
         }
@@ -164,7 +170,7 @@ public partial class CommandCard : Drawn
             if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);
             Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
             if (B.PressThis == slot) { float beat = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
-            Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot); }, new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
+            Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));
         }
         (string Id, string Name, bool On, Action Go, string Tip)[] orders = [("attack", "Attack", B.Aim == BattleScreen.Cursor.Attack, () => B.StartAim(BattleScreen.Cursor.Attack), "Then click. Units go there and do whatever their package says."), ("move", "Move", B.Aim == BattleScreen.Cursor.Move, () => B.StartAim(BattleScreen.Cursor.Move), "Then click. Right-clicking does the same."), ("patrol", "Patrol", B.Aim == BattleScreen.Cursor.Patrol, () => B.StartAim(BattleScreen.Cursor.Patrol), "Then click. Back and forth between here and there, attacking on the way."), ("stop", "Stop", false, () => B.OrderNow(OrderKind.Idle), "Forget every order."), ("hold", "Hold", sel.Count > 0 && sel.All(u => u.Order == OrderKind.Hold), () => B.OrderNow(OrderKind.Hold), "Stand here and shoot what comes in range.")];
         for (int i = 0; i < 5; i++)

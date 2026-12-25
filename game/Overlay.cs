@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 /// <summary>Everything drawn flat over the table: health, orders, rule labels, and pointers to squads in trouble off screen.</summary>
 public partial class Overlay : Control
 {
-    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<(int Group, int Leg), (Vector2 From, Vector2 To, int N, OrderKind Kind, bool Loop)> _legs = new();
+    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<(int Group, int Leg), (Vector2 From, Vector2 To, int N, OrderKind Kind, bool Loop)> _legs = new(); readonly Dictionary<(int Group, int Leg), (Vector2 At, int N, Package? P)> _swaps = new();
     public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
 
@@ -67,13 +67,14 @@ public partial class Overlay : Control
     /// <summary>One line per order rather than per unit, which would turn into a web. Later orders follow on from it, numbered.</summary>
     void Orders()
     {
-        _legs.Clear();
+        _legs.Clear(); _swaps.Clear();
         foreach (int id in _b.Sel)
         {
             if (_b.World.Get(id) is not { Team: 0 } u || u.S.Building || _b.View.At(id) is not { } at) continue;
             var from = _b.View.Cam.UnprojectPosition(at); int leg = 0; int group = u.Order.Group; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
             void Leg(Order o)
             {
+                if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault((group, leg)); _swaps[(group, leg)] = (sw.At + from, sw.N + 1, o.Package); return; }
                 if (o.Kind is OrderKind.Idle or OrderKind.Hold) return; var goal = o.Kind == OrderKind.AttackUnit && _b.World.Get(o.Target) is { } t ? t.Pos : o.Point; var to = _b.View.Screen(goal);
                 var was = _legs.GetValueOrDefault((group, leg)); _legs[(group, leg)] = (was.From + from, was.To + to, was.N + 1, o.Kind, o.Loop); from = to; leg++;
             }
@@ -82,6 +83,12 @@ public partial class Overlay : Control
         {
             var c = (kind == OrderKind.Move ? Ui.Good : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / n; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
             if (leg > 0 || _legs.ContainsKey((g, 1))) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
+        }
+        // Where a package will change: its key, in its colour, above the spot.
+        foreach (var (at, n, p) in _swaps.Values)
+        {
+            int slot = _b.SlotOf(p); var tint = _b.Tint(p); string key = p == null ? Keys.Map.Cap("manual") : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : "•"; float w = Math.Max(24, Font.GetStringSize(key, HorizontalAlignment.Left, -1, 17).X + 12); var box = new Rect2(at / n + new Vector2(-w / 2, -34), new(w, 24));
+            DrawRect(box, Ui.Panel with { A = .94f }); DrawRect(box, tint, false, 1.5f); DrawLine(at / n + new Vector2(0, -10), at / n + new Vector2(0, -4), tint, 1.5f); DrawString(Font, box.Position + new Vector2(0, 18), key, HorizontalAlignment.Center, w, 17, tint);
         }
     }
 

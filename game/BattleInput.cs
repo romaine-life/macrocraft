@@ -163,10 +163,12 @@ public partial class BattleScreen
 
     public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
 
-    public void UsePackage(int slot)
+    /// <summary>Queued, the change waits until the orders already given are done: fall back there, then switch.</summary>
+    public void UsePackage(int slot, bool queue = false)
     {
         if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { Nobody(); return; }
-        _acted = true; Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)); Stamp(); Sfx.Play(slot < 0 ? "manual" : "package");
+        _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle);
+        Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Sfx.Play(slot < 0 ? "manual" : "package"); }
     }
     /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
     void GiveBack(string id, Dictionary<int, Package?> was)
@@ -185,14 +187,14 @@ public partial class BattleScreen
         if (_base != null && !Replaying && _base.Press(BaseKey(k))) return;
         var (id, mod) = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Replaying ? KeyWhen.Replay : KeyWhen.Fight); if (id == null) return; Touch(id);
         if (id.StartsWith("squad")) { Squad(id[^1] - '0', k); return; }
-        if (id.StartsWith("package")) { Lend(id, id[^1] - '1'); return; }
+        if (id == "manual" || id.StartsWith("package")) { int slot = id == "manual" ? -1 : id[^1] - '1'; if (k.ShiftPressed) UsePackage(slot, true); else Lend(id, slot); return; }
         if (id.StartsWith("spot")) { Spot(id[^1] - '0', k.CtrlPressed); return; }
         switch (id)
         {
             case "attack": StartAim(Cursor.Attack); break; case "move": StartAim(Cursor.Move); break; case "patrol": StartAim(Cursor.Patrol); break;
             case "stop": Aim = Cursor.None; OrderNow(OrderKind.Idle); break; case "hold": Aim = Cursor.None; OrderNow(OrderKind.Hold); break;
             case "ability": UseAbility(); break;
-            case "manual": Lend(id, -1); break; case "rules": ShowRules = !ShowRules; break;
+            case "rules": ShowRules = !ShowRules; break;
             case "army": Sel.Clear(); Kind = null; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); break;
             case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); break;
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;

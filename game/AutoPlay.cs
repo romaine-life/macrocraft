@@ -92,15 +92,18 @@ public partial class AutoPlay : Node
     static Vector2 World(string s) { var p = P(s); return Battle!.View.Screen(new V2(p.X, p.Y)); }
     async void Shot(string file) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(file); }
 
+    /// <summary>Modifier keys held down with keydown, so that clicks made meanwhile carry them.</summary>
+    static bool _shift, _ctrl, _alt;
     static void Key(string k, bool down)
     {
+        if (k == "Shift") _shift = down; else if (k == "Ctrl") _ctrl = down; else if (k == "Alt") _alt = down;
         bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"), alt = k.StartsWith("Alt+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
         Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift, AltPressed = alt });
     }
     // Positions are in game units; input events arrive in window pixels.
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;
     void Motion(Vector2 p, MouseButtonMask m = 0) => Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m });
-    void Btn(Vector2 p, MouseButton b, bool down) => Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 });
+    void Btn(Vector2 p, MouseButton b, bool down) => Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ShiftPressed = _shift, CtrlPressed = _ctrl, AltPressed = _alt, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 });
     void Click(Vector2 p, MouseButton b) { _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, b, true)); _hand.Enqueue(() => Btn(p, b, false)); }
     void Drag(Vector2 a, Vector2 b)
     {

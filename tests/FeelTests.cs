@@ -175,3 +175,35 @@ public class WordsTests
     }
     [Fact] public void FindsTheDistancesInARule() => Assert.Equal([4.5f, 6f], Words.Distances(new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemyWithin, 6)) { Value = 4.5f }));
 }
+
+public class QueuedSwapTests
+{
+    static World One(out Unit u) { var s = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 10), new(1, UnitKind.Depot, 1, 44, 28) } }; var w = s.Build(new Tuning()); u = w.Units[0]; return w; }
+
+    [Fact] public void APackageCanWaitForTheUnitToArrive()
+    {
+        var w = One(out var u); var kite = Packages.Kite(); var press = Packages.Press();
+        w.Issue(new(0, OrderKind.Idle, [u.Id], SetsPackage: true, Package: press)); w.Issue(new(0, OrderKind.Move, [u.Id], new(16, 10))); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: kite)); w.Issue(new(0, OrderKind.Move, [u.Id], new(16, 16), Queue: true)); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true));
+        bool onKite = false; for (int i = 0; i < 400; i++)
+        {
+            w.Step(); if (u.Pos.X < 15) Assert.Same(press, u.Package); if (u.Pos.Y is > 11 and < 15) { Assert.Same(kite, u.Package); Assert.Equal(OrderKind.Move, u.Order.Kind); onKite = true; }
+        }
+        Assert.True(onKite); Assert.Null(u.Package); Assert.Equal(OrderKind.Idle, u.Order.Kind); Assert.Empty(u.Queue);
+    }
+    [Fact] public void WithNothingToWaitForItHappensAtOnce()
+    {
+        var w = One(out var u); var kite = Packages.Kite(); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: kite)); w.Step(); Assert.Same(kite, u.Package); Assert.Empty(u.Queue);
+    }
+    [Fact] public void ANewOrderForgetsIt()
+    {
+        var w = One(out var u); w.Issue(new(0, OrderKind.Move, [u.Id], new(30, 10))); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: Packages.Kite())); w.Step(); Assert.Single(u.Queue);
+        w.Issue(new(0, OrderKind.Move, [u.Id], new(12, 10))); for (int i = 0; i < 200; i++) w.Step(); Assert.Null(u.Package);
+    }
+    [Fact] public void AskingAUnitWhyNeverTriggersIt()
+    {
+        var s = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 10), new(1, UnitKind.Brawler, 1, 13, 10), new(1, UnitKind.Rifle, 1, 15, 10) } }; var w = s.Build(new Tuning()); var u = w.Units[0]; var kite = Packages.Kite(); var press = Packages.Press(); int foe = w.Units[1].Id;
+        w.Issue(new(0, OrderKind.Idle, [u.Id], SetsPackage: true, Package: press)); w.Issue(new(0, OrderKind.AttackUnit, [u.Id], default, foe)); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: kite));
+        bool asked = false; w.Watching = (x, near) => { if (x != u || w.Get(foe) != null || ReferenceEquals(x.Package, kite)) return; int events = w.Events.Count; w.Think(x, near, x.Package); Assert.Same(press, x.Package); Assert.Single(x.Queue); Assert.Equal(events, w.Events.Count); asked = true; };
+        w.Get(foe)!.Hp = 1; for (int i = 0; i < 200 && u.Hp > 0 && !ReferenceEquals(u.Package, kite); i++) w.Step(); Assert.True(asked); Assert.Same(kite, u.Package);
+    }
+}
