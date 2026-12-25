@@ -6,20 +6,37 @@ namespace Macrocraft.Sim;
 /// <param name="Was">Its place in that one, or minus one if it is new.</param>
 public sealed record OwnLine(Package Package, Part Part, int Rule, Package? From, int Was)
 {
+    /// <summary>It is the one line that says from where on Left alone is the same as Attack.</summary>
+    public bool Alone { get; private init; }
     /// <summary>The line as it stands now, word for word. For one that was taken out, how it stood.</summary>
-    public string Words => Rule >= 0 ? RuleText.Describe(Package[Part], Rule) : RuleText.Describe(From![Part], Was);
+    public string Words => Alone ? RuleText.DescribeAlone(Package).TrimEnd('.') : Rule >= 0 ? RuleText.Describe(Package[Part], Rule) : RuleText.Describe(From![Part], Was);
     /// <summary>How it stood in the original. Null if it is new.</summary>
-    public string? WordsThen => Was >= 0 ? RuleText.Describe(From![Part], Was) : null;
+    public string? WordsThen => Alone ? From is { AloneLikeAttack: true } f ? RuleText.DescribeAlone(f).TrimEnd('.') : null : Was >= 0 ? RuleText.Describe(From![Part], Was) : null;
     /// <summary>The line was taken out, or switched off.</summary>
-    public bool Gone => Rule < 0 || !Package[Part][Rule].On && (Was < 0 || From![Part][Was].On);
+    public bool Gone => !Alone && (Rule < 0 || !Package[Part][Rule].On && (Was < 0 || From![Part][Was].On));
     static string Says(Rule r) => new Package { Attack = { r } }.ToJson();
 
     /// <summary>The same package with nothing but this line as it was in the original.</summary>
     public Package PutBack()
     {
-        var p = Package.Clone(); var list = p[Part]; if (Rule >= 0 && Was >= 0) { var old = From![Part][Was].Clone(); if (Says(old) != Says(list[Rule])) { list[Rule] = old; return p; } list.RemoveAt(Rule); list.Insert(Math.Min(Was, list.Count), old); return p; }
+        var p = Package.Clone(); if (Alone) { var was = From!.Clone(); (p.AloneWithin, p.LeftAlone) = (was.AloneWithin, was.LeftAlone); return p; }
+        var list = p[Part]; if (Rule >= 0 && Was >= 0) { var old = From![Part][Was].Clone(); if (Says(old) != Says(list[Rule])) { list[Rule] = old; return p; } list.RemoveAt(Rule); list.Insert(Math.Min(Was, list.Count), old); return p; }
         if (Rule >= 0) list.RemoveAt(Rule); else list.Insert(Math.Min(Was, list.Count), From![Part][Was].Clone()); return p;
     }
+
+    /// <summary>The same package with several of its lines as they were in the original. One that was only moved stays where it is.</summary>
+    public static Package PutBack(Package own, IReadOnlyList<OwnLine> lines)
+    {
+        var p = own.Clone(); foreach (var l in lines.Where(l => l.Alone)) { var was = l.From!.Clone(); (p.AloneWithin, p.LeftAlone) = (was.AloneWithin, was.LeftAlone); }
+        foreach (var part in lines.Where(l => !l.Alone).GroupBy(l => l.Part))
+        {
+            var list = p[part.Key]; foreach (var l in part) if (l.Rule >= 0 && l.Was >= 0) list[l.Rule] = l.From![l.Part][l.Was].Clone();
+            foreach (var l in part.Where(l => l.Was < 0).OrderByDescending(l => l.Rule)) list.RemoveAt(l.Rule); foreach (var l in part.Where(l => l.Rule < 0).OrderBy(l => l.Was)) list.Insert(Math.Min(l.Was, list.Count), l.From![l.Part][l.Was].Clone());
+        }
+        return p;
+    }
+    /// <summary>It says the same as before and only stands in another place.</summary>
+    public bool Moved => !Alone && Rule >= 0 && Was >= 0 && Says(Package[Part][Rule]) == Says(From![Part][Was]);
 
     /// <summary>
     /// Every line in which one package differs from another, from the top. A line that was changed is found by its place among the ones that stayed: whatever was taken out and put in between the same two neighbours is one line that was changed.
@@ -30,7 +47,7 @@ public sealed record OwnLine(Package Package, Part Part, int Rule, Package? From
         var all = new List<OwnLine>();
         foreach (var part in Enum.GetValues<Part>())
         {
-            if (part == Part.LeftAlone && now.AloneLikeAttack) continue; List<Rule> a = was == null ? [] : part == Part.LeftAlone && was.AloneLikeAttack ? was.Clone().AloneByItself()[part] : was[part], b = now[part]; if (was != null && !ReferenceEquals(a, was[part])) { was = was.Clone().AloneByItself(); a = was[part]; }
+            if (part == Part.LeftAlone && now.AloneLikeAttack) { if (was != null && was.AloneWithin != now.AloneWithin) all.Add(new(now, part, 0, was, 0) { Alone = true }); continue; } List<Rule> a = was == null ? [] : part == Part.LeftAlone && was.AloneLikeAttack ? was.Clone().AloneByItself()[part] : was[part], b = now[part]; if (was != null && !ReferenceEquals(a, was[part])) { was = was.Clone().AloneByItself(); a = was[part]; }
             string[] x = a.Select(Says).ToArray(), y = b.Select(Says).ToArray(); var same = new int[x.Length + 1, y.Length + 1]; for (int i = x.Length - 1; i >= 0; i--) for (int j = y.Length - 1; j >= 0; j--) same[i, j] = x[i] == y[j] ? same[i + 1, j + 1] + 1 : Math.Max(same[i + 1, j], same[i, j + 1]);
             var outs = new List<int>(); var ins = new List<int>(); int p = 0, q = 0;
             while (p < x.Length || q < y.Length) { if (p < x.Length && q < y.Length && x[p] == y[q]) { Between(); p++; q++; } else if (q >= y.Length || p < x.Length && same[p + 1, q] >= same[p, q + 1]) outs.Add(p++); else ins.Add(q++); } Between();

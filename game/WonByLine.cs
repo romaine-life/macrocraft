@@ -24,11 +24,15 @@ public partial class BattleScreen
     /// <summary>What won this fight, or null where nothing is claimed.</summary>
     public WonFight? Winning { get; private set; }
 
-    /// <summary>Called when a fight ends. Only for fights that are always the same and that the player won from the start. Where there is a base, what was built decides as much as any key.</summary>
+    /// <summary>
+    /// Called when a fight ends. Only for fights that the player won from the start. Where there is a base, what was built decides as much as any key.
+    /// What the player wrote is looked for wherever packages can be changed. What else won it is only said about fights that are always the same.
+    /// </summary>
     void LookWhatWon()
     {
-        Winning = null; if (World.Winner != 0 || TookOverAt != null || Sc.Economy || Sc.FullBase || GetType() != typeof(BattleScreen) || !Campaign.All.Concat(Challenges.All).Any(x => x.Id == Sc.Id)) return;
-        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Past); Winning = new(new(book), (_stopLooking = new()).Token);
+        Winning = null; if (World.Winner != 0 || TookOverAt != null || Sc.Economy || Sc.FullBase) return; bool known = GetType() == typeof(BattleScreen) && Campaign.All.Concat(Challenges.All).Any(x => x.Id == Sc.Id); if (!known && !Sc.CanEdit) return;
+        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Past); var from = Sc.Given.Concat(PackagePicker.Shipped()).Concat(PackagePicker.Enemies().Select(e => e.P)).Concat(Profile.Mine.Select(p => p.Clone())).ToList(); Package? Made(string name) => from.Find(p => p.Name == name);
+        if (known || WonBy.Own(book, Made).Count > 0) Winning = new(new(book, Made) { OnlyLines = !known }, (_stopLooking = new()).Token);
     }
     /// <summary>The sentence itself. The result and the replay say it in the same words.</summary>
     public string? WonWords => Winning?.Found?.Text;
@@ -36,7 +40,7 @@ public partial class BattleScreen
     public void WatchWhatWon(WonWith w) => StartReplay(Math.Max(0, w.At - 3 * World.Rate));
 
     /// <summary>For scripted runs, which do not wait for the result card.</summary>
-    public string WonReport() { if (Winning is not { } x) return ""; x.Wait(); return $" won by: {x.Wrong?.Message ?? x.Found?.Text ?? (x.Search.GaveUp ? "gave up" : x.Search.Differs ? "did not come out the same" : "nothing proven")} [{x.Search.Fights} fights, {WonFight.Took} ms, changes: {string.Join(", ", x.Search.Changes.Select(c => (c.Late ? "" : "went in ") + c.InWords))}]"; }
+    public string WonReport() { if (Winning is not { } x) return ""; x.Wait(); return $" won by: {x.Wrong?.Message ?? x.Found?.Text ?? (x.Search.GaveUp ? "gave up" : x.Search.Differs ? "did not come out the same" : "nothing proven")}{string.Concat(x.Found?.Lines.Select(l => $" | {l.Words} (was: {l.WordsThen ?? "new"})") ?? [])} [{x.Search.Fights} fights, {WonFight.Took} ms, changes: {string.Join(", ", x.Search.Changes.Select(c => (c.Late ? "" : "went in ") + c.InWords))}]"; }
 }
 
 /// <summary>
@@ -58,7 +62,7 @@ public partial class WonByLine : VBoxContainer
         if (_b.Winning is not { Looking: false } x || _b.Story is not { } s || _told && _asking == _b.Asking) return; bool first = !_told; _told = true; _asking = _b.Asking; this.Clear();
         if (x.Wrong is { } e and not System.OperationCanceledException) GD.PushError(e.ToString()); if (first && Main.Auto != null) GD.Print($"auto:{_b.WonReport()}");
         // What nearly lost a close win has been proven too, so it stays, in second place.
-        if (x.Found is { } w) { AddChild(new Sentence(_b, w)); if (s.Cause != null) AddChild(Ui.Label(s.Lines[0], 18, Ui.Dim, true)); } else for (int i = 0; i < (s.Cause != null ? s.Lines.Count : Math.Min(1, s.Lines.Count)); i++) AddChild(Ui.Label(s.Lines[i], i == 0 ? 22 : 19, null, true));
+        if (x.Found is { } w) { AddChild(w.Lines.Count > 0 ? new OwnLinePlate(_b, w, !first) : new Sentence(_b, w)); if (s.Cause != null) AddChild(Ui.Label(s.Lines[0], 18, Ui.Dim, true)); } else for (int i = 0; i < (s.Cause != null || x.Search.OnlyLines ? s.Lines.Count : Math.Min(1, s.Lines.Count)); i++) AddChild(Ui.Label(s.Lines[i], i == 0 ? 22 : 19, null, true));
         if (first && d > 0) { Modulate = Colors.Transparent; CreateTween().TweenProperty(this, "modulate:a", 1f, .25f); }
     }
 

@@ -17,8 +17,15 @@ public sealed record PackageChange(int Tick, Package? Package, int[] Squads, str
 
 /// <summary>What won a fight: a sentence that says what it was, and one that says what was tried to prove it.</summary>
 /// <param name="Named">The changes it is about, first one first. Empty when it is about something else.</param>
-public sealed record WonWith(string What, string Proof, IReadOnlyList<PackageChange> Named) { public string Text => $"{What} {Proof}"; /// <summary>The moment to look at, or -1 if there is no single one.</summary>
-    public int At => Named.Count > 0 ? Named[0].Tick : -1; }
+public sealed record WonWith(string What, string Proof, IReadOnlyList<PackageChange> Named)
+{
+    public string Text => $"{What} {Proof}";
+    /// <summary>The lines the player wrote that won it. Empty when it was something else.</summary>
+    public IReadOnlyList<OwnLine> Lines { get; init; } = []; /// <summary>The moment the first of them can be seen at work, or -1.</summary>
+    public int Seen { get; init; } = -1;
+    /// <summary>The moment to look at, or -1 if there is no single one.</summary>
+    public int At => Named.Count > 0 ? Named[0].Tick : Seen;
+}
 
 /// <summary>
 /// Answers one question about a fight that was won: what won it? It takes away one change of package at a time, plays the fight again, and sees whether it is lost.
@@ -26,7 +33,8 @@ public sealed record WonWith(string What, string Proof, IReadOnlyList<PackageCha
 /// What is only true in the one fight that was played does not count. When everybody is nudged a little, it has to be won with the change and lost without it, in most of the copies.
 /// If no change decided it, the packages as a whole are taken away, and then what the player did by hand. If that proves nothing either, it says nothing.
 /// </summary>
-public sealed class WonBy(OrderBook book)
+/// <param name="made">Finds a package by the name it had when the player made a copy of it, so that the fight can be played with the package as it came. Null for the ones this fight lends and the ones the game has.</param>
+public sealed class WonBy(OrderBook book, Func<string, Package?>? made = null)
 {
     /// <summary>At most this many changes are tried, the latest ones.</summary>
     public const int Most = 12;
@@ -36,7 +44,8 @@ public sealed class WonBy(OrderBook book)
 
     /// <summary>The same fight without some of its orders.</summary>
     /// <param name="Bare">Nobody has a package, not even the one they came with.</param>
-    sealed record Without(IReadOnlySet<int> Lines, int From, bool Bare = false) { public bool Lost, Open; /// <summary>The tick at which it is not played any further.</summary>
+    /// <param name="Instead">Whoever has a package with one of these names has the other one, from the first moment on.</param>
+    sealed record Without(IReadOnlySet<int> Lines, int From, bool Bare = false, IReadOnlyDictionary<string, Package>? Instead = null) { public bool Lost, Open; /// <summary>The tick at which it is not played any further.</summary>
         public int Cap; }
 
     public readonly OrderBook Book = book; /// <summary>Everything that was a change, also before the shooting began.</summary>
@@ -56,7 +65,7 @@ public sealed class WonBy(OrderBook book)
     WonWith? Find()
     {
         if (!Book.Read(_stop)) { Differs = true; return null; } if (Book.Winner != 0) return null;
-        var s = Book.Fight; _limit = (int)((s.SurviveFor > 0 ? s.SurviveFor : s.TimeLimit) * World.Rate) + 2; _cap = Math.Min(_limit, s.SurviveFor > 0 ? _limit : Book.End + 60 * World.Rate); Walk();
+        var s = Book.Fight; _limit = (int)((s.SurviveFor > 0 ? s.SurviveFor : s.TimeLimit) * World.Rate) + 2; _cap = Math.Min(_limit, s.SurviveFor > 0 ? _limit : Book.End + 60 * World.Rate); Walk(); if (Mine() is { } written) return written; if (OnlyLines) return null;
 
         var changes = Changes.Where(c => c.Late).ToList(); var each = changes.TakeLast(Most).Select(c => Leave(c.Lines)).ToList();
         var together = changes.Count > 1 ? Leave(changes.SelectMany(c => c.Lines)) : null;
@@ -79,6 +88,69 @@ public sealed class WonBy(OrderBook book)
         }
         return Holds(hands) ? new("Your own orders won this.", packs == null ? "Attacking alone loses." : "The packages alone lose.", []) : null;
     }
+
+    // ---------------------------------------------------------------- what the player wrote
+
+    /// <summary>Looks for nothing but the player's own lines.</summary>
+    public bool OnlyLines { get; init; }
+    /// <summary>The most lines that are named, and the most that are tried one by one.</summary>
+    const int MostNamed = 3, MostTried = 8;
+    /// <summary>The packages in this fight that the player made out of another one and changed, each with the one it came as.</summary>
+    public static List<(Package Own, Package From, List<OwnLine> Lines)> Own(OrderBook book, Func<string, Package?>? made = null)
+    {
+        made ??= n => book.Fight.Given.Concat(Shelf.Shipped()).FirstOrDefault(p => p.Name == n); var all = new List<(Package, Package, List<OwnLine>)>();
+        foreach (var p in book.Log.Where(l => l.Cmd is { Team: 0, SetsPackage: true }).Select(l => l.Cmd.Package).Concat(book.Fight.Squads.Where(q => q.Team == 0).Select(q => q.Package)).OfType<Package>().DistinctBy(p => p.Name))
+        {
+            // A copy of a copy goes back to the one that the player did not make.
+            var from = p; for (int i = 0; i < 9 && HomeKeys.MadeFrom(from) is { } name && name != from.Name && made(name) is { } was; i++) from = was; if (ReferenceEquals(from, p) || HomeKeys.MadeFrom(from) != null) continue;
+            if (OwnLine.Between(from, p) is { Count: > 0 } lines) all.Add((p, from, lines));
+        }
+        return all;
+    }
+
+    /// <summary>What the player wrote won it if the same orders lose with their packages as those came. Then each line is put back by itself, to see which of them it was.</summary>
+    WonWith? Mine()
+    {
+        var own = Own(Book, made); if (own.Count == 0) return null; Without With(IEnumerable<(string, Package)> x) => new(new HashSet<int>(), 0, Instead: x.ToDictionary(y => y.Item1, y => Unlike(y.Item2)));
+        // Another name, so that it is seen who has been given it already.
+        static Package Unlike(Package p) { var c = p.Clone(); c.Name += "\n"; return c; }
+        var each = own.Select(o => With([(o.Own.Name, o.From)])).ToList(); var together = own.Count > 1 ? With(own.Select(o => (o.Own.Name, o.From))) : null; var all = each.Append(together).OfType<Without>().ToList(); Each(all.Count, i => Try(all[i], _cap)); var open = all.Where(x => x.Open).ToList(); Each(open.Count, i => Try(open[i], _limit));
+        var sure = Sure(each); var mine = own.Where((_, i) => sure[i]).ToList(); if (mine.Count == 0) { if (together == null || !Holds(together)) return null; mine = own; }
+        string proof = mine.Count == 1 ? $"With {mine[0].From.Name} as it came, the same orders lose." : "With your packages as they came, the same orders lose.";
+        var lines = mine.SelectMany(o => o.Lines).ToList(); bool shared = false;
+        if (lines.Count > 1)
+        {
+            var back = lines.Take(MostTried).Select(l => With([(l.Package.Name, l.PutBack())])).ToList(); Each(back.Count, i => Try(back[i], _cap)); open = back.Where(x => x.Open).ToList(); Each(open.Count, i => Try(open[i], _limit)); sure = Sure(back); var one = lines.Take(MostTried).Where((_, i) => sure[i]).ToList(); if (one.Count > 0) lines = one; else { lines = Fewest(mine); shared = true; }
+        }
+        int at = lines.Select(Seen).Where(t => t >= 0).DefaultIfEmpty(-1).Min(); return new(lines.Count == 1 ? "Your line won this." : shared ? "Your lines won this together." : "Your lines won this.", proof, []) { Lines = lines.Take(MostNamed).ToList(), Seen = at };
+    }
+
+    /// <summary>No single line decided it, so one after the other is put back for as long as the fight is still won. What is left is enough by itself, and everything that made no difference is gone.</summary>
+    List<OwnLine> Fewest(List<(Package Own, Package From, List<OwnLine> Lines)> mine)
+    {
+        var all = mine.SelectMany(o => o.Lines).ToList(); var back = new List<OwnLine>();
+        Without Now(IEnumerable<OwnLine> x) { var w = new Without(new HashSet<int>(), 0, Instead: x.GroupBy(l => l.Package.Name).ToDictionary(g => g.Key, g => { var c = OwnLine.PutBack(g.First().Package, g.ToList()); c.Name += "\n"; return c; })) { Cap = _cap }; return w; }
+        // What is named has been proven by now. This only makes it shorter, so it is no loss when time runs out.
+        try
+        {
+            foreach (var l in all.Take(MostTried)) if (!l.Moved && back.Count < all.Count - 1 && Play(Now(back.Append(l)), 0, false) == 0) back.Add(l);
+            if (back.Count == 0) return all; int won = 0; var last = Now(back); Each(Copies, c => { if (Play(last, c + 1, false) == 0) Interlocked.Increment(ref won); }); return won >= Enough ? all.Except(back).ToList() : all;
+        }
+        catch (OperationCanceledException) { return all; }
+    }
+
+    /// <summary>How many were on each line at once, at most, and since when: first the moment at which half of those with the package were on it.</summary>
+    readonly Dictionary<(string Package, Part Part, int Rule), (int Tick, int Of)> _on = new(); readonly HashSet<string> _own = new();
+    int Seen(OwnLine l) => _on.TryGetValue((l.Package.Name, l.Part, l.Rule), out var x) ? x.Tick : -1;
+    void Watch(World w)
+    {
+        if (_own.Count == 0) return; foreach (var g in w.Units.Where(u => u.Team == 0 && u.Alive && u.Package is { } p && _own.Contains(p.Name)).GroupBy(u => u.Package!.Name))
+        {
+            int all = g.Count(); void Count(Func<Unit, (Part, int)?> line) { foreach (var x in g.Select(line).OfType<(Part, int)>().GroupBy(x => x)) { var k = (g.Key, x.Key.Item1, x.Key.Item2); int n = Math.Min(x.Count(), (all + 1) / 2); if (!_on.TryGetValue(k, out var had) || n > had.Of) _on[k] = (w.Tick, n); } }
+            Count(u => u.RuleIndex >= 0 ? (u.RulePart, u.RuleIndex) : null); Count(u => u.AimIndex >= 0 ? (u.RuleIndex >= 0 ? u.RulePart : Part.Attack, u.AimIndex) : null);
+        }
+    }
+
     static string Count(int n) => n switch { 3 => "Three", 4 => "Four", 5 => "Five", 6 => "Six", 7 => "Seven", 8 => "Eight", 9 => "Nine", 10 => "Ten", 11 => "Eleven", _ => "Twelve" };
 
     // ---------------------------------------------------------------- what the player did
@@ -94,12 +166,12 @@ public sealed class WonBy(OrderBook book)
     void Walk()
     {
         var keep = Book.Lines.Where(l => IsPackage(l) || l.Cmd.Team == 0 && l.Hands).Select(l => Before(l.Tick)).Append(0).ToHashSet(); int i = 0; var w = Book.Fight.Build(Book.Tuning); var echo = new Echo(Book, 0);
-        var met = new HashSet<int>(); /* everybody who has hit somebody or been hit */ var by = new Dictionary<int, List<PackageChange>>(); /* What each unit was changed to, one after the other. A key that comes up goes back along this. */ var now = new Dictionary<int, Package?>();
+        _own.UnionWith(Own(Book, made).Select(o => o.Own.Name)); var met = new HashSet<int>(); /* everybody who has hit somebody or been hit */ var by = new Dictionary<int, List<PackageChange>>(); /* What each unit was changed to, one after the other. A key that comes up goes back along this. */ var now = new Dictionary<int, Package?>();
         while (w.Winner < 0)
         {
             if (keep.Contains(w.Tick)) { _stop.ThrowIfCancellationRequested(); _at[w.Tick] = w.Fork(w.Map); }
             now.Clear(); for (; i < Book.Lines.Count && Book.Lines[i].Tick <= w.Tick; i++) if (IsPackage(Book.Lines[i])) See(i, Book.Lines[i].Cmd);
-            echo.Give(w); w.Step(); foreach (var e in w.Events) if (e.Kind is EvKind.Hit or EvKind.Blocked) { Meet(e.Unit); Meet(e.Other); }
+            echo.Give(w); w.Step(); Watch(w); foreach (var e in w.Events) if (e.Kind is EvKind.Hit or EvKind.Blocked) { Meet(e.Unit); Meet(e.Other); }
         }
         // Soldiers without a number count as one more squad.
         IEnumerable<int> SquadsOf(int id) => Book.At(w.Tick).Where(g => g.Value.Contains(id)).Select(g => g.Key).DefaultIfEmpty(OrderBook.Loose); bool Met(int squad) => met.Any(id => SquadsOf(id).Contains(squad)); Package? On(Unit u) => now.TryGetValue(u.Id, out var p) ? p : u.Queue.FindLastIndex(o => o.Kind == OrderKind.Swap) is var q and >= 0 ? u.Queue[q].Package : u.Package;
@@ -165,6 +237,7 @@ public sealed class WonBy(OrderBook book)
         for (int cap = with ? _cap : x.Cap; w.Winner < 0 && w.Tick < cap;)
         {
             echo.Give(w); if (x.Bare && !with && w.Units.Where(u => u.Team == 0 && u.Package != null).Select(u => u.Id).ToArray() is { Length: > 0 } on) w.Issue(new(0, OrderKind.Idle, on, SetsPackage: true));
+            if (x.Instead is { } other && !with) foreach (var g in w.Units.Where(u => u.Team == 0 && u.Package is { } p && other.ContainsKey(p.Name)).GroupBy(u => u.Package!.Name).ToList()) w.Issue(new(0, OrderKind.Idle, g.Select(u => u.Id).ToArray(), SetsPackage: true, Package: other[g.Key]));
             w.Step(); if ((w.Tick & 63) == 0) _stop.ThrowIfCancellationRequested();
         }
         _maps.Add(map); if (with) _with[(x.From, copy)] = w.Winner; return w.Winner;

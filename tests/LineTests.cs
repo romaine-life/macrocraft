@@ -61,7 +61,8 @@ sealed class Lost
     }
 
     /// <param name="hands">0: left alone. 1: attack once. 2: attack again whenever there is nothing to do. 3: the same, and another package for a while.</param>
-    public static Lost Fight(Scenario s, Package? p, int seed, int hands = 2)
+    /// <param name="ask">Whether to ask what lost it, which takes much longer than the fight.</param>
+    public static Lost Fight(Scenario s, Package? p, int seed, int hands = 2, bool ask = true)
     {
         var r = new Random(seed); var g = new Lost { Seed = seed, S = s, How = $"{p?.Name}, " + hands switch { 0 => "left alone", 1 => "one order", 2 => "sent on", _ => "sent on, with a swap" } }; var w = g.W = s.Build(new Tuning()); g.R.Add(w); var other = s.Given.Count > 1 ? s.Given[r.Next(s.Given.Count)] : Packages.HoldTheLine(); int swap = 120 + r.Next(300), back = swap + 60 + r.Next(120);
         while (w.Winner < 0)
@@ -74,7 +75,7 @@ sealed class Lost
             }
             w.Step(); g.R.Add(w);
         }
-        g._log = w.Log.ToList(); g.Card = new Inquest(s, w.T, w.Log, g.R, g.R.Frames.Count - 1, s.Given.Concat(Packages.Starter())).Hold(); return g;
+        g._log = w.Log.ToList(); if (!ask) return g; g.Card = new Inquest(s, w.T, w.Log, g.R, g.R.Frames.Count - 1, s.Given.Concat(Packages.Starter())).Hold(); return g;
     }
 
     /// <summary>The same orders, with one thing done to this line and nothing else. Says what helped, or nothing.</summary>

@@ -100,7 +100,7 @@ public static class Play
                 case "wonby":
                 {
                     if (!talk) break; if (w.Winner != 0) { Console.WriteLine("         Only a win can be won by something."); break; } var time = System.Diagnostics.Stopwatch.StartNew(); var look = new WonBy(new(s, t, w.Log, w.Log.Select(l => l.Cmd.Package), rec.Frames.Count - 1)); var it = look.Look(default, 60);
-                    Console.WriteLine($"         {it?.Text ?? (look.Differs ? "The replay did not match." : "Nothing could be proven.")}   [{look.Fights} fights in {time.ElapsedMilliseconds} ms]"); foreach (var c in look.Changes) Console.WriteLine($"           {(it?.Named.Contains(c) == true ? "won it " : c.Late ? "change " : "went in")} {c.InWords}"); foreach (var row in Story.Of(rec, t, 0).Squads) Console.WriteLine($"           {row.Name}: {string.Join(" | ", row.Ran)}"); break;
+                    Console.WriteLine($"         {it?.Text ?? (look.Differs ? "The replay did not match." : "Nothing could be proven.")}   [{look.Fights} fights in {time.ElapsedMilliseconds} ms]"); foreach (var l in it?.Lines ?? []) Console.WriteLine($"           {l.Words}   (was: {l.WordsThen ?? "new"}, seen at {it!.At / (float)World.Rate:0.0})"); foreach (var c in look.Changes) Console.WriteLine($"           {(it?.Named.Contains(c) == true ? "won it " : c.Late ? "change " : "went in")} {c.InWords}"); foreach (var row in Story.Of(rec, t, 0).Squads) Console.WriteLine($"           {row.Name}: {string.Join(" | ", row.Ran)}"); break;
                 }
                 default: throw new FormatException($"Unknown step \"{raw}\".\n{Help}");
             }
