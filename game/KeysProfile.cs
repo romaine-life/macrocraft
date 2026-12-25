@@ -22,7 +22,7 @@ public sealed partial class Profile
         if (s.Id == OwnMatchup) return I.Slots.TryGetValue(s.Id, out var names) ? new(Enumerable.Range(0, HomeKeys.Count).Select(i => find(names.ElementAtOrDefault(i) ?? "")).ToArray(), names.Skip(HomeKeys.Count).Select(find).OfType<Package>().ToList(), names.Select(find).OfType<Package>().DistinctBy(p => p.Name).ToList()) : d;
         // In a menu a key stays empty until the campaign has handed over what belongs on it. A package learned from an enemy can be put there too.
         if (ReferenceEquals(s, Anywhere)) { var shelf = Shelf; var have = shelf.Game().Concat(shelf.Foes()).Select(x => x.P.Name).ToHashSet(); return d with { Keys = d.Keys.Select(p => p != null && (have.Contains(p.Name) || Mine.Contains(p)) ? p : null).ToArray() }; }
-        return s.Id == RivalScreen.Place ? HomeKeys.Seat(d, RivalScreen.Starting(), Home) : d;
+        return s.Id == RivalScreen.Place ? HomeKeys.Seat(d, RivalScreen.Starting(), Home) : WithAlong(s, d, find);
     }
     public static Package?[] SlotsFor(Scenario s) => Keyed(s).Keys;
     public static void SetSlot(Scenario s, int i, Package? p)
@@ -32,12 +32,8 @@ public sealed partial class Profile
         if (s.Id == RivalScreen.Place && Keyed(s).Keys[i] is { } was) RivalScreen.Replaced(was.Name, p?.Name ?? ""); Hand.Put(s, i, p, Known(s)); Save();
     }
 
-    /// <summary>Puts packages that are about to be used on keys, each where it belongs. In a matchup of the player's own, only there.</summary>
-    public static void Seat(Scenario s, IEnumerable<Package> used)
-    {
-        if (s.Id == OwnMatchup) { var own = HomeKeys.Seat(Hand.On(s, Known(s)), used, Home); I.Slots[s.Id] = own.Keys.Select(p => p?.Name ?? "").Concat(own.Spare.Select(p => p.Name)).ToArray(); Save(); return; }
-        var was = Keyed(s); var now = HomeKeys.Seat(was, used, Home).Keys; for (int i = 0; i < now.Length; i++) if (now[i]?.Name != was.Keys[i]?.Name) Hand.Put(s, i, now[i], Known(s)); Save();
-    }
+    /// <summary>Puts the packages of the player's own matchup on its keys, each where it belongs.</summary>
+    public static void Seat(Scenario s, IEnumerable<Package> used) { var own = HomeKeys.Seat(Hand.On(s, Known(s)), used, Home); I.Slots[s.Id] = own.Keys.Select(p => p?.Name ?? "").Concat(own.Spare.Select(p => p.Name)).ToArray(); Save(); }
 
     /// <summary>A fight's own text, naming the keys that really hold its packages. Where the player has other letters on them, <see cref="KeyMap.InWords"/> puts those in afterwards.</summary>
     public static string Spelled(Scenario s, string text) => HomeKeys.Spell(text, ByHand(s) ? Hand.On(s, Known(s)) : Keyed(s));
@@ -68,7 +64,7 @@ public sealed partial class Profile
     public static void Replaced(Package old, Package now)
     {
         Hand.Replace(old.Name, now.Name, Known(Anywhere)); if (I.Slots.TryGetValue(OwnMatchup, out var own)) for (int i = 0; i < own.Length; i++) if (own[i] == old.Name) own[i] = now.Name;
-        foreach (var l in Plans.SelectMany(p => p.Lines)) if (l.Package == old.Name) l.Package = now.Name; RivalScreen.Replaced(old.Name, now.Name);
+        foreach (var l in Plans.SelectMany(p => p.Lines)) if (l.Package == old.Name) l.Package = now.Name; RivalScreen.Replaced(old.Name, now.Name); AlongRenamed(old.Name, now.Name);
     }
     /// <summary>"It's on Q from now on, wherever you can bring your own." Nothing if it is on no key.</summary>
     public static string Seated(Package p)

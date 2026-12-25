@@ -134,6 +134,13 @@ public sealed class LabFight
     public bool Never(int place) => FollowsPlayer && float.IsInfinity(Seats[place].From);
     /// <summary>The same packages with nobody's hands: each squad starts with the first one it was given, and gets the lab's one order and no more.</summary>
     public LabFight WithoutOrders() { var f = Snapshot(); f.Order = Scenario.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack; f.Plan ??= PlanPlayed; return f; }
+    /// <summary>What our squads have on here when the fight begins, written down like the last try of the real fight, which can then begin with it: see <see cref="LastTry.Deal"/>.</summary>
+    /// <param name="keyOf">Which key a package is on there, or minus one.</param>
+    public Dictionary<int, OnKey?[]> Taken(Tuning t, Func<Package, int> keyOf)
+    {
+        var f = With(Packages.Select((p, i) => Never(i) ? null : p).ToArray()); if (f.FollowsPlayer) f.Order = LabOrder.Attack; // Nobody waits there for what was only handed over on the way.
+        return f.Build(t).Units.Where(u => u.Team == 0).OrderBy(u => u.Id).GroupBy(u => u.Tag).ToDictionary(g => g.Key, g => g.Select(u => u.Package is { } p ? new OnKey(keyOf(p), p.Name) : null).ToArray());
+    }
     /// <summary>Two fights with the same text play out the same.</summary>
     public string Fingerprint() => Order + (FollowsPlayer ? string.Join(",", Played!.Moves.OrderBy(x => x.Key).Select(x => $" {x.Key} at {x.Value}")) : "") + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); })) + (Plan == null ? "" : "|" + string.Join("|", Plan.Lines.Select(l => PlanText.Describe(l) + l.On + l.X + "," + l.Y + l.Pack?.ToJson())));
 

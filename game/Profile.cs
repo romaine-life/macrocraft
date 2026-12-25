@@ -87,7 +87,7 @@ public sealed partial class Profile
     public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
 
     /// <summary>Keeps a renamed package on the keys it was on, with the squads of a match, and in the build plans that name it.</summary>
-    public static void Renamed(string old, string now) { Hand.Renamed(old, now); foreach (var l in Plans.SelectMany(p => p.Lines)) if (l.Package == old) l.Package = now; foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; RivalScreen.Replaced(old, now); Save(); }
+    public static void Renamed(string old, string now) { Hand.Renamed(old, now); foreach (var l in Plans.SelectMany(p => p.Lines)) if (l.Package == old) l.Package = now; foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; RivalScreen.Replaced(old, now); AlongRenamed(old, now); Save(); }
     /// <summary>What to try next in this fight, word for word as the result card said it, or nothing if the last try was not lost.</summary>
     public static string Advice(Scenario s) => I.Told.TryGetValue(s.Id, out var said) ? said : I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id) ? s.Lesson : "";
     /// <summary>Won, and not lost again since.</summary>
@@ -102,14 +102,14 @@ public sealed partial class Profile
     }
     public static void Lost(Scenario s, string? advice) { I.Told[s.Id] = advice ?? ""; Save(); }
     /// <summary>Another fight takes over this name, so nothing that was kept is about it.</summary>
-    public static void Forget(string id) { I.Began.Remove(id); I.Squads.Remove(id); I.Told.Remove(id); I.WavesSeen.Remove(id); }
+    public static void Forget(string id) { I.Began.Remove(id); I.Along.Remove(id); I.Squads.Remove(id); I.Told.Remove(id); I.WavesSeen.Remove(id); }
     /// <summary>Who starts a try with which package: what they took into the last one, as it is on the keys now.</summary>
     public static List<(Package P, int[] Units)> StartWith(Scenario s, World w, Package?[] keys) => I.Began.TryGetValue(s.Id, out var had) ? LastTry.Deal(w, had, keys) : new();
     /// <summary>Called when a fight is left, however it is left, so any way back in starts from the same setup.</summary>
     public static void Remember(BattleScreen b)
     {
         if (!b.Remembers || b.Rec == null) return; GaveUp(b); var squads = b.Numbers.Kept(b.World, b.Groups); if (squads != null) I.Squads[b.Sc.Id] = squads; else I.Squads.Remove(b.Sc.Id);
-        var had = LastTry.Of(b.Rec, b.PlaceOf, b.Numbers.NumberOf(squads)); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
+        var had = LastTry.Of(b.Rec, b.PlaceOf, b.Numbers.NumberOf(squads)); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id); LeaveBehind(b.Sc.Id);
         if (b.Waves.Any && !(b is EndlessBattle && b.World.Winner == 0)) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; Save();
     }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>
