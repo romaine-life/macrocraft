@@ -71,7 +71,7 @@ After a change to the units a fight can miss them until it is tuned again. Every
 
 Twelve fights in three parts, each commanded by one of the three rivals.
 
-1. **Packages are handed to you.** You lose by hand first. Then you get a package, press one key, and the same fight turns. Later two squads need different packages, and one has to switch in the middle.
+1. **Packages are handed to you.** You lose by hand first. Then you get a package, press one key, and the same fight turns. After that one squad has to run by itself while you steer the other, and then you switch by what the enemy's flags say.
 2. **Now you write the rules.** First one number is wrong. Then it is about whom to aim at, about reflexes, and about unlearning what the first part taught.
 3. **Enemies that play you.** Decoys, gunners who learn, three roads at once, and at the end a base that has to grow while captains come at it.
 
