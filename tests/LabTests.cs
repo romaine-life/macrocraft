@@ -128,4 +128,39 @@ public class LabTests(ITestOutputHelper log)
     }
 
     [Fact] public void SweepValuesFitTheSlider() { var v = Sweep.Range(1, 14, .5f, 4.5f); Assert.Contains(4.5f, v); Assert.True(v.Length <= 14); Assert.Equal(1, v[0]); Assert.Equal(14, v[^1]); Assert.All(v, x => Assert.Equal(0, (x - 1) % .5f, 3)); Assert.Equal([0f, 1, 2], Sweep.Range(0, 2, 1, 1)); }
+
+    [Fact] public void EveryPackageSurvivesBeingSharedAsText()
+    {
+        var all = Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given.Concat(s.Squads.Where(q => q.Package != null).Select(q => q.Package!)))).Concat(Drills.All.SelectMany(d => new[] { d.Starter, d.Answer })).Concat(Enum.GetValues<UnitKind>().Where(k => k.IsSoldier()).SelectMany(k => new[] { Packages.Usual(k, true), Packages.Usual(k, false) })).ToList();
+        // Every rule piece there is, whether or not a shipped package uses it.
+        var odd = new Package { Name = "Everything" }; foreach (var a in Enum.GetValues<Act>()) { var r = RuleGuide.New(a); foreach (var c in Enum.GetValues<Cond>().Skip((int)a % 7).Take(8)) r.When.Add(RuleGuide.New(c)); r.On = (int)a % 3 != 0; (r.IsAim ? odd.Attack : odd.Reflexes).Add(r); } all.Add(odd); all.Add(new() { Name = "Nothing at all" });
+        foreach (var p in all)
+        {
+            string text = ShareText.Write(p); Assert.DoesNotContain('\n', text); var (back, problem) = ShareText.Read(text); Assert.True(back != null, $"{p.Name}: {problem}"); Assert.Equal(p.Name, back!.Name);
+            foreach (var part in Enum.GetValues<Part>()) Assert.Equal(p[part].Select(r => (RuleText.Describe(r), r.On, r.Value, r.Type)), back[part].Select(r => (RuleText.Describe(r), r.On, r.Value, r.Type)));
+        }
+        // Short enough for a chat message.
+        Assert.All(Packages.Starter(), p => Assert.InRange(ShareText.Write(p).Length, 10, 220));
+    }
+
+    [Fact] public void BadTextIsRefusedInPlainWords()
+    {
+        string good = ShareText.Write(Packages.Kite());
+        foreach (string s in new[] { "hello", "[M1:", "[M1:]", "Kite [M1:????]", good[..^4], good[..(good.Length / 2)], "{\"Name\":\"x\"}", "https://example.com/a?b=[M1:AAAA]" }) { var (p, why) = ShareText.Read(s); Assert.True(p == null, s); Assert.EndsWith(".", why.TrimEnd(']').Replace("...", ".")); Assert.DoesNotContain("xception", why); }
+        Assert.Equal((null, ""), ShareText.Read("  \n ")); Assert.Equal((null, ""), ShareText.Read(null));
+        // One changed letter anywhere in the code is noticed.
+        int from = good.IndexOf(':') + 1; for (int i = from; i < good.Length - 1; i++) { var c = good.ToCharArray(); c[i] = c[i] == 'A' ? 'B' : 'A'; var (p, _) = ShareText.Read(new(c)); if (p != null) Assert.Equal(ShareText.Write(p), good); }
+        Assert.Contains("newer", ShareText.Read(good.Replace("[M1:", "[M2:")).Problem);
+        // Wrapped, quoted and padded text still works.
+        Assert.NotNull(ShareText.Read("> try this one: " + good[..30] + "\r\n> " + good[30..] + "  thanks!").Package);
+        var rng = new Random(1); for (int i = 0; i < 3000; i++) { var b = new byte[rng.Next(0, 60)]; rng.NextBytes(b); ShareText.Read("[M1:" + Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_') + "]"); }
+    }
+
+    /// <summary>Text shared today must still mean the same tomorrow, so new pieces may only be added at the end of these lists.</summary>
+    [Fact] public void SharedTextKeepsItsMeaning()
+    {
+        Assert.Equal((28, 35, 20, 31, 12), ((int)Cond.NearWall, (int)Cond.MendingAbove, (int)Act.Continue, (int)Act.LowerField, (int)UnitKind.Jammer));
+        var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
+        var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
+    }
 }

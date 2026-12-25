@@ -18,21 +18,28 @@ public static class PackagePicker
         }
         Button One(Package p, string help) { var b = Modal.Choice(p.Name, help, () => Done(p), p.Name == now?.Name); b.TooltipText = Text(p); return b; }
         var mine = Col("Yours"); if (extra is { } x) mine.AddChild(Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go(); }));
-        mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
+        mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); mine.AddChild(Modal.Choice("+ Paste a package", "From text that someone sent you.", () => ShareCard.Paste(host, Done), false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
         var known = Enemies(); var ship = Col("From the game"); foreach (var p in (here ?? []).Concat(Shipped()).DistinctBy(p => p.Name).Where(p => known.All(k => k.P.Name != p.Name))) ship.AddChild(One(p, p.Note)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null));
         var foes = Col("Learned from enemies"); foreach (var (p, from) in known) foes.AddChild(One(p, $"{p.Note} From {from}.")); if (known.Count == 0) foes.AddChild(Ui.Label("Finish a campaign fight, won or lost, and the packages its enemies used show up here.", 17, Ui.Dim, true));
         m.Body.AddChild(row); m.On(host);
+    }
+
+    /// <summary>The rules that are on, as numbered sentences under each part.</summary>
+    public static void Lines(VBoxContainer v, Package p)
+    {
+        foreach (var part in Enum.GetValues<Part>())
+        {
+            if (p[part].All(r => !r.On)) continue; v.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0; bool any = false;
+            foreach (var r in p[part].Where(r => r.On)) { string s = RuleText.Describe(r); if (!r.IsAim && !any && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; any |= !r.IsAim; v.AddChild(Ui.Label($"{++n}.  {s}", 18, r.IsAim ? PackageEditor.AimTint : null, true)); }
+        }
+        if (v.GetChildCount() == 0) v.AddChild(Ui.Label("It has no rules.", 18, Ui.Dim));
     }
 
     /// <summary>The whole package as plain sentences, for a tooltip.</summary>
     public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0).Select(x => RuleGuide.PartTitle(x) + "\n" + string.Join("\n", p[x].Where(r => r.On).Select(RuleText.Describe))));
     public static void Read(Node host, Package p, string? useText = null, Action? use = null)
     {
-        var m = new Modal(p.Name, p.Note, 760); foreach (var part in Enum.GetValues<Part>())
-        {
-            if (p[part].Count == 0) continue; m.Body.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0; bool any = false;
-            foreach (var r in p[part].Where(r => r.On)) { string s = RuleText.Describe(r); if (!r.IsAim && !any && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; any |= !r.IsAim; m.Body.AddChild(Ui.Label($"{++n}.  {s}", 18, r.IsAim ? PackageEditor.AimTint : null, true)); }
-        }
+        var m = new Modal(p.Name, p.Note, 760); var v = new VBoxContainer(); Lines(v, p); m.Tall(v);
         if (use != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn(useText!, () => { m.Close(); use(); }, 19))); m.On(host);
     }
 }

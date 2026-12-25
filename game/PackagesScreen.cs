@@ -23,7 +23,7 @@ public partial class PackagesScreen : CanvasLayer
     void List()
     {
         _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(Modal.Choice(p.Name, help, () => Choose(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
-        Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) One(p, p.Note);
+        Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); _list.AddChild(Modal.Choice("+ Paste a package", "", () => ShareCard.Paste(this, p => Choose(p)), false, Ui.Good)); foreach (var p in Profile.Mine) One(p, p.Note);
         Group("From the game"); foreach (var p in PackagePicker.Shipped()) One(p, p.Note); var foes = PackagePicker.Enemies(); if (foes.Count > 0) { Group("Learned from enemies"); foreach (var (p, from) in foes) One(p, $"{p.Note} From {from}."); }
     }
 

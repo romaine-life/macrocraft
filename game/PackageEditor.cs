@@ -61,7 +61,7 @@ public partial class PackageEditor : VBoxContainer
     static string Mine(string n) => FreeName(n.StartsWith("My ") ? n : "My " + char.ToLowerInvariant(n[0]) + n[1..]);
     public static string FreeName(string want, Package? self = null)
     {
-        bool Taken(string n) => Profile.Mine.Any(m => m != self && m.Name == n) || Packages.Starter().Any(m => m.Name == n) || Campaign.All.Any(s => s.Given.Any(g => g.Name == n)); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}";
+        bool Taken(string n) => Profile.Mine.Any(m => m != self && m.Name == n) || Packages.Starter().Any(m => m.Name == n) || Campaign.All.Any(s => s.Given.Any(g => g.Name == n)) || Drills.All.Any(d => d.Starter.Name == n || d.Answer.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}";
     }
     public void Say(string s) { if (_status != null && IsInstanceValid(_status)) _status.Text = s; }
 
@@ -73,12 +73,12 @@ public partial class PackageEditor : VBoxContainer
         _head.Clear(); if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
         if (mine)
         {
-            var name = new LineEdit { Text = P.Name, MaxLength = 28, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
+            var name = new LineEdit { Text = P.Name, MaxLength = ShareText.NameLength, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
             void Rename() { if (P == null || name.Text.Trim() == P.Name) return; string n = name.Text.Trim(); if (n == "") { name.Text = P.Name; return; } string old = P.Name; n = FreeName(n, P); Edit(p => p.Name = n, true, false); Profile.Renamed(old, n); name.Text = n; }
             name.TextSubmitted += _ => { Rename(); name.ReleaseFocus(); }; name.FocusExited += Rename; row.AddChild(name);
         }
         else row.AddChild(Ui.Label(P.Name, 24).Fill());
-        _undoBtn = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Glyph.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = Owned(P) ? FreeName(P.Name) : Mine(P.Name); if (!Owned(P)) c.Note = $"Made from {P.Name}."; Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38));
+        _undoBtn = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Glyph.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = Owned(P) ? FreeName(P.Name) : Mine(P.Name); if (!Owned(P)) c.Note = $"Made from {P.Name}."; Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38), new IconBtn(Glyph.Share, "Copy this package as text, to share it", () => { ShareCard.Copy(P!); Say("Copied as one line of text. Paste it anywhere to share this package."); }, 38));
         if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this package", AskDelete, 38)); Buttons();
         _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : (PackagePicker.Enemies().Any(e => e.Item1.Name == P.Name) ? "Learned from an enemy." : "Comes with the game.") + " Change anything and you get your own copy.", 17, Ui.Dim, true); _head.AddChild(_status);
     }

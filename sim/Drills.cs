@@ -32,7 +32,7 @@ public static class Drills
             P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))),
 
         new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots. If you only shoot, they choose the distance. Close it while you reload.",
-            ["Your rifles have nothing to do while they reload.", "Add a rule above the shooting rule: if my weapon is reloading, close in to 2."],
+            ["Your rifles have nothing to do while they reload.", "Add a rule above the shooting rule: if my weapon is reloading, close in until 2 apart."],
             S("catch-kiter", "Catch a unit that keeps backing off", 44, 26, [], Us(UnitKind.Rifle, 8, 9, 13), Foe(UnitKind.Rifle, 8, 28, 13, Packages.Kite())), new(2),
             P("Stand and shoot", "Shoots the nearest enemy.", R(Act.AimNearest), R(Act.Shoot)),
             P("Close in", "Steps forward while reloading.", R(Act.AimWeakest), V(Act.Chase, 2f, C(Cond.Reloading)), R(Act.Shoot))),

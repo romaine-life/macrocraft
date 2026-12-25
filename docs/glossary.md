@@ -32,3 +32,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Champion**: one of the strongest packages a hunt has found. They are kept in `tools/balance/Champions.cs` and start every new hunt.
 - **Try every value** (lab): right-clicking a number plays the fight across its whole range and draws how well each value did.
 - **Fog**: how ground your side cannot see is drawn: dim, grey and misty. **Remembered ground** was seen earlier and keeps a little colour; ground nobody has been to is darker.
+- **Package text**: a package as one line, such as "Kite [M1:...]", for copying to a friend and pasting back.
