@@ -50,19 +50,19 @@ public static class Challenges
         },
     };
 
-    /// <summary>A trap for the obvious package: backing away is right, but straight back is where the guns are.</summary>
+    /// <summary>A trap for the obvious package: the flag says to back away, and straight back is where the guns are.</summary>
     static Scenario YouKnowThisOne() => new()
     {
         Id = "you-know-this-one", Title = "You know this one", About = "The usual, or so it looks", Width = 58, Height = 50, CanEdit = true, Walls = [new(15, 28, 2, 6), new(15, 41, 2, 6), new(34, 16, 7, 2)],
-        Brief = "Seven brawlers are coming for ten rifles. You've done this before: shoot, back away, shoot again. What could go wrong?",
+        Brief = "Eight brawlers under a ram flag are coming for ten rifles. Stand still and they charge, so you give ground: shoot, back away, shoot again. You know this one. What could go wrong?",
         Hint = "Your package decides when to back away. Where to is decided by where you stand.",
         Lesson = "There's a nest of lobbers behind you, and backing away takes you right into it. Walk up to the open ground in the north first. Then the brawlers come from the south, and you back away from both.", Answers = [Fault.Shell, Fault.Led],
-        Given = { Packages.Kite(), Packages.Sidestep() },
+        Given = { Packages.Kite(), Packages.Sidestep(), Packages.Headhunter() },
         Squads =
         {
             new(0, UnitKind.Rifle, 10, 27, 39) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Brawler, 7, 49, 40) { Attack = new(24, 39), Delay = 1, Package = Packages.Chaser() },
-            new(1, UnitKind.Lobber, 5, 7, 38) { Package = Nest(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 8, 49, 40) { Attack = new(24, 39), Delay = 1, Package = Packages.Chaser(), PerRow = 4, Captain = Flag.Ram, Band = 1 },
+            new(1, UnitKind.Lobber, 5, 10, 38) { Package = Nest(), PerRow = 5 },
         },
     };
 
@@ -126,14 +126,14 @@ public static class Challenges
     {
         Id = "mind-the-corners", Title = "Mind the corners", About = "An ambush", Width = 76, Height = 30, Table = TableTop.Desert, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
         Brief = "There's a camp at the end of this road, and nobody on it as far as you can see. You can't see round the corners.",
-        Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers.",
+        Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers. Save your seven rifles for the camp.",
         Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.", Answers = [Fault.Blast],
         Given = { Packages.Kite(), Packages.Press(), Packages.LooseOrder() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 12, 9, 15) { Group = 1, PerRow = 6 }, new(0, UnitKind.Shieldbearer, 1, 5, 12) { Group = 2 }, new(0, UnitKind.Shieldbearer, 1, 5, 15) { Group = 3 }, new(0, UnitKind.Shieldbearer, 1, 5, 18) { Group = 4 },
+            new(0, UnitKind.Rifle, 7, 9, 15) { Group = 1, PerRow = 6 }, new(0, UnitKind.Shieldbearer, 1, 5, 12) { Group = 2 }, new(0, UnitKind.Shieldbearer, 1, 5, 15) { Group = 3 }, new(0, UnitKind.Shieldbearer, 1, 5, 18) { Group = 4 },
             new(1, UnitKind.Keg, 5, 21, 8) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 5, 36, 22) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 6, 51, 8) { Package = Tumble(), PerRow = 2 },
-            new(1, UnitKind.Rifle, 6, 69, 15) { Package = Packages.Behind(), PerRow = 6 }, new(1, UnitKind.Brawler, 2, 66, 15) { Package = Sentry() },
+            new(1, UnitKind.Rifle, 4, 69, 15) { Package = Packages.Behind(), PerRow = 6 }, new(1, UnitKind.Brawler, 2, 66, 15) { Package = Sentry() },
         },
     };
 
@@ -142,7 +142,7 @@ public static class Challenges
     {
         Id = "the-slow-walk", Title = "The slow walk", Width = 76, Height = 32, Table = TableTop.Snow, CanEdit = true, Walls = [new(18, 0, 10, 9), new(18, 23, 10, 9), new(40, 0, 10, 10), new(38, 24, 14, 8), new(60, 9, 3, 14)],
         Brief = "The porter has a long way to go and won't hurry or stop for anyone. Get it to the marked ring alive.",
-        Hint = "They want the porter, not you. The rest of them only want you to look the other way.",
+        Hint = "They want the porter, not you. Keep both squads right beside it all the way. The canvas lobbers on the hills are harmless, and a rule can tell your squads to leave them alone.",
         Lesson = "Canvas lobbers on the hillside can't hurt anyone, and a squad that runs after them isn't there when the porter needs it. Walk beside the porter, and give your squads a rule about whom to ignore.", Answers = [Fault.Goal, Fault.Aim],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, BringHome = 1,
         Squads =
@@ -154,8 +154,8 @@ public static class Challenges
             new(1, UnitKind.Decoy, 2, 34, 28) { At = 16, Attack = new(27, 17), Package = Packages.Bait() },
             new(1, UnitKind.Brawler, 4, 34, 4) { At = 22, Attack = new(30, 16), Package = Robber() },
             new(1, UnitKind.Decoy, 2, 56, 4) { At = 27, Attack = new(42, 14), Package = Packages.Bait() },
-            new(1, UnitKind.Runner, 6, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
-            new(1, UnitKind.Brawler, 4, 72, 4) { At = 40, Attack = new(56, 24), Package = Robber() },
+            new(1, UnitKind.Runner, 5, 20, 16) { At = 34, Attack = new(46, 17), Package = Robber() },
+            new(1, UnitKind.Brawler, 3, 72, 4) { At = 40, Attack = new(56, 24), Package = Robber() },
         },
     };
 
@@ -164,9 +164,9 @@ public static class Challenges
     {
         Id = "before-the-bell", Title = "Before the bell", Width = 66, Height = 40, Table = TableTop.Desert, CanEdit = true, Walls = [new(22, 12, 24, 3), new(22, 25, 24, 3)],
         Brief = "Burn down their depot before time runs out. Nothing else counts, and more of them turn up every few seconds.",
-        Hint = "Three roads lead there. Units with a package ignore buildings unless a rule names them, or you click on one.",
+        Hint = "Three roads lead there, and most of them are on the middle one. Units with a package ignore buildings unless a rule names them, or you click on one.",
         Lesson = "You can't kill everyone in time, so don't try. Keep the guards busy with one squad and walk the other round to the depot.", Answers = [Fault.Goal, Fault.Aim],
-        Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, TimeLimit = 60, One = "depot",
+        Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, TimeLimit = 75, One = "depot",
         Squads =
         {
             new(0, UnitKind.Rifle, 10, 9, 20) { Group = 1, PerRow = 5 }, new(0, UnitKind.Brawler, 6, 7, 30) { Group = 2 },
@@ -279,15 +279,15 @@ public static class Challenges
     static Scenario TheBigOne() => new()
     {
         Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, Table = TableTop.Dusk, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
-        Brief = "Eighty of yours and eighty of theirs. You can't steer eighty units by hand. You can decide what they know.",
-        Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics.",
-        Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.", Answers = [Fault.Package],
+        Brief = "Eighty of yours and eighty of theirs, under two flags: a hound in the middle and a ram in the north. You can't steer eighty units by hand. You can decide what they know.",
+        Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics. The hound charges whoever backs away, the ram whoever stands still.",
+        Lesson = "No single package answers both flags. Shields first, facing the rifles, and everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.", Answers = [Fault.Package],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Bombard(), Packages.Headhunter() },
         Squads =
         {
             new(0, UnitKind.Shieldbearer, 10, 20, 28) { Group = 1, PerRow = 10 }, new(0, UnitKind.Brawler, 14, 17, 28) { Group = 2, PerRow = 14 }, new(0, UnitKind.Rifle, 30, 12, 28) { Group = 3, PerRow = 15 }, new(0, UnitKind.Lobber, 6, 8, 28) { Group = 4, PerRow = 6 }, new(0, UnitKind.Runner, 14, 14, 48) { Group = 5, PerRow = 4 }, new(0, UnitKind.Medic, 6, 10, 28) { Group = 6, PerRow = 6 },
-            new(1, UnitKind.Shieldbearer, 10, 62, 28) { Attack = new(14, 28), Delay = 2, Package = Packages.Wall(), PerRow = 10 }, new(1, UnitKind.Rifle, 26, 68, 28) { Attack = new(16, 28), Delay = 2.5f, Package = Packages.Behind(), PerRow = 13 },
-            new(1, UnitKind.Brawler, 16, 64, 10) { Attack = new(14, 24), Delay = 3, Package = Packages.Chaser(), PerRow = 6 }, new(1, UnitKind.Lobber, 7, 73, 28) { Attack = new(20, 28), Delay = 3, Package = Packages.Gunner(), PerRow = 8 },
+            new(1, UnitKind.Shieldbearer, 10, 62, 28) { Attack = new(14, 28), Delay = 2, Package = Packages.Wall(), PerRow = 10, Band = 1 }, new(1, UnitKind.Rifle, 26, 68, 28) { Attack = new(16, 28), Delay = 2.5f, Package = Packages.Behind(), PerRow = 13, Band = 1, Captain = Flag.Hound },
+            new(1, UnitKind.Brawler, 16, 64, 10) { Attack = new(14, 24), Delay = 3, Package = Packages.Chaser(), PerRow = 6, Band = 2, Captain = Flag.Ram }, new(1, UnitKind.Lobber, 7, 73, 28) { Attack = new(20, 28), Delay = 3, Package = Packages.Gunner(), PerRow = 8 },
             new(1, UnitKind.Runner, 21, 70, 48) { Attack = new(12, 30), Delay = 6, Package = Packages.Pack(), PerRow = 6 },
         },
     };
