@@ -407,12 +407,12 @@ sealed class Trial(Game g, Eyes e)
 
     public void Run(Cause c, string line, Action<string> bad)
     {
-        var tags = c.Squad >= 0 ? [c.Squad] : e.Tags; var plain = Enumerable.Range(0, Starts + 1).Select(i => Worth(Again(i, null, tags, -1))).ToArray(); var tried = new List<string>();
-        foreach (var way in Ways(c)) foreach (int band in c.Band >= 0 ? new[] { c.Band, -1 } : [-1])
-        {
-            var gain = plain.Select((p, i) => Worth(Again(i, way, tags, band)) - p).ToArray(); if (gain[0] > .05f && gain.Average() >= .1f && gain.Count(x => x > .02f) * 2 > gain.Length) return; tried.Add($"{gain[0]:+0.00;-0.00} here, {gain.Average():+0.00;-0.00} on average");
-        }
-        bad($"doing it otherwise is no better ({string.Join("; ", tried)}): \"{line}\"");
+        var tags = c.Squad >= 0 ? [c.Squad] : e.Tags; var plain = new Dictionary<int, float>(); float Plain(int i) => plain.TryGetValue(i, out float p) ? p : plain[i] = Worth(Again(i, null, tags, -1));
+        List<float> Gains(Else way, int band, int from, int to) => Enumerable.Range(from, to - from).Select(i => Worth(Again(i, way, tags, band)) - Plain(i)).ToList(); static bool Better(List<float> g) => g[0] > .05f && g.Average() >= .1f && g.Count(x => x > .02f) * 2 > g.Count;
+        var tried = new List<(Else Way, int Band, List<float> Gain)>(); foreach (var way in Ways(c)) foreach (int band in c.Band >= 0 ? new[] { c.Band, -1 } : [-1]) { var g = Gains(way, band, 0, Starts + 1); if (Better(g)) return; tried.Add((way, band, g)); }
+        // A handful of starts can miss by luck, one way or the other. Those that came nearest get four times as many before the card is called wrong.
+        foreach (var (way, band, g) in tried.Where(x => x.Gain[0] > .05f).OrderByDescending(x => x.Gain.Average()).Take(3)) { g.AddRange(Gains(way, band, Starts + 1, 5 * Starts + 1)); if (Better(g)) return; }
+        bad($"doing it otherwise is no better ({string.Join("; ", tried.Select(x => $"{x.Gain[0]:+0.00;-0.00} here, {x.Gain.Average():+0.00;-0.00} on average over {x.Gain.Count}"))}): \"{line}\"");
     }
 
     IEnumerable<Else> Ways(Cause c)

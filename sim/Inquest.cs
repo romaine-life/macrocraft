@@ -84,8 +84,8 @@ public sealed record Cause(Fault Kind, int Squad, int Band, string Package, stri
 /// </summary>
 public sealed partial class Inquest
 {
-    /// <summary>How many varied starts a cause has to hold up on, and how many of the best suspects get that far.</summary>
-    const int Copies = 8, Finalists = 7; const float Shift = .3f;
+    /// <summary>How many varied starts there are to a round, how many of the best suspects get to the first round, and how many of those to the second. The gain can differ a lot from start to start, so one round is not enough to be sure.</summary>
+    const int Copies = 8, Finalists = 7, Last = 3; const float Shift = .3f;
     /// <summary>How much better the fight must go without it, for a cause to be worth naming.</summary>
     const float Clear = .2f;
     /// <summary>A cause that matters at least this much of what the biggest one does is about as good an answer, so then the most exact one is told.</summary>
@@ -171,6 +171,8 @@ public sealed partial class Inquest
 
         void Alter()
         {
+            // Nobody knows when the player would have given an order, so that varies too. It has to have been worth it whenever it came.
+            int beat = copy == 0 ? 30 : 10 + 3 * copy;
             Dictionary<int, int>? by = null; if (ch!.Hands.HasFlag(Hand.Answer)) { by = new(); foreach (var u in w.Units) if (u.Team == 0 && f.HitLately(u)) by[u.Tag] = f.HitBy(u); }
             foreach (var u in w.Units)
             {
@@ -182,7 +184,7 @@ public sealed partial class Inquest
                 if (by != null && f.Stood(u, .3f) && by.TryGetValue(u.Tag, out int foe) && w.Get(foe) is { } that) { u.Order = new() { Kind = OrderKind.Attack, Point = that.Pos }; f.Put(u, null, 5 * World.Rate); u.Package = null; }
                 if (ch.Hands.HasFlag(Hand.Unjam) && u.Jammed && w.Tick % 10 == 0 && w.SeenBy(0).Where(e => e.Kind == UnitKind.Jammer && e.Alive).MinBy(e => Vector2.DistanceSquared(e.Pos, u.Pos)) is { } jam) u.Order = new() { Kind = OrderKind.AttackUnit, Target = jam.Id };
             }
-            if (ch.Hands.HasFlag(Hand.Join) && w.Tick % 30 == 1) foreach (var g in w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle && ch.On(u.Tag, f.Facing(u.Tag), f.Carries(u))).GroupBy(u => u.Tag)) Send(w, g.ToList());
+            if (ch.Hands.HasFlag(Hand.Join) && w.Tick % beat == 1) foreach (var g in w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle && ch.On(u.Tag, f.Facing(u.Tag), f.Carries(u))).GroupBy(u => u.Tag)) Send(w, g.ToList());
             if (ch.Hands.HasFlag(Hand.Goal) && w.Tick % 10 == 3) foreach (var u in w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && ch.On(u.Tag, f.Facing(u.Tag), f.Carries(u))).ToList())
             {
                 Unit? Near(Vector2 to, Func<Unit, bool> which) => w.Units.Where(which).MinBy(e => Vector2.DistanceSquared(e.Pos, to));
@@ -241,14 +243,18 @@ public sealed partial class Inquest
         Parallel.For(0, tries.Count, opt, i => { var r = Play(0, tries[i].C); var m = tries[i].S.Much; first[i] = m != null && m(r.F) > .7f * m(was.F) ? -9 : r.Score - was.Score; });
         // Each suspect goes on with whichever way of taking it away helped most.
         var best = Enumerable.Range(0, tries.Count).GroupBy(i => tries[i].S).Select(g => g.MaxBy(i => first[i])).Where(i => first[i] >= Clear * .6f).OrderByDescending(i => first[i] + .04f * Exact(tries[i].S)).Take(Finalists).ToList();
-        var plain = new float[Copies]; var gain = new float[best.Count, Copies]; if (best.Count == 0) return null;
-        Parallel.For(0, Copies, opt, c => plain[c] = Play(c + 1, null).Score);
-        Parallel.For(0, best.Count * Copies, opt, i => gain[i / Copies, i % Copies] = Play(i % Copies + 1, tries[best[i / Copies]].C).Score - plain[i % Copies]);
+        if (best.Count == 0) return null; var plain = new float[2 * Copies]; var gain = new float[best.Count, 2 * Copies]; float Mean(int b, int copies) { float sum = 0; for (int c = 0; c < copies; c++) sum += gain[b, c]; return sum / copies; }
+        void Round(int from, List<int> who)
+        {
+            Parallel.For(from, from + Copies, opt, c => plain[c] = Play(c + 1, null).Score);
+            Parallel.For(0, who.Count * Copies, opt, i => { int b = who[i / Copies], c = from + i % Copies; gain[b, c] = Play(c + 1, tries[best[b]].C).Score - plain[c]; });
+        }
+        Round(0, Enumerable.Range(0, best.Count).ToList()); var last = Enumerable.Range(0, best.Count).Where(b => Mean(b, Copies) >= Clear * .7f).OrderByDescending(b => Mean(b, Copies) + .1f * Exact(tries[best[b]].S)).Take(Last).ToList(); if (last.Count > 0) Round(Copies, last);
         var proven = new List<(Suspect S, float Gain)>();
         for (int b = 0; b < best.Count; b++)
         {
-            var s = tries[best[b]].S; var g = Enumerable.Range(0, Copies).Select(c => gain[b, c]).ToList(); float mean = g.Average();
-            bool ok = mean >= Clear && g.Count(x => x > .03f) >= Copies * 3 / 4; Tried.Add((s.Kind, s.Say(), first[best[b]], mean, ok)); if (ok) proven.Add((s, mean));
+            var s = tries[best[b]].S; int copies = last.Contains(b) ? 2 * Copies : Copies; float mean = Mean(b, copies); int up = Enumerable.Range(0, copies).Count(c => gain[b, c] > .03f);
+            bool ok = last.Contains(b) && mean >= Clear && up >= copies * 3 / 4; Tried.Add((s.Kind, s.Say(), first[best[b]], mean, ok)); if (ok) proven.Add((s, mean));
         }
         if (proven.Count == 0) return null; float most = proven.Max(x => x.Gain); return proven.Where(x => x.Gain >= Near * most).OrderByDescending(x => Exact(x.S)).ThenByDescending(x => x.Gain).First();
     }
