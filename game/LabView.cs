@@ -6,13 +6,13 @@ namespace Macrocraft.Game;
 public sealed class Take
 {
     public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; readonly int _turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was; readonly string _plain;
-    /// <summary>For a "what if": the frame where the packages changed, and what they were before. Minus one for an ordinary run.</summary>
+    /// <summary>For a "what if": the frame where something changed, and how the fight was before. Minus one for an ordinary run.</summary>
     public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
     public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
         Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); _was = r.Fight.Packages.ToArray(); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
         Guarded = r.W.Protect; void Tell() { string now = r.W.GoalText(); Goal.Add(Goal.Count > 0 && Goal[^1].Text == now && Goal[^1].Risk == r.W.GoalAtRisk ? Goal[^1] : (now, r.W.GoalAtRisk)); } Tell();
-        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; _turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; _turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
         // What stands out, as the end of a real fight would show it. What decided a loss is known a little later; see LabStory.
         var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); _plain = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("You were still in it") && !l.StartsWith("Time ran out")) ?? TurnWords.Say(Rec, _turn, Result.Won ? 1 : 0);
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
@@ -29,7 +29,7 @@ public sealed class Take
     /// <summary>Which of the fight's packages a unit is running at a frame, or minus one for none of them.</summary>
     public int SeatOf(in UnitFrame u) { if (u.Package is not { } p) return SquadOf.TryGetValue(u.Id, out int q) && Fight.Packages[q] == null && _was[q] == null ? q : -1; int at = Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p)); return at >= 0 ? at : Array.FindIndex(_was, x => ReferenceEquals(x, p)); }
     /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>
-    public Dictionary<int, Thinking> Think(int at, Package?[]? now) => Moment.Of(Before ?? Fight, Tuning, Seed, Math.Clamp(at, 1, Last), now, Fork, Fork < 0 ? null : Fight.Packages);
+    public Dictionary<int, Thinking> Think(int at, Package?[]? now) => Moment.Of(Before ?? Fight, Tuning, Seed, Math.Clamp(at, 1, Last), now, Fork, Fork < 0 ? null : Fight);
 }
 
 /// <summary>A window onto a lab run, with its own small 3D world, so two can play next to each other.</summary>

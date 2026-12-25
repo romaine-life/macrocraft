@@ -144,7 +144,7 @@ public sealed class LabFight
 /// <summary>One lab fight in progress. The same fight, tuning and seed always play out the same, so any moment can be reached again by replaying up to it.</summary>
 public sealed class LabRun
 {
-    public readonly LabFight Fight; public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next; readonly int _home;
+    public LabFight Fight { get; private set; } public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next; readonly int _home;
     /// <summary>Which of the scenario's squads each unit came with, and which of the fight's packages it was handed last. A trained unit belongs with the building that made it. A package that waits behind an order is not the one in use yet: see <see cref="Runs"/>.</summary>
     public readonly Dictionary<int, int> SquadOf = new(), SeatOf = new(); public bool Over => W.Winner >= 0;
     /// <summary>Called when the player's log hands a package to a unit of a squad.</summary>
@@ -202,6 +202,17 @@ public sealed class LabRun
         }
         foreach (var l in W.Bases[0].Plan?.Lines ?? []) if (PlaceOf(l.Pack) is var k && k >= 0 && k < now.Length) l.Pack = now[k];
         for (int i = 0; i < Math.Min(now.Length, Fight.Packages.Length); i++) Fight.Packages[i] = now[i];
+    }
+    /// <summary>Goes on with everything that can be changed in the lab as it is in another copy of this fight: the packages, and what the base does by itself.</summary>
+    public void Swap(LabFight now)
+    {
+        static string Lines(BuildPlan? p) => p == null ? "" : string.Join("|", p.Lines.Select(l => PlanText.Describe(l) + l.On + l.X + "," + l.Y)); Swap(now.Packages); if (Lines(Fight.Plan) == Lines(now.Plan)) return; Fight = now.With(now.Packages.ToArray()); var plan = now.Plan; bool on = true;
+        // Back to how it was played means whatever the player had told the base by this moment.
+        if (plan == null)
+        {
+            if (now.Scenario.StandingOrders is { Count: > 0 } first) plan = BuildPlan.From(first); foreach (var (_, c) in now.Played?.Log.Take(_next) ?? []) if (c.Team == 0) { plan = c.Plan ?? (c.Standing != null ? BuildPlan.From(c.Standing) : plan); on = c.StandingOn ?? on; }
+        }
+        W.SetPlan(0, plan == null ? null : Fight.Suit(plan)); W.Bases[0].PlanOn = on;
     }
     static void Trade(Unit u, Package? p)
     {
@@ -299,7 +310,7 @@ public static class Moment
 {
     /// <param name="frame">Which recorded frame to explain. Its decisions were made in the step that led to it.</param>
     /// <param name="now">Packages to judge that moment by, one for each place in the fight, or null for the ones that were really in use.</param>
-    public static Dictionary<int, Thinking> Of(LabFight f, Tuning t, ulong seed, int frame, Package?[]? now = null, int swapAt = -1, Package?[]? swap = null, CancellationToken stop = default)
+    public static Dictionary<int, Thinking> Of(LabFight f, Tuning t, ulong seed, int frame, Package?[]? now = null, int swapAt = -1, LabFight? swap = null, CancellationToken stop = default)
     {
         var r = new LabRun(f.Snapshot(), t, seed); frame = Math.Max(1, frame);
         while (r.W.Tick < frame - 1 && !r.Over) { if ((r.W.Tick & 63) == 0) stop.ThrowIfCancellationRequested(); if (r.W.Tick == swapAt && swap != null) r.Swap(swap); r.Step(); }

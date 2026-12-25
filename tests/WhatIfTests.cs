@@ -80,6 +80,19 @@ public class WhatIfTests
         var r = new LabRun(f.Snapshot(), T, 0); while (Rifles(r).Count < 2 && r.W.Tick < 200 * 30) r.Step(); Assert.Equal(2, Rifles(r).Count); r.Swap(now.Packages); while (Rifles(r).Count < 5 && r.W.Tick < 300 * 30) r.Step(); Assert.True(Rifles(r).Count >= 5, "nobody new was trained"); Assert.All(Rifles(r), u => Assert.Equal("Edited", u.Package?.Name));
     }
 
+    /// <summary>What the base does by itself can be changed as well, from that moment on. Going back to how it was played means what the player had told it by then.</summary>
+    [Fact] public void OtherStandingOrdersCountFromThatMomentOn()
+    {
+        BuildPlan Only(UnitKind k) => new() { Name = k.ToString(), Lines = { new(PlanAct.Build) { Make = UnitKind.Barracks, UpTo = 1 }, new(PlanAct.Train) { Make = k, UpTo = 6 } } };
+        var sc = Skirmish.Make(Level.Recruit, Opening.Steady); sc.StartMinerals = 900; var w = sc.Build(T.Clone()); w.Issue(new(0, OrderKind.Idle, [], Plan: Only(UnitKind.Rifle), StandingOn: true)); while (w.Tick < 900) w.Step(); var played = LabFight.AsPlayed(sc, w.Log.ToArray(), w.Tick, T);
+        // Everybody who ever left the barracks counts. New units are sent forward one by one, and some of them have fallen before the next is ready.
+        var seen = new HashSet<int>(); string Next(LabRun r, int n) { var made = new List<UnitKind>(); foreach (var u in r.W.Units) seen.Add(u.Id); while (made.Count < n && !r.Over && r.W.Tick < 400 * 30) { r.Step(); foreach (var u in r.W.Units) if (seen.Add(u.Id) && u.Team == 0 && u.Kind.IsSoldier()) made.Add(u.Kind); } return string.Join(" ", made); }
+        var r = new LabRun(played.Snapshot(), T, 0); Assert.Equal("Rifle", Next(r, 1)); var same = new LabRun(played.Snapshot(), T, 0); while (same.W.Tick < r.W.Tick) same.Step();
+        same.Swap(played.Snapshot()); for (int i = 0; i < 300; i++) { r.Step(); same.Step(); Assert.Equal(See(Frame.Of(r.W)), See(Frame.Of(same.W))); }
+        // Two of the old kind may still be in the barracks when the orders change.
+        var now = played.Snapshot(); now.Plan = Only(UnitKind.Brawler); r.Swap(now); Assert.EndsWith("Brawler Brawler", Next(r, 5)); r.Swap(played.Snapshot()); Assert.EndsWith("Rifle Rifle", Next(r, 5));
+    }
+
     /// <summary>The lab asks with copies of the packages, as they are in the editor. Unchanged, they must give the reason for what the unit really did.</summary>
     [Fact] public void WhyIsAboutTheRulesAUnitIsRunning()
     {
