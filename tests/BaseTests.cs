@@ -134,15 +134,15 @@ public class BaseTests
         var plan = new BuildPlan(); plan.Lines.Add(new(PlanAct.HideWorkers)); var w = Skirmish.Versus(new BuildPlan(), plan, 1, .6f); Run(w, 5); var us = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Brawler, 0, w.Bases[1].Front + new Vector2(i, 0))).ToList();
         for (int i = 0; i < 60 * 30; i++) { if (i % 30 == 0 && w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos)) is { } prey) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), prey.Pos)); w.Step(); } Assert.True(Count(w, UnitKind.Worker, 1) >= 5, $"{Count(w, UnitKind.Worker, 1)} of 6 left");
     }
-    [Fact] public void WhoeverPutsUpATowerAgainstAFewStaysAtIt()
+    [Fact] public void WhoeverPutsUpWhatSavesTheBaseAgainstAFewStaysAtIt()
     {
-        // With everybody running, the tower that would have saved them was never finished. Against many it would not save anybody.
-        foreach (int many in new[] { 1, 6 })
+        // With everybody running, the tower or the barracks that would have saved them was never finished. Against many it would not save anybody.
+        foreach (var kind in new[] { UnitKind.Tower, UnitKind.Barracks }) foreach (int many in new[] { 1, 6 })
         {
-            var plan = new BuildPlan(); plan.Lines.Add(new(PlanAct.HideWorkers)); plan.Lines.Add(new(PlanAct.Build, new PlanWhen(PlanCond.UnderAttack)) { Make = UnitKind.Tower, Where = Macrocraft.Sim.Place.AtMinerals });
-            var w = Skirmish.Versus(new BuildPlan(), plan, 1, .6f); w.Minerals[1] = 100; Run(w, 5); var us = Enumerable.Range(0, many).Select(i => w.Spawn(UnitKind.Rifle, 0, w.Bases[1].Home + new Vector2(-9, i))).ToList(); foreach (var u in us) u.Package = Packages.Usual(u.Kind, false);
-            for (int i = 0; i < 25 * 30; i++) { if (i % 30 == 0) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos))?.Pos ?? w.Bases[1].Home)); w.Step(); }
-            Assert.Equal(many == 1, w.Has(UnitKind.Tower, 1));
+            var plan = new BuildPlan(); plan.Lines.Add(new(PlanAct.HideWorkers)); plan.Lines.Add(new(PlanAct.Build, new PlanWhen(PlanCond.UnderAttack)) { Make = kind, Where = kind == UnitKind.Tower ? Macrocraft.Sim.Place.AtMinerals : Macrocraft.Sim.Place.NearHome });
+            var w = Skirmish.Versus(new BuildPlan(), plan, 1, .6f); w.Minerals[1] = w.T[kind].Cost; for (int i = 0; i < 5; i++) w.Spawn(UnitKind.Worker, 1, w.Bases[1].Home + new Vector2(-3, i - 2)); Run(w, 5); var us = Enumerable.Range(0, many).Select(i => w.Spawn(UnitKind.Rifle, 0, w.Bases[1].Home + new Vector2(-9, i))).ToList(); foreach (var u in us) u.Package = Packages.Usual(u.Kind, false);
+            for (int i = 0; i < 40 * 30 && w.Winner < 0; i++) { if (i % 30 == 0) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos))?.Pos ?? w.Bases[1].Home)); w.Step(); }
+            Assert.True(many == 1 == w.Has(kind, 1), $"{kind} against {many}: {Count(w, UnitKind.Worker, 1)} of 11 workers left, {w.CountOf(kind, 1)} begun");
         }
     }
     public static IEnumerable<object[]> ReadyForRifles => new[] { (Level.Sergeant, Opening.Rush), (Level.Sergeant, Opening.Greedy), (Level.General, Opening.Rush), (Level.General, Opening.Greedy), (Level.General, Opening.Steady) }.Select(x => new object[] { x.Item1, x.Item2 });

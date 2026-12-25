@@ -43,7 +43,7 @@ public partial class Hud : Control
 
     public void ShowEnd(bool won)
     {
-        Refresh(); AddChild(_end = new ResultCard(_b, _b.Sc.FullBase ? SkirmishScreen.End(_b, won) : new EndPanel(_b, won)));
+        if (_b.Sc.FullBase) _sayFor = 0; /* In a small window the news would run on under the card. */ Refresh(); AddChild(_end = new ResultCard(_b, _b.Sc.FullBase ? SkirmishScreen.End(_b, won) : new EndPanel(_b, won)));
     }
 
     /// <summary>Where whatever stands on the right starts: the rules, one unit's reasons, a tip, or the orders if there is none of those.</summary>

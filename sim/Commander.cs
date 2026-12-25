@@ -153,20 +153,22 @@ public sealed partial class World
 
     /// <summary>The nearest enemy a worker should run from. Another worker is none, even if he stands in front of the soldiers.</summary>
     Unit? Danger(Unit w, float within) { Unit? best = null; foreach (var e in _seen[w.Team]) if (e.Alive && e.Kind != UnitKind.Worker && e.S.Threat >= .3f && Gap(w, e) is var d && d < within) { within = d; best = e; } return best; }
-    /// <summary>Somebody to put this up. For a tower against a few, that can be one of those who ran.</summary>
-    Unit? ForBuilding(int team, UnitKind k, Vector2 at) => SpareWorker(team, at) ?? (k == UnitKind.Tower && OnlyAFew(team) ? Units.Where(u => u.Team == team && u.Hiding && u.Job < 4).MinBy(u => Vector2.Distance(u.Pos, at)) : null);
-    /// <summary>Whether no more than three soldiers have come. Then a tower turns the fight, so it is worth a worker or two.</summary>
-    bool OnlyAFew(int team) { int n = 0; foreach (var e in _seen[team]) if (e.Alive && e.Kind.IsSoldier() && Units.Exists(b => b.Team == team && b.S.Building && Gap(b, e) < 14)) n++; return n < 4; }
+    /// <summary>What saves a base that has nobody to fight for it: a tower, or somewhere to train the first rifle.</summary>
+    bool SavesTheBase(int team, UnitKind? k) => k == UnitKind.Tower || k == UnitKind.Barracks && !Has(UnitKind.Barracks, team);
+    /// <summary>Somebody to put this up. Against a few, that can be one of those who ran, if it saves the others.</summary>
+    Unit? ForBuilding(int team, UnitKind k, Vector2 at) => SpareWorker(team, at) ?? (SavesTheBase(team, k) && OnlyAFew(team) ? Units.Where(u => u.Team == team && u.Hiding && u.Job < 4).MinBy(u => Vector2.Distance(u.Pos, at)) : null);
+    /// <summary>Whether one to three soldiers have come. Then a tower turns the fight, so it is worth a worker or two.</summary>
+    bool OnlyAFew(int team) { int n = 0; foreach (var e in _seen[team]) if (e.Alive && e.Kind.IsSoldier() && Units.Exists(b => b.Team == team && b.S.Building && Gap(b, e) < 14)) n++; return n is > 0 and < 4; }
     /// <summary>
     /// Workers with an enemy close by drop everything and run: to another depot, to a tower if only a few have come, or to the farthest corner of home, and on from there if somebody comes after them.
-    /// Whoever puts up a tower against a few stays at it, because that is what saves the others.
+    /// Against a few, whoever puts up a tower or the first barracks stays at it, because that is what saves the others.
     /// </summary>
     void Hide(int team)
     {
         if (HitsBack(team)) return; bool few = OnlyAFew(team);
         foreach (var w in Units)
         {
-            if (w.Team != team || w.Kind != UnitKind.Worker || w.Mission != null || (w.Order.Kind != OrderKind.Idle && !w.Hiding) || (w.Job >= 4 && (w.ByHand || few && (w.Plot?.Kind ?? Get(w.Site)?.Kind) == UnitKind.Tower))) continue; if (Danger(w, 7) is not { } foe) continue;
+            if (w.Team != team || w.Kind != UnitKind.Worker || w.Mission != null || (w.Order.Kind != OrderKind.Idle && !w.Hiding) || (w.Job >= 4 && (w.ByHand || few && SavesTheBase(team, w.Plot?.Kind ?? Get(w.Site)?.Kind)))) continue; if (Danger(w, 7) is not { } foe) continue;
             Unit? safe = null; foreach (var d in Units) if (d.Team == team && d.Kind == UnitKind.Depot && d.Ready && Vector2.Distance(d.Pos, foe.Pos) > 14 && (safe == null || Vector2.Distance(d.Pos, w.Pos) < Vector2.Distance(safe.Pos, w.Pos))) safe = d;
             var tower = !few || safe != null ? null : Units.Where(t => t.Team == team && t.Kind == UnitKind.Tower && t.Ready).MinBy(t => Vector2.Distance(t.Pos, w.Pos));
             var to = safe?.Pos ?? (tower != null ? tower.Pos + Dir(tower.Pos - foe.Pos) * (tower.S.Radius + 1.2f) : w.Pos + Away(w) * 9); if (w.Job >= 4) Drop(w); w.Job = 0; w.Hiding = true; w.Order = new() { Kind = OrderKind.Move, Point = Map.PushOut(to, w.S.Radius) };
