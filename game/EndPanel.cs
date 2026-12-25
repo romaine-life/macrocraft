@@ -1,0 +1,37 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>What happened and why, in a sentence or two and one line per squad, read from the recording.</summary>
+public partial class EndPanel : PanelContainer
+{
+    readonly BattleScreen _b; readonly bool _won; public EndPanel(BattleScreen b, bool won) { _b = b; _won = won; }
+    static readonly (string Name, Color C)[] Did = [("fighting", new("7cc576")), ("moving", new("6fa8dc")), ("backing off", new("d9b64a")), ("waiting", new("6b625a"))];
+
+    public override void _Ready()
+    {
+        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .97f }, 24, 0, Ui.Line)); var s = _b.Story!; var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
+        var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); int left = _b.World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); head.With(Ui.Label(_won ? "Won" : "Lost", 44, _won ? Ui.Good : Ui.Bad));
+        var facts = Ui.Label($"{_b.Sc.Title}   {Hud.Clock(_b.Now.Tick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
+        foreach (var line in s.Lines) v.AddChild(Ui.Label(line, 21, null, true)); if (s.Squads.Count > 0) v.AddChild(new Squads(s) { CustomMinimumSize = new(0, 30 + s.Squads.Count * 30) });
+        string? note = _b.TookOverAt is { } t ? (_won ? $"You took over at {Hud.Clock(t)}, so this one was practice. Now win it from the start." : $"You took over at {Hud.Clock(t)}. The way out may have been earlier.") : !_won && _b.Sc.Lesson != "" ? _b.Sc.Lesson : null; if (note != null) v.With(new HSeparator(), Ui.Label(note, 18, Ui.Dim, true));
+        if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent));
+        var all = Campaign.All.ToList(); int at = all.FindIndex(x => x.Id == _b.Sc.Id); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+        if (_won && _b.TookOverAt == null && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20));
+        row.With(Ui.Btn("Retry (Enter)", _b.Retry, 20), Ui.Btn(_won ? "Watch replay" : "See where it turned", () => { if (_won) _b.StartReplay(0); else { _b.StartReplay(0); _b.GoToTurn(); } }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20), Ui.Btn("Leave", Main.I.ShowMenu, 20)); AddChild(v.With(row));
+    }
+
+    sealed partial class Squads(Story s) : Control
+    {
+        public override void _Draw()
+        {
+            var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float w = Size.X; void T(float x, float y, string t, Color c, int size = 16, bool right = false) => DrawString(font, new(right ? x - font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X : x, y), t, HorizontalAlignment.Left, -1, size, c);
+            float a = 0, k = 320, d = 415, h = 500, bar = 525; T(k, 14, "left", Ui.Dim, 14, true); T(d, 14, "dealt", Ui.Dim, 14, true); T(h, 14, "taken", Ui.Dim, 14, true); float lx = bar; foreach (var (name, c) in Did) { DrawRect(new(lx, 4, 10, 10), c); T(lx + 15, 14, name, Ui.Dim, 14); lx += 27 + font.GetStringSize(name, HorizontalAlignment.Left, -1, 14).X; }
+            for (int i = 0; i < s.Squads.Count; i++)
+            {
+                var q = s.Squads[i]; float y = 24 + i * 30; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(a, y + 21, q.Name, Ui.Text); T(a + 110, y + 21, q.Package == "" ? "Manual" : q.Package, Ui.Dim); T(k, y + 21, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 21, $"{q.Dealt:0}", Ui.Text, 16, true); T(h, y + 21, $"{q.Taken:0}", Ui.Text, 16, true);
+                float x = bar, full = w - bar; if (q.Engaged < 1) { T(bar, y + 21, "never met the enemy", Ui.Dim); continue; }
+                foreach (var (share, c) in new[] { q.Fighting, q.Moving, q.Backing, q.Waiting }.Zip(Did, (n, e) => (n, e.C))) { float l = full * share; DrawRect(new(x, y + 8, Math.Max(0, l - 1), 15), c); if (l > 40) T(x + 6, y + 21, $"{share * 100:0}%", new(0, 0, 0, .75f), 13); x += l; }
+            }
+        }
+    }
+}

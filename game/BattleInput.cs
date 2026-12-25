@@ -1,0 +1,242 @@
+using Godot; using Macrocraft.Sim;
+using V2 = System.Numerics.Vector2;
+namespace Macrocraft.Game;
+
+// Mouse and keyboard in a fight. Selection and orders follow StarCraft 2 wherever it has an answer.
+public partial class BattleScreen
+{
+    public enum Cursor { None, Attack, Move, Patrol }
+
+    public readonly HashSet<int> Sel = new(); public readonly ControlGroups Groups = new();
+    /// <summary>In a mixed selection, the kind that package keys go to. Null means everyone.</summary>
+    public UnitKind? Kind;
+    public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
+    Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
+    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _acted; readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[4];
+    static double Clock => Time.GetTicksMsec() / 1000.0;
+    /// <summary>A package key is being held down and will be undone on release.</summary>
+    public bool Borrowing => _borrow.Any(Clock);
+
+    public override void _Input(InputEvent ev)
+    {
+        // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
+        if (ev is InputEventMouseMotion m)
+        {
+            _mouse = m.Position; if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
+            if (_dragFrom is { } a) Box(a, _mouse);
+        }
+        else if (ev is InputEventMouseButton { Pressed: false } b)
+        {
+            _mouse = b.Position; if (b.ButtonIndex == MouseButton.Middle) _grab = null;
+            if (b.ButtonIndex == MouseButton.Left && _dragFrom is { } from) { _dragFrom = null; Preview.Clear(); Select(from, b.Position, b.ShiftPressed, b.CtrlPressed); }
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent ev)
+    {
+        if (ev is InputEventMouseButton { Pressed: true } b) { _mouse = b.Position; Button(b); }
+        else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
+    }
+    public override void _Notification(int what)
+    {
+        // Alt-tabbing away swallows the release, so let go of everything.
+        if (what == NotificationApplicationFocusOut) { _borrow.Clear(); _visit.Clear(); _grab = null; _dragFrom = null; Preview.Clear(); }
+    }
+
+    void Button(InputEventMouseButton b)
+    {
+        switch (b.ButtonIndex)
+        {
+            case MouseButton.Middle: _grab = View.Ground(b.Position); break;
+            case MouseButton.WheelUp: View.ZoomTo = Math.Max(11, View.ZoomTo * .88f); break;
+            case MouseButton.WheelDown: View.ZoomTo = Math.Min(46, View.ZoomTo * 1.13f); break;
+            case MouseButton.Right: if (Aim != Cursor.None) { Aim = Cursor.None; break; } if (Under(b.Position, 1) is { } foe) Order(OrderKind.AttackUnit, World.Get(foe)?.Pos ?? default, foe, b.ShiftPressed); else Order(OrderKind.Move, View.Ground(b.Position), 0, b.ShiftPressed); break;
+            case MouseButton.Left: if (Aim != Cursor.None) Fire(View.Ground(b.Position), Under(b.Position, 1) ?? 0, b.ShiftPressed); else _dragFrom = b.Position; break;
+        }
+    }
+
+    /// <summary>The click after A, M or D, on the table or on the small map. Shift keeps the cursor for the next one.</summary>
+    public void Fire(V2 at, int foe, bool queue)
+    {
+        var aim = Aim; if (!queue) Aim = Cursor.None;
+        if (aim == Cursor.Move) Order(OrderKind.Move, at, 0, queue); else if (aim == Cursor.Patrol) Order(OrderKind.Attack, at, 0, queue, true); else if (foe != 0) Order(OrderKind.AttackUnit, World.Get(foe)?.Pos ?? at, foe, queue); else Order(OrderKind.Attack, at, 0, queue);
+    }
+
+    int? Under(Vector2 p, int team)
+    {
+        int? best = null; float bd = 14, px = View.PixelsPerUnit;
+        for (int i = 0; i < Now.Units.Length; i++)
+        {
+            var u = Now.Units[i]; if ((team >= 0 && u.Team != team) || (!Now.Seen[i] && !Replaying && !Over)) continue;
+            // Anywhere on the miniature counts, from its base to its head, with a little slack around it.
+            var foot = View.At(u.Id) is { } at ? View.Cam.UnprojectPosition(at) : View.Screen(u.Pos); var head = foot - new Vector2(0, (u.Kind.IsBuilding() ? 2.2f : 1.1f) * px * .55f);
+            float d = Geometry2D.GetClosestPointToSegment(p, foot, head).DistanceTo(p) - u.Radius * px; if (d < bd) { bd = d; best = u.Id; }
+        }
+        return best;
+    }
+    void Hover() { Hovered = _dragFrom != null || Main.Auto == null && GetViewport().GuiGetHoveredControl() != null ? 0 : Under(_mouse, Aim == Cursor.Attack ? 1 : -1) ?? 0; View.Hovered = Hovered; View.HoverHostile = Aim == Cursor.Attack; }
+
+    List<int> InBox(Vector2 a, Vector2 b)
+    {
+        var r = new Rect2(a, Vector2.Zero).Expand(b); var got = Now.Units.Where(u => u.Team == 0 && r.HasPoint(View.Screen(u.Pos, .4f))).ToList();
+        // Dragging a box over an army should not also pick up workers and buildings, nor workers their depot.
+        foreach (Func<UnitFrame, bool> want in new Func<UnitFrame, bool>[] { u => u.Kind.IsSoldier(), u => !u.Kind.IsBuilding() }) if (got.Any(want)) { got = got.Where(want).ToList(); break; }
+        return got.Select(u => u.Id).ToList();
+    }
+    void Box(Vector2 a, Vector2 b) { Preview.Clear(); if (a.DistanceTo(b) >= 8) Preview.UnionWith(InBox(a, b)); }
+    IEnumerable<int> Alike(UnitKind kind) { var view = GetViewport().GetVisibleRect(); return Now.Units.Where(u => u.Team == 0 && u.Kind == kind && view.HasPoint(View.Screen(u.Pos))).Select(u => u.Id); }
+
+    void Select(Vector2 a, Vector2 b, bool shift, bool ctrl)
+    {
+        ulong now = Time.GetTicksMsec(); List<int> got;
+        if (a.DistanceTo(b) >= 8) got = InBox(a, b);
+        else if (Under(b, Replaying ? -1 : 0) is { } id)
+        {
+            var kind = Now.Units.First(u => u.Id == id).Kind; bool twice = now - _clickAt < 350 && kind == _clickKind && _clickPos.DistanceTo(b) < 24; _clickAt = now; _clickPos = b; _clickKind = kind;
+            if (Replaying) { Sel.Clear(); Sel.Add(id); Follow = id; Watching = true; LookAtAction(false); return; }
+            if (ctrl || twice)
+            {
+                got = Alike(kind).ToList(); if (shift && ctrl && got.All(Sel.Contains)) { Sel.ExceptWith(got); Kind = null; return; }
+            }
+            else if (shift) { if (!Sel.Remove(id)) { Sel.RemoveWhere(x => World.Get(x) is not { Team: 0 }); Sel.Add(id); } Kind = null; return; }
+            else got = [id];
+        }
+        else if (Under(b, 1) is { } foe) { Sel.Clear(); Sel.Add(foe); Kind = null; return; }
+        else { if (Replaying) { Sel.Clear(); Follow = 0; } return; }
+        if (got.Count == 0) return;
+        Kind = null; if (!shift) Sel.Clear(); else Sel.RemoveWhere(x => World.Get(x) is not { Team: 0 }); Sel.UnionWith(got);
+    }
+
+    /// <summary>For the cards in the selection panel.</summary>
+    public void PickUnit(int id, bool shift, bool ctrl)
+    {
+        var kind = Now.Units.FirstOrDefault(u => u.Id == id).Kind; var same = Now.Units.Where(u => u.Kind == kind && Sel.Contains(u.Id)).Select(u => u.Id).ToList();
+        if (shift) Sel.ExceptWith(ctrl ? same : [id]); else { Sel.Clear(); Sel.UnionWith(ctrl ? same : [id]); } Kind = null;
+        if (Replaying) { Follow = id; Watching = true; }
+    }
+    public void PickSquad(int g, bool look, bool add = false)
+    {
+        IReadOnlySet<int> ids = g < 0 ? Loose().ToHashSet() : Groups[g]; if (ids.Count == 0) return; if (!add) Sel.Clear(); Sel.UnionWith(ids); Kind = null; Aim = Cursor.None; if (look) CenterOn(ids); if (Replaying && !look) { Watching = false; CenterOn(ids); }
+    }
+    /// <summary>Soldiers without a squad number: reinforcements, usually.</summary>
+    public IEnumerable<int> Loose() => Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && !Groups.Any(u.Id)).Select(u => u.Id);
+
+    /// <summary>For scripted runs: every squad attacks along its own row, and again whenever it runs out of orders.</summary>
+    public void OrderAtEnemies() => _hunt = true;
+    bool _hunt;
+    void Hunt()
+    {
+        foreach (var g in World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag))
+        {
+            var mid = g.Aggregate(V2.Zero, (a, u) => a + u.Pos) / g.Count(); var foe = World.Units.Where(u => u.Team == 1).MinBy(u => V2.Distance(u.Pos, mid));
+            if (Sc.Economy) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), Sc.Rally!.Value)); else if (foe != null) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos));
+        }
+    }
+
+    int[] Own() => Sel.Where(id => World.Get(id) is { Team: 0 }).ToArray();
+    /// <summary>Who a package key goes to.</summary>
+    int[] OwnKind() => Sel.Where(id => World.Get(id) is { Team: 0 } u && (Kind == null || u.Kind == Kind)).ToArray();
+
+    void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
+    {
+        if (Replaying || Over) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
+        Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, k == OrderKind.Move ? Ui.Good : Ui.Bad); Sfx.Play("order", .6f);
+    }
+    void Nobody() { _hud.Say("Nobody is selected."); }
+    /// <summary>An order that needs no place: stop or hold.</summary>
+    public void OrderNow(OrderKind k) => Order(k, default, 0, false);
+    public void StartAim(Cursor c) { if (Replaying || Over) return; if (Own().Length == 0) { Nobody(); return; } Aim = Aim == c ? Cursor.None : c; }
+
+    public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
+
+    public void UsePackage(int slot)
+    {
+        if (Replaying || Over) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) return; var ids = OwnKind(); if (ids.Length == 0) { Nobody(); return; }
+        _acted = true; Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)); Stamp(); Sfx.Play(slot < 0 ? "manual" : "package");
+    }
+    /// <summary>Gives back whatever each unit had before a held package key, unless it has been changed again since.</summary>
+    void GiveBack(Dictionary<int, Package?> was, Package? borrowed)
+    {
+        if (Replaying || Over) return; bool any = false;
+        foreach (var g in was.Where(x => World.Get(x.Key) is { } u && ReferenceEquals(u.Package, borrowed) && !ReferenceEquals(x.Value, borrowed)).GroupBy(x => x.Value, ReferenceEqualityComparer.Instance)) { Give(new(0, OrderKind.Idle, g.Select(x => x.Key).ToArray(), SetsPackage: true, Package: (Package?)g.Key)); any = true; }
+        if (any) { Stamp(); Sfx.Play("package", .7f); }
+    }
+
+    void Press(InputEventKey k)
+    {
+        var key = k.Keycode;
+        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else { Paused = !Paused && Started && !Over; _hud.ToggleMenu(); } return; }
+        if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) Retry(); else if (!Started) Begin(); return; }
+        if (key == Key.Space && !Started) { Begin(); return; }
+        if (_base != null && !Replaying && _base.Press(key)) return;
+        var (id, mod) = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Replaying ? KeyWhen.Replay : KeyWhen.Fight); if (id == null) return;
+        if (id.StartsWith("squad")) { Squad(id[^1] - '0', k); return; }
+        if (id.StartsWith("package")) { Lend(id, id[^1] - '1'); return; }
+        if (id.StartsWith("spot")) { Spot(id[^1] - '0', k.CtrlPressed); return; }
+        switch (id)
+        {
+            case "attack": StartAim(Cursor.Attack); break; case "move": StartAim(Cursor.Move); break; case "patrol": StartAim(Cursor.Patrol); break;
+            case "stop": Aim = Cursor.None; OrderNow(OrderKind.Idle); break; case "hold": Aim = Cursor.None; OrderNow(OrderKind.Hold); break;
+            case "ability": UseAbility(); break;
+            case "manual": Lend(id, -1); break; case "rules": ShowRules = !ShowRules; break;
+            case "army": Sel.Clear(); Kind = null; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); break;
+            case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); break;
+            case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
+            case "alert": GoToTrouble(); break;
+            case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; _hud.Refresh(); } break;
+            case "restart": Retry(); break;
+            case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
+            case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
+        }
+    }
+    void Release(InputEventKey k)
+    {
+        string? id = Keys.Map.Find(Keys.Name(k), false, false, false, Replaying ? KeyWhen.Replay : KeyWhen.Fight).Id; if (id == null) return;
+        if (id == "manual" || id.StartsWith("package")) { if (_borrow.Up(id, Clock) is { } was) GiveBack(was, id == "manual" ? null : Slots[id[^1] - '1']); }
+        else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before && _acted) { before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
+    }
+
+    /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
+    void Lend(string id, int slot)
+    {
+        if (Replaying || Over) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot);
+    }
+
+    void Squad(int g, InputEventKey k)
+    {
+        if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
+        {
+            if (Replaying) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
+            Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
+        }
+        Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
+        ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
+        if (!twice) { _visit.Down("squad" + g, Clock, new(Sel)); _acted = false; } PickSquad(g, twice);
+    }
+
+    void Spot(int i, bool save)
+    {
+        if (save) { _spots[i] = (new(View.Focus.X, View.Focus.Y), View.ZoomTo); _hud.Say($"View saved. {Keys.Map.Cap("spot" + i)} comes back here."); }
+        else if (_spots[i] is { } s) { LookAt(s.At); View.ZoomTo = s.Zoom; } else _hud.Say($"Nothing saved there yet. Ctrl+{Keys.Map.Cap("spot" + i)} saves this view.");
+    }
+
+    void GoToTrouble()
+    {
+        // The squad doing worst comes first, then any that is being hit, then the last place anyone was.
+        var bad = Groups.Keys.Select(g => Watches[g].State).Where(s => s.Hit && !OnScreen(s.Where)).OrderByDescending(s => s.Losing).ThenBy(s => s.Health).ToList();
+        if (bad.Count > 0) { LookAt(bad[0].Where); Alert = null; } else if (Alert is { } a) { LookAt(a); Alert = null; }
+    }
+}
+
+/// <summary>The player's keys, and how Godot names them.</summary>
+public static class Keys
+{
+    public static readonly KeyMap Map = new(); static readonly Dictionary<string, Key> Codes = new();
+    public static string Name(InputEventKey k)
+    {
+        // Shift can turn a number key into the sign above it, so numbers are read from where the key is.
+        if (k.PhysicalKeycode is >= Key.Key0 and <= Key.Key9 && k.Keycode is < Key.A or > Key.Z) return ((char)('0' + (int)(k.PhysicalKeycode - Key.Key0))).ToString();
+        return k.Keycode == Key.Backtab ? "Tab" : OS.GetKeycodeString(k.Keycode);
+    }
+    public static bool Down(string id) { string s = Map[id]; s = s[(s.LastIndexOf('+') + 1)..]; if (!Codes.TryGetValue(s, out var c)) Codes[s] = c = OS.FindKeycodeFromString(s); return Input.IsKeyPressed(c); }
+}

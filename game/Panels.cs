@@ -17,10 +17,11 @@ public partial class Sheet : CanvasLayer
     public static Sheet Controls()
     {
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 48);
-        cols.With(Block("Orders", ("Right-click", "Move, or attack the enemy clicked"), ("A, then click", "Attack: does whatever the package says"), ("S", "Stop"), ("H", "Hold position"), ("Shift", "Add the order after the current one")),
-            Block("Packages", ("Q  W  E  R", "Give the selected units that package"), ("T", "Manual: no package at all"), ("Tab", "Show what rule every unit is following"), ("F4", "Edit packages")),
-            Block("Squads and view", ("1 to 9", "Pick a squad. Twice to look at it"), ("Ctrl + number", "Make the selection that squad"), ("Double-click", "Pick every unit of that kind"), ("F2", "Pick the whole army"), ("Space", "Look where you're being hit"), ("Wheel, arrows", "Zoom, move the view")),
-            Block("Fight", ("P", "Pause. You can still give orders"), ("F5", "Start over"), ("Esc", "Menu"), ("F3", "Standing orders, in fights with a base"), ("Z X C V", "Train at the selected barracks"), ("F10", "Tuning")));
+        string K(string id) => Keys.Map.Cap(id); string q = string.Join("  ", Enumerable.Range(1, 4).Select(i => K("package" + i)));
+        cols.With(Block("Orders", ("Right-click", "Move, or attack the enemy clicked"), ($"{K("attack")}, then click", "Attack: does whatever the package says"), ($"{K("patrol")}, then click", "Patrol there and back"), (K("stop"), "Stop"), (K("hold"), "Hold position"), ("Shift", "Add the order after the ones before it"), ("On the small map", "Every order works there too")),
+            Block("Packages", (q, "Tap: the selected units switch to that package"), (K("manual"), "Manual: no package at all"), ("Hold any of those", "Borrow it: let go and they return to what they had"), (K("rules"), "Show what rule every unit is following"), ("F4", "Edit packages")),
+            Block("Squads", ("1 to 9", "Pick a squad. Twice to look at it"), ("Hold a number", "Give an order, let go, and your old selection is back"), ("Ctrl, Shift, Alt", "With a number: make that squad, add to it, or make it and leave the old one"), ("Double-click", "Pick every unit of that kind on screen"), (K("army"), "Pick the whole army"), (K("kind"), "In a mixed selection, aim package keys at one kind")),
+            Block("View and fight", (K("alert"), "Look where you're being hit"), (K("centre"), "Look at the selection"), ("Wheel, arrows, middle button", "Zoom, move, drag the view"), ($"Ctrl+{K("spot1")}, then {K("spot1")}", $"Save a view and come back to it. {K("spot2")} and {K("spot3")} too"), (K("pause"), "Pause. You can still give orders"), (K("restart"), "Start over"), ($"{K("orders")}  {string.Join("  ", Enumerable.Range(1, 4).Select(i => K("train" + i)))}", "In fights with a base: standing orders, and training")));
         return new Sheet("Controls", cols);
         static VBoxContainer Block(string name, params (string K, string T)[] rows)
         {
@@ -35,6 +36,6 @@ public partial class Sheet : CanvasLayer
         var vol = new HSlider { MinValue = 0, MaxValue = 1, Step = .05, Value = Sfx.Volume, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None }.Fill(); vol.ValueChanged += x => { Sfx.Volume = (float)x; Sfx.Play("click"); }; vol.DragEnded += _ => Profile.Save();
         var edge = new CheckButton { Text = "Move the view when the mouse touches the edge", ButtonPressed = Profile.I.EdgeScroll, FocusMode = Control.FocusModeEnum.None }; edge.Toggled += on => { Profile.I.EdgeScroll = on; Profile.Save(); };
         var full = new CheckButton { Text = "Full screen", ButtonPressed = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen, FocusMode = Control.FocusModeEnum.None }; full.Toggled += on => { DisplayServer.WindowSetMode(on ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized); Profile.I.FullScreen = on; Profile.Save(); };
-        return new Sheet("Settings", v.With(new HBoxContainer().With(Ui.Label("Volume"), vol), edge, full));
+        return new Sheet("Settings", v.With(new HBoxContainer().With(Ui.Label("Volume"), vol), edge, full, Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()))));
     }
 }

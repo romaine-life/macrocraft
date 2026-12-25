@@ -1,0 +1,204 @@
+using Godot; using Macrocraft.Sim;
+using V2 = System.Numerics.Vector2;
+namespace Macrocraft.Game;
+
+/// <summary>The bottom of the screen in a fight: small map, squads over the selection, and the command card. All of it sits on one grid.</summary>
+public static class Grid
+{
+    public const float Edge = 14, Gap = 8, Tall = 176, MapWide = 300, Cell = 112, CardWide = Cell * 5 + 4 * 4 + 16, TabTall = 52;
+    public static float MidLeft => Edge + MapWide + Gap; public static float MidWide(float screen) => screen - MidLeft - Edge - CardWide - Gap;
+}
+
+/// <summary>Something drawn by hand, on a panel, with places that can be clicked.</summary>
+public abstract partial class Drawn : Control
+{
+    protected readonly BattleScreen B; protected readonly List<(Rect2 R, Action<InputEventMouseButton> Go, string Tip)> Spots = new(); protected Vector2 At = new(-1, -1);
+    protected Drawn(BattleScreen b) { B = b; MouseExited += () => At = new(-1, -1); }
+    protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
+    public override void _Process(double d) { if (IsVisibleInTree()) QueueRedraw(); }
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseMotion m) At = m.Position;
+        if (e is InputEventMouseButton { Pressed: true } b) { if (b.ButtonIndex is MouseButton.Left or MouseButton.Right) { for (int i = Spots.Count - 1; i >= 0; i--) if (Spots[i].R.HasPoint(b.Position)) { Spots[i].Go(b); break; } AcceptEvent(); } }
+    }
+    public override string _GetTooltip(Vector2 at) { for (int i = Spots.Count - 1; i >= 0; i--) if (Spots[i].R.HasPoint(at)) return Spots[i].Tip; return ""; }
+    protected bool Over(Rect2 r) => r.HasPoint(At);
+    protected void Back(Rect2 r) { DrawRect(r, Ui.Panel with { A = .95f }); DrawRect(r, Ui.Line, false, 1); DrawLine(r.Position + new Vector2(1, 1.5f), r.Position + new Vector2(r.Size.X - 1, 1.5f), new(1, 1, 1, .07f)); }
+    /// <summary>Text on a baseline, cut with dots if it does not fit.</summary>
+    protected float Text(Vector2 at, string s, int size, Color c, float wide = -1, HorizontalAlignment side = HorizontalAlignment.Left)
+    {
+        float w = Font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X; if (wide > 0 && w > wide) { while (s.Length > 1 && Font.GetStringSize(s + "…", HorizontalAlignment.Left, -1, size).X > wide) s = s[..^1]; s = s.TrimEnd() + "…"; w = wide; }
+        if (side == HorizontalAlignment.Right) at.X -= w; else if (side == HorizontalAlignment.Center) at.X -= w / 2; DrawString(Font, at, s, HorizontalAlignment.Left, -1, size, c); return w;
+    }
+    protected void Bar(Rect2 r, float share, Color c) { DrawRect(r, new(0, 0, 0, .55f)); DrawRect(new(r.Position, new(r.Size.X * Math.Clamp(share, 0, 1), r.Size.Y)), c); }
+    protected static Color HealthTint(float s) => s < .35f ? Ui.Bad : s < .65f ? new("d9b64a") : Ui.Good;
+}
+
+/// <summary>One tab per numbered squad: how many are left, how healthy they are, what they are running, and whether they are in trouble.</summary>
+public partial class SquadTabs : Drawn
+{
+    public SquadTabs(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - Grid.TabTall; MouseFilter = MouseFilterEnum.Pass; }
+    // Only the tabs themselves are solid; the gaps between them are still the battlefield.
+    public override bool _HasPoint(Vector2 p) => Spots.Any(s => s.R.HasPoint(p));
+
+    public override void _Draw()
+    {
+        Spots.Clear(); var f = B.Now; var keys = B.Groups.Keys.Where(k => B.Groups.Ever(k).Count > 0).OrderBy(k => k == 0 ? 10 : k).ToList(); var loose = f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && !B.Groups.Any(u.Id)).ToList();
+        if (B.Replaying) loose.Clear(); int n = keys.Count + (loose.Count > 0 ? 1 : 0); if (n == 0) return; float w = Math.Min(188, (Size.X - (n - 1) * 6) / n), x = 0, blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .011f);
+        foreach (int g in keys)
+        {
+            var ids = B.Groups.Ever(g); var us = f.Units.Where(u => ids.Contains(u.Id)).ToList(); var s = B.Watches.TryGetValue(g, out var watch) ? watch.State : default;
+            Tab(new(x, 0, w, Size.Y), Keys.Map.Cap("squad" + g), us, s, us.Count > 0 && us.All(u => B.Sel.Contains(u.Id)), g, blink); x += w + 6;
+        }
+        if (loose.Count > 0) Tab(new(x, 0, w, Size.Y), "+", loose, new() { Alive = loose.Count, Size = loose.Count, Health = loose.Sum(u => u.Hp) / loose.Sum(u => u.MaxHp) }, loose.All(u => B.Sel.Contains(u.Id)), -1, blink);
+    }
+
+    static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", _ => "no orders" };
+    void Tab(Rect2 r, string key, List<UnitFrame> us, SquadState s, bool on, int g, float blink)
+    {
+        bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on) DrawRect(r, new(1, 1, 1, .06f)); if (Over(r)) DrawRect(r, new(1, 1, 1, .05f));
+        var edge = gone ? Ui.Line with { A = .5f } : s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .4f) : s.Hit ? Ui.Accent : on ? Colors.White with { A = .85f } : Ui.Line; DrawRect(r, edge, false, s.Losing || on ? 2 : 1); if (s.Losing) DrawRect(r, Ui.Bad with { A = .10f + .12f * blink });
+        var p = r.Position; var dim = gone ? new Color(Ui.Dim, .45f) : Ui.Dim; float nw = Text(p + new Vector2(10, 32), key, 24, gone ? dim : on ? Colors.White : Ui.Text);
+        float tx = 18 + nw, right = r.Size.X - 10; bool building = us.Count > 0 && us.All(u => u.Kind.IsBuilding());
+        string count = building ? $"{us.Count}" : $"{us.Count}/{s.Size}"; float cw = Text(p + new Vector2(right, 21), gone ? "gone" : count, 16, gone ? dim : Ui.Text, -1, HorizontalAlignment.Right);
+        if (!gone)
+        {
+            // Name the package most of the squad is running. A dot of another colour says some are on something else.
+            var by = us.GroupBy(u => u.Package, ReferenceEqualityComparer.Instance).Select(q => (P: (Package?)q.Key, N: q.Count())).OrderByDescending(q => q.N).ToList(); var pk = by[0].P; var tint = B.Tint(pk); string name = pk?.Name ?? (building ? "" : "Manual"); int slot = B.SlotOf(pk);
+            if (!small) { Text(p + new Vector2(tx, 21), name, 16, tint, right - cw - 8 - tx); string word = s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? "" : Doing(us); Text(p + new Vector2(tx, 38), word, 13, s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 ? B.Tint(by[1].P) : Ui.Dim, right - tx); }
+            else if (pk != null || !building) Text(p + new Vector2(right, 38), slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", 14, tint, -1, HorizontalAlignment.Right);
+            DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
+        }
+        Bar(new(p + new Vector2(3, r.Size.Y - 6), new(r.Size.X - 4, 5)), s.Health, HealthTint(s.Health));
+        Spots.Add((r, b => { if (b.ButtonIndex == MouseButton.Right || b.DoubleClick) B.PickSquad(g, true); else B.PickSquad(g, false, b.ShiftPressed); Sfx.Play("click", .5f); }, g < 0 ? "New units without a squad number. Click to select them, then Ctrl and a number to give them one." : "Click to select. Double-click to look at them."));
+    }
+}
+
+/// <summary>Who is selected, as a grid of portraits with their health. One unit on its own shows its numbers.</summary>
+public partial class SelectionPanel : Drawn
+{
+    readonly Portraits _faces;
+    public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+
+    public override void _Draw()
+    {
+        Spots.Clear(); Back(new(Vector2.Zero, Size)); var us = B.Now.Units.Where(u => B.Sel.Contains(u.Id)).OrderBy(u => u.Kind).ThenBy(u => u.Id).ToList();
+        if (us.Count == 0) { Text(new(18, 34), "Nobody selected", 18, Ui.Dim); Text(new(18, 58), "Drag a box around units, or press a squad's number.", 15, Ui.Dim with { A = .7f }); return; }
+        if (us.Count == 1) { One(us[0]); return; }
+        var kinds = us.GroupBy(u => u.Kind).ToList(); float x = 16;
+        // The heading doubles as the choice of kind that package keys go to.
+        foreach (var k in kinds)
+        {
+            string s = $"{k.Count()} {(k.Count() == 1 ? RuleText.TypeNoun(k.Key) : RuleText.TypeNames(k.Key))}"; bool on = B.Kind == k.Key, off = B.Kind != null && !on; float w = Font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X; Text(new(x, 27), s, 18, on ? Ui.Accent : off ? Ui.Dim with { A = .6f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
+            var kind = k.Key; if (kinds.Count > 1) Spots.Add((new(x - 6, 6, w + 12, 30), _ => B.Kind = B.Kind == kind ? null : kind, "Package keys go to this kind only.")); x += w + 26;
+        }
+        if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", 14, Ui.Dim, -1, HorizontalAlignment.Right);
+        var can = AbilityBar.Lines(us); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
+        while (true) { per = Math.Max(1, (int)((wide + 5) / (size + 5))); if (MathF.Ceiling(us.Count / (float)per) * (size + 5) - 5 <= high || size <= 24) break; size -= 2; }
+        for (int i = 0; i < us.Count; i++)
+        {
+            var u = us[i]; var r = new Rect2(16 + i % per * (size + 5), top + i / per * (size + 5), size, size); if (r.End.Y > Size.Y - 6 - foot) break; float share = u.Hp / u.MaxHp; bool off = B.Kind is { } only && u.Kind != only;
+            DrawRect(r, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Kind, u.Team), r, false, new Color(1, 1, 1, off ? .35f : 1)); if (share < .35f) DrawRect(r, Ui.Bad with { A = .22f }); Bar(new(r.Position + new Vector2(0, size - 4), new(size, 4)), share, u.Team == 1 ? Ui.Theirs : HealthTint(share)); DrawRect(new(r.Position, new(size, 2)), u.Team == 0 && !u.Kind.IsBuilding() ? B.Tint(u.Package) : Ui.Line);
+            DrawRect(r, Over(r) ? Ui.Text : new(0, 0, 0, .8f), false, 1); int id = u.Id; Spots.Add((r, b => B.PickUnit(id, b.ShiftPressed, b.CtrlPressed), ""));
+        }
+    }
+
+    /// <summary>Along the bottom: what the ability key would do right now.</summary>
+    float Ability(List<string> can)
+    {
+        if (can.Count == 0 || B.Replaying || B.Over) return 0; var r = new Rect2(1, Size.Y - 33, Size.X - 2, 32); DrawRect(r, new(1, 1, 1, .04f)); DrawLine(r.Position, r.Position + new Vector2(r.Size.X, 0), Ui.Line, 1); float x = 16;
+        foreach (string s in can) { x += Text(new(x, Size.Y - 11), Keys.Map.Cap("ability"), 18, Ui.Accent) + 10; x += Text(new(x, Size.Y - 11), s, 16, Ui.Text) + 34; } return 26;
+    }
+
+    void One(UnitFrame u)
+    {
+        float foot = Ability(AbilityBar.Lines([u]));
+        float share = u.Hp / u.MaxHp; var r = new Rect2(16, 14, Size.Y - 32 - foot, Size.Y - 32 - foot); DrawRect(r, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Kind, u.Team), r, false); DrawRect(r, Ui.Line, false, 1); float x = r.End.X + 20; var st = B.World.T[u.Kind];
+        Text(new(x, 38), st.Name, 24, u.Team == 0 ? Ui.Text : new("ffb59e")); Text(new(x, 62), $"{MathF.Ceiling(u.Hp):0} / {u.MaxHp:0} health", 16, Ui.Dim); Bar(new(x, 72, 260, 6), share, u.Team == 1 ? Ui.Theirs : HealthTint(share));
+        if (st.Damage > 0) Text(new(x, 104), $"Damage {st.Damage:0.#}   Reach {st.Range:0.#}   Speed {st.Speed:0.#}", 16, Ui.Dim);
+        if (u.Team == 0 && !u.Kind.IsBuilding()) Text(new(x, 130), u.Package == null ? "Manual: does only what you say" : $"Running {u.Package.Name}", 16, B.Tint(u.Package)); else if (u.Team == 1 && u.Package != null && (B.Replaying || Profile.Knows(B.Sc))) Text(new(x, 130), $"Running {u.Package.Name}: {u.Package.Note}", 16, Ui.Dim, Size.X - x - 16);
+    }
+}
+
+/// <summary>Package keys over order keys, laid out as they are on the keyboard.</summary>
+public partial class CommandCard : Drawn
+{
+    public CommandCard(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+
+    public override void _Draw()
+    {
+        Spots.Clear(); Back(new(Vector2.Zero, Size)); var f = B.Now; var sel = f.Units.Where(u => u.Team == 0 && B.Sel.Contains(u.Id) && (B.Kind == null || u.Kind == B.Kind)).ToList(); var army = f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); const float top = 104;
+        for (int i = 0; i < 5; i++)
+        {
+            int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null);
+            if (i < 4 && p == null || i == 4 && !some)
+            {
+                DrawRect(r, new(0, 0, 0, .28f)); DrawRect(r, Ui.Line with { A = .35f }, false, 1); Text(r.Position + new Vector2(10, 27), Keys.Map.Cap(id), 20, Ui.Dim with { A = .4f });
+                if (B.Sc.CanEdit && !B.Started && i < 4) { if (Over(r)) DrawRect(r, new(1, 1, 1, .05f)); Text(r.Position + new Vector2(10, 84), "Choose", 15, Ui.Dim); Spots.Add((r, _ => PackagesScreen.Toggle(), "Put a package on this key.")); } continue;
+            }
+            var tint = BattleScreen.SlotTint(slot); int using_ = sel.Count(u => ReferenceEquals(u.Package, p)), all = army.Count(u => ReferenceEquals(u.Package, p)); bool on = using_ > 0 && using_ == sel.Count;
+            DrawRect(r, on ? tint.Darkened(.72f) : using_ > 0 ? tint.Darkened(.84f) : new(1, 1, 1, .035f)); if (Over(r)) DrawRect(r, new(1, 1, 1, .06f)); DrawRect(r, on ? tint : Ui.Line, false, on ? 2 : 1);
+            Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0) Text(r.Position + new Vector2(Grid.Cell - 9, 26), all.ToString(), 16, Ui.Dim, -1, HorizontalAlignment.Right);
+            Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint);
+            Spots.Add((r, _ => B.UsePackage(slot), (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap the key to switch. Hold it to borrow the package until you let go."));
+        }
+        (string Id, string Name, bool On, Action Go, string Tip)[] orders = [("attack", "Attack", B.Aim == BattleScreen.Cursor.Attack, () => B.StartAim(BattleScreen.Cursor.Attack), "Then click. Units go there and do whatever their package says."), ("move", "Move", B.Aim == BattleScreen.Cursor.Move, () => B.StartAim(BattleScreen.Cursor.Move), "Then click. Right-clicking does the same."), ("patrol", "Patrol", B.Aim == BattleScreen.Cursor.Patrol, () => B.StartAim(BattleScreen.Cursor.Patrol), "Then click. Back and forth between here and there, attacking on the way."), ("stop", "Stop", false, () => B.OrderNow(OrderKind.Idle), "Forget every order."), ("hold", "Hold", sel.Count > 0 && sel.All(u => u.Order == OrderKind.Hold), () => B.OrderNow(OrderKind.Hold), "Stand here and shoot what comes in range.")];
+        for (int i = 0; i < 5; i++)
+        {
+            var (id, name, on, go, tip) = orders[i]; var r = new Rect2(8 + i * (Grid.Cell + 4), 8 + top + 6, Grid.Cell, Size.Y - top - 22); bool can = sel.Count > 0 && !B.Over; DrawRect(r, on ? Ui.Accent.Darkened(.7f) : new(1, 1, 1, .035f)); if (Over(r) && can) DrawRect(r, new(1, 1, 1, .06f)); DrawRect(r, on ? Ui.Accent : Ui.Line with { A = .7f }, false, on ? 2 : 1);
+            float w = Text(r.Position + new Vector2(10, 31), Keys.Map.Cap(id), 17, can ? Ui.Text : Ui.Dim with { A = .5f }); Text(r.Position + new Vector2(18 + w, 31), name, 16, can ? Ui.Dim : Ui.Dim with { A = .5f }, Grid.Cell - 24 - w); Spots.Add((r, _ => go(), tip));
+        }
+    }
+    void Wrapped(Rect2 r, string s, Color c)
+    {
+        // Two short lines read better than one cut off.
+        float wide = Grid.Cell - 18; if (Font.GetStringSize(s, HorizontalAlignment.Left, -1, 17).X <= wide || !s.Contains(' ')) { Text(r.Position + new Vector2(10, 88), s, 17, c, wide); return; }
+        int cut = s.IndexOf(' '); for (int i = cut + 1; i < s.Length; i++) if (s[i] == ' ' && Font.GetStringSize(s[..i], HorizontalAlignment.Left, -1, 17).X <= wide) cut = i;
+        Text(r.Position + new Vector2(10, 67), s[..cut], 17, c, wide); Text(r.Position + new Vector2(10, 88), s[(cut + 1)..], 17, c, wide);
+    }
+}
+
+public partial class Minimap : Drawn
+{
+    readonly float _k; readonly Vector2 _off; bool _held;
+    public Minimap(BattleScreen b) : base(b)
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft); float high = Grid.Tall + Grid.Gap + Grid.TabTall; OffsetLeft = Grid.Edge; OffsetRight = Grid.Edge + Grid.MapWide; OffsetBottom = -Grid.Edge; _k = Math.Min((Grid.MapWide - 12) / b.Sc.Width, (high - 12) / b.Sc.Height);
+        // Never lower than the panels beside it, taller only if the map is.
+        float h = Math.Max(Grid.Tall, b.Sc.Height * _k + 12); OffsetTop = -Grid.Edge - h; _off = new((Grid.MapWide - b.Sc.Width * _k) / 2, (h - b.Sc.Height * _k) / 2);
+    }
+    V2 Ground(Vector2 p) => new(Math.Clamp((p.X - _off.X) / _k, 0, B.Sc.Width), Math.Clamp((p.Y - _off.Y) / _k, 0, B.Sc.Height)); public Vector2 Spot(V2 g) => P(g); Vector2 P(V2 g) => new(_off.X + g.X * _k, _off.Y + g.Y * _k);
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b)
+        {
+            if (b.Pressed && B.Aim != BattleScreen.Cursor.None) B.Fire(Ground(b.Position), 0, b.ShiftPressed); else { _held = b.Pressed; if (_held) Look(b.Position); } AcceptEvent();
+        }
+        else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } r) { if (B.Aim != BattleScreen.Cursor.None) B.Aim = BattleScreen.Cursor.None; else B.OrderFromMap(Ground(r.Position), r.ShiftPressed); AcceptEvent(); }
+        else if (e is InputEventMouseMotion m && _held) Look(m.Position);
+    }
+    void Look(Vector2 p) { var g = Ground(p); B.LookAt(new(g.X, g.Y + B.View.Zoom * .06f)); }
+    public override void _Draw()
+    {
+        Back(new(Vector2.Zero, Size)); DrawRect(new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), new("2f3a2c")); foreach (var w in B.Sc.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * _k), new("6d6a60"));
+        foreach (var m in B.Sc.Minerals) DrawRect(new(P(m) - new Vector2(2, 2), new(4, 4)), new("58d6dc"));
+        var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.Replaying || B.Over) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
+        var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
+        float beat = Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
+        if (B.Alert is { } a && !B.OnScreen(a)) DrawArc(P(a), 5 + 8 * beat, 0, MathF.Tau, 24, Ui.Bad with { A = 1 - beat }, 2, true);
+    }
+}
+
+/// <summary>Small pictures of the miniatures themselves, each rendered once.</summary>
+public partial class Portraits : Node
+{
+    readonly Dictionary<(UnitKind, int), SubViewport> _all = new();
+    public Texture2D Of(UnitKind k, int team)
+    {
+        if (_all.TryGetValue((k, team), out var have)) return have.GetTexture();
+        var v = _all[(k, team)] = new SubViewport { Size = new(144, 144), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X }; AddChild(v); float r = k.IsBuilding() ? 1.5f : .42f, h = k.IsBuilding() ? 1.1f : .78f;
+        v.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("b8c8de"), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4 } });
+        v.AddChild(new DirectionalLight3D { RotationDegrees = new(-38, -40, 0), LightEnergy = 1.9f, LightColor = new("ffe9cc") }); v.AddChild(new DirectionalLight3D { RotationDegrees = new(-20, 150, 0), LightEnergy = .7f, LightColor = new("9fc0ff") });
+        var m = Models.Build(k, team, r); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); v.AddChild(m.Root); var at = new Vector3(0, h, 0); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = k.IsBuilding() ? 4.4f : 1.95f, Position = at + new Vector3(0, 2.2f, 5) }; v.AddChild(cam); cam.LookAtFromPosition(cam.Position, at); cam.MakeCurrent(); return v.GetTexture();
+    }
+}

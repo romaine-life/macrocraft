@@ -10,22 +10,15 @@ public partial class BattleScreen
         var ids = Own().Where(id => World.Get(id) is { } u && AbilityBar.Has(u.Kind)).ToArray(); if (ids.Length == 0 || Replaying || Over) return; if (!Started) Begin();
         // A medic needs a friend under the mouse; the others only need a place.
         int friend = ids.Any(id => World.Get(id)!.Kind == UnitKind.Medic) ? Under(_mouse, 0) ?? 0 : 0; var at = View.Ground(_mouse);
-        World.Issue(new(0, OrderKind.Ability, ids, at, friend)); if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
+        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
     }
 }
 
-/// <summary>What the ability key does for the units selected, and how many can do it now.</summary>
-public partial class AbilityBar : PanelContainer
+/// <summary>What the ability key does for the units selected, and how many can do it now. Shown in the selection panel.</summary>
+public static class AbilityBar
 {
     public static bool Has(UnitKind k) => k is UnitKind.Keg or UnitKind.Harpooner or UnitKind.Medic or UnitKind.Jammer;
-    readonly BattleScreen _b; readonly VBoxContainer _rows = new(); string _shown = "";
-    public AbilityBar(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .88f }, 9, 5, Ui.Line)); AddChild(_rows); _rows.AddThemeConstantOverride("separation", 0); Visible = false; }
-    public override void _Ready() { SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); GrowHorizontal = GrowDirection.Both; GrowVertical = GrowDirection.Begin; OffsetBottom = OffsetTop = -92; }
-    public override void _Process(double dt)
-    {
-        var us = _b.Replaying || _b.Over ? [] : _b.Now.Units.Where(u => u.Team == 0 && Has(u.Kind) && _b.Sel.Contains(u.Id)).GroupBy(u => u.Kind).Select(g => Says(g.Key, g.ToList())).ToList(); Visible = us.Count > 0; string all = string.Join("\n", us); if (all == _shown) return; _shown = all;
-        _rows.Clear(); foreach (var s in us) _rows.AddChild(new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Label("F", 22, Ui.Accent), Ui.Label(s, 17))); ResetSize();
-    }
+    public static List<string> Lines(IEnumerable<UnitFrame> selected) => selected.Where(u => u.Team == 0 && Has(u.Kind)).GroupBy(u => u.Kind).Select(g => Says(g.Key, g.ToList())).ToList();
     static string Says(UnitKind k, List<UnitFrame> us)
     {
         int ready = us.Count(u => u.AbilityLeft <= 0);

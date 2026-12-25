@@ -16,8 +16,8 @@ public partial class BasePanel : Control
     public override void _Ready()
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme;
-        _trainBox = new PanelContainer { Visible = false }; AddChild(_trainBox.With(_train)); _trainBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _trainBox.GrowHorizontal = GrowDirection.Both; _trainBox.GrowVertical = GrowDirection.Begin; _trainBox.OffsetBottom = _trainBox.OffsetTop = -104;
-        _ordersBox = new PanelContainer { CustomMinimumSize = new(470, 0), Position = new(12, 122), Visible = false }; AddChild(_ordersBox.With(_orders)); Build(); if (_list.Count > 0) Send();
+        _trainBox = new PanelContainer { Visible = false }; AddChild(_trainBox.With(_train)); _trainBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _trainBox.GrowHorizontal = GrowDirection.Both; _trainBox.GrowVertical = GrowDirection.Begin; _trainBox.OffsetBottom = _trainBox.OffsetTop = -258;
+        _ordersBox = new PanelContainer { CustomMinimumSize = new(470, 0), Position = new(14, 62), Visible = false }; AddChild(_ordersBox.With(_orders)); Build(); if (_list.Count > 0) Send();
     }
 
     public void Toggle() { _ordersBox.Visible = !_ordersBox.Visible; Sfx.Play("click"); }

@@ -6,7 +6,7 @@ public static class Sfx
 {
     static readonly Dictionary<string, List<AudioStreamWav>> Bank = new(); static readonly List<AudioStreamPlayer> Fight = new(), Desk = new(); static readonly Dictionary<string, ulong> Last = new(); static readonly Random Rng = new();
     static int _fight, _desk; public static float Volume = 0.7f;
-    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose"]; const int Sides = 5;
+    static readonly string[] OnDesk = ["click", "hover", "order", "package", "manual", "win", "lose", "alert"]; const int Sides = 5;
 
     public static void Init(Node host)
     {

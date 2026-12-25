@@ -16,7 +16,7 @@ public partial class WhyPanel : PanelContainer
     public override void _ExitTree() => Showing = false;
     public override void _Process(double dt)
     {
-        int id = _b.Sel.Count == 1 ? _b.Sel.First() : 0; bool on = id != 0 && _b.Now.Tick > 0 && (_b.Replaying || _b.Over || _b.Paused); var at = _b.Now.Units.FirstOrDefault(u => u.Id == id); if (at.Id == 0 || !at.Kind.IsSoldier()) on = false;
+        int id = _b.Sel.Count == 1 ? _b.Sel.First() : 0; bool on = id != 0 && _b.Now.Tick > 0 && (_b.Replaying || !_b.Over && _b.Paused); var at = _b.Now.Units.FirstOrDefault(u => u.Id == id); if (at.Id == 0 || !at.Kind.IsSoldier()) on = false;
         Visible = Showing = on; if (!on) return; Fit(); int tick = _b.Now.Tick;
         if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else { _got = j.Result; _gotTick = _asked.Tick; _shown = (-1, 0); } }
         if (_gotTick != tick && _job == null) { _asked = (tick, id); var log = _b.World.Log.ToArray(); var t = _b.World.T.Clone(); var f = _b.Now; var sc = _b.Sc; _job = Task.Run(() => Moment.Of(sc, t, log, f)); }
@@ -31,8 +31,8 @@ public partial class WhyPanel : PanelContainer
         else if (_got.TryGetValue(u.Id, out var th)) Tell(_v, th);
         Fit();
     }
-    /// <summary>As tall as its words need, clear of the bars at the top and bottom of the screen.</summary>
-    void Fit() { var room = GetViewportRect().Size; const float w = 480; float h = Math.Min(room.Y - 220, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - 14, 14); Size = new(w, h); }
+    /// <summary>As tall as its words need, standing on the command card.</summary>
+    void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Edge + Grid.Tall + Grid.Gap; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); }
 
     /// <summary>A whole explanation as text.</summary>
     public static void Tell(VBoxContainer v, Thinking th)

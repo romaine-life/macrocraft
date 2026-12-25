@@ -34,6 +34,8 @@ public sealed class ControlGroups
     }
     /// <summary>Forget the dead. The squad keeps its number, so its card can say it is gone.</summary>
     public void Prune(Func<int, bool> alive) { foreach (var s in _all.Values) s.RemoveWhere(id => !alive(id)); }
+    /// <summary>Back to everyone who was ever in, for going back to a moment when they were alive.</summary>
+    public void Revive(Func<int, bool> alive) { foreach (var (g, s) in _all) { s.Clear(); s.UnionWith(_ever[g].Where(alive)); } }
     public bool Any(int id) { foreach (var s in _all.Values) if (s.Contains(id)) return true; return false; }
 }
 

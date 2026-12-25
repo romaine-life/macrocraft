@@ -1,0 +1,57 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>Replay controls, with the whole fight drawn as the balance of strength over time.</summary>
+public partial class ReplayBar : PanelContainer
+{
+    readonly BattleScreen _b; readonly List<(Button B, float S)> _speeds = new(); Button _play = null!, _watch = null!; Label _clock = null!;
+    public ReplayBar(BattleScreen b) => _b = b;
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 12, 0, Ui.Line));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 10); AddChild(v.With(row, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }));
+        row.With(new IconBtn(Glyph.StepBack, $"Step back ({Keys.Map.Cap("back")}). With Shift, a second at a time.", () => _b.Step(-3), 40), _play = Ui.Btn("Pause", _b.PlayPause, 16), new IconBtn(Glyph.StepOn, $"Step forward ({Keys.Map.Cap("on")}). With Shift, a second at a time.", () => _b.Step(3), 40)); _play.CustomMinimumSize = new(82, 0);
+        foreach (var (s, t) in new[] { (.25f, "¼"), (.5f, "½"), (1f, "1"), (2f, "2"), (4f, "4") }) { var x = Ui.Btn(t, () => _b.SetSpeed(s), 16, "Speed"); row.AddChild(x); _speeds.Add((x, s)); }
+        row.With(_clock = Ui.Label("", 16, Ui.Dim).Fill()); _clock.HorizontalAlignment = HorizontalAlignment.Center;
+        row.With(_watch = Ui.Btn("Follow the fight", () => { _b.Watching = !_b.Watching; _b.Follow = 0; }, 16, "Keeps the camera on the fighting. Click a unit to follow that one."), Ui.Btn("Where it turned", _b.GoToTurn, 16, $"Jump to the moment the losing side started to slide ({Keys.Map.Cap("turned")})."));
+    }
+    static void Light(Button b, bool on) { if (on) b.AddThemeColorOverride("font_color", Ui.Accent); else b.RemoveThemeColorOverride("font_color"); }
+    public void Tick()
+    {
+        _play.Text = _b.Paused ? "Play" : "Pause"; foreach (var (b, s) in _speeds) Light(b, s == _b.Speed); Light(_watch, _b.Watching); float t = _b.Now.Tick * World.Dt, all = _b.Rec.Frames[^1].Tick * World.Dt; _clock.Text = $"{Hud.Clock(t)} of {Hud.Clock(all)}";
+    }
+
+    sealed partial class Timeline : Drawn
+    {
+        Vector2[] _line = []; List<(float X, bool Ours)> _deaths = new(); float _for; bool _held; public Timeline(BattleScreen b) : base(b) { TooltipText = "Click or drag to go to any moment."; }
+        float X(int i) => i / (float)Math.Max(1, B.Rec.Frames.Count - 1) * Size.X;
+        void Go(float x) { bool play = !B.Paused; B.Seek((int)(Math.Clamp(x / Size.X, 0, 1) * (B.Rec.Frames.Count - 1))); B.Paused = !play; }
+        public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m) { At = m.Position; if (_held) Go(m.Position.X); } }
+        public override void _Draw()
+        {
+            var fr = B.Rec.Frames; float h = Size.Y;
+            if (_for != Size.X * 100000 + fr.Count)
+            {
+                _for = Size.X * 100000 + fr.Count; int n = (int)Math.Max(2, Size.X / 2); _line = new Vector2[n]; for (int i = 0; i < n; i++) { var f = fr[(int)(i / (n - 1f) * (fr.Count - 1))]; float s = f.Strength0 + f.Strength1 <= 0 ? .5f : f.Strength0 / (f.Strength0 + f.Strength1); _line[i] = new(i / (n - 1f) * Size.X, h * s); }
+                _deaths = fr.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Death).Select(e => (X(i), e.Other == 0))).ToList();
+            }
+            DrawRect(new(Vector2.Zero, Size), Ui.Theirs.Darkened(.45f)); DrawColoredPolygon([.. _line, new(Size.X, 0), Vector2.Zero], Ui.Mine.Darkened(.35f)); DrawPolyline(_line, new(1, 1, 1, .55f), 1.2f, true); DrawLine(new(0, h / 2), new(Size.X, h / 2), new(1, 1, 1, .22f), 1);
+            foreach (var (x, ours) in _deaths) DrawRect(new(x - 1, ours ? 0 : h - 9, 2, 9), ours ? new("bcdcff") : new("ffc3ae"));
+            float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 80; Text(new(turn + (right ? -7 : 7), h - 14), "turned", 14, Ui.Accent, -1, right ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            DrawRect(new(at - 1.5f, -3, 3, h + 6), Colors.White); DrawColoredPolygon([new(at - 6, -4), new(at + 6, -4), new(at, 4)], Colors.White); DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
+            if (At.X >= 0) { DrawLine(new(At.X, 0), new(At.X, h), new(1, 1, 1, .4f), 1); Text(new(Math.Clamp(At.X, 20, Size.X - 20), 15), Hud.Clock(At.X / Size.X * fr[^1].Tick * World.Dt), 14, Colors.White, -1, HorizontalAlignment.Center); }
+        }
+    }
+}
+
+/// <summary>Where the command card is during a fight: what to do with the moment being watched.</summary>
+public partial class ReplayActions : PanelContainer
+{
+    readonly BattleScreen _b; public ReplayActions(BattleScreen b) => _b = b;
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 14, 0, Ui.Line));
+        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); var row = new HBoxContainer(); var take = Ui.Btn($"Take over from here ({Keys.Map.Cap("takeover")})", _b.TakeOver, 20, "The fight goes back to this moment, paused, with everyone where they stand.");
+        AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 15, Ui.Dim, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"Retry ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.ShowMenu, 16).Fill())));
+    }
+}

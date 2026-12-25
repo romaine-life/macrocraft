@@ -5,10 +5,10 @@ namespace Macrocraft.Game;
 /// <summary>Draws recorded frames as a war table. Knows nothing about input or rules.</summary>
 public partial class BattleView : Node3D
 {
-    public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21;
+    public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21, ZoomTo = 21;
     readonly Dictionary<int, UnitView> _views = new(); readonly List<Fallen> _fallen = new(); readonly List<(V2 P, Color C, float T)> _pings = new();
-    readonly Dictionary<int, UnitFrame> _old = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
-    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(); Effects _fx = null!; bool _jumped;
+    readonly Dictionary<int, UnitFrame> _old = new(), _before = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
+    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(), Preview = new(); public int Hovered; /* How far past the edge of the table the camera may go. */ public float Slack; public bool HoverHostile; public Func<Package?, Color>? PackageTint; Effects _fx = null!; bool _jumped;
 
     sealed class UnitView
     {
@@ -56,11 +56,11 @@ public partial class BattleView : Node3D
         return _room = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = ImageTexture.CreateFromImage(i) }, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality };
     }
 
-    void PlaceCamera(float dt)
+    public void PlaceCamera(float dt)
     {
         // Stop before the view is mostly bare table.
         static float Keep(float v, float lo, float hi, float mid) => lo < hi ? Math.Clamp(v, lo, hi) : mid;
-        Focus = new(Keep(Focus.X, Zoom * .4f, _w - Zoom * .4f, _w / 2), Keep(Focus.Y, Zoom * .26f, _h - Zoom * .2f, _h / 2)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
+        Focus = new(Keep(Focus.X, Zoom * .4f, _w - Zoom * .4f, _w / 2), Keep(Focus.Y, Zoom * .26f, _h - Zoom * .2f + Slack, _h / 2)); _shake = MathF.Max(0, _shake - dt * 2.6f); float ms = Time.GetTicksMsec();
         var off = new Vector3(MathF.Sin(ms * .07f), MathF.Cos(ms * .09f), 0) * _shake * _shake * .14f;
         Cam.Position = new Vector3(Focus.X, Zoom * .86f, Focus.Y + Zoom * .56f) + off; Cam.RotationDegrees = new(-57, 0, 0);
     }
@@ -70,14 +70,18 @@ public partial class BattleView : Node3D
     {
         var o = Cam.ProjectRayOrigin(screen); var d = Cam.ProjectRayNormal(screen); float t = d.Y < -1e-4f ? -o.Y / d.Y : 0; var p = o + d * t; return new(p.X, p.Z);
     }
+    /// <summary>How big one unit of ground is in the middle of the screen.</summary>
+    public float PixelsPerUnit => GetViewport().GetVisibleRect().Size.Y / (2 * MathF.Tan(Mathf.DegToRad(Cam.Fov / 2)) * MathF.Max(1, Zoom * 1.026f));
     public Vector2 Screen(V2 p, float y = 0) => Cam.UnprojectPosition(W(p, y));
     public Vector3? At(int id) => _views.TryGetValue(id, out var v) ? v.At : null;
 
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
     public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
 
-    public void Draw(Frame a, Frame b, float k, float dt, bool showAll)
+    /// <param name="k">How far from a to b. Below zero means b was brought forward for an order: everyone else is still on the way from <paramref name="older"/> to a.</param>
+    public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
     {
+        _before.Clear(); if (k < 0 && older != null) foreach (var u in older.Units) _before[u.Id] = u;
         PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime());
         _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
@@ -86,15 +90,18 @@ public partial class BattleView : Node3D
             if (!_views.TryGetValue(f.Id, out var v)) { v = _views[f.Id] = new() { M = Models.Build(f.Kind, f.Team, f.Radius), Yaw = f.Facing, F = f }; AddChild(v.M.Root); }
             var p0 = _old.TryGetValue(f.Id, out var o) ? o.Pos : f.Pos; bool moving = (f.Pos - p0).LengthSquared() > 1e-5f, building = f.Kind.IsBuilding();
             // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
-            if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
-            v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
+            if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = PackageTint?.Invoke(f.Package) ?? (f.Package == null ? new("e8eef2") : Ui.Accent); }
+            v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
             if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
             if (vis && f.Making > 0 && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
             if (f.Hp < f.MaxHp * .995f) _fx.Flat(Shape.Gauge, v.At + new Vector3(0, building ? .18f : .15f, 0), f.Radius * 1.02f, f.Team == 0 ? new("5cc0ff") : new("ff8a4a"), f.Hp / f.MaxHp, 0, 1.15f);
             bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
+            // A thin ring in the package's colour, so squads can be told apart by what they are running.
+            if (f.Team == 0 && f.Package != null && !building && PackageTint != null) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .025f, 0), f.Radius * 1.62f, PackageTint(f.Package) with { A = .55f }, .05f, .2f, .9f);
             if (picked) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
+            else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : new("ff8a66", .85f), .07f, .3f, 1);
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }

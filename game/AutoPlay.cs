@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | latency N (times N orders) | snappy 0/1 | mouse X,Y
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -46,6 +46,13 @@ public partial class AutoPlay : Node
             case "attackall": foreach (var g in Battle!.World.StartGroups) { Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Battle.OrderAtEnemies(); } Key("F2", true); Key("F2", false); break;
             case "box": { var v = GetViewport().GetVisibleRect().Size; Drag(new(20, 120), new(v.X - 20, v.Y - 170)); _wait = .1; break; }
             case "until": if (Battle is { Over: false } && IsInstanceValid(Battle)) { _steps.Enqueue("until"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
+            case "sel": Click(World(arg), MouseButton.Left); _wait = .05; break;
+            case "mouse": Motion(P(arg)); break;
+            case "centre": { var p = P(arg); Battle!.LookAt(new(p.X, p.Y)); _wait = .05; break; }
+            case "map": { var ab = arg.Split(' '); var m = All<Minimap>()[0]; Click(m.GetGlobalRect().Position + m.Spot(new(P(ab[0]).X, P(ab[0]).Y)), ab.Length > 1 ? MouseButton.Right : MouseButton.Left); _wait = .05; break; }
+            case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
+            case "snappy": BattleScreen.Snappy = arg == "1"; break;
+            case "latency": Time_(int.Parse(arg)); _wait = int.Parse(arg) * .13 + .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
@@ -59,6 +66,17 @@ public partial class AutoPlay : Node
         var m = new Matchup(); var sides = s.Split(" v "); for (int t = 0; t < 2; t++) foreach (var q in sides[t].Split(',')) { var w = q.Trim().Split(' '); var k = Enum.Parse<UnitKind>(w[0]); (t == 0 ? m.Ours : m.Theirs).Add(new() { Kind = k, Count = int.Parse(w[1]), Package = Packages.Usual(k, t == 1) }); }
         return m.Build().Scenario;
     }
+    /// <summary>Gives orders at odd moments and reports how long each took to be acted on and to be drawn.</summary>
+    async void Time_(int n)
+    {
+        var act = new List<double>(); var draw = new List<double>(); var b = Battle!; var rng = new Random(5); bool q = false;
+        for (int i = 0; i < n && IsInstanceValid(b) && !b.Over; i++)
+        {
+            await ToSignal(GetTree().CreateTimer(.08 + rng.NextDouble() * .05), SceneTreeTimer.SignalName.Timeout); ulong t = Godot.Time.GetTicksUsec(); q = !q; if (i % 3 == 0) Click(World($"{20 + i % 7},{12 + i % 5}"), MouseButton.Right); else { Key(q ? "Q" : "T", true); Key(q ? "Q" : "T", false); }
+            for (int f = 0; f < 8 && (b.DrawnAt < t); f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (b.DrawnAt >= t) { act.Add((b.ActedAt - t) / 1000.0); draw.Add((b.DrawnAt - t) / 1000.0); }
+        }
+        if (act.Count == 0) { GD.PushError("Nothing was timed."); return; } act.Sort(); draw.Sort(); GD.Print($"auto: {act.Count} orders, {(BattleScreen.Snappy ? "step brought forward" : "waiting for the step")}: acted on after {act.Average():0.0} ms (worst {act[^1]:0.0}), drawn after {draw.Average():0.0} ms (worst {draw[^1]:0.0}), {Engine.GetFramesPerSecond()} frames a second");
+    }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }
     static Vector2 World(string s) { var p = P(s); return Battle!.View.Screen(new V2(p.X, p.Y)); }
@@ -66,8 +84,8 @@ public partial class AutoPlay : Node
 
     static void Key(string k, bool down)
     {
-        bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
-        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift });
+        bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"), alt = k.StartsWith("Alt+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
+        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift, AltPressed = alt });
     }
     // Positions are in game units; input events arrive in window pixels.
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;

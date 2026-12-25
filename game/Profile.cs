@@ -12,6 +12,8 @@ public sealed class Profile
     /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
     public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
+    /// <summary>Keys the player has changed.</summary>
+    public Dictionary<string, string> Keys { get; set; } = new();
 
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
     /// <summary>Scripted runs use their own save so they never touch the player's.</summary>
@@ -22,10 +24,11 @@ public sealed class Profile
         try { if (FileAccess.FileExists(Path)) I = JsonSerializer.Deserialize<Profile>(FileAccess.GetFileAsString(Path)) ?? new(); }
         catch (JsonException e) { GD.PushWarning("The save could not be read, keeping a copy: " + e.Message); DirAccess.CopyAbsolute(Path, Path + ".bad"); I = new(); }
         Tuning = new(); Tuning.LoadJson(I.TuningJson); Mine = I.PackageJson.Select(Package.FromJson).ToList(); Sfx.Volume = I.Volume;
+        Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
     }
     public static void Save()
     {
-        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).ToList(); I.Volume = Sfx.Volume;
+        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).ToList(); I.Volume = Sfx.Volume; I.Keys = Game.Keys.Map.Changed;
         using var f = FileAccess.Open(Path, FileAccess.ModeFlags.Write); f?.StoreString(JsonSerializer.Serialize(I));
     }
 
