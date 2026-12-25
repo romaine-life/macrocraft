@@ -15,7 +15,7 @@ public class BotFeintTests(ITestOutputHelper log)
         foreach (var hands in BotSkill.All)
         {
             int fooled = 0; for (int seed = 1; seed <= 6; seed++) if (Fooled(seed)) fooled++; Assert.True(fooled >= 4, $"{hands.Name} fooled them {fooled} times in 6"); // Now and then the shells win.
-            Play(Fight("habits"), Plain, 1, w => Assert.False(Rest(w)), hands);
+            for (int seed = 1; seed <= 4; seed++) Play(Fight("habits"), Plain, seed, w => Assert.False(Rest(w)), hands);
             bool Fooled(int seed)
             {
                 float shut = -1, near = -1; Play(Fight("habits"), Sly, seed, w => { if (shut < 0 && Rest(w)) shut = w.Time; if (shut > 0 && near < 0 && Rest(w) && w.Units.Any(u => u.Team == 0 && w.Units.Any(e => e.Team == 1 && World.Gap(u, e) < 5.5f))) near = w.Time; }, hands);
@@ -44,5 +44,24 @@ public class BotFeintTests(ITestOutputHelper log)
         var r = new Random(1); var p = new BotPlan(); for (int i = 0; i < 300; i++) { p = p.Mutate(r, [101], 2); Assert.Equal(0, p.Feints); }
         var sly = p.Feigning(r); var seen = new HashSet<(int, float, float, int)>(); for (int i = 0; i < 300; i++) { sly = sly.Mutate(r, [101], 2); Assert.InRange(sly.Feints, 1, 6); seen.Add((sly.Feints, sly.Dare, sly.Retreat, sly.Again)); } Assert.True(seen.Count > 40);
         Assert.Contains("turns back up to", sly.Words([])); Assert.DoesNotContain("turns back", p.Words([]));
+    }
+
+    /// <summary>
+    /// The rhythm of somebody who marches while he fights: walk a little, and click attack again before the weapons are loaded, because whoever still has to turn or to come closer does so
+    /// in the meantime. Rifles that follow a gun which backs away all the time get clearly more shots in that way than by waiting for the click.
+    /// </summary>
+    [Fact] public void ClickingAttackBeforeTheWeaponsAreLoadedGetsMoreShotsIn()
+    {
+        var s = new Scenario { Width = 90, Height = 32, ClearDay = true, TimeLimit = 14, Squads = { new(0, UnitKind.Rifle, 9, 10, 16) { Group = 1, PerRow = 5 }, new(1, UnitKind.Lobber, 24, 24, 16) { Package = new() { Name = "Never fights", Attack = [new(Act.BackAway) { Value = 14 }] }, PerRow = 8 } } };
+        int Shots(float stride) { int n = 0; for (int seed = 1; seed <= 6; seed++) Play(s, Plain with { Step = StepWay.Forward, Linger = 0, Stride = stride }, seed, w => { foreach (var e in w.Events) if (e.Kind == EvKind.Shot) n++; }); log.WriteLine($"steps for {stride:0.00} s: {n} shots"); return n; }
+        int late = Shots(0), early = Math.Max(Shots(.25f), Shots(.35f)); Assert.True(early > late * 1.1f, $"{early} shots against {late}");
+    }
+
+    /// <summary>It is a thing of its own too: only a plan that has it goes on trying it out, and it always has somewhere to step to.</summary>
+    [Fact] public void OnlyAPlanWithTheRhythmKeepsTryingItOut()
+    {
+        var r = new Random(1); var p = new BotPlan(); for (int i = 0; i < 300; i++) { p = p.Mutate(r, [101], 2); Assert.Equal(0, p.Stride); }
+        Assert.NotEqual(StepWay.None, (p with { Step = StepWay.None }).Striding(r).Step); p = p.Striding(r); var seen = new HashSet<float>(); for (int i = 0; i < 300; i++) { p = p.Mutate(r, [101], 2); Assert.InRange(p.Stride, .15f, .56f); seen.Add(p.Stride); } Assert.Equal(5, seen.Count);
+        Assert.Contains("between shots for 0.3s", (p with { Step = StepWay.Forward, Stride = .3f }).Words([])); Assert.DoesNotContain("shots for", new BotPlan().Words([]));
     }
 }

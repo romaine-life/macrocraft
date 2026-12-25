@@ -33,6 +33,11 @@ public sealed partial record BotPlan
     public FocusOn Focus { get; init; }
     /// <summary>Extra seconds to stand still for each shot. Too short and the next move cancels it.</summary>
     public float Linger { get; init; } = .15f;
+    /// <summary>
+    /// How long it walks between two shots before it clicks attack again, in seconds. Then whoever still has to turn, or to walk on until he can hit somebody, does so while
+    /// the weapons load. Zero: it walks for as long as they take to load, and those are late.
+    /// </summary>
+    public float Stride { get; init; }
     public bool Swing { get; init; } = true;
     public bool Dodge { get; init; } = true;
     public bool Fallback { get; init; }
@@ -71,6 +76,7 @@ public sealed partial record BotPlan
         var p = this; int n = 1 + r.Next(3); if (keys.Any(k => k % 100 == (int)UnitKind.Keg) && r.Next(4) == 0) p = p with { Ration = !p.Ration };
         if (HornCount > 0 && r.Next(3) == 0) p = p with { HornCount = 1 + r.Next(5) * 2, HornNear = 2 + r.Next(3) };
         if (Feints > 0 && r.Next(2) == 0) { var o = p.Feigning(r); p = r.Next(4) switch { 0 => p with { Feints = o.Feints }, 1 => p with { Dare = o.Dare }, 2 => p with { Retreat = o.Retreat }, _ => p with { Again = o.Again } }; }
+        if (Stride > 0 && r.Next(2) == 0) p = p.Striding(r);
         for (int i = 0; i < n; i++) p = r.Next(packages > 0 ? 18 : 13) switch
         {
             0 => p with { Wait = !p.Wait }, 1 => p with { Step = (StepWay)r.Next(3) }, 2 => p with { Room = 3 + r.Next(9) * .5f },
@@ -80,6 +86,8 @@ public sealed partial record BotPlan
         };
         return p;
     }
+    /// <summary>The same plan, but between two shots it clicks attack again after a few steps instead of when the weapons are loaded.</summary>
+    public BotPlan Striding(Random r) => this with { Step = Step == StepWay.None ? (StepWay)(1 + r.Next(2)) : Step, Stride = .15f + r.Next(5) * .1f };
     static Dictionary<int, PackageUse> Reassign(IReadOnlyDictionary<int, PackageUse> old, Random r, IReadOnlyList<int> keys, int packages)
     {
         var d = new Dictionary<int, PackageUse>(old); if (keys.Count == 0) return d;
@@ -89,7 +97,7 @@ public sealed partial record BotPlan
     public string Words(IReadOnlyList<Package> given)
     {
         string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
-        var s = new List<string> { Goal ? "goes for the objective" : "fights whoever is there", Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
+        var s = new List<string> { Goal ? "goes for the objective" : "fights whoever is there", Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots{(Stride > 0 ? $" for {Stride:0.##}s" : "")}", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
         if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (ReadsFlags) s.Add("reads flags"); if (Baits) s.Add("baits captains"); if (Feints > 0) s.Add(FeintWords); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (OwnRoad) s.Add("each squad keeps to its road"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
         if (Standing) s.Add($"standing orders for {Workers} workers and {Train.ToString().ToLowerInvariant()}s");
         foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
@@ -331,17 +339,17 @@ public sealed partial class HumanBot
             bool pressed = room > 0 && melee < room, recoil = s.PlantedReload < 1;
             if (q.MoveNext)
             {
-                int again = Math.Max(t + 3, q.ShotAt + Around(s.Cooldown + .05f));
+                int again = Math.Max(t + 3, q.ShotAt + Around(s.Cooldown + .05f)); float far = _p.Stride > 0 ? 3 : 1.5f; // Whoever cuts the walk short himself points farther ahead, so that nobody has arrived by then.
                 if (pressed) return Go(q, 3.6f, Away(q, 5), n => { q.MoveNext = false; q.NextAt = Math.Max(n + 3, again); });
                 if (recoil && way != StepWay.None)
-                    return Go(q, 2.4f, way == StepWay.Back ? Away(q, 1.5f) : q.Mid + Dir(Now(nf) - q.Mid) * 1.5f, n => { q.MoveNext = false; q.NextAt = Math.Max(n + 3, again); });
+                    return Go(q, 2.4f, way == StepWay.Back ? Away(q, far) : q.Mid + Dir(Now(nf) - q.Mid) * far, n => { q.MoveNext = false; q.NextAt = _p.Stride > 0 ? n + Around(_p.Stride) : Math.Max(n + 3, again); });
                 q.MoveNext = false; q.NextAt = again; return null;
             }
             // Too close for a lobber to fire at all: walk first.
             if (s.MinRange > 0 && near < s.MinRange) return Go(q, 3.6f, Away(q, 5), n => q.NextAt = n + Around(.5f));
             // Units turn before they aim, so a shot after backing off needs the turn as well as the aim.
             float turn = q.Attacking ? .03f : 120 / _w.T.TurnRate, wait = turn + s.Windup + _p.Linger + (inReach * 2.5f >= q.Us.Count ? 0 : Math.Clamp((near - s.Range + 1f) / s.Speed, .05f, .7f));
-            return Strike(q, 3, nf, _p.Focus != FocusOn.Nearest, n => { q.AttackAt = n; int fired = n + Around(wait); q.ShotAt = fired; q.MoveNext = true; q.NextAt = fired; });
+            return Strike(q, 3, nf, _p.Focus != FocusOn.Nearest, n => { q.AttackAt = n; int fired = n + Around(wait); if (_p.Stride > 0 && way != StepWay.None) fired = Math.Max(fired, q.ShotAt + Around(s.Cooldown + .1f)); q.ShotAt = fired; q.MoveNext = true; q.NextAt = fired; });
         }
 
         // Melee: run past and close in from behind once, then fight, changing target now and then.

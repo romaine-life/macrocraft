@@ -7,10 +7,12 @@ public class BotTests
     static readonly BotPlan Busy = new() { Step = StepWay.Back, Focus = FocusOn.Weakest };
     /// <summary>The same hands, but they turn back on purpose first, wherever they are.</summary>
     static readonly BotPlan Sly = Busy with { Feints = 3, Dare = 1, Retreat = 1.5f, Again = 2 };
+    /// <summary>And in the better rhythm: attack again before the weapons are loaded.</summary>
+    static readonly BotPlan Quick = Busy with { Stride = .15f, Linger = 0, Focus = FocusOn.Nearest };
 
     static IEnumerable<HumanBot> Plays(BotSkill k)
     {
-        foreach (var s in Campaign.All) foreach (var (plan, seed) in new[] { (Busy, 1), (Busy, 2), (Sly, 1) }) { HumanBot.Play(s, new Tuning(), k, plan, seed, out var b); yield return b; }
+        foreach (var s in Campaign.All) foreach (var (plan, seed) in new[] { (Busy, 1), (Busy, 2), (Sly, 1), (Quick, 1) }) { HumanBot.Play(s, new Tuning(), k, plan, seed, out var b); yield return b; }
     }
 
     [Theory, MemberData(nameof(Skills))] public void ActsOnlyOnWhatItSawAReactionTimeAgo(string name)
