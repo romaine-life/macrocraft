@@ -292,12 +292,15 @@ public sealed partial class World
             return;
         }
         float ang = MathF.Atan2(u.Pos.Y - t.Pos.Y, u.Pos.X - t.Pos.X);
-        t.MeleeFrom.RemoveAll(m => m.From == u.Id || Tick - m.Tick > 45);
+        ForgetBlows(t, u.Id);
         t.MeleeFrom.Add((ang, Tick, u.Id));
         Events.Add(new(EvKind.Melee, u.Pos, t.Pos, u.Id, t.Id, 0));
         bool front = t.S.FrontBlock > 0 && Shielded(t, u.Pos);
         Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * (u.S.ChaseBonus > 0 && Fleeing(t, u) ? 1 + u.S.ChaseBonus : 1), front);
     }
+
+    /// <summary>Drops blows older than a second and a half, and any from this one attacker, who is about to strike again.</summary>
+    void ForgetBlows(Unit t, int from = 0) { var l = t.MeleeFrom; int n = 0; for (int i = 0; i < l.Count; i++) if (Tick - l[i].Tick <= 45 && l[i].From != from) l[n++] = l[i]; l.RemoveRange(n, l.Count - n); }
 
     /// <summary>How many of six directions the unit has been struck from in the last second and a half.</summary>
     public int Sides(Unit t)
@@ -394,7 +397,7 @@ public sealed partial class World
         {
             u.Pos = Map.PushOut(u.Pos, u.S.Radius);
             u.MovedSinceShot += Vector2.Distance(u.Pos, u.Prev);
-            if (u.MeleeFrom.Count > 0) u.MeleeFrom.RemoveAll(m => Tick - m.Tick > 45);
+            if (u.MeleeFrom.Count > 0) ForgetBlows(u);
         }
     }
     // Workers hauling minerals pass through each other, as in every good RTS.

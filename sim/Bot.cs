@@ -146,7 +146,7 @@ public sealed partial class HumanBot
 
     void Record(World w)
     {
-        var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Minerals = w.Minerals[0]; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear();
+        var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Minerals = w.Minerals[0]; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear(); v.Mine.EnsureCapacity(w.Units.Count); v.Foes.EnsureCapacity(w.SeenBy(0).Count);
         foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null, Pkg = u.Package, Rest = u.AbilityLeft, FieldUp = u.FieldWanted, Jammed = u.Jammed });
         // Rules are fooled by decoys; a person can see they are cloth.
         foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Aiming = u.HookAim > 0, AimDir = u.HookDir });
@@ -167,7 +167,7 @@ public sealed partial class HumanBot
         {
             q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3 && Post() == null) q.Home = q.Mid;
             // Reinforcements may not carry what the rest of the squad does yet.
-            var first = q.Us[0].Pkg; q.Pkg = q.Us.TrueForAll(u => u.Pkg == first) ? first == null ? -1 : IndexOf(first) : -2;
+            var first = q.Us[0].Pkg; bool same = true; foreach (ref readonly var u in Each(q.Us)) same &= u.Pkg == first; q.Pkg = same ? first == null ? -1 : IndexOf(first) : -2;
         }
     }
 
