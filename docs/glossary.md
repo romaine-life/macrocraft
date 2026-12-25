@@ -19,7 +19,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
 - **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
 - **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
-- **Where it turned**: the moment after which the losing side's share of the strength on the field only fell.
+- **Where it turned**: the moment after which the losing side's share of the strength on the field only fell. The replay marks it when there was no last chance.
 - **Version** (lab): every squad's package as it stood after one change, kept with its score so the player can go back.
 - **Ability**: what a keg, harpooner, medic or jammer does on the F key: light the fuse, throw a hook, stay with a friend, raise the field.
 - **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
@@ -55,7 +55,11 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Queued switch**: Shift and a package key. The units change package once the orders they already have are done; the key is shown at that waypoint.
 - **Squad tab**: the tile above the selection for one numbered squad: how many are left, their health, their package, and whether they are being hit or losing.
 - **Losing** (of a squad): in the last four seconds it has lost a good part of its strength, and clearly more than it has dealt.
-- **Take over**: playing on from a moment in a replay. It is practice, so a win does not count.
+- **Take over**: playing on from a moment in a replay. It is practice, so a win does not count. At the last chance your other orders come by themselves; anywhere else you give them all.
+- **Last chance**: the last moment in a lost fight when one press of a package key, for one squad or for everybody, would still have won it, with everything else you did staying the same. Luck does not count.
+- **Hands off**: leaving the units that got the key to their package from then on. The last chance says so when your own later keys and moves would have undone the press.
+- **Echo**: your old orders coming again by themselves while the fight goes another way (`sim/Echo.cs`). Never called that on screen.
+- **Fork**: a copy of a fight in the middle of it, which plays on by itself (`sim/Fork.cs`). Never on screen.
 - **Saved view**: a camera position kept on F6 to F8.
 - **Patrol**: going back and forth between two places, attacking on the way.
 - **Reach**: how far a unit's weapon goes, measured from the edge of one unit to the edge of the other, like every distance in a rule.

@@ -37,7 +37,7 @@ public partial class BattleScreen : Node3D
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Again) Begin();
     }
-    public override void _ExitTree() { Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
+    public override void _ExitTree() { StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
     /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
     int _endAt = -1; const int Tail = 60; public int EndTick => _endAt < 0 ? World.Tick : _endAt;
@@ -45,7 +45,7 @@ public partial class BattleScreen : Node3D
     bool Settled => _endAt >= 0 && !Replaying && Rec.Frames.Count > _endAt + Tail;
     /// <summary>What the clock at the top says: it stops when the fight does.</summary>
     public int ClockTick => _endAt >= 0 ? Math.Min(Now.Tick, _endAt) : Now.Tick;
-    public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";
+    public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}";
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     public virtual void Retry() => Main.I.Fight(Sc, true);
@@ -53,7 +53,7 @@ public partial class BattleScreen : Node3D
     (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : at + 1 < all.Count ? (all[at + 1], false) : (null, true); } }
     public Scenario? Next => After.Next; public bool WonLast => After.Last;
     /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
-    public void GoOn() { if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else Retry(); }
+    public void GoOn() { if (EnterTries) TryChance(); else if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else Retry(); }
     /// <summary>Whether another try starts with the packages of the last one. Not where the start is chosen somewhere else.</summary>
     public virtual bool Remembers => !Sc.FullBase;
     /// <summary>What starting over is called here, if it means something else.</summary>
@@ -62,7 +62,7 @@ public partial class BattleScreen : Node3D
     public virtual void Depart(Action go) => go();
     /// <summary>Where the lab leads back to, if not to its own front page.</summary>
     public virtual Action? Home => null;
-    bool Running => Started && !Paused && !Covered;
+    bool Running => Started && !Paused && !Covered && !Held;
 
     public override void _Process(double delta)
     {
@@ -76,7 +76,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); Look(); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Notice(); }
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Notice(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
@@ -87,7 +87,7 @@ public partial class BattleScreen : Node3D
     /// <summary>Hands an order to the battle. While the clock stands still it is carried out at once, so plans made on pause can be seen.</summary>
     protected void Give(Command c)
     {
-        World.Issue(c); if (Running) { _rush = true; return; }
+        Took(c); World.Issue(c); if (Running) { _rush = true; return; }
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
     }
 
@@ -126,7 +126,7 @@ public partial class BattleScreen : Node3D
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); if (!won && Sc.Lesson != "") Story.Advice = Sc.Lesson; Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
-        Settle(); _hud.ShowEnd(won);
+        LookForChance(); Settle(); _hud.ShowEnd(won);
     }
     /// <summary>Leaves the last clash in view, above the result.</summary>
     protected void Settle()
@@ -140,8 +140,8 @@ public partial class BattleScreen : Node3D
     // ------------------------------------------------------------------ replay
 
     public void StartReplay(int at) { Replaying = Watching = true; Paused = false; Alert = null; View.Slack = 0; Follow = 0; Kind = null; Aim = Cursor.None; _glide = _clash = null; Sel.Clear(); _hud.Refresh(); Seek(at); LookAtAction(true); }
-    public int TurnedAt => Story?.TurnedAt ?? Rec.TurningPoint(World.Winner == 0 ? 1 : 0);
-    public void GoToTurn() { Watching = true; Follow = 0; Seek(Math.Max(0, TurnedAt - 30)); Paused = false; LookAtAction(true); }
+    public int TurnedAt => Lost?.Found?.Last ?? Story?.TurnedAt ?? Rec.TurningPoint(World.Winner == 0 ? 1 : 0);
+    public void GoToTurn() { Watching = true; Follow = 0; Seek(Math.Max(0, TurnedAt - (ChanceWords == null ? 30 : Before))); Paused = false; LookAtAction(true); }
     public void Seek(int at)
     {
         bool far = Math.Abs(at - ReplayAt) > 45; ReplayAt = Math.Clamp(at, 0, Rec.Frames.Count - 1); Now = Rec.Frames[ReplayAt]; _prev = _older = Rec.Frames[Math.Max(0, ReplayAt - 1)]; if (ReplayAt == 0) _prev = _older = Now; _acc = World.Dt * .999; View.Reset();
@@ -165,12 +165,12 @@ public partial class BattleScreen : Node3D
     /// <summary>Plays on from this moment of the replay, with the player back in charge.</summary>
     public void TakeOver()
     {
-        if (!Replaying) return;
+        if (!Replaying || BackToChance()) return;
         // Never from after the end: there would be nothing left to be in charge of.
         int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
-        World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
+        World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
         Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.

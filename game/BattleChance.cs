@@ -1,0 +1,119 @@
+using Godot; using Macrocraft.Sim; using V2 = System.Numerics.Vector2;
+namespace Macrocraft.Game;
+
+/// <summary>The last chance in one lost fight, and how the player's tries at it went.</summary>
+public sealed class LostFight(LastChance search, Package?[] slots, CancellationToken stop)
+{
+    public readonly LastChance Search = search; /// <summary>The keys as they were in that fight. The promise is about these.</summary>
+    public readonly Package?[] Slots = slots; readonly Task<Chance?> _looking = Task.Run(() => search.Look(stop), stop);
+    public bool Looking => !_looking.IsCompleted; public void Wait() { try { _looking.Wait(20000); } catch (AggregateException) { } }
+    public Chance? Found => _looking.IsCompletedSuccessfully ? _looking.Result : null; public bool None => _looking.IsCompletedSuccessfully && _looking.Result == null; public Exception? Wrong => _looking.Exception?.GetBaseException();
+    /// <summary>How often the player has gone back to it, and whether the answer has been given away.</summary>
+    public int Tries; public bool Shown;
+}
+
+// After a loss the game looks for the last moment that a single press of a package key would still have won. The result says when that was,
+// and the player can go back to just before it and look for the press. The orders they gave after that come again by themselves; see sim/Echo.cs.
+public partial class BattleScreen
+{
+    public LostFight? Lost; Echo? _echo; CancellationTokenSource? _stopLooking; readonly List<(Command Cmd, string Words)> _mine = new(); double _held;
+    /// <summary>This is a try at the last chance of a fight that was lost.</summary>
+    public bool Trying => _echo != null; /// <summary>The game is showing the press itself.</summary>
+    public bool Showing { get; private set; }
+    /// <summary>What has been ordered in this try, in words that fit the moment it was ordered.</summary>
+    public IReadOnlyList<(Command Cmd, string Words)> TriedWith => _mine; void Took(Command c) { if (_echo == null) return; _echo.Took(c); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind.ToString())); }
+    /// <summary>On the result of a try, Enter goes back for another one.</summary>
+    public bool EnterTries => Trying && Over && (World.Winner != 0 || Showing);
+
+    /// <summary>Called when a fight ends. Not after a win, not when there was no key to press, and not where there is a base to run: what was built decides as much there as which package ran, so "change a rule" could be the wrong advice, and there are minutes of fighting to search.</summary>
+    void LookForChance()
+    {
+        if (Trying) return; StopLooking(); Lost = null; if (World.Winner != 1 || Sc.Economy || Handed || Slots.All(p => p == null)) return;
+        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Keys.ToDictionary(g => g, g => Groups.Ever(g).ToHashSet())); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
+    }
+    void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
+
+    /// <summary>The last chance in one sentence, or null if there was none or nobody knows yet. The result and the replay say it in the same words.</summary>
+    public string? ChanceWords => Lost?.Found is { } c ? $"Last chance: {Hud.Clock(c.Last * World.Dt)}. One key press there{(c.HandsOff ? ", then hands off," : "")} still wins." : null;
+    /// <summary>The replay starts this long before it, so that there is time to see what is coming.</summary>
+    const int Before = 90; bool _going; /// <summary>The replay is in the seconds before it.</summary>
+    public bool NearChance => Lost?.Found is { } c && ReplayAt >= c.Last - Before && ReplayAt <= c.Last;
+    /// <summary>Taking over at the last chance is always a try at it, from the replay just as from the result.</summary>
+    bool BackToChance() { if (_going) return false; if (NearChance) { TryChance(); return true; } StopLooking(); Lost = null; return false; }
+
+    /// <summary>Back to just before the last chance, with the clock standing still.</summary>
+    /// <param name="show">The game presses the key this time.</param>
+    public void TryChance(bool show = false)
+    {
+        if (Lost is not { Found: { } c } x || (Trying && !Over && !show && World.Tick == c.From)) return;
+        Replaying = _going = true; ReplayAt = c.From; Follow = 0; LookAtAction(true); TakeOver(); _going = false; Slots = x.Slots.ToArray(); _echo = new(x.Search.Book, c.From, c.HandsOff); _echo.Give(World); World.Flush(); Now = _prev = _older = Rec.Frames[^1] = Frame.Of(World); _mine.Clear(); PickWhoIsInView();
+        Showing = show; _held = 0; if (show) { x.Shown = true; Paused = false; } else x.Tries++; _hud.Say("", 0); _hud.Refresh(); if (_hud.GetNodeOrNull("ChanceBar") == null) _hud.AddChild(new ChanceBar(this) { Name = "ChanceBar" });
+    }
+
+    /// <summary>The squad the camera is on, so what is picked is what is seen. That says nothing about who needs the key: the camera goes to the fighting.</summary>
+    void PickWhoIsInView()
+    {
+        var at = new V2(View.Focus.X, View.Focus.Y - View.Zoom * .06f); var near = Groups.Keys.Select(g => Now.Units.Where(u => u.Team == 0 && Groups[g].Contains(u.Id)).ToList()).Where(us => us.Count > 0).OrderBy(us => us.Min(u => V2.Distance(u.Pos, at))).FirstOrDefault();
+        if (near != null) { Sel.Clear(); Sel.UnionWith(near.Select(u => u.Id)); Kind = null; }
+    }
+
+    /// <summary>After every step: the old orders for the next one, and the press if the game is showing it.</summary>
+    void EchoStep()
+    {
+        if (_echo == null) return; _echo.Give(World); if (!Showing || Lost?.Found is not { } c || World.Tick != c.Last || Lost.Search.Answer(World, c) is not { } press) return;
+        Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; Give(press); Sfx.Play("package");
+    }
+    /// <summary>The clock stands still for a moment at the press that is being shown, so that it can be seen.</summary>
+    bool Held => _held > 0; public void HoldStill(double dt) { if (Held) _held -= dt; }
+
+    /// <summary>For scripted runs, which do not wait for the result card.</summary>
+    string ChanceReport()
+    {
+        if (Lost is not { } x) return ""; x.Wait(); return " last chance: " + (x.Wrong?.Message ?? (x.Found is { } c ? $"{Hud.Clock(c.Last * World.Dt)} (tick {c.Last}, from {c.From}) {c.Package?.Name ?? "Manual"} for {c.Squad?.ToString() ?? "everyone"}{(c.HandsOff ? " hands off" : "")}" : "none")) + $", tries {x.Tries}, now {(Trying ? "trying" : "not trying")}, ordered {string.Join(" + ", _mine.Select(m => m.Words))}";
+    }
+
+    /// <summary>"E (Press) for squad 1": a key press in words.</summary>
+    string InWords(Command press)
+    {
+        int slot = SlotOf(press.Package); string key = press.Package == null ? Keys.Map.Cap("manual") : slot < 0 ? "" : Keys.Map.Cap("package" + (slot + 1)); var ids = press.Units.Where(id => World.GetAny(id)?.Kind.IsSoldier() == true).ToHashSet();
+        var squads = Groups.Keys.Where(g => Groups.Ever(g).Any(ids.Contains)).ToList(); bool all = Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).All(u => ids.Contains(u.Id));
+        string who = squads.Count == 1 && !(all && Groups.Keys.Count() > 1) ? Groups.Keys.Count() > 1 ? $" for squad {squads[0]}" : "" : all ? " for everyone" : squads.Count > 1 ? $" for squads {string.Join(" and ", squads)}" : ""; return $"{key} ({press.Package?.Name ?? "Manual"}){who}";
+    }
+}
+
+/// <summary>During a try at the last chance: how long there is left to find the press.</summary>
+public partial class ChanceBar : Drawn
+{
+    public ChanceBar(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetTop = 118; OffsetBottom = 200; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; }
+    public override void _Process(double d) { base._Process(d); B.HoldStill(d); }
+    /// <summary>Enter goes straight back to the beginning of the try.</summary>
+    public override void _UnhandledKeyInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter } && Modal.Top == null && B.Trying && !B.Over && !B.Replaying) { B.TryChance(); GetViewport().SetInputAsHandled(); } }
+    public override void _Draw()
+    {
+        if (!B.Trying || B.Over || B.Replaying || B.Lost?.Found is not { } c) return; int now = B.World.Tick; float left = (c.Last - now) * World.Dt; bool start = B.Paused && now == c.From, touched = B.TriedWith.Count > 0;
+        string? line = B.Showing ? touched ? B.TriedWith[0].Words : "Watch this" : touched ? null : left >= 0 ? "One key press here wins it. Which one?" : "Too late now. Enter goes back.", more = start && !B.Showing ? $"Your other orders come by themselves. {Keys.Map.Cap("pause")} to go on." : null; if (line == null) return;
+        float w = Math.Max(Wide(line, 22), more == null ? 0 : Wide(more, 16)) + 44, x = Size.X / 2 - w / 2, h = more == null ? 42 : 66; Back(new(x, 0, w, h)); Text(new(Size.X / 2, 29), line, 22, B.Showing || left < 0 ? Ui.Text : Ui.Accent, -1, HorizontalAlignment.Center); if (more != null) Text(new(Size.X / 2, 53), more, 16, Ui.Dim, -1, HorizontalAlignment.Center);
+        if (left >= 0) { float k = Math.Clamp(left / Math.Max(World.Dt, (c.Last - c.From) * World.Dt), 0, 1); DrawRect(new(x + 1, h - 4, (w - 2) * k, 3), Ui.Accent); }
+    }
+}
+
+/// <summary>One line on the result: when the last chance was, with a button to go back to it. Says nothing until it knows.</summary>
+public partial class ChanceLine : HBoxContainer
+{
+    readonly BattleScreen _b; bool _done; public ChanceLine(BattleScreen b) { _b = b; CustomMinimumSize = new(0, 46); AddThemeConstantOverride("separation", 12); Alignment = AlignmentMode.Begin; }
+    public override void _Ready() => Tell();
+    public override void _Process(double d) { if (!_done && _b.Lost is { Looking: false }) { Tell(); Modulate = Colors.Transparent; CreateTween().TweenProperty(this, "modulate:a", 1f, .25f); } }
+
+    void Tell()
+    {
+        if (_b.Lost is not { } x) { Visible = false; _done = true; return; } if (x.Looking) return; _done = true;
+        if (x.Wrong is { } e) { if (e is not System.OperationCanceledException) GD.PushError(e.ToString()); Visible = false; return; }
+        if (x.Found is not { } c) { Say("No single key press would have won this. " + (!_b.Sc.CanEdit ? "It takes more than one." : _b.Sc.HasObjective || _b.Sc.SurviveFor > 0 ? "Change where you fight, or change a rule." : "Try changing a rule."), Ui.Text, 19); return; }
+        string at = Hud.Clock(c.Last * World.Dt), hands = c.HandsOff ? " there, then hands off," : " there";
+        if (!_b.Trying) { Say(_b.ChanceWords!, Ui.Accent); Do("Take over there", () => _b.TryChance()); return; }
+        if (_b.World.Winner == 0) { Say(_b.Showing ? $"{(_b.TriedWith.Count > 0 ? _b.TriedWith[0].Words : "")} at {at}. Now it's your turn." : _b.TriedWith is [{ Cmd.SetsPackage: true } p] ? $"{(x.Shown ? "That's it" : "You found it")}: {p.Words}. Now win it from the start." : "You turned it around. Now win it from the start.", Ui.Good); if (_b.Showing) Do("Try it (Enter)", () => _b.TryChance()); return; }
+        Say($"Not yet. One key press{hands} still wins.", Ui.Accent); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
+    }
+    void Say(string s, Color c, int size = 22) { var l = Ui.Label(s, size, c); l.SizeFlagsVertical = SizeFlags.ShrinkCenter; AddChild(l.Fill()); }
+    void Do(string s, Action a) { var b = Ui.Btn(s, a, 20); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; AddChild(b); }
+}

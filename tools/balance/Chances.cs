@@ -8,10 +8,12 @@ public static class Chances
         lastchance <fight> "<steps>" [packages]     the steps of "play"; packages is what else is on the keys, such as "Kite, Press"
           "answers" stands for the packages in this fight's worked answer.
           Shows for every key how late one press of it still wins: for sure (a third of a second to spare, and everybody nudged), and by luck.
+        lastchance all [part of a name]             every fight, played with each of its own packages in turn and nothing else: what the result card would say
         """;
 
     public static int Run(string fight, string script, string more)
     {
+        if (fight == "all") { All(script); return 0; }
         var s = Play.Fights().FirstOrDefault(x => x.Id == fight); if (s == null) { Console.WriteLine($"No fight called {fight}. There are: {string.Join(", ", Play.Fights().Select(x => x.Id))}"); return 1; }
         try
         {
@@ -23,6 +25,18 @@ public static class Chances
             Show(new(s, w.T, w.Log, keys.DistinctBy(p => p.Name))); return 0;
         }
         catch (FormatException e) { Console.WriteLine(e.Message); return 1; }
+    }
+
+    /// <summary>What a player who picks one package and never switches would read on the result card, fight by fight.</summary>
+    static void All(string part)
+    {
+        int lost = 0, had = 0; double work = 0; foreach (var s in Play.Fights().Where(s => !s.Economy && s.Id.Contains(part))) foreach (var p in s.Given.Select(p => p.Name).Prepend("Manual"))
+        {
+            var w = Play.One(s, (p == "Manual" ? "" : $"pack {p}; ") + "hunt; until", 1, 0, true); if (w.Winner == 0) { Console.WriteLine($"{s.Id,-20}{p,-16}won"); continue; }
+            lost++; var sw = Stopwatch.StartNew(); var look = new LastChance(new(s, w.T, w.Log, s.Given)); var c = look.Look(); double secs = sw.Elapsed.TotalSeconds; work += secs; if (c != null) had++;
+            Console.WriteLine($"{s.Id,-20}{p,-16}lost {Clock(w.Tick)}   {(c == null ? "no press" : $"{Clock(c.Last)}, from {Clock(c.From)}: {Name(c.Package)} for {Who(c.Squad)}{(c.HandsOff ? ", then hands off" : "")}")}   ({look.Fights} fights, {secs:0.0} s)");
+        }
+        Console.WriteLine($"{lost} losses, {had} with a last chance. {work / Math.Max(1, lost):0.0} s of looking on average.");
     }
 
     static void Show(OrderBook book)
