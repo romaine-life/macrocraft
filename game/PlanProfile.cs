@@ -36,7 +36,7 @@ public sealed partial class Profile
     static string PlanPlace(Scenario s) => s.FullBase ? "skirmish" : s.Id;
     public static BuildPlan?[] PlansFor(Scenario s)
     {
-        var all = Plans.Concat(ShippedPlans).ToList(); var names = I.PlanKeys.GetValueOrDefault(PlanPlace(s)) ?? (s.FullBase ? ["Steady", "Greedy", "Rush"] : ["Barracks only", "", ""]); return Enumerable.Range(0, 3).Select(i => all.Find(p => p.Name == names.ElementAtOrDefault(i))).ToArray();
+        string[] usual = s.FullBase ? ["Steady", "Greedy", "Rush"] : ["Barracks only", "", ""]; return Macrocraft.Sim.PlanKeys.Filled(I.PlanKeys.GetValueOrDefault(PlanPlace(s)) ?? usual, usual, Plans.Concat(ShippedPlans).ToList());
     }
     public static void SetPlanKey(Scenario s, int i, BuildPlan p) { var now = PlansFor(s).Select(x => x?.Name ?? "").ToArray(); now[i] = p.Name; I.PlanKeys[PlanPlace(s)] = now; Save(); }
     /// <summary>Which key's plan runs, or -1 for none. A whole game starts with one running; other fights leave it to the player.</summary>

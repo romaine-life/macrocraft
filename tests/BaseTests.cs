@@ -52,6 +52,13 @@ public class BaseTests
         if (plan.Lines.Find(x => x.Package != "") is { } named) { var mine = new Package { Name = named.Package }; Assert.Empty(back.With([mine]).Lines.First(x => x.Package == mine.Name).Pack!.Attack); }
     }
     public static IEnumerable<object[]> Enemies() => Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => new object[] { l, o }));
+    [Fact] public void ADeletedPlanLeavesItsKeyToAnotherOne()
+    {
+        var all = Skirmish.ForPlayer(); string[] usual = ["Steady", "Greedy", "Rush"], small = ["Barracks only", "", ""]; string Keys(string[] names, string[] from) => string.Join(",", PlanKeys.Filled(names, from, all).Select(p => p?.Name ?? "-"));
+        Assert.Equal("Steady,Greedy,Rush", Keys(usual, usual)); Assert.Equal("Steady,Greedy,Rush", Keys(["My steady", "Greedy", "Rush"], usual)); Assert.Equal("Rush,Greedy,Steady", Keys(["Rush", "Greedy", "Gone"], usual)); Assert.Equal("Steady,Greedy,Rush", Keys(["Gone", "Gone", "Gone too"], usual));
+        // A key nobody ever put a plan on stays empty, also in a save with a list that is too short.
+        Assert.Equal("Steady,-,Rush", Keys(["Steady", "", "Rush"], usual)); Assert.Equal("Steady,-,-", Keys(["Steady"], usual)); Assert.Equal("Barracks only,-,-", Keys(["Gone", "", ""], small)); Assert.Equal("Barracks only,-,-", Keys(["Barracks only", "Gone", ""], small));
+    }
     [Fact] public void ChangingAPlanDoesNotSendItsScoutAgain()
     {
         BuildPlan Plan(params PlanLine[] more) => new() { Name = "Mine", Lines = [.. more, new(PlanAct.Scout)] }; var w = Empty(); w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(), StandingOn: true)); Run(w, 2); Assert.Equal(1, w.Units.Count(u => u.Scouting)); Run(w, 100);
