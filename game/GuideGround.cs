@@ -10,7 +10,7 @@ public partial class GroundStage : MenuStage, IStage
     protected override World Make(Scenario s, int run, Tuning t) => GroundGuide.Build(s, t, (ulong)run + 1);
     protected override void Lead(World w, Scenario s, bool due) { if (due) GroundGuide.Lead(w, s); }
     protected override (string, string) Words(Scenario s) => ("", "");
-    protected override (V2 At, float Zoom) Aim() => Playing is { } s ? (new(s.Width / 2 - (s.Gates.Length > 0 ? 1 : 0) /* its towers stand on the very edge */, s.Height / 2 + .6f), 71) : base.Aim();
+    protected override (V2 At, float Zoom) Aim() => Playing is { } s ? (new(s.Width / 2, s.Height / 2 + .6f), s.Gates.Length > 0 ? 77 : 71 /* a gate's towers stand on the very edge */) : base.Aim();
     public override void _Process(double d)
     {
         base._Process(d); if (Playing is not { } s) return; Table.OnlySeen = s.Id == "guide-fog"; Lamp.Position = new(s.Width / 2, 24, s.Height / 2 + 7); Lamp.SpotRange = 46; Lamp.LightEnergy = 7;

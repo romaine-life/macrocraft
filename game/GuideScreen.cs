@@ -30,7 +30,7 @@ public partial class GuideScreen : CanvasLayer
         var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back)); back.AddChild(_page); _page.SetAnchorsPreset(Control.LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
         _page.With(_stand.At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), _behind.Full(), new MenuFrame(Picture, Bar, Base).Full(), _room.Full());
         _page.With(MenuParts.Title("Field guide").At(X(0), 0, Across(4), Bar - 2));
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; _page.AddChild(row.At(X(12) - MenuScreen.Gap - 300 + 12, 0, 300, Bar - 2)); row.AddChild(MenuParts.Tool("Close", "Esc", Shut, "", () => false)); _line.HorizontalAlignment = HorizontalAlignment.Center; _page.AddChild(_line.At(X(0), Tall - 38, Across(12), 26));
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; _page.AddChild(row.At(X(12) - MenuScreen.Gap - 300 + 12, 0, 300, Bar - 2)); row.With(MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Close", "Esc", Shut, "", () => false)); _line.HorizontalAlignment = HorizontalAlignment.Center; _page.AddChild(_line.At(X(0), Tall - 38, Across(12), 26));
         for (int i = 0; i < _all.Count; i++) Row(i); Turn(Find(_was));
     }
     int Find(string id) => Math.Max(0, _all.FindIndex(e => e.Id == id));
@@ -77,6 +77,8 @@ public partial class GuideScreen : CanvasLayer
         if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k || KeyWalk.At != null && KeyWalk.Wants(k)) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
         // The other panels take its place instead of opening behind it.
         if (k.Keycode is Key.F1 or Key.F4) { Shut(); return; }
+        // Tuning opens on top, so that a change shows here at once.
+        if (k.Keycode == Key.F10 && !k.Echo) { TuningPanel.Toggle(); view.SetInputAsHandled(); return; }
         switch (k.Keycode)
         {
             case Key.Escape or Key.F9 when !k.Echo: Shut(); break;
