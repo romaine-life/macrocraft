@@ -43,12 +43,14 @@ public partial class BattleScreen
     }
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
 
+    /// <summary>The last chance of the fight on screen, if it was lost. A try that was won is another fight: its replay has nothing left to turn around.</summary>
+    Chance? LastOne => World.Winner == 0 ? null : Lost?.Found;
     /// <summary>The last chance in one sentence, or null if there was none or nobody knows yet. The result and the replay say it in the same words.</summary>
-    public string? ChanceWords => Lost?.Found is { } c ? $"Last chance: {Hud.Clock(c.Last * World.Dt)}. {ChanceStill}" : null;
+    public string? ChanceWords => LastOne is { } c ? $"Last chance: {Hud.Clock(c.Last * World.Dt)}. {ChanceStill}" : null;
     public string ChanceStill => $"One key press there{(Lost?.Found is { HandsOff: true } ? ", then hands off," : "")} still wins.";
     /// <summary>The replay starts this long before it, so that there is time to see what is coming.</summary>
     const int Before = 90; bool _going; /// <summary>The replay is in the seconds before it.</summary>
-    public bool NearChance => Lost?.Found is { } c && ReplayAt >= c.Last - Before && ReplayAt <= c.Last;
+    public bool NearChance => LastOne is { } c && ReplayAt >= c.Last - Before && ReplayAt <= c.Last;
     /// <summary>Taking over at the last chance is always a try at it, from the replay just as from the result.</summary>
     bool BackToChance() { if (_going) return false; if (NearChance) { TryChance(); return true; } StopLooking(); Lost = null; return false; }
 

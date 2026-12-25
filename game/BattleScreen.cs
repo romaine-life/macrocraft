@@ -172,7 +172,7 @@ public partial class BattleScreen : Node3D
     // ------------------------------------------------------------------ replay
 
     public void StartReplay(int at) { Replaying = Watching = true; Paused = false; Alert = null; Unsettle(); Follow = 0; Kind = null; Aim = Cursor.None; _glide = null; Sel.Clear(); _hud.Refresh(); Seek(at); LookAtAction(true); }
-    public int TurnedAt => Lost?.Found?.Last ?? Story?.TurnedAt ?? Rec.TurningPoint(World.Winner == 0 ? 1 : 0);
+    public int TurnedAt => LastOne?.Last ?? Story?.TurnedAt ?? Rec.TurningPoint(World.Winner == 0 ? 1 : 0);
     public void GoToTurn() { Watching = true; Follow = 0; Seek(Math.Max(0, TurnedAt - (ChanceWords == null ? 30 : Before))); Paused = false; LookAtAction(true); }
     public void Seek(int at)
     {

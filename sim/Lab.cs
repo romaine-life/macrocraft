@@ -348,7 +348,14 @@ public sealed class Explainer(Scenario sc, Tuning t)
         int frame = Math.Max(1, shown.Tick); if (_w == null || _w.Tick >= frame || !Same(log)) { _w = sc.Build(t); _given.Clear(); Starts++; }
         while (_w.Tick < frame - 1) Next(log); var got = Moment.Listen(_w, () => Next(log));
         // Say nothing rather than something wrong if the replay did not come out the same.
-        if (shown.Tick == 0) return got; if (_w.Units.Count != shown.Units.Length) return null; for (int i = 0; i < _w.Units.Count; i++) if (_w.Units[i].Id != shown.Units[i].Id || Vector2.DistanceSquared(_w.Units[i].Pos, shown.Units[i].Pos) > 1e-6f) return null; return got;
+        if (shown.Tick == 0) return got; if (_w.Units.Count != shown.Units.Length) return null; for (int i = 0; i < _w.Units.Count; i++) if (_w.Units[i].Id != shown.Units[i].Id || Vector2.DistanceSquared(_w.Units[i].Pos, shown.Units[i].Pos) > 1e-6f) return null;
+        // Orders given while the clock stood still are in the picture already, and the step that led to it knew nothing of them. Then it is the next step that has to be explained.
+        if (!Ordered(shown)) return got; var next = _w.Fork(); foreach (var (tick, c) in log) if (tick == shown.Tick) next.Issue(c); return Moment.Listen(next, next.Step);
+    }
+    /// <summary>Whether somebody in the picture has another package or another order than the step before left them with.</summary>
+    bool Ordered(Frame shown)
+    {
+        for (int i = 0; i < shown.Units.Length; i++) if (_w!.Units[i] is var u && shown.Units[i] is var s && (!ReferenceEquals(u.Package, s.Package) || u.Order.Kind != s.Order || u.Order.Point != s.OrderPoint)) return true; return false;
     }
     void Next(IReadOnlyList<(int Tick, Command Cmd)> log) { while (_given.Count < log.Count && log[_given.Count].Tick <= _w!.Tick) { _given.Add(log[_given.Count].Cmd); _w.Issue(_given[^1]); } _w!.Step(); }
     /// <summary>Whether what has been played so far still belongs to these orders. After taking over from a replay it does not.</summary>

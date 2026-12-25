@@ -5,8 +5,8 @@ namespace Macrocraft.Game;
 /// <summary>Marks on the ground for fights about more than killing: the ring to hold and where it goes next, where the walkers are heading, the gates to keep shut, what has to burn and what has to stand.</summary>
 public partial class GoalMarks : Control
 {
-    readonly IStage _b; readonly List<(int Team, V2[] Route)> _routes; readonly bool _burn;
-    public GoalMarks(IStage b) { _b = b; _routes = b.Sc.Routes.ToList(); _burn = b.Sc.Squads.Any(q => q.Target); MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
+    readonly IStage _b;
+    public GoalMarks(IStage b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Color Tint(int team) => team == 0 ? Ui.Good : Ui.Bad;
     static float Beat => Options.Beat(.004f);
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
@@ -22,14 +22,15 @@ public partial class GoalMarks : Control
     {
         if (_b.Sc.Holds) Hold();
         foreach (var g in _b.Sc.Gates) Strip(g);
-        foreach (var (team, way) in _routes)
+        // All of it is read from the fight on screen, never kept: the picture behind a page can change to another fight a moment before its marks do.
+        foreach (var (team, way) in _b.Sc.Routes)
         {
             if (team == 0) { var left = Ahead(_b, way); for (int i = 1; i < left.Count; i++) Line(left[i - 1], left[i], Tint(0)); }
             Ring(way[^1], World.ExitSize, Tint(team), .16f, 3);
         }
-        foreach (var u in _b.Now.Units)
+        bool burn = _b.Sc.Squads.Any(q => q.Target); foreach (var u in _b.Now.Units)
         {
-            if (_burn && u.Team == 1 && u.Kind == UnitKind.Depot) Ring(u.Pos, u.Radius + .7f + .25f * Beat, Ui.Bad, 0, 3);
+            if (burn && u.Team == 1 && u.Kind == UnitKind.Depot) Ring(u.Pos, u.Radius + .7f + .25f * Beat, Ui.Bad, 0, 3);
             if (u.Id == _b.Guarded) Ring(u.Pos, u.Radius + .6f, Ui.Good, 0, 2);
             // A marker over the porter, so it can be found in a crowd.
             if (_b.Sc.BringHome > 0 && u.Team == 0 && u.Kind == UnitKind.Worker && Spot(u.Pos, 2.1f) is { } p) { p.Y -= 4 * Beat; DrawColoredPolygon([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2)], Ui.Good); DrawPolyline([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2), p + new Vector2(-10, -13)], new(0, 0, 0, .7f), 1.5f, true); }

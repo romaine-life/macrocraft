@@ -6,7 +6,7 @@ public partial class WhyPanel : PanelContainer
 {
     /// <summary>True while it takes the place of the plain rule list.</summary>
     public static bool Showing; public static float Top;
-    readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; (int Tick, int Id) _asked = (-1, 0), _shown = (-1, 0); Dictionary<int, Thinking>? _got; int _gotTick = -1; World? _of; Explainer? _explain; double _since; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; Frame? _asked, _gotFor; (Frame? At, int Id) _shown; Dictionary<int, Thinking>? _got; World? _of; Explainer? _explain; double _since; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     public WhyPanel(BattleScreen b) { _b = b; Visible = false; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Skin.Plate(14)); }
     public override void _Ready()
     {
@@ -17,14 +17,14 @@ public partial class WhyPanel : PanelContainer
     public override void _Process(double dt)
     {
         int id = _b.Sel.Count == 1 ? _b.Sel.First() : 0; bool on = id != 0 && _b.Now.Tick > 0 && (_b.Replaying || !_b.Over && _b.Paused); var at = _b.Now.Units.FirstOrDefault(u => u.Id == id); if (at.Id == 0 || !at.Kind.IsSoldier()) on = false;
-        Visible = Showing = on; if (!on) return; Fit(); int tick = _b.Now.Tick;
-        if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else { _got = j.Result; _gotTick = _asked.Tick; _shown = (-1, 0); } }
+        Visible = Showing = on; if (!on) return; Fit(); var now = _b.Now; // An order given while the clock stands still makes a new picture of the same moment.
+        if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else { _got = j.Result; _gotFor = _asked; _shown = default; } }
         // While a replay runs, new words more often than this could not be read anyway.
-        if (_gotTick != tick && _job == null && ((_since += dt) > .12 || _b.Paused))
+        if (_gotFor != now && _job == null && ((_since += dt) > .12 || _b.Paused))
         {
-            _since = 0; _asked = (tick, id); if (_of != _b.World) { _of = _b.World; _explain = new(_b.Sc, _of.T.Clone()); } var x = _explain!; var log = _of.Log.ToArray(); var f = _b.Now; _job = Task.Run(() => x.At(f, log));
+            _since = 0; _asked = now; if (_of != _b.World) { _of = _b.World; _explain = new(_b.Sc, _of.T.Clone()); } var x = _explain!; var log = _of.Log.ToArray(); _job = Task.Run(() => x.At(now, log));
         }
-        if (_got == null && _gotTick < 0 || _shown == (_gotTick, id)) return; _shown = (_gotTick, id); Fill(at);
+        if (_gotFor == null || _shown == (_gotFor, id)) return; _shown = (_gotFor, id); Fill(at);
     }
 
     void Fill(UnitFrame u)

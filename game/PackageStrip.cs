@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class PackageStrip : Drawn
 {
-    const float Gap = 3; readonly List<(int Tag, List<PackageRuns.Run> Runs)> _rows = new(); int _for = -1; public PackageStrip(BattleScreen b) : base(b) { TooltipText = " "; MouseDefaultCursorShape = CursorShape.PointingHand; }
+    const float Gap = 3; readonly List<(int Tag, List<PackageRuns.Run> Runs)> _rows = new(); Frame? _for; public PackageStrip(BattleScreen b) : base(b) { TooltipText = " "; MouseDefaultCursorShape = CursorShape.PointingHand; }
     /// <summary>With one squad there is room for the names. The rest is thin, because the balance of strength above it matters more.</summary>
     float Tall => _rows.Count switch { 1 => 20, 2 => 11, 3 or 4 => 8, _ => 5 }; bool Names => _rows.Count == 1;
     float X(int i) => i / (float)Math.Max(1, B.Rec.Frames.Count - 1) * Size.X; int At_(float x) => (int)(Math.Clamp(x / Math.Max(1, Size.X), 0, 1) * (B.Rec.Frames.Count - 1));

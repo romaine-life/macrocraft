@@ -19,6 +19,18 @@ public class MomentTests
         Assert.Equal(Said(Moment.Of(sc, T.Clone(), w.Log, rec.Frames[150])), Said(x.At(rec.Frames[150], w.Log))); Assert.Equal(2, x.Starts); // and only does when the player does.
     }
 
+    [Fact] public void AKeyPressedWhileTheClockStandsStillIsExplainedAtOnce()
+    {
+        // The player takes over in the middle of the fight and tries one key after the other before letting the clock go on.
+        var sc = Campaign.All[4]; var w = sc.Build(T.Clone()); var rec = new Recording(); rec.Add(w); Play(w, rec, 250, Kite, new(6, 16)); var over = World.Rerun(sc, T.Clone(), w.Log, 150); var x = new Explainer(sc, T.Clone());
+        var mine = over.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(); Assert.All(mine, id => Assert.Same(Kite, x.At(Frame.Of(over), over.Log)![id].Package));
+        foreach (var p in new[] { Press, null, Kite, Press }) { over.Issue(new(0, OrderKind.Idle, mine, SetsPackage: true, Package: p)); over.Flush(); var said = x.At(Frame.Of(over), over.Log)!; Assert.All(mine, id => Assert.Same(p, said[id].Package)); }
+        // And what it says is what they do then.
+        var last = x.At(Frame.Of(over), over.Log)!; over.Step(); foreach (var u in over.Units.Where(u => mine.Contains(u.Id))) Assert.Equal(u.RuleIndex, last[u.Id].Follow);
+        // The move they were told to make in the same pause counts as well.
+        over.Issue(new(0, OrderKind.Move, mine, new(6, 6))); over.Flush(); Assert.All(mine, id => Assert.StartsWith("Moving because it was told to", x.At(Frame.Of(over), over.Log)![id].Doing));
+    }
+
     [Fact] public void WhoeverTakesOverIsExplainedByTheirOwnOrders()
     {
         var sc = Campaign.All[4]; var w = sc.Build(T.Clone()); var rec = new Recording(); rec.Add(w); Play(w, rec, 250, Kite, new(6, 16)); var x = new Explainer(sc, T.Clone()); Assert.NotNull(x.At(rec.Frames[120], w.Log));
