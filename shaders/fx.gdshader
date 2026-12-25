@@ -8,7 +8,7 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 void vertex() { k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a); }
 void fragment() {
 	vec2 p = clamp(UV, 0.0, 1.0) * 2.0 - 1.0; // edge pixels can extrapolate outside the quad
-	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0;
+	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0, gone = 0.0;
 	int shape = int(k.x + 0.5);
 	if (shape == 0) { a = pow(max(0.0, 1.0 - r), 2.0); }
 	else if (shape == 1) { float s = max(0.0, 1.0 - r); vec2 q = abs(p); a = clamp(pow(s, 3.0) * 1.5 + s * max(0.0, 1.0 - min(q.x, q.y) * 14.0), 0.0, 1.0); hot = pow(s, 4.0); }
@@ -23,8 +23,12 @@ void fragment() {
 	}
 	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
 	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }
+	else if (shape == 9) {
+		// Health as a ring around the base: bright for what is left, dark for what is gone.
+		float turn = fract(atan(p.x, -p.y) / TAU); a = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(0.76 - w, 0.76, r); gone = step(k.y, turn);
+	}
 	else { a = 1.0 - smoothstep(0.55, 1.0, r); }
 	a *= tint.a;
-	ALBEDO = (tint.rgb + vec3(hot)) * a * k.w;
+	ALBEDO = mix(tint.rgb + vec3(hot), vec3(0.012, 0.008, 0.008), gone) * a * k.w;
 	ALPHA = a * (1.0 - k.z);
 }

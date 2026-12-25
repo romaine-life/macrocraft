@@ -29,6 +29,7 @@ void fragment() {
 	vec3 n = normalize(vec3((h0 - height(at + vec2(e, 0), dirt)) * 1.5, 1.0, (h0 - height(at + vec2(0, e), dirt)) * 1.5));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	c = mix(c, vec3(0.045, 0.034, 0.024), m.a);
+	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8) * 0.9;
 	ALBEDO = c;
 	ROUGHNESS = 0.95; SPECULAR = 0.15;
 	AO = 0.75 + 0.25 * fine;

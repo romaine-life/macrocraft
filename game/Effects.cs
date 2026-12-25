@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class Effects : Node3D
 {
-    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc }
+    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Gauge }
     enum Lie { Facing, Flat }
     struct Bit
     {
@@ -47,6 +47,8 @@ public partial class Effects : Node3D
     public void Chip(Vector3 at, Vector3 vel, Color c, float size, float life) => Add(new() { Chip = true, At = at, Vel = vel, Fall = 14, C = c, From = size, To = size, Rot = R() * 6, Spin = R(-14, 14), Life = life, Param = R() });
     /// <summary>A shot. It spans the whole distance on its first frame and then burns away from the shooter's end.</summary>
     public void Beam(Vector3 a, Vector3 b, Color c, float width, float life, float energy = 2) { if (_beams.Count < 200) _beams.Add((a, b, c, width, 0, life, energy)); }
+    /// <summary>Light thrown on the ground by a flash. Painted on, so hundreds cost nothing.</summary>
+    public void GroundLight(Vector3 at, Color c, float r, float life, float energy) => Add(new() { Shape = Shape.Glow, Lie = Lie.Flat, At = at, C = c, From = r, To = r, Life = life, Add = 1, Energy = energy });
     public void Light(Vector3 at, float energy) { var l = _lights[_light].L; l.Position = at; l.LightEnergy = energy; l.Visible = true; _lights[_light] = (l, energy); _light = (_light + 1) % _lights.Length; }
 
     // ---- one-frame drawing, called between Begin and End

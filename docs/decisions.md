@@ -47,3 +47,5 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 43. **A hook shows its whole path while it is being aimed, and any order calls it off.** The path gives a defender (or a rule) time to step aside, and calling it off turns that same reflex against them.
 44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved to B.
 45. **A side left with only medics, jammers or decoys has lost.** They cannot win, and hunting down a fleeing medic is no fun.
+46. **Units wear dark metal and leather; team colour is kept for shoulders, crests, bases and lights.** All-over team paint read as toys, and in a crowd each side became one blob of colour.
+47. **Every miniature has a thin dark outline, green when selected, and a hurt unit's base ring empties.** In a 60-unit melee, kinds, selection and damage could not be told apart by colour alone.

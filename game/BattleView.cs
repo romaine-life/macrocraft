@@ -12,10 +12,10 @@ public partial class BattleView : Node3D
 
     sealed class UnitView
     {
-        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public Vector3 Push = Vector3.Right;
+        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public float Blast; public Vector3 BlastAt; public bool Marked; public Vector3 Push = Vector3.Right;
         public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; M.Body.SetInstanceShaderParameter("flash", f); M.Arm.SetInstanceShaderParameter("flash", f); M.Base.SetInstanceShaderParameter("flash", MathF.Min(f, 0)); }
     }
-    sealed class Fallen { public UnitView V = null!; public float T; public Vector3 From, Axis; public Basis Start; }
+    sealed class Fallen { public UnitView V = null!; public float T; public float Force; public Vector3 From, Axis; public Basis Start; }
 
     static readonly Color Fire = new("ffb257"), Dust = new("8a7a5e"), Danger = new("ff4a26");
     static bool Shoots(UnitKind k) => k is UnitKind.Rifle or UnitKind.Lobber or UnitKind.Decoy;
@@ -26,13 +26,14 @@ public partial class BattleView : Node3D
         _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2);
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("0b0908"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("a9bfda"), AmbientLightEnergy = .5f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4f, TonemapExposure = 1f, SsaoEnabled = true, SsaoRadius = .7f, SsaoIntensity = 2.4f, SsaoPower = 1.4f,
-            GlowEnabled = true, GlowIntensity = .55f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.25f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("070606"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("8fa3bd"), AmbientLightEnergy = .36f,
+            Sky = Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.05f, SsaoEnabled = true, SsaoRadius = .8f, SsaoIntensity = 3f, SsaoPower = 1.5f,
+            GlowEnabled = true, GlowIntensity = .5f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.2f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         } });
-        // A warm lamp over the table, and a cool light from a window behind it.
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-54, -42, 0), LightEnergy = 1.55f, LightColor = new("ffe6c0"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .9f, LightAngularDistance = .6f, ShadowOpacity = .88f });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-32, 140, 0), LightEnergy = .35f, LightColor = new("9fc0ff") });
+        // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-48, -46, 0), LightEnergy = 2.1f, LightColor = new("ffdfb4"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = .5f, LightColor = new("9db8e6"), LightSpecular = .8f });
         Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects());
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); }
         _minerals = s.Minerals;
@@ -41,6 +42,19 @@ public partial class BattleView : Node3D
 
     IReadOnlyList<V2> _minerals = [];
     V2? Near(V2 p) { foreach (var m in _minerals) if (V2.DistanceSquared(m, p) < 2.6f) return m; return null; }
+
+    static Sky? _room;
+    /// <summary>What metal reflects: a dark room with one warm lamp and one cold window. Never seen directly.</summary>
+    static Sky Room()
+    {
+        if (_room != null) return _room; const int w = 128, h = 64; using var i = Image.CreateEmpty(w, h, false, Image.Format.Rgbh);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+        {
+            float u = x / (float)w, v = y / (float)h, up = MathF.Max(0, .55f - v) * 1.1f; float Box(float cu, float cv, float su, float sv) => MathF.Exp(-MathF.Pow((u - cu) / su, 4) - MathF.Pow((v - cv) / sv, 4));
+            var c = new Color(.05f, .055f, .065f) * (1 + up * 3) + new Color(2.4f, 1.8f, 1.15f) * Box(.62f, .2f, .13f, .13f) + new Color(.4f, .6f, .95f) * Box(.12f, .3f, .1f, .16f); i.SetPixel(x, y, c with { A = 1 });
+        }
+        return _room = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = ImageTexture.CreateFromImage(i) }, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality };
+    }
 
     void PlaceCamera(float dt)
     {
@@ -74,11 +88,13 @@ public partial class BattleView : Node3D
             // A new package shows as a pulse under the unit, so a hotkey is felt where the player is looking.
             if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = f.Package == null ? new("e8eef2") : Ui.Accent; }
             v.F = f; v.At = W(V2.Lerp(p0, f.Pos, k)); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
-            v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 9); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
+            v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
             if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
             if (vis && f.Making > 0 && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
-            if (Selected.Contains(f.Id)) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
+            if (f.Hp < f.MaxHp * .995f) _fx.Flat(Shape.Gauge, v.At + new Vector3(0, building ? .18f : .15f, 0), f.Radius * 1.02f, f.Team == 0 ? new("5cc0ff") : new("ff8a4a"), f.Hp / f.MaxHp, 0, 1.15f);
+            bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
+            if (picked) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
@@ -90,7 +106,7 @@ public partial class BattleView : Node3D
     {
         // Miniatures hop along like pieces being walked across a table.
         float hop = MathF.Abs(MathF.Sin(v.Walk)), lean = moving ? MathF.Sin(v.Walk) * .07f : 0; var fwd = new Vector3(MathF.Cos(v.Yaw), 0, MathF.Sin(v.Yaw)); var body = v.M.Body; var arm = v.M.Arm;
-        v.M.Base.Position = new(0, hop * .05f, 0); body.Position = fwd * (Shoots(f.Kind) ? -.1f : .24f) * v.Kick + new Vector3(0, hop * (f.Kind == UnitKind.Runner ? .13f : .09f), 0); body.Rotation = new(lean, -v.Yaw, 0);
+        v.M.Base.Position = new(0, hop * .05f, 0); body.Position = fwd * (f.Kind == UnitKind.Lobber ? -.17f : Shoots(f.Kind) ? -.12f : .26f) * v.Kick + new Vector3(0, hop * (f.Kind == UnitKind.Runner ? .13f : .09f), 0); body.Rotation = new(lean, -v.Yaw, 0);
         v.Raise = Mathf.MoveToward(v.Raise, f.Phase == Phase.Windup ? 1 : 0, dt * (f.Phase == Phase.Windup ? 9 : 14));
         arm.Rotation = f.Kind switch
         {
@@ -107,9 +123,10 @@ public partial class BattleView : Node3D
     {
         for (int i = _fallen.Count - 1; i >= 0; i--)
         {
-            var f = _fallen[i]; f.T += dt; var root = f.V.M.Root; if (f.T > 2.6f) { root.QueueFree(); _fallen.RemoveAt(i); continue; }
-            float q = MathF.Min(1, f.T / .28f), fall = q * q, bounce = f.T > .28f ? MathF.Max(0, MathF.Sin((f.T - .28f) * 14)) * .14f * MathF.Exp(-(f.T - .28f) * 7) : 0, away = MathF.Max(0, (f.T - 2) / .6f);
-            root.Basis = new Basis(f.Axis, fall * 1.5f - bounce) * f.Start; root.Scale = Vector3.One * (1 - away * away * .98f); root.Position = f.From + f.Axis.Cross(Vector3.Up) * -fall * .25f + new Vector3(0, f.V.F.Radius * .5f * fall, 0); f.V.Tint(f.T < .1f ? 1 - f.T * 10 : -MathF.Min(1, f.T * 3));
+            var f = _fallen[i]; f.T += dt; var root = f.V.M.Root; if (f.T > 1.7f) { root.QueueFree(); _fallen.RemoveAt(i); continue; }
+            // Thrown back by the blow, landing flat and sliding to a stop.
+            float air = .22f + f.Force * .1f, q = MathF.Min(1, f.T / air), slide = 1 - MathF.Exp(-f.T * 5), away = MathF.Max(0, (f.T - 1.2f) / .5f), push = .35f + f.Force * .5f;
+            root.Basis = new Basis(f.Axis, q * (2 - q) * 1.52f) * new Basis(Vector3.Up, f.Force * slide * .8f) * f.Start; root.Position = f.From + f.V.Push * push * slide + new Vector3(0, MathF.Sin(q * MathF.PI) * f.Force * .45f + f.V.F.Radius * .45f * q - away * away * .6f, 0); f.V.Tint(f.T < .06f ? 1 : -MathF.Min(1, f.T * 5));
         }
     }
 
@@ -139,7 +156,7 @@ public partial class BattleView : Node3D
             case EvKind.Shot:
             {
                 _views.TryGetValue(e.Unit, out var v); var a = W(e.A, .82f); var b = W(e.B, .72f); var d = b - a; float len = d.Length(); if (len < .1f) break; d /= len; int team = v?.F.Team ?? 0; var c = team == 0 ? new Color("bfe2ff") : new Color("ffd0a0");
-                a += d * MathF.Min(.85f, len * .4f); _fx.Beam(a, b - d * .25f, c, .045f, .085f, 2.2f); _fx.Glow(a, new("ffdf9e"), .42f, .055f, 2.6f, Shape.Star); if (v != null) v.Kick = 1;
+                a += d * MathF.Min(.85f, len * .4f); _fx.Beam(a, b - d * .25f, c, .045f, .085f, 2.2f); _fx.Glow(a, new("ffdf9e"), .42f, .055f, 2.6f, Shape.Star); if (v != null) v.Kick = 1; _fx.GroundLight(new(a.X, .03f, a.Z), new("ffae5a"), 1.15f, .07f, .5f); if (_fx.R() < .5f) _fx.Smoke(a, d * .6f + new Vector3(0, .5f, 0), new(.5f, .5f, .5f, .22f), .07f, .24f, .45f);
                 if (sound) { Say("shot", e.A, .22f + .2f * _shotGain, team == 0 ? 1 : .88f); _shotGain *= .6f; } break;
             }
             case EvKind.Melee:
@@ -159,17 +176,19 @@ public partial class BattleView : Node3D
             }
             case EvKind.ShellFired:
             {
-                if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1.5f; var d = W(e.B - e.A).Normalized(); var at = W(e.A, 1.15f) + d * .5f; _fx.Glow(at, Fire, .75f, .09f, 2.4f, Shape.Star);
-                for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.72f, .68f, .62f, .5f), .14f, .42f, _fx.R(.4f, .7f)); if (sound) Say("lob", e.A, .55f); break;
+                if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1.5f; var d = W(e.B - e.A).Normalized(); var at = W(e.A, 1.15f) + d * .5f; _fx.Glow(at, Fire, .85f, .1f, 2.6f, Shape.Star); _fx.GroundLight(new(at.X, .03f, at.Z), new("ffa04a"), 1.7f, .1f, .45f); _fx.Smoke(W(e.A, .1f), -d * 1.2f, Dust with { A = .4f }, .25f, .7f, .6f);
+                for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.42f, .4f, .38f, .45f), .16f, .5f, _fx.R(.6f, 1.1f)); if (sound) Say("lob", e.A, .55f); break;
             }
             case EvKind.Mined: if (OnScreen(e.A, out _)) { for (int i = 0; i < 3; i++) _fx.Chip(W(e.A, .5f), new(_fx.R(-1.5f, 1.5f), _fx.R(1.5f, 3), _fx.R(-1.5f, 1.5f)), new("58d6dc"), .07f, .5f); if (sound) Say("mine", e.A, .14f); } break;
             case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
             case EvKind.Death:
             {
                 if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
-                _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized() }); int n = big ? 40 : 7;
-                for (int i = 0; i < n; i++) _fx.Chip(v.At + new Vector3(0, .6f, 0), new Vector3(_fx.R(-2, 2), _fx.R(2, 4.5f), _fx.R(-2, 2)) + v.Push * 1.2f, c, _fx.R(.07f, .13f), _fx.R(.5f, .9f));
-                for (int i = 0; i < (big ? 14 : 4); i++) _fx.Smoke(v.At + new Vector3(0, .15f, 0), new(_fx.R(-1.6f, 1.6f), _fx.R(.1f, .5f), _fx.R(-1.6f, 1.6f)), Dust with { A = .45f }, .2f, big ? 1.5f : .5f, .5f); if (big) { Explode(e.A, 2.4f); }
+                bool blast = v.Blast > 0; if (blast) { var from = v.At - v.BlastAt; from.Y = 0; if (from.LengthSquared() > .01f) v.Push = from.Normalized(); }
+                _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized(), Force = big ? 0 : blast ? 1.6f : .6f }); int n = big ? 46 : 8; var chest = v.At + new Vector3(0, .65f, 0);
+                for (int i = 0; i < n; i++) _fx.Chip(chest, new Vector3(_fx.R(-1.6f, 1.6f), _fx.R(1.5f, 4.2f), _fx.R(-1.6f, 1.6f)) + v.Push * _fx.R(1, 4), i % 3 == 0 ? c : i % 3 == 1 ? new("2a2c2f") : new("5a5d60"), _fx.R(.06f, .13f), _fx.R(.5f, 1f));
+                for (int i = 0; i < (big ? 16 : 3); i++) _fx.Smoke(v.At + new Vector3(0, .2f, 0), v.Push * _fx.R(0, 1.5f) + new Vector3(_fx.R(-1, 1), _fx.R(.2f, .8f), _fx.R(-1, 1)), new(.12f, .11f, .1f, .5f), .2f, big ? 1.6f : .55f, big ? 1.4f : .7f);
+                _fx.Glow(chest, new("ffb870"), .55f, .09f, 1.8f, Shape.Star); _fx.Scorch(new(v.At.X, .02f, v.At.Z), v.F.Radius * 1.3f, 5); if (big) Explode(e.A, 2.6f);
                 if (sound) Say("death", e.A, .5f, v.F.Radius > .42f ? .85f : 1.05f); break;
             }
         }
@@ -177,15 +196,18 @@ public partial class BattleView : Node3D
 
     void Explode(V2 where, float r)
     {
-        var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .4f); _fx.Light(at + new Vector3(0, 1.5f, 0), 3); _fx.Scorch(W(where, .02f), r * .85f, 7);
-        _fx.Ring(W(where, .06f), new("ffe2b0"), r * .3f, r, .17f, .07f, 1.5f); _fx.Glow(at + new Vector3(0, .5f, 0), new("ffdca0"), r * .95f, .08f, 1.5f);
-        for (int i = 0; i < 8; i++)
+        var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .45f); _fx.Light(at + new Vector3(0, 1.4f, 0), 4); _fx.Scorch(W(where, .02f), r * .95f, 12); foreach (var v in _views.Values) if ((v.At - at).LengthSquared() < (r + 1) * (r + 1)) { v.Blast = 1; v.BlastAt = at; }
+        _fx.GroundLight(W(where, .035f), new("ff9440"), r * 1.7f, .16f, 1.1f); _fx.Ring(W(where, .06f), new("ffd9a0"), r * .4f, r, .14f, .05f, 1.2f); _fx.Glow(at + new Vector3(0, .5f, 0), new("ffd9a0"), r * .8f, .07f, 1.8f);
+        for (int i = 0; i < 9; i++)
         {
-            float an = i * MathF.Tau / 8 + _fx.R(-.3f, .3f); var d = new Vector3(MathF.Cos(an), 0, MathF.Sin(an));
-            _fx.Smoke(at + d * r * .2f, d * r * _fx.R(1.6f, 2.6f) + new Vector3(0, _fx.R(.8f, 2.2f), 0), new(.30f, .25f, .2f, .5f), .3f, _fx.R(.55f, .8f), _fx.R(.5f, .8f));
-            _fx.Smoke(at + d * r * .15f + new Vector3(0, .2f, 0), d * r * _fx.R(1f, 2.2f) + new Vector3(0, _fx.R(1, 3), 0), i % 2 == 0 ? new("ffa23c") : new("ff6a22"), .32f, .5f, _fx.R(.16f, .26f), 1.9f, .75f);
-            _fx.Chip(at, d * r * _fx.R(.8f, 2.4f) + new Vector3(0, _fx.R(3, 6.5f), 0), i % 2 == 0 ? new("5b4a33") : new("7c6a4c"), _fx.R(.09f, .19f), _fx.R(.6f, 1f));
+            float an = i * MathF.Tau / 9 + _fx.R(-.3f, .3f); var d = new Vector3(MathF.Cos(an), 0, MathF.Sin(an));
+            // Dirt thrown low and outward, a short hot core, then dark smoke that hangs and thins.
+            _fx.Smoke(at + d * r * .2f, d * r * _fx.R(1.8f, 3f) + new Vector3(0, _fx.R(.4f, 1.6f), 0), new(.15f, .12f, .09f, .6f), .25f, _fx.R(.5f, .75f), _fx.R(.45f, .7f));
+            if (i % 3 != 2) _fx.Smoke(at + d * r * .15f + new Vector3(0, .25f, 0), d * r * _fx.R(.8f, 1.8f) + new Vector3(0, _fx.R(1.5f, 3.4f), 0), i % 2 == 0 ? new("ff9a34") : new("f0561a"), .3f, .5f, _fx.R(.13f, .22f), 2.2f, .7f);
+            if (i % 3 == 0) _fx.Smoke(at + d * r * .3f + new Vector3(0, .4f, 0), d * .4f + new Vector3(.25f, _fx.R(.9f, 1.6f), 0), new(.09f, .085f, .08f, .34f), .45f, _fx.R(.9f, 1.25f), _fx.R(1.3f, 2.1f));
+            _fx.Chip(at, d * r * _fx.R(.8f, 2.6f) + new Vector3(0, _fx.R(3.5f, 7.5f), 0), i % 2 == 0 ? new("2e261c") : new("54452f"), _fx.R(.08f, .2f), _fx.R(.7f, 1.1f));
         }
+        for (int i = 0; i < 6; i++) { float an = _fx.R(0, MathF.Tau); var d = new Vector3(MathF.Cos(an), _fx.R(.3f, 1), MathF.Sin(an)).Normalized(); _fx.Beam(at + d * .3f, at + d * r * _fx.R(.7f, 1.2f), new("ffc070"), .035f, .1f, 2.2f); }
     }
 
     /// <summary>A brief ring where an order was given.</summary>

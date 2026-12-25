@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public sealed class Sculpt
 {
-    readonly List<Vector3> _v = new(), _n = new(); readonly List<Color> _c = new(); readonly List<Vector2> _u = new();
+    readonly List<Vector3> _v = new(), _n = new(); readonly List<Color> _c = new(); readonly List<Vector2> _u = new(), _o = new(); Vector3 _mid, _half = Vector3.One;
     /// <summary>Applied to every shape added while it is set.</summary>
     public Transform3D At = Transform3D.Identity;
     public readonly record struct Paint(Color C, float Rough = .75f, float Metal = 0, float Glow = 0, float Edge = .3f)
@@ -25,11 +25,19 @@ public sealed class Sculpt
     }
     void Put(Vector3 v, Vector3 n, Color c, in Paint p)
     {
+        // Which way the outline swells: out from the middle of the shape, the same for every face that meets here.
+        _o.Add(Fold((At.Basis * ((v - _mid) / _half)).Normalized()));
         v = At * v; n = (At.Basis * n).Normalized();
         // Lit from above and washed dark toward the feet, as miniatures are painted.
         float s = .84f + .2f * n.Y; c = new(c.R * s, c.G * s, c.B * s, 1 - p.Glow);
         _v.Add(v); _n.Add(n); _c.Add(c); _u.Add(new(p.Rough, p.Metal));
     }
+    /// <summary>Packs a direction into two numbers.</summary>
+    static Vector2 Fold(Vector3 d)
+    {
+        d /= MathF.Abs(d.X) + MathF.Abs(d.Y) + MathF.Abs(d.Z) + 1e-9f; return d.Y >= 0 ? new(d.X, d.Z) : new((1 - MathF.Abs(d.Z)) * (d.X >= 0 ? 1 : -1), (1 - MathF.Abs(d.X)) * (d.Z >= 0 ? 1 : -1));
+    }
+    void Around(Vector3 mid, Vector3 half) { _mid = mid; _half = new(MathF.Max(half.X, .001f), MathF.Max(half.Y, .001f), MathF.Max(half.Z, .001f)); }
     void Flat(ReadOnlySpan<Vector3> q, Vector3 outward, Color c, in Paint p)
     {
         var n = (q[1] - q[0]).Cross(q[2] - q[0]); if (n.LengthSquared() < 1e-14f) return; n = n.Normalized(); if (n.Dot(outward) < 0) n = -n;
@@ -45,7 +53,7 @@ public sealed class Sculpt
             float sx = (s & 1) != 0 ? 1 : -1, sy = (s & 2) != 0 ? 1 : -1, sz = (s & 4) != 0 ? 1 : -1; float t = sy > 0 ? taper : 1;
             return new(sx * (h.X - (axis == 0 ? 0 : b)) * t, sy * (h.Y - (axis == 1 ? 0 : b)), sz * (h.Z - (axis == 2 ? 0 : b)) * t);
         }
-        var old = At; At = old * x; Span<Vector3> q = stackalloc Vector3[4];
+        var old = At; At = old * x; Around(Vector3.Zero, h); Span<Vector3> q = stackalloc Vector3[4];
         for (int a = 0; a < 3; a++) for (int side = 0; side < 2; side++)
         {
             int bit = 1 << a, b1 = 1 << ((a + 1) % 3), b2 = 1 << ((a + 2) % 3), s = side * bit;
@@ -63,7 +71,8 @@ public sealed class Sculpt
     /// <summary>A profile of (radius, height) points spun around the y axis.</summary>
     public Sculpt Spin(ReadOnlySpan<Vector2> profile, Vector3 at, Paint p, Vector3 rot = default, int sides = 14, bool facets = false, int lightBand = -1)
     {
-        var old = At; At = old * Place(at, rot);
+        float wide = 0, lo = float.MaxValue, hi = float.MinValue; foreach (var r in profile) { wide = MathF.Max(wide, r.X); lo = MathF.Min(lo, r.Y); hi = MathF.Max(hi, r.Y); }
+        var old = At; At = old * Place(at, rot); Around(new(0, (lo + hi) / 2, 0), new(wide, (hi - lo) / 2, wide));
         for (int i = 1; i < profile.Length; i++)
         {
             var a = profile[i - 1]; var b = profile[i]; var d = b - a; if (d.LengthSquared() < 1e-10f) continue; var nn = new Vector2(d.Y, -d.X).Normalized(); var col = i == lightBand ? p.Light : p.C;
@@ -84,7 +93,7 @@ public sealed class Sculpt
     }
     public Sculpt Ball(Vector3 size, Vector3 at, Paint p, Vector3 rot = default, int sides = 14)
     {
-        var old = At; At = old * Place(at, rot) * new Transform3D(Basis.FromScale(size / 2), Vector3.Zero); const int rings = 8; Span<Vector2> q = stackalloc Vector2[2];
+        var old = At; At = old * Place(at, rot) * new Transform3D(Basis.FromScale(size / 2), Vector3.Zero); Around(Vector3.Zero, Vector3.One); const int rings = 8; Span<Vector2> q = stackalloc Vector2[2];
         for (int i = 0; i < rings; i++)
         {
             float a0 = MathF.PI * i / rings, a1 = MathF.PI * (i + 1) / rings;
@@ -106,7 +115,7 @@ public sealed class Sculpt
     /// <summary>A lumpy faceted stone that fills the given box.</summary>
     public Sculpt Rock(Vector3 size, Vector3 at, Paint p, Random rng, float yaw = 0, int sides = 7)
     {
-        var old = At; At = old * Place(at, new(0, yaw, 0)); const int rings = 4; var g = new Vector3[rings + 1, sides];
+        var old = At; At = old * Place(at, new(0, yaw, 0)); Around(Vector3.Zero, size / 2); const int rings = 4; var g = new Vector3[rings + 1, sides];
         for (int i = 0; i <= rings; i++) for (int j = 0; j < sides; j++)
         {
             float a = MathF.PI * i / rings, t = MathF.Tau * (j + (i % 2) * .5f) / sides, k = i is 0 or rings ? 1 : .82f + (float)rng.NextDouble() * .18f; float rr = MathF.Pow(MathF.Max(0, MathF.Sin(a)), .55f) * k;
@@ -125,7 +134,7 @@ public sealed class Sculpt
     public ArrayMesh Mesh(Material? m = null)
     {
         var a = new Godot.Collections.Array(); a.Resize((int)Godot.Mesh.ArrayType.Max);
-        a[(int)Godot.Mesh.ArrayType.Vertex] = _v.ToArray(); a[(int)Godot.Mesh.ArrayType.Normal] = _n.ToArray(); a[(int)Godot.Mesh.ArrayType.Color] = _c.ToArray(); a[(int)Godot.Mesh.ArrayType.TexUV] = _u.ToArray();
+        a[(int)Godot.Mesh.ArrayType.Vertex] = _v.ToArray(); a[(int)Godot.Mesh.ArrayType.Normal] = _n.ToArray(); a[(int)Godot.Mesh.ArrayType.Color] = _c.ToArray(); a[(int)Godot.Mesh.ArrayType.TexUV] = _u.ToArray(); a[(int)Godot.Mesh.ArrayType.TexUV2] = _o.ToArray();
         var mesh = new ArrayMesh(); if (_v.Count > 0) { mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, a); if (m != null) mesh.SurfaceSetMaterial(0, m); } return mesh;
     }
 }

@@ -11,7 +11,7 @@ public static partial class Models
     /// <returns>Where the moving part is attached.</returns>
     static Vector3 Special(UnitKind k, Sculpt b, Sculpt a, bool us, P T, P Deep, P Trim, P Metal)
     {
-        P lamp = new(Healing, .3f, 0, .75f, .2f), hum = new(Violet, .3f, 0, .7f, .2f), ember = new(C("ffb03a"), .4f, 0, .9f, .3f), red = new(C("a5321f"), .7f, 0, 0, .3f), robe = new(C("e6dfcc"), .9f, 0, 0, .15f);
+        P lamp = new(Healing, .3f, 0, .75f, .2f), hum = new(Violet, .3f, 0, .7f, .2f), ember = new(C("ffb03a"), .4f, 0, .9f, .3f), red = new(C("74271a"), .6f, .1f, 0, .3f), robe = new(C("b9b19d"), .9f, 0, 0, .15f);
         switch (k)
         {
             // A fat barrel that rolls between two shafts. The barrel is the part that moves.
@@ -27,12 +27,12 @@ public static partial class Models
             // Wide hat, coil of rope on the back, and a barbed harpoon longer than he is tall.
             case UnitKind.Harpooner:
                 b.Bar(new(.12f, .12f, .17f), new(0, .5f, .1f), .1f, .12f, Leather).Bar(new(-.12f, .12f, -.17f), new(0, .5f, -.1f), .1f, .12f, Leather).Box(new(.24f, .1f, .16f), new(.14f, .17f, .17f), Black).Box(new(.24f, .1f, .16f), new(-.1f, .17f, -.17f), Black);
-                b.Spin([new(.3f, 0), new(.24f, .3f), new(.27f, .52f), new(.12f, .62f)], new(-.01f, .42f, 0), T, default, 12).Cyl(.27f, .28f, .08f, new(0, .62f, 0), Leather, default, 12);
+                b.Spin([new(.3f, 0), new(.24f, .3f), new(.27f, .52f), new(.12f, .62f)], new(-.01f, .42f, 0), Deep, default, 12).Box(new(.26f, .13f, .24f), new(0, .97f, .22f), T, new(26, 0, 0), .04f, .8f).Box(new(.26f, .13f, .24f), new(0, .97f, -.22f), T, new(-26, 0, 0), .04f, .8f).Cyl(.27f, .28f, .08f, new(0, .62f, 0), Leather, default, 12);
                 foreach (float x in new[] { -.3f, -.38f }) b.Spin([new(.12f, 0), new(.24f, .03f), new(.24f, .07f), new(.12f, .1f)], new(x + .05f, .78f, 0), Rope, new(0, 0, 90), 14);
                 b.Ball(new(.25f, .26f, .24f), new(.05f, 1.12f, 0), Skin).Box(new(.14f, .12f, .2f), new(.14f, 1.04f, 0), Straw, default, .03f);
-                if (us) b.Spin([new(.33f, 0), new(.34f, .025f), new(.17f, .06f), new(.14f, .2f), new(0, .22f)], new(.02f, 1.17f, 0), Straw, new(0, 0, -5), 16, false, 2).Cyl(.155f, .175f, .06f, new(.02f, 1.24f, 0), T, new(0, 0, -5), 14); else b.Spin([new(.16f, 0), new(.17f, .1f), new(0, .16f)], new(.03f, 1.15f, 0), Deep, default, 12).Bar(new(.02f, 1.24f, .1f), new(-.06f, 1.42f, .24f), .045f, .005f, Canvas, 7).Bar(new(.02f, 1.24f, -.1f), new(-.06f, 1.42f, -.24f), .045f, .005f, Canvas, 7);
+                if (us) b.Spin([new(.33f, 0), new(.34f, .025f), new(.17f, .06f), new(.14f, .2f), new(0, .22f)], new(.02f, 1.17f, 0), Leather, new(0, 0, -5), 16, false, 2).Cyl(.165f, .215f, .09f, new(.02f, 1.24f, 0), T, new(0, 0, -5), 14); else b.Spin([new(.16f, 0), new(.17f, .1f), new(0, .16f)], new(.03f, 1.15f, 0), Metal, default, 12).Bar(new(.02f, 1.24f, .1f), new(-.06f, 1.42f, .24f), .045f, .005f, Canvas, 7).Bar(new(.02f, 1.24f, -.1f), new(-.06f, 1.42f, -.24f), .045f, .005f, Canvas, 7);
                 a.Bar(new(-.6f, 0, 0), new(.74f, 0, 0), .035f, .035f, PaleWood, 8).Bar(new(.7f, 0, 0), new(1.12f, 0, 0), .09f, .004f, Steel, 6).Ball(new(.12f, .12f, .12f), new(-.6f, 0, 0), Brass);
-                foreach (int s in new[] { 1, -1 }) a.Bar(new(.84f, 0, s * .03f), new(.62f, 0, s * .2f), .035f, .004f, Steel, 5); a.Bar(new(-.2f, -.2f, -.08f), new(.0f, 0, 0), .07f, .06f, T, 8).Bar(new(-.02f, -.24f, -.3f), new(.26f, 0, 0), .07f, .06f, T, 8);
+                foreach (int s in new[] { 1, -1 }) a.Bar(new(.84f, 0, s * .03f), new(.62f, 0, s * .2f), .035f, .004f, Steel, 5); a.Bar(new(-.2f, -.2f, -.08f), new(.0f, 0, 0), .07f, .06f, Trim, 8).Bar(new(-.02f, -.24f, -.3f), new(.26f, 0, 0), .07f, .06f, Trim, 8);
                 return new(.02f, .95f, .3f);
 
             // A pale robe, a big pack of bandages and a lamp on a crook. The only green light on the table.
@@ -46,7 +46,7 @@ public static partial class Models
             // A crooked mast of brass horns on a tripod. Taller than anything else in the army.
             default:
                 for (int i = 0; i < 3; i++) { float an = i * MathF.Tau / 3 + MathF.PI; b.Bar(new(MathF.Cos(an) * .4f, .13f, MathF.Sin(an) * .4f), new(0, .62f, 0), .04f, .05f, Wood, 6); }
-                b.Box(new(.34f, .3f, .34f), new(0, .66f, 0), T, default, .05f).Box(new(.37f, .07f, .37f), new(0, .54f, 0), Iron).Ball(new(.12f, .12f, .12f), new(.18f, .67f, .08f), hum, default, 8).Ball(new(.12f, .12f, .12f), new(.18f, .67f, -.08f), hum, default, 8).Box(new(.36f, .06f, .36f), new(0, .8f, 0), Trim);
+                b.Box(new(.34f, .3f, .34f), new(0, .66f, 0), Metal, default, .05f).Box(new(.36f, .1f, .36f), new(0, .7f, 0), T, default, .03f).Box(new(.37f, .07f, .37f), new(0, .54f, 0), Iron).Ball(new(.12f, .12f, .12f), new(.18f, .67f, .08f), hum, default, 8).Ball(new(.12f, .12f, .12f), new(.18f, .67f, -.08f), hum, default, 8).Box(new(.36f, .06f, .36f), new(0, .8f, 0), Trim);
                 a.Bar(new(0, 0, 0), new(0, .62f, 0), .045f, .035f, Metal, 8);
                 for (int i = 0; i < 3; i++)
                 {
