@@ -12,7 +12,7 @@ public static class MakerList
     {
         MakerScreen.Keep(); var m = new Modal("Your fights", "Open one of yours, or start from one of the game's. The game's own stay as they are.", 1500); var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 26); m.Body.AddChild(cols);
         void Go(Action a) { m.Close(); a(); on.Again(); }
-        GridContainer Side(string name, int wide, float share) { var v = new VBoxContainer { SizeFlagsStretchRatio = share }.Fill(); v.AddThemeConstantOverride("separation", 8); v.AddChild(MenuParts.Small(name, Ui.Accent, 16)); var g = new GridContainer { Columns = wide }.Fill(); g.AddThemeConstantOverride("h_separation", 12); g.AddThemeConstantOverride("v_separation", 12); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); v.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 640), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad.With(g))); cols.AddChild(v); return g; }
+        GridContainer Side(string name, int wide, float share) { var v = new VBoxContainer { SizeFlagsStretchRatio = share }.Fill(); v.AddThemeConstantOverride("separation", 8); v.AddChild(Skin.Cap(name)); var g = new GridContainer { Columns = wide }.Fill(); g.AddThemeConstantOverride("h_separation", 12); g.AddThemeConstantOverride("v_separation", 12); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); v.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 640), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad.With(g))); cols.AddChild(v); return g; }
         var mine = Side("Yours", 2, 1.02f); mine.AddChild(Card("New fight", "An empty table", null, () => Go(() => MakerScreen.Add(FightMaker.Empty())))); mine.AddChild(Card("Paste a fight", "From a line of text", null, () => { m.Close(); Paste(on); }));
         for (int i = 0; i < Profile.I.Fights.Count; i++)
         {
@@ -35,16 +35,16 @@ public static class MakerList
     }
 
     /// <summary>Throwing a fight away is the one thing here that undo cannot bring back, so it asks.</summary>
-    static void Ask(MakerScreen on, Modal list, int n, string name)
+    static void Ask(MakerScreen on, Modal list, int n, string name) => Modal.Ask(on, $"Throw away \"{name}\"?", "It can't be brought back.", "Throw it away", "Keep it", () =>
     {
-        var m = new Modal($"Throw away \"{name}\"?", "It can't be brought back.", 520); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Throw it away", () => { m.Close(); list.Close(); int open = Profile.I.FightOpen; Profile.I.Fights.RemoveAt(n); MakerScreen.Turn(Math.Max(0, open > n ? open - 1 : Math.Min(open, Profile.I.Fights.Count - 1))); on.Again(); Open(on); }, 19), Ui.Btn("Keep it", m.Close, 19))); m.On(on);
-    }
+        list.Close(); int open = Profile.I.FightOpen; Profile.I.Fights.RemoveAt(n); MakerScreen.Turn(Math.Max(0, open > n ? open - 1 : Math.Min(open, Profile.I.Fights.Count - 1))); on.Again(); Open(on);
+    });
 
     /// <summary>Asks for a fight's text and shows its plan before it is kept.</summary>
     public static void Paste(MakerScreen on)
     {
         var m = new Modal("Paste a fight", "Copy a fight with Share, or get one from a friend, and paste the text here.", 860); Scenario? found = null; string start = Clip; if (FightText.Read(start).Fight == null) start = ""; var line = new LineEdit { PlaceholderText = "My first fight [F1:...]", Text = start, ClearButtonEnabled = true, MaxLength = 60_000 }.Fill(); var body = new VBoxContainer { CustomMinimumSize = new(0, 40) };
-        var keep = Ui.Btn("Open it", Keep, 19); m.Body.With(line, body, new HBoxContainer().With(keep, Ui.Btn("Cancel", m.Close, 19))); line.TextChanged += _ => Look(); line.TextSubmitted += _ => { if (found != null) Keep(); }; m.On(on); Look(); line.GrabFocus(); line.CaretColumn = line.Text.Length;
+        var keep = Ui.Btn("Open it (Enter)", Keep, 19); m.Body.With(line, body, new HBoxContainer().With(keep, Ui.Btn("Cancel (Esc)", m.Close, 19))); line.TextChanged += _ => Look(); line.TextSubmitted += _ => { if (found != null) Keep(); }; m.On(on); Look(); line.GrabFocus(); line.CaretColumn = line.Text.Length;
         void Look()
         {
             body.Clear(); (found, string problem) = FightText.Read(line.Text); keep.Disabled = found == null; if (found is not { } f) { body.AddChild(Ui.Label(problem, 18, null, true)); return; }
