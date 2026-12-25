@@ -2,7 +2,7 @@
 # Plays the game from a script (steps are listed in game/AutoPlay.cs) on an invisible display, silently and at low priority.
 # Usage: tools/playtest.sh "fight overrun; key Q; ..." [seconds before giving up]
 # Uses its own save file. Fails on a build error, any game error, or a timeout.
-#   FRESH=1    start as a brand new player
+#   FRESH=1    start as a brand new player. Every door on the main menu is open in a script; the step "doors new" shows the menu a new player sees
 #   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it)
 #   NOBUILD=1  skip the build
 #   SHOW=1     use a normal window with sound

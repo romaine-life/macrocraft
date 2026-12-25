@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
 play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
 parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; done; parts+=("$1"); one "$@" & }
-# Every page, in the default window and in a small one. "cut" fails on words that are cut off or stand over other words.
+# Every page, in the default window and in a small one, and at the end the menu of a new player, before and after the first four fights. "cut" fails on words that are cut off or stand over other words.
 look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }
-pages() { echo "wait 1;$(look menu)press Lab;$(look lab)press Step back;$(look drill 2)menu;press Packages;$(look packages)key Escape;key F10;$(look tuning)key Escape;key F1;$(look controls)key Escape;press Settings;$(look settings)key Escape;key F9;$(look guide)key Escape;press Skirmish;$(look skirmish)menu;press Harder fights;$(look harder)menu;press Endless;$(look endless)menu;press Rival;$(look rival)"; }
+pages() { echo "wait 1;$(look menu)press Lab;$(look lab)press Step back;$(look drill 2)menu;press Packages;$(look packages)key Escape;key F10;$(look tuning)key Escape;key F1;$(look controls)key Escape;press Settings;$(look settings)key Escape;key F9;$(look guide)key Escape;press Skirmish;$(look skirmish)menu;press Harder fights;$(look harder)menu;press Endless;$(look endless)menu;press Rival;$(look rival)doors new;$(look menu-first-start 1.5)won 4;$(look menu-after-4 2)wait 5"; }
 small=; part screens "$(pages)"; small=-small; WINDOW=1280x720 part screens-small "$(pages)"; small=
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
 mapfile -t fights < <(grep -ohP '\bId = "\K[a-z0-9-]+' sim/Campaign.cs sim/Challenges.cs)

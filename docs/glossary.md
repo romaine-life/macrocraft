@@ -172,3 +172,6 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Credit** (code: `Credit`): how it is known that a rule did the work: nobody got through the gate, the squad came out better, it did more harm, or most hits were its shots.
 - **Details**: the thin line on the result of a win that unfolds the table about each squad.
 - **Quiet round** (endless): a round won without one enemy horn blown. A bigger group can join after it.
+- **Door** (main menu): the key of one way to play besides the campaign: Lab, Rival, Endless, Short war, Harder fights, Skirmish. A *closed* door is a thin dark bar that says after which fight it opens, and it can be opened early. In the code a way to play is a **Mode**.
+- **New** (on a door): the campaign has opened it, and the player has not been in yet.
+- **Open everything**: opens every fight and every door at once, for good. It is one of the answers at a closed door and at a locked fight. It used to be "Unlock every fight" along the top.

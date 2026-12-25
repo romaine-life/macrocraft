@@ -13,7 +13,7 @@ public partial class Main : Node
         if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{(Array.IndexOf(args, "--save") is var keep and >= 0 ? args[keep + 1] : OS.GetProcessId())}.json";
         AddChild(Shared.With(new KeyWalk(), new PageTips())); Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
-        Options.Start(this);
+        Options.Start(this); ChildEnteredTree += _ => Profile.WentTo(_screen); // Whoever gets to a page has opened its door on the main menu.
         ShowMenu(); UnitPicture.Ahead(); Callable.From(SaveCards.AtStart).CallDeferred();
     }
     public void Show(Node n) { var t = AutoPlay.Clock; if (_held != null && n is not BattleScreen { Again: true }) PageTurn.Keep(); if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); AutoPlay.Cost($"{n.GetType().Name} built in", t); }

@@ -79,7 +79,7 @@ public partial class MenuScreen : Control
         _line.HorizontalAlignment = HorizontalAlignment.Center; _base.AddChild(_line.At(X(0), Tall - 38, Across(12), 26)); Say(null);
     }
     /// <summary>The line along the bottom: what the mouse is on, or else which keys work here.</summary>
-    void Say(string? s) { _line.Text = s ?? "Arrow keys choose   ·   Enter starts   ·   Esc quits"; _line.AddThemeColorOverride("font_color", s != null ? Ui.Text : MenuParts.Shut); }
+    void Say(string? s) { _line.Text = s ?? _news ?? "Arrow keys choose   ·   Enter starts   ·   Esc quits"; _line.AddThemeColorOverride("font_color", (s ?? _news) != null ? Ui.Text : MenuParts.Shut); }
     void Explain(Control c, Func<string> about) { c.MouseEntered += () => Say(about()); c.MouseExited += () => Say(null); }
 
     void BuildDetail()
@@ -105,9 +105,9 @@ public partial class MenuScreen : Control
         void Row(string name, string what, float room, int size = 17, float below = 5) { var l = Ui.Label(name, size, room < 40 ? Ui.Accent : MenuParts.Shut); l.CustomMinimumSize = new(room, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin; var t = Ui.Label(what, size, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); var r = new HBoxContainer(); r.AddThemeConstantOverride("separation", 0); _words.AddChild(r.With(l, t)); Space(below); }
     }
     /// <summary>Shows which fight is chosen and which can be reached.</summary>
-    void Light() { foreach (var (b, face, x, words) in _tiles) { bool here = x == _pick, reach = Open(Index(x)); MenuParts.Stand(b, here, !reach); face.QueueRedraw(); foreach (var l in words) l.AddThemeColorOverride("font_color", here || reach ? Ui.Text : MenuParts.Shut); } _go.Disabled = !Open(Index(_pick)); }
+    void Light() { foreach (var (b, face, x, words) in _tiles) { bool here = x == _pick, reach = Open(Index(x)); MenuParts.Stand(b, here, !reach); face.QueueRedraw(); foreach (var l in words) l.AddThemeColorOverride("font_color", here || reach ? Ui.Text : MenuParts.Shut); } _go.Disabled = !Open(Index(_pick)); Knock(); }
 
-    void Enter() { if (!Open(Index(_pick))) { _no = 1; return; } if (Back) Profile.WarmUp = _pick.Id; Main.I.Fight(_pick); }
+    void Enter() { if (!Open(Index(_pick))) { _no = 1; AskFight(Profile.OpensWhen(Index(_pick))); return; } if (Back) Profile.WarmUp = _pick.Id; Main.I.Fight(_pick); }
 
     void Leave() { Profile.Save(); Modal.Ask(this, "Quit the game?", SaveCards.OnQuit, "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); }); }
     void Unlock() => Modal.Ask(this, "Open every fight?", "Each one builds on the one before, so in order is easier. Once they are open they stay open.", "Open them all", "Not yet", () =>
@@ -116,7 +116,7 @@ public partial class MenuScreen : Control
     });
 
     /// <summary>Moves the keyboard among the ways to play, where 0 is the campaign, or along the tools at the top.</summary>
-    void Turn(int door, int tool = -1) { _door = door; _tool = tool; for (int i = 0; i < _doors.Count; i++) { MenuParts.Stand(_doors[i].B, i > 0 && i == door && tool < 0, false); _doors[i].Face.QueueRedraw(); } foreach (var (b, _) in _tools) b.QueueRedraw(); }
+    void Turn(int door, int tool = -1) { _door = door; _tool = tool; for (int i = 0; i < _doors.Count; i++) { MenuParts.Stand(_doors[i].B, i > 0 && i == door && tool < 0, Shut(i)); _doors[i].Face.QueueRedraw(); } foreach (var (b, _) in _tools) b.QueueRedraw(); SayDoor(); }
 
     /// <summary>When the game starts, the frame slides the last few pixels into place. It can be used while it does. From another page there is <see cref="PageTurn"/>.</summary>
     void Arrive()
@@ -127,7 +127,7 @@ public partial class MenuScreen : Control
 
     public override void _Process(double d)
     {
-        _no = Mathf.MoveToward(_no, 0, (float)d * 2.5f); if (_said != _stage.Caption.Main + _stage.Caption.More) { (_caption.Text, _more.Text) = _stage.Caption; _said = _caption.Text + _more.Text; _caption.Position = new(_caption.Position.X, Picture.End.Y - (_more.Text == "" ? 45 : 70)); } _caption.Modulate = _more.Modulate = _score.Modulate = new(1, 1, 1, Math.Clamp(1 - _stage.Cover * 2, 0, 1)); _go.QueueRedraw();
+        Growing((float)d); _no = Mathf.MoveToward(_no, 0, (float)d * 2.5f); if (_said != _stage.Caption.Main + _stage.Caption.More) { (_caption.Text, _more.Text) = _stage.Caption; _said = _caption.Text + _more.Text; _caption.Position = new(_caption.Position.X, Picture.End.Y - (_more.Text == "" ? 45 : 70)); } _caption.Modulate = _more.Modulate = _score.Modulate = new(1, 1, 1, Math.Clamp(1 - _stage.Cover * 2, 0, 1)); _go.QueueRedraw();
     }
 
     public override void _UnhandledKeyInput(InputEvent e)
