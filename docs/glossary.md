@@ -78,7 +78,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Keep at it**: a Do rule that goes on for some seconds once it has been followed, whatever its conditions say by then. A new order or a new package ends it. A reflex goes first for as long as it lasts, and then the rule has the rest of its own time.
 - **Under attack** (of a friend): hit within the last two seconds, being aimed at, or with a shell on its way.
 - **In a row** (habits): how often enemies have backed away, or chased, without doing something else in between, as your side has seen it.
-- **Another squad** (in rules): your units with another number than this one.
+- **Another squad** (in rules): your units with another number than this one. A unit in several groups belongs to the smallest of them.
 - **Fire as you go**: a package that shoots while you steer: walk, stop for the shot, walk on.
 - **Usual pieces**: the conditions and actions the list shows at first. The rest are behind "Show everything".
 - **Skirmish**: a whole game against an enemy with a base of its own. It ends when one side has no depot left.

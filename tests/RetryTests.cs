@@ -87,7 +87,7 @@ public class LastTryTests
     {
         var s = Two(); var w = s.Build(new Tuning()); var rec = new Recording(); rec.Add(w); void Number(int g, params int[] ids) { w.Issue(SquadNumbers.Order(g, ids)); w.Flush(); rec.Frames[^1] = Frame.Of(w); } var first = w.StartGroups[1].ToArray(); Number(5, first[..2]);
         while (w.Tick < 120) { w.Step(); rec.Add(w); if (w.Tick == 90) Number(7, first[1..]); }
-        foreach (var (at, own) in new[] { (0, "5 5 0 0"), (1, "5 5 0 0"), (89, "5 5 0 0"), (90, "5 7 7 7"), (91, "5 7 7 7") }) { var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at], w.Log); Assert.Equal(own, string.Join(" ", first.Select(id => over.Get(id)!.Regrouped))); }
+        foreach (var (at, own) in new[] { (0, "5 5 1 1"), (1, "5 5 1 1"), (89, "5 5 1 1"), (90, "5 5 7 7"), (91, "5 5 7 7") }) { var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at], w.Log); Assert.Equal(own, string.Join(" ", first.Select(id => over.Get(id)!.SquadKey))); }
     }
     /// <summary>The same for what the base does by itself: a plan that was started before the clock ran is running in the first picture.</summary>
     [Fact] public void TakingOverKeepsThePlanThatRan()

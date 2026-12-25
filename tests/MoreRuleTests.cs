@@ -274,6 +274,32 @@ public class MoreRuleTests(ITestOutputHelper log)
         var s = new Scenario { Squads = { new(1, UnitKind.Rifle, 3, 10, 10), new(1, UnitKind.Rifle, 3, 10, 20), new(0, UnitKind.Rifle, 3, 30, 10) { Group = 1 }, new(0, UnitKind.Lobber, 3, 30, 14) { Group = 1 } } }.Build(new Tuning()); Assert.Equal(2, s.Units.Where(u => u.Team == 1).Select(u => u.SquadKey).Distinct().Count()); Assert.Single(s.Units.Where(u => u.Team == 0).Select(u => u.SquadKey).Distinct());
     }
 
+    /// <summary>The player puts these on a key, and nobody else is on it any more.</summary>
+    static void Key(World w, int key, params Unit[] who) { w.Issue(SquadNumbers.Order(key, who.Select(u => u.Id).ToArray())); w.Step(); }
+    [Fact] public void TheWholeArmyOnOneMoreKeyIsStillTwoSquads()
+    {
+        var w = Field(); w.NoFog = true; var a = Enumerable.Range(0, 5).Select(i => Us(w, 20 + i, 10)).ToArray(); var b = Enumerable.Range(0, 3).Select(i => Us(w, 20 + i, 30)).ToArray(); foreach (var u in a) u.Tag = 1; foreach (var u in b) u.Tag = 2; string Keys() => string.Join(" ", a.Concat(b).Select(u => u.SquadKey));
+        Key(w, 4, [.. a, .. b]); Assert.Equal("1 1 1 1 1 2 2 2", Keys());
+        // So whoever waits for the other squad to start still has one to wait for.
+        Assert.True(Fits(w, a[0], Cond.NoSquadFighting));
+        // Part of a squad on a key of its own is a squad of its own.
+        Key(w, 5, b[0]); Assert.Equal("1 1 1 1 1 5 2 2", Keys());
+        // Losses move nobody, not even when the bigger group is down to the same few.
+        a[4].Hp = 0; w.Step(); Assert.Equal("1 1 1 1 1 5 2 2", Keys());
+        // A key that is set again holds only the new ones. The others are still in the big group.
+        Key(w, 1, a[0], a[1]); Assert.Equal((1, 1, 4, 4), (a[0].SquadKey, a[1].SquadKey, a[2].SquadKey, a[3].SquadKey));
+        // Whoever is in no group is with those who arrived together, and whoever comes later starts in the group he came with.
+        Key(w, 5); Key(w, 2); Key(w, 4); Assert.Equal(b[0].SquadKey, b[2].SquadKey); Assert.True(b[0].SquadKey >= 1000); var late = Us(w, 25, 30); late.Tag = 2; Assert.Equal(2, late.SquadKey);
+    }
+    [Fact] public void AFightIsToldWhoIsOnEveryKeyThatChanged()
+    {
+        var g = new ControlGroups(); List<(int, string)> Change(Action a) { var was = g.Last; a(); return g.Since(was).Select(x => (x.Group, string.Join(" ", x.Units))).ToList(); }
+        Assert.Equal([(1, "1 2 3")], Change(() => g.Set(1, [3, 1, 2]))); g.Set(2, [4, 5]);
+        Assert.Equal([(1, "1 2 3 6")], Change(() => g.Add(1, [6]))); // the whole group, not only who was added
+        Assert.Equal([(2, ""), (3, "4 5")], Change(() => g.Set(3, [4, 5], steal: true))); // and the one they were taken from, which is gone now
+        Assert.Empty(Change(() => g.Set(3, [5, 4])));
+    }
+
     // ---------------------------------------------------------------- habits
 
     /// <summary>A person who steps up to the brawlers, steps back, and does that as often as asked.</summary>

@@ -145,7 +145,7 @@ public sealed partial class World
 
     void Apply(Command c)
     {
-        if (ApplyBase(c)) return;
+        if (ApplyBase(c)) return; if (c.Group > 0) { Regroup(c); return; }
         var us = new List<Unit>();
         foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team && !IsMarching(id)) us.Add(u);
         if (us.Count == 0) return;
@@ -157,7 +157,6 @@ public sealed partial class World
             foreach (var u in us) if (c.Queue && MustWait(u)) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
             int now = c.Queue ? us.Count(u => !MustWait(u)) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
         }
-        if (c.Group > 0) { foreach (var u in us) u.Regrouped = c.Group; return; }
         if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
         int group = _nextGroup++;
         var walkers = us.FindAll(u => !u.S.Building); Vector2 spot = c.Point, way = default; Vector2[] places = [];

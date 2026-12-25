@@ -18,7 +18,7 @@ public class SquadNumbersTests
             _s = s; G = new(() => W!.Tick); W = s.Build(new Tuning()); Rec.Add(W); N = new(W); Ids = W.Units.Where(u => u.Team == 0).Select(u => u.Id).Order().ToArray(); foreach (var c in N.Start(squads, G)) W.Issue(c);
             if (last != null) foreach (var (p, ids) in LastTry.Deal(W, last.Had, Slots)) W.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)); W.Flush(); Rec.Frames[^1] = Frame.Of(W);
         }
-        public void Number(int g, params int[] who) { var ids = who.Select(i => Ids[i]).ToArray(); G.Set(g, ids); W.Issue(SquadNumbers.Order(g, ids)); }
+        public void Number(int g, params int[] who) { var was = G.Last; G.Set(g, who.Select(i => Ids[i])); foreach (var (n, ids) in G.Since(was)) W.Issue(SquadNumbers.Order(n, ids)); }
         public void Give(Package? p, params int[] who) => W.Issue(new(0, OrderKind.Idle, who.Select(i => Ids[i]).ToArray(), SetsPackage: true, Package: p));
         /// <param name="after">Moments counted from the first hit, in steps.</param>
         public Try Play(params (int After, Action<Try> Do)[] after)
@@ -31,7 +31,7 @@ public class SquadNumbersTests
         {
             var w = World.Rerun(_s, new Tuning(), W.Log, at); w.Repack(Rec.Frames[at], W.Log); W = w; N.Back(at); G.Back(at); G.Revive(id => w.Get(id) != null); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); if (Met > at) Met = -1; return this;
         }
-        public string Who(int g) => string.Concat(G[g].Select(id => Array.IndexOf(Ids, id)).Order()); public string? On(int i) => W.Get(Ids[i])!.Package?.Name; public int Own(int i) => W.Get(Ids[i])!.Regrouped;
+        public string Who(int g) => string.Concat(G[g].Select(id => Array.IndexOf(Ids, id)).Order()); public string? On(int i) => W.Get(Ids[i])!.Package?.Name; public int Own(int i) => W.Get(Ids[i])!.Numbered;
     }
 
     [Fact] public void ASquadMadeBeforeTheFightIsThereInEveryTryAfterIt()
@@ -116,12 +116,12 @@ public class SquadNumbersTests
     [Fact] public void NumberingASquadNeverStopsIt()
     {
         var w = Nine().Build(new Tuning()); var ids = w.StartGroups[1].ToArray(); w.Issue(new(0, OrderKind.Attack, ids, new(34, 20))); w.Flush();
-        foreach (int g in Enumerable.Range(0, 10)) { w.Issue(SquadNumbers.Order(g, ids)); w.Flush(); Assert.All(ids, id => Assert.Equal(OrderKind.Attack, w.Get(id)!.Order.Kind)); Assert.All(ids, id => Assert.True(w.Get(id)!.Regrouped > 0)); }
+        foreach (int g in Enumerable.Range(0, 10)) { w.Issue(SquadNumbers.Order(g, ids)); w.Flush(); Assert.All(ids, id => Assert.Equal(OrderKind.Attack, w.Get(id)!.Order.Kind)); Assert.All(ids, id => Assert.True(w.Get(id)!.In(g == 0 ? 10 : g))); }
     }
     [Fact] public void ATryWithKeptSquadsReplaysExactly()
     {
         var first = new Try(Nine()); first.Number(2, 5, 6, 7, 8); first.Give(B, 5, 6, 7, 8); var t = new Try(Nine(), first.Play()).Play(); var again = World.Rerun(Nine(), new Tuning(), t.W.Log, t.W.Tick);
-        Assert.Equal(t.W.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Regrouped, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Regrouped, u.Package)));
+        Assert.Equal(t.W.Units.Select(u => (u.Id, u.Pos, u.Hp, u.SquadKey, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.SquadKey, u.Package)));
     }
 }
 

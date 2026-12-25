@@ -44,10 +44,15 @@ public sealed partial class Unit
     /// <summary>When it was last hit and by whom, and whom it last hit and when.</summary>
     public int HitAt = -9999, HitBy, Struck, StruckAt = -9999;
 
-    /// <summary>The block it arrived with, and the control group its player put it in since.</summary>
-    public int Arrived, Regrouped;
-    /// <summary>Which squad it belongs to: the group its player chose, else its build plan's squad, else the group it started in, else whoever arrived with it.</summary>
-    public int SquadKey => Regrouped > 0 ? Regrouped : Squad > 0 ? 100 + Squad : Tag > 0 ? Tag : 1000 + Arrived;
+    /// <summary>The block it arrived with, and the control groups it is in, one bit for each. Null until its player changes a group: then it is still in the one it started in.</summary>
+    public int Arrived; internal int? Groups; int Given => Squad > 0 ? Squad : Tag;
+    /// <summary>Which squad it belongs to: the smallest of its player's control groups that it is in, or if it is in none, whoever arrived with it.</summary>
+    public int SquadKey => (Groups == null ? Given : OwnGroup) is > 0 and var g ? g : 1000 + Arrived; internal int OwnGroup;
+    /// <summary>The number of its squad if its player has put it in a group that it did not start in, and otherwise zero.</summary>
+    public int Numbered => Groups is { } g && (g & ~(1 << Given)) != 0 ? OwnGroup : 0;
+    /// <summary>Whether it is in this control group.</summary>
+    public bool In(int group) => (Held >> group & 1) == 1; int Held => Groups ?? (Given > 0 ? 1 << Given : 0);
+    internal void Join(int group, bool on) => Groups = on ? Held | 1 << group : Held & ~(1 << group);
 
     /// <summary>How many times in a row it has backed away, or come after somebody who backed away, as the other side has seen it.</summary>
     public int Backed, Chased;
@@ -102,6 +107,16 @@ public sealed partial class World
     }
 
     // ---------------------------------------------------------------- squads
+
+    /// <summary>
+    /// The player has changed a control group, and these are all who are in it now. A unit can be in several, and then the smallest of them is its squad:
+    /// whoever puts the whole army on one more key still has the squads it is made of. They are counted when a group changes, so that losses never move anybody.
+    /// </summary>
+    void Regroup(Command c)
+    {
+        const int most = 32; Span<int> size = stackalloc int[most]; var on = c.Units.ToHashSet(); foreach (var u in Units) if (u.Team == c.Team) { u.Join(c.Group, on.Contains(u.Id)); if (u.Kind.IsSoldier()) for (int g = 1; g < most; g++) if (u.In(g)) size[g]++; }
+        foreach (var u in Units) if (u.Team == c.Team) { u.OwnGroup = 0; for (int g = 1; g < most; g++) if (u.In(g) && (u.OwnGroup == 0 || size[g] < size[u.OwnGroup])) u.OwnGroup = g; }
+    }
 
     readonly Dictionary<(int Team, int Squad), (int Since, int Last)> _fights = new(); int _arrivals;
     void Fought(Unit u)

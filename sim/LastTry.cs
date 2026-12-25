@@ -50,7 +50,7 @@ public static class LastTry
 
 /// <summary>The squads a player had made. Units go by the order they were made in, which is the same in every try.</summary>
 /// <param name="Army">Who was there at the start, and in which squads. For any other army the numbers mean nothing.</param>
-/// <param name="Latest">The number each unit was given last, or zero. Rules that ask about other squads go by it.</param>
+/// <param name="Latest">The number of the squad each unit was in, or zero if the player never gave it one. A unit in several is in the smallest of them.</param>
 public sealed record Numbered(string Army, Dictionary<int, int[]> Squads, int[] Latest);
 
 /// <summary>
@@ -70,7 +70,7 @@ public sealed class SquadNumbers
     }
 
     static int Code(int squad) => squad == 0 ? 10 : squad;
-    /// <summary>Tells the battle about a squad the player made. Key 0 counts as ten, because zero means no number, and an order without one makes everybody stop.</summary>
+    /// <summary>Tells the battle who is in a squad the player made, and that nobody else is. Key 0 counts as ten, because zero means no number, and an order without one makes everybody stop.</summary>
     public static Command Order(int squad, int[] units) => new(0, OrderKind.Idle, units, Group: Code(squad));
 
     /// <summary>Numbers the squads for a new try: the way the player had them, or else the way the fight gives them. The orders it returns tell the battle, so that a replay knows them too.</summary>
@@ -78,7 +78,8 @@ public sealed class SquadNumbers
     {
         if (had?.Squads == null || had.Army != _army || had.Latest?.Length != _ids.Length || had.Squads.Count == 0 || had.Squads.Values.Any(q => q == null || q.Any(i => i < 0 || i >= _ids.Length))) { foreach (var (g, ids) in _given) groups.Set(g, ids); return new(); }
         foreach (var (g, who) in had.Squads) groups.Set(g, who.Select(i => _ids[i]));
-        return Enumerable.Range(0, _ids.Length).Where(i => had.Latest[i] > 0).GroupBy(i => had.Latest[i]).Select(g => new Command(0, OrderKind.Idle, g.Select(i => _ids[i]).ToArray(), Group: g.Key)).ToList();
+        // The battle knows the squads it comes with, so it hears only of the others, and always of whole squads.
+        return _given.Keys.Union(had.Squads.Keys).Where(g => !_given.TryGetValue(g, out var was) || !was.ToHashSet().SetEquals(groups[g])).Order().Select(g => Order(g, groups[g].Order().ToArray())).ToList();
     }
 
     /// <summary>To be told after every step.</summary>
@@ -86,7 +87,7 @@ public sealed class SquadNumbers
     /// <summary>The player has gone back to an earlier moment and may do things differently from there. The squads have to go back with them: see <see cref="ControlGroups.Back"/>.</summary>
     public void Back(int tick) { if (_met?.Tick > tick) _met = null; }
 
-    Numbered Now(World w, IReadOnlyDictionary<int, IReadOnlySet<int>> squads) => new(_army, squads.ToDictionary(g => g.Key, g => Enumerable.Range(0, _ids.Length).Where(i => g.Value.Contains(_ids[i])).ToArray()).Where(x => x.Value.Length > 0).ToDictionary(), _ids.Select(id => w.GetAny(id)?.Regrouped ?? 0).ToArray());
+    Numbered Now(World w, IReadOnlyDictionary<int, IReadOnlySet<int>> squads) => new(_army, squads.ToDictionary(g => g.Key, g => Enumerable.Range(0, _ids.Length).Where(i => g.Value.Contains(_ids[i])).ToArray()).Where(x => x.Value.Length > 0).ToDictionary(), _ids.Select(id => w.GetAny(id)?.Numbered ?? 0).ToArray());
 
     /// <summary>What to keep for the next try, or null if the squads are the ones the fight gives.</summary>
     public Numbered? Kept(World w, ControlGroups groups)
@@ -110,10 +111,10 @@ public sealed class SquadNumbers
         foreach (var (squad, ids) in _given)
         {
             // The number of a barracks is no squad's: whom it trains is new, see Story.Called.
-            var who = Enumerable.Range(0, _ids.Length).Where(i => ids.Contains(_ids[i])).ToHashSet(); if (!who.Any(i => w.GetAny(_ids[i])!.Kind.IsSoldier())) continue; var on = kept.Squads.Where(q => who.SetEquals(q.Value)).Select(q => q.Key).ToList(); int last = kept.Latest[who.First()];
+            var who = Enumerable.Range(0, _ids.Length).Where(i => ids.Contains(_ids[i])).ToHashSet(); if (!who.Any(i => w.GetAny(_ids[i])!.Kind.IsSoldier())) continue; var on = kept.Squads.Where(q => who.SetEquals(q.Value)).Select(q => q.Key).ToList();
             var kinds = who.GroupBy(i => w.GetAny(_ids[i])!.Kind).Select(k => k.Count() == 1 ? $"1 {RuleText.TypeNoun(k.Key)}" : $"{k.Count()} {RuleText.TypeNames(k.Key)}").ToList();
-            // A squad can be on several keys. Its old number is still the best name, then the one it was given last.
-            names[squad] = on.Count == 0 ? $"Your squad of {(kinds.Count == 1 ? kinds[0] : string.Join(", ", kinds.SkipLast(1)) + " and " + kinds[^1])}" : $"Squad {(on.Contains(squad) ? squad : on.FirstOrDefault(g => Code(g) == last, -1) is >= 0 and var g ? g : on.Min(Code) % 10)}"; other |= names[squad] != $"Squad {squad}";
+            // A squad can be on several keys. Its old number is still the best name, then the lowest.
+            names[squad] = on.Count == 0 ? $"Your squad of {(kinds.Count == 1 ? kinds[0] : string.Join(", ", kinds.SkipLast(1)) + " and " + kinds[^1])}" : $"Squad {(on.Contains(squad) ? squad : on.Min(Code) % 10)}"; other |= names[squad] != $"Squad {squad}";
         }
         return other ? names : null;
     }

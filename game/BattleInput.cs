@@ -254,8 +254,8 @@ public partial class BattleScreen
     {
         if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
         {
-            if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
-            _echo?.Numbered(); World.Issue(SquadNumbers.Order(g, own)); // rules can ask about "another of my squads", and squads are what the player says they are
+            if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } var was = Groups.Last; if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
+            _echo?.Numbered(); foreach (var (n, ids) in Groups.Since(was)) World.Issue(SquadNumbers.Order(n, ids)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }
         Muster(); if (Groups[g].Count == 0) return;

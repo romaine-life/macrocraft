@@ -48,6 +48,13 @@ public sealed class ControlGroups(Func<int>? clock = null)
     void Note() { int now = clock?.Invoke() ?? 0; _past.RemoveAll(p => p.Tick >= now); _past.Add(SquadsAt.Of(_ever, now)); _shown = _past.Count - 1; }
     /// <summary>Which of them were the squads at this moment.</summary>
     public static int At(IReadOnlyList<SquadsAt> past, int tick) { int i = past.Count - 1; while (i > 0 && past[i].Tick > tick) i--; return i; }
+    /// <summary>
+    /// The groups with others in them than they had then, each with everybody who is in it now. Rules can ask about "another of my squads", so a fight has to be told, and of the groups
+    /// that units were taken from as well.
+    /// </summary>
+    /// <param name="was">What <see cref="Last"/> was before.</param>
+    public List<(int Group, int[] Units)> Since(IReadOnlyDictionary<int, IReadOnlySet<int>> was)
+        => _all.Keys.Union(was.Keys).Order().Where(g => !(was.TryGetValue(g, out var had) ? had : None).SetEquals(Ever(g))).Select(g => (g, Ever(g).Order().ToArray())).ToList();
     /// <summary>The squads as they were numbered last.</summary>
     public IReadOnlyDictionary<int, IReadOnlySet<int>> Last => _past.Count == 0 ? Nobody : _past[^1].Squads; static readonly Dictionary<int, IReadOnlySet<int>> Nobody = new();
 

@@ -187,7 +187,7 @@ public class LastChanceTests
         var s = Sleepers(10, 4, Far); int late = 0; int[] all = [], two = []; var lost = Play(s, w => { if (w.Tick == 0) all = Mine(w); if (late == 0 && Mine(w) is { Length: < 4 } left) { late = w.Tick; two = left[..2]; w.Issue(SquadNumbers.Order(1, two)); } });
         var search = new LastChance(new(s, new Tuning(), lost.Log, [Awake], lost.Tick, [SquadsAt.Of([KeyValuePair.Create(1, all)]), SquadsAt.Of([KeyValuePair.Create(1, two)], late)])); var c = search.Look(); Assert.NotNull(c); Assert.Equal(1, c.Squad); Assert.InRange(c.Last, 1, late - 1);
         // Once the key is pressed more of them live, and squad 1 does not shrink to two all the same.
-        var (w, e) = search.Open(c); var press = search.Answer(w, c)!; Assert.InRange(press.Units.Length, 5, 10); w.Issue(press); e.Took(press); while (w.Winner < 0) { w.Step(); e.Give(w); } Assert.Equal(0, w.Winner); Assert.True(w.Tick > late, $"won at {w.Tick}, before the numbers changed at {late}"); Assert.All(w.Units.Where(u => u.Team == 0), u => Assert.Equal(0, u.Regrouped));
+        var (w, e) = search.Open(c); var press = search.Answer(w, c)!; Assert.InRange(press.Units.Length, 5, 10); w.Issue(press); e.Took(press); while (w.Winner < 0) { w.Step(); e.Give(w); } Assert.Equal(0, w.Winner); Assert.True(w.Tick > late, $"won at {w.Tick}, before the numbers changed at {late}"); Assert.All(w.Units.Where(u => u.Team == 0), u => Assert.True(u.In(1)));
     }
 
     [Fact]
