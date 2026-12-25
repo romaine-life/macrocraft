@@ -97,7 +97,7 @@ public partial class Overlay : Control
     /// <summary>At the edge of the screen, toward each squad being hit where the player is not looking.</summary>
     void Trouble(float blink)
     {
-        var safe = new Rect2(30, 78, Size.X - 60, Size.Y - 78 - 262); var mid = safe.GetCenter();
+        float top = 78 + (_b.World.GoalText() != "" ? 44 : 0) + (_b.Waves.Any ? 23 : 0); /* Below the lines under the balance bar. */ var safe = new Rect2(30, top, Size.X - 60, Size.Y - top - 262); var mid = safe.GetCenter();
         var placed = new List<Rect2>();
         foreach (int g in _b.Groups.Keys)
         {

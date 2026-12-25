@@ -25,36 +25,37 @@ public static class Campaign
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
         Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press Q, then attack.", Answers = [Fault.Package, Fault.Shield, Fault.Aim],
         Given = { Packages.Encircle() },
-        Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Attack = new(11, 15), Delay = 3, Package = Packages.Wall(), PerRow = 5 } },
+        Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Package = Packages.Wall(), PerRow = 5 } },
     };
 
     static Scenario TwoFronts() => new()
     {
-        Id = "two-fronts", Title = "Two fronts", Width = 46, Height = 62, Walls = [new(8, 29.5f, 30, 3)],
-        Brief = "Two squads, two attacks, at the same moment and too far apart to watch both. You can only steer one squad at a time, so a package has to look after the other.",
-        Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Space jumps to where you're being hit.",
-        Lesson = "Give one squad Kite and send it to attack. Then your hands are free for the other.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late],
-        Given = { Packages.Kite() },
+        Id = "two-fronts", Title = "Two fronts", Width = 46, Height = 62, Walls = [new(8, 29.5f, 30, 3)], Gates = [new(0, 43, 2, 10)],
+        Brief = "Two attacks at the same moment, too far apart to watch both. In the north you have room. In the south there is a gate behind you, and nobody may get through it. You have two packages now, so each squad can have its own.",
+        Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Don't follow the cart in the south: it only wants you away from the gate.",
+        Lesson = "Kite gives up ground and follows whatever runs. That's fine in the north. In the south, give squad 2 Guard and leave it where it stands. It won't be led away from the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
+        Given = { Packages.Kite(), Packages.Guard() },
         Squads =
         {
             new(0, UnitKind.Rifle, 6, 13, 14) { Group = 1 }, new(0, UnitKind.Rifle, 6, 13, 48) { Group = 2 },
-            new(1, UnitKind.Brawler, 5, 38, 14) { Attack = new(12, 14), Delay = 2.5f, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 5, 38, 48) { Attack = new(12, 48), Delay = 2.5f, Package = Packages.Chaser() },
+            new(1, UnitKind.Brawler, 5, 38, 14) { Attack = new(12, 14), Delay = 2.5f, Package = Packages.Chaser() },
+            new(1, UnitKind.Decoy, 1, 34, 38) { Attack = new(14, 44), Package = Packages.Lure() }, new(1, UnitKind.Brawler, 3, 38, 55) { Attack = new(1, 48), Delay = 4, Package = Packages.Raider() },
         },
     };
 
     static Scenario ChangeOfPlan() => new()
     {
-        Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32, Table = TableTop.Dusk,
-        Brief = "First brawlers, then rifles, then runners. Backing away beats the first wave and gets you shot by the second.",
+        Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32, Table = TableTop.Dusk, Gates = [new(0, 10, 2, 12)], LetPast = 1,
+        Brief = "First brawlers, then rifles, then runners, and a gate behind you. Backing away beats the first wave, gets you shot by the second, and lets the third run past you.",
         Hint = "Q is Kite, W is Press. Switch as each wave arrives.",
-        Lesson = "Use Kite on the brawlers. Switch to Press for the rifles, because backing away from them only gets you shot. Then watch what the runners do.", Answers = [Fault.Package, Fault.Planted],
+        Lesson = "Use Kite on the brawlers. Switch to Press for the rifles, because backing away from them only gets you shot. Keep pressing when the runners come: they only want the gate, and only one may get through.", Answers = [Fault.Package, Fault.Planted, Fault.Far, Fault.Goal],
         Given = { Packages.Kite(), Packages.Press() },
         Squads =
         {
             new(0, UnitKind.Rifle, 10, 14, 16) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Brawler, 4, 46, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser() },
-            new(1, UnitKind.Rifle, 7, 49, 16) { At = 17, Attack = new(12, 16), Package = Packages.Behind() },
-            new(1, UnitKind.Runner, 6, 49, 16) { At = 34, Attack = new(12, 16), Package = Packages.Chaser() },
+            new(1, UnitKind.Brawler, 7, 46, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser() },
+            new(1, UnitKind.Rifle, 5, 49, 16) { At = 17, Attack = new(1, 16), Package = Packages.PushOn() },
+            new(1, UnitKind.Runner, 3, 49, 16) { At = 34, Attack = new(1, 16), Package = Packages.Raider() },
         },
     };
 
@@ -62,34 +63,38 @@ public static class Campaign
 
     static Scenario ShortLeash() => new()
     {
-        Id = "short-leash", Title = "Short leash", Width = 46, Height = 32, Table = TableTop.Desert, CanEdit = true,
-        Brief = "The package you're given backs off far too late. Open it and change one number.",
+        Id = "short-leash", Title = "Short leash", Width = 48, Height = 32, Table = TableTop.Desert, CanEdit = true, Walls = [new(20, 11, 10, 10)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
+        Brief = "Two roads lead to the gate behind you. Someone will try to walk you up one of them while the rest use the other. The package you're given strays too far. Open it and change one number.",
         Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
-        Lesson = "Raise the number in \"any enemy is closer than\". Too low and they catch you. Too high and you stop shooting.", Answers = [Fault.Close],
-        Given = { Packages.TimidKite() },
-        Squads = { new(0, UnitKind.Rifle, 9, 14, 16) { Group = 1 }, new(1, UnitKind.Brawler, 8, 40, 16) { Attack = new(12, 16), Delay = 2, Package = Packages.Chaser() } },
+        Lesson = "Lower the distance in \"I have strayed more than\". Your rules can't see the gate. Only you know what they're guarding, so you have to tell them how far they may go.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
+        Given = { Packages.LongLeash() },
+        Squads =
+        {
+            new(0, UnitKind.Rifle, 9, 12, 16) { Group = 1 },
+            new(1, UnitKind.Decoy, 2, 34, 6) { Attack = new(12, 14), Package = Packages.Lure() }, new(1, UnitKind.Brawler, 5, 45, 26) { Attack = new(1, 16), Delay = 8, Package = Packages.Raider() },
+        },
     };
 
     static Scenario PickYourTarget() => new()
     {
-        Id = "pick-your-target", Title = "Pick your target", Width = 52, Height = 34, CanEdit = true,
-        Brief = "A line of shields in front, rifles behind it. Shots at the front of a shield mostly bounce off.",
+        Id = "pick-your-target", Title = "Pick your target", Width = 52, Height = 34, CanEdit = true, TimeLimit = 30,
+        Brief = "A line of shields in front, rifles behind it. Shots at the front of a shield mostly bounce off. More of them get here in 30 seconds, so be done by then.",
         Hint = "Shields turn slowly and only cover the front. You have a squad that is quick on its feet.",
         Lesson = "Send the runners round the side with a rule that aims at rifles first, while your own rifles keep the shields facing them.", Answers = [Fault.Aim, Fault.Shield],
         Given = { Packages.Kite(), Packages.Headhunter() },
         Squads =
         {
             new(0, UnitKind.Rifle, 8, 12, 17) { Group = 1 }, new(0, UnitKind.Runner, 7, 10, 27) { Group = 2 },
-            new(1, UnitKind.Shieldbearer, 4, 36, 17) { Attack = new(12, 17), Delay = 4, Package = Packages.Wall() }, new(1, UnitKind.Rifle, 6, 41, 17) { Attack = new(16, 17), Delay = 4.5f, Package = Packages.Behind(), PerRow = 6 },
+            new(1, UnitKind.Shieldbearer, 4, 36, 17) { Package = Packages.Wall() }, new(1, UnitKind.Rifle, 6, 40, 17) { Package = Packages.Behind(), PerRow = 6 },
         },
     };
 
     static Scenario TheBet() => new()
     {
-        Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true,
-        Brief = "Two groups of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. You can't see where a shell will land until it's too late.",
+        Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 22,
+        Brief = "Two groups of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. They pack up and leave in 22 seconds, so you have to go and get them.",
         Hint = "Dodging beats a straight shot. Holding still beats a guess. Rules can remember what the last few shells did.",
-        Lesson = "Add a reflex, which is a rule that can interrupt all the others: dodge if a shell is coming and their last shells were aimed straight. Otherwise stay put.", Answers = [Fault.Shell, Fault.Led],
+        Lesson = "Add a reflex, which is a rule that can interrupt all the others: dodge if a shell is coming and their last shells were aimed straight. Otherwise keep going. Every step back is time you don't have.", Answers = [Fault.Shell, Fault.Led],
         Given = { Packages.Sidestep(), Packages.Press() },
         Squads =
         {
@@ -100,15 +105,15 @@ public static class Campaign
 
     static Scenario StopRunning() => new()
     {
-        Id = "stop-running", Title = "Stop running", Width = 34, Height = 20, Table = TableTop.Desert, CanEdit = true,
-        Brief = "Runners are faster than you, and they hit much harder when you run away. The brawlers behind them would love you to stand still.",
-        Hint = "A rule can check what kind of enemy is close. Run from one kind, stand and shoot the other.",
-        Lesson = "Stand your ground, or even step in, while runners are close. Back away only when no runner is near.", Answers = [Fault.Chase, Fault.Far, Fault.Walk],
+        Id = "stop-running", Title = "Stop running", Width = 36, Height = 22, Table = TableTop.Desert, CanEdit = true, SurviveFor = 30, Gates = [new(0, 6, 2, 10)], LetPast = 1,
+        Brief = "Hold the gate for 30 seconds. Runners are faster than you, and they hit much harder when you run away. First comes a gun that would love you to chase it.",
+        Hint = "Only one may get through. They stop to fight if you're close to them, so stay in their way.",
+        Lesson = "Dodge the shells, stay by the gate, and step in when the runners come. An enemy who is busy with you isn't running through your gate.", Answers = [Fault.Chase, Fault.Far, Fault.Walk, Fault.Chaser, Fault.Goal],
         Given = { Packages.Kite() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 11, 10, 10) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Runner, 12, 30, 10) { Attack = new(8, 10), Delay = 1, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 3, 31, 10) { At = 14, Attack = new(8, 10), Package = Packages.Chaser() },
+            new(0, UnitKind.Rifle, 9, 11, 11) { Group = 1, PerRow = 5 },
+            new(1, UnitKind.Lobber, 1, 30, 3) { Attack = new(11, 7), Package = Packages.FallBack() }, new(1, UnitKind.Runner, 8, 32, 19) { Attack = new(1, 13), Delay = 8, Package = Packages.Raider() },
         },
     };
 
@@ -116,23 +121,23 @@ public static class Campaign
 
     static Scenario FalseFace() => new()
     {
-        Id = "false-face", Title = "False face", Width = 50, Height = 58, Table = TableTop.Dusk, CanEdit = true, Walls = [new(6, 28, 34, 2)],
-        Brief = "Two roads again, and lobbers on both that look half dead and easy to finish. Look closer. They're canvas on a cart, with rifles behind them.",
+        Id = "false-face", Title = "False face", Width = 50, Height = 58, Table = TableTop.Dusk, CanEdit = true, Walls = [new(6, 28, 34, 2), new(18, 47, 20, 2)], Gates = [new(0, 40, 2, 12)], LetPast = 1,
+        Brief = "Two roads again, and lobbers on both. Look closer. In the north they're canvas on a cart, with rifles behind them. In the south the gun is real, and it wants you to come and get it. There's a gate behind that squad.",
         Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. Your squad can't, and you can only watch one road.",
-        Lesson = "Anything that aims at the weakest or the most dangerous will waste its shots on decoys. Aim at rifles first, or at the nearest.", Answers = [Fault.Aim],
+        Lesson = "In the north, aim at rifles first and forget the decoys. In the south, dodge the gun and let it shoot: tell that squad how far it may stray.", Answers = [Fault.Aim, Fault.Chaser, Fault.Goal],
         Given = { Packages.Headhunter(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 7, 11, 14) { Group = 1 }, new(0, UnitKind.Rifle, 7, 11, 44) { Group = 2 },
+            new(0, UnitKind.Rifle, 7, 11, 14) { Group = 1 }, new(0, UnitKind.Rifle, 7, 13, 44) { Group = 2 },
             new(1, UnitKind.Decoy, 2, 32, 14) { Attack = new(14, 14), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 7, 38, 14) { Attack = new(12, 14), Delay = 3, Package = Packages.Behind() },
-            new(1, UnitKind.Decoy, 2, 32, 44) { Attack = new(14, 44), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 7, 38, 44) { Attack = new(12, 44), Delay = 3, Package = Packages.Behind() },
+            new(1, UnitKind.Lobber, 1, 32, 38) { Attack = new(12, 42), Package = Packages.FallBack() }, new(1, UnitKind.Runner, 6, 46, 53) { Attack = new(1, 47), Delay = 7, Package = Packages.Raider() },
         },
     };
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, Walls = [new(25, 11, 2.5f, 12)],
-        Brief = "These gunners learn. Dodge twice and they start aiming where you're about to go. So teach them something that isn't true.",
+        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 20, Walls = [new(25, 11, 2.5f, 12)],
+        Brief = "These gunners learn. Dodge twice and they start aiming where you're about to go. So teach them something that isn't true, and be quick: they move on in 20 seconds.",
         Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
         Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.", Answers = [Fault.Shell, Fault.Led],
         Given = { Packages.Sidestep(), Packages.Press() },
@@ -145,15 +150,15 @@ public static class Campaign
 
     static Scenario ThreeFronts() => new()
     {
-        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(26, 18, 26, 2), new(26, 36, 26, 2)],
-        Brief = "Three roads, three kinds of trouble, one pair of hands. Set each squad up for what's coming down its road.",
+        Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(26, 18, 26, 2), new(26, 36, 26, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10)],
+        Brief = "Three roads, three kinds of trouble, one pair of hands. In the north there's a gate behind you, and a gun that wants to be chased. In the south the guns have to be chased. Set each squad up for its own road.",
         Hint = "Look before you start: the fight is the same every time, so what you learn from losing stays true.",
-        Lesson = "The lobbers need you most. Give the other two squads packages you trust and leave them to it.", Answers = [Fault.Package, Fault.Planted, Fault.Still, Fault.Unused, Fault.Late],
+        Lesson = "The same gun wants two different answers. Go and get the ones in the south. In the north, dodge the shells and stay by the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
         Given = { Packages.Kite(), Packages.Encircle(), Packages.Sidestep(), Packages.Press() },
         Squads =
         {
             new(0, UnitKind.Rifle, 7, 14, 9) { Group = 1 }, new(0, UnitKind.Brawler, 6, 14, 28) { Group = 2 }, new(0, UnitKind.Rifle, 9, 14, 47) { Group = 3 },
-            new(1, UnitKind.Brawler, 6, 60, 9) { Attack = new(12, 9), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Shieldbearer, 5, 60, 28) { Attack = new(12, 28), Delay = 2, Package = Packages.Wall() }, new(1, UnitKind.Lobber, 3, 56, 47) { Attack = new(20, 47), Delay = 4, Package = Packages.Gunner() }, new(1, UnitKind.Runner, 5, 60, 47) { Attack = new(12, 47), Delay = 10, Package = Packages.Pack() },
+            new(1, UnitKind.Lobber, 1, 40, 4) { Attack = new(12, 6), Package = Packages.FallBack() }, new(1, UnitKind.Brawler, 4, 60, 13) { Attack = new(1, 9), Delay = 4, Package = Packages.Raider() }, new(1, UnitKind.Shieldbearer, 5, 60, 28) { Attack = new(12, 28), Delay = 2, Package = Packages.Wall() }, new(1, UnitKind.Lobber, 3, 56, 47) { Attack = new(20, 47), Delay = 4, Package = Packages.Gunner() }, new(1, UnitKind.Runner, 5, 60, 47) { Attack = new(12, 47), Delay = 10, Package = Packages.Pack() },
         },
     };
 

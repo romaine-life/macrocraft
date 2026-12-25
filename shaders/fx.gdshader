@@ -9,7 +9,7 @@ void vertex() { k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLO
 void fragment() {
 	vec2 p = clamp(UV, 0.0, 1.0) * 2.0 - 1.0; // edge pixels can extrapolate outside the quad
 	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0;
-	int shape = int(k.x + 0.5); float add = k.z;
+	int shape = int(k.x + 0.5); float add = k.z, bright = k.w;
 	if (shape == 0) { a = pow(max(0.0, 1.0 - r), 2.0); }
 	else if (shape == 1) { float s = max(0.0, 1.0 - r); vec2 q = abs(p); a = clamp(pow(s, 3.0) * 1.5 + s * max(0.0, 1.0 - min(q.x, q.y) * 14.0), 0.0, 1.0); hot = pow(s, 4.0); }
 	else if (shape == 2) { a = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(1.0 - k.y - w, 1.0 - k.y, r); }
@@ -33,9 +33,14 @@ void fragment() {
 		}
 		else if (shape == 10) { a = line * smoothstep(0.30, 0.26, abs(fract(an * 30.0 - TIME * 0.2) - 0.5)); }
 		else if (shape == 11) { float have = smoothstep(k.y + 0.002, k.y - 0.002, fract(an + 0.5)); a = line * mix(0.16, 1.0, have); hot = line * have * 0.1; }
+		else if (shape == 13) {
+			// A strip across a road, with slanted stripes. k.z and k.w are the width of its border along each side.
+			vec2 q = abs(p), b = vec2(k.z, k.w), e = fwidth(p) + 0.001; float rim = max(smoothstep(1.0 - b.x - e.x, 1.0 - b.x, q.x), smoothstep(1.0 - b.y - e.y, 1.0 - b.y, q.y));
+			float stripe = smoothstep(0.20, 0.30, abs(fract((p.x / b.x + p.y / b.y) * 0.07 - TIME * 0.12) - 0.5)); a = max(rim, k.y * (0.5 + 1.1 * stripe)); hot = rim * 0.12; bright = 1.0;
+		}
 		else { vec2 q = abs(p); a = smoothstep(1.0, 0.80, q.x) * smoothstep(1.0, 0.55, q.y); }
 	}
 	a *= tint.a;
-	ALBEDO = (tint.rgb + vec3(hot)) * a * k.w;
+	ALBEDO = (tint.rgb + vec3(hot)) * a * bright;
 	ALPHA = a * (1.0 - add);
 }

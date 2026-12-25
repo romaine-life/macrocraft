@@ -18,10 +18,12 @@ public sealed partial class Tuning
     public float HabitForget = 12f;
     /// <summary>A squad still counts as fighting this long after the last hit, and so does a friend who was hit.</summary>
     public float FightLull = 2f;
+    /// <summary>How far ahead of a target a unit thinks when it wants to get in its way.</summary>
+    public float CutOffLook = 2f;
     void AddRuleEntries(Action<string, float, float, float, string> add)
     {
         add("Moving this far counts as backing off or chasing", 0.4f, 4, 0.1f, "HabitStep"); add("It only counts with somebody this near", 2, 16, 0.5f, "HabitNear"); add("In one go, it counts again after every", 1, 10, 0.5f, "HabitAgain"); add("Standing this long breaks a row of back-offs", 0.5f, 8, 0.5f, "HabitStay");
-        add("Habits are forgotten after (seconds)", 2, 60, 1, "HabitForget"); add("A fight is over this long after the last hit", 0.5f, 8, 0.5f, "FightLull");
+        add("Habits are forgotten after (seconds)", 2, 60, 1, "HabitForget"); add("A fight is over this long after the last hit", 0.5f, 8, 0.5f, "FightLull"); add("How far ahead to cut a target off (seconds)", 0, 5, 0.1f, "CutOffLook");
     }
 }
 
@@ -185,6 +187,7 @@ public sealed partial class World
             case Cond.TheyChased: return Habit(u, true) >= v;
             case Cond.SquadFighting: return OthersFight(u) >= v;
             case Cond.NoSquadFighting: return OthersFight(u) < 0;
+            case Cond.TargetPassing: return t != null && PassesBy(u, t);
         }
         return false;
     }
@@ -204,6 +207,7 @@ public sealed partial class World
             case Cond.TheyChased: return Row(Habit(u, true));
             case Cond.SquadFighting: { float s = OthersFight(u); return s < 0 ? "none is" : $"for {s:0.0} seconds so far"; }
             case Cond.NoSquadFighting: return OthersFight(u) < 0 ? "none is" : "one is";
+            case Cond.TargetPassing: return t == null ? "it has no target" : PassesBy(u, t) ? "it is" : t.Vel.LengthSquared() <= 1 ? "it's standing still" : "it's coming this way";
         }
         return "";
     }
@@ -236,8 +240,19 @@ public sealed partial class World
                 if (d < 2.6f) foreach (var o in Units) if (o != u && o.Team == u.Team && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Place) < d) return false;
                 u.MoveTo = u.Place; return true;
             }
+            case Act.GetInFront: return GetInFront(u, t);
         }
         return false;
+    }
+
+    /// <summary>On the move, and not toward this unit.</summary>
+    static bool PassesBy(Unit u, Unit t) => t.Vel.LengthSquared() > 1 && Vector2.Dot(Dir(t.Vel), Dir(u.Pos - t.Pos)) <= 0.7f;
+    /// <summary>Walks to where the target will be by the time this unit can get there, so that it is in the way.</summary>
+    bool GetInFront(Unit u, Unit? t)
+    {
+        if (t == null || t.Vel.LengthSquared() < 1 || (Vector2.Dot(Dir(t.Vel), Dir(u.Pos - t.Pos)) > 0.9f && Gap(u, t) < 1)) return false;
+        float lead = MathF.Min(Vector2.Distance(u.Pos, t.Pos) / MathF.Max(0.1f, u.S.Speed), T.CutOffLook);
+        u.MoveTo = Map.Clamp(t.Pos + t.Vel * lead + Dir(t.Vel) * (u.S.Radius + t.S.Radius + 0.2f), u.S.Radius); return true;
     }
 
     // ---------------------------------------------------------------- looking farther than the unit itself
@@ -253,7 +268,7 @@ public sealed partial class World
     // ---------------------------------------------------------------- keeping at it
 
     Unit? Seen(Unit u, int id) => Get(id) is { } t && Sees(u, t) ? t : null;
-    static bool AboutTarget(Act a) => a is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank;
+    static bool AboutTarget(Act a) => a is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank or Act.GetInFront;
     static void KeepAt(Unit u, Rule r, Part part, int i) { u.Keeping = r; u.KeepPart = part; u.KeepIndex = i; u.KeepLeft = r.For; u.KeepTarget = u.Target; }
     /// <summary>
     /// Carries on with the rule a unit is keeping up, whatever its conditions say by now. With nothing to do for a moment it stands its ground and

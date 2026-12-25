@@ -2,7 +2,7 @@ using Godot; using Macrocraft.Sim;
 using V2 = System.Numerics.Vector2;
 namespace Macrocraft.Game;
 
-/// <summary>Marks on the ground for fights about more than killing: the ring to hold and where it goes next, where the walkers are heading, the gate to keep shut, what has to burn and what has to stand.</summary>
+/// <summary>Marks on the ground for fights about more than killing: the ring to hold and where it goes next, where the walkers are heading, the gates to keep shut, what has to burn and what has to stand.</summary>
 public partial class GoalMarks : Control
 {
     readonly IStage _b; readonly List<(int Team, V2[] Route)> _routes; readonly bool _burn;
@@ -21,7 +21,7 @@ public partial class GoalMarks : Control
     public override void _Draw()
     {
         if (_b.Sc.Holds) Hold();
-        if (_b.Sc.Gate is { } gate) Ring(gate, _b.Sc.GateSize, Ui.Bad, .16f, 3);
+        foreach (var g in _b.Sc.Gates) Strip(g);
         foreach (var (team, way) in _routes)
         {
             if (team == 0) { var left = Ahead(_b, way); for (int i = 1; i < left.Count; i++) Line(left[i - 1], left[i], Tint(0)); }
@@ -34,6 +34,13 @@ public partial class GoalMarks : Control
             // A marker over the porter, so it can be found in a crowd.
             if (_b.Sc.BringHome > 0 && u.Team == 0 && u.Kind == UnitKind.Worker && Spot(u.Pos, 2.1f) is { } p) { p.Y -= 4 * Beat; DrawColoredPolygon([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2)], Ui.Good); DrawPolyline([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2), p + new Vector2(-10, -13)], new(0, 0, 0, .7f), 1.5f, true); }
         }
+    }
+
+    /// <summary>A gate to keep shut: a strip across the road with its name on it. It beats faster once the next one through would lose the fight.</summary>
+    void Strip(Gate g)
+    {
+        bool last = _b.AtRisk; _b.View.MarkStrip(new(g.X, g.Y), new(g.W, g.H), Ui.Bad with { A = last ? .6f + .4f * Beat : .8f }, last ? .2f + .2f * Beat : .2f);
+        Say(new(g.X + g.W + .4f, g.Middle.Y), "Gate", Ui.Bad);
     }
 
     void Hold()
@@ -73,7 +80,7 @@ public partial class GoalMarks : Control
     {
         void Circle(V2 p, float r, Color c, float wide = 2) => m.DrawArc(at(p), Math.Max(5, r * scale), 0, MathF.Tau, 28, c, wide, true); float t = b.Now.Tick * World.Dt;
         if (b.Sc.Holds) { var c = InRing(b).Held ? Ui.Good : Ui.Accent; var p = b.Sc.SpotAt(t); m.DrawCircle(at(p), Math.Max(5, b.Sc.SpotSize * scale), c with { A = .25f }); Circle(p, b.Sc.SpotSize, c); if (b.Sc.SpotMovesIn(t) is { } secs) Circle(b.Sc.SpotAfter(t), b.Sc.SpotSize, Colors.White with { A = secs < 6 ? .3f + .6f * Beat : .3f }, 1); }
-        if (b.Sc.Gate is { } gate) Circle(gate, b.Sc.GateSize, Ui.Bad);
+        foreach (var g in b.Sc.Gates) MapPicture.Strip(m, new(at(new(g.X, g.Y)), new Vector2(g.W, g.H) * scale));
         foreach (var (team, way) in b.Sc.Routes) { if (team == 0) { var left = Ahead(b, way); for (int i = 1; i < left.Count; i++) m.DrawDashedLine(at(left[i - 1]), at(left[i]), Tint(0) with { A = .6f }, 1.5f, 5); } Circle(way[^1], World.ExitSize, Tint(team)); }
         if (b.Sc.Squads.Any(q => q.Target)) foreach (var u in b.Now.Units) if (u.Team == 1 && u.Kind == UnitKind.Depot) m.DrawArc(at(u.Pos), 8 + 2 * Beat, 0, MathF.Tau, 28, Ui.Bad, 2, true);
     }

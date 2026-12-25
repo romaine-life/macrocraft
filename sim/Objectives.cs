@@ -5,7 +5,8 @@ namespace Macrocraft.Sim;
 //   hold a ring that may move       Spots, HoldFor, and TimeLimit for how long there is to do it
 //   walk somebody home              Squad.March (and Squad.Porter) on your side, and BringHome
 //   catch whoever runs away         Squad.March on theirs, and LetPast
-//   keep a gate shut                Gate, LetPast, and SurviveFor for how long
+//   keep a gate shut                Gates and LetPast, and SurviveFor for how long, if not until they are all beaten (see Gates.cs)
+//   win before time runs out        a TimeLimit of a minute or less
 //   burn one thing before the bell  Squad.Target and TimeLimit
 //   keep one thing standing         Squad.Protect and SurviveFor
 // GoalText is the one line shown on screen. game/GoalMarks.cs draws the marks on the ground and on the small map.
@@ -29,9 +30,7 @@ public sealed partial class Scenario
     public float HoldFor;
     /// <summary>Share of the units still alive that must stand in the ring for it to count as held.</summary>
     public float SpotShare = 0.5f;
-    /// <summary>An enemy who gets here is through, and out of the fight.</summary>
-    public Vector2? Gate; public float GateSize = 3;
-    /// <summary>How many enemies may get through the gate, or to the end of their route, before the fight is lost.</summary>
+    /// <summary>How many enemies may get through a gate, or to the end of their route, before the fight is lost.</summary>
     public int LetPast;
     /// <summary>How many of the player's walkers must reach the end of their route.</summary>
     public int BringHome;
@@ -39,11 +38,11 @@ public sealed partial class Scenario
     public string One = "porter", Many = "porters";
 
     public bool Holds => HoldFor > 0 && Spots.Length > 0;
-    public bool HasObjective => Holds || Gate != null || Squads.Any(q => q.March != null || q.Target);
+    public bool HasObjective => Holds || Gates.Length > 0 || Squads.Any(q => q.March != null || q.Target);
     /// <summary>What sets a fight apart when everybody only has to be beaten, in a few words.</summary>
     public string? About;
     /// <summary>What it takes to win, in a few words, for lists of fights.</summary>
-    public string GoalName => About ?? (Holds ? Spots.Length > 1 ? "Hold a ring that moves" : "Hold the ring" : BringHome > 0 ? $"Walk the {One} home" : Gate != null ? "Keep a gate shut" : Squads.Any(q => q.Team == 1 && q.March != null) ? $"Catch the {Many}" : Squads.Any(q => q.Target) ? $"Destroy the {One} in time" : Squads.Any(q => q.Protect) ? "Keep it standing" : SurviveFor > 0 ? "Hold out" : "Beat them all");
+    public string GoalName => About ?? (Holds ? Spots.Length > 1 ? "Hold a ring that moves" : "Hold the ring" : BringHome > 0 ? $"Walk the {One} home" : Gates.Length > 0 ? "Keep a gate shut" : Squads.Any(q => q.Team == 1 && q.March != null) ? $"Catch the {Many}" : Squads.Any(q => q.Target) ? $"Destroy the {One} in time" : Squads.Any(q => q.Protect) ? "Keep it standing" : SurviveFor > 0 ? "Hold out" : "Beat them all");
     /// <summary>Where each side's walkers are heading.</summary>
     public IEnumerable<(int Team, Vector2[] Route)> Routes => Squads.Where(q => q.March != null).Select(q => (q.Team, q.March!)).DistinctBy(x => (x.Team, x.Item2[^1]));
     int SpotNumber(float time) => (int)(time / SpotEvery) % Spots.Length;
@@ -96,7 +95,7 @@ public sealed partial class World
         if (_goal == null) return; List<Unit>? gone = null;
         foreach (var u in Units)
         {
-            if (!_march.TryGetValue(u.Id, out var m)) { if (_goal.Gate is { } gate && u.Team == 1 && u.Kind.IsSoldier() && Vector2.Distance(u.Pos, gate) < _goal.GateSize) (gone ??= new()).Add(u); continue; }
+            if (!_march.TryGetValue(u.Id, out var m)) { if (IsThrough(_goal, u)) { NoteThrough(u); (gone ??= new()).Add(u); } continue; }
             if (Tick < m.From) continue; bool last = m.At == m.Way.Length - 1; float d = Vector2.Distance(u.Pos, m.Way[m.At]);
             if (last && d < ExitSize) { (gone ??= new()).Add(u); continue; }
             if (!last && d < 2.6f) m.At++; if (u.Team == 0) _walked = MathF.Max(_walked, m.Share(u.Pos));
@@ -113,7 +112,7 @@ public sealed partial class World
     {
         if (_goal is not { } g) return false;
         if (g.BringHome > 0) { if (GotAway[0] >= g.BringHome) Winner = 0; else if (GotAway[0] + Walking(0) + StillToCome(0, q => q.March != null) < g.BringHome) Winner = 1; }
-        if (Winner < 0 && (_runaways || g.Gate != null)) { if (GotAway[1] > g.LetPast) Winner = 1; else if (g.Gate == null && Walking(1) + StillToCome(1, q => q.March != null) == 0) Winner = 0; }
+        if (Winner < 0 && (_runaways || g.Gates.Length > 0)) { if (GotAway[1] > g.LetPast) Winner = 1; else if (g.Gates.Length == 0 && Walking(1) + StillToCome(1, q => q.March != null) == 0) Winner = 0; }
         if (Winner < 0 && _hasTargets) { bool left = StillToCome(1, q => q.Target) > 0; foreach (var u in Units) left |= _targets.Contains(u.Id); if (!left) Winner = 0; }
         if (!g.Holds || Winner >= 0) return Winner >= 0;
 
@@ -138,16 +137,16 @@ public sealed partial class World
                 return g.BringHome == 1 && all <= 1 ? $"Get the {g.One} to the green ring" : $"Get {g.BringHome} {g.Many} to the green ring: {GotAway[0]} there, {all - GotAway[0]} on the way";
             }
             int spare = g.LetPast - GotAway[1];
-            if (g.Gate != null) return $"Keep them out of the red ring{(SurviveFor > 0 ? $" for {Clock(SurviveFor - Time)}" : "")}. {(spare <= 0 ? "Nobody else may get in" : $"{spare} may still get in")}";
+            if (g.Gates.Length > 0) return GateLine(spare);
             if (_runaways) { int left = Walking(1) + StillToCome(1, q => q.March != null); return $"{left} {(left == 1 ? g.One : g.Many)} left. {(spare <= 0 ? "No more may get away" : $"{spare} may still get away")}"; }
             if (_hasTargets) return $"Destroy the {g.One}. {Clock(TimeLimit - Time)} left";
         }
         if (Protect != 0 && SurviveFor > 0) return $"Keep the {GetAny(Protect)?.S.Name.ToLowerInvariant() ?? "depot"} standing for {Clock(SurviveFor - Time)}";
-        return SurviveFor > 0 ? $"Hold out for {Clock(SurviveFor - Time)}" : "";
+        return SurviveFor > 0 ? $"Hold out for {Clock(SurviveFor - Time)}" : HurryLine();
     }
 
     /// <summary>The goal is close to being lost, so its line should stand out.</summary>
-    public bool GoalAtRisk => _goal is { } g && (g.Holds ? SpareSeconds < 8 || (!Held && Tick > 0) : g.Gate != null || _runaways ? GotAway[1] >= g.LetPast && GotAway[1] > 0 : _hasTargets ? TimeLimit - Time < 15 : g.BringHome > 0 && Units.Any(u => u.Team == 0 && _march.ContainsKey(u.Id) && u.HpShare < .4f));
+    public bool GoalAtRisk => Hurry && TimeLimit - Time < 8 || _goal is { } g && (g.Holds ? SpareSeconds < 8 || (!Held && Tick > 0) : g.Gates.Length > 0 || _runaways ? GotAway[1] >= g.LetPast && GotAway[1] > 0 : _hasTargets ? TimeLimit - Time < 15 : g.BringHome > 0 && Units.Any(u => u.Team == 0 && _march.ContainsKey(u.Id) && u.HpShare < .4f));
 
     /// <summary>Puts how the goal went first in the story of the fight, in place of the usual line about time running out.</summary>
     public void TellGoal(Story s)
@@ -155,7 +154,7 @@ public sealed partial class World
         if (_goal is not { } g) return; string? line = null; bool won = Winner == 0, alive = Units.Any(u => u.Team == 0 && u.Kind.IsSoldier()); static string Pct(float x) => $"{MathF.Round(x * 100):0}%";
         if (g.Holds) line = won ? $"You held the ring for {Secs(g.HoldFor)}, with {Secs(SpareSeconds)} to spare." : $"You held the ring for {Secs(MathF.Floor(HeldSeconds))} of the {g.HoldFor:0} you needed{(alive ? ", and there wasn't time for the rest." : ".")}";
         else if (g.BringHome > 0) line = won ? $"The {g.One} got there with {Pct(MathF.Max(.01f, _homeHealth))} of its health left." : $"The {g.One} was killed {Pct(_walked)} of the way there.";
-        else if (g.Gate != null) line = GotAway[1] == 0 ? "Nobody got into the ring." : won ? $"{GotAway[1]} got into the ring." : GotAway[1] > g.LetPast ? $"{GotAway[1]} of them got into the ring." : null;
+        else if (g.Gates.Length > 0) line = GateStory(g, won);
         else if (_runaways) { int n = GotAway[1]; string who = n == 0 ? $"None of the {g.Many}" : $"{n} {(n == 1 ? g.One : g.Many)}"; line = won ? $"{who} got away." : $"{who} got away."; }
         else if (_hasTargets) line = won ? $"The {g.One} came down with {Clock(TimeLimit - Time)} to spare." : alive ? $"Time ran out with {Pct(Units.Where(u => IsTarget(u.Id)).Sum(u => u.HpShare))} of the {g.One} still standing." : null;
         if (line == null) return; s.Lines.RemoveAll(l => l.StartsWith("Time ran out with") || l.StartsWith("You took down") || l.StartsWith("You lost")); s.Lines.Insert(0, line); if (s.Lines.Count > 2) s.Lines.RemoveRange(2, s.Lines.Count - 2);

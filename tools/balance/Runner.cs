@@ -50,7 +50,7 @@ public static class Runner
     }
 
     /// <summary>
-    /// Nobody at the keyboard: every squad is told to attack the nearest known enemy and, whenever it stands idle, the next one.
+    /// Nobody at the keyboard: every squad is told to attack the nearest known enemy and, whenever it stands idle, the next one. One with a gate behind it is told to attack from where it stands.
     /// It sees only what the side sees, plus where enemies start.
     /// </summary>
     public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0, Action<World>? watch = null)
@@ -69,7 +69,7 @@ public static class Runner
                 foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle) { if (!idle.TryGetValue(u.Tag, out var l)) idle[u.Tag] = l = new(); l.Add(u); }
                 foreach (var l in idle.Values)
                 {
-                    if (l.Count == 0) continue; Vector2 mid = default; foreach (var u in l) mid += u.Pos; mid /= l.Count;
+                    if (l.Count == 0 || w.MindPost(s, l, w.SeenBy(0))) continue; Vector2 mid = default; foreach (var u in l) mid += u.Pos; mid /= l.Count;
                     places.RemoveAll(p => l.Any(u => Vector2.Distance(u.Pos, p) < 3));
                     Vector2? goal = null; float bd = float.MaxValue;
                     foreach (var e in w.SeenBy(0)) { float d = Vector2.Distance(e.Pos, mid); if (d < bd) { bd = d; goal = e.Pos; } }
@@ -82,6 +82,9 @@ public static class Runner
         }
         return Outcome.Of(w, a, b);
     }
+
+    /// <summary>Nobody touches anything: no orders and no packages. This must never win a fight.</summary>
+    public static Outcome Untouched(Scenario s, Tuning t, ulong seed = 1, float jitter = 0) { Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? null : q.Package); var (a, b) = Strengths(s, t); while (w.Winner < 0) w.Step(); return Outcome.Of(w, a, b); }
 
     public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
 

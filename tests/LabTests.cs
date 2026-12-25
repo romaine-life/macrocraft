@@ -214,10 +214,10 @@ public class LabTests(ITestOutputHelper log)
         foreach (var id in new[] { "two-fronts", "false-face", "three-fronts" })
         {
             var sc = Campaign.All.First(s => s.Id == id); var f = new LabFight(sc); for (int i = 0; i < sc.Squads.Count; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = sc.Given[0]; var r = new LabRun(f.Snapshot(), T, 0);
-            while (!r.Over && r.W.Time < 12) { r.Step(); foreach (var u in r.W.Units.Where(u => u.Team == 0 && u.Pos.X > 27 && u.Pos.X < 37)) Assert.True(MathF.Abs(u.Pos.Y - sc.Squads[r.SquadOf[u.Id]].Y) < 9, $"{id}: {u.Kind} of the squad at {sc.Squads[r.SquadOf[u.Id]].Y} is at {u.Pos}"); }
-            Assert.All(r.W.Log.Where(c => c.Tick == 0), c => Assert.True(MathF.Abs(c.Cmd.Point.Y - r.W.GetAny(c.Cmd.Units[0])!.Start.Y) < 9)); Assert.Equal(sc.Squads.Count(s => s.Team == 0), r.W.Log.Count(c => c.Tick == 0));
-            // One attack order to each squad and nothing more is what a player who lets go does. The lab must come out much the same.
-            var w = sc.Build(T.Clone(), 1, 0, s => f.Packages[sc.Squads.IndexOf(s)]); foreach (var g in w.Units.Where(u => u.Team == 0).GroupBy(u => u.Tag).ToList()) { var foe = w.Units.Where(u => u.Team == 1 && MathF.Abs(u.Pos.Y - g.First().Pos.Y) < 9).MinBy(u => System.Numerics.Vector2.Distance(u.Pos, g.First().Pos))!; w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos)); }
+            while (!r.Over && r.W.Time < 12) { r.Step(); foreach (var u in r.W.Units.Where(u => u.Team == 0 && u.Pos.X > 27 && u.Pos.X < 37)) Assert.True(ReferenceEquals(sc.Squads.Where(q => q.Team == 0).MinBy(q => MathF.Abs(u.Pos.Y - q.Y)), sc.Squads[r.SquadOf[u.Id]]), $"{id}: {u.Kind} of the squad at {sc.Squads[r.SquadOf[u.Id]].Y} is at {u.Pos}"); }
+            Assert.All(r.W.Log.Where(c => c.Tick == 0), c => Assert.True(MathF.Abs(c.Cmd.Point.Y - r.W.GetAny(c.Cmd.Units[0])!.Start.Y) < 9)); Assert.Equal(sc.Squads.Count(s => s.Team == 0 && !sc.HasPost(new(s.X, s.Y))), r.W.Log.Count(c => c.Tick == 0 && c.Cmd.Units.Length > 1));
+            // One attack order to each squad and nothing more is what a player who lets go does, to its own post if it has a gate behind it. The lab must come out much the same.
+            var w = sc.Build(T.Clone(), 1, 0, s => f.Packages[sc.Squads.IndexOf(s)]); foreach (var g in w.Units.Where(u => u.Team == 0).GroupBy(u => u.Tag).ToList()) { if (sc.HasPost(g.First().Start)) { foreach (var u in g) w.Issue(new(0, OrderKind.Attack, [u.Id], u.Start)); continue; } var foe = w.Units.Where(u => u.Team == 1 && MathF.Abs(u.Pos.Y - g.First().Pos.Y) < 9).MinBy(u => System.Numerics.Vector2.Distance(u.Pos, g.First().Pos))!; w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos)); }
             while (w.Winner < 0) w.Step(); var lab = f.Run(T); log.WriteLine($"{id}: hands off {w.Winner} in {w.Time:0.0}s, in the lab {(lab.Won ? 0 : 1)} in {lab.Seconds:0.0}s"); Assert.Equal(w.Winner == 0, lab.Won); Assert.InRange(lab.Seconds, w.Time * .6f, w.Time * 1.6f);
         }
     }
@@ -292,7 +292,7 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void SharedTextKeepsItsMeaning()
     {
-        int N(Enum x) => ShareText.Number(x); Assert.Equal((28, 35, 45, 47), (N(Cond.NearWall), N(Cond.MendingAbove), N(Cond.NoSquadFighting), N(Cond.TargetWorn))); Assert.Equal((20, 31, 37, 12), (N(Act.Continue), N(Act.LowerField), N(Act.AimNearBase), N(UnitKind.Jammer)));
+        int N(Enum x) => ShareText.Number(x); Assert.Equal((28, 35, 45, 47), (N(Cond.NearWall), N(Cond.MendingAbove), N(Cond.NoSquadFighting), N(Cond.TargetWorn))); Assert.Equal((20, 31, 37, 12), (N(Act.Continue), N(Act.LowerField), N(Act.AimNearBase), N(UnitKind.Jammer))); Assert.Equal((48, 38), (N(Cond.TargetPassing), N(Act.GetInFront)));
         var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }

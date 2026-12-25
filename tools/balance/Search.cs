@@ -138,7 +138,7 @@ public static class Search
             Console.WriteLine($"{name,-18}{got.Count(g => g[0].Win),5}{got.Count(g => g.Skip(1).Count(o => o.Win) >= 6),8}  {string.Concat(got.Select(g => $"{(g[0].Win ? "W" : ((int)Math.Min(9, g[0].Margin * 20)).ToString()),3}{g.Skip(1).Count(o => o.Win) / 12f,5:P0}"))}".Replace(" %", "%"));
         }
         Row("(worked answer)", (s, seed, jitter) => { var w = Solutions.Run(s, seed, jitter, null, Solutions.For[s.Id]); return new(w.Winner == 0, 0, w.Time); });
-        Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
+        Row("(untouched)", (s, seed, jitter) => Runner.Untouched(s, t, seed, jitter)); Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
         foreach (var p in Ideas().Concat(Champions.All).Concat(Packages.Starter()).Concat([Packages.Behind(), Packages.Gunner()])) Row(p.Name, (s, seed, jitter) => Runner.Alone(s, t, _ => p, seed, jitter));
     }
 

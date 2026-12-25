@@ -138,10 +138,10 @@ public sealed class Echo(OrderBook book, int from, bool handsOff = false)
 
     void SendOn(World w)
     {
-        var s = book.Fight; if (s.SurviveFor > 0 || s.Gate != null) return; // whoever is keeping a place safe stays there
+        var s = book.Fight; if (s.SurviveFor > 0) return; // whoever is keeping a place safe stays there
         foreach (var g in w.Units.Where(u => u.Team == 0 && u.Alive && u.Kind.IsSoldier() && !_taken.Contains(u.Id) && !w.IsMarching(u.Id)).GroupBy(u => u.Tag))
         {
-            bool busy = g.Any(u => u.Order.Kind != OrderKind.Idle || u.Phase != Phase.Ready || u.Reload > 0 || u.AttackersNow > 0 || u.Mending || u.Vel.LengthSquared() > .05f);
+            if (s.HasPost(g.First().Start)) continue; bool busy = g.Any(u => u.Order.Kind != OrderKind.Idle || u.Phase != Phase.Ready || u.Reload > 0 || u.AttackersNow > 0 || u.Mending || u.Vel.LengthSquared() > .05f);
             if (busy) { _quiet[g.Key] = 0; continue; } if ((_quiet[g.Key] = _quiet.GetValueOrDefault(g.Key) + 1) <= 2) continue;
             var mid = g.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / g.Count(); if (Where(w, s, mid) is { } to) { w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), to)); _quiet[g.Key] = 0; }
         }

@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class Effects : Node3D
 {
-    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Zone, Dashes, Clock, Dash }
+    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Zone, Dashes, Clock, Dash, Strip }
     enum Lie { Facing, Flat }
     struct Bit
     {
@@ -65,6 +65,8 @@ public partial class Effects : Node3D
     /// <param name="wide">Width of the line, in units of ground.</param>
     /// <param name="more">For a zone, how strongly it is filled. For a clock, how much of the circle is left.</param>
     public void Mark(Shape s, Vector3 at, float r, Color c, float wide, float more = 0, float energy = 1) => Put(_mark, ref _m, MarkCap, new(r, 0, 0), new(0, 0, r), Vector3.Up, at, c, (float)s, more, wide / MathF.Max(.1f, r), energy);
+    /// <summary>A filled strip with a border as wide as asked for on every side.</summary>
+    public void MarkStrip(Vector3 at, float halfX, float halfY, Color c, float wide, float fill) => Put(_mark, ref _m, MarkCap, new(halfX, 0, 0), new(0, 0, halfY), Vector3.Up, at, c, (float)Shape.Strip, fill, wide / halfX, wide / halfY);
     /// <summary>A dashed line that flows from a to b.</summary>
     public void MarkPath(Vector3 a, Vector3 b, Color c, float wide)
     {

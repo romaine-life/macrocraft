@@ -147,7 +147,7 @@ public static class EndlessRounds
                 Say("Rolling in", "Kegs, and brawlers right behind them.", "A keg goes off when it touches somebody, or when it's shot."); s.Walls = [new(26, 14, 3, 8)];
                 Send(UnitKind.Keg, .22f, 44, 11, home); Send(UnitKind.Keg, .22f, 44, 25, home); Send(UnitKind.Brawler, .56f, 52, 18, home, 0, null, 3); break;
             case 5:
-                Say("Nobody in", "They want the red ring behind you and don't care about you.", "They come down three roads, one lot after another."); s.Height = 40; s.Walls = [new(22, 9, 22, 5), new(22, 26, 22, 5)]; s.Muster = (17, 20); s.Gate = new(4, 20); s.LetPast = 2 + 2 * again;
+                Say("Nobody in", "They want the gate behind you and don't care about you.", "They come down three roads, one lot after another."); s.Height = 40; s.Walls = [new(22, 9, 22, 5), new(22, 26, 22, 5)]; s.Muster = (17, 20); s.Gates = [new(2, 12, 4, 16)]; s.LetPast = 2 + 2 * again;
                 var gate = new Vector2(4, 20); Send(UnitKind.Runner, .25f, 56, 20, gate, 0, Challenges.SlipPast()); Send(UnitKind.Brawler, .3f, 56, 5, gate, 5, Challenges.SlipPast()); Send(UnitKind.Runner, .2f, 56, 35, gate, 14, Challenges.SlipPast()); Send(UnitKind.Brawler, .25f, 56, 20, gate, 22, Challenges.SlipPast()); break;
             case 6:
                 Say("Dug in", "Lobbers and harpooners behind walls, with brawlers to guard them. They'll wait for you.", "You have to go to them. Waiting won't help."); s.Walls = [new(36, 8, 3, 7), new(36, 21, 3, 7), new(22, 16, 3, 4)]; s.Muster = (15, 18);

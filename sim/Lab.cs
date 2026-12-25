@@ -171,16 +171,18 @@ public sealed class LabRun
 
     /// <summary>
     /// Stands in for a player who gives each squad one order and lets go: to attack the enemy nearest to that squad, and again whenever the squad has
-    /// stood about for a second. Squads on separate roads each stay on their own.
+    /// stood about for a second. An enemy that another squad is nearer to is left to that squad, so squads on separate roads each stay on their own. A squad with a gate behind it is told to attack from where it stands instead.
     /// </summary>
     void Lead()
     {
-        foreach (var g in W.Units.Where(u => u.Team == 0 && Soldier(u)).GroupBy(u => SquadOf.GetValueOrDefault(u.Id, -1)))
+        var squads = W.Units.Where(u => u.Team == 0 && Soldier(u)).GroupBy(u => SquadOf.GetValueOrDefault(u.Id, -1)).ToList(); var mids = squads.ToDictionary(g => g.Key, g => Middle(g.Select(u => u.Pos)));
+        foreach (var g in squads)
         {
             var us = g.ToList(); var to = us.Where(u => _told.Add(u.Id)).ToList(); if (Fight.Order == LabOrder.LeftAlone) continue;
             bool busy = us.Any(u => u.Order.Kind != OrderKind.Idle || u.Phase != Phase.Ready || u.Reload > 0 || u.AttackersNow > 0 || u.Mending || u.Vel.LengthSquared() > 0.05f), again = false;
             if (busy) _quiet[g.Key] = 0; else if ((_quiet[g.Key] = _quiet.GetValueOrDefault(g.Key) + 1) > 2) { to = us; again = true; _quiet[g.Key] = 0; }
-            if (to.Count == 0) continue; var mid = Middle(us.Select(u => u.Pos)); var foe = W.Units.Where(u => u.Team == 1).OrderBy(u => Vector2.DistanceSquared(u.Pos, mid)).FirstOrDefault(); if (foe == null && again) continue;
+            if (to.Count == 0 || W.MindPost(Fight.Scenario, to, W.Units.Where(u => u.Team == 1))) continue; var mid = mids[g.Key]; float Off(Unit u) => Vector2.DistanceSquared(u.Pos, mid);
+            var foes = W.Units.Where(u => u.Team == 1).OrderBy(Off).ToList(); var foe = foes.Find(u => mids.Values.All(m => Vector2.DistanceSquared(u.Pos, m) >= Off(u))) ?? foes.FirstOrDefault(); if (foe == null && again) continue;
             // With nobody there yet, look toward where the first of them will come from.
             var at = foe?.Pos ?? Fight.Scenario.Squads.Where(s => s.Team == 1).OrderBy(s => s.At).Select(s => new Vector2(s.X, s.Y)).Append(mid).First();
             W.Issue(new(0, OrderKind.Attack, to.Select(u => u.Id).ToArray(), at));

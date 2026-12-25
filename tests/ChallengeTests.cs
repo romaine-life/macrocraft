@@ -67,7 +67,7 @@ public class ChallengeTests
 
     [Theory, InlineData(1, 1), InlineData(2, 0)] public void WhoeverReachesTheGateIsThrough(int spare, int winner)
     {
-        var w = Play(new Scenario { Gate = new(5, 16), LetPast = spare, SurviveFor = 20, Squads = { new(0, UnitKind.Rifle, 1, 40, 2) { Package = new() }, new(1, UnitKind.Runner, 2, 30, 16) { Attack = new(5, 16) }, new(1, UnitKind.Rifle, 1, 44, 30) { Package = new() } } });
+        var w = Play(new Scenario { Gates = [new(3, 14, 4, 4)], LetPast = spare, SurviveFor = 20, Squads = { new(0, UnitKind.Rifle, 1, 40, 2) { Package = new() }, new(1, UnitKind.Runner, 2, 30, 16) { Attack = new(5, 16) }, new(1, UnitKind.Rifle, 1, 44, 30) { Package = new() } } });
         Assert.Equal(winner, w.Winner); Assert.Equal(2, w.GotAway[1]);
     }
 

@@ -106,7 +106,7 @@ public sealed partial class World
     {
         Act.BackAway => "whoever is near can do no harm, or there's nowhere left to go", Act.Spread => "there is no room to move", Act.Dodge => "the shell won't reach it where it stands, or there's no way out", Act.LightFuse => "only kegs have a fuse", Act.Surround => "it doesn't fight up close",
         Act.ThrowHook or Act.ThrowHookAhead => u.Kind != UnitKind.Harpooner ? "it has no hook" : "it can't throw right now", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => u.Kind != UnitKind.Medic ? "only medics can mend" : "it can't mend right now",
-        Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", _ => "there's nothing to do",
+        Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", Act.GetInFront => "it's already in the way", _ => "there's nothing to do",
     };
 
     /// <summary>Whether something an action needs is true right now, and the live value behind it. Kept in step with <see cref="Do"/> by a test.</summary>
@@ -148,6 +148,7 @@ public sealed partial class World
                 if (need.Said == Cond.WeaponReady) return new(u.Reload <= 0, u.Reload > 0 ? $"ready in {MathF.Max(.1f, u.Reload):0.0} seconds" : "it's ready");
                 { var e = InReach(u, t); return new(e != null, e != null ? $"the {e.Looks.ToString().ToLowerInvariant()} {Away(e)} is" : NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight"); }
             case Act.BackToSpot: { float d = Vector2.Distance(u.Pos, u.Place); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
+            case Act.GetInFront: return t == null ? new(false, "it has no target") : new(t.Vel.LengthSquared() >= 1, t.Vel.LengthSquared() >= 1 ? "it is" : "it isn't going anywhere");
             case Act.AimAttackers: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is" : $"by the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
             case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
             case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");

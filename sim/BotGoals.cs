@@ -8,13 +8,13 @@ public sealed partial class HumanBot
     Sight? Mark(Squad q)
     {
         if (!_p.Goal || !_s.HasObjective || _s.Holds) return null; Sight? best = null; float bs = float.MaxValue;
-        var porter = Porter(); bool thieves = _s.Gate != null || _s.Routes.Any(r => r.Team == 1);
+        var porter = Porter(); bool thieves = _s.Gates.Length > 0 || _s.Routes.Any(r => r.Team == 1); var gate = _s.HasPost(q.Home) ? _s.GateNear(q.Home) : null; if (_s.Gates.Length > 0 && gate == null) return null;
         foreach (var f in _v.Foes)
         {
-            // Painted canvas can't hurt the porter, and a person can see that it is canvas.
+            // Painted canvas can't hurt the porter and wants nothing at a gate, and a person can see that it is canvas.
             if (f.Kind == UnitKind.Decoy) continue;
             bool target = _w.IsTarget(f.Id), runs = _w.IsMarching(f.Id); float d = Vector2.Distance(Now(f), q.Mid);
-            float s = target ? d - 100 : thieves ? _s.Gate is { } g ? Vector2.Distance(Now(f), g) + d * .3f : runs ? d : 999 : porter is { } p ? Vector2.Distance(Now(f), p) + d * .3f : 999;
+            float s = target ? d - 100 : thieves ? gate is { } g ? g.Distance(Now(f)) + d * .3f : runs ? d : 999 : porter is { } p ? Vector2.Distance(Now(f), p) + d * .3f : 999;
             if (s < bs && s < 900) { bs = s; best = f; }
         }
         return best;
@@ -29,8 +29,8 @@ public sealed partial class HumanBot
         foreach (var x in _s.Squads) if (x.Target) return new(x.X, x.Y); return null;
     }
 
-    /// <summary>With nobody allowed past, a player who waits does it in front of the ring.</summary>
-    Vector2? Post() { if (!_p.Goal || !_p.Wait) return null; if (_s.Holds) return _s.SpotAt(_w.Time); if (_s.Gate is { } g) return g + Dir(new Vector2(_s.Width, _s.Height) / 2 - g) * (_s.GateSize + 2); foreach (var q in _s.Squads) if (q.Team == 1 && q.March is { Length: > 1 } m) return m[^1] + Dir(m[^2] - m[^1]) * 4; return null; }
+    /// <summary>With nobody allowed past, a player who waits does it in front of the ring. A squad with a gate behind it waits where it starts.</summary>
+    Vector2? Post() { if (!_p.Goal || !_p.Wait) return null; if (_s.Holds) return _s.SpotAt(_w.Time); foreach (var q in _s.Squads) if (q.Team == 1 && q.March is { Length: > 1 } m) return m[^1] + Dir(m[^2] - m[^1]) * 4; return null; }
 
     /// <summary>With a ring to hold: walks the squad back into it whenever too many have drifted out, fighting or not.</summary>
     Want? Steer(Squad q)

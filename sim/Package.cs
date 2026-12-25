@@ -12,7 +12,9 @@ public enum Cond
     // Places, friends, habits and squads. What they mean is in Words.cs.
     EnemyNearSpot, FarFromSpot, EnemyNearBase, FriendWithin, FriendAttacked, TheyBackedOff, TheyChased, SquadFighting, NoSquadFighting,
     // What anyone can see of a captain's charge. There is no piece for his flag, and there never may be.
-    EnemyCharging, TargetWorn
+    EnemyCharging, TargetWorn,
+    // Somebody on their way past us.
+    TargetPassing
 }
 
 public enum Act
@@ -23,8 +25,9 @@ public enum Act
     Shoot, ShootAhead, ShootStraight, Chase, BackAway, BackToSquad, BackToStart, HoldStill, Dodge, Surround, Regroup, Spread, Flank, Continue,
     // For kegs, harpooners, medics and jammers. AimCrowd is an Aim rule in spite of its place.
     AimCrowd, ThrowHook, ThrowHookAhead, Sidestep, LightFuse, MendWorst, MendNearest, MendType, MendSame, RaiseField, LowerField,
-    // The last four are Aim rules too.
-    ShootInRange, BackToSpot, AimAttackers, AimShared, AimNearSpot, AimNearBase
+    // The four from AimAttackers on are Aim rules too.
+    ShootInRange, BackToSpot, AimAttackers, AimShared, AimNearSpot, AimNearBase,
+    GetInFront
 }
 
 public sealed class Condition
@@ -144,6 +147,7 @@ public static class RuleText
         [Cond.NoSquadFighting] = new("no other squad of mine is fighting"),
         [Cond.EnemyCharging] = new("a charging enemy is within {v}", 0.5f, 14, 0.25f, 8),
         [Cond.TargetWorn] = new("my target is worn out from charging"),
+        [Cond.TargetPassing] = new("my target is heading past me"),
     };
 
     public static readonly Dictionary<Act, Info> Acts = new()
@@ -186,12 +190,13 @@ public static class RuleText
         [Act.AimShared] = new("aim at the nearest of those", 1, 12, 1, 4) { Needs = [new("fewer than {v} of us are aiming at someone")], Alone = "aim at the nearest that fewer than {v} of us are aiming at" },
         [Act.AimNearSpot] = new("aim at whoever is closest to where I was sent"),
         [Act.AimNearBase] = new("aim at whoever is closest to it") { Needs = [new("we have a base", Cond.EnemyNearBase)], Alone = "aim at whoever is closest to my base" },
+        [Act.GetInFront] = new("get in front of it") { Needs = [new("my target is on the move", Cond.TargetPassing)], Alone = "get in front of the target" },
     };
 
     /// <summary>How a Do rule says that it is kept up, and the slider for how long.</summary>
     public static readonly Info Keep = new("and keep at it for {v} seconds", 0.5f, 10, 0.5f, 3);
     /// <summary>Whether keeping at it means anything for an action. Things done in an instant have nothing to keep up.</summary>
-    public static bool CanKeep(Act a) => a is >= Act.Shoot and <= Act.Continue and not Act.Dodge or Act.ShootInRange or Act.BackToSpot;
+    public static bool CanKeep(Act a) => a is >= Act.Shoot and <= Act.Continue and not Act.Dodge or Act.ShootInRange or Act.BackToSpot or Act.GetInFront;
 
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();
     public static string TypeNoun(UnitKind? t) => t is null ? "enemy" : t.ToString()!.ToLowerInvariant();

@@ -340,10 +340,23 @@ public class RuleTests
         foreach (var g in all.GroupBy(p => p.Name)) Assert.True(g.Select(p => string.Join("|", p.Attack.Concat(p.LeftAlone).Concat(p.Reflexes).Select(RuleText.Describe))).Distinct().Count() == 1, g.Key);
     }
 
+    [Fact] public void TargetPassing()
+    {
+        var w = Field(); var u = Us(w, 10, 20); var f = w.Spawn(UnitKind.Brawler, 1, new(16, 14)); Send(w, f, OrderKind.Move, new(16, 34)); w.Step(); w.Step(); Assert.True(Fits(w, u, Cond.TargetPassing));
+        Send(w, f, OrderKind.Move, new(10.5f, 20)); w.Step(); w.Step(); Assert.False(Fits(w, u, Cond.TargetPassing)); Send(w, f, OrderKind.Hold, default); w.Step(); w.Step(); Assert.False(Fits(w, u, Cond.TargetPassing));
+    }
+
+    [Fact] public void GetInFront()
+    {
+        // It walks past; we end up ahead of it, not behind.
+        var w = Field(); var f = w.Spawn(UnitKind.Shieldbearer, 1, new(20, 10)); var u = Us(w, 16, 16, p: Do(R(Act.GetInFront), R(Act.HoldStill))); Send(w, f, OrderKind.Move, new(20, 34)); Run(w, 3);
+        Assert.True(u.Pos.Y > f.Pos.Y, $"{u.Pos} {f.Pos}"); Assert.True(Math.Abs(u.Pos.X - f.Pos.X) < 1.5f, $"{u.Pos} {f.Pos}");
+    }
+
     [Fact] public void EveryPieceIsCoveredHere()
     {
         // This only reminds whoever adds a piece to add its test, above or in MoreRuleTests.
-        Assert.Equal(47, Enum.GetValues<Cond>().Length); Assert.Equal(38, Enum.GetValues<Act>().Length);
+        Assert.Equal(48, Enum.GetValues<Cond>().Length); Assert.Equal(39, Enum.GetValues<Act>().Length);
     }
 
     [Theory, MemberData(nameof(LabTests.DrillIds), MemberType = typeof(LabTests))] public void ADrillIsSolvedWithYourOwnPackageAgainstItsOwnEnemy(string id)

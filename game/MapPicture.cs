@@ -13,13 +13,13 @@ public partial class MapPicture : Control
     {
         float k = Math.Min(Size.X / _s.Width, Size.Y / _s.Height); var o = new Vector2(Size.X - _s.Width * k, Size.Y - _s.Height * k) / 2; Vector2 P(V2 p) => o + new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
         var all = new Rect2(o, new Vector2(_s.Width, _s.Height) * k); DrawRect(all, TableLook.Of(_s.Table).Map); foreach (var w in _s.Walls) { DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("8b877a"), false, 1); }
-        // The rings in the order they come, and the gate to keep shut.
+        // The rings in the order they come, and the gates to keep shut.
         var spots = _s.Spots ?? []; for (int i = 0; i < spots.Length; i++)
         {
             var at = P(spots[i]); DrawCircle(at, _s.SpotSize * k, Ui.Accent with { A = i == 0 ? .2f : .1f }); DrawArc(at, _s.SpotSize * k, 0, MathF.Tau, 40, Ui.Accent with { A = i == 0 ? 1 : .6f }, 2, true);
             if (spots.Length > 1) { string n = i == 0 ? "first" : i == 1 ? "then here" : "then"; var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-z.X / 2, _s.SpotSize * k - 8), n, HorizontalAlignment.Left, -1, 15, Ui.Accent); }
         }
-        if (_s.Gate is { } gate) { DrawCircle(P(gate), _s.GateSize * k, Ui.Bad with { A = .18f }); DrawArc(P(gate), _s.GateSize * k, 0, MathF.Tau, 32, Ui.Bad, 2, true); }
+        foreach (var g in _s.Gates) Strip(this, new(P(new(g.X, g.Y)), new Vector2(g.W, g.H) * k), true);
         foreach (var (team, way) in _s.Routes)
         {
             var c = team == 0 ? Ui.Good : Ui.Bad; if (team == 0) { var q = _s.Squads.First(x => x.March == way); var at = P(new(q.X, q.Y)); foreach (var p in way) { DrawDashedLine(at, P(p), c with { A = .7f }, 2, 7); at = P(p); } }
@@ -57,6 +57,14 @@ public partial class MapPicture : Control
         Rect2 Room(float y) => new(at.X - 45, y - r, 90, r * 2 + 20); float up = at.Y, down = at.Y; while (taken.Any(t => t.Intersects(Room(down)))) down += 4; while (taken.Any(t => t.Intersects(Room(up)))) up -= 4; at.Y = down + r + 22 < Size.Y && down - at.Y <= at.Y - up || up - r < 0 ? down : up; taken.Add(Room(at.Y));
          var c = Ui.Theirs with { A = q.At > 0 ? .55f : .95f }; DrawCircle(at, r, c); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = q.Count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
         string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
+    }
+
+    /// <summary>A gate to keep shut. On a small map it is only a few dots wide, so it never gets thinner than can be seen.</summary>
+    public static void Strip(CanvasItem c, Rect2 r, bool named = false)
+    {
+        if (r.Size.X < 5) r.Size = new(5, r.Size.Y); if (r.Size.Y < 5) r.Size = new(r.Size.X, 5); c.DrawRect(r, Ui.Bad with { A = .35f }); c.DrawRect(r, Ui.Bad, false, 2); if (!named) return;
+        // The word goes beside it, on whichever side has room.
+        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; var z = font.GetStringSize("gate", HorizontalAlignment.Left, -1, 15); c.DrawString(font, new(r.Position.X + r.Size.X + 5, r.Position.Y + r.Size.Y / 2 + 5), "gate", HorizontalAlignment.Left, -1, 15, Ui.Bad);
     }
 
     /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>

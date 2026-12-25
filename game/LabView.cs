@@ -37,7 +37,7 @@ public partial class LabView : Control, IStage
 {
     readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
     public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1, Edits = -1;
-    Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
+    Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; bool IStage.AtRisk => Take?.Goal[At].Risk ?? false; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
     /// <summary>The player clicked a unit, or empty ground (zero).</summary>
     public event Action<int>? Clicked;
 

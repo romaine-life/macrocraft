@@ -88,6 +88,8 @@ public partial class BattleView : Node3D
     /// <summary>A ring painted on the table, under the units and visible through the fog. Ask for it every frame it should show.</summary>
     /// <param name="fill">How strongly the inside is tinted. Dashed rings are never filled.</param>
     public void MarkRing(V2 at, float r, Color c, float fill = .12f, float wide = .1f, bool dashed = false) => _fx.Mark(dashed ? Shape.Dashes : Shape.Zone, W(at, .045f), r, c, wide, fill);
+    /// <summary>A strip of ground with a border, for a gate to keep shut.</summary>
+    public void MarkStrip(V2 corner, V2 size, Color c, float fill = .2f, float wide = .1f) => _fx.MarkStrip(W(corner + size / 2, .045f), size.X / 2, size.Y / 2, c, wide, fill);
     /// <summary>A ring that runs out like a clock, from the top. Share is how much is left.</summary>
     public void MarkClock(V2 at, float r, float share, Color c, float wide = .14f) => _fx.Mark(Shape.Clock, W(at, .045f), r, c, wide, share);
     /// <summary>A dashed line on the table that flows from a to b.</summary>

@@ -106,10 +106,10 @@ public static class Challenges
     static Scenario TheStopper() => new()
     {
         Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, CanEdit = true, Walls = [new(26, 0, 3, 15.2f), new(26, 18.8f, 3, 15.2f)],
-        Brief = "They all want to reach the ring behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
+        Brief = "They all want to reach the gate behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
         Hint = "A cork is only useful in the bottle.",
         Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.", Answers = [Fault.Chaser, Fault.Package],
-        Given = { Packages.Encircle(), Packages.Kite(), Packages.Bombard(), Packages.Bulwark() }, Gate = new(7, 17), LetPast = 2, SurviveFor = 55,
+        Given = { Packages.Encircle(), Packages.Kite(), Packages.Bombard(), Packages.Bulwark() }, Gates = [new(4, 14, 6, 6)], LetPast = 2, SurviveFor = 55,
         Squads =
         {
             new(0, UnitKind.Shieldbearer, 5, 19, 17) { Group = 1, PerRow = 5 }, new(0, UnitKind.Rifle, 8, 15, 17) { Group = 2, PerRow = 8 }, new(0, UnitKind.Lobber, 2, 11, 17) { Group = 3 },
