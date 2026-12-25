@@ -24,6 +24,11 @@ public class GuideTests
         var stopped = new StrengthRun(UnitKind.Rifle, Packages.Press(), t); stopped.Cancel(); Assert.ThrowsAny<Exception>(() => stopped.Work.Wait(5000)); Assert.False(stopped.Finished);
     }
 
+    [Fact] public void Every_table_about_the_ground_can_be_won_by_hand()
+    {
+        foreach (var x in GroundGuide.All) { int won = Enumerable.Range(1, 4).Count(seed => GroundGuide.Play(x.Fight, new Tuning(), (ulong)seed, true).Winner == 0); Assert.True(won >= 3, $"\"{x.Fight.Title}\" in the field guide says \"Play it yourself\", but the plan in GroundGuide.ByHand won it only {won} times out of 4. Give the player a little more, or the enemy a little less."); }
+    }
+
     [Fact] public void A_players_own_packages_stand_on_the_pages_they_belong_to()
     {
         static Package Copy(Package p, string name) { var c = p.Clone(); c.Name = name; return c; } var mine = new List<Package> { Copy(Packages.Kite(), "Kite 2"), Copy(Packages.Usual(UnitKind.Medic, false)!, "Patch up 2"), Copy(Packages.Encircle(), "Round them"), new() { Name = "Nothing yet" } };

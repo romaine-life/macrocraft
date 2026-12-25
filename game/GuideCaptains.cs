@@ -20,9 +20,10 @@ public partial class GuideCaptains : GuidePage
         Head(v, "What to do"); foreach (var s in new[]
         {
             "Hound: stand your ground. Hold the line does that for you.", "Ram: give ground. Kite does that for you.", $"You have {t.HornRaise:0.#} seconds while the horn is up. Change your stance in time and he calls it off.",
-            "Once they are worn out, strike. They walk and reload at half speed or less.", "Kill the captain, and his horn is gone with him.", "No rule can see a flag or a raised horn. Reading them is your part.",
-        }) { Point(v, Game.Keys.Map.InWords(s)); Space(v, 5); }
-        RowName($"{GuideWords.Army(Strengths.Charge(Flag.Hound, Packages.Kite()).Ours)} against {GuideWords.Army(Strengths.Charge(Flag.Hound, Packages.Kite()).Theirs)}, one package from start to finish. Wins of 100 fights", X(0), Across(10)); float w = (Across(10) - MenuScreen.Gap * 3) / 4; const float h = 152; var f = ThemeDB.FallbackFont;
+            $"Once they are worn out, strike. They walk at {t.WornSpeed * 100:0}% and reload at {t.WornReload * 100:0}% of their speed.", "Kill the captain, and his horn is gone with him.", "No rule can see a flag or a raised horn. Reading them is your part.",
+        }) { Point(v, Game.Keys.Map.InWords(s)); Space(v, 4); }
+        Met(v, "Where you meet them", s => s.Squads.Any(q => q.Captain != Flag.None));
+        RowName($"{GuideWords.Army(Strengths.Charge(Flag.Hound, Packages.Kite()).Ours)} against {GuideWords.Army(Strengths.Charge(Flag.Hound, Packages.Kite()).Theirs)}, one package from start to finish. Wins of 100 fights{(Changed ? ", from before you changed the numbers" : "")}", X(0), Across(10)); float w = (Across(10) - MenuScreen.Gap * 3) / 4; const float h = 152; var f = ThemeDB.FallbackFont;
         for (int i = 0; i < 4; i++)
         {
             int k = i; var (flag, pack) = Case(i); string name = $"{pack.Name} against a {Flags.Name(flag).ToLowerInvariant()}"; var (b, face) = MenuParts.Plate(name, () => Choose(k), w, h); AddChild(b.At(X(0) + i * (w + MenuScreen.Gap), GuideScreen.Base + 48)); _tiles.Add((b, face)); var got = Strengths.Of(flag, pack.Name); Explain(b, () => pack.Name + ": " + char.ToLowerInvariant(pack.Note[0]) + pack.Note[1..]);

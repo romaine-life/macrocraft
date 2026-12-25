@@ -64,6 +64,14 @@ public partial class GuideScreen : CanvasLayer
         Modal.Ask(this, "Leave this fight?", "It ends here, and nothing about it is kept.", "Leave", "Stay", Go);
     }
 
+    bool _tuning; string _numbers = "";
+    /// <summary>The tuning panel opens on top of the guide. If a number was changed there, the page is written anew.</summary>
+    public override void _Process(double d)
+    {
+        if (TuningPanel.Showing) { if (!_tuning) { _tuning = true; _numbers = Profile.Tuning.ToJson(); } return; }
+        if (!_tuning) return; _tuning = false; if (_numbers != Profile.Tuning.ToJson()) { int at = _at; _at = -1; Turn(at); }
+    }
+
     public override void _Input(InputEvent e)
     {
         if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k || KeyWalk.At != null && KeyWalk.Wants(k)) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
@@ -106,6 +114,12 @@ public abstract partial class GuidePage : Control
     protected static void Head(Control v, string s) { v.AddChild(MenuParts.Small(s, MenuParts.Steel.Lightened(.15f), 17)); Space(v, 3); }
     /// <summary>A sentence of its own with a mark in front.</summary>
     protected static void Point(Control v, string s, int size = 18) { var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 10); var mark = new Control { CustomMinimumSize = new(6, 24), MouseFilter = MouseFilterEnum.Ignore }; mark.Draw += () => mark.DrawRect(new(0, 10, 6, 6), MenuParts.Steel); var l = Ui.Label(s, size, null, true).Fill(); l.AddThemeConstantOverride("line_spacing", 0); v.AddChild(h.With(mark, l)); }
+    /// <summary>Which fights have something in them. It is looked up, so it stays true when a fight changes.</summary>
+    protected static void Met(Control v, string head, Func<Scenario, bool> has)
+    {
+        var all = Campaign.All.Concat(Challenges.All).ToList(); var met = all.Where(has).Select(s => s.Title).ToList(); if (met.Count == 0) return; Space(v, 9); v.AddChild(new Hairline(Ui.Line)); Space(v, 12); Head(v, head);
+        var l = Ui.Label(met.Count == all.Count ? "In every fight." : met.Count > 5 ? $"In {met.Count} of {all.Count} fights, {MenuText.List(met.Take(3).ToList())} among them." : MenuText.List(met) + ".", 18, new("c9d2d9"), true); l.AddThemeConstantOverride("line_spacing", 0); v.AddChild(l);
+    }
     /// <summary>What stands along the bottom of the picture.</summary>
     protected void Caption(string main, string more)
     {

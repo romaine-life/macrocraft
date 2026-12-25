@@ -10,7 +10,7 @@ public partial class GroundStage : MenuStage, IStage
     protected override World Make(Scenario s, int run, Tuning t) => GroundGuide.Build(s, t, (ulong)run + 1);
     protected override void Lead(World w, Scenario s, bool due) { if (due) GroundGuide.Lead(w, s); }
     protected override (string, string) Words(Scenario s) => ("", "");
-    protected override (V2 At, float Zoom) Aim() => Playing is { } s ? (new(s.Width / 2, s.Height / 2 + .6f), 71) : base.Aim();
+    protected override (V2 At, float Zoom) Aim() => Playing is { } s ? (new(s.Width / 2 - (s.Gates.Length > 0 ? 1 : 0) /* its towers stand on the very edge */, s.Height / 2 + .6f), 71) : base.Aim();
     public override void _Process(double d)
     {
         base._Process(d); if (Playing is not { } s) return; Table.OnlySeen = s.Id == "guide-fog"; Lamp.Position = new(s.Width / 2, 24, s.Height / 2 + 7); Lamp.SpotRange = 46; Lamp.LightEnergy = 7;
@@ -50,8 +50,7 @@ public partial class GuideGround : GuidePage
         _side.AddChild(Ui.Label(t.Name, 46).At(p.Position.X + 24, p.Position.Y + 12)); _side.AddChild(Ui.Label(t.Rule, MenuParts.Fit(ThemeDB.FallbackFont, t.Rule, p.Size.X - 48, 20)).At(p.Position.X + 24, p.End.Y - 46, p.Size.X - 48, 28));
         var v = Words(7, 5, _side); Head(v, "How it works"); foreach (var s in t.Works(Profile.Tuning)) { Point(v, s); Space(v, 5); } Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What to do"); foreach (var s in t.Hand) { Point(v, Game.Keys.Map.InWords(s)); Space(v, 5); }
         Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What the marks mean"); for (int n = 0; n < t.Marks.Length; n++) { var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; line.AddThemeConstantOverride("separation", 12); line.AddChild(new GroundMark(i, n)); var says = Ui.Label(t.Marks[n], 18, new("c9d2d9")); says.SizeFlagsVertical = SizeFlags.ShrinkCenter; line.AddChild(says); v.AddChild(line); Space(v, 4); }
-        // Which fights have one is looked up, so this stays true when a fight changes.
-        var all = Campaign.All.Concat(Challenges.All).ToList(); var met = all.Where(t.Has).Select(s => s.Title).ToList(); if (met.Count > 0) { Space(v, 9); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "Where you meet it"); var l = Ui.Label(met.Count > 5 ? $"In {met.Count} of {all.Count} fights, {MenuText.List(met.Take(3).ToList())} among them." : MenuText.List(met) + ".", 18, new("c9d2d9"), true); l.AddThemeConstantOverride("line_spacing", 0); v.AddChild(l); }
+        Met(v, "Where you meet it", t.Has);
         _under.Text = $"{MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 0))} against {MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 1))}"; _cover.QueueRedraw();
     }
     public override void Side(int by) => Choose(Math.Clamp(_pick + by, 0, GroundGuide.All.Length - 1));

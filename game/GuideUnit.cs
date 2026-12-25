@@ -15,7 +15,7 @@ public partial class GuideUnit : GuidePage
         var v = Words(); Head(v, "Next to the others"); v.AddChild(new GuideBars(_k, Say) { CustomMinimumSize = new(0, 122) }); Space(v, 14); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
         bool active = AbilityBar.Active([_k]) != null; Head(v, active ? "Its ability" : "What sets it apart"); var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; title.AddThemeConstantOverride("separation", 10); if (active) title.AddChild(Key(Game.Keys.Map.Cap("ability"))); title.AddChild(Ui.Label(_w.Trick, 20)); v.AddChild(title); Space(v, 2); var what = Ui.Label(_w.What, 18, new("c9d2d9"), true); what.AddThemeConstantOverride("line_spacing", 0); v.AddChild(what); Space(v, 14);
         Head(v, "By hand"); foreach (var line in _w.Hand) { Point(v, Game.Keys.Map.InWords(line)); Space(v, 2); } Space(v, 12); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
-        var have = Profile.Shelf.Game().Concat(Profile.Shelf.Foes()).Select(x => x.P.Name).ToHashSet(); /* The usual one is what the numbers were measured with, so it always stands here. The others come as they are handed out. */ var packs = UnitGuide.Packs(_k).Where((p, i) => i == 0 || have.Contains(p.Name)).ToList(); Head(v, packs.Count == 1 ? "Its package" : "Packages for it"); _chips.AddThemeConstantOverride("h_separation", 6); _chips.AddThemeConstantOverride("v_separation", 6); v.AddChild(_chips); foreach (var x in packs) Chip(x); if (packs.Count < UnitGuide.Packs(_k).Count) { var more = Ui.Label($" {UnitGuide.Packs(_k).Count - packs.Count} more to find", 17, Ui.Dim); more.SizeFlagsVertical = SizeFlags.ShrinkCenter; more.MouseFilter = MouseFilterEnum.Pass; more.TooltipText = "Fights hand them out, and so does every drill you solve."; _chips.AddChild(more); } Yours(); Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
+        var have = Profile.Shelf.Game().Concat(Profile.Shelf.Foes()).Select(x => x.P.Name).ToHashSet(); /* The usual one is what the numbers were measured with, so it always stands here. The others come as they are handed out. */ var every = UnitGuide.Packs(_k); var packs = every.Where((p, i) => i == 0 || have.Contains(p.Name)).ToList(); Head(v, every.Count == 1 ? "Its package" : "Packages for it"); _chips.AddThemeConstantOverride("h_separation", 6); _chips.AddThemeConstantOverride("v_separation", 6); v.AddChild(_chips); foreach (var x in packs) Chip(x); if (packs.Count < every.Count) { _more = Ui.Label($" {every.Count - packs.Count} more to find", 17, Ui.Dim); _more.SizeFlagsVertical = SizeFlags.ShrinkCenter; Explain(_more, () => "Fights hand them out, and so does every drill you solve."); _more.MouseFilter = MouseFilterEnum.Pass; _chips.AddChild(_more); } Yours(); Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
         Space(v, 8); v.AddChild(_rules); Space(v, 10); _keep = Ui.Btn("Keep a copy", Keep, 17); v.AddChild(new HBoxContainer().With(Ui.Btn("Read its rules", () => PackagePicker.Read(this, _pack), 17), _keep));
         Row(); var go = Go("Try it in the lab", X(10), Across(2)); _under = go.Under; Choose(_keys.Select(q => q.P).FirstOrDefault(p => p.Name == _chosen) ?? packs[0]); Face(_picked is { } was && was != _k ? was : Closest());
     }
@@ -41,20 +41,21 @@ public partial class GuideUnit : GuidePage
     }
     void SayRow()
     {
-        string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(Strengths.Setup(_k, _k, Profile.Tuning).Ours)} together"; int each = _run == null ? 0 : _run.Done / Math.Max(1, _run.Total / StrengthRun.Runs);
-        _rowSays($"Against the others for the same money{with}, on {_pack.Name}{(_changed ? " and with your numbers" : "")}. {(_run == null ? "Wins of 100 measured fights" : _run.Finished ? $"Wins of 100, going by {StrengthRun.Runs} fights played just now" : $"Playing them now, {each} of {StrengthRun.Runs}")}");
+        string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(Strengths.Setup(_k, _k, Profile.Tuning).Ours)} together"; 
+        _rowSays($"Against the others for the same money{with}, on {_pack.Name}{(_changed ? " and with your numbers" : "")}. {(_run == null ? "Wins of 100 measured fights" : _run.Finished ? $"Wins of 100, going by {StrengthRun.Runs} fights played just now" : $"Playing them now, {_run.Done} of {_run.Total}")}");
     }
     public override void _Process(double d) { if (_run == null) return; int now = _run.Done + (_run.Finished ? 1 : 0); if (now == _seen) return; _seen = now; SayRow(); foreach (var (_, face, _) in _tiles) face.QueueRedraw(); }
     public override void _ExitTree() => _run?.Cancel();
 
     // ------------------------------------------------------------------ packages
 
-    readonly HFlowContainer _chips = new(); Label? _yours; static string? _chosen;
+    readonly HFlowContainer _chips = new(); Label? _yours, _more; static string? _chosen;
     void Chip(Package x) { var b = Ui.Btn(x.Name, () => Choose(x), 17); _chips.AddChild(b); _keys.Add((b, x)); }
     /// <summary>The player's own packages for this unit, the newest ones, after those of the game.</summary>
     void Yours()
     {
         foreach (var x in UnitGuide.Yours(_k, Profile.Mine).TakeLast(3)) if (!_keys.Any(q => ReferenceEquals(q.P, x))) { if (_yours == null) { _yours = Ui.Label(" Yours", 17, Ui.Dim); _yours.SizeFlagsVertical = SizeFlags.ShrinkCenter; _chips.AddChild(_yours); } Chip(x); }
+        if (_more != null) _chips.MoveChild(_more, -1);
     }
     static bool Own(Package p) => Profile.Mine.Any(q => ReferenceEquals(q, p));
     void Choose(Package p)

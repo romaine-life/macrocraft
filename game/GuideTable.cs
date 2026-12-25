@@ -4,20 +4,29 @@ namespace Macrocraft.Game;
 /// <summary>Everybody against everybody, for the same money: yours down the side, theirs along the top. Any square can be taken to the lab.</summary>
 public partial class GuideTable : GuidePage
 {
-    static UnitKind _us = UnitKind.Rifle, _them = UnitKind.Brawler; readonly HBoxContainer _armies = new(); readonly Label _says = Ui.Label("", 24), _more = Ui.Label("", 17, new("b4bfc7")); Label _under = null!; GuideGrid _grid = null!;
+    static UnitKind _us = UnitKind.Rifle, _them = UnitKind.Brawler; readonly HBoxContainer _armies = new(); readonly Control _sum = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly Label _says = Ui.Label("", 24), _more = Ui.Label("", 17, new("b4bfc7")); Label _under = null!; GuideGrid _grid = null!;
     public override string Keys => "Left and Right pick a square   ·   Enter tries it in the lab   ·   Up and Down turn the page   ·   Esc closes";
 
     public override void _Ready()
     {
         // This page needs no figure: the table takes the whole width.
         Stand.Doing = null; Stand.Show(); var p = new PanelContainer { MouseFilter = MouseFilterEnum.Stop }; AddChild(p.At(X(2) - 4, GuideScreen.Top - 4, Across(10) + 8, GuideScreen.High + 8)); p.AddChild(_grid = new GuideGrid((a, b) => { (_us, _them) = (a, b); Show_(); }, Say));
-        RowName("Everyone with the usual package, on open ground, for the same money. Decoys, medics and jammers bring company." + (Changed ? " Measured before you changed the numbers." : ""), X(0), Across(12)); _armies.AddThemeConstantOverride("separation", 18); AddChild(_armies.At(X(0), GuideScreen.Base + 54, 10, 72)); AddChild(_says.At(X(0), GuideScreen.Base + 138, Across(9), 32)); AddChild(_more.At(X(0), GuideScreen.Base + 172, Across(9), 26)); _under = Go("Try it in the lab", X(10), Across(2)).Under; Show_();
+        RowName("Everyone with the usual package, on open ground, for the same money. Decoys, medics and jammers bring company." + (Changed ? " Measured before you changed the numbers." : ""), X(0), Across(12)); _sum.TextureFilter = TextureFilterEnum.LinearWithMipmaps; _sum.Draw += Sum; AddChild(_sum.At(X(5), GuideScreen.Base + 50, Across(5) - 20, 78)); _armies.AddThemeConstantOverride("separation", 18); AddChild(_armies.At(X(0), GuideScreen.Base + 54, 10, 72)); AddChild(_says.At(X(0), GuideScreen.Base + 138, Across(9), 32)); AddChild(_more.At(X(0), GuideScreen.Base + 172, Across(9), 26)); _under = Go("Try it in the lab", X(10), Across(2)).Under; Show_();
     }
     Matchup Fight() => Strengths.Setup(_us, _them, Profile.Tuning);
     void Show_()
     {
         var m = Fight(); _grid.Mark(_us, _them); _armies.Clear(); foreach (var (side, team) in new[] { (m.Ours, 0), (m.Theirs, 1) }) { if (team == 1) { var v = Ui.Label("against", 18, MenuParts.Shut); v.SizeFlagsVertical = SizeFlags.ShrinkCenter; _armies.AddChild(v); } _armies.AddChild(Ui.Army(side.Select(e => (e.Kind, e.Count)), team, 68)); }
-        string packs = string.Join(", ", m.Ours.Concat(m.Theirs).Select(e => $"{RuleText.TypeNames(e.Kind)} on {e.Package?.Name ?? "no package"}").Distinct()); _more.Text = char.ToUpperInvariant(packs[0]) + packs[1..] + "."; _says.Text = _us == _them ? "The same on both sides, so it comes out even." : Strengths.Of(_us, _them) is { } g ? GuideWords.Result(m, g.All.Wins) : "Not measured yet."; _under.Text = "Change a package there, and see what it does to the odds.";
+        string packs = string.Join(", ", m.Ours.Concat(m.Theirs).Select(e => $"{RuleText.TypeNames(e.Kind)} on {e.Package?.Name ?? "no package"}").Distinct()); _more.Text = char.ToUpperInvariant(packs[0]) + packs[1..] + "."; _says.Text = _us == _them ? "The same on both sides, so it comes out even." : Strengths.Of(_us, _them) is { } g ? GuideWords.Result(m, g.All.Wins) : "Not measured yet."; _under.Text = "Change a package there, and see what it does to the odds."; _sum.QueueRedraw();
+    }
+    /// <summary>The picked unit's row in short: whom it beats and who beats it, by the same limits as the words on its page.</summary>
+    void Sum()
+    {
+        var f = ThemeDB.FallbackFont; string us = RuleText.TypeNames(_us); us = char.ToUpperInvariant(us[0]) + us[1..]; var got = Strengths.Kinds.Where(k => k != _us).Select(k => (Kind: k, Wins: Strengths.Of(_us, k)?.All.Wins ?? 50)).ToList(); int i = 0;
+        foreach (var (says, team) in new[] { ($"{us} beat", got.Where(x => x.Wins >= 65).OrderByDescending(x => x.Wins).Select(x => x.Kind).ToList()), ("and lose to", got.Where(x => x.Wins <= 35).OrderBy(x => x.Wins).Select(x => x.Kind).ToList()) })
+        {
+            float y = i++ * 40; _sum.DrawString(f, new(0, y + 26), says, HorizontalAlignment.Right, 210, 18, new("b4bfc7")); if (team.Count == 0) _sum.DrawString(f, new(226, y + 26), "nobody for certain", HorizontalAlignment.Left, -1, 18, MenuParts.Shut); for (int j = 0; j < team.Count; j++) _sum.DrawTextureRect(UnitPicture.Of(team[j], 1), new(222 + j * 46, y - 2, 42, 42), false);
+        }
     }
     public override void Side(int by) { var all = Strengths.Kinds; int i = Array.IndexOf(all, _us) * all.Length + Array.IndexOf(all, _them) + by; i = (i + all.Length * all.Length) % (all.Length * all.Length); (_us, _them) = (all[i / all.Length], all[i % all.Length]); Show_(); }
     public override void Enter() => Lab(Fight());
