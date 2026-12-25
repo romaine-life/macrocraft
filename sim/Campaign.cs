@@ -67,8 +67,9 @@ public static class Campaign
     {
         Id = "change-of-plan", Title = "Change of plan", Width = 64, Height = 32, Table = TableTop.Dusk,
         Brief = "The same brawlers, but now every band follows a captain with a flag. A ram charges when you stand your ground. A hound charges when you give ground.",
-        Hint = "{Kite} is Kite: back away between shots. {Hold the line} is Hold the line: stand and fight. Switch as often as you like. Your rules can't read a flag, but you can.",
-        Lesson = "Every captain waits for one mistake, and his flag says which. Find the flag while they're still far off, and don't make it. Then look again: the flags don't take turns.", Answers = [Fault.Horn, Fault.Package, Fault.Planted, Fault.Close, Fault.Far],
+        Hint = "{Kite} is Kite: it backs away between shots. {Hold the line} is Hold the line: it stands and fights. Switch as often as you like. Your rules can't read a flag, but you can.",
+        Nudge = "Every captain waits for one mistake, and his flag says which. Find the flag while they're still far off, and don't make it.",
+        Lesson = "Kite beats a ram: press {Kite}. Hold the line beats a hound: press {Hold the line}. Look at every flag, to the very last. They don't take turns, and they don't all come from the front.", Answers = [Fault.Horn, Fault.Package, Fault.Planted, Fault.Close, Fault.Far],
         Given = { Packages.Kite(), Packages.HoldTheLine() },
         Squads =
         {
