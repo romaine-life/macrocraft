@@ -71,16 +71,15 @@ public partial class MakerMarks : Control
         DrawRect(r, new(.03f, .04f, .05f, .74f)); float x = r.Position.X + 7, y = r.Position.Y;
         foreach (var (t, c, cap) in parts) { float tw = MenuParts.Width(Font, t, Letter); if (cap) { DrawRect(new(x, y + 3, tw + 12, 20), c with { A = .16f }); DrawRect(new(x, y + 3, tw + 12, 20), c with { A = .8f }, false); DrawString(Font, new(x + 6, y + 19), t, HorizontalAlignment.Left, -1, Letter, c); x += tw + 14 + 9; } else { DrawString(Font, new(x, y + 19), t, HorizontalAlignment.Left, -1, Letter, c); x += tw + 9; } }
     }
-    /// <summary>Every squad's tag. Where several wait on the same spot, the first to come speaks for all of them. Whoever is picked or under the mouse has a tag of its own on top.</summary>
+    /// <summary>Every squad's tag. Where several wait on the same spot, the first to come speaks for all of them. Whoever is picked or under the mouse has a tag of its own, and nothing else is written there.</summary>
     void Tags()
     {
-        var all = D.Now.Squads; bool Big(int i) => D.Chosen(i) || _m.Hover == new Thing(What.Squad, i); var quiet = new List<(Squad Q, Rect2 At, int More)>();
-        foreach (int i in Enumerable.Range(0, all.Count).Where(i => !Big(i)).OrderBy(i => all[i].At))
-        {
-            var q = all[i]; var words = Words(q, false); if (words.Count == 0) continue; var r = Room(q, words); int same = q.At > 0 && !words[0].Cap ? quiet.FindIndex(x => x.Q.At > 0 && x.Q.Team == q.Team && x.At.Intersects(r)) : -1; if (same < 0) quiet.Add((q, r, 0)); else quiet[same] = quiet[same] with { More = quiet[same].More + 1 };
-        }
-        foreach (var (q, _, more) in quiet) { var words = Words(q, false); if (more > 0) words.Add(($"and {more} more", Side(q.Team).Lightened(.3f), false)); Tag(Room(q, words), words); }
-        for (int i = 0; i < all.Count; i++) if (Big(i)) { var words = Words(all[i], true); Tag(Room(all[i], words), words); }
+        var all = D.Now.Squads; bool Big(int i) => D.Chosen(i) || _m.Hover == new Thing(What.Squad, i); var quiet = new List<(Squad Q, int More)>(); var loud = Enumerable.Range(0, all.Count).Where(Big).Select(i => (Q: all[i], At: Room(all[i], Words(all[i], true)))).ToList();
+        List<(string S, Color C, bool Cap)> Said(Squad q, int more) { var words = Words(q, false); if (more > 0) words.Add(($"and {more} more", Side(q.Team).Lightened(.3f), false)); return words; } static bool Waits(Squad q) => q.At > 0 && (q.Team == 1 || q.Group == 0);
+        // The longer a tag gets, the more others it may reach, so it goes round until nobody is taken in any more.
+        foreach (int i in Enumerable.Range(0, all.Count).Where(i => !Big(i) && Words(all[i], false).Count > 0).OrderBy(i => all[i].At)) quiet.Add((all[i], 0));
+        for (bool again = true; again;) { again = false; for (int a = 0; a < quiet.Count; a++) for (int b = quiet.Count - 1; b > a; b--) { var (x, y) = (quiet[a], quiet[b]); if (x.Q.Team != y.Q.Team || !Waits(x.Q) || !Waits(y.Q) || !Room(x.Q, Said(x.Q, x.More)).Intersects(Room(y.Q, Said(y.Q, y.More)))) continue; quiet[a] = (x.Q, x.More + y.More + 1); quiet.RemoveAt(b); again = true; } }
+        foreach (var (q, more) in quiet) { var words = Said(q, more); var r = Room(q, words); if (loud.All(x => !x.At.Intersects(r))) Tag(r, words); } foreach (var (q, r) in loud) Tag(r, Words(q, true));
     }
     void Say(V2 at, string t, Color c) { if (t == "") return; var p = _m.Screen(at, .05f); float w = MenuParts.Width(Font, t, 17); var free = _m.Between; p.X = Math.Clamp(p.X, free.Position.X + w / 2 + 2, MathF.Max(free.Position.X + w / 2 + 2, free.End.X - w / 2 - 2)); DrawRect(new(p.X - w / 2 - 8, p.Y - 13, w + 16, 26), new(.03f, .04f, .05f, .74f)); DrawString(Font, new(p.X - w / 2, p.Y + 6), t, HorizontalAlignment.Left, -1, 17, c); }
 }

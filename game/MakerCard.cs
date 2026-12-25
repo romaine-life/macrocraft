@@ -5,14 +5,14 @@ namespace Macrocraft.Game;
 // The right side: one card about whatever is picked, what the game thinks of the fight, and the way in.
 public partial class MakerScreen
 {
-    readonly VBoxContainer _card = new(), _judge = new(); Label _verdict = null!, _tell = null!; Button _ask = null!, _mend = null!; Control _tellBox = null!, _bar = null!; ulong _toldAt; Label? _count;
+    readonly VBoxContainer _card = new(), _judge = new(); Label _verdict = null!, _tell = null!; Button _ask = null!, _mend = null!; Control _tellBox = null!, _bar = null!, _upper = null!, _lower = null!; bool _tight; ulong _toldAt; Label? _count;
     CancellationTokenSource? _stop; Task<Ruling>? _job; FightJudge? _judging;
 
     void BuildRight()
     {
-        var p = Plate(16); p.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight); p.OffsetLeft = -Card - Edge; p.OffsetRight = -Edge; p.OffsetTop = Bar + Edge; _card.AddThemeConstantOverride("separation", 10); p.AddChild(_card);
+        var p = _upper = Plate(16); p.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight); p.OffsetLeft = -Card - Edge; p.OffsetRight = -Edge; p.OffsetTop = Bar + Edge; _card.AddThemeConstantOverride("separation", 10); p.AddChild(_card);
         var go = MenuParts.Go(Play, Card, 84, () => FightMaker.Missing(D.Now) is null ? ("Play", "Space", true, 0) : ("Play", "Both sides need fighters first", false, 0)); AddChild(go); go.SetMeta("says", "Play"); go.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); go.OffsetLeft = -Card - Edge; go.OffsetRight = -Edge; go.OffsetTop = -84 - Edge; go.OffsetBottom = -Edge; _plates.Add(go);
-        var j = Plate(16); j.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); j.GrowVertical = GrowDirection.Begin; j.OffsetLeft = -Card - Edge; j.OffsetRight = -Edge; j.OffsetBottom = -84 - Edge * 2; j.OffsetTop = j.OffsetBottom; _judge.AddThemeConstantOverride("separation", 8); j.AddChild(_judge);
+        var j = _lower = Plate(16); j.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); j.GrowVertical = GrowDirection.Begin; j.OffsetLeft = -Card - Edge; j.OffsetRight = -Edge; j.OffsetBottom = -84 - Edge * 2; j.OffsetTop = j.OffsetBottom; _judge.AddThemeConstantOverride("separation", 8); j.AddChild(_judge);
         _ask = MenuParts.Plate("Is it fair?", Judge, Card - 32, 46, "The game plays your fight many times and tells you how it went.").B; _ask.Draw += () => { _ask.DrawString(ThemeDB.FallbackFont, new(0, 30), _job != null ? "Playing it..." : "Is it fair?", HorizontalAlignment.Center, _ask.Size.X, 20, Ui.Text); MenuParts.Cap(_ask, new(_ask.Size.X - 14, 23), "F", Ui.Dim); };
         _judge.With(_ask, _bar = new Control { CustomMinimumSize = new(0, 3), MouseFilter = MouseFilterEnum.Ignore }, _verdict = Ui.Label("", 19, null, true), _mend = Ui.Btn("", Mend, 19)); _verdict.CustomMinimumSize = new(Card - 32, 0); _bar.Draw += () => { if (_judging is { } x && _job != null) { _bar.DrawRect(new(0, 0, _bar.Size.X, 3), Ui.Inset); _bar.DrawRect(new(0, 0, _bar.Size.X * x.Done, 3), Ui.Good); } };
         // One quiet line in the middle for what just happened, or for what there is to do.
@@ -25,6 +25,8 @@ public partial class MakerScreen
         D.On.What switch { What.Squad => D.Now.Squads[D.On.At] is { Attack: not null } ? "Drag the tip of the arrow to send them somewhere else." : D.Now.Squads[D.On.At] is { Team: 1, March: not null } ? "Drag the small square to where they get away." : "Drag them where they should start.", What.Several => "Drag one of them, and they all move. The arrow keys, + and - work on all of them too.", What.Wall or What.Gate => "Drag a corner to change its size.", What.Ring => "Drag the small square to change its size.", _ => D.Now.Squads.Count == 0 ? "Drag units from the left onto the table." : D.Now.Squads.Count > 4 ? "Click anything to change it. Draw a box round several squads to move them together." : "Drag units from the left onto the table. Click anything to change it." };
     void Lines()
     {
+        // The fullest card and a long verdict want the same place. Then the lines of the card move closer together.
+        float free = _lower.Position.Y - _upper.Position.Y - _upper.Size.Y; if (_tight ? free > 110 : free < Edge) { _tight = !_tight; _card.AddThemeConstantOverride("separation", _tight ? 6 : 10); }
         if (Time.GetTicksMsec() - _toldAt > 4500) { _tell.Text = Tip(); _tell.AddThemeColorOverride("font_color", new("b4c0c9")); } var z = _tellBox.GetCombinedMinimumSize(); _tellBox.Size = z; _tellBox.Position = new(Between.GetCenter().X - z.X / 2, Size.Y - z.Y - Edge * 2 - MakerClock.Tall);
     }
 
@@ -77,7 +79,7 @@ public partial class MakerScreen
         if (soldier)
         {
             // The chooser shows the package that is on now, rules and all. For one the player may not read yet it gets a blank in its place.
-            bool secret = q.Package is { } hidden && Secret(hidden); var now = secret ? new Package { Name = "Not known yet", Note = "Finish the fight it comes from, won or lost, and you can read it." } : q.Package; var b = Ui.Btn(q.Package == null ? ours ? "None: you decide" : "None" : secret ? "Not known yet" : q.Package.Name, () => PackagePicker.Open(this, $"Package for {(ours ? "your" : "their")} {RuleText.TypeNames(q.Kind)}", ours ? "They start with it. You can still switch them in the fight." : null, now, p => { if (secret && p == now) return; D.Mark(); Set(x => x with { Package = p?.Clone() }); Changed(); }, HereToo()), 18, secret ? "Finish the fight it comes from, won or lost, and you can read it." : q.Package == null ? "Choose a package" : PackagePicker.Text(q.Package)).Fill(); b.ClipText = true; _card.AddChild(Row(ours ? "Starts with" : "Package", b));
+            bool secret = q.Package is { } hidden && Secret(hidden); var now = secret ? new Package { Name = "Not known yet", Note = "Finish the fight it comes from, won or lost, and you can read it." } : q.Package; var b = Ui.Btn(q.Package == null ? ours ? "None: you decide" : "None" : secret ? "Not known yet" : q.Package.Name, () => PackagePicker.Open(this, $"Package for {(ours ? "your" : "their")} {RuleText.TypeNames(q.Kind)}", ours ? "They start with it. You can still switch them in the fight." : null, now, p => { if (secret && p == now) return; D.Mark(); Set(x => x with { Package = p?.Clone() }); Changed(); }, HereToo(q)), 18, secret ? "Finish the fight it comes from, won or lost, and you can read it." : q.Package == null ? "Choose a package" : PackagePicker.Text(q.Package)).Fill(); b.ClipText = true; _card.AddChild(Row(ours ? "Starts with" : "Package", b));
             var flags = new HBoxContainer(); flags.AddThemeConstantOverride("separation", 6); foreach (var f in Enum.GetValues<Flag>()) flags.AddChild(Choice(f == Flag.None ? "None" : Flags.Name(f), q.Captain == f, () => Set(x => x with { Captain = f, Band = 0 }), f == Flag.None ? "Nobody leads them." : Flags.Says(f, ours), f == Flag.None ? null : FlagArt.Icon(f, q.Team))); _card.With(MenuParts.Small("Captain", new("b4c0c9"), 15), flags);
             if (q.Captain != Flag.None) _card.AddChild(Note(Flags.Says(q.Captain, ours))); else if (q.Band > 0 && D.Now.Squads.Find(x => x.Team == q.Team && x.Band == q.Band && x.Captain != Flag.None) is { } led) _card.AddChild(Note($"They follow the captain of the {Words(led)}."));
         }
@@ -103,8 +105,8 @@ public partial class MakerScreen
         void All(Errand e) { foreach (int i in D.Many.ToList()) FightMaker.Send(D.Now, i, e); }
         if (team == 1 && soldiers) _card.AddChild(Row("", Choice("Attack", all.All(q => q.Attack != null), () => All(Errand.Attack), "They go where their arrows point and fight on the way."), Choice("Stay put", all.All(q => q.Attack == null && q.March == null), () => All(Errand.Stay), "They wait until somebody comes into view."), Choice("Escape", all.All(q => q.March != null), () => All(Errand.Escape), "They run to the end of their arrows and are gone. Stop them on the way.")));
     }
-    /// <summary>What this fight already uses, as far as the player may read it.</summary>
-    static IEnumerable<Package> HereToo() => D.Now.Given.Concat(D.Now.Squads.Select(q => q.Package).OfType<Package>()).Concat(FightMaker.Kinds.SelectMany(k => new[] { Packages.Usual(k, true), Packages.Usual(k, false) })).DistinctBy(p => p.Name).Where(p => !Secret(p));
+    /// <summary>What this fight already uses, as far as the player may read it, and what such a squad usually runs. The rest of the lists is what the player has been handed so far.</summary>
+    static IEnumerable<Package> HereToo(Squad? q = null) => (q == null ? [] : new[] { Packages.Usual(q.Kind, q.Team == 1) }).Concat(D.Now.Given).Concat(D.Now.Squads.Select(x => x.Package).OfType<Package>()).DistinctBy(p => p.Name).Where(p => !Secret(p));
     /// <summary>The enemy's package from a fight the player hasn't finished. It can be used here, but not read: finding it out is part of that fight.</summary>
     public static bool Secret(Package p) => p.Name != Packages.Chaser().Name /* The lab shows this one from the start. */ && !Profile.Mine.Any(m => m.Name == p.Name) && PackagePicker.Shipped().All(x => x.Name != p.Name) && Campaign.All.Concat(Challenges.All).Where(s => s.Squads.Any(q => q.Team == 1 && q.Package?.Name == p.Name)).ToList() is { Count: > 0 } from && !from.Any(Profile.Knows);
 
