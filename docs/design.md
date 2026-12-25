@@ -53,6 +53,8 @@ Packages cost nothing and may be as long as you like. Their limit is what a rule
 - **Bets.** Some gunners aim at you and some ahead of you. Dodging beats the first, standing still beats the second. Some remember what you did, so you can teach them something false.
 - **Things that fool a rule.** A canvas decoy looks like a badly hurt gun. A jammer switches off every package near it, on both sides.
 
+"Every fight" on the packages page puts this to the test: it plays one package in all the fights you have finished and says how many it wins.
+
 The basic units are poor until somebody steers them: a rifle that stands still reloads at less than half speed.
 
 ## How a fight is judged
