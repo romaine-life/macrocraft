@@ -64,7 +64,7 @@ public partial class MenuScreen
         float at = Top; foreach (var w in _ways)
         {
             float high = Mathf.Lerp(w.From, w.To, k); _keys[w.Key] = (w.B, new(X(0), at, Across(3), high)); Fit(w.B, _keys[w.Key].At); at += high + Between;
-            float open = !w.Open ? 0 : w.Grows ? Mathf.SmoothStep(.35f, 1, k) : 1; w.Full.Visible = open > 0; w.Full.Modulate = new(1, 1, 1, open); float thin = !w.Open ? 1 : w.Grows ? 1 - Mathf.SmoothStep(0, .4f, k) : 0; w.Thin.Visible = thin > 0; w.Thin.Modulate = new(1, 1, 1, thin); w.Face.QueueRedraw();
+            float open = !w.Open ? 0 : w.Grows ? Mathf.SmoothStep(.1f, .8f, k) : 1; w.Full.Visible = open > 0; w.Full.Modulate = new(1, 1, 1, open); float thin = !w.Open ? 1 : w.Grows ? 1 - Mathf.SmoothStep(.05f, .5f, k) : 0; w.Thin.Visible = thin > 0; w.Thin.Modulate = new(1, 1, 1, thin); w.Face.QueueRedraw();
         }
     }
     void Grow(float wait) { _wait = wait; _grown = 0; Lay(0); }
@@ -96,10 +96,12 @@ public partial class MenuScreen
         {
             float y = Slim / 2, a = w.Thin.Modulate.A; var ink = (here || hot ? Ui.Text : MenuParts.Shut) with { A = a }; w.Thin.GetChild<Label>(0).AddThemeColorOverride("font_color", here || hot ? Ui.Text : MenuParts.Shut);
             if (here) { MenuParts.Cap(face, new(right, y), "Enter", Ui.Accent with { A = a }); right -= MenuParts.Width(font, "Enter", 14) + 26; } else { MenuParts.Padlock(face, new(right - 5, y - 1), ink); right -= 20; }
-            face.DrawString(font, new(right - MenuParts.Width(font, w.When, 16), y + 6), w.When, HorizontalAlignment.Left, -1, 16, ink); return;
+            face.DrawString(font, new(right - MenuParts.Width(font, w.When, 16), y + 6), w.When, HorizontalAlignment.Left, -1, 16, ink);
         }
+        // While a bar grows into a key both are there for a moment, one on its way out and one on its way in.
+        if (!w.Full.Visible) return; right = z.X - Side;
         float mid = w.Name + NameTall / 2 + 1, b = w.Full.Modulate.A; if (w.New) face.DrawRect(new(1, 1, z.X - 2, z.Y - 2), Ui.Accent with { A = .8f * b }, false, 2);
-        if (here) { MenuParts.Cap(face, new(right, mid), "Enter", Ui.Accent); right -= MenuParts.Width(font, "Enter", 14) + 26; } else { var o = new Vector2(right - 6 + (hot ? 4 : 0), mid); face.DrawPolyline([o + new Vector2(-4, -8), o + new Vector2(4, 0), o + new Vector2(-4, 8)], (hot ? Ui.Accent : Ui.Quiet) with { A = b }, 2, true); right -= 24; }
+        if (here) { MenuParts.Cap(face, new(right, mid), "Enter", Ui.Accent with { A = b }); right -= MenuParts.Width(font, "Enter", 14) + 26; } else { var o = new Vector2(right - 6 + (hot ? 4 : 0), mid); face.DrawPolyline([o + new Vector2(-4, -8), o + new Vector2(4, 0), o + new Vector2(-4, 8)], (hot ? Ui.Accent : Ui.Quiet) with { A = b }, 2, true); right -= 24; }
         if (w.New) { const string fresh = "New"; face.DrawString(font, new(right - MenuParts.Width(font, fresh, 17), mid + 6), fresh, HorizontalAlignment.Left, -1, 17, Ui.Accent with { A = b }); }
     }
 

@@ -11,7 +11,7 @@ public sealed record Mode(string Name, string Help, Func<Node> Open, int After =
         new(Doors.Lab, "Drills, any matchup, and a hundred runs at a time.", () => new LabHome(), 1),
         new(Doors.Rival, "The same army each, and a rival who studies how you fight and changes to beat you.", () => new RivalScreen(), 1),
         new(Doors.Endless, "One army, round after round of enemies. The dead stay dead.", () => new EndlessScreen(), 2),
-        // Short war goes here, under the name Doors.War. It opens together with Endless, so it ends with a 2 as well.
+        // Short war goes here, under the name Doors.War. It opens together with Endless, so it ends with a 2 as well. Its page also belongs in Profile.WentTo.
         new(Doors.Harder, "For after the campaign. Every one is about something different, and has a catch.", () => new ChallengesScreen(), 3),
         new(Doors.Skirmish, "A whole game: build a base, raise an army and destroy theirs.", () => new SkirmishScreen(), 3),
     ];
