@@ -46,8 +46,6 @@ public sealed partial class Unit
 {
     /// <summary>Seconds of charge left, and seconds it stays worn out.</summary>
     public float Charge, Worn;
-    /// <summary>How much of the last second or so it spent moving away from a captain's men, 0 to 1.</summary>
-    public float Giving;
     /// <summary>The horn this unit follows, or null. It stays set when the captain falls, but then nobody blows it.</summary>
     public Horn? Horn;
     public bool IsCaptain => Horn is { } h && h.Captain == Id;
@@ -63,6 +61,8 @@ public sealed partial class Horn
     public int Blown;
     /// <summary>Which share of your men near him is giving ground, as he sees it now.</summary>
     public float Giving;
+    /// <summary>How much of the last second or so each of them, by number, spent moving away from his men, 0 to 1. Every captain keeps that for himself: whoever leaves one of them may be walking straight at another.</summary>
+    public readonly Dictionary<int, float> Gave = new();
     public bool Raised => Raise > 0;
 }
 
@@ -120,7 +120,7 @@ public sealed partial class World
         {
             if (u.Team == h.Team || !u.Kind.IsSoldier()) continue; Unit? m = null; float bd = T.HornReach; foreach (var x in h.Men) { float g = Gap(u, x); if (g <= bd) { bd = g; m = x; } }
             if (m == null) continue; bool back = u.Vel.LengthSquared() > .5f && Vector2.Dot(Dir(u.Vel), Dir(u.Pos - m.Pos)) > .3f;
-            u.Giving += ((back ? 1 : 0) - u.Giving) * MathF.Min(1, Dt / MathF.Max(Dt, h.Raised ? T.HornMemory : T.GroundMemory)); giving += u.Giving; near++;
+            float gave = h.Gave.GetValueOrDefault(u.Id); gave += ((back ? 1 : 0) - gave) * MathF.Min(1, Dt / MathF.Max(Dt, h.Raised ? T.HornMemory : T.GroundMemory)); h.Gave[u.Id] = gave; giving += gave; near++;
         }
         return (near, near == 0 ? 0 : giving / near);
     }

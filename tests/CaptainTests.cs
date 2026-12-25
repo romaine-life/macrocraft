@@ -26,6 +26,18 @@ public class CaptainTests(ITestOutputHelper log)
         var (right, wrong) = f == Flag.Hound ? (hold, back) : (back, hold); Assert.True(right >= 17, $"right answer won {right} of 20"); Assert.True(wrong <= 6, $"wrong answer won {wrong} of 20");
     }
 
+    /// <summary>Six men walk straight at the Hound's man, which takes them away from the Ram's man behind them. Nobody gives ground to the one and nobody stands up to the other, so neither has a reason to blow, and each reads the same whether the other one is there or not.</summary>
+    [Fact] public void TwoCaptainsNearTheSameMenDoNotSpoilEachOthersReading()
+    {
+        List<float> Read(Flag whose, params Flag[] flags)
+        {
+            var s = new Scenario { Id = "t", Width = 70, Height = 30, ClearDay = true, Squads = { new(0, UnitKind.Shieldbearer, 6, 30, 15) { Group = 1 } } }; foreach (var f in flags) s.Squads.Add(new(1, UnitKind.Shieldbearer, 1, f == Flag.Hound ? 38.5f : 27.5f, 15) { Captain = f, Package = new() { LeftAlone = { new(Act.HoldStill) } } });
+            var w = s.Build(new Tuning()); w.Issue(new(0, OrderKind.Move, Ours(w), new(36, 15))); var read = new List<float>(); while (w.Time < 2.5f) { w.Step(); Assert.DoesNotContain(w.Events, e => e.Kind == EvKind.HornRaised); read.Add(w.Horns.Single(h => h.Flag == whose).Giving); } return read;
+        }
+        // After two seconds they bump into the Hound's man, if he is there, and then they no longer walk alike.
+        foreach (var f in new[] { Flag.Hound, Flag.Ram }) Assert.Equal(Read(f, f).Take(60), Read(f, Flag.Hound, Flag.Ram).Take(60));
+    }
+
     /// <summary>The same as for a captain of your own. Whoever hooks him while his horn is up has stopped the charge, and he cannot lift it on the rope either.</summary>
     [Fact] public void AHookTakesTheHornOutOfHisHands()
     {
@@ -113,7 +125,7 @@ public class CaptainTests(ITestOutputHelper log)
     {
         var s = new Scenario { Id = "t", Width = 48, Height = 32, TimeLimit = 120 }; s.Squads.Add(new(0, UnitKind.Rifle, 9, 14, 16) { Group = 1, Package = Back }); s.Squads.Add(new(1, UnitKind.Brawler, 6, 38, 16) { Attack = new(12, 16), Package = Packages.Chaser(), Captain = Flag.Hound });
         var w = s.Build(new Tuning()); var seen = new List<(Vector2, float, float, float, float)[]>(); World? copy = null; w.Issue(new(0, OrderKind.Attack, w.StartGroups[1].ToArray(), new(30, 16)));
-        (Vector2, float, float, float, float)[] Now(World x) => x.Units.Select(u => (u.Pos, u.Hp, u.Charge, u.Worn, u.Giving)).ToArray();
+        (Vector2, float, float, float, float)[] Now(World x) => x.Units.Select(u => (u.Pos, u.Hp, u.Charge, u.Worn, x.Horns[0].Gave.GetValueOrDefault(u.Id))).ToArray();
         while (w.Winner < 0) { w.Step(); seen.Add(Now(w)); if (copy != null) { copy.Step(); Assert.Equal(Now(w), Now(copy)); } else if (w.Units.Any(u => u.Charge > 0)) copy = w.Fork(); }
         Assert.NotNull(copy); foreach (int at in new[] { 60, 150, 250, seen.Count }) if (at <= seen.Count) Assert.Equal(seen[at - 1], Now(World.Rerun(s, new Tuning(), w.Log, at)));
     }
