@@ -8,7 +8,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class BriefSquads : Drawn
 {
-    const float Head = 28, Row = 37, Gap = 5; sealed record Squad(int Id, string Who, Package? P, bool None, UnitKind Kind, (Package? P, int N) Rest);
+    const float Head = 28, Row = 37, Gap = 5; /* Kegs without a package are not forgotten: they wait to be sent by hand, and that is often the best way to use them. */ sealed record Squad(int Id, string Who, Package? P, bool None, UnitKind Kind, (Package? P, int N) Rest);
     public BriefSquads(BattleScreen b) : base(b) { Tall(); }
     /// <summary>Only where there is a package to give. The very first try has none, so nothing is said about them there.</summary>
     public static bool Any(BattleScreen b) => !b.Sc.FullBase && b.Slots.Any(p => p != null) && Squads(b).Count > 0;
@@ -20,7 +20,7 @@ public partial class BriefSquads : Drawn
     List<Squad> Now()
     {
         var all = Squads(B); var where = Muster.Places(all.Select(l => l.Us.Aggregate(V2.Zero, (a, u) => a + u.Pos) / l.Us.Count).ToList()); var r = new List<Squad>();
-        for (int i = 0; i < all.Count; i++) { var us = all[i].Us; Tally(us, _by); var top = _by.Find(x => x.P != null); var rest = _by.Find(x => x.P?.Name != top.P?.Name); r.Add(new(all[i].Id, Muster.Who(where[i], us.Select(u => u.Kind)), top.P, top.P == null, us.GroupBy(u => u.Kind).MaxBy(g => g.Count())!.Key, rest)); }
+        for (int i = 0; i < all.Count; i++) { var us = all[i].Us; Tally(us, _by); var top = _by.Find(x => x.P != null); var rest = _by.Find(x => x.P?.Name != top.P?.Name); var kind = us.GroupBy(u => u.Kind).MaxBy(g => g.Count())!.Key; r.Add(new(all[i].Id, Muster.Who(where[i], us.Select(u => u.Kind)), top.P, top.P == null && kind != UnitKind.Keg, kind, rest)); }
         return r;
     }
     static string Cap(int g) => Keys.Map.Cap("squad" + g); static string Key(int slot) => Keys.Map.Cap("package" + (slot + 1));
@@ -34,21 +34,24 @@ public partial class BriefSquads : Drawn
     void Next(Squad q, int by)
     {
         var on = Enumerable.Range(0, 4).Where(i => B.Slots[i] != null).ToList(); if (on.Count == 0) return; string usual = q.Kind == UnitKind.Runner ? "Headhunter" : Packages.Usual(q.Kind, false).Name; int first = Math.Max(0, on.FindIndex(i => B.Slots[i]!.Name == usual));
-        var order = on.Skip(first).Concat(on.Take(first)).Append(-1).ToList(); int at = q.None ? order.Count - 1 : order.IndexOf(B.SlotOf(q.P)); if (at < 0) at = by > 0 ? order.Count - 1 : 0;
+        var order = on.Skip(first).Concat(on.Take(first)).Append(-1).ToList(); int at = q.P == null ? order.Count - 1 : order.IndexOf(B.SlotOf(q.P)); if (at < 0) at = by > 0 ? order.Count - 1 : 0;
         B.PickSquad(q.Id, false); B.UsePackage(order[((at + by) % order.Count + order.Count) % order.Count]);
     }
 
+    Rect2 Lane(int i) => new(0, Head + i * (Row + Gap), Size.X, Row);
     public override void _Draw()
     {
         Spots.Clear(); var all = Now(); float w = Size.X; Text(new(0, 19), "Nothing moves until you start.", 18, Ui.Text);
-        // The keys that do it, for the first squad that is still waiting. They are the same ones as in the fight.
-        if (all.Find(q => q.None) is { } wait) { bool here = B.Sel.Count > 0 && B.Kind == null && B.Groups[wait.Id].SetEquals(B.Sel); Text(new(w, 19), Muster.Keys(here ? "" : Cap(wait.Id), Enumerable.Range(0, 4).Where(i => B.Slots[i] != null).Select(Key).ToList()), 17, Ui.Dim, -1, HorizontalAlignment.Right); }
+        // The keys that do it, for the first squad that is still waiting. They are the same ones as in the fight. With the mouse on a line, what a click does.
+        string how = ""; if (Enumerable.Range(0, all.Count).Any(i => Over(Lane(i)))) how = "Click for the next package";
+        else if (all.Find(q => q.None) is { } wait) { bool here = B.Sel.Count > 0 && B.Kind == null && B.Groups[wait.Id].SetEquals(B.Sel); how = Muster.Keys(here ? "" : Cap(wait.Id), Enumerable.Range(0, 4).Where(i => B.Slots[i] != null).Select(Key).ToList()); }
+        Text(new(w, 19), how, 17, Ui.Dim, -1, HorizontalAlignment.Right);
         for (int i = 0; i < all.Count; i++)
         {
-            var q = all[i]; var r = new Rect2(0, Head + i * (Row + Gap), w, Row); bool on = B.Groups[q.Id].All(B.Sel.Contains), hot = Over(r); var tint = q.None ? Ui.Accent : B.Tint(q.P); float y = r.Position.Y + 25, right = w - 14;
+            var q = all[i]; var r = Lane(i); bool on = B.Groups[q.Id].All(B.Sel.Contains), hot = Over(r); var tint = q.None ? Ui.Accent : q.P == null ? Ui.Dim : B.Tint(q.P); float y = r.Position.Y + 25, right = w - 14;
             DrawRect(r, hot || on ? Ui.Hover : Ui.Raised with { A = .55f }); DrawRect(r, on ? Ui.Text with { A = .75f } : hot ? new("8499a8") : Ui.Line, false, 1); DrawRect(new(r.Position, new(3, Row)), tint);
             float x = 16 + Text(new(16, y + 1), Cap(q.Id), 22, on ? Colors.White : Ui.Text) + 12; if (B.SlotOf(q.P) is var slot and >= 0) { MenuParts.Cap(this, new(right, r.Position.Y + Row / 2), Key(slot), tint, 15); right -= MenuParts.Width(ThemeDB.FallbackFont, Key(slot), 15) + 14 + 9; }
-            string what = q.None ? "no package yet" : q.Rest.N > 0 ? $"{q.P!.Name}, {q.Rest.N} on {q.Rest.P?.Name ?? "Manual"}" : q.P!.Name; float wide = Text(new(right, y), what, 18, tint, -1, HorizontalAlignment.Right); Text(new(x, y), q.Who, 18, Ui.Text, right - wide - 14 - x);
+            string what = q.None ? "no package yet" : q.P == null ? "on Manual, they wait for you" : q.Rest.N > 0 ? $"{q.P!.Name}, {q.Rest.N} on {q.Rest.P?.Name ?? "Manual"}" : q.P!.Name; float wide = Text(new(right, y), what, 18, tint, -1, HorizontalAlignment.Right); Text(new(x, y), q.Who, 18, Ui.Text, right - wide - 14 - x);
             Glow(r, "squad" + q.Id); Spots.Add((r, b => { B.Touch("squad" + q.Id); Next(q, b.ButtonIndex == MouseButton.Right ? -1 : 1); }, null));
         }
     }
