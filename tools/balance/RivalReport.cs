@@ -1,0 +1,96 @@
+using System.Diagnostics; using Macrocraft.Sim;
+namespace Macrocraft.Balance;
+
+/// <summary>Whole matches against each rival, by players who never change, players who answer, and simulated hands.</summary>
+public static class RivalReport
+{
+    /// <summary>A player: which package each kind of unit gets, and what they do after losing a round.</summary>
+    public sealed class Player
+    {
+        public string Name = ""; public Func<UnitKind, Package?> Start = _ => null; public bool Answers; public BotSkill? Hands; public readonly Dictionary<UnitKind, Package?> Now = new();
+        public Package? For(UnitKind k) => Now.TryGetValue(k, out var p) ? p : Now[k] = Start(k);
+    }
+    public static Player Fixed(string name, Func<UnitKind, Package?> start, bool answers = false, BotSkill? hands = null) => new() { Name = name, Start = start, Answers = answers, Hands = hands };
+
+    static World Hands(Scenario s, Tuning t, Player p, int seed, Recording rec)
+    {
+        var given = s.Squads.Where(q => q.Team == 0).Select(q => p.For(q.Kind)).Where(x => x != null).Select(x => x!).Distinct().ToList(); s.Given = given; var use = new Dictionary<int, PackageUse>(); foreach (var q in s.Squads.Where(q => q.Team == 0)) if (p.For(q.Kind) is { } x) use[HumanBot.KeyOf(q.Group, q.Kind, false)] = new(given.IndexOf(x));
+        var w = s.Build(t, 1, 0, q => q.Team == 0 ? null : q.Package); var bot = new HumanBot(s, p.Hands!, new() { Use = use }, seed); var them = new RivalLeader(1, s); rec.Add(w); while (w.Winner < 0) { bot.Act(w); them.Act(w); w.Step(); rec.Add(w); } return w;
+    }
+
+    /// <summary>Plays one match to the end and returns it. The winner of each round is in <see cref="RivalMatch.Rounds"/>.</summary>
+    public static RivalMatch Match(string who, Player p, Tuning t, int seed, Action<string>? say = null)
+    {
+        var m = RivalMatch.Start(who, seed); var r = new Random(seed * 31 + 5);
+        while (!m.Over && m.Played < 15)
+        {
+            var s = m.Scenario(); var rec = new Recording(); int won; if (p.Hands != null) won = RivalFight.Judge(Hands(s, t, p, seed * 100 + m.Played, rec)); else { var x = RivalFight.Play(s, t, p.For, m.Theirs.GetValueOrDefault, (ulong)(seed * 100 + m.Played), rec: rec); won = x.Win == 1 ? 1 : x.Win == 0 ? 0 : -1; }
+            m.Finish(won, RivalEyes.Habits(RivalEyes.Watch(rec), 0, t)); say?.Invoke($"  round {m.Played}: {(won == 0 ? "player" : won == 1 ? m.Person.Name : "level")} ({m.You}-{m.Them})"); if (m.Over) break;
+            if (m.Pondering) { var sw = Stopwatch.StartNew(); m.Take(new RivalMind(m, t).Think()); var th = m.Thought!; say?.Invoke($"     {(th.Says == "" ? "(no change)" : th.Says)}\n       practice {th.With}/{th.Of} with, {th.Without}/{th.Of} without; {th.Ideas} ideas, {th.Fights} fights, copy x{th.Tough:0.00}, truly {Truth(m, p, t):P0}, {sw.ElapsedMilliseconds} ms\n       beliefs: {string.Join(" ", th.Beliefs)}"); }
+            if (won == 1 && p.Answers) { var note = Answer(m, p, t, r); say?.Invoke("     player: " + note); }
+        }
+        return m;
+    }
+
+    /// <summary>How often they now beat the player's real packages, which they never get to see.</summary>
+    public static float Truth(RivalMatch m, Player p, Tuning t) { var s = m.Scenario(); return Runner.Map(Enumerable.Range(1, 40).ToList(), i => RivalFight.Play(s, t, p.For, m.Theirs.GetValueOrDefault, (ulong)i).Win).Average(); }
+
+    /// <summary>Someone with the lab open for a few minutes: twenty ideas for one squad, ten runs each against the packages they can now read, and the best one kept.</summary>
+    static string Answer(RivalMatch m, Player p, Tuning t, Random r)
+    {
+        var s = m.Scenario(); var kinds = m.StageAt(m.Played).Army.Select(a => a.Kind).ToList(); var pool = Packages.Starter(); var tries = new List<(UnitKind K, Package? P)> { (kinds[0], p.For(kinds[0])) };
+        for (int i = 0; i < 20; i++) { var k = kinds[r.Next(kinds.Count)]; var now = p.For(k) ?? Packages.Press(); var v = r.Next(4) == 0 ? pool[r.Next(pool.Count)].Clone() : Genes.Vary(r, now, pool); v.LeftAlone = v.Attack.Select(x => x.Clone()).ToList(); tries.Add((k, v)); }
+        var got = Runner.Map(tries, x => Enumerable.Range(1, 10).Average(i => 1 - RivalFight.Play(s, t, k => k == x.K ? x.P : p.For(k), m.Theirs.GetValueOrDefault, (ulong)i).Score)); int best = Array.IndexOf(got, got.Max()); p.Now[tries[best].K] = tries[best].P; return best == 0 ? "changes nothing" : $"{tries[best].K}: {string.Join("; ", Genes.Words(tries[best].P!, ""))} ({got[best]:0.00}, was {got[0]:0.00})";
+    }
+
+    public static List<Player> Samples() =>
+    [
+        Fixed("Kite", k => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite()), Fixed("Press", k => k == UnitKind.Lobber ? Packages.Bombard() : k == UnitKind.Rifle ? Packages.Press() : Packages.Encircle()),
+        Fixed("Headhunter", _ => Packages.Headhunter()), Fixed("nothing", _ => null),
+    ];
+
+    public static void Run(string mode, int seeds)
+    {
+        var t = new Tuning(); SideWork.Threads = 4;
+        if (mode == "show") foreach (var who in Rivals.All) foreach (var p in new[] { Samples()[0], Fixed("Kite, answers", Samples()[0].Start, true) }) { Console.WriteLine($"\n== {who.Name} against {p.Name}"); Match(who.Id, p, t, seeds, Console.WriteLine); }
+        if (mode == "mirror") foreach (var who in Rivals.All) for (int i = 0; i < 9; i += 3) { var m = RivalMatch.Start(who.Id); var s = m.ScenarioAt(i); foreach (var (k, _) in m.StageAt(i).Army) m.Theirs.TryAdd(k, who.Opening(k)); s = m.ScenarioAt(i); var g = Runner.Map(Enumerable.Range(0, 60).ToList(), x => RivalFight.Play(s, t, m.Theirs.GetValueOrDefault, m.Theirs.GetValueOrDefault, (ulong)x).Win); Console.WriteLine($"{who.Name} stage {i / 3 + 1}: the same packages on both sides, they win {g.Average():P0}, level {g.Count(x => x == .5f)}"); }
+        if (mode == "matrix")
+        {
+            Rule R(Act a, params Condition[] w) => new(a, w); Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; var rl = new Condition(Cond.Reloading);
+            var steps = new (string, Rule?)[] { ("stand", null), ("fwd1", V(Act.Chase, 1, rl)), ("fwd3", V(Act.Chase, 3, rl)), ("back2", V(Act.BackAway, 2, rl)), ("back3", V(Act.BackAway, 3, rl)), ("back4.5", V(Act.BackAway, 4.5f, rl)), ("back6", V(Act.BackAway, 6, rl)), ("hold5", R(Act.HoldStill, new Condition(Cond.NoEnemyWithin, 5))) };
+            var ps = (from a in new[] { Act.AimNearest, Act.AimWeakest, Act.AimWithSquad } from st in steps select (N: a.ToString()[3..6] + "/" + st.Item1, P: new Package { Attack = st.Item2 == null ? [R(a), R(Act.Shoot)] : [R(a), st.Item2, R(Act.Shoot)] })).ToList(); foreach (var x in ps) x.P.LeftAlone = x.P.Attack;
+            var m = RivalMatch.Start("rusk"); var s = m.Scenario(); Console.WriteLine("rows win this % against columns, 8 rifles each\n" + new string(' ', 12) + string.Join("", ps.Select(p => $"{p.N[(p.N.IndexOf('/') + 1)..],8}")));
+            foreach (var a in ps) { var g = Runner.Map(ps, b => Enumerable.Range(1, 12).Average(i => 1 - RivalFight.Play(s, t, _ => a.P, _ => b.P, (ulong)i).Win)); Console.WriteLine($"{a.N,-12}" + string.Join("", g.Select(v => $"{v * 100,8:0}")) + $"   avg {g.Average() * 100:0}"); }
+        }
+        if (mode == "armies")
+        {
+            // How open the race is: whether every way to run an army has another that beats it.
+            Rule R(Act a, params Condition[] w) => new(a, w); Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; Condition C(Cond k, float v = 0, UnitKind? u = null) => new(k, v, u); var rl = C(Cond.Reloading); T Pick<T>(Random r, params T[] l) => l[r.Next(l.Length)];
+            Package Some(UnitKind k, Random r, UnitKind[] army)
+            {
+                var p = new Package(); var aim = r.Next(5); if (aim == 0) p.Attack.Add(R(Act.AimNearest)); else if (aim == 1) p.Attack.Add(R(Act.AimWeakest)); else if (aim == 2) { p.Attack.Add(R(Act.AimWithSquad)); p.Attack.Add(R(Act.AimNearest)); } else { p.Attack.Add(new Rule(Act.AimType) { Type = Pick(r, army) }); p.Attack.Add(R(Act.AimWeakest)); }
+                if (r.Next(4) == 0) p.Attack.Add(V(Act.BackAway, 7, C(Cond.HealthBelow, 40))); if (r.Next(5) == 0) p.Attack.Add(R(Act.HoldStill, C(Cond.NoEnemyWithin, Pick(r, 5f, 8)))); if (r.Next(5) == 0) p.Attack.Add(R(Act.Regroup, C(Cond.NoEnemyWithin, 6)));
+                if (k is UnitKind.Rifle or UnitKind.Lobber) { var st = Pick(r, V(Act.Chase, 1, rl), V(Act.Chase, 2.5f, rl), V(Act.BackAway, 3, rl), V(Act.BackAway, 4.5f, rl), V(Act.BackAway, 6, rl), null); if (st != null) p.Attack.Add(st); p.Attack.Add(R(k == UnitKind.Lobber ? Pick(r, Act.ShootAhead, Act.ShootStraight) : Act.Shoot)); } else p.Attack.Add(R(k == UnitKind.Brawler ? Pick(r, Act.Surround, Act.Shoot) : Act.Shoot));
+                if (army.Contains(UnitKind.Lobber) && r.Next(2) == 0) p.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); p.LeftAlone = p.Attack; return p;
+            }
+            const UnitKind Ri = UnitKind.Rifle, Br = UnitKind.Brawler, Lo = UnitKind.Lobber, Ru = UnitKind.Runner, Sh = UnitKind.Shieldbearer;
+            foreach (var (g, army) in new (Ground, (UnitKind, int)[])[] { (Ground.Open, [(Ri, 8)]), (Ground.Pillars, [(Ri, 8)]), (Ground.Open, [(Br, 6)]), (Ground.Open, [(Ru, 10)]), (Ground.Open, [(Lo, 4)]), (Ground.Open, [(Ri, 6), (Br, 4)]), (Ground.Open, [(Ri, 6), (Ru, 6)]), (Ground.Open, [(Ri, 6), (Lo, 2)]), (Ground.Open, [(Ri, 6), (Sh, 2)]), (Ground.Open, [(Br, 4), (Lo, 2)]), (Ground.Open, [(Ru, 6), (Lo, 3)]), (Ground.Open, [(Sh, 3), (Lo, 3)]), (Ground.Open, [(Ri, 6), (Br, 4), (Ru, 5)]), (Ground.Open, [(Ri, 6), (Sh, 2), (Lo, 2)]), (Ground.Open, [(Ri, 6), (Lo, 2), (Ru, 5)]), (Ground.Choke, [(Ri, 6), (Sh, 2), (Lo, 2)]) })
+            {
+                var m = new Matchup { Ground = g }; foreach (var (k, n) in army) { m.Ours.Add(new() { Kind = k, Count = n }); m.Theirs.Add(new() { Kind = k, Count = n }); } var s = m.Build().Scenario; s.TimeLimit = 90; var kinds = army.Select(a => a.Item1).ToArray();
+                var ps = Enumerable.Range(0, 26).Select(i => { var r = new Random(i * 17 + 3); return kinds.ToDictionary(k => k, k => Some(k, r, kinds)); }).ToList(); var pairs = (from a in Enumerable.Range(0, ps.Count) from b in Enumerable.Range(0, ps.Count) where a < b select (a, b)).ToList(); var win = new float[ps.Count, ps.Count]; var secs = Stopwatch.StartNew(); int level = 0;
+                var got = Runner.Map(pairs, x => Enumerable.Range(1, 6).Average(i => { var w = RivalFight.Play(s, t, ps[x.b].GetValueOrDefault, ps[x.a].GetValueOrDefault, (ulong)i).Win; if (w == .5f) Interlocked.Increment(ref level); return w; })); for (int i = 0; i < pairs.Count; i++) { win[pairs[i].a, pairs[i].b] = got[i]; win[pairs[i].b, pairs[i].a] = 1 - got[i]; }
+                var counter = Enumerable.Range(0, ps.Count).Select(i => Enumerable.Range(0, ps.Count).Max(j => win[j, i])).ToList(); var avg = Enumerable.Range(0, ps.Count).Select(i => Enumerable.Range(0, ps.Count).Average(j => win[i, j])).ToList(); int top = avg.IndexOf(avg.Max());
+                Console.WriteLine($"{g,-8}{string.Join("+", army.Select(a => a.Item2 + " " + a.Item1)),-34} best counter to the best {counter[top]:P0}, to the hardest {counter.Min():P0}, unbeaten {counter.Count(c => c < .6f)}, best wins {avg.Max():P0}, level {level / (6f * pairs.Count):P0}, {secs.Elapsed.TotalSeconds:0}s   {string.Join(" | ", kinds.Select(k => string.Join("; ", Genes.Words(ps[top][k], ""))))}");
+            }
+        }
+        if (mode == "score")
+        {
+            Console.WriteLine($"{seeds} matches each. rounds won by the player - by the rival, share of matches the player won\n");
+            foreach (var who in Rivals.All) foreach (var make in Samples().SelectMany(p => new[] { (p.Name, p.Start, false, (BotSkill?)null), (p.Name, p.Start, true, null), (p.Name, p.Start, false, BotSkill.Good) }))
+            {
+                int you = 0, them = 0, won = 0; for (int i = 1; i <= seeds; i++) { var m = Match(who.Id, Fixed(make.Name, make.Start, make.Item3, make.Item4), t, i); you += m.You; them += m.Them; if (m.You >= RivalMatch.Goal) won++; }
+                Console.WriteLine($"{who.Name,-6} {make.Name,-11}{(make.Item3 ? "answers" : make.Item4 != null ? "good hands" : "never changes"),-14} {(float)you / seeds:0.0} - {(float)them / seeds:0.0}   {(float)won / seeds:P0}");
+            }
+        }
+    }
+}

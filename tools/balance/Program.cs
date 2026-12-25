@@ -10,10 +10,12 @@ switch (args.FirstOrDefault())
     case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "hunt": Search.Run(Num(0, 40), false); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
+    case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1)); return 0;
     default: 
         Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
         Console.WriteLine("ship [fight ids...]                 simple, shipped and past-champion packages against each fight, unattended");
         Console.WriteLine("solve [seconds] [fight ids...]      different answers to each fight");
         Console.WriteLine("hunt [seconds]                      one package that wins every fight");
-        Console.WriteLine("search [seconds]                    solve, then hunt"); return 1;
+        Console.WriteLine("search [seconds]                    solve, then hunt");
+        Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }

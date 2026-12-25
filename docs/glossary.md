@@ -33,3 +33,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Try every value** (lab): right-clicking a number plays the fight across its whole range and draws how well each value did.
 - **Fog**: how ground your side cannot see is drawn: dim, grey and misty. **Remembered ground** was seen earlier and keeps a little colour; ground nobody has been to is darker.
 - **Package text**: a package as one line, such as "Kite [M1:...]", for copying to a friend and pasting back.
+- **Rival**: an opponent who fights with the same army as you, watches what your units do, and changes their packages after a round they did not win. A **match** is first to 5 **rounds**.
+- **Belief**: what a rival thinks you do, worked out from what your units were seen doing. It can be wrong.
+- **Copy** (rival): simple packages that behave most like what a rival saw of you. They practise against it, never against your real packages.
+- **Bored**: a rival two rounds ahead who tries something weaker on purpose.

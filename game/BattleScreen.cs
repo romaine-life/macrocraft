@@ -41,7 +41,7 @@ public partial class BattleScreen : Node3D
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";
 
     public void Begin() { if (_hud.MenuUp) _hud.ToggleMenu(); Started = true; Paused = false; _hud.Refresh(); }
-    public void Retry() => Main.I.Fight(Sc);
+    public virtual void Retry() => Main.I.Fight(Sc);
     bool Running => Started && !Paused;
 
     public override void _Process(double delta)
@@ -56,7 +56,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) Notice();
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) Notice();
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
@@ -65,7 +65,7 @@ public partial class BattleScreen : Node3D
     }
 
     /// <summary>Hands an order to the battle. While the clock stands still it is carried out at once, so plans made on pause can be seen.</summary>
-    void Give(Command c)
+    protected void Give(Command c)
     {
         World.Issue(c); if (Running) { _rush = true; return; }
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
@@ -90,12 +90,17 @@ public partial class BattleScreen : Node3D
         foreach (var e in Now.Events) if (e.Kind is EvKind.Hit && World.GetAny(e.Unit) is { Team: 0 } u && !Groups.Any(u.Id) && !OnScreen(e.A)) { Alert = e.A; if (now - _saidAt > 6) { _saidAt = now; Sfx.Play("alert", .6f); } }
     }
 
-    void End()
+    protected virtual void BeforeStep() { }
+    protected virtual void End()
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
-        // Leave the last clash in view, above the result.
-        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _clash = at; _base?.Close(); _hud.ShowEnd(won);
+        Settle(); _hud.ShowEnd(won);
+    }
+    /// <summary>Leaves the last clash in view, above the result.</summary>
+    protected void Settle()
+    {
+        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _clash = at; _base?.Close(); _hud.Refresh();
     }
     V2? _clash;
     /// <summary>Where to put the camera so that a place on the table shows at a given height on screen.</summary>

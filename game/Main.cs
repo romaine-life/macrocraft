@@ -16,7 +16,7 @@ public partial class Main : Node
     }
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());
-    public void Fight(Scenario s) => Show(new BattleScreen(s));
+    public void Fight(Scenario s) => Show(s.Id == "rival" ? RivalScreen.Battle(s) : new BattleScreen(s));
     // The packages and the tuning panel open over any screen.
     public override void _UnhandledKeyInput(InputEvent e)
     {

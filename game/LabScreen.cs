@@ -25,6 +25,9 @@ public partial class LabScreen : Control
     readonly PackageEditor _edit = new() { ShowsUse = true }; readonly HFlowContainer _squads = new(); readonly Label _shared = Ui.Label("", 16, Ui.Dim, true); Label _hint = null!, _labelA = null!, _labelB = null!, _clock = null!, _banner = null!, _stale = null!; PanelContainer _bannerBox = null!; Control _wrapB = null!; Timeline _time = null!; IconBtn _playBtn = null!; Button _sideBtn = null!; readonly HBoxContainer _speeds = new();
     readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Button _nextLoss = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
+    /// <summary>Where the back button leads, when it is not the lab's front page.</summary>
+    public Action? Home; void Leave() { if (Home != null) Home(); else Main.I.Show(new LabHome()); }
+
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
     public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier())); }
 
@@ -59,7 +62,7 @@ public partial class LabScreen : Control
     public override void _Ready()
     {
         this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 14); AddChild(pad.Full()); var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 10); pad.AddChild(page);
-        page.AddChild(new HBoxContainer().With(Ui.Btn("Back to the lab", () => Main.I.Show(new LabHome())), Ui.Label("   " + Sc.Title, 28).Fill(), Ui.Btn("Packages (F4)", () => PackagesScreen.Toggle()), Ui.Btn("Tuning (F10)", () => TuningPanel.Toggle()), Ui.Btn("Main menu", Main.I.ShowMenu)));
+        page.AddChild(new HBoxContainer().With(Ui.Btn(Home != null ? "Back to the match" : "Back to the lab", Leave), Ui.Label("   " + Sc.Title, 28).Fill(), Ui.Btn("Packages (F4)", () => PackagesScreen.Toggle()), Ui.Btn("Tuning (F10)", () => TuningPanel.Toggle()), Ui.Btn("Main menu", Main.I.ShowMenu)));
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 12); page.AddChild(body);
 
         var left = new PanelContainer { CustomMinimumSize = new(680, 0) }; left.AddThemeStyleboxOverride("panel", Pane); body.AddChild(left); var lv = new VBoxContainer(); lv.AddThemeConstantOverride("separation", 10); left.AddChild(lv); _squads.AddThemeConstantOverride("h_separation", 6); _squads.AddThemeConstantOverride("v_separation", 6); _edit.SizeFlagsVertical = SizeFlags.ExpandFill; _whyBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 10, 5, Ui.Line)); _whyBox.AddChild(_why); _why.AddThemeConstantOverride("separation", 2); lv.With(_squads, _shared, new HSeparator(), _whyBox, _edit);
@@ -305,7 +308,7 @@ public partial class LabScreen : Control
         if (Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed) return;
         switch (k.Keycode)
         {
-            case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Main.I.Show(new LabHome()); break; default: return;
+            case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Leave(); break; default: return;
         }
         GetViewport()?.SetInputAsHandled();
     }

@@ -20,7 +20,7 @@ public partial class EndPanel : PanelContainer
         row.With(Ui.Btn("Retry (Enter)", _b.Retry, 20), Ui.Btn(_won ? "Watch replay" : "See where it turned", () => { if (_won) _b.StartReplay(0); else { _b.StartReplay(0); _b.GoToTurn(); } }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20), Ui.Btn("Leave", Main.I.ShowMenu, 20)); pad.AddChild(v.With(row));
     }
 
-    sealed partial class Squads(Story s) : Control
+    public sealed partial class Squads(Story s) : Control
     {
         public override void _Draw()
         {

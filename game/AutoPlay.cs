@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | skirmish LEVEL OPENING | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | stats (nodes, memory, frames recorded, frames a second) | latency N (times N orders) | snappy 0/1 | mouse X,Y
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | rival NAME [ROUNDS] (a new match, with some rounds already played) | think (waits until the rival has) | score (prints how that match stands) | skirmish LEVEL OPENING | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | stats (nodes, memory, frames recorded, frames a second) | latency N (times N orders) | snappy 0/1 | mouse X,Y
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -25,7 +25,7 @@ public partial class AutoPlay : Node
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
-            case "reload": Profile.Load(); Main.I.ShowMenu(); _wait = .3; break; // What a restart would bring back from the save file.
+            case "reload": RivalScreen.Forget(); Profile.Load(); Main.I.ShowMenu(); _wait = .3; break; // What a restart would bring back from the save file.
             case "unit": { var ab = arg.Split(','); Click(Main.I.Current is LabScreen l ? l.UnitAt(arg) : Battle!.View.Screen(Battle.Now.Units.Where(x => x.Team == int.Parse(ab[0]) && x.Kind.IsSoldier()).ElementAt(int.Parse(ab[1]) - 1).Pos), MouseButton.Left); _wait = .4; break; }
             case "size": { var p = P(arg); GetWindow().Size = new((int)p.X, (int)p.Y); _wait = .5; break; }
             case "grip": { var ab = arg.Split(' '); var g = All<Control>().Where(x => x.TooltipText == "Drag to reorder").ToList(); var a = g[int.Parse(ab[0]) - 1].GetGlobalRect().GetCenter(); var b = g[int.Parse(ab[1]) - 1].GetGlobalRect().GetCenter(); Drag(a, b + new Vector2(0, Math.Sign(b.Y - a.Y) * 12)); _wait = .3; break; }
@@ -35,6 +35,9 @@ public partial class AutoPlay : Node
             case "sweep": { var all = All<NumberChip>().ToList(); Click(all[int.Parse(arg) - 1].GetGlobalRect().GetCenter(), MouseButton.Right); _wait = .3; break; } // Right-clicks the Nth number.
             case "rclick": Click(P(arg), MouseButton.Right); _wait = .1; break;
             case "type": foreach (char c in arg) { Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = true }); Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = false }); } _wait = .2; break;
+            case "rival": { var a = arg.Split(' '); Main.I.Show(RivalScreen.Begin(a[0], a.Length > 1 ? int.Parse(a[1]) : 0)); _wait = .5; break; }
+            case "score": GD.Print("auto: ", RivalScreen.Report()); break;
+            case "think": if (RivalScreen.Thinking) { _steps.Enqueue("think"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
             case "menu": Main.I.ShowMenu(); _wait = .3; break;
             case "wait": _wait = F(arg); break;
             case "key": Key(arg, true); Key(arg, false); _wait = .05; break;
@@ -58,7 +61,7 @@ public partial class AutoPlay : Node
             case "latency": Time_(int.Parse(arg)); _wait = int.Parse(arg) * .13 + .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
-            case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
+            case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
             case "quit": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }

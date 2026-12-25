@@ -9,5 +9,6 @@ public sealed record Mode(string Name, string Help, Func<Node> Open)
     [
         new("Skirmish", "A whole game: build a base, raise an army and destroy theirs.", () => new SkirmishScreen()),
         new("Lab", "Drills, any matchup, and a hundred runs at a time.", () => new LabHome()),
+        new("Rival", "The same army on both sides, against someone who studies how you fight and changes to beat you.", () => new RivalScreen()),
     ];
 }
