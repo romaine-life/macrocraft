@@ -159,7 +159,7 @@ public sealed class LabRun
         // Squads arrive before anything is trained, in the order they were placed.
         foreach (var u in W.Units) if (u.Id > _known)
         {
-            _known = u.Id; if (_placed.Count > 0) { int q = _placed.Dequeue(); if (q >= 0) { SquadOf[u.Id] = q; SeatOf[u.Id] = u.Team == 0 && Fight.Waits(q) ? -1 : q; } continue; }
+            _known = u.Id; if (u.Team == 1 && u.Kind != UnitKind.Decoy) _enemies.Add(u.Id); else if (u.Team == 0 && Soldier(u)) _mine.Add(u.Id); if (_placed.Count > 0) { int q = _placed.Dequeue(); if (q >= 0) { SquadOf[u.Id] = q; SeatOf[u.Id] = u.Team == 0 && Fight.Waits(q) ? -1 : q; } continue; }
             int at = u.Package == null ? -1 : Array.FindIndex(Fight.Packages, p => ReferenceEquals(p, u.Package)); if (at >= 0) { SquadOf[u.Id] = Fight.Seats[at].Squad; SeatOf[u.Id] = at; } else if (u.Team == 0 && _home >= 0) SquadOf[u.Id] = _home;
         }
     }
@@ -168,7 +168,6 @@ public sealed class LabRun
         if (Fight.FollowsPlayer) Follow();
         if (W.Tick % 15 == 0)
         {
-            foreach (var u in W.Units) if (u.Team == 1 && u.Kind != UnitKind.Decoy) _enemies.Add(u.Id); else if (u.Team == 0 && Soldier(u)) _mine.Add(u.Id);
             // The player's own orders are the whole story until the fight they were given in was over.
             if (!Fight.FollowsPlayer) Lead(); else if (W.Tick >= Fight.Played!.End) { if (_told.Count == 0) _told.UnionWith(_mine); Lead(); }
             if (_both) Lead(1);
@@ -212,7 +211,7 @@ public sealed class LabRun
     static string Says(Rule r) => new Package { Attack = { r } }.ToJson();
     public LabResult Result()
     {
-        var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy); foreach (var u in mine) _mine.Add(u.Id);
+        var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy);
         var r = new LabResult(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost); return r with { Mishap = _blame.Say(r, Fight.Goal, Fight.Scenario.TimeLimit) };
     }
     static bool Soldier(Unit u) => u.Kind.IsSoldier();
