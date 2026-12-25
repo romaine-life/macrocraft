@@ -13,6 +13,13 @@ public sealed record Drill(string Id, string Title, string Idea, string[] Hints,
         bool own = false; for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; else own |= Taught(i) && Rules(used[i]) != Rules(Answer); return own;
         static string Rules(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
     }
+    /// <summary>How many rules the answer needs. Fewer is something to brag about.</summary>
+    public int Par => Size(Answer);
+    static int Size(Package p) => Enum.GetValues<Part>().Sum(x => p[x].Count(r => r.On));
+    /// <summary>How many rules the packages the player wrote have between them, each package counted once.</summary>
+    public int Used(IReadOnlyList<Package?> used) => Enumerable.Range(0, Scenario.Squads.Count).Where(Taught).Select(i => used[i]).OfType<Package>().DistinctBy(p => p.ToJson()).Sum(Size);
+    /// <summary>What to try next once a package is dependable: the same with fewer rules.</summary>
+    public string Leaner(int rules) => rules > Par ? $"You used {rules} rules. {Par} are enough." : rules == Par ? $"With {rules} rules, as few as the answer." : $"With only {rules} {(rules == 1 ? "rule" : "rules")}, fewer than the answer.";
     /// <summary>The same fight without the package, for the player to give every order.</summary>
     public Scenario ByHand() => new() { Id = "hand-" + Id, Title = Title, Brief = $"No package this time, so every order is yours. Goal: {Goal.Words}", Width = Scenario.Width, Height = Scenario.Height, Walls = Scenario.Walls, TimeLimit = Scenario.TimeLimit, Squads = Scenario.Squads.Select((s, i) => s.Team == 0 && s.Group == 0 ? s with { Group = i + 1 } : s).ToList() };
 }

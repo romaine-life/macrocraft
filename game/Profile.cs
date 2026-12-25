@@ -14,7 +14,7 @@ public sealed partial class Profile
     /// <summary>What the last lost try of each fight said to do next. Empty if it had nothing to say.</summary>
     public Dictionary<string, string> Told { get; set; } = new();
     /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, the player's package each was left with, and the last matchup set up.</summary>
-    public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public Dictionary<string, string> DrillPackage { get; set; } = new(); public string Matchup { get; set; } = "";
+    public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); /* The fewest rules a dependable package for it had. */ public Dictionary<string, int> DrillRules { get; set; } = new(); public Dictionary<string, string> DrillPackage { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public float MusicVolume { get; set; } = .5f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
     /// <summary>Quicker keys the player has been told about or already uses.</summary>
     public HashSet<string> KeysKnown { get; set; } = new();

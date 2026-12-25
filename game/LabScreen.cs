@@ -300,7 +300,7 @@ public partial class LabScreen : Control
     void Drilled(Test t)
     {
         if (_drill == null || !t.Fixed.Result.Passed || !_drill.Counts(t.B.Fight.Packages)) return;
-        bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (first) Sfx.Play("win", .7f); Profile.Save();
+        bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (t.Pass >= Drills.Sturdy * 100 && _drill.Used(t.B.Fight.Packages) is var n && (!Profile.I.DrillRules.TryGetValue(_drill.Id, out int was) || n < was)) Profile.I.DrillRules[_drill.Id] = n; if (first) Sfx.Play("win", .7f); Profile.Save();
     }
 
     static string RulesOf(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
@@ -322,7 +322,7 @@ public partial class LabScreen : Control
     /// <summary>What the goal asked for and the run did not give.</summary>
     string Missed(LabResult r) { var g = _drill!.Goal; var l = new List<string>(); if (r.Left < g.KeepAlive) l.Add($"You had {r.Left} left and need {g.KeepAlive}."); if (g.Within > 0 && r.Seconds > g.Within) l.Add($"It took {r.Seconds:0.0} seconds and has to be under {g.Within:0}."); return string.Join(" ", l); }
     /// <summary>Whether the win was luck, from the varied runs.</summary>
-    string Dependable() => _test is not { } t || t.Print != Print() ? "" : t.Pass >= Drills.Sturdy * 100 ? $"{t.Pass} of 100 varied starts make it too." : $"Only {t.Pass} of 100 varied starts make it, so there is more to find.";
+    string Dependable() => _test is not { } t || t.Print != Print() ? "" : t.Pass >= Drills.Sturdy * 100 ? $"{t.Pass} of 100 varied starts make it too.{(_drill!.Counts(t.B.Fight.Packages) ? " " + _drill.Leaner(_drill.Used(t.B.Fight.Packages)) : "")}" : $"Only {t.Pass} of 100 varied starts make it, so there is more to find.";
     bool HasNext => _drill != null && Drills.All.ToList().IndexOf(_drill) + 1 < Drills.All.Count;
     void NextDrill() { int i = Drills.All.ToList().IndexOf(_drill!); if (i + 1 < Drills.All.Count) Main.I.Show(new LabScreen(Drills.All[i + 1])); }
     bool TimeUp(LabResult r) => !r.Won && r.Left > 0 && r.Seconds >= Sc.TimeLimit - .1f;

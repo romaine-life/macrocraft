@@ -262,6 +262,14 @@ public class LabTests(ITestOutputHelper log)
     }
 
     /// <summary>Text shared today must still mean the same tomorrow, so new pieces may only be added at the end of these lists.</summary>
+    [Fact] public void ASolvedDrillSaysWhetherFewerRulesWouldDo()
+    {
+        var d = Drills.All.First(x => x.Id == "step-back"); Assert.Equal(3, d.Par); var p = d.Answer.Clone(); p.Attack.Insert(0, new(Act.AimWeakest)); p.Attack.Add(new(Act.Spread) { Value = 2, On = false }); p.LeftAlone.Add(new(Act.Shoot));
+        Assert.Equal(5, d.Used(d.Fight(p).Packages)); Assert.Equal("You used 5 rules. 3 are enough.", d.Leaner(5)); Assert.Equal("With 3 rules, as few as the answer.", d.Leaner(3)); Assert.Equal("With only 1 rule, fewer than the answer.", d.Leaner(1));
+        // Two squads that share a package have one package between them, and friends who bring their own don't count.
+        foreach (var x in Drills.All) { Assert.Equal(x.Par, x.Used(x.Fight(x.Answer).Packages)); Assert.Equal(x.Par, x.Used(x.Fight(x.Answer).Snapshot().Packages)); }
+    }
+
     [Fact] public void MistakesAreSeenBeforeTheFightAndNobodyIsWronglyAccused()
     {
         static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; string Of(Package p, int i, UnitKind k = UnitKind.Rifle) => Slips.Of(p, Part.Attack, i, k, T); Package P(params Rule[] r) => new() { Name = "Try", Attack = [new(Act.AimNearest), .. r, new(Act.Shoot)] };
