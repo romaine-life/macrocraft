@@ -78,7 +78,7 @@ public static class Search
     /// </summary>
     public static List<Scenario> Matchups(Tuning t, int want, IReadOnlyList<Package> known)
     {
-        UnitKind[] mine = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer]; var made = new List<Scenario>();
+        UnitKind[] mine = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer]; var made = new List<Scenario>(); var ideas = known.GroupBy(Genes.Text).Select(g => (P: g.First(), Times: g.Count())).ToList();
         Package Theirs(Random r, UnitKind k) => k switch { UnitKind.Rifle => r.Next(2) == 0 ? Packages.Behind() : Packages.Kite(), UnitKind.Lobber => r.Next(3) switch { 0 => Packages.Gunner(), 1 => Packages.Guesser(), _ => Packages.Straight() }, UnitKind.Shieldbearer => Packages.Wall(), UnitKind.Brawler when r.Next(2) == 0 => Packages.Encircle(), _ => Packages.Chaser() };
         for (int i = 0; made.Count < want && i < want * 6; i++)
         {
@@ -90,9 +90,10 @@ public static class Search
                 s.Squads.Add(new(0, a, N(a, 300), 12, 14) { Group = 1 }); if (a2 != a) s.Squads.Add(new(0, a2, N(a2, 150), 9, 19) { Group = 2 });
                 s.Squads.Add(new(1, b, N(b, 300 * strength), 36, 15) { Attack = new(12, 15), Delay = 1, Package = pb }); if (b2 != b) s.Squads.Add(new(1, b2, N(b2, 150 * strength), 39, 19) { Attack = new(12, 17), Delay = 1, Package = pb2 }); return s;
             }
-            // Raise the enemy's strength until only good packages still win.
-            var tries = Runner.Map(Enumerable.Range(0, 12).Select(k => .6f + k * .12f).ToList(), x => { var s = Make(x); return (S: s, Plain: Runner.Alone(s, t, _ => null).Win, Wins: known.Count(p => Runner.Alone(s, t, _ => p).Win)); });
-            var fit = tries.Where(x => !x.Plain && x.Wins > 0).OrderBy(x => x.Wins).FirstOrDefault(); if (fit.S != null) made.Add(fit.S);
+            // Raise the enemy's strength until only good packages still win. Rounding turns some strengths into the same fight, and where a plain attack wins there is no need to ask the packages.
+            var steps = Enumerable.Range(0, 12).Select(k => Make(.6f + k * .12f)).DistinctBy(s => string.Join(",", s.Squads.Select(q => q.Count))).ToList(); var plain = Runner.Map(steps, s => Runner.Alone(s, t, _ => null).Win); var hard = steps.Where((_, k) => !plain[k]).ToList();
+            var wins = Runner.Map(hard.SelectMany(s => ideas.Select(p => (S: s, p.P, p.Times))).ToList(), x => Runner.Alone(x.S, t, _ => x.P).Win ? x.Times : 0).Chunk(ideas.Count).Select(c => c.Sum()).ToList();
+            var fit = hard.Zip(wins, (s, w) => (S: s, Wins: w)).Where(x => x.Wins > 0).OrderBy(x => x.Wins).FirstOrDefault(); if (fit.S != null) made.Add(fit.S);
         }
         return made;
     }
@@ -173,10 +174,12 @@ public static class Search
         Console.WriteLine($"\nOne package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
         // Hardest fights first, so a candidate that cannot reach the worst of the pool is dropped early.
         int nc = fights.Count; var lost = new int[nc]; var order = Enumerable.Range(0, nc).ToArray(); var pool = new List<Rated>(); int tried = 0; float bar = 0; var gate = new object(); var queue = new Queue<Package>(known);
+        // Breeding makes the same package again now and then, and its fights would only come out the same again.
+        var played = new System.Collections.Concurrent.ConcurrentDictionary<(int Fight, string Package), Outcome>(); Outcome Play(int i, Package p, string text) => played.GetOrAdd((i, text), _ => Runner.Alone(fights[i], t, _ => p));
         Rated? Rate(Package p)
         {
-            var got = new Outcome[nc]; float v = 0; int left = nc;
-            foreach (int i in order) { got[i] = Runner.Alone(fights[i], t, _ => p); if (!got[i].Win) Interlocked.Increment(ref lost[i]); v += Score(got[i]); if (v + --left * 1.5f < bar) return null; }
+            var got = new Outcome[nc]; float v = 0; int left = nc; string text = Genes.Text(p);
+            foreach (int i in order) { got[i] = Play(i, p, text); if (!got[i].Win) Interlocked.Increment(ref lost[i]); v += Score(got[i]); if (v + --left * 1.5f < bar) return null; }
             return new(p, got, v);
         }
         Runner.Everyone(() =>
@@ -206,7 +209,7 @@ public static class Search
             }
         });
         var top = pool.OrderByDescending(p => p.Wins).ThenByDescending(p => p.V).Take(3).ToList(); var best = top[0];
-        top = top.Select(x => { var p = Prune(x.P, q => { for (int i = 0; i < nc; i++) if (x.Got[i].Win && !Runner.Alone(fights[i], t, _ => q).Win) return false; return true; }); return new Rated(p, fights.Select(f => Runner.Alone(f, t, _ => p)).ToArray(), x.V); }).OrderByDescending(x => x.Wins).ToList(); best = top[0]; int shiftedBest = 0;
+        top = top.Select(x => { var p = Prune(x.P, q => { string text = Genes.Text(q); for (int i = 0; i < nc; i++) if (x.Got[i].Win && !Play(i, q, text).Win) return false; return true; }); string last = Genes.Text(p); return new Rated(p, fights.Select((_, i) => Play(i, p, last)).ToArray(), x.V); }).OrderByDescending(x => x.Wins).ToList(); best = top[0]; int shiftedBest = 0;
         var extra = Matchups(t, 16, known);
         foreach (var x in top)
         {

@@ -4,6 +4,9 @@ namespace Macrocraft.Balance;
 /// <summary>Makes and varies packages at random, from exactly the pieces the in-game editor offers.</summary>
 public static class Genes
 {
+    /// <summary>Everything about a package that can matter in a fight. Two with the same text fight the same, whatever they are called.</summary>
+    public static string Text(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
+
     public const int MaxRules = 10, MaxConditions = 3;
     static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Decoy];
     static readonly Cond[] Conds = Enum.GetValues<Cond>().Where(c => c != Cond.Always).ToArray();
