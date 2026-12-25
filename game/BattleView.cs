@@ -85,6 +85,14 @@ public partial class BattleView : Node3D
     public Vector2 Screen(V2 p, float y = 0) => Cam.UnprojectPosition(W(p, y));
     public Vector3? At(int id) => _views.TryGetValue(id, out var v) ? v.At : null;
 
+    /// <summary>A ring painted on the table, under the units and visible through the fog. Ask for it every frame it should show.</summary>
+    /// <param name="fill">How strongly the inside is tinted. Dashed rings are never filled.</param>
+    public void MarkRing(V2 at, float r, Color c, float fill = .12f, float wide = .1f, bool dashed = false) => _fx.Mark(dashed ? Shape.Dashes : Shape.Zone, W(at, .045f), r, c, wide, fill);
+    /// <summary>A ring that runs out like a clock, from the top. Share is how much is left.</summary>
+    public void MarkClock(V2 at, float r, float share, Color c, float wide = .14f) => _fx.Mark(Shape.Clock, W(at, .045f), r, c, wide, share);
+    /// <summary>A dashed line on the table that flows from a to b.</summary>
+    public void MarkPath(V2 a, V2 b, Color c, float wide = .07f) => _fx.MarkPath(W(a, .045f), W(b, .045f), c, wide);
+
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
     public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
 

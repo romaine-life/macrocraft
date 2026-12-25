@@ -63,16 +63,10 @@ public partial class GoalMarks : Control
     static float Off(V2 p, V2 a, V2 b) { var d = b - a; float l = d.LengthSquared(), t = l < 1e-4f ? 0 : Math.Clamp(V2.Dot(p - a, d) / l, 0, 1); return V2.Distance(p, a + d * t); }
 
     Vector2? Spot(V2 p, float y = 0) { var at = new Vector3(p.X, y, p.Y); return _b.View.Cam.IsPositionBehind(at) ? null : _b.View.Cam.UnprojectPosition(at); }
-    void Ring(V2 at, float r, Color c, float fill, float wide, bool dashed = false)
-    {
-        var pts = new Vector2[49]; for (int i = 0; i < 49; i++) { float a = i * MathF.Tau / 48; if (Spot(at + new V2(MathF.Cos(a), MathF.Sin(a)) * r) is not { } p) return; pts[i] = p; }
-        if (fill > 0) DrawColoredPolygon(pts[..48], c with { A = fill * (.7f + .3f * Beat) }); if (dashed) for (int i = 0; i < 48; i += 2) DrawLine(pts[i], pts[i + 1], c, wide, true); else DrawPolyline(pts, c with { A = .9f }, wide, true);
-    }
-    void Arc(V2 at, float r, float share, Color c, float wide)
-    {
-        int n = Math.Max(2, (int)(48 * share) + 1); var pts = new Vector2[n]; for (int i = 0; i < n; i++) { float a = -MathF.PI / 2 + MathF.Tau * share * i / (n - 1); if (Spot(at + new V2(MathF.Cos(a), MathF.Sin(a)) * r) is not { } p) return; pts[i] = p; } DrawPolyline(pts, c, wide, true);
-    }
-    void Line(V2 a, V2 b, Color c) { if (Spot(a) is { } p && Spot(b) is { } q) DrawDashedLine(p, q, c with { A = .55f }, 2.5f, 12); }
+    // Painted on the table by the view, so units stand on the marks instead of behind them.
+    void Ring(V2 at, float r, Color c, float fill, float wide, bool dashed = false) => _b.View.MarkRing(at, r, c, fill, wide * .032f, dashed);
+    void Arc(V2 at, float r, float share, Color c, float wide) => _b.View.MarkClock(at, r, share, c, wide * .032f);
+    void Line(V2 a, V2 b, Color c) => _b.View.MarkPath(a, b, c with { A = .7f });
 
     /// <summary>The same on the small map.</summary>
     public static void OnMap(CanvasItem m, BattleScreen b, Func<V2, Vector2> at, float scale)

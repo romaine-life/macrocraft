@@ -9,7 +9,7 @@ void vertex() { k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLO
 void fragment() {
 	vec2 p = clamp(UV, 0.0, 1.0) * 2.0 - 1.0; // edge pixels can extrapolate outside the quad
 	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0;
-	int shape = int(k.x + 0.5);
+	int shape = int(k.x + 0.5); float add = k.z;
 	if (shape == 0) { a = pow(max(0.0, 1.0 - r), 2.0); }
 	else if (shape == 1) { float s = max(0.0, 1.0 - r); vec2 q = abs(p); a = clamp(pow(s, 3.0) * 1.5 + s * max(0.0, 1.0 - min(q.x, q.y) * 14.0), 0.0, 1.0); hot = pow(s, 4.0); }
 	else if (shape == 2) { a = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(1.0 - k.y - w, 1.0 - k.y, r); }
@@ -23,8 +23,19 @@ void fragment() {
 	}
 	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
 	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }
-	else { a = 1.0 - smoothstep(0.55, 1.0, r); }
+	else if (shape == 8) { a = 1.0 - smoothstep(0.55, 1.0, r); }
+	else {
+		// Marks painted on the table. k.z is the width of the line here, and k.y how strong the fill is or how much of the clock is left.
+		add = 0.3; float wide = k.z, inside = 1.0 - smoothstep(1.0 - w, 1.0, r), line = inside * smoothstep(1.0 - wide - w, 1.0 - wide, r), an = atan(p.x, p.y) / 6.2831853 + 0.5; // from the top, clockwise, once 0.5 is added
+		if (shape == 9) {
+			float tick = smoothstep(0.09, 0.05, abs(fract(an * 24.0 + TIME * 0.12) - 0.5)) * smoothstep(1.0 - wide * 4.0, 1.0 - wide * 3.6, r) * step(r, 1.0 - wide);
+			a = max(max(line, tick * 0.55), inside * (k.y * (0.15 + 0.55 * r * r) + step(0.001, k.y) * 0.18 * smoothstep(1.0 - wide * 7.0, 1.0, r))); hot = line * 0.12;
+		}
+		else if (shape == 10) { a = line * smoothstep(0.30, 0.26, abs(fract(an * 30.0 - TIME * 0.2) - 0.5)); }
+		else if (shape == 11) { float have = smoothstep(k.y + 0.002, k.y - 0.002, fract(an + 0.5)); a = line * mix(0.16, 1.0, have); hot = line * have * 0.1; }
+		else { vec2 q = abs(p); a = smoothstep(1.0, 0.80, q.x) * smoothstep(1.0, 0.55, q.y); }
+	}
 	a *= tint.a;
 	ALBEDO = (tint.rgb + vec3(hot)) * a * k.w;
-	ALPHA = a * (1.0 - k.z);
+	ALPHA = a * (1.0 - add);
 }

@@ -37,7 +37,7 @@ public partial class Music : Node
     {
         Score.Stop = true; _writer?.Join(1500); if (_it == this) _it = null;
         // The mixer lets go of a sound a moment after it is stopped, and there is no next frame to do it in. Fight sounds still ringing are let go here too.
-        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stop(); Sfx.Hush(); OS.DelayMsec(50); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stream = null; _ready.Clear(); _layers = null;
+        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stream = null; _ready.Clear(); _layers = null;
     }
 
     void Take()

@@ -7,16 +7,16 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class Effects : Node3D
 {
-    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc }
+    public enum Shape { Glow, Star, Ring, Smoke, Beam, Danger, Scorch, Arc, Disc, Zone, Dashes, Clock, Dash }
     enum Lie { Facing, Flat }
     struct Bit
     {
         public Shape Shape; public Lie Lie; public bool Chip; public Vector3 At, Vel; public float Fall, Drag, From, To, Rot, Spin, Life, T, Param, Add, Energy, Hold; public Color C;
     }
-    const int Cap = 1400, ChipCap = 500, Stride = 20;
-    readonly List<Bit> _bits = new(Cap); readonly float[] _flat = new float[Cap * Stride], _chip = new float[ChipCap * Stride]; int _n, _c;
+    const int Cap = 1400, ChipCap = 500, MarkCap = 240, Stride = 20;
+    readonly List<Bit> _bits = new(Cap); readonly float[] _flat = new float[Cap * Stride], _chip = new float[ChipCap * Stride], _mark = new float[MarkCap * Stride]; int _n, _c, _m;
     readonly List<(Vector3 A, Vector3 B, Color C, float W, float T, float Life, float Energy)> _beams = new();
-    MultiMesh _flatMesh = null!, _chipMesh = null!; Vector3 _right, _up, _look; readonly Random _rng = new(3);
+    MultiMesh _flatMesh = null!, _chipMesh = null!, _markMesh = null!; Vector3 _right, _up, _look; readonly Random _rng = new(3);
     readonly (OmniLight3D L, float T)[] _lights = new (OmniLight3D, float)[4]; int _light;
     public int Alive => _bits.Count + _beams.Count;
     public float R() => (float)_rng.NextDouble(); public float R(float a, float b) => a + (b - a) * R();
@@ -29,6 +29,8 @@ public partial class Effects : Node3D
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return mm;
         }
         _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
+        // Painted marks come after the fog, which is drawn at 100: a goal is something the player knows, seen or not.
+        _markMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 101 }, MarkCap);
         var s = new Sculpt(); s.Rock(new(1, .8f, .9f), Vector3.Zero, new(Colors.White, .9f), new Random(2), 0, 5); _chipMesh = Make(s.Mesh(), Models.Paint, ChipCap);
         for (int i = 0; i < _lights.Length; i++) { var l = new OmniLight3D { LightColor = new("ff9a4a"), OmniRange = 7, LightEnergy = 0, Visible = false }; AddChild(l); _lights[i] = (l, 0); }
     }
@@ -50,6 +52,18 @@ public partial class Effects : Node3D
     /// <summary>Light thrown on the ground by a flash. Painted on, so hundreds cost nothing.</summary>
     public void GroundLight(Vector3 at, Color c, float r, float life, float energy) => Add(new() { Shape = Shape.Glow, Lie = Lie.Flat, At = at, C = c, From = r, To = r, Life = life, Add = 1, Energy = energy });
     public void Light(Vector3 at, float energy) { var l = _lights[_light].L; l.Position = at; l.LightEnergy = energy; l.Visible = true; _lights[_light] = (l, energy); _light = (_light + 1) % _lights.Length; }
+
+    // ---- marks painted on the table for one frame. Anyone may add them at any time; they show the next time the table is drawn
+
+    /// <param name="wide">Width of the line, in units of ground.</param>
+    /// <param name="more">For a zone, how strongly it is filled. For a clock, how much of the circle is left.</param>
+    public void Mark(Shape s, Vector3 at, float r, Color c, float wide, float more = 0, float energy = 1) => Put(_mark, ref _m, MarkCap, new(r, 0, 0), new(0, 0, r), Vector3.Up, at, c, (float)s, more, wide / MathF.Max(.1f, r), energy);
+    /// <summary>A dashed line that flows from a to b.</summary>
+    public void MarkPath(Vector3 a, Vector3 b, Color c, float wide)
+    {
+        var d = b - a; float len = d.Length(); if (len < .2f) return; d /= len; var side = Vector3.Up.Cross(d) * wide; const float step = 1.3f, dash = .36f;
+        for (float t = Time.GetTicksMsec() * .0009f % step; t < len; t += step) Put(_mark, ref _m, MarkCap, d * dash, side, Vector3.Up, a + d * t, c with { A = c.A * MathF.Min(1, MathF.Min(t, len - t) * 1.5f) }, (float)Shape.Dash, 0, 0, 1);
+    }
 
     // ---- one-frame drawing, called between Begin and End
 
@@ -91,5 +105,6 @@ public partial class Effects : Node3D
         }
         for (int i = 0; i < _lights.Length; i++) { var (l, e) = _lights[i]; if (!l.Visible) continue; e -= dt * 26; l.LightEnergy = MathF.Max(0, e); if (e <= 0) l.Visible = false; _lights[i] = (l, e); }
         _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
+        _markMesh.VisibleInstanceCount = _m; if (_m > 0) _markMesh.Buffer = _mark; _m = 0;
     }
 }
