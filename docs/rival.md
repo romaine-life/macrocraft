@@ -33,7 +33,7 @@ They also compare the last two rounds. If your units looked the same both times,
 
 ## Between two rounds
 
-The page stands on the main menu's grid, with its steel frame. On the left is what they changed, what they think you do, and their packages, with the unchanged ones folded away behind a button. When they had changed something for the last round, the page also says how often it had won in practice and whether that came true. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
+The page stands on the main menu's grid, with its steel frame. On the left is what they changed, what they think you do, and their packages, with the unchanged ones folded away behind a button. If they fight your way, your rules in their box come first, because that box says best what they think you do. When they had changed something for the last round, one line says how many practice rounds they had counted on and whether that came true. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
 
 The picture in the middle is a rival practising: their packages in red, and you in blue the way they think you fight, with nobody steering. These are the practice rounds they counted before they settled on a change, one after another. After a round they won there was nothing to think about, so they only take another look at you, and the picture starts when that is done. While they think, the plan of the next fight stands in the frame with what they are doing under it.
 

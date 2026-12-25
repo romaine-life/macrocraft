@@ -14,7 +14,8 @@ public partial class RivalScreen : Control
     /// <summary>Picks up the match from the save file. A round that was running when the game was closed is over, and it went to them.</summary>
     static void Load()
     {
-        if (_m != null) return; _m = RivalMatch.FromJson(Profile.I.Rival); if (_m is not { Running: true } m) return;
+        if (_m != null) return; _m = RivalMatch.FromJson(Profile.I.Rival); if (_m is not { Over: false } m) return;
+        if (!m.Running) { if (m.Played > 0) _line = m.Thought is { YourWay: true } ? m.Person.YourWay : m.Thought is { Bored: true } ? m.Person.Dull[0] : About(m.Rounds[^1].Winner, false); return; }
         string note = $"The game was closed during round {m.Played + 1}, so {m.Person.Name} takes that one."; m.Finish(1, new()); After(1, false); _note = note;
     }
     /// <summary>Called as a round starts.</summary>
@@ -84,9 +85,15 @@ public partial class RivalScreen : Control
     /// <summary>Writes down a match that has just ended, or what they say about the round.</summary>
     static void After(int winner, bool yours)
     {
-        _note = ""; var who = _m!.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
+        _note = ""; var who = _m!.Person;
         if (_m.Over) { bool won = _m.You > _m.Them; var tally = won ? Profile.I.RivalWins : Profile.I.RivalLosses; tally[who.Id] = tally.GetValueOrDefault(who.Id) + 1; Profile.I.RivalPast[who.Id] = new RivalPast(_m.You, _m.Them, _m.Best).ToJson(); _line = won ? who.LostMatch : who.WonMatch; Save(); return; }
-        _line = winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : yours ? who.WonYourWay : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss); Defaults(); Save();
+        _line = About(winner, yours); Defaults(); Save();
+    }
+    /// <summary>What they say about a round.</summary>
+    static string About(int winner, bool yours)
+    {
+        var who = _m!.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
+        return winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : yours ? who.WonYourWay : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss);
     }
     public static string Report() => _m == null ? "no match" : $"rival {_m.Who} {_m.You}-{_m.Them} rounds={_m.Played} says='{_m.Thought?.Says}' yours={string.Join(",", _m.Yours)} thinking={Thinking} owed={_m.Pondering}";
 
@@ -234,20 +241,23 @@ public partial class RivalScreen : Control
         if (Thinking) (head, says) = ($"{who.Name} is thinking", Last(m) != 1 ? "They didn't win that one, so they are looking for something better. Until they find it, these are the packages you just fought." : m.NewAt(m.Played).Length > 0 ? "They won that round. Now they are trying out the units that come next." : "They won that round, but they are up to something.");
         else if (t == null) says = Last(m) == 1 ? $"{who.Name} won that round, so their packages are exactly what you just fought." : $"{who.Name} kept everything as it was.";
         else if (t.Changes.Count == 0) says = t.Bored ? $"{who.Name} is happy with what they have." : t.Content ? $"{who.Name} thinks what they have is right for the new armies." : $"{who.Name} tried {t.Ideas} ideas against what they've seen of you. None of them helped.";
-        else { head = "What they changed"; says = t.Says; more = $"In practice they won {Count(t.With)} rounds of {t.Of} with it, and {Count(t.Without)} without it."; if (t.YourWay) more = $"They tried {t.Ideas} ideas first. This is how they think you fight, and it won {Count(t.With)} practice rounds of {t.Of}, against {Count(t.Without)} for what they had."; else if (t.Bored) more = "It's a gamble. " + more; else if (t.Gamble) more = $"Nothing they tried made a real difference, so this is a gamble. {more}"; }
+        else { head = "What they changed"; says = t.Says; more = $"In practice they won {Count(t.With)} rounds of {t.Of} with it, and {Count(t.Without)} without it."; if (t.YourWay) { var whose = t.Changes.Select(c => (c.Kind, One: m.StageAt(m.Played).Army.Any(a => a.Kind == c.Kind && a.Count == 1))).ToList(); says = $"Nothing of their own helped, so their {RivalWords.List(whose.Select(x => RivalWords.Name(x.Kind, x.One)).ToList())} now {(whose.Count == 1 && whose[0].One ? "copies" : "copy")} yours."; more = $"They tried {t.Ideas} ideas first. This is how they think you fight, and it won {Count(t.With)} practice rounds of {t.Of}, against {Count(t.Without)} for what they had."; } else if (t.Bored) more = "It's a gamble. " + more; else if (t.Gamble) more = $"Nothing they tried made a real difference, so this is a gamble. {more}"; }
         v.With(MenuParts.Small(head, Thinking || t is { Changes.Count: > 0 } ? Ui.Accent : MenuParts.Steel, 17), Ui.Label(says, t is { Changes.Count: > 0 } ? 23 : 20, null, true)); if (more != "") v.AddChild(Ui.Label(more, 18, Soft, true)); if (!Thinking && t is { Changes.Count: > 0 } && Tested(t) is { Length: > 0 } tested) v.AddChild(Ui.Label(tested, 19, null, true)); v.AddChild(new Hairline(Ui.Line));
-        // What they think of you comes first, then every package they will bring, the changed ones in front. What a new kind of unit does is found out by meeting it.
-        var list = Col(12); v.AddChild(Scroll(list)); if (Hoped(m) is { Length: > 0 } hoped) list.AddChild(Ui.Label(hoped, 18, Soft, true)); if (!Thinking && Look is { Beliefs.Count: > 0 } look) { var think = Col(2); think.AddChild(MenuParts.Small("What they think you do", MenuParts.Steel, 17)); if (look.Same > 0) think.AddChild(Ui.Label(look.Same == 1 ? "You fought just like the round before. The longer you do, the surer they are of you." : $"You have fought the same way for {look.Same + 1} rounds now, so they are quite sure of you.", 18, null, true)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); list.With(think, new Hairline(Ui.Line)); }
-        bool edited = !Thinking && t is { Changes.Count: > 0 }; foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
+        // What they think of you comes first, then every package they will bring, the changed ones in front. Once they fight your way, the package says best what they think, so it goes first.
+        // What a new kind of unit does is found out by meeting it.
+        var list = Col(12); v.AddChild(Scroll(list)); bool edited = !Thinking && t is { Changes.Count: > 0 }, yours = edited && t!.YourWay; var think = Col(2);
+        if (!Thinking && Look is { Beliefs.Count: > 0 } look) { think.AddChild(MenuParts.Small("What they think you do", MenuParts.Steel, 17)); if (look.Same > 0) think.AddChild(Ui.Label(look.Same == 1 ? "You fought just like the round before. The longer you do, the surer they are of you." : $"You have fought the same way for {look.Same + 1} rounds now, so they are quite sure of you.", 18, null, true)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); }
+        if (Hoped(m) is { Length: > 0 } hoped) think.AddChild(Ui.Label(hoped, 18, Soft, true)); bool any = think.GetChildCount() > 0; if (!any) think.Free(); else if (!yours) list.With(think, new Hairline(Ui.Line)); foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
             if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) { var edit = t?.Changes.Find(c => c.Kind == k)?.Package; list.AddChild(Rules(k, n == 1, edit, null, edited && edit == null, t?.Changes.Find(c => c.Kind == k)?.Was)); } else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
+        if (any && yours) list.With(new Hairline(Ui.Line), think);
     }
     /// <summary>What came of trying their change against you with one habit turned round. It says in plain numbers what would answer it.</summary>
     static string Tested(RivalThought t) => t.If != "" ? $"If {t.If}, it would win {Count(t.IfWon)} rounds of {t.Of}, not {Count(t.With)}." : t.IfWon >= t.Of * .5f ? $"Dropping one habit won't beat it. Whichever they left out, it still won at least {Count(t.IfWon)} rounds of {t.Of}." : "";
-    /// <summary>Whether they were right about the change they brought to the last round.</summary>
+    /// <summary>What they had counted on in the last round, and whether it came true.</summary>
     static string Hoped(RivalMatch m)
     {
-        if (m.Played == 0 || m.Rounds[^1] is not { Hoped: >= 0 } r) return ""; string n = $"{Count(r.Hoped * RivalMind.Checks / 100)} rounds of {RivalMind.Checks}"; bool sure = r.Hoped >= 50;
-        return r.Winner == 1 ? sure ? $"They had counted on winning about {n} like the last one, and this time they were right." : $"In practice they won only {n} like the last one, so it went better than they hoped." : sure ? $"They had counted on winning about {n} like the last one. They are still wrong about something you do." : $"In practice they had won only {n} like the last one, so losing it was no surprise.";
+        if (m.Played == 0 || m.Rounds[^1] is not { Hoped: >= 0 } r) return "";
+        return $"Last round they counted on {Count(r.Hoped * RivalMind.Checks / 100)} wins of {RivalMind.Checks}, and {(r.Winner == 1 ? "won" : r.Winner == 0 ? "lost" : "it ended level")}.{(r.Winner == 0 && r.Hoped >= 75 ? " Something they believe about you may be wrong." : "")}";
     }
 
     /// <summary>Your side: what each squad starts with, the ways to change it, and the way in.</summary>
