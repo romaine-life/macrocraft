@@ -11,25 +11,35 @@ public sealed class Sweep
         public void Set(Package p, float v) { if (Rule < 0) { p.AloneWithin = v; return; } var r = p[Part][Rule]; if (Cond < 0) r.Value = v; else if (Within) r.When[Cond].Within = v; else r.When[Cond].Value = v; }
         public float Get(Package p) { if (Rule < 0) return p.AloneWithin; var r = p[Part][Rule]; return Cond < 0 ? r.Value : Within ? r.When[Cond].Within : r.When[Cond].Value; }
     }
-    public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; readonly CancellationTokenSource _stop = new(); int _done, _played; public Task Work { get; }
+    public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; LabResult?[,]? _again; readonly int _now; readonly CancellationTokenSource _stop = new(); int _done, _played; public Task Work { get; }
     /// <summary>How many fights were really played. It ends below the total where values were given up early.</summary>
     public int Played => Volatile.Read(ref _played);
-    public int Done => Volatile.Read(ref _done); public int Total => Values.Length * Runs; public bool Finished => Work.IsCompletedSuccessfully; public Exception? Error => Work.IsFaulted ? Work.Exception?.GetBaseException() : null;
+    /// <summary>How many new starts the best value and the one in use play, when the first round leaves that one behind.</summary>
+    public int More => 2 * Runs; public bool MakingSure => Volatile.Read(ref _again) != null;
+    public int Done => Volatile.Read(ref _done); public int Total => Values.Length * Runs + (MakingSure ? 2 * More : 0); public bool Finished => Work.IsCompletedSuccessfully; public Exception? Error => Work.IsFaulted ? Work.Exception?.GetBaseException() : null;
 
-    public Sweep(LabFight f, Tuning t, int[] squads, Spot spot, float[] values, int runs = 100) : this(values.Select(v => { var x = f.Snapshot(); foreach (int s in squads) spot.Set(x.Packages[s]!, v); return x; }).ToArray(), t, values, runs) { }
+    public Sweep(LabFight f, Tuning t, int[] squads, Spot spot, float[] values, int runs = 100) : this(values.Select(v => { var x = f.Snapshot(); foreach (int s in squads) spot.Set(x.Packages[s]!, v); return x; }).ToArray(), t, values, runs, Array.FindIndex(values, v => MathF.Abs(v - spot.Get(f.Packages[squads[0]]!)) < .001f)) { }
     /// <summary>The same for anything else that has values: one fight for each, as copies of their own.</summary>
-    /// <param name="sure">With many values most are often hopeless. If this is one of them, every other one stops after a quarter of the starts when it is clearly worse than the best, and only this one always gets them all.</param>
-    public Sweep(LabFight[] fights, Tuning t, float[] values, int runs = 100, int sure = -1)
+    public Sweep(LabFight[] fights, Tuning t, float[] values, int runs = 100, int now = -1, bool early = false) : this(values, now, Fights(fights, t.Clone()), runs, early) { }
+    static Func<int, ulong, CancellationToken, LabResult> Fights(LabFight[] fights, Tuning t) => (v, seed, stop) => fights[v].Run(t, seed, null, stop);
+    /// <param name="now">The value in use, if it is one of them.</param>
+    /// <param name="play">Plays one start with the value in that place.</param>
+    /// <param name="early">With many values most are often hopeless. Every one but the value in use then stops after a quarter of the starts when it is clearly worse than the best.</param>
+    public Sweep(float[] values, int now, Func<int, ulong, CancellationToken, LabResult> play, int runs = 100, bool early = false)
     {
-        Values = values; Runs = runs; _r = new LabResult?[values.Length, runs]; var tuning = t.Clone(); var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
-        // Start by start across all values, so the whole picture sharpens together.
+        Values = values; Runs = runs; _now = now; _r = new LabResult?[values.Length, runs]; var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
+        void Play(LabResult?[,] to, int row, int at, int v, int start) { to[row, at] = play(v, (ulong)start + 1, _stop.Token); Interlocked.Increment(ref _done); Interlocked.Increment(ref _played); }
         Work = Task.Run(() =>
         {
+            // Start by start across all values, so the whole picture sharpens together.
             var on = Enumerable.Range(0, values.Length).ToArray(); for (int s = 0; s < runs; s += 5)
             {
-                if (sure >= 0 && s >= runs / 4) { float best = on.Max(v => Pass(v).Low); var good = on.Where(v => v == sure || Pass(v).High >= best).ToArray(); Interlocked.Add(ref _done, (on.Length - good.Length) * (runs - s)); on = good; }
-                int from = s, n = on.Length * Math.Min(5, runs - s); Parallel.For(0, n, opt, i => { int v = on[i % on.Length], at = from + i / on.Length; _r[v, at] = fights[v].Run(tuning, (ulong)at + 1, null, _stop.Token); Interlocked.Increment(ref _done); Interlocked.Increment(ref _played); });
+                if (early && s >= runs / 4) { float best = on.Max(v => Pass(v).Low); var good = on.Where(v => v == now || Pass(v).High >= best).ToArray(); Interlocked.Add(ref _done, (on.Length - good.Length) * (runs - s)); on = good; }
+                int from = s, n = on.Length * Math.Min(5, runs - s); Parallel.For(0, n, opt, i => { int v = on[i % on.Length], at = from + i / on.Length; Play(_r, v, at, v, at); });
             }
+            // The best of many owes some of its lead to luck: of fourteen values that are all the same, the best leaves a given one clearly behind one time in seven. So its lead has to hold on starts that had no part in picking it.
+            if (now < 0 || !Beats(Best, now)) return; int top = Best; var again = new LabResult?[2, More]; Volatile.Write(ref _again, again);
+            Parallel.For(0, 2 * More, opt, i => Play(again, i % 2, i / 2, i % 2 == 0 ? top : now, runs + i / 2));
         });
     }
     public void Cancel() => _stop.Cancel();
@@ -58,17 +68,20 @@ public sealed class Sweep
     /// Whether one value really did better than another. Both played the same starts, so only the starts where they came out differently count,
     /// and those have to lean one way by more than luck would.
     /// </summary>
-    public bool Beats(int a, int b)
+    public bool Beats(int a, int b) => Beats(_r, a, b);
+    static bool Beats(LabResult?[,] r, int a, int b)
     {
-        int up = 0, down = 0; for (int s = 0; s < Runs; s++) if (_r[a, s] is { } x && _r[b, s] is { } y && x.Passed != y.Passed) { if (x.Passed) up++; else down++; }
+        int up = 0, down = 0; for (int s = 0; s < r.GetLength(1); s++) if (r[a, s] is { } x && r[b, s] is { } y && x.Passed != y.Passed) { if (x.Passed) up++; else down++; }
         return MoreThanLuck(up, down);
     }
+    /// <summary>The value in use fell behind the best one, and then kept up with it on new starts.</summary>
+    bool OnlyLuck => Finished && _again is { } a && !Beats(a, 0, 1);
     /// <summary>Of the starts that came out differently, whether clearly more went one way than the other.</summary>
     public static bool MoreThanLuck(int up, int down) => up - down > 2 * MathF.Sqrt(up + down) && up + down >= 5;
     /// <summary>The value with the best rate, by health left when several tie.</summary>
     public int Best => Enumerable.Range(0, Values.Length).MaxBy(v => (Pass(v).Rate, Health(v)));
     /// <summary>Every value that cannot be told apart from the best one.</summary>
-    public int[] AsGood { get { int b = Best; return Enumerable.Range(0, Values.Length).Where(v => v == b || !Beats(b, v)).ToArray(); } }
+    public int[] AsGood { get { int b = Best; return Enumerable.Range(0, Values.Length).Where(v => v == b || !Beats(b, v) || v == _now && OnlyLuck).ToArray(); } }
 
     /// <summary>What the runs support saying, and no more.</summary>
     public string Verdict(float now, Func<float, string> say)

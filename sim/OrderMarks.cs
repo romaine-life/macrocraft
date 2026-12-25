@@ -114,7 +114,7 @@ public sealed class OrderMarks
     public Sweep Try(LabFight f, Tuning t, int no, float[] seconds, int runs = 100)
     {
         int now = At(no, f.Played!.Moves); if (now < 0) now = All[no].Given;
-        return new(seconds.Select(s => { var x = f.Snapshot(); x.Give(this, new Dictionary<int, int>(f.Played.Moves) { [no] = s < 0 ? -1 : Tick(s) }); return x; }).ToArray(), t, seconds, runs, Array.FindIndex(seconds, s => Tick(s) == now));
+        return new(seconds.Select(s => { var x = f.Snapshot(); x.Give(this, new Dictionary<int, int>(f.Played.Moves) { [no] = s < 0 ? -1 : Tick(s) }); return x; }).ToArray(), t, seconds, runs, Array.FindIndex(seconds, s => Tick(s) == now), true);
     }
 
     /// <summary>What trying every moment showed, and no more than that: when it wins, how that compares with when it was given, and with leaving it out.</summary>

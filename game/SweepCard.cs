@@ -11,7 +11,7 @@ public sealed record SweepAsk(Sweep.Spot Spot, string Phrase, float Min, float M
 /// <summary>Plays the fight with every value of one number and draws how well each did. Clicking a value uses it.</summary>
 public partial class SweepCard : Control
 {
-    readonly Sweep _s; readonly SweepAsk _q; readonly Modal _m; readonly Label _say = Ui.Label("", 21, null, true), _count = Ui.Label("", 17, Ui.Dim); readonly bool _goal; int _hover = -1, _drawn = -1; readonly Button _use;
+    readonly Sweep _s; readonly SweepAsk _q; readonly Modal _m; readonly Label _say = Ui.Label("", 21, null, true), _count = Ui.Label("", 17, Ui.Dim); readonly bool _goal; bool _over; int _hover = -1, _drawn = -1; readonly Button _use;
     const float L = 64, R = 26, T = 16, B = 46;
 
     public static void Open(Node host, SweepAsk q, LabFight f, int[] squads, bool goal) => Open(host, q, new Sweep(f, Profile.Tuning, squads, q.Spot, Sweep.Range(q.Min, q.Max, q.Step, q.Now)), goal);
@@ -24,14 +24,16 @@ public partial class SweepCard : Control
         _use = MenuParts.Go(() => Take(_s.Best), 210, 46, () => (Go, "", true, 0), 22); _use.SizeFlagsVertical = SizeFlags.ShrinkCenter; _use.Visible = false; _count.AutowrapMode = TextServer.AutowrapMode.WordSmart; _count.Fill(); _count.CustomMinimumSize = new(0, 50); _count.VerticalAlignment = VerticalAlignment.Center;
     }
     string Go => _s.Values[_s.Best] < 0 && _q.Never != null ? "Leave it out" : $"Use {Say(_s.Values[_s.Best])}";
+    /// <summary>What it says while the best and the one in use play again.</summary>
+    string Doubt() => $"{(_s.Values[_s.Best] < 0 && _q.Never != null ? "Leaving it out" : Say(_s.Values[_s.Best]))} did better than your {Say(_q.Now)} so far. Both are playing {_s.More} new starts, to see whether that was luck...";
     void Take(int i) { Sfx.Play("click"); _m.Close(); if (MathF.Abs(_s.Values[i] - _q.Now) > .001f) _q.Use(_s.Values[i]); }
     string Say(float v) => v < 0 && _q.Never != null ? _q.Never : _q.Say?.Invoke(v) ?? NumberChip.Text(v) + _q.Unit; string Verdict() => _q.Verdict?.Invoke(_s) ?? _s.Verdict(_q.Now, Say);
     float First => _q.Never == null ? L : L + 106; float X(float v) => v < 0 && _q.Never != null ? L + 34 : First + (Size.X - First - R) * (_q.Max <= _q.Min ? .5f : (v - _q.Min) / (Math.Max(_q.Max, _s.Values[^1]) - _q.Min)); float Y(float p) => T + (Size.Y - T - B) * (1 - p);
 
     public override void _Process(double dt)
     {
-        if (_s.Done == _drawn) return; _drawn = _s.Done; QueueRedraw(); if (_s.Error is { } e) GD.PushError(e.ToString()); bool done = _s.Done == _s.Total;
-        _use.SetMeta("says", Go); _use.Visible = done && !_s.AsGood.Any(i => MathF.Abs(_s.Values[i] - _q.Now) < .001f); _say.Text = done ? Verdict() : _s.Done < _s.Values.Length * 20 ? "Playing..." : "So far: " + Verdict(); _count.Text = $"{(_q.Count != null ? $"{_s.Played} fights{(done ? "" : " so far")}" : done ? $"{_s.Total} fights" : $"{_s.Done} of {_s.Total} fights")}: {_q.Count ?? $"every {_q.Each} plays the same {_s.Runs} starts"}. Shading shows how far luck could move a score. Click a {_q.Each} to use it.";
+        if (_s.Done == _drawn && _s.Work.IsCompleted == _over) return; (_drawn, _over) = (_s.Done, _s.Work.IsCompleted); QueueRedraw(); if (_s.Error is { } e) GD.PushError(e.ToString()); bool done = _s.Finished;
+        _use.SetMeta("says", Go); _use.Visible = done && !_s.AsGood.Any(i => MathF.Abs(_s.Values[i] - _q.Now) < .001f); _say.Text = done ? Verdict() : _s.MakingSure ? Doubt() : _s.Done < _s.Values.Length * 20 ? "Playing..." : "So far: " + Verdict(); _count.Text = $"{(_q.Count != null ? $"{_s.Played} fights{(done ? "" : " so far")}" : done ? $"{_s.Total} fights" : $"{_s.Done} of {_s.Total} fights")}: {_q.Count ?? $"every {_q.Each} plays the same {_s.Runs} starts"}{(_s.MakingSure ? $". The best and yours play {_s.More} more" : "")}. Shading shows how far luck could move a score. Click a {_q.Each} to use it.";
     }
     public override void _GuiInput(InputEvent e)
     {
