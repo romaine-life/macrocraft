@@ -53,19 +53,22 @@ public static class Campaign
         },
     };
 
+    /// <summary>The same brawlers under two flags, and opposite answers. The flags don't take turns: the last wave comes under a hound again, with a ram behind your back.</summary>
     static Scenario ChangeOfPlan() => new()
     {
-        Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32, Table = TableTop.Dusk, Gates = [new(0, 10, 2, 12)], LetPast = 1,
-        Brief = "First brawlers, then rifles, then runners, and a gate behind you. Backing away beats the first wave, gets you shot by the second, and lets the third run past you.",
-        Hint = "Q is Kite, W is Press. Switch as each wave arrives.",
-        Lesson = "Use Kite on the brawlers. Switch to Press for the rifles, because backing away from them only gets you shot. Keep pressing when the runners come: they only want the gate, and only one may get through.", Answers = [Fault.Package, Fault.Planted, Fault.Far, Fault.Goal],
-        Given = { Packages.Kite(), Packages.Press() },
+        Id = "change-of-plan", Title = "Change of plan", Width = 64, Height = 32, Table = TableTop.Dusk,
+        Brief = "The same brawlers, but now every band follows a captain with a flag. A ram charges when you stand your ground. A hound charges when you give ground.",
+        Hint = "Q backs away between shots. W stands and fights. Switch as often as you like: your rules can't read a flag, but you can.",
+        Lesson = "Every captain waits for one mistake, and his flag says which. Find the flag while they're still far off, and don't make it. Then look again: the flags don't take turns.", Answers = [Fault.Horn, Fault.Package, Fault.Planted, Fault.Close, Fault.Far],
+        Given = { Packages.Kite(), Packages.HoldTheLine() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 14, 16) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Brawler, 7, 46, 16) { Attack = new(12, 16), Delay = 1, Package = Packages.Chaser() },
-            new(1, UnitKind.Rifle, 5, 49, 16) { At = 17, Attack = new(1, 16), Package = Packages.PushOn() },
-            new(1, UnitKind.Runner, 3, 49, 16) { At = 34, Attack = new(1, 16), Package = Packages.Raider() },
+            new(0, UnitKind.Rifle, 13, 30, 16) { Group = 1, PerRow = 5 },
+            // Close enough that the first flag can be read before the start. Every band walks the whole lane, so nobody is left standing out of sight.
+            new(1, UnitKind.Brawler, 7, 41.4f, 16) { Attack = new(4, 16), Delay = 5, Package = Packages.Chaser(), Captain = Flag.Ram },
+            new(1, UnitKind.Brawler, 5, 61, 16) { At = 13, Attack = new(4, 16), Package = Packages.Chaser(), Captain = Flag.Hound },
+            new(1, UnitKind.Brawler, 6, 61, 16) { At = 27, Attack = new(4, 16), Package = Packages.Chaser(), Captain = Flag.Hound },
+            new(1, UnitKind.Brawler, 4, 3, 16) { At = 27, Attack = new(60, 16), Delay = 8, Package = Packages.Chaser(), Captain = Flag.Ram },
         },
     };
 

@@ -214,12 +214,15 @@ public partial class BattleScreen : Node3D
     {
         var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
         var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
+        // A captain who is already in sight stands beside the briefing, not under it: his flag is what there is to read before the start.
+        V2? flag = Now.Units.Where((u, i) => u.Captain && u.Team == 1 && Now.Seen[i]).Select(u => (V2?)u.Pos).FirstOrDefault();
         // A base to defend belongs in the picture too, when it fits.
         var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : [];
         foreach (var us in new[] { home, all, first }) for (float zoom = us == home ? 29 : 27; zoom <= 31; zoom += 1)
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
+            if (flag is { } f && View.Screen(f) is var at && at.X > room.End.X - 130) { View.Focus += new Vector2(f.X - View.Ground(new(room.End.X - 130, at.Y)).X, 0); View.PlaceCamera(0); }
             if (us.All(u => room.HasPoint(View.Screen(u.Pos)) && room.HasPoint(View.Screen(u.Pos, 1.2f)))) return;
         }
         var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = 27;

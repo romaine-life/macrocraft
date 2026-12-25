@@ -18,7 +18,6 @@ public static class Solutions
     static readonly Package RiflesFirst = P(T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Lobbed = P(T(Act.AimType, UnitKind.Lobber), V(Act.Chase, 1f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Rule DodgeStraight = R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1));
-    static readonly Package StandForRunners = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 5, UnitKind.Runner)), R(Act.AimNearest), V(Act.Chase, 0.1f, C(Cond.Reloading), C(Cond.EnemyWithin, 5, UnitKind.Runner)), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.NoEnemyWithin, 5, UnitKind.Runner)), R(Act.Shoot));
 
     /// <summary>Shoots whatever comes, stepping to and fro, but never strays from its post.</summary>
     static Package Guard(float leash, params Rule[] first) => P([.. first, R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.HoldStill, C(Cond.NoEnemyWithin, 6)), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot)]);
@@ -36,7 +35,7 @@ public static class Solutions
         ["overrun"] = [new(0, 1, Packages.Kite())],
         ["ring"] = [new(0, 1, Packages.Encircle())],
         ["two-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Guard())],
-        ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(17, 1, Packages.Press()), new(34, 1, StandForRunners)],
+        ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(14, 1, Packages.HoldTheLine()), new(42, 1, Packages.Kite())],
         ["short-leash"] = [new(0, 1, Packages.Guard())],
         ["pick-your-target"] = [new(0, 1, Packages.Press(), new(29, 17)), new(0, 2, OneWord, new(33, 17))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
