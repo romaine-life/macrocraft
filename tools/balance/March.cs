@@ -147,7 +147,6 @@ public static class March
         return 0;
     }
 
-    /// <summary>Everything that must stay true when movement changes: each fight's worked answer wins, each drill's starter fails and its answer passes.</summary>
     /// <summary>One fight or drill, once: how it ends, and how both sides stand every few seconds.</summary>
     static int One(string id, int copy, bool plain)
     {
@@ -157,13 +156,17 @@ public static class March
         var d = Drills.All.First(x => x.Id == id); var r = d.Fight(plain ? null : d.Answer).Run(T, (ulong)copy); Console.WriteLine(r); return 0;
     }
 
+    /// <summary>
+    /// Everything that must stay true when movement changes: each fight's worked answer wins, each drill's starter fails and its answer passes.
+    /// Shares are of shifted starts. Drills are short, so they always get at least 24: one lucky start says nothing.
+    /// </summary>
     static int Check(int copies)
     {
         var bad = new List<string>(); var line = new List<string>();
         foreach (var s in Campaign.All)
         {
             var r = Runner.Map(Enumerable.Range(0, copies + 1).ToList(), i => { Interlocked.Increment(ref Runner.Fights); return Solutions.Run(s, (ulong)Math.Max(1, i), i == 0 ? 0 : .4f, null, Solutions.For[s.Id]).Winner == 0; });
-            bool plain = Solutions.Run(s, 1, 0, _ => null).Winner == 0; line.Add($"{s.Id} {(r[0] ? "W" : "LOST")} {100 * r.Skip(1).Count(x => x) / Math.Max(1, copies)}%{(plain ? " PLAIN WINS" : "")}"); if (!r[0] || plain) bad.Add(s.Id);
+            bool plain = Solutions.Run(s, 1, 0, _ => null).Winner == 0; line.Add($"{s.Id} {(r[0] ? "W" : "LOST")} {r.Skip(1).Count(x => x)}/{copies}{(plain ? " PLAIN WINS" : "")}"); if (!r[0] || plain) bad.Add(s.Id);
         }
         Console.WriteLine("answers: " + string.Join("  ", line)); line.Clear();
         foreach (var s in Challenges.All)
@@ -172,12 +175,13 @@ public static class March
             bool plain = ChallengeSolutions.Run(s, []).Winner == 0; line.Add($"{s.Id} {(r[0] ? "W" : "LOST")} {r.Skip(1).Count(x => x)}/8{(plain ? " PLAIN WINS" : "")}"); if (!r[0] || plain) bad.Add(s.Id);
         }
         Console.WriteLine("goals:   " + string.Join("  ", line)); line.Clear();
+        copies = Math.Max(copies, 24);
         foreach (var d in Drills.All)
         {
             var f = d.Fight(); var g = d.Fight(d.Answer); bool starts = f.Run(T).Passed, ends = g.Run(T).Passed; var all = Runner.Map(Enumerable.Range(0, copies * 2).ToList(), i => (i < copies ? f : g).Run(T, (ulong)(i % copies + 1)).Passed); int x = 100 * all.Take(copies).Count(p => p) / copies, y = 100 * all.Skip(copies).Count(p => p) / copies;
-            line.Add($"{d.Id} {x}/{y}{(starts ? " STARTER PASSES" : "")}{(ends ? "" : " ANSWER FAILS")}"); if (starts || !ends || x > 50 || y < 80) bad.Add("drill " + d.Id);
+            line.Add($"{d.Id} {x}%/{y}%{(starts ? " STARTER PASSES" : "")}{(ends ? "" : " ANSWER FAILS")}"); if (starts || !ends || x > 50 || y < 80) bad.Add("drill " + d.Id);
         }
-        Console.WriteLine("drills:  " + string.Join("  ", line)); Console.WriteLine("broken:  " + (bad.Count == 0 ? "nothing" : string.Join(", ", bad))); return bad.Count;
+        Console.WriteLine("drills:  (how often the starting package passes / the answer passes)  " + string.Join("  ", line)); Console.WriteLine("broken:  " + (bad.Count == 0 ? "nothing" : string.Join(", ", bad))); return bad.Count;
     }
 
     static Vector2 Sum(IEnumerable<Vector2> v) => v.Aggregate(Vector2.Zero, (a, b) => a + b);
