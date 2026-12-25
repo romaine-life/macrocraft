@@ -81,7 +81,7 @@ public partial class AutoPlay : Node
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "frames": AddChild(new FrameTimes(F(arg))); break; // Times the frames of the next N seconds while the script goes on.
             case "set": Options.Script(arg); _wait = .3; break; // set NAME VALUE changes one of the settings, as set detail low, or set calm true.
-            case "boot": Options.InScripts = true; Options.Start(Main.I); _wait = 1; break; // Puts the saved settings to work as the game does when a player starts it, window and frame rate included.
+            case "boot": Options.InScripts = true; Options.Read(); _wait = 1; break; // Puts the saved settings to work as the game does when a player starts it, window and frame rate included.
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;

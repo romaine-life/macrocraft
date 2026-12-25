@@ -55,7 +55,7 @@ public sealed class Options
     /// <summary>For scripted games: one setting by its name, as "detail low" or "cap 60".</summary>
     public static void Script(string line)
     {
-        var ab = line.Split(' ', 2); var p = typeof(Options).GetProperties().FirstOrDefault(p => p.Name.Equals(ab[0], StringComparison.OrdinalIgnoreCase)); if (p == null) { GD.PushError("No such setting: " + line); return; } var t = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType; InScripts = true;
+        var ab = line.Split(' ', 2); var p = typeof(Options).GetProperties().FirstOrDefault(p => p.Name.Equals(ab[0], StringComparison.OrdinalIgnoreCase)); if (p == null) { GD.PushError("No such setting: " + line); return; } var t = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType; if (p.Name is nameof(Cover) or nameof(Cap) or nameof(Sync)) InScripts = true; // Low quality alone must not take the limit off the frames.
         p.SetValue(Now, t.IsEnum ? Enum.Parse(t, ab[1], true) : Convert.ChangeType(ab[1], t, System.Globalization.CultureInfo.InvariantCulture)); if (p.Name == nameof(Cover)) Put(Now.Cover!.Value); Apply();
     }
     /// <summary>Changes the window and remembers it.</summary>
