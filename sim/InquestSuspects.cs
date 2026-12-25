@@ -203,7 +203,7 @@ public sealed partial class Inquest
     void Tell(Story story, Facts f, Suspect? s, Cause? cause, bool close)
     {
         story.Cause = cause; int tag = s?.Tag ?? -1, band = s?.Band ?? -1; if (cause != null) story.AtTurn = cause.Short;
-        if (story.Won) { if (cause == null) return; story.Lines.Clear(); story.Lines.Add("That was close. " + cause.Text); story.Lines.Add($"It turned your way at {Story.Clock(story.TurnedAt)}, with {Story.Heads(_rec.Frames[story.TurnedAt])}."); return; }
+        if (story.Won) { if (cause == null) return; story.Lines.Clear(); story.Lines.Add("That was close. " + cause.Text); if (Slide(f, tag, band, -1) is { } up) { story.TurnedAt = up; story.Lines.Add($"It turned your way at {Story.Clock(up)}, with {Story.Heads(_rec.Frames[up])}."); } else story.Lines.Add($"You lost {(story.Lost == 0 ? "nobody" : story.Lost)} and took down {(story.Killed == 0 ? "nobody" : story.Killed)}."); return; }
         // With nothing proven, the band that cost the most is still a fact. It is told as what happened, not as a reason.
         if (s == null && Met(f, -1) is { Count: > 0 } met) band = met.MaxBy(k => (f.Sum(-1, k).Lost, f.Sum(-1, k).Taken));
         var said = new List<string>(); if (story.Status != null) said.Add(story.Status); bool beaten = !_s.HasObjective || _rec.Frames[^1].Strength0 < .5f * _rec.Frames.Max(x => x.Strength0); string? turn, reached = null;
@@ -246,14 +246,15 @@ public sealed partial class Inquest
     /// Where the squad did not lose that clash, the fight turned somewhere else, so then it is the squad's whole fight that counts, and after that everybody's.
     /// Nothing turned in a fight that stayed level to the end.
     /// </summary>
-    int? Slide(Facts f, int tag, int band) => Slid(f, tag, band) ?? Slid(f, tag, -1) ?? Slid(f, -1, -1);
-    int? Slid(Facts f, int tag, int band)
+    /// <param name="side">1 for when it turned against the player, -1 for when it turned his way.</param>
+    int? Slide(Facts f, int tag, int band, int side = 1) => Slid(f, tag, band, side) ?? Slid(f, tag, -1, side) ?? Slid(f, -1, -1, side);
+    int? Slid(Facts f, int tag, int band, int side)
     {
         var met = f.Clash.Where(x => (tag < 0 || x.Key.Tag == tag) && (band < 0 || x.Key.Band == band)).ToList(); if (met.Count == 0) return null;
         var tags = met.Select(x => x.Key.Tag).ToHashSet(); int from = Math.Clamp(met.Min(x => x.Value.From) - 1, 0, _end), to = Math.Clamp(met.Max(x => x.Value.To), from, _end);
         var us = new float[to - from + 1]; var them = new float[us.Length];
         for (int i = 0; i < us.Length; i++) foreach (var u in _rec.Frames[from + i].Units) { float s = _t[u.Kind].Cost * Math.Max(0, u.Hp / u.MaxHp); if (u.Team == 0 && u.Kind.IsSoldier() && tags.Contains(u.Tag)) us[i] += s; else if (u.Team == 1 && f.BandAt(u.Id) is >= 0 and var k && (band < 0 || k == band)) them[i] += s; }
-        float a = MathF.Max(1, us.Max()), b = MathF.Max(1, them.Max()); var lead = new float[us.Length]; for (int i = 1; i < lead.Length; i++) lead[i] = lead[i - 1] - MathF.Max(0, us[i - 1] - us[i]) / a + MathF.Max(0, them[i - 1] - them[i]) / b;
+        float a = MathF.Max(1, us.Max()), b = MathF.Max(1, them.Max()); var lead = new float[us.Length]; for (int i = 1; i < lead.Length; i++) lead[i] = lead[i - 1] + side * (MathF.Max(0, them[i - 1] - them[i]) / b - MathF.Max(0, us[i - 1] - us[i]) / a);
         float best = lead.Max(), slid = best - lead[^1]; if (slid < .1f) return null; for (int i = lead.Length - 2; i > 0; i--) if (lead[i] >= best - .12f * slid) return from + i; return from;
     }
 }
