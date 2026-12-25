@@ -53,7 +53,7 @@ public partial class GuideGrid : Control
             else if (Strengths.Of(All[a], All[b]) is { } g)
             {
                 // The further from even, the stronger the colour. The number says the same for anyone who cannot tell the two apart.
-                int n = g.All.Wins; float far = MathF.Abs(n - 50) / 50f; var c = new Color("222b33").Lerp(n > 50 ? new("2f6a3f") : new("7d3524"), MathF.Pow(far, .8f)); DrawRect(r, c); DrawRect(new(r.Position.X, r.End.Y - 3, r.Size.X, 3), new(0, 0, 0, .3f)); DrawRect(new(r.Position.X, r.End.Y - 3, r.Size.X * n / 100f, 3), GuideWords.Verdict(n).Tint); string s = $"{n}"; DrawString(Ui.Heading, new(r.Position.X, r.GetCenter().Y + 8), s, HorizontalAlignment.Center, r.Size.X, 23, far > .28f ? Colors.White : new("d5dde2"));
+                int n = g.All.Wins; float far = MathF.Abs(n - 50) / 50f; var c = new Color("222b33").Lerp((n > 50 ? Ui.Good : Ui.Bad).Darkened(.46f), MathF.Pow(far, .8f)); DrawRect(r, c); DrawRect(new(r.Position.X, r.End.Y - 3, r.Size.X, 3), new(0, 0, 0, .3f)); DrawRect(new(r.Position.X, r.End.Y - 3, r.Size.X * n / 100f, 3), GuideWords.Verdict(n).Tint); string s = $"{n}"; DrawString(Ui.Heading, new(r.Position.X, r.GetCenter().Y + 8), s, HorizontalAlignment.Center, r.Size.X, 23, far > .28f ? Colors.White : new("d5dde2"));
             }
             else { DrawRect(r, new("161c21")); DrawString(f, new(r.Position.X, r.GetCenter().Y + 7), "?", HorizontalAlignment.Center, r.Size.X, 18, Ui.Quiet); }
             if ((a, b) == _at) { DrawRect(r.Grow(1), Ui.Accent, false, 2); } else if ((a, b) == _on) DrawRect(r, Colors.White, false, 1);

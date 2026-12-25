@@ -57,7 +57,7 @@ public partial class GuideCharge : Control
     public override void _Process(double d) => QueueRedraw();
     public override void _Draw()
     {
-        var t = Profile.Tuning; var f = ThemeDB.FallbackFont; var parts = new (string Name, string Says, float Long, Color C)[] { ("He watches", "", t.HornPatience, new("566673")), ("Horn up", "act now", t.HornRaise, new("e8b95a")), ("Charge", $"{t.ChargeSpeed:0.#}x as fast, half hurt", t.ChargeTime, new("c4492b")), ("Worn out", "strike now", t.WornTime, new("5f9f5b")) };
+        var t = Profile.Tuning; var f = ThemeDB.FallbackFont; var parts = new (string Name, string Says, float Long, Color C)[] { ("He watches", "", t.HornPatience, new("566673")), ("Horn up", "act now", t.HornRaise, new("e8b95a")), ("Charge", $"{t.ChargeSpeed:0.#}x as fast, half hurt", t.ChargeTime, Ui.Bad.Darkened(.15f)), ("Worn out", "strike now", t.WornTime, Ui.Good.Darkened(.2f)) };
         if (t.ChargeGuard is < .45f or > .55f) parts[2].Says = $"{t.ChargeSpeed:0.#}x as fast"; float all = parts.Sum(p => p.Long), x = 0, wide = Size.X - 9; const float y = 34, h = 26;
         for (int i = 0; i < parts.Length; i++)
         {
