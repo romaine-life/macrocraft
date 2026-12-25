@@ -54,6 +54,8 @@ else
   fi
 fi
 [ -s "$log" ] || { echo "The game did not start"; exit 1; }
+# Where nothing is drawn there is no clipboard, and the engine says so whenever somebody pastes into a text field. That is no mistake of the game, and every other error still counts.
+[ -n "${BLIND:-}" ] && sed -i '/^ERROR: Clipboard is not supported by this display server/,+1d' "$log"
 grep -vE '^\s*$|Vulkan|Godot Engine|macrocraft: boot|dbind-WARNING' "$log" | head -"${SAY:-40}"
 [ "$code" -eq 124 ] && echo "TIMED OUT"
 grep -qE 'ERROR|Exception' "$log" && exit 1
