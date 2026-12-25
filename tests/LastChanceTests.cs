@@ -106,6 +106,8 @@ public class LastChanceTests
     {
         Assert.Null(LastChance.Sure(100, (at, _) => at == 100)); Assert.Null(LastChance.Sure(100, (at, _) => at is >= 92 and <= 108));
         Assert.Equal((90, 100), LastChance.Sure(100, (at, _) => at is >= 90 and <= 110));
+        // One moment that loses, in the third of a second before, moves it forward to where every single one wins.
+        Assert.Equal((80, 105), LastChance.Sure(100, (at, _) => at is >= 80 and <= 120 and not 107));
         // Winning in most of the nudged copies is enough, winning in half of them is not.
         Assert.Equal((80, 110), LastChance.Sure(100, (at, copy) => at is >= 80 and <= 120 && copy <= LastChance.Enough)); Assert.Null(LastChance.Sure(100, (at, copy) => at is >= 80 and <= 120 && copy < LastChance.Enough));
         // The very first moment has nothing before it, and a long run of winning moments does not mean going back to its beginning.
@@ -131,6 +133,14 @@ public class LastChanceTests
     public void SaysSoWhenNoKeyWouldHaveDone()
     {
         var s = Sleepers(1, 12); var lost = Play(s); Assert.Null(new LastChance(new(s, new Tuning(), lost.Log, [Awake, Coward])).Look());
+    }
+
+    /// <summary>Somebody who keeps putting the squad back to sleep would undo any press, so the result has to ask for hands off. It only does so when it must.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public void AsksForHandsOffOnlyWhenTheOldHandsWouldUndoIt(bool toTheEnd)
+    {
+        var s = Sleepers(); var lost = Play(s, w => { if (w.Tick % 20 == 10 && (toTheEnd || w.Tick < 60)) w.Issue(Pack(Mine(w), Asleep)); }); Assert.Equal(1, lost.Winner);
+        var search = new LastChance(new(s, new Tuning(), lost.Log, [Awake, Asleep])); var c = search.Look(); Assert.NotNull(c); Assert.Equal("Awake", c.Package!.Name); Assert.Equal(toTheEnd, c.HandsOff); Assert.True(search.Holds(c));
     }
 
     [Fact]
@@ -162,11 +172,11 @@ public class LastChanceTests
         try { new LastChance(new(s, new Tuning(), lost.Log, Packages.Starter())).Look(stop.Token); } catch (OperationCanceledException) { } Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
     }
 
-    /// <summary>In real fights, whichever way they go: whatever the search promises has to come true when the fight is played from the start.</summary>
-    [Theory, InlineData("change-of-plan"), InlineData("habits"), InlineData("false-face"), InlineData("follow-the-ring")]
+    /// <summary>In real fights, whichever way they go: whatever the search promises has to come true when the fight is played from the start, at any moment it was promised for.</summary>
+    [Theory, InlineData("three-fronts"), InlineData("the-big-one"), InlineData("change-of-plan"), InlineData("habits"), InlineData("false-face"), InlineData("follow-the-ring")]
     public void PromisesComeTrueInRealFights(string id)
     {
         var s = Find(id); var t = new Tuning(); var w = s.Build(t); var keys = Packages.Starter().Take(4).ToList(); w.Issue(Pack(Mine(w), keys[0])); while (w.Winner < 0) { if (w.Tick % 45 == 0) foreach (var g in w.Units.Where(u => u.Team == 0 && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag)) w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), w.Units.Where(u => u.Team == 1).Select(u => u.Pos).DefaultIfEmpty(g.First().Pos).MinBy(p => Vector2.Distance(p, g.First().Pos)))); w.Step(); }
-        if (w.Winner == 0) return; var search = new LastChance(new(s, t, w.Log, keys)); if (search.Look() is { } c) Assert.True(search.Holds(c));
+        if (w.Winner == 0) return; var search = new LastChance(new(s, t, w.Log, keys)); if (search.Look() is not { } c) return; Assert.InRange(c.Last - c.From, Math.Min(c.Last, LastChance.Slack), 75); Assert.True(search.Holds(c)); Assert.True(search.Holds(c, Enumerable.Range(c.From, c.Last - c.From).Where(at => at % 3 == 1).ToArray()));
     }
 }

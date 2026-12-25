@@ -24,6 +24,8 @@ public sealed class LastChance
     public const int Copies = 7, Enough = 5; const float Nudge = .2f;
     /// <summary>Taking over starts at most this long before the moment.</summary>
     const int Lead = 75;
+    /// <summary>"Then hands off" is one more thing to understand, so it has to buy the player at least a second.</summary>
+    const int Simpler = World.Rate; static int Worth(Chance c) => c.Last - (c.HandsOff ? Simpler : 0);
     /// <summary>Threads to search on. The game has the PC first.</summary>
     const int Threads = 4;
 
@@ -54,10 +56,11 @@ public sealed class LastChance
             var map = new Map(w.Map.Width, w.Map.Height, w.Map.Walls); int n;
             while ((n = Interlocked.Increment(ref next)) < jobs.Count)
             {
-                var (tick, t) = jobs[n]; var beat = all ? Volatile.Read(ref t.Chance) : Volatile.Read(ref _best); if (beat != null && tick + Grid <= beat.Last) { if (all) continue; return; }
-                if (Wins(map, t, tick) && Sure(tick, (at, copy) => Wins(map, t, at, copy), beat?.Last ?? 0) is { } x) Keep(new(x.From, x.Last, t.Squad, t.Package, t.HandsOff), t);
+                var (tick, t) = jobs[n]; var beat = all ? Volatile.Read(ref t.Chance) : Volatile.Read(ref _best); int better = beat == null ? 0 : Worth(beat) + (t.HandsOff ? Simpler : 0); if (beat != null && tick + Grid <= better) continue;
+                if (Wins(map, t, tick) && Sure(tick, (at, copy) => Wins(map, t, at, copy), better) is { } x) Keep(new(x.From, x.Last, t.Squad, t.Package, t.HandsOff), t);
             }
         }, stop);
+        if (_best is { } f) _best = f with { From = Solid(f) };
         if (_best is { } b && !Holds(b)) throw new InvalidOperationException("The last chance did not hold when it was played from the start."); return _best;
     }
 
@@ -87,6 +90,14 @@ public sealed class LastChance
         bool won = on && w.Winner == 0; t.Won[tick * (Copies + 1) + copy] = won; if (won && copy == 0) lock (t) t.LastWin = Math.Max(t.LastWin, tick); return won;
     }
 
+    /// <summary>The first moment from which every single one up to the last wins. In a wild fight the odd one in between does not, and somebody who finds the key has to win with it.</summary>
+    int Solid(Chance c)
+    {
+        var t = Tries.Find(t => t.Squad == c.Squad && ReferenceEquals(t.Package, c.Package) && t.HandsOff == c.HandsOff)!; int next = c.Last + 1, first = c.From;
+        SideWork.For(Math.Min(SideWork.Threads, Threads), _ => { var map = new Map(Book.Fight.Width, Book.Fight.Height, Book.Fight.Walls); int at; while ((at = Interlocked.Decrement(ref next)) >= Volatile.Read(ref first)) if (!Wins(map, t, at)) lock (t) first = Math.Max(first, at + 1); }, _stop);
+        return first;
+    }
+
     /// <summary>The key press itself, or null if it would change nothing.</summary>
     Command? Press(World w, int? squad, Package? p)
     {
@@ -101,7 +112,7 @@ public sealed class LastChance
 
     /// <summary>
     /// Starting from a tick that wins, finds how long before and after it the same press still does, and the last moment that is no fluke:
-    /// it wins a third of a second to either side, and in most of the nudged copies. From there back it wins all the way to From.
+    /// it wins a third of a second to either side, at every single moment in the third of a second before, and in most of the nudged copies. From there back it wins all the way to From.
     /// </summary>
     /// <param name="wins">Whether pressing at this tick wins. The second number is a nudged copy, or zero for the fight as it was.</param>
     /// <param name="better">Moments before this one are of no interest.</param>
@@ -111,14 +122,15 @@ public sealed class LastChance
         // Before the fight starts there is no such thing as too early.
         for (int m = hi - Slack; m >= better && (m >= lo + Slack || lo == 0); m -= Fine)
         {
-            int won = 0; for (int c = 1; c <= Copies && won < Enough && won + Copies - c + 1 >= Enough; c++) if (wins(m, c)) won++; if (won >= Enough) return (Math.Max(lo, m - Lead), m);
+            int won = 0; for (int c = 1; c <= Copies && won < Enough && won + Copies - c + 1 >= Enough; c++) if (wins(m, c)) won++;
+            if (won >= Enough && Enumerable.Range(Math.Max(0, m - Slack), Math.Min(m, Slack)).All(at => wins(at, 0))) return (Math.Max(lo, m - Lead), m);
         }
         return null;
     }
 
     void Keep(Chance found, Try t) { lock (Tries) { if (t.Chance == null || found.Last > t.Chance.Last) Volatile.Write(ref t.Chance, found); if (_best == null || Better(found, _best)) Volatile.Write(ref _best, found); } }
-    /// <summary>Later is better. Between equals: without conditions, then one squad rather than all, then the first key. So threads finishing in another order change nothing.</summary>
-    bool Better(Chance a, Chance b) => a.Last != b.Last ? a.Last > b.Last : Rank(a) < Rank(b);
+    /// <summary>Later is better, but one without conditions is worth a second. Between equals: without conditions, then one squad rather than all, then the first key. So threads finishing in another order change nothing.</summary>
+    bool Better(Chance a, Chance b) => Worth(a) != Worth(b) ? Worth(a) > Worth(b) : Rank(a) < Rank(b);
     int Rank(Chance c) => (c.HandsOff ? 10000 : 0) + Tries.FindIndex(t => t.Squad == c.Squad && ReferenceEquals(t.Package, c.Package) && t.HandsOff == c.HandsOff);
 
     // ---------------------------------------------------------------- trying it
@@ -130,10 +142,11 @@ public sealed class LastChance
     }
     /// <summary>The key press that wins, ready to be given.</summary>
     public Command? Answer(World w, Chance c) => Press(w, c.Squad, c.Package);
-    /// <summary>Presses the key the way the player will: at the first moment, with the clock standing still, and at the last. Both have to win.</summary>
-    public bool Holds(Chance c)
+    /// <summary>Presses the key the way the player will, playing the fight from the start: at the first moment, with the clock standing still, and at the last. Both have to win.</summary>
+    /// <param name="moments">Other moments to press it at instead.</param>
+    public bool Holds(Chance c, params int[] moments)
     {
-        foreach (int at in new[] { c.From, c.Last })
+        foreach (int at in moments.Length > 0 ? moments : [c.From, c.Last])
         {
             var (w, e) = Open(c); while (w.Tick < at && w.Winner < 0) { w.Step(); e.Give(w); } if (w.Winner >= 0 || Answer(w, c) is not { } press) return false;
             w.Issue(press); e.Took(press); w.Flush(); while (w.Winner < 0) { w.Step(); e.Give(w); _stop.ThrowIfCancellationRequested(); } if (w.Winner != 0) return false;

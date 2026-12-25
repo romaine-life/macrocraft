@@ -21,7 +21,12 @@ public partial class BattleScreen
     public bool Trying => _echo != null; /// <summary>The game is showing the press itself.</summary>
     public bool Showing { get; private set; }
     /// <summary>What has been ordered in this try, in words that fit the moment it was ordered.</summary>
-    public IReadOnlyList<(Command Cmd, string Words)> TriedWith => _mine; void Took(Command c) { if (_echo == null) return; _echo.Took(c); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind.ToString())); }
+    public IReadOnlyList<(Command Cmd, string Words)> TriedWith => _mine; void Took(Command c)
+    {
+        if (_echo == null) return; if (!_showing) Showing = false; // The player steps in, so from here on it is their try.
+        _echo.Took(c); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind switch { OrderKind.Move => "Move", OrderKind.Hold => "Hold", OrderKind.Idle => "Stop", OrderKind.Ability => "Ability", _ => "Attack" }));
+    }
+    bool _showing;
     /// <summary>On the result of a try, Enter goes back for another one.</summary>
     public bool EnterTries => Trying && Over && (World.Winner != 0 || Showing);
 
@@ -61,7 +66,7 @@ public partial class BattleScreen
     void EchoStep()
     {
         if (_echo == null) return; _echo.Give(World); if (!Showing || Lost?.Found is not { } c || World.Tick != c.Last || Lost.Search.Answer(World, c) is not { } press) return;
-        Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; Give(press); Sfx.Play("package");
+        Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; _showing = true; Give(press); _showing = false; Sfx.Play("package");
     }
     /// <summary>The clock stands still for a moment at the press that is being shown, so that it can be seen.</summary>
     bool Held => _held > 0; public void HoldStill(double dt) { if (Held) _held -= dt; }
@@ -90,10 +95,12 @@ public partial class ChanceBar : Drawn
     public override void _UnhandledKeyInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter } && Modal.Top == null && B.Trying && !B.Over && !B.Replaying) { B.TryChance(); GetViewport().SetInputAsHandled(); } }
     public override void _Draw()
     {
-        if (!B.Trying || B.Over || B.Replaying || B.Lost?.Found is not { } c) return; int now = B.World.Tick; float left = (c.Last - now) * World.Dt; bool start = B.Paused && now == c.From, touched = B.TriedWith.Count > 0;
-        string? line = B.Showing ? touched ? B.TriedWith[0].Words : "Watch this" : touched ? null : left >= 0 ? "One key press here wins it. Which one?" : "Too late now. Enter goes back.", more = start && !B.Showing ? $"Your other orders come by themselves. {Keys.Map.Cap("pause")} to go on." : null; if (line == null) return;
-        float w = Math.Max(Wide(line, 22), more == null ? 0 : Wide(more, 16)) + 44, x = Size.X / 2 - w / 2, h = more == null ? 42 : 66; Back(new(x, 0, w, h)); Text(new(Size.X / 2, 29), line, 22, B.Showing || left < 0 ? Ui.Text : Ui.Accent, -1, HorizontalAlignment.Center); if (more != null) Text(new(Size.X / 2, 53), more, 16, Ui.Dim, -1, HorizontalAlignment.Center);
-        if (left >= 0) { float k = Math.Clamp(left / Math.Max(World.Dt, (c.Last - c.From) * World.Dt), 0, 1); DrawRect(new(x + 1, h - 4, (w - 2) * k, 3), Ui.Accent); }
+        if (!B.Trying || B.Over || B.Replaying || B.Lost?.Found is not { } c) return; int now = B.World.Tick; float left = (c.Last - now) * World.Dt; var did = B.TriedWith; bool open = did.Count == 0 && left >= 0;
+        // Going back is always one key away, so a guess costs a few seconds and no more.
+        string line = did.Count > 0 ? did.Count == 1 ? did[0].Words : $"{did.Count} orders" : B.Showing ? "Watch this" : open ? $"One key press here{(c.HandsOff ? ", then hands off," : "")} wins it. Which one?" : "Too late now";
+        string? more = B.Showing ? null : open ? B.Paused && now == c.From ? $"Your other orders come by themselves. {Keys.Map.Cap("pause")} to go on." : null : "Enter goes back";
+        float w = Math.Max(Wide(line, 22), more == null ? 0 : Wide(more, 16)) + 44, x = Size.X / 2 - w / 2, h = more == null ? 42 : 66; Back(new(x, 0, w, h)); Text(new(Size.X / 2, 29), line, 22, open || B.Showing && did.Count > 0 ? Ui.Accent : Ui.Text, -1, HorizontalAlignment.Center); if (more != null) Text(new(Size.X / 2, 53), more, 16, Ui.Dim, -1, HorizontalAlignment.Center);
+        if (open) { float k = Math.Clamp(left / Math.Max(World.Dt, (c.Last - c.From) * World.Dt), 0, 1); DrawRect(new(x + 1, h - 4, (w - 2) * k, 3), Ui.Accent); }
     }
 }
 
