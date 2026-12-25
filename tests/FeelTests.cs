@@ -97,31 +97,45 @@ public class StoryTests(ITestOutputHelper log)
         var (s, r, _) = Play(Campaign.All.First(x => x.Id == "overrun"), _ => { }); var line = s.Lines.First(l => l.StartsWith("Brawlers reached")); var m = System.Text.RegularExpressions.Regex.Match(line, @"at 0:(\d\d) with all (\d+)");
         var at = r.Frames.First(f => f.Events.Any(e => e.Kind == EvKind.Hit && f.Units.Any(u => u.Id == e.Unit && u.Team == 0))); Assert.Equal(at.Tick / World.Rate, int.Parse(m.Groups[1].Value)); Assert.Equal(at.Units.Count(u => u.Team == 1), int.Parse(m.Groups[2].Value)); Assert.Equal(r.Frames[0].Units.Count(u => u.Team == 1), int.Parse(m.Groups[2].Value));
     }
+    /// <summary>A campaign fight attacked straight ahead with one of the packages it hands out, or with none.</summary>
+    /// <param name="Us">What each side lost from the turn on, as a share of the most it ever had.</param>
+    sealed record Straight(Scenario Sc, Package? P, Story S, float Us, float Them, int Winner, float Time, int Left, IReadOnlyList<World.Passed> Through);
+    /// <summary>All of them, each played once and looked at by the two tests below.</summary>
+    static readonly Lazy<List<Straight>> Straights = new(() =>
+    {
+        var all = Campaign.All.SelectMany(sc => sc.Given.Append(null).Select(p => (sc, p))).ToList(); var got = new Straight[all.Count];
+        Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(Enumerable.Range(0, all.Count), System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering), n =>
+        {
+            var (sc, p) = all[n]; var (s, r, w) = Play(sc, w => { Give(w, p); w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
+            float Lost(Func<Frame, float> of) { float sum = 0; for (int i = s.TurnedAt + 1; i < r.Frames.Count; i++) sum += MathF.Max(0, of(r.Frames[i - 1]) - of(r.Frames[i])); return sum / r.Frames.Max(of); }
+            got[n] = new(sc, p, s, Lost(f => f.Strength0), Lost(f => f.Strength1), w.Winner, w.Time, w.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), w.Through);
+        });
+        return [.. got];
+    });
     [Fact] public void TheTurnAlwaysGoesAgainstTheLoser()
     {
-        Parallel.ForEach(Campaign.All.SelectMany(sc => sc.Given.Append(null).Select(p => (sc, p))), x =>
+        foreach (var x in Straights.Value)
         {
-            var (s, r, w) = Play(x.sc, w => { Give(w, x.p); w.Issue(new(0, OrderKind.Attack, Mine(w), new(x.sc.Width * .7f, x.sc.Height / 2))); });
+            var s = x.S;
             foreach (var l in s.Lines) { Assert.DoesNotContain(" 1 seconds", l); Assert.DoesNotContain("  ", l); Assert.EndsWith(".", l); }
             // A fight lost at the gate turned when the first of them was about to go through, whoever was winning elsewhere.
-            if (w.Through.Count > x.sc.LetPast) { Assert.InRange(s.TurnedAt, 0, w.Through[0].Tick); Assert.Contains("through the gate", s.Lines[0]); return; }
-            // What each side lost from there on, as a share of the most it ever had. Where the card is about one squad or one attack, HonestCardTests looks at just that.
-            float Lost(Func<Frame, float> of) { float sum = 0; for (int i = s.TurnedAt + 1; i < r.Frames.Count; i++) sum += MathF.Max(0, of(r.Frames[i - 1]) - of(r.Frames[i])); return sum / r.Frames.Max(of); }
-            float us = Lost(f => f.Strength0), them = Lost(f => f.Strength1);
+            if (x.Through.Count > x.Sc.LetPast) { Assert.InRange(s.TurnedAt, 0, x.Through[0].Tick); Assert.Contains("through the gate", s.Lines[0]); continue; }
+            // Where the card is about one squad or one attack, HonestCardTests looks at just that.
+            float us = x.Us, them = x.Them;
             // Out of time while they were losing more than we were: nothing turned, so the card must not say it did.
-            if (!s.Won && s.Lines[0].StartsWith("Time ran out") && them >= us) { Assert.True(x.sc.TimeLimit > 0 && w.Time >= x.sc.TimeLimit - .1f, s.Lines[0]); Assert.DoesNotContain(s.Lines, l => l.Contains("It turned")); return; }
-            if (s.Cause is not { Band: >= 0 } and not { Squad: > 0 } && !s.Lines.Any(l => l.Contains("did the most harm"))) Assert.True(s.Won ? them > us : us > them, $"{x.sc.Id} with {x.p?.Name ?? "nothing"} turned at {s.TurnedAt / World.Rate}: we lost {us:0%} from there on, they lost {them:0%}. {string.Join(" / ", s.Lines)}");
-        });
+            if (!s.Won && s.Lines[0].StartsWith("Time ran out") && them >= us) { Assert.True(x.Sc.TimeLimit > 0 && x.Time >= x.Sc.TimeLimit - .1f, s.Lines[0]); Assert.DoesNotContain(s.Lines, l => l.Contains("It turned")); continue; }
+            if (s.Cause is not { Band: >= 0 } and not { Squad: > 0 } && !s.Lines.Any(l => l.Contains("did the most harm"))) Assert.True(s.Won ? them > us : us > them, $"{x.Sc.Id} with {x.P?.Name ?? "nothing"} turned at {s.TurnedAt / World.Rate}: we lost {us:0%} from there on, they lost {them:0%}. {string.Join(" / ", s.Lines)}");
+        }
     }
     [Fact] public void NumbersAddUp()
     {
-        foreach (var said in Campaign.All.AsParallel().AsOrdered().Select(sc =>
+        foreach (var x in Straights.Value)
         {
-            var (s, r, w) = Play(sc, w => { Give(w, sc.Given[0]); w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
+            var s = x.S;
             Assert.InRange(s.Lines.Count, 1, 2); Assert.All(s.Squads, q => { Assert.InRange(q.Fighting + q.Moving + q.Backing + q.Waiting, 0, 1.001f); Assert.InRange(q.Left, 0, q.Size); });
-            Assert.Equal(w.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), s.Squads.Sum(q => q.Left));
-            return $"{sc.Id} winner {w.Winner}: {string.Join(" / ", s.Lines)}" + string.Concat(s.Squads.Select(q => $"\n   {q.Name} {q.Package} {q.Left}/{q.Size} dealt {q.Dealt:0} took {q.Taken:0} fight {q.Fighting:P0} move {q.Moving:P0} back {q.Backing:P0} wait {q.Waiting:P0} shots {q.Shots}"));
-        })) log.WriteLine(said);
+            Assert.Equal(x.Left, s.Squads.Sum(q => q.Left));
+            log.WriteLine($"{x.Sc.Id} with {x.P?.Name ?? "nothing"}, winner {x.Winner}: {string.Join(" / ", s.Lines)}" + string.Concat(s.Squads.Select(q => $"\n   {q.Name} {q.Package} {q.Left}/{q.Size} dealt {q.Dealt:0} took {q.Taken:0} fight {q.Fighting:P0} move {q.Moving:P0} back {q.Backing:P0} wait {q.Waiting:P0} shots {q.Shots}")));
+        }
     }
     [Fact] public void TheCameraGoesToAClashAndNotBetweenTwo()
     {

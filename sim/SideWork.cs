@@ -5,6 +5,8 @@ namespace Macrocraft.Sim;
 public static class SideWork
 {
     public static int Threads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+    /// <summary>Whether it steps back for everything else on the PC. Tests switch this off: they have no game beside them, and on a busy PC they would hardly get anywhere.</summary>
+    public static bool Polite = true;
 
     /// <summary>Does every job from 0 to count and waits for them. Once told to stop it starts no more, and throws when the last one is out.</summary>
     public static void For(int count, Action<int> work, CancellationToken stop = default)
@@ -20,6 +22,6 @@ public static class SideWork
     }
 
     // .NET does not pass thread priorities on to Linux, where a thread can only lower its own.
-    static void Lower() { if (OperatingSystem.IsLinux()) try { Nice(10); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { } }
+    static void Lower() { if (Polite && OperatingSystem.IsLinux()) try { Nice(10); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { } }
     [DllImport("libc", EntryPoint = "nice")] static extern int Nice(int more);
 }

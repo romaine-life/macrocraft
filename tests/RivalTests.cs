@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices; using System.Text.RegularExpressions; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions;
 public class RivalTests(ITestOutputHelper log)
 {
-    static readonly Tuning T = new(); static RivalTests() => SideWork.Threads = Math.Max(1, Environment.ProcessorCount);
+    static readonly Tuning T = new();
 
     // ------------------------------------------------------------------ matches played once and looked at by several tests
 
@@ -236,8 +236,8 @@ public class RivalTests(ITestOutputHelper log)
 
     [Fact] public void SideWorkKeepsToItsShareOfThePc()
     {
-        int was = SideWork.Threads; SideWork.Threads = 3; int now = 0, most = 0; var done = new int[200]; int mine = OperatingSystem.IsLinux() ? GetPriority(0, 0) : 0, lowest = 99;
-        SideWork.For(200, i => { int n = Interlocked.Increment(ref now); lock (done) { most = Math.Max(most, n); if (OperatingSystem.IsLinux()) lowest = Math.Min(lowest, GetPriority(0, 0)); } Thread.Sleep(1); Interlocked.Increment(ref done[i]); Interlocked.Decrement(ref now); }); SideWork.Threads = was;
+        int was = SideWork.Threads; SideWork.Threads = 3; SideWork.Polite = true; int now = 0, most = 0; var done = new int[200]; int mine = OperatingSystem.IsLinux() ? GetPriority(0, 0) : 0, lowest = 99;
+        SideWork.For(200, i => { int n = Interlocked.Increment(ref now); lock (done) { most = Math.Max(most, n); if (OperatingSystem.IsLinux()) lowest = Math.Min(lowest, GetPriority(0, 0)); } Thread.Sleep(1); Interlocked.Increment(ref done[i]); Interlocked.Decrement(ref now); }); SideWork.Threads = was; SideWork.Polite = false;
         Assert.All(done, d => Assert.Equal(1, d)); Assert.InRange(most, 1, 3); if (OperatingSystem.IsLinux()) { log.WriteLine($"niceness {mine} here, {lowest} or more there"); Assert.True(lowest > mine || mine >= 19); }
         Assert.Throws<InvalidOperationException>(() => SideWork.For(10, i => { if (i == 4) throw new InvalidOperationException(); }));
     }

@@ -80,7 +80,7 @@ public class LabTests(ITestOutputHelper log)
 
     static void SameMind(IEnumerable<Thinking> all, Frame f, string where)
     {
-        foreach (var th in all) { int i = Array.FindIndex(f.Units, u => u.Id == th.Unit); if (i < 0 || f.Units[i].Package == null) continue; var u = f.Units[i]; Assert.True(u.Rule == th.Follow && (u.Rule < 0 || u.Part == th.FollowPart), $"{where} tick {f.Tick} {u.Kind}: did {u.Part} {u.Rule}, explained {th.FollowPart} {th.Follow}. {th.Doing}"); Honest(th, where, f.Tick); }
+        foreach (var th in all) { int i = Array.FindIndex(f.Units, u => u.Id == th.Unit); if (i < 0 || f.Units[i].Package == null) continue; var u = f.Units[i]; if (u.Rule != th.Follow || (u.Rule >= 0 && u.Part != th.FollowPart)) Assert.Fail($"{where} tick {f.Tick} {u.Kind}: did {u.Part} {u.Rule}, explained {th.FollowPart} {th.Follow}. {th.Doing}"); Honest(th, where, f.Tick); }
     }
     /// <summary>A followed rule must have everything its sentence asks for, and a skipped one must show what was missing.</summary>
     static readonly Dictionary<string, int> Odd = new();
@@ -88,11 +88,11 @@ public class LabTests(ITestOutputHelper log)
     {
         foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < th[part].Length; i++)
         {
-            var t = th[part][i]; var r = th.Package![part][i]; string Say() => $"{where} tick {tick} {th.Kind}: \"{RuleText.Describe(r)}\" was {t.Verdict}: {string.Join(", ", t.Conds.Select(c => $"{c.Holds} ({c.Now})"))} {t.Why}";
+            var t = th[part][i]; var r = th.Package![part][i]; void Must(bool ok) { if (!ok) Assert.Fail($"{where} tick {tick} {th.Kind}: \"{RuleText.Describe(r)}\" was {t.Verdict}: {string.Join(", ", t.Conds.Select(c => $"{c.Holds} ({c.Now})"))} {t.Why}"); } // The words are only put together when something is wrong. This runs for every rule of every unit in every step.
             // "Keep at it for 3 seconds" means exactly that the conditions no longer matter for so long, and then the explanation must say so.
             bool kept = r.For > 0 && (t.Why.StartsWith("Keeping at it for ") || t.Why.StartsWith("Still on for "));
-            if (kept) { } else if (t.Verdict is Verdict.Followed or Verdict.Picked) Assert.True(t.Conds.All(c => c.Holds), Say()); else if (t.Verdict == Verdict.NotMet) Assert.True(t.Conds.Any(c => !c.Holds), Say()); else if (t.Verdict == Verdict.NothingToDo) { Assert.True(t.Conds.All(c => c.Holds), Say()); lock (Odd) { string k = $"{r.Do}: {t.Why}"; Odd[k] = Odd.GetValueOrDefault(k) + 1; } }
-            if (t.Conds.Length > 0) Assert.Equal(r.When.Count + RuleText.Needs(r).Length, t.Conds.Length); Assert.All(t.Conds, c => Assert.True(c.Now != "" || r.When.Any(w => w.Kind == Cond.Always), Say()));
+            if (kept) { } else if (t.Verdict is Verdict.Followed or Verdict.Picked) Must(t.Conds.All(c => c.Holds)); else if (t.Verdict == Verdict.NotMet) Must(t.Conds.Any(c => !c.Holds)); else if (t.Verdict == Verdict.NothingToDo) { Must(t.Conds.All(c => c.Holds)); lock (Odd) { string k = $"{r.Do}: {t.Why}"; Odd[k] = Odd.GetValueOrDefault(k) + 1; } }
+            if (t.Conds.Length > 0) Assert.Equal(r.When.Count + RuleText.Needs(r).Length, t.Conds.Length); foreach (var c in t.Conds) Must(c.Now != "" || r.When.Any(w => w.Kind == Cond.Always));
         }
     }
 
@@ -115,26 +115,27 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void TheExplanationAlwaysMatchesWhatTheUnitDid()
     {
-        foreach (var (name, f) in Drills.All.SelectMany(d => new[] { (d.Id, d.Fight()), (d.Id + "+", d.Fight(d.Answer)) }).Concat(Campaign.All.Where(s => s.Id != "three-fronts").Select(s => (s.Id, new LabFight(s)))).Concat(Every()))
+        Parallel.ForEach(Drills.All.SelectMany(d => new[] { (d.Id, d.Fight()), (d.Id + "+", d.Fight(d.Answer)) }).Concat(Campaign.All.Where(s => s.Id != "three-fronts").Select(s => (s.Id, new LabFight(s)))).Concat(Every()), x =>
         {
-            var r = new LabRun(f.Snapshot(), T, 3);
+            var (name, f) = x; var r = new LabRun(f.Snapshot(), T, 3);
             while (!r.Over && r.W.Tick < 1200) { var got = new List<Thinking>(); r.W.Watching = (u, near) => got.Add(r.W.Think(u, near, u.Package)); r.Step(); SameMind(got, Frame.Of(r.W), name); }
             // Explaining must not have changed how the fight went.
             var plain = new LabRun(f.Snapshot(), T, 3); while (plain.W.Tick < r.W.Tick) plain.Step(); Assert.Equal(r.W.Units.Select(u => u.Pos), plain.W.Units.Select(u => u.Pos));
-        }
+        });
     }
 
     /// <summary>Every action in turn, on every kind of unit that can use it, so none of the sentences escapes the check above.</summary>
     [Fact] public void EverySentenceSaysWhatTheActionNeeds()
     {
         var seen = new HashSet<Act>(); Odd.Clear();
-        foreach (var act in Enum.GetValues<Act>()) foreach (var k in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k != UnitKind.Decoy && RuleGuide.Suits(k, act)))
+        Parallel.ForEach(Enum.GetValues<Act>().SelectMany(act => Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k != UnitKind.Decoy && RuleGuide.Suits(k, act)).Select(k => (act, k))), x =>
         {
+            var (act, k) = x;
             var rule = RuleGuide.New(act); rule.Type = act == Act.AimType ? UnitKind.Lobber : act is Act.MendType or Act.AimAttackers ? UnitKind.Rifle : null; var p = new Package { Name = "One", Attack = rule.IsAim ? [rule, new(Act.AimNearest), new(Act.Shoot)] : [new(Act.AimNearest), rule, new(Act.Shoot)] }; if (act is Act.Dodge or Act.Sidestep) p = new() { Name = "One", Attack = { new(Act.Shoot) }, Reflexes = { rule } }; if (act == Act.LowerField) p.Attack.Insert(0, new(Act.RaiseField, [new(Cond.EnemyWithin, 6)]));
             var m = new Matchup { Ours = { new() { Kind = k, Count = 5, Package = p }, new() { Kind = UnitKind.Rifle, Count = 4, Package = Packages.Kite() } }, Theirs = { new() { Kind = UnitKind.Lobber, Count = 2, Package = Packages.Straight() }, new() { Kind = UnitKind.Harpooner, Count = 2, Package = Packages.HookAndHaul() }, new() { Kind = UnitKind.Brawler, Count = 4, Package = Packages.Chaser() } } };
             if (act == Act.AimNearBase) m.Ours.Add(new() { Kind = UnitKind.Depot, Count = 1 });
-            var r = new LabRun(m.Build().Snapshot(), T, 2); while (!r.Over && r.W.Tick < 900) { var got = new List<Thinking>(); r.W.Watching = (u, near) => got.Add(r.W.Think(u, near, u.Package)); r.Step(); SameMind(got, Frame.Of(r.W), $"{act} on {k}"); foreach (var th in got) if (th.Kind == k && th.Team == 0) foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < th[part].Length; i++) if (th.Package![part][i].Do == act && th[part][i].Verdict is Verdict.Followed or Verdict.Picked) seen.Add(act); }
-        }
+            var r = new LabRun(m.Build().Snapshot(), T, 2); while (!r.Over && r.W.Tick < 900) { var got = new List<Thinking>(); r.W.Watching = (u, near) => got.Add(r.W.Think(u, near, u.Package)); r.Step(); SameMind(got, Frame.Of(r.W), $"{act} on {k}"); foreach (var th in got) if (th.Kind == k && th.Team == 0) foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < th[part].Length; i++) if (th.Package![part][i].Do == act && th[part][i].Verdict is Verdict.Followed or Verdict.Picked) lock (seen) seen.Add(act); }
+        });
         foreach (var (k, n) in Odd.OrderByDescending(x => x.Value)) log.WriteLine($"{n,6}  {k}"); Assert.Empty(Enum.GetValues<Act>().Except(seen));
     }
 
