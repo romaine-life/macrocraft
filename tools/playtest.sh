@@ -8,7 +8,7 @@
 #   SHOW=1     use a normal window with sound
 #   WINDOW=1920x1008  how big the game's window is, instead of 1600x900
 #   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
-#   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while less than 2.3 GB of graphics memory is free
+#   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics card is nearly full or busy
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
 #   SAY=200    print up to that many lines instead of 40
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
@@ -25,10 +25,11 @@ if [ -n "${SHOW:-}" ]; then
 else
   t0=$SECONDS
   until for i in $(seq 1 "${AT_ONCE:-${LOW:+9}}" 2>/dev/null || seq 1 7); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
-  # The player's own programs need graphics memory too, so a game starts only where enough is left over for them. One at a time: the next one looks after this one has taken its share.
-  room() { local free total; IFS=', ' read -r free total < <(nvidia-smi --query-gpu=memory.free,memory.total --format=csv,noheader,nounits 2>/dev/null); ! [[ $free$total =~ ^[0-9]+$ ]] || (( free >= 2300 || free * 4 >= total )); }
+  # The player's own programs need the graphics card too. A game starts only where enough memory is left over for them, and beside two others only while the card is less than
+  # 80 % busy: unlike the processor it knows no low priority. One starts at a time, so that the next one sees what this one has taken.
+  room() { { timeout 1.5 nvidia-smi --query-gpu=memory.free,memory.total,utilization.gpu --format=csv,noheader,nounits -lms 300 2>/dev/null; true; } | awk -F', *' -v games="$(pgrep -xc godot)" '{ free = $1; total = $2; busy += $3 } END { exit NR && ((free < 2300 && free * 4 < total) || (games > 1 && busy >= 80 * NR)) }'; }
   exec 8>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.door"; flock 8
-  until room; do (( SECONDS - t0 > 540 )) && { echo "Nothing was started: for nine minutes other programs needed the graphics memory"; exit 1; }; sleep 2; done
+  until room; do (( SECONDS - t0 > 540 )) && { echo "Nothing was started: for nine minutes the graphics card had no room for one more game"; exit 1; }; sleep 2; done
   sleep 6 9>&- >/dev/null 2>&1 & exec 8>&-
   (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
   game+=(--audio-driver Dummy)
