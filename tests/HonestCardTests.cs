@@ -292,7 +292,7 @@ sealed class Check(Game g)
             if (Has("pack")) foreach (var u in _f.SelectMany(f => f.Units).Where(u => u.Team == 0 && w.Tags.Contains(u.Tag) && u.Package != null && u.Package.Name != G("pack")).Take(1)) Bad($"it used {u.Package!.Name} as well"); return true;
         }
         if (Is(@"(?<who>.+?) kept its distance: (?<a>\d+) damage dealt for (?<b>\d+) taken\.")) { var w = Subject(G("who")); Near("dealt", N("a"), Ours(w, -1).Sum(b => b.Value), 1); Near("taken", N("b"), On(w, -1).Sum(b => b.Value), 1); return true; }
-        if (Is(@"Only (?<a>\d+) of the (?<b>\d+) shells they fired hit anybody\.")) { var s2 = Shells(-1); Near("shells that hit", N("a"), s2.Count(x => x.Caught > 0), 0); Near("shells fired", N("b"), _e.Shots.Count(x => x.Kind == EvKind.ShellFired && _e.All[x.By].Team == 1), 0); return true; }
+        if (Is(@"(?:Only (?<a>[1-9]\d*)|None) of the (?<b>\d+) shells they fired hit anybody\.")) { var s2 = Shells(-1); Near("shells that hit", Has("a") ? N("a") : 0, s2.Count(x => x.Caught > 0), 0); Near("shells fired", N("b"), _e.Shots.Count(x => x.Kind == EvKind.ShellFired && _e.All[x.By].Team == 1), 0); return true; }
         if (Is(@"You took down all (?<b>\d+) without losing anybody\.") || Is(@"You lost (?<a>\d+|nobody) and took down (?<b>\d+|nobody)\.")) { Near("lost", Has("a") ? N("a") : 0, _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && u.DiedAt >= 0), 0); Near("took down", N("b"), _e.All.Values.Count(u => u.Team == 1 && u.DiedAt >= 0), 0); return true; }
         return false;
     }

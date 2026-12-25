@@ -108,7 +108,7 @@ public sealed class Story
             if (q.Thrown >= 3 && q.Caught >= .6f * q.Thrown) found.Add((.55f, $"{q.Name} threw {q.Thrown} hooks, and {(q.Caught == q.Thrown ? "every one" : q.Caught.ToString())} of them caught somebody."));
             if (q.Backing > .25f && q.Dealt > q.Taken * 1.3f) found.Add((.5f, $"{(pkg == "" ? q.Name : Squads.Count == 1 ? pkg : $"{Owned(q.Name)} {pkg}")} kept its distance: {q.Dealt:0} damage dealt for {q.Taken:0} taken."));
         }
-        if (shells >= 4 && shellsHit < shells * .55f) found.Add((.6f, $"Only {shellsHit} of the {shells} shells they fired hit anybody."));
+        if (shells >= 4 && shellsHit < shells * .55f) found.Add((.6f, $"{(shellsHit == 0 ? "None" : $"Only {shellsHit}")} of the {shells} shells they fired hit anybody."));
         Lines.AddRange(found.OrderByDescending(x => x.Weight).Take(2).Select(x => x.Text)); if (Lines.Count == 0) Lines.Add(Lost == 0 ? $"You took down all {Killed} without losing anybody." : $"You lost {Lost} and took down {Killed}.");
     }
 

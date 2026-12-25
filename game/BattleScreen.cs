@@ -46,6 +46,8 @@ public partial class BattleScreen : Node3D
     bool Settled => _endAt >= 0 && !Replaying && Rec.Frames.Count > _endAt + Tail;
     /// <summary>What the clock at the top says: it stops when the fight does.</summary>
     public int ClockTick => _endAt >= 0 ? Math.Min(Now.Tick, _endAt) : Now.Tick;
+    /// <summary>What the bar at the top counts. It stops with the clock, so that it says the same as the result, whoever still falls in the last clash.</summary>
+    public Frame Counted => _endAt >= 0 && Now.Tick > _endAt ? Rec.Frames[_endAt] : Now;
     public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }

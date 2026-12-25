@@ -68,7 +68,7 @@ public partial class TopBar : Drawn
     }
     public override void _Draw()
     {
-        var f = B.Now; float t = B.ClockTick * World.Dt, e = Grid.Edge; string sub = B.Replaying ? "Replay" : B.Paused ? $"Paused. Orders still work. {Keys.Map.Cap("pause")} to go on" : B.TookOverAt != null ? "Practice" : "";
+        var f = B.Counted; float t = B.ClockTick * World.Dt, e = Grid.Edge; string sub = B.Replaying ? "Replay" : B.Paused ? $"Paused. Orders still work. {Keys.Map.Cap("pause")} to go on" : B.TookOverAt != null ? "Practice" : "";
         float a = Wide(B.Sc.Title, 20), s = sub == "" ? 0 : Wide(sub, 16) + 22; Back(new(e, 10, a + 96 + s, 38)); Text(new(e + 14, 36), Clock(t), 20, Colors.White); Text(new(e + 76, 36), B.Sc.Title, 20, Ui.Text); if (sub != "") Text(new(e + 98 + a, 35), sub, 16, B.Paused && !B.Replaying ? Ui.Accent : Ui.Dim);
         static string Clock(float t) => Hud.Clock(t);
         // In a whole game the enemy's strength is something to find out, so what has been seen of them stands here instead.
