@@ -101,7 +101,7 @@ public sealed partial class World
             if (!last && d < 2.6f) m.At++; if (u.Team == 0) _walked = MathF.Max(_walked, m.Share(u.Pos));
             u.Order = new() { Kind = OrderKind.Move, Point = m.Way[m.At], Group = -1 };
         }
-        if (gone != null) foreach (var u in gone) { GotAway[u.Team]++; if (u.Fights) AwayStrength[u.Team] += u.S.Cost * u.HpShare; if (u.Team == 0) _homeHealth = u.HpShare; Units.Remove(u); Forget(u); _march.Remove(u.Id); _seen[0].Remove(u); _seen[1].Remove(u); }
+        if (gone != null) foreach (var u in gone) { GotAway[u.Team]++; if (u.Fights) AwayStrength[u.Team] += u.S.Cost * u.HpShare; if (u.Team == 0) _homeHealth = u.HpShare; Units.Remove(u); u.Gone = true; u.LastSeen = 0; _march.Remove(u.Id); _seen[0].Remove(u); _seen[1].Remove(u); }
     }
 
     int Walking(int team) { int n = 0; foreach (var u in Units) if (u.Team == team && _march.ContainsKey(u.Id)) n++; return n; }

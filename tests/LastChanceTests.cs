@@ -100,6 +100,16 @@ public class LastChanceTests
         var (now, _, _) = Again(s, lost, 601, Awake); Assert.Single(now.Units, u => u.Team == 1); Assert.All(now.Units.Where(u => u.Team == 0), u => { Assert.NotEqual(OrderKind.AttackUnit, u.Order.Kind); if (u.Order.Kind == OrderKind.Attack) Assert.InRange(Vector2.Distance(u.Order.Point, where), 0, 4); });
     }
 
+    [Theory, InlineData(0), InlineData(80)]
+    public void SomebodyWhoGotAwayDoesNotHideThoseAfterHim(int from)
+    {
+        // A runner is through the gate long before the click, and gone. Whoever has a later number than his is still known by it, also to somebody who only comes in after that.
+        int foe = 0; var s = Sleepers(6, 2); s.Gates = [new(0, 2, 2, 8)]; s.LetPast = 2; s.Squads.InsertRange(1, [new(1, UnitKind.Runner, 1, 5, 6) { Attack = new(1, 6), Package = Packages.Raider() }, new(1, UnitKind.Shieldbearer, 1, 19, 20) { Package = Asleep }]);
+        var lost = Play(s, w => { if (w.Tick == 80) Assert.Equal(1, w.GotAway[1]); if (w.Tick == 90) w.Issue(new(0, OrderKind.AttackUnit, Mine(w), default, foe = w.Units.First(u => u.Kind == UnitKind.Shieldbearer).Id)); }); Assert.Equal(1, lost.Winner);
+        var book = new OrderBook(s, new Tuning(), lost.Log, [Awake]); Assert.True(book.Read()); var now = World.Rerun(s, new Tuning(), lost.Log, from); var e = new Echo(book, from); e.Took(new(0, OrderKind.Idle, [], SetsPackage: true));
+        while (now.Tick <= 90) { e.Give(now); now.Step(); } Assert.All(now.Units.Where(u => u.Team == 0), u => Assert.Equal((OrderKind.AttackUnit, foe), (u.Order.Kind, u.Order.Target)));
+    }
+
     [Fact]
     public void UnitsThePlayerTouchesGetNoMoreOfTheOldOrders()
     {

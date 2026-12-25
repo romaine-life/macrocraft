@@ -201,7 +201,8 @@ public partial class BattleScreen : Node3D
         // Never from after the end: there would be nothing left to be in charge of.
         int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
         var near = _kept.FindLast(k => k.Tick <= at); var w = near == null ? World.Rerun(Sc, World.T, World.Log, at) : World.Rerun(near, World.Log, at); _kept.RemoveAll(k => k.Tick > at); var was = Rec.Frames[at];
-        if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
+        // Orders given while the clock stood still bring on what the fight itself does in that step, so the picture may show arrivals of it already.
+        bool early = World.Log.Exists(c => c.Tick == at); if (!early && w.Units.Count != was.Units.Length || was.Units.Any(f => w.Get(f.Id) is { } u ? u.Pos != f.Pos : !early)) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was, World.Log); // The last chance gives the orders of that moment itself.
         World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
         Groups.Forget(id => w.GetAny(id) != null); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));

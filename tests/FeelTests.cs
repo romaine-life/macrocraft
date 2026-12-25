@@ -33,6 +33,22 @@ public class RewindTests
         Assert.Equal(Run(false).Units.Select(u => (u.Pos, u.Hp)), Run(true).Units.Select(u => (u.Pos, u.Hp)));
     }
 
+    /// <summary>Some fights send a squad of yours somewhere themselves. That comes before any order of the same moment, with the clock standing still as well as in a replay, so the player always has the last word and the replay is the same fight.</summary>
+    [Theory, InlineData(0), InlineData(30)] public void WhatTheFightDoesInAMomentComesBeforeTheOrdersOfThatMoment(int at)
+    {
+        // At one second another squad of yours arrives, a runner is through the gate, and a squad that has stood there from the start sets out.
+        var s = new Scenario { Width = 60, Height = 40, Gates = [new(0, 2, 2, 8)], LetPast = 3, Squads = { new(0, UnitKind.Rifle, 4, 14, 20) { Group = 1, Attack = new(16, 20) }, new(0, UnitKind.Rifle, 4, 14, 30) { Group = 2, Attack = new(20, 30), Delay = 1 }, new(0, UnitKind.Rifle, 2, 30, 34) { Group = 3, At = 1, Attack = new(34, 34) }, new(1, UnitKind.Runner, 1, 5, 6) { Attack = new(1, 6), Package = Packages.Raider() }, new(1, UnitKind.Rifle, 1, 56, 5) } };
+        static string State(World w) => string.Join("\n", w.Units.Select(u => $"{u.Id} {u.Pos.X:R} {u.Pos.Y:R} {u.Hp:R} {u.Order.Kind} {u.Package?.Name} {u.Queue.Count}")); static string Told(World w) => string.Join(", ", w.Events.Where(e => e.Kind != EvKind.PackageSet).Select(e => $"{e.Kind} {e.Unit}"));
+        var live = s.Build(new Tuning()); var was = new List<string> { State(live) }; var told = new List<string>(); var kite = Packages.Kite();
+        for (int i = 0; i < 150; i++)
+        {
+            if (live.Tick == at) { string before = Told(live); live.Issue(new(0, OrderKind.Move, Mine(live, 1), new(14, 12))); live.Flush(); live.Issue(new(0, OrderKind.Move, Mine(live, 2), new(14, 38))); live.Issue(new(0, OrderKind.Idle, Mine(live, 2), Queue: true, SetsPackage: true, Package: kite)); live.Flush(); Assert.Equal(before, Told(live)); }
+            live.Step(); was.Add(State(live)); told.Add(Told(live));
+        }
+        Assert.All(Mine(live, 1), id => Assert.InRange(Vector2.Distance(live.Get(id)!.Pos, new(14, 12)), 0, 2)); if (at == 30) Assert.All(Mine(live, 2), id => Assert.True(live.Get(id)!.Pos.Y > 33)); Assert.Contains(told, t => t.Contains("Through")); Assert.Contains(told, t => t.Contains("Spawn"));
+        var again = s.Build(new Tuning()); int n = 0; for (int i = 0; i < 150; i++) { while (n < live.Log.Count && live.Log[n].Tick <= again.Tick) again.Issue(live.Log[n++].Cmd); again.Step(); Assert.Equal(was[i + 1], State(again)); Assert.Equal(told[i], Told(again)); }
+    }
+
     [Fact] public void PatrolGoesThereAndBackAgain()
     {
         var s = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 10), new(1, UnitKind.Depot, 1, 44, 28) } }; var w = s.Build(new Tuning()); var u = w.Units[0]; float right = 0; int turns = 0, dir = 1;

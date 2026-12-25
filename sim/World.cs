@@ -32,6 +32,8 @@ public sealed partial class Unit
     public int Tag;
     /// <summary>The last look around at which the other side saw this unit.</summary>
     internal int LastSeen;
+    /// <summary>It has left the field alive, through a gate or at the end of its road.</summary>
+    internal bool Gone;
     // This tick's decision.
     public Vector2? MoveTo; public Unit? Fire; public bool Straight; public Vector2 AwayDir; public int AwayTick = -99;
     public readonly List<(float Angle, int Tick, int From)> MeleeFrom = new();
@@ -63,10 +65,8 @@ public sealed partial class World
     public readonly Memory[] Mem = { new(), new() };
     readonly List<Command> _pending = new();
     readonly List<Unit>[] _seen = { new(), new() };
-    /// <summary>Everyone who ever took part, by number, dead or alive. The first is number 1.</summary>
-    readonly List<Unit?> _byId = new();
-    /// <summary>For a unit that left the field alive: nobody finds it by its number any more.</summary>
-    void Forget(Unit u) { _byId[u.Id - 1] = null; u.LastSeen = 0; }
+    /// <summary>Everyone who ever took part, by number: the dead, and those who left the field alive, as well. The first is number 1.</summary>
+    readonly List<Unit> _byId = new();
     int _nextId = 1, _nextGroup = 1; ulong _rng;
     public int Tick; public float Time => Tick * Dt;
     public int Winner = -1;
@@ -87,7 +87,8 @@ public sealed partial class World
         var u = new Unit { Id = _nextId++, Team = team, Kind = kind, S = StatsFor(kind, team), Pos = Map.PushOut(pos, T[kind].Radius), Facing = facing, Hp = StatsFor(kind, team).Hp, Package = pkg, Coin = Rand() };
         u.Prev = u.Start = u.Rally = u.Spot = u.Place = u.LookPos = u.Pos; Units.Add(u); _byId.Add(u); return u;
     }
-    public Unit? Get(int id) => GetAny(id) is { Alive: true } u ? u : null;
+    /// <summary>The unit with this number, if it is alive and on the field.</summary>
+    public Unit? Get(int id) => GetAny(id) is { Alive: true, Gone: false } u ? u : null;
     public Unit? GetAny(int id) => (uint)(id - 1) < (uint)_byId.Count ? _byId[id - 1] : null;
     public IReadOnlyList<Unit> SeenBy(int team) => _seen[team];
     public void Issue(Command c) => _pending.Add(c);
@@ -101,8 +102,7 @@ public sealed partial class World
 
     public void Step()
     {
-        Events.Clear();
-        StepWaves(); BreakStandoff();
+        Events.Clear(); Events.AddRange(_early); _early.Clear(); Begin();
         foreach (var c in _pending) { Log.Add((Tick, c)); Apply(c); }
         _pending.Clear();
         if (Tick % 3 == 0) { Look(); Habits(); }
@@ -123,6 +123,10 @@ public sealed partial class World
         Tick++;
         Judge(); if (Winner >= 0 && DecidedAt < 0) Decided();
     }
+
+    /// <summary>What the fight itself does at the start of a step, before anybody's orders: arrivals, marches, squads sent on their way. Orders given while the clock stands still come after it too. A replay carries out all of them on the step, so in any other order it would be another fight.</summary>
+    void Begin() { if (_begun == Tick) return; _begun = Tick; StepWaves(); BreakStandoff(); }
+    int _begun = -1; /* What it had to tell when an order made it come early. That is told with the step it belongs to. */ readonly List<Ev> _early = new();
 
     void Judge()
     {
@@ -359,7 +363,7 @@ public sealed partial class World
                 float d = Vector2.Distance(u.Pos, s.Impact) - u.S.Radius * 0.5f;
                 if (d <= s.Splash) Hurt(u, by, s.Damage * (d <= s.Splash * 0.55f ? 1 : 0.5f), false);
             }
-            var v = GetAny(s.Victim); var m = Mem[s.Team]; var dm = Mem[1 - s.Team];
+            var v = GetAny(s.Victim) is { Gone: false } x ? x : null; var m = Mem[s.Team]; var dm = Mem[1 - s.Team];
             if (v != null) { if (Vector2.Distance(v.Pos, s.VictimAt) > 0.9f) { m.Dodged++; m.Held = 0; } else { m.Held++; m.Dodged = 0; } }
             if (s.Ahead) { dm.Led++; dm.Straight = 0; } else { dm.Straight++; dm.Led = 0; }
         }
