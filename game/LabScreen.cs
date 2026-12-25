@@ -20,14 +20,14 @@ public partial class LabScreen : Control
     readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
-    public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0)); }
+    public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind < UnitKind.Worker)); }
 
     /// <summary>A campaign fight with the packages on its keys, dealt to the squads that suit them best.</summary>
     public static LabScreen ForCampaign(Scenario s)
     {
         var slots = Profile.SlotsFor(s).Where(p => p != null).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.FirstOrDefault(); return new(f);
     }
-    static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0);
+    static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind < UnitKind.Worker);
     // Squads on different roads are too far apart to watch at once.
     bool Spread() { var ys = Ours(Sc).Select(i => Sc.Squads[i].Y).ToList(); return ys.Count > 1 && ys.Max() - ys.Min() > 16; }
     static LabFight Fight(Scenario s) => new(s, null, s.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack);
@@ -36,11 +36,11 @@ public partial class LabScreen : Control
     public static LabScreen FromBattle(BattleScreen b)
     {
         var f = Fight(b.Sc); int next = 1; var have = Profile.Available(b.Sc); var ids = new Dictionary<int, HashSet<int>>();
-        for (int i = 0; i < b.Sc.Squads.Count; i++) { var q = b.Sc.Squads[i]; if (q.At > 0) continue; if (q.Team == 0) ids[i] = Enumerable.Range(next, q.Count).ToHashSet(); next += q.Count; }
+        for (int i = 0; i < b.Sc.Squads.Count; i++) { var q = b.Sc.Squads[i]; if (q.At > 0) continue; if (q.Team == 0 && q.Kind < UnitKind.Worker) ids[i] = Enumerable.Range(next, q.Count).ToHashSet(); next += q.Count; }
         foreach (var (i, set) in ids)
         {
             var n = new Dictionary<string, int>(); foreach (var fr in b.Rec.Frames) foreach (var u in fr.Units) if (u.Package != null && set.Contains(u.Id)) n[u.Package.Name] = n.GetValueOrDefault(u.Package.Name) + 1;
-            f.Packages[i] = n.Count == 0 ? null : have.Find(p => p.Name == n.MaxBy(x => x.Value).Key);
+            f.Packages[i] = n.Count == 0 ? Profile.SlotsFor(b.Sc).FirstOrDefault(p => p != null) : have.Find(p => p.Name == n.MaxBy(x => x.Value).Key);
         }
         return new(f);
     }
@@ -75,7 +75,7 @@ public partial class LabScreen : Control
     Control Strip()
     {
         var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Pane); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 16); p.AddChild(row); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 3); row.AddChild(words);
-        words.AddChild(Ui.Label(_drill?.Idea ?? (Sc.Id == "own-matchup" ? $"{Side(0)} against {Side(1)}." : Sc.Brief), 19, null, true)); if (_drill != null) words.AddChild(Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, new("b9d7a8"), true); _hint.Visible = false; words.AddChild(_hint);
+        words.AddChild(Ui.Label(_drill?.Idea ?? (Sc.Id == "own-matchup" ? $"{Side(0)} against {Side(1)}." : Sc.Economy ? "Your base stands here, but nobody orders new units. See how long your first squad can hold." : Sc.Brief), 19, null, true)); if (_drill != null) words.AddChild(Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, new("b9d7a8"), true); _hint.Visible = false; words.AddChild(_hint);
         var act = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; row.AddChild(act);
         if (_drill != null)
         {

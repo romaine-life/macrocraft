@@ -76,7 +76,7 @@ public partial class PackageEditor : VBoxContainer
         else row.AddChild(Ui.Label(P.Name, 24).Fill());
         _undoBtn = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Glyph.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = Owned(P) ? FreeName(P.Name) : Mine(P.Name); if (!Owned(P)) c.Note = $"Made from {P.Name}."; Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38));
         if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this package", AskDelete, 38)); Buttons();
-        _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : "Comes with the game. Change anything and you get your own copy.", 17, Ui.Dim, true); _head.AddChild(_status);
+        _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : (PackagePicker.Enemies().Any(e => e.Item1.Name == P.Name) ? "Learned from an enemy." : "Comes with the game.") + " Change anything and you get your own copy.", 17, Ui.Dim, true); _head.AddChild(_status);
     }
     void AskDelete()
     {

@@ -56,4 +56,25 @@ public class LabTests(ITestOutputHelper log)
     }
 
     [Fact] public void AHundredFightsAreQuick() { var sw = Stopwatch.StartNew(); Many(Drills.All[0].Fight(Drills.All[0].Answer)); log.WriteLine($"100 fights in {sw.ElapsedMilliseconds} ms"); Assert.True(sw.ElapsedMilliseconds < 5000); }
+
+    [Fact] public void AMatchupSurvivesSavingAndAlwaysEnds()
+    {
+        foreach (var g in Enum.GetValues<Ground>())
+        {
+            var m = Matchup.Default(); m.Ground = g; m.Ours.Add(new() { Kind = UnitKind.Lobber, Count = 3, Package = Packages.Bombard() }); m.TheirOrder = LabOrder.LeftAlone;
+            var a = m.Build().Run(T); var b = Matchup.FromJson(m.ToJson()).Build().Run(T); Assert.Equal(a, b); Assert.Equal(11, a.Started); Assert.Equal(6, a.EnemyStarted);
+        }
+        Assert.Equal(8, Matchup.FromJson("not a matchup").Ours[0].Count);
+    }
+
+    [Fact] public void TheTurningPointComesBeforeTheEndAndWhileBothSidesFight()
+    {
+        foreach (var d in Drills.All) { var rec = new Recording(); d.Fight().Run(T, 0, rec); int at = rec.TurningPoint(); Assert.InRange(at, 1, rec.Frames.Count - 2); Assert.True(rec.Frames[at].Strength0 > 0 && rec.Frames[at].Strength1 > 0, d.Id); }
+    }
+
+    [Fact] public void SharedPathsDoNotChangeAResult()
+    {
+        // The same walled fight, alone and then after a hundred others have filled the shared paths.
+        var m = Matchup.Default(); m.Ground = Ground.Choke; var f = m.Build(); var before = f.Run(T, 7); Many(f); Assert.Equal(before, f.Run(T, 7)); Assert.Equal(before, Many(f).Results.First(r => r.Seed == 7));
+    }
 }
