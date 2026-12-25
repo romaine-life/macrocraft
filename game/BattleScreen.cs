@@ -39,7 +39,7 @@ public partial class BattleScreen : Node3D
         Profile.Went(Sc);
         AutoPlay.Battle = this; DealKeys(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
-        OpenView();
+        OpenView(); AddChild(new SquadFlags(this));
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));

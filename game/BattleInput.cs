@@ -16,6 +16,8 @@ public partial class BattleScreen
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
     public bool Lent(string key) => _borrow.Held(key, Clock);
+    /// <summary>This soldier runs a package only for as long as a key is held.</summary>
+    public bool Borrowing(int unit) { foreach (var was in _borrow.Out(Clock)) if (was.ContainsKey(unit)) return true; return false; }
     /// <summary>The squad number being held after an order, so letting go brings the old selection back. Zero counts as a number, so none is -1.</summary>
     public int Visiting => _acted ? Enumerable.Range(0, 10).FirstOrDefault(g => _visit.Held("squad" + g, Clock), -1) : -1;
 

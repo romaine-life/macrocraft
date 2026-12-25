@@ -61,5 +61,7 @@ public sealed class HoldToBorrow<T> where T : class
     public List<(string Key, T Was)> UpAll(double now) { var held = _down.Where(d => now - d.Value.At >= HoldFor).Select(d => (d.Key, d.Value.Was)).ToList(); _down.Clear(); return held; }
     public bool Held(string key, double now) => _down.TryGetValue(key, out var d) && now - d.At >= HoldFor;
     public bool Any(double now) => _down.Values.Any(d => now - d.At >= HoldFor);
+    /// <summary>What will be put back for every key that is still held.</summary>
+    public IEnumerable<T> Out(double now) { foreach (var d in _down.Values) if (now - d.At >= HoldFor) yield return d.Was; }
     public void Clear() => _down.Clear();
 }
