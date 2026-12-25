@@ -36,7 +36,14 @@ public partial class LabScreen : Control
     public Package? Editing => _fight.Packages[_sel];
     Package? Ourselves => _fight.Packages[Ours(Sc).First(i => Sc.Squads[i].Package == null)];
     void Keep() { if (_drill == null) return; if (Ourselves is { } p && PackageEditor.Owned(p)) Profile.I.DrillPackage[_drill.Id] = p.Name; else Profile.I.DrillPackage.Remove(_drill.Id); }
-    public LabScreen(LabFight f) { _fight = f; if (Sc.Id == FightMaker.Id) Home = () => Main.I.Show(new MakerScreen()); if (Sc.Economy && !f.FollowsPlayer) f.Plan ??= Standing(); _sel = Sc.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier()); if (_sel < 0) _sel = f.Trained.Select(x => x.Place).DefaultIfEmpty(0).First(); }
+    /// <summary>What was changed here belongs to the matchup from now on, so that "Change the matchup" goes on from it.</summary>
+    void KeepMatchup() { if (Sc.Id == Matchup.Id && _drill == null && Matchup.FromJson(Profile.I.Matchup) is var m && m.Take(_fight)) Profile.I.Matchup = m.ToJson(); }
+    /// <summary>A fight holds a copy of a package for each squad. On the bench our squads with the same one share it, and if it is one of the player's own, that is the one they share: a change here is a change to it.</summary>
+    void Share()
+    {
+        var ours = new List<Package>(); for (int i = 0; i < _fight.Packages.Length; i++) if (At(i).Team == 0 && _fight.Packages[i] is { } p) { p = Profile.Live(p); if (ours.Find(x => ShareText.Same(x, p)) is { } same) p = same; else ours.Add(p); _fight.Packages[i] = p; }
+    }
+    public LabScreen(LabFight f) { _fight = f; Share(); if (Sc.Id == FightMaker.Id) Home = () => Main.I.Show(new MakerScreen()); if (Sc.Economy && !f.FollowsPlayer) f.Plan ??= Standing(); _sel = Sc.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier()); if (_sel < 0) _sel = f.Trained.Select(x => x.Place).DefaultIfEmpty(0).First(); }
     /// <summary>The kind of unit that runs the package at a place, if it is only one.</summary>
     UnitKind? KindAt(int place) => _fight.Seats[place].Trained ? _fight.Trained.FirstOrDefault(x => x.Place == place).Kinds is { Length: 1 } k ? k[0] : null : At(place).Kind.IsSoldier() ? At(place).Kind : null;
     string CalledAt(int place) => _fight.Seats[place].Trained ? "new " + string.Join(" and ", (_fight.Trained.FirstOrDefault(x => x.Place == place).Kinds ?? []).Select(k => RuleText.TypeNames(k)).DefaultIfEmpty("units")) : At(place).Kind.IsSoldier() ? Called(At(place)) : "new units";
@@ -47,8 +54,7 @@ public partial class LabScreen : Control
     public static LabScreen ForCampaign(Scenario s)
     {
         if (Fought.TryGetValue(s.Id, out var was) && ReferenceEquals(was.Scenario, s)) return new(was);
-        var slots = Profile.Keyed(s).InOrder; var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, s.Squads[i].Kind), -slots.IndexOf(p)));
-        for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i] is { Team: 0, Kind: UnitKind.Barracks }) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, UnitKind.Rifle), -slots.IndexOf(p))); return new(f);
+        var f = Fight(s); f.Deal(Profile.Keyed(s).InOrder); return new(f);
     }
     static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind.IsSoldier());
     // Squads on different roads are too far apart to watch at once.
@@ -77,7 +83,7 @@ public partial class LabScreen : Control
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 12); page.AddChild(body);
 
         var left = new PanelContainer { CustomMinimumSize = new(702, 0) }; left.AddThemeStyleboxOverride("panel", Pane); body.AddChild(left); var lv = new VBoxContainer(); lv.AddThemeConstantOverride("separation", 10); left.AddChild(lv); _squads.AddThemeConstantOverride("h_separation", 6); _squads.AddThemeConstantOverride("v_separation", 6); _edit.SizeFlagsVertical = SizeFlags.ExpandFill; _whyBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Inset, 10, 5, Ui.Line)); _whyBox.AddChild(_why); _why.AddThemeConstantOverride("separation", 2); if (_bare) Bare(lv); else lv.With(_squads, _shared, new HSeparator(), _whyBox, _edit);
-        _edit.Empty = "These units have no package. They walk up and fight, and nothing more."; _edit.Choose = ChoosePackage; _edit.Changed += () => { if (_bare) _drag.Modulate = Colors.Transparent; Dirty(); }; _edit.Sweeps = q => { if (_fight.Packages[_sel] is { } p) SweepCard.Open(this, q, _fight, Enumerable.Range(0, _fight.Packages.Length).Where(i => ReferenceEquals(_fight.Packages[i], p)).ToArray(), _drill != null); }; _edit.Moving += () => { if (_bare) _drag.Modulate = Colors.Transparent; _dirty = true; _forkDirty = _fork >= 0; }; _edit.Copied += Swapped; _edit.Duplicated += p => { Give(p); }; _edit.Deleted += p => { for (int i = 0; i < _fight.Packages.Length; i++) if (_fight.Packages[i] == p) _fight.Packages[i] = null; Pick(_sel); NewLine(); Dirty(); };
+        _edit.Empty = "These units have no package. They walk up and fight, and nothing more."; _edit.Choose = ChoosePackage; _edit.Changed += () => { if (_bare) _drag.Modulate = Colors.Transparent; Dirty(); }; _edit.Sweeps = q => { if (_fight.Packages[_sel] is { } p) SweepCard.Open(this, q, _fight, Enumerable.Range(0, _fight.Packages.Length).Where(i => ReferenceEquals(_fight.Packages[i], p)).ToArray(), _drill != null); }; _edit.Moving += () => { if (_bare) _drag.Modulate = Colors.Transparent; _dirty = true; _forkDirty = _fork >= 0; }; _edit.Copied += Swapped; _edit.Duplicated += p => { Give(p); }; _edit.Deleted += Gone;
 
         var right = new VBoxContainer().Fill(); right.AddThemeConstantOverride("separation", 10); body.AddChild(right); if (!_bare) right.AddChild(Strip());
         if (_drill != null && !_bare && !Profile.I.LabMore && Profile.I.DrillsDone.Count >= 3) { Profile.I.LabMore = true; _hint.Visible = true; _hint.Text = "From here on you have the whole lab. Add rules, move them, take them out, and compare two packages side by side."; }
@@ -85,7 +91,17 @@ public partial class LabScreen : Control
         if (!_bare) _va.Clicked += PickUnit; _vb.Clicked += id => _vb.Picked = id;
         _banner = Ui.Label("", 24); _because = Ui.Label("", 18, null, true); _because.CustomMinimumSize = new(560, 0); _banner.HorizontalAlignment = _because.HorizontalAlignment = HorizontalAlignment.Center; _solvedBtn = MenuParts.GoSmall("Next drill", NextDrill, "Enter"); _solvedBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _bannerBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; _bannerBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .88f), 12, 6)); var said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; said.AddThemeConstantOverride("separation", 4); _bannerBox.AddChild(said.With(_banner, _because, _solvedBtn)); _va.AddChild(_bannerBox); _bannerBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.GrowHorizontal = GrowDirection.Both; _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.OffsetBottom = -14; _bannerBox.OffsetTop = -14;
-        if (_bare) _spare.With(_squads, _shared, _whyBox, Controls(), _score, _history, _hands, _piles); else right.With(Controls(), Bottom()); AddChild(_spare); Pick(_sel); Rerun(0); Retest(true);
+        if (_bare) _spare.With(_squads, _shared, _whyBox, Controls(), _score, _history, _hands, _piles); else right.With(Controls(), Bottom()); AddChild(_spare); Pick(_sel); Retest(true); Since(); Rerun(0);
+    }
+
+    /// <summary>
+    /// The player has changed a package since this fight was played. The fight as it was is the first version, and the package as it is now makes the second, as if it had been changed here.
+    /// So the two can be compared, and nobody goes on working on rules that their keys no longer have.
+    /// </summary>
+    void Since()
+    {
+        var changed = new List<string>(); foreach (var old in _fight.Packages.Where((p, i) => At(i).Team == 0).OfType<Package>().Distinct().ToList()) if (Profile.Now(old) is { } now && now != old) { Swapped(old, now); if (RulesOf(old) != RulesOf(now)) changed.Add(now.Name); }
+        _edit.Show(_fight.Packages[_sel]); if (changed.Count == 0) return; Dirty(); _edit.Say($"You've changed {string.Join(" and ", changed)} since this fight. Version 1 is how it was.");
     }
 
     /// <summary>
@@ -134,7 +150,7 @@ public partial class LabScreen : Control
         }
         else
         {
-            var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; PlanFor(o); Fill(); About(); if (_fight.Seats[_sideOf].From > 0) EndSide(); if (_fight.Seats[_sel].From > 0) _sel = _fight.Seats[_sel].Squad; Settle(); EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
+            var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; KeepMatchup(); PlanFor(o); Fill(); About(); if (_fight.Seats[_sideOf].From > 0) EndSide(); if (_fight.Seats[_sel].From > 0) _sel = _fight.Seats[_sel].Squad; Settle(); EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
             if (Sc.Economy) { _planBtn = Ui.Btn("", () => LabPlan.Open(this, _fight.Plan ?? _fight.PlanPlayed ?? Standing(), Replan), 18, "What your base trains and builds by itself"); act.AddChild(_planBtn); PlanName(); }
             if (Sc.Id == Matchup.Id) act.AddChild(new HBoxContainer().With(MenuParts.GoSmall("Fight it yourself", () => OwnFight.Begin(_fight, Home), "", "You give the orders. The packages from here are on your squads and on your keys."), Ui.Btn("Change the matchup", () => MatchupCard.Open(this)))); else act.AddChild(MenuParts.GoSmall(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, "", Sc.Id == RivalScreen.Place ? "The same round once more, with these packages on your squads and on your keys. It's practice, and doesn't count for the match." : Sc.CanEdit ? "Puts these packages on your keys, where they stay, and starts the fight." : Sc.Id == FightMaker.Id ? "You give the orders." : "This fight hands you its packages. You can bring your own from fight 5 on."));
         }
@@ -161,7 +177,7 @@ public partial class LabScreen : Control
 
     // ------------------------------------------------------------------ squads and packages
 
-    void Pick(int squad) { _lines[_sel] = (_versions.ToList(), _cur, _before); _sel = squad; Squads(); _edit.For = KindAt(_sel); _edit.Against = Sc.Squads.Where(s => s.Team != At(_sel).Team).Select(s => s.Kind).ToHashSet(); _edit.Show(_fight.Packages[_sel]); _versions.Clear(); (_cur, _before) = (null, null); if (_lines.TryGetValue(squad, out var l)) { _versions.AddRange(l.L); (_cur, _before) = (l.Cur, l.Before); } _historyKey = _lightKey = _scoreKey = ""; Mark(); Titles(); }
+    void Pick(int squad) { _lines[_sel] = (_versions.ToList(), _cur, _before); _sel = squad; Squads(); _edit.For = KindAt(_sel); _edit.Theirs = At(_sel).Team != 0; _edit.Against = Sc.Squads.Where(s => s.Team != At(_sel).Team).Select(s => s.Kind).ToHashSet(); _edit.Show(_fight.Packages[_sel]); _versions.Clear(); (_cur, _before) = (null, null); if (_lines.TryGetValue(squad, out var l)) { _versions.AddRange(l.L); (_cur, _before) = (l.Cur, l.Before); } _historyKey = _lightKey = _scoreKey = ""; Mark(); Titles(); }
     void Squads()
     {
         // Ours first, each squad followed by whatever it was switched to later.
@@ -179,11 +195,18 @@ public partial class LabScreen : Control
     void Give(Package? p)
     {
         // Both sides may run the same package, but changing yours must not change theirs.
-        if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, _fight.Packages.Length).Any(i => At(i).Team != At(_sel).Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
+        if (p != null) p = Profile.Live(p); if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, _fight.Packages.Length).Any(i => At(i).Team != At(_sel).Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
         _fight.Packages[_sel] = p; Pick(_sel); NewLine(); Dirty(); if (_fork < 0) Rerun(_seed);
     }
-    /// <summary>The packages screen was open over the lab and may have changed what is on show.</summary>
-    public void Reread() { if (!_edit.Reread()) return; Dirty(); if (_fork < 0) Rerun(_seed); }
+    /// <summary>The packages screen was open over the lab and may have changed what is on show, or what another squad runs.</summary>
+    public void Reread()
+    {
+        bool here = _edit.Reread(); if (!ReferenceEquals(_edit.P, _fight.Packages[_sel])) { _edit.Show(_fight.Packages[_sel]); here = true; } Squads(); if (!here && (_running ?? _test)?.Print == Print()) return; Dirty(); if (_fork < 0) Rerun(_seed);
+    }
+    /// <summary>A package of the game's that our squads run was changed on that screen, which made a copy of the player's own. They run the copy from now on, as if it had been changed here.</summary>
+    public void Took(Package old, Package now) { for (int i = 0; i < _fight.Packages.Length; i++) if (At(i).Team == 0 && ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; }
+    /// <summary>A package was deleted, here or there. Whoever ran it has none.</summary>
+    public void Gone(Package p) { for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], p)) _fight.Packages[i] = null; Pick(_sel); NewLine(); Dirty(); }
     void Swapped(Package old, Package now) { for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }
 
     // ------------------------------------------------------------------ the base
@@ -233,7 +256,7 @@ public partial class LabScreen : Control
     }
     void Dirty()
     {
-        var was = _cur; Keep(); Mark(); _dirty = true; Squads(); if (_side && _past != null && _cur != was && _before != null) (_past, _sideOf) = (_before, _sel); if (_fork >= 0) { _forkDirty = _forkPlay = true; return; }
+        var was = _cur; Keep(); KeepMatchup(); Mark(); _dirty = true; Squads(); if (_side && _past != null && _cur != was && _before != null) (_past, _sideOf) = (_before, _sel); if (_fork >= 0) { _forkDirty = _forkPlay = true; return; }
         // The change is shown at once. Only a unit being asked about keeps its moment, because the answer changes with the rule.
         _replay = _va.Picked == 0 || _play;
     }

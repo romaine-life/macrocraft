@@ -298,6 +298,26 @@ public class LabTests(ITestOutputHelper log)
         Assert.All(Packages.Starter(), p => Assert.InRange(ShareText.Write(p).Length, 10, 220));
     }
 
+    /// <summary>In a fight of the player's own a squad may start with a package. The lab tests the fight as it starts, and only squads that start with nothing get what is on the keys.</summary>
+    [Fact] public void ASquadThatStartsWithAPackageKeepsItInTheLab()
+    {
+        var s = FightMaker.Fresh(); s.Squads.Add(new(0, UnitKind.Rifle, 4, 9, 20) { Group = 2, Package = Packages.Press() }); s.Squads.Add(new(0, UnitKind.Barracks, 1, 4, 14)); var f = new LabFight(s); f.Deal([Packages.Encircle(), Packages.Kite()]);
+        Assert.Equal(["Kite", "Chaser", "Chaser", "Press", "Kite"], f.Packages.Select(p => p?.Name)); f = new LabFight(s); f.Deal([]); Assert.Equal([null, "Chaser", "Chaser", "Press", null], f.Packages.Select(p => p?.Name));
+        // It is not a small thing: with the other package this would be another fight.
+        foreach (var x in Campaign.All.Concat(Challenges.All)) { var g = new LabFight(x); g.Deal(Packages.Starter()); for (int i = 0; i < x.Squads.Count; i++) if (x.Squads[i].Package is { } own) Assert.Same(own, g.Packages[i]); }
+    }
+
+    /// <summary>"Change the matchup" goes on from what the lab has made of it, and not from where it began.</summary>
+    [Fact] public void AMatchupTakesOverWhatTheLabMadeOfIt()
+    {
+        // The squads don't stand in the order they were chosen in: fighters are in front.
+        var m = new Matchup { Ours = { new() { Kind = UnitKind.Lobber, Count = 2, Package = Packages.Gunner() }, new() { Kind = UnitKind.Rifle, Count = 8, Package = Packages.Kite() }, new() { Kind = UnitKind.Brawler, Count = 3 } }, Theirs = { new() { Kind = UnitKind.Rifle, Count = 4, Package = Packages.Press() }, new() { Kind = UnitKind.Brawler, Count = 6, Package = Packages.Chaser() } } };
+        var saved = Matchup.FromJson(m.ToJson()); var f = m.Build(); int At(int team, UnitKind k) => f.Scenario.Squads.FindIndex(q => q.Team == team && q.Kind == k); var mine = Packages.Kite(); mine.Name = "My kite"; mine.Attack[1].Value = 2; f.Packages[At(0, UnitKind.Rifle)] = mine; f.Packages[At(0, UnitKind.Lobber)] = null; f.Packages[At(1, UnitKind.Rifle)] = Packages.Kite(); f.Order = LabOrder.LeftAlone;
+        Assert.True(saved.Take(f)); Assert.Equal([null, "My kite", null], saved.Ours.Select(e => e.Package?.Name)); Assert.Equal(["Kite", "Chaser"], saved.Theirs.Select(e => e.Package?.Name)); Assert.Equal(LabOrder.LeftAlone, saved.OurOrder); Assert.Equal(f.Fingerprint(), Matchup.FromJson(saved.ToJson()).Build().Fingerprint());
+        // A practice fight goes by the same name. It has other squads, so it leaves the matchup alone.
+        var other = new Matchup { Ours = { new() { Kind = UnitKind.Rifle, Count = 7 } }, Theirs = m.Theirs }; string was = saved.ToJson(); Assert.False(saved.Take(other.Build())); Assert.False(saved.Take(new LabFight(Campaign.All[0]))); Assert.Equal(was, saved.ToJson());
+    }
+
     /// <summary>The game must be able to read whatever it writes, and nothing stops a player at forty rules.</summary>
     [Fact] public void ALongPackageSurvivesBeingSharedToo()
     {

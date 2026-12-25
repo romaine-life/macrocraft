@@ -28,6 +28,8 @@ public partial class PackageEditor : VBoxContainer
     public (Part Part, int Rule)? Lone;
     /// <summary>Offers to try the package against a range of enemies.</summary>
     public bool Tests;
+    /// <summary>An enemy runs the package on show. Changing it makes a copy for that enemy, and what is on the player's keys stays there.</summary>
+    public bool Theirs;
 
     readonly List<string> _undo = new(), _redo = new(); string _last = ""; readonly VBoxContainer _head = new(); readonly VBoxContainer _rules = new(); ScrollContainer _scroll = null!; Label _status = null!; IconBtn _undoBtn = null!, _redoBtn = null!;
     readonly Dictionary<(Part, int), Card> _cards = new(); FlagView _flag = null!;
@@ -56,10 +58,14 @@ public partial class PackageEditor : VBoxContainer
     void Edit(Action<Package> change, bool done = true, bool rebuild = true)
     {
         if (P == null) return; bool copied = false;
-        if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; Profile.Replaced(old, P); change(P); Copied?.Invoke(old, P); }
+        if (!Owned(P))
+        {
+            // Keys and plans go by names. Where the player has a package of this name, they mean that one and not the copy in this fight, and nobody who changes an enemy's package wants it for themselves.
+            var old = P; bool uses = !Theirs && Profile.Mine.All(m => m.Name != old.Name); P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; if (uses) Profile.Replaced(old, P); change(P); Copied?.Invoke(old, P);
+        }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
-        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say($"The original is untouched. This is your copy, {P.Name}.{Profile.Seated(P)}");
+        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say(Theirs ? $"The original is untouched. This is a copy, {P.Name}, for the enemy." : $"The original is untouched. This is your copy, {P.Name}.{Profile.Seated(P)}");
     }
     void Commit() { string now = P!.ToJson(); if (now != _last) { _undo.Add(_last); _redo.Clear(); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);
@@ -100,8 +106,10 @@ public partial class PackageEditor : VBoxContainer
         if (Tests) row.AddChild(Ui.Btn("Against everyone", () => AllRoundCard.Open(this, P!, For), 17, "Shows which enemies this package is good and bad against"));
         _undoBtn = new IconBtn(Glyph.Undo, "Undo (Ctrl+Z)", Undo, 38); _redoBtn = new IconBtn(Glyph.Redo, "Redo (Ctrl+Y)", Redo, 38); row.With(_undoBtn, _redoBtn, new IconBtn(Glyph.Copy, "Make a copy of this package", () => { var c = P!.Clone(); c.Name = Owned(P) ? FreeName(P.Name) : Mine(P.Name); if (!Owned(P)) c.Note = $"Made from {P.Name}."; Profile.Mine.Add(c); Profile.Save(); Duplicated?.Invoke(c); }, 38), new IconBtn(Glyph.Share, "Copy this package as text, to share it", () => { ShareCard.Copy(P!); Say("Copied as one line of text. Paste it anywhere to share this package."); }, 38));
         if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this package", AskDelete, 38)); Buttons();
-        _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : (PackagePicker.Enemies().Any(e => e.Item1.Name == P.Name) ? "Learned from an enemy." : "Comes with the game.") + " Change anything and you get your own copy.", 17, Ui.Dim, true); _head.AddChild(_status);
+        _status = Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : $"{From(P)} Change anything and you get {(Theirs ? "a copy for this enemy" : "your own copy")}.", 17, Ui.Dim, true); _head.AddChild(_status);
     }
+    /// <summary>Where a package comes from that is not the player's own. A fight of the player's, or a friend's, can bring one that nobody else has.</summary>
+    static string From(Package p) => PackagePicker.Enemies().Any(e => e.Item1.Name == p.Name) ? "Learned from an enemy." : Shelf.Everything().Concat(Drills.All.Select(d => d.Starter)).Any(x => ShareText.Same(x, p)) ? "Comes with the game." : "Came with this fight.";
     void AskDelete()
     {
         if (P == null) return; var p = P; Modal.Ask(this, $"Delete {p.Name}?", "This cannot be undone.", "Delete it", "Keep it", () => { Profile.Mine.Remove(p); Profile.Save(); Deleted?.Invoke(p); });

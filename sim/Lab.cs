@@ -102,6 +102,12 @@ public sealed class LabFight
         foreach (var r in p.Attack.Concat(p.Reflexes)) if (r.On) s += r.Do == Act.Surround ? close ? 3 : -3 : r.Do == Act.BackAway ? close ? -2 : 1 : !RuleGuide.Suits(k, r.Do) ? -3 : RuleGuide.Suits(null, r.Do) && !RuleGuide.Suits(UnitKind.Decoy, r.Do) ? 3 : 0;
         return s;
     }
+    /// <summary>Gives each of our squads that starts with nothing the package that suits its kind best, out of what is on the player's keys, and new units one that suits rifles. A squad that the fight itself gives a package starts with that one, here as anywhere.</summary>
+    public void Deal(IReadOnlyList<Package> keys)
+    {
+        for (int i = 0; i < Scenario.Squads.Count; i++)
+            if (Scenario.Squads[i] is { Team: 0, Package: null } q && (q.Kind.IsSoldier() || q.Kind == UnitKind.Barracks)) { var kind = q.Kind.IsSoldier() ? q.Kind : UnitKind.Rifle; Packages[i] = keys.MaxBy(p => Fit(p, kind)); }
+    }
     /// <summary>The same fight with other packages, in the order of <see cref="Packages"/>.</summary>
     public LabFight With(Package?[] ps) => new(this, ps);
     public LabFight With(Package?[] ps, BuildPlan? plan) { var f = new LabFight(this, ps); f.Plan = plan; return f; }

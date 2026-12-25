@@ -19,6 +19,9 @@ public partial class PackagesScreen : CanvasLayer
     /// <summary>Opens it at one of the player's own packages.</summary>
     public static void Open(string name) { if (_open == null) Toggle(); if (Profile.Mine.Find(p => p.Name == name) is { } p) _open!.Choose(p); }
 
+    /// <summary>The lab, if this page is open over it. It goes on with whatever happens to its packages here.</summary>
+    static LabScreen? Lab => Main.I.Current as LabScreen;
+
     public override void _Ready()
     {
         Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back));
@@ -32,8 +35,8 @@ public partial class PackagesScreen : CanvasLayer
         var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(card.At(X(8), top + high + 12, Across(4), Floor - top - high - 12)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); card.AddChild(v); _side.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         _go = MenuParts.Go(Forward, 0, 56, () => (Says, _battle != null && !Fresh ? "F4" : "Enter", true, 0), 26); _go.SetMeta("says", Says); _every = new EveryFightCard(_view, _caption, _battle != null) { Choose = p => Choose(p), Counted = List }; v.With(new HBoxContainer().With(_tabs.Fill(), _force), _side, _every, _go); Turn(EveryFightCard.On);
         _edit.Sweeps = q => { if ((EveryFightCard.On ? _every.Set() : _all?.Fight().Build()) is not { } f) return; SweepCard.Open(this, q, f, Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _now)).ToArray(), false); };
-        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (_, now) => { _now = now; List(); Keys(); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += _ => { _changed = true; Choose(Profile.Mine.FirstOrDefault()); };
-        Choose(_battle != null ? Profile.Keyed(_battle.Sc).InOrder.FirstOrDefault() : (Main.I.Current as LabScreen)?.Editing ?? Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
+        _edit.Changed += () => { _changed = true; Names(); Note(); Again(); Calls.Show(_now, true); }; _edit.Copied += (old, now) => { _now = now; List(); Keys(); Lab?.Took(old, now); }; _edit.Duplicated += p => { Choose(p); }; _edit.Deleted += p => { _changed = true; Lab?.Gone(p); Choose(Profile.Mine.FirstOrDefault()); };
+        Choose(_battle != null ? Profile.Keyed(_battle.Sc).InOrder.FirstOrDefault() : Lab?.Editing ?? Profile.Mine.FirstOrDefault() ?? Profile.Shelf.Game().Select(x => x.P).FirstOrDefault());
         if (_battle is { Story.Cause: { } told } lost && Profile.Keyed(lost.Sc).InOrder.FirstOrDefault(p => p.Name == told.Package) is { } it) Choose(it); // After a loss, the one the card is about.
     }
 
@@ -98,7 +101,7 @@ public partial class PackagesScreen : CanvasLayer
 
     /// <summary>The run being made for the picture ends before the page, or the game, is gone.</summary>
     public override void _ExitTree() { try { _job?.Wait(2000); } catch (AggregateException) { } }
-    void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) b.Afresh(); (Main.I.Current as LabScreen)?.Reread(); (Main.I.Current as RivalScreen)?.Reread(); QueueFree(); }
+    void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) b.Afresh(); Lab?.Reread(); (Main.I.Current as RivalScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e)
     {
         if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true, Echo: false } k) return;
