@@ -5,7 +5,7 @@ namespace Macrocraft.Sim;
 // His flag shows what he waits for. A person can read a flag. A rule only sees what units do, so no rule piece may ever ask about one.
 
 /// <summary>What a captain waits for before he blows his horn. Between them the two flags cover every way of standing.</summary>
-public enum Flag { None, /* charges when you give ground */ Hound, /* charges when you stand your ground */ Ram }
+public enum Flag { None, /* charges when you give ground */ Hound, /* charges when you stand your ground */ Ram, /* charges when he is told to; see OwnHorn.cs */ Own }
 
 public sealed partial record Squad
 {
@@ -31,7 +31,7 @@ public sealed partial class Tuning
 
     static readonly (string Label, float Min, float Max, float Step, string Field)[] HornFields =
     [
-        ("Judges your men within", 2, 14, 0.5f, "HornReach"), ("Watches for (seconds)", 0, 5, 0.1f, "HornPatience"), ("Horn up before the charge (seconds)", 0, 3, 0.05f, "HornRaise"), ("From one horn to the next (seconds)", 2, 40, 0.5f, "HornRest"),
+        ("Judges your men within", 2, 14, 0.5f, "HornReach"), ("Watches for (seconds)", 0, 5, 0.1f, "HornPatience"), ("Horn up before the charge (seconds)", 0, 3, 0.05f, "HornRaise"), ("Your own horn: up before the charge (seconds)", 0, 3, 0.05f, "HornLift"), ("Your own horn: from one blast to the next (seconds)", 2, 60, 0.5f, "HornBreath"), ("Your own horn: extra damage to units running away", 0, 8, 0.25f, "HornChase"), ("From one horn to the next (seconds)", 2, 40, 0.5f, "HornRest"),
         ("Giving ground: share moving back, at least", 0.1f, 0.9f, 0.05f, "GivingGround"), ("Standing your ground: share moving back, under", 0.05f, 0.9f, 0.05f, "StandingGround"), ("Remembers how you moved for (seconds)", 0.1f, 4, 0.1f, "GroundMemory"), ("The same while the horn is up", 0.03f, 4, 0.03f, "HornMemory"),
         ("Charge: how long (seconds)", 0.1f, 8, 0.1f, "ChargeTime"), ("Charge: speed", 1, 4, 0.1f, "ChargeSpeed"), ("Charge: reload speed", 1, 5, 0.1f, "ChargeReload"), ("Charge: extra damage to units running away", 0, 8, 0.25f, "ChargeChase"), ("Charge: share of damage shrugged off", 0, 1, 0.05f, "ChargeGuard"),
         ("Worn out: how long (seconds)", 0, 10, 0.1f, "WornTime"), ("Worn out: speed", 0.1f, 1, 0.05f, "WornSpeed"), ("Worn out: reload speed", 0.1f, 1, 0.05f, "WornReload"),
@@ -69,9 +69,9 @@ public sealed class Horn
 /// <summary>What a flag means, in words for the player.</summary>
 public static class Flags
 {
-    public static string Name(Flag f) => f switch { Flag.Hound => "Hound", Flag.Ram => "Ram", _ => "No flag" };
+    public static string Name(Flag f) => f switch { Flag.Hound => "Hound", Flag.Ram => "Ram", Flag.Own => "Horn", _ => "No flag" };
     /// <summary>The whole of it in one sentence: "Hound: charges when you give ground." A captain of your own waits for the enemy instead.</summary>
-    public static string Says(Flag f, bool ours = false) => f switch { Flag.Hound => $"Hound: charges when {(ours ? "they" : "you")} give ground.", Flag.Ram => $"Ram: charges when {(ours ? "they stand their" : "you stand your")} ground.", _ => "" };
+    public static string Says(Flag f, bool ours = false) => f switch { Flag.Hound => $"Hound: charges when {(ours ? "they" : "you")} give ground.", Flag.Ram => $"Ram: charges when {(ours ? "they stand their" : "you stand your")} ground.", Flag.Own => ours ? "Your captain: charges when you tell him to." : "Horn: charges when his package tells him to.", _ => "" };
 }
 
 public sealed partial class World
@@ -94,6 +94,7 @@ public sealed partial class World
         foreach (var h in Horns)
         {
             h.Men.RemoveAll(m => Get(m.Id) == null); if (h.Rest > 0) h.Rest -= Dt; if (h.Flag == Flag.None || Get(h.Captain) is not { } c) { h.Raise = 0; continue; }
+            if (h.Flag == Flag.Own) { StepOwnHorn(h, c); continue; }
             var (near, giving) = Ground(h); h.Giving = giving;
             // He stops to blow it, so there is a moment to pick him out.
             if (h.Raised)
@@ -124,7 +125,7 @@ public sealed partial class World
 
     void Sound(Horn h, Unit c)
     {
-        h.Blown++; h.Rest = T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
+        h.Blown++; h.Rest = h.Flag == Flag.Own ? T.HornBreath : T.HornRest; Events.Add(new(EvKind.HornBlown, c.Pos, c.Pos, c.Id, (int)h.Flag, T.ChargeTime));
         foreach (var m in h.Men) { m.Charge = T.ChargeTime; m.Worn = 0; }
     }
 
@@ -136,7 +137,7 @@ public sealed partial class World
     /// <summary>Swings without breaking stride: runners always, anyone else with a blade while charging.</summary>
     static bool OnTheRun(Unit u) => u.S.HitsOnTheRun || (u.Charge > 0 && u.S.Range < 2);
     /// <summary>How much harder one unit hits another that is running from it. Runners always punish running, and so does anyone who is charging.</summary>
-    float Fury(Unit u, Unit t) { float more = u.S.ChaseBonus + (u.Charge > 0 ? T.ChargeChase : 0); return more > 0 && Fleeing(t, u) ? 1 + more : 1; }
+    float Fury(Unit u, Unit t) { float more = u.S.ChaseBonus + (u.Charge <= 0 ? 0 : u.Horn?.Flag == Flag.Own ? T.HornChase : T.ChargeChase); return more > 0 && Fleeing(t, u) ? 1 + more : 1; }
 
     // A rule sees a charge once it has begun. A raised horn is for people: it only goes up against the wrong stance, so "do the opposite when it goes up" would call off every charge under either flag.
     bool HoldsHorns(Unit u, Condition c, Unit? t)
@@ -176,10 +177,12 @@ public partial struct UnitFrame
     public float Horn;
     /// <summary>Seconds of the charge left, and seconds it stays worn out after one. Zero when it isn't.</summary>
     public float Charging, WornOut;
+    /// <summary>Seconds until its own captain can blow again.</summary>
+    public float HornRest;
     internal void FillHorn(Unit u, World w)
     {
         Charging = u.Charge; WornOut = u.Worn; if (u.Horn is not { } h || w.Get(h.Captain) == null) return;
-        Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; Horn = h.Raised ? 1 - Share(h.Raise, w.T.HornRaise) * .99f : 0;
+        Flag = h.Flag; Leader = h.Captain; Captain = h.Captain == u.Id; HornRest = MathF.Max(0, h.Rest); Horn = h.Raised ? 1 - Share(h.Raise, h.Flag == Flag.Own ? w.T.HornLift : w.T.HornRaise) * .99f : 0;
     }
 }
 

@@ -16,13 +16,15 @@ public class HandTests(ITestOutputHelper log)
         var w = new Scenario { Id = "hand", Width = 50, Height = 32, TimeLimit = 90, Squads = squads.ToList() }.Build(T, (ulong)seed, .5f, q => q.Package); var r = new Random(seed * 7919); var memo = new Dictionary<int, int>();
         for (; w.Winner < 0; w.Step())
         {
-            var us = w.Units.Where(u => u.Team == 0).ToList(); if (w.Tick % 8 != 0 || us.Count == 0) continue;
+            var us = w.Units.Where(u => u.Team == 0).ToList(); if (w.Tick % 8 != 0 || us.Count == 0) continue; memo[Coming] = (int)squads.Where(q => q.Team == 1 && q.At > w.Time).Sum(q => q.Count * T[q.Kind].Cost);
             // Both kinds of player send everybody at the enemy, and again when a squad has run out of things to do.
             foreach (var g in us.Where(u => u.Order.Kind == OrderKind.Idle && !u.Helpless).GroupBy(u => u.Kind)) if (Near(w, Mid(g)) is { } e) w.Issue(new(0, OrderKind.Attack, Ids(g), e.Pos));
             hand?.Invoke(w, us, r, memo);
         }
         return w.Winner == 0;
     }
+    /// <summary>In a hand's memory: what the enemies still to come are worth. The brief says that somebody is.</summary>
+    const int Coming = -1;
     static int[] Ids(IEnumerable<Unit> us) => us.Select(u => u.Id).ToArray();
     static Vector2 Mid(IEnumerable<Unit> us) => us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / us.Count();
     static Unit? Near(World w, Vector2 p) => w.Units.Where(u => u.Team == 1).MinBy(u => Vector2.Distance(u.Pos, p));
@@ -102,5 +104,29 @@ public class HandTests(ITestOutputHelper log)
         Squad brawlers = Foe(K.Brawler, 6, 38, P.Chaser()); int none = Wins("one crowd, no package", null, Us(K.Keg, 10, 10), brawlers), rule = Wins("one crowd, Roll in", null, Us(K.Keg, 10, 10, P.RollIn()), brawlers); Assert.InRange(rule, none + 8, 24);
         Squad[] waves = [Us(K.Keg, 9, 8, P.RollIn()), Us(K.Rifle, 6, 13, P.Kite()), .. Enumerable.Range(0, 3).Select(i => Foe(K.Runner, 8, 44, P.Chaser()) with { At = i * 12 })];
         rule = Wins("three waves, Roll in", null, waves); int hand = Wins("three waves, one keg at a time", OneAtATime, waves); Assert.InRange(rule, 0, 8); Assert.InRange(hand, 16, 24);
+    }
+
+    // ---- a captain of your own
+
+    static Squad Band(Package? p) => Us(K.Brawler, 9, 12, p) with { Captain = Flag.Own };
+    /// <summary>F once two in five of the squad are nearly in reach of somebody a charge can hurt, seen twice in a row, and not before most of what the enemy still has is here.</summary>
+    static void Blow(World w, List<Unit> us, Random r, Dictionary<int, int> memo)
+    {
+        static float Worth(IEnumerable<Unit> l) => l.Where(e => e.S.Damage > 0).Sum(e => e.S.Cost * e.HpShare);
+        var at = Mid(us); var seen = w.SeenBy(0); bool now = us.Exists(w.HornReady) && us.Count(u => seen.Any(e => e.S.FrontBlock <= 0 && World.Gap(u, e) < 3)) * 5 >= us.Count * 2 && Worth(seen.Where(e => Vector2.Distance(e.Pos, at) < 8)) >= .6f * (Worth(w.Units.Where(u => u.Team == 1)) + memo[Coming]);
+        memo[0] = now ? memo.GetValueOrDefault(0) + 1 : 0; if (memo[0] == 2) w.Issue(new(0, OrderKind.Ability, Ids(us), at));
+    }
+    [Fact] public void TheHornIsABetTheHandWinsMoreOften()
+    {
+        Squad[] twice = [Foe(K.Runner, 6, 36, P.Chaser()), Foe(K.Rifle, 9, 44, P.Behind()) with { At = 4 }], once = [Foe(K.Rifle, 9, 36, P.Behind())];
+        int none = Wins("two crowds, never blown", null, [Band(null), .. twice]), rule = Wins("two crowds, Sound the charge", null, [Band(P.SoundTheCharge()), .. twice]), hand = Wins("two crowds, by hand", Blow, [Band(null), .. twice]);
+        Assert.InRange(none, 0, 4); Assert.InRange(rule, 0, 10); Assert.InRange(hand, 19, 24);
+        none = Wins("one crowd, never blown", null, [Band(P.Encircle()), .. once]); rule = Wins("one crowd, Sound the charge", null, [Band(P.SoundTheCharge()), .. once]); Assert.InRange(rule, none + 10, 24);
+    }
+    /// <summary>What the enemy can do about it: keep backing off as one line, or put shields in front.</summary>
+    [Fact] public void AChargeIntoRiflesThatKeepBackingOffOrIntoShieldsIsWasted()
+    {
+        Squad[] kiting = [Foe(K.Rifle, 13, 38, P.Kite())], behind = [Foe(K.Shieldbearer, 2, 32, P.Chaser()), Foe(K.Rifle, 9, 36, P.Behind())];
+        foreach (var (name, foes) in new[] { ("rifles that back off", kiting), ("rifles behind two shields", behind) }) { Assert.InRange(Wins(name + ", Sound the charge", null, [Band(P.SoundTheCharge()), .. foes]), 0, 5); foreach (var p in new[] { P.Encircle(), null }) Assert.InRange(Wins(name + $", {p?.Name ?? "no package"}, by hand", Blow, [Band(p), .. foes]), 0, 5); }
     }
 }

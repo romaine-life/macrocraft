@@ -7,7 +7,7 @@ namespace Macrocraft.Sim;
 /// </summary>
 public static class Challenges
 {
-    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() }));
+    static readonly Lazy<List<Scenario>> _all = new(() => HomeKeys.Spell(new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), ChaseMe(), TheSlowWalk(), NobodyGetsPast(), SaveSome(), SaveYourBreath(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheFlag(), TheWayOut(), FourGates(), TheBigOne() }));
     public static IReadOnlyList<Scenario> All => _all.Value;
     static readonly Lazy<List<Scenario>> _drafts = new(() => new() { });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
@@ -206,6 +206,21 @@ public static class Challenges
             new(0, UnitKind.Rifle, 6, 15, 20) { Group = 1, PerRow = 6 }, new(0, UnitKind.Keg, 3, 9, 14) { Group = 2, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 20) { Group = 3, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 26) { Group = 4, PerRow = 3 },
             new(1, UnitKind.Runner, 8, 48, 20) { Attack = new(12, 20), Delay = 1.5f, Package = Packages.Chaser(), PerRow = 5 }, new(1, UnitKind.Runner, 8, 54, 20) { At = 13, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
             new(1, UnitKind.Runner, 10, 54, 20) { At = 26, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
+        },
+    };
+
+    /// <summary>A horn of your own, and two crowds four seconds apart. The first is there to be beaten without it.</summary>
+    static Scenario SaveYourBreath() => new()
+    {
+        Id = "save-your-breath", Title = "Save your breath", About = "Your own captain, and one good blast", Width = 54, Height = 34, CanEdit = true, Walls = [new(22, 3, 7, 5), new(24, 26, 7, 5)],
+        Brief = "This squad has a captain, and F blows his horn. They charge for 3 seconds, and after that they can hardly lift their arms for 3 more. Runners come first, then the rifles.",
+        Hint = "He needs 20 seconds before he can blow it again, so one blast has to do.",
+        Lesson = "Sound the charge goes off at the first enemy to come close, and that's a runner. Fight the runners without the horn, and blow it yourself when your squad is nearly on the rifles. Or change the rule so that it names them.", Answers = [Fault.Package, Fault.Rule, Fault.Alone, Fault.Walk],
+        Given = { Packages.SoundTheCharge(), Packages.Encircle() },
+        Squads =
+        {
+            new(0, UnitKind.Brawler, 9, 12, 17) { Group = 1, PerRow = 5, Captain = Flag.Own },
+            new(1, UnitKind.Runner, 6, 36, 17) { Attack = new(10, 17), Package = Packages.Chaser(), PerRow = 6 }, new(1, UnitKind.Rifle, 9, 44, 17) { At = 4, Attack = new(10, 17), Package = Packages.Behind(), PerRow = 5 },
         },
     };
 

@@ -31,6 +31,11 @@ public static partial class Models
         // A flat-topped bucket of bright steel with a lit slit: no other piece on the table has one.
         s.Spin([new(.15f, -.2f), new(.175f, -.19f), new(.168f, -.02f), new(.15f, .13f), new(.11f, .175f), new(0, .185f)], default, steel, default, 12, true).Box(new(.05f, .04f, .26f), new(.15f, .03f, 0), Black, default, .008f).Box(new(.03f, .022f, .2f), new(.168f, .03f, 0), kit.Light, default, .004f).Box(new(.035f, .3f, .035f), new(.168f, -.02f, 0), brass, new(0, 0, 4), .008f).Spin([new(.178f, 0), new(.185f, .02f), new(.176f, .045f)], new(0, .055f, 0), brass, default, 12, true);
         if (h == Sim.Flag.Ram) foreach (int q in new[] { -1, 1 }) { Vector3 R(float t) => new(-.02f - .17f * MathF.Cos(t), .06f + .17f * MathF.Sin(t), q * (.17f + t * .045f)); for (int i = 0; i < 9; i++) s.Bar(R(.9f - i * .55f), R(.9f - (i + 1) * .55f), .075f - i * .007f, .068f - i * .007f, bone, 7); }
+        else if (h == Sim.Flag.Own)
+        {
+            // A tall crest of plumes from brow to nape, in the colour of his side.
+            for (int i = 0; i < 7; i++) { float a = -.35f + i * .38f, high = .17f - .012f * i; s.Bar(new(.10f * MathF.Cos(a + .5f) - .02f, .16f + .06f * MathF.Sin(a + .9f), 0), new((.10f + high) * MathF.Cos(a + .55f) - .10f, .19f + (.10f + high) * MathF.Sin(a + .95f), 0), .035f, .075f, i % 3 == 1 ? bone : kit.Team, 6); }
+        }
         else
         {
             // Pricked ears and a mane that flies behind him.

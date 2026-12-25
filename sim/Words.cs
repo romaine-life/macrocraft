@@ -14,7 +14,7 @@ public static class Words
     {
         Act.Shoot or Act.ShootInRange => close ? "hit" : "shoot", Act.BackToSpot => "go back", Act.ShootAhead => "shoot ahead", Act.ShootStraight => "shoot straight", Act.Chase => "close in", Act.BackAway => "back away", Act.BackToSquad => "back to squad", Act.BackToStart => "run home",
         Act.HoldStill => "hold still", Act.Dodge => "dodge", Act.Surround => "surround", Act.Regroup => "wait for squad", Act.Spread => "spread out", Act.Flank => "circle behind", Act.GetInFront => "cut off", Act.Continue => "keep going",
-        Act.ThrowHook => "throw hook", Act.ThrowHookAhead => "hook ahead", Act.Sidestep => "step aside", Act.LightFuse => "light fuse", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => "mend", Act.RaiseField => "raise field", Act.LowerField => "lower field",
+        Act.ThrowHook => "throw hook", Act.ThrowHookAhead => "hook ahead", Act.Sidestep => "step aside", Act.LightFuse => "light fuse", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => "mend", Act.RaiseField => "raise field", Act.LowerField => "lower field", Act.BlowHorn => "blow horn",
         Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous or Act.AimType or Act.AimWithSquad or Act.AimFarthest or Act.AimFinishable or Act.AimCrowd or Act.AimAttackers or Act.AimShared or Act.AimNearSpot or Act.AimNearBase => "aim", _ => a.ToString().ToLowerInvariant()
     };
 

@@ -21,45 +21,45 @@ public static partial class Strengths
         pair Rifle Shieldbearer 58 6 75 12
         pair Rifle Decoy 2 -44 0 -52
         pair Rifle Keg 100 99 100 98
-        pair Rifle Harpooner 72 12 75 15
-        pair Rifle Medic 91 74 88 75
+        pair Rifle Harpooner 50 -13 25 -32
+        pair Rifle Medic 91 73 88 75
         pair Rifle Jammer 36 -17 38 -15
         pair Brawler Lobber 72 17 75 11
         pair Brawler Runner 22 -21 50 -1
         pair Brawler Shieldbearer 95 60 100 75
         pair Brawler Decoy 0 -81 0 -89
         pair Brawler Keg 11 -14 0 -21
-        pair Brawler Harpooner 10 -45 0 -57
-        pair Brawler Medic 49 -1 38 -9
+        pair Brawler Harpooner 5 -53 0 -61
+        pair Brawler Medic 50 0 38 -9
         pair Brawler Jammer 75 49 75 59
         pair Lobber Runner 0 -99 0 -100
         pair Lobber Shieldbearer 96 88 100 100
         pair Lobber Decoy 55 33 75 48
         pair Lobber Keg 66 16 88 30
-        pair Lobber Harpooner 28 -14 25 -22
+        pair Lobber Harpooner 25 -14 25 -19
         pair Lobber Medic 55 22 75 54
         pair Lobber Jammer 42 3 75 39
         pair Runner Shieldbearer 0 -99 0 -96
         pair Runner Decoy 84 38 100 40
         pair Runner Keg 0 -49 0 -46
-        pair Runner Harpooner 0 -90 0 -93
-        pair Runner Medic 64 17 62 32
+        pair Runner Harpooner 0 -93 0 -93
+        pair Runner Medic 65 19 62 32
         pair Runner Jammer 0 -74 0 -62
         pair Shieldbearer Decoy 41 11 50 44
         pair Shieldbearer Keg 58 4 62 3
-        pair Shieldbearer Harpooner 100 82 100 83
-        pair Shieldbearer Medic 0 -99 0 -100
+        pair Shieldbearer Harpooner 100 80 100 83
+        pair Shieldbearer Medic 2 -97 0 -100
         pair Shieldbearer Jammer 72 62 75 62
         pair Decoy Keg 100 98 100 100
-        pair Decoy Harpooner 100 78 100 87
-        pair Decoy Medic 90 48 100 52
+        pair Decoy Harpooner 98 70 100 76
+        pair Decoy Medic 89 54 100 50
         pair Decoy Jammer 54 6 75 19
-        pair Keg Harpooner 98 27 100 23
+        pair Keg Harpooner 90 15 100 10
         pair Keg Medic 76 11 62 6
         pair Keg Jammer 60 -3 38 -4
-        pair Harpooner Medic 2 -54 0 -66
-        pair Harpooner Jammer 75 54 75 59
-        pair Medic Jammer 72 52 62 38
+        pair Harpooner Medic 40 -20 0 -69
+        pair Harpooner Jammer 75 58 75 66
+        pair Medic Jammer 69 49 62 38
         flag Hound Kite 32 -22 50 -1
         flag Hound Hold_the_line 100 59 100 52
         flag Ram Kite 100 74 100 73

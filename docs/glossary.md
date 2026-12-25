@@ -26,6 +26,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
 - **Jammed**: standing in a raised jammer's field, so its package is off. It still obeys orders.
 - **Warming up** (medic): the beam mends slowly at first, and faster the longer it stays on one friend. On a friend you name by hand it starts before they are hurt.
+- **Bandages** (medic): how much health a medic can still give. The thin pale bar under its own health shows what is left. When they are used up the beam stops, and a few come back every second.
 - **Fuse**: the short wait between lighting a keg and the blast.
 - **Send (a keg)**: one press of F rolls the nearest selected keg to the mouse. It goes off there as soon as an enemy is near enough to be hurt.
 - **Why** (lab, pauses and replays): a picked unit's rules at one moment, each condition marked true or false with the value it looked at.
@@ -175,3 +176,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Door** (main menu): the key of one way to play besides the campaign: Lab, Rival, Endless, Short war, Harder fights, Skirmish. A *closed* door is a thin dark bar that says after which fight it opens, and it can be opened early. In the code a way to play is a **Mode**.
 - **New** (on a door): the campaign has opened it, and the player has not been in yet.
 - **Open everything**: opens every fight and every door at once, for good. It is one of the answers at a closed door and at a locked fight. It used to be "Unlock every fight" along the top.
+- **A captain of your own**: a captain on your side, under a blue flag with a horn on it (in the code `Flag.Own`). He waits for no stance: he blows when you press the ability key, or when a rule says "blow the horn". Then his men charge, and are worn out, exactly like the enemy's.
+- **Breath** (of your own captain): the 20 seconds he needs between one blast and the next.

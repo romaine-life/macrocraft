@@ -307,7 +307,7 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void SharedTextKeepsItsMeaning()
     {
-        int N(Enum x) => ShareText.Number(x); Assert.Equal((28, 35, 45, 47), (N(Cond.NearWall), N(Cond.MendingAbove), N(Cond.NoSquadFighting), N(Cond.TargetWorn))); Assert.Equal((20, 31, 37, 12), (N(Act.Continue), N(Act.LowerField), N(Act.AimNearBase), N(UnitKind.Jammer))); Assert.Equal((48, 38), (N(Cond.TargetPassing), N(Act.GetInFront)));
+        int N(Enum x) => ShareText.Number(x); Assert.Equal((28, 35, 45, 47), (N(Cond.NearWall), N(Cond.MendingAbove), N(Cond.NoSquadFighting), N(Cond.TargetWorn))); Assert.Equal((20, 31, 37, 12), (N(Act.Continue), N(Act.LowerField), N(Act.AimNearBase), N(UnitKind.Jammer))); Assert.Equal((48, 38, 39), (N(Cond.TargetPassing), N(Act.GetInFront), N(Act.BlowHorn)));
         var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }

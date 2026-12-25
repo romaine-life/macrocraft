@@ -1,7 +1,7 @@
 namespace Macrocraft.Sim;
 
 /// <summary>The one thing a package is about, for a flag or a call that has room for only one. Manual is no package at all, Nothing a package without rules.</summary>
-public enum Sign { Manual, Nothing, Stands, Back, In, Around, Place, Keg, Hook, Beam, Field }
+public enum Sign { Manual, Nothing, Stands, Back, In, Around, Place, Keg, Hook, Beam, Field, Horn }
 
 /// <summary>
 /// What a package makes its units do, read from its rules and never from its name. Its flag (game/PackageFlag.cs) and its call are both made from
@@ -43,7 +43,7 @@ public readonly record struct PackageSign
 
     /// <summary>Whether a list of rules makes a unit do anything. Choosing a target alone does not.</summary>
     static bool Works(List<Rule> part) { foreach (var r in part) if (r.On && !r.IsAim) return true; return false; }
-    static Sign Uses(Act a) => a switch { Act.LightFuse => Sign.Keg, Act.ThrowHook or Act.ThrowHookAhead => Sign.Hook, Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => Sign.Beam, Act.RaiseField or Act.LowerField => Sign.Field, _ => Sign.Manual };
+    static Sign Uses(Act a) => a switch { Act.LightFuse => Sign.Keg, Act.ThrowHook or Act.ThrowHookAhead => Sign.Hook, Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => Sign.Beam, Act.RaiseField or Act.LowerField => Sign.Field, Act.BlowHorn => Sign.Horn, _ => Sign.Manual };
 
     static PackageSign Read(List<Rule> part)
     {

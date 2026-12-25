@@ -20,6 +20,8 @@ public sealed partial class Tuning
     /// <summary>How close to where it was sent a keg gets before its package takes over.</summary>
     public float KegTakeover = 6f;
     public float MendSlow = 2f, MendFast = 28f, MendWarmUp = 2.5f, FieldWalk = 0.8f;
+    /// <summary>How much health a medic's bandages are good for, and how much of that comes back each second while it isn't mending. Without an end to them, two medics keep the last man on his feet for ever.</summary>
+    public float MendSupply = 400f, MendRefill = 2f;
 
     void AddAbilityUnits()
     {
@@ -36,7 +38,7 @@ public sealed partial class Tuning
         S(UnitKind.Keg, "Fuse (seconds)", 0, 2, 0.05f, "Prepare"); G(UnitKind.Keg, "Sent: package takes over within", 0, 15, 0.5f, "KegTakeover");
         S(UnitKind.Harpooner, "Rope length", 2, 14, 0.25f, "Reach"); S(UnitKind.Harpooner, "Hook reload", 1, 20, 0.5f, "Rest"); S(UnitKind.Harpooner, "Hook aim time", 0.1f, 2, 0.05f, "Prepare");
         G(UnitKind.Harpooner, "Hook flight speed", 5, 40, 1, "HookSpeed"); G(UnitKind.Harpooner, "Hook width", 0.1f, 1.5f, 0.05f, "HookWidth"); G(UnitKind.Harpooner, "Hook damage", 0, 60, 1, "HookDamage"); G(UnitKind.Harpooner, "Drag speed", 4, 30, 1, "HookDrag"); G(UnitKind.Harpooner, "Daze after a hook (seconds)", 0, 3, 0.05f, "HookDaze"); G(UnitKind.Harpooner, "Rest after a fake throw", 0, 7, 0.1f, "FeintRest");
-        S(UnitKind.Medic, "Beam length", 1, 10, 0.25f, "Reach"); G(UnitKind.Medic, "Mending when it starts (per second)", 0, 30, 0.5f, "MendSlow"); G(UnitKind.Medic, "Mending at its best (per second)", 0, 60, 0.5f, "MendFast"); G(UnitKind.Medic, "Seconds on one friend to reach its best", 0.1f, 8, 0.1f, "MendWarmUp");
+        S(UnitKind.Medic, "Beam length", 1, 10, 0.25f, "Reach"); G(UnitKind.Medic, "Mending when it starts (per second)", 0, 30, 0.5f, "MendSlow"); G(UnitKind.Medic, "Mending at its best (per second)", 0, 60, 0.5f, "MendFast"); G(UnitKind.Medic, "Seconds on one friend to reach its best", 0.1f, 8, 0.1f, "MendWarmUp"); G(UnitKind.Medic, "Bandages, enough to mend this much health", 50, 2000, 10, "MendSupply"); G(UnitKind.Medic, "Bandages that come back per second", 0, 20, 0.5f, "MendRefill");
         S(UnitKind.Jammer, "Field size", 1, 14, 0.25f, "Reach"); S(UnitKind.Jammer, "Seconds to raise the field", 0.1f, 4, 0.1f, "Prepare"); G(UnitKind.Jammer, "Walking speed with the field up", 0, 1, 0.05f, "FieldWalk");
     }
 }
@@ -53,6 +55,8 @@ public sealed partial class Unit
     public float Fuse; public bool Blown;
     // Medic: who it is mending, for how long, and whether the beam is on right now.
     public int MendId; public float MendFor; public bool Mending;
+    /// <summary>The health it has given out of its supply, and whether the bandages are used up. Then it has to wait until it has a few again.</summary>
+    public float Used; public bool Out;
     // Jammer: whether it wants the field up, and how far up it is.
     public bool FieldWanted; public float Field;
     /// <summary>Busy with a hook, or caught by one: neither orders nor rules move it.</summary>
@@ -74,6 +78,7 @@ public sealed partial class World
     {
         // One press throws one hook or sends one keg, from whoever is best placed, so a squad does not spend them all at once.
         Unit? Nearest(Func<Unit, bool> can) { Unit? best = null; foreach (var u in us) if (can(u) && (best == null || Vector2.DistanceSquared(u.Pos, c.Point) < Vector2.DistanceSquared(best.Pos, c.Point))) best = u; return best; }
+        if (Nearest(HornReady) is { } caller) { CallHorn(caller); return; }
         if (Nearest(u => u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0 && !u.Helpless) is { } thrower && c.Point != thrower.Pos) AimHook(thrower, c.Point);
         // A keg that is already on its way, to a spot or at the enemy, is only turned round when no other is left.
         if ((Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0 && !OnItsWay(u.Order.Kind)) ?? Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0)) is { } keg)
@@ -193,15 +198,15 @@ public sealed partial class World
 
     static bool Hurting(Unit f) => f.Alive && f.Hp < f.S.Hp - 0.01f;
     public static bool CanBeMended(UnitKind k) => k != UnitKind.Keg && !k.IsBuilding();
-    bool CanMend(Unit u, Unit? f) => f != null && f != u && f.Team == u.Team && CanBeMended(f.Kind) && Hurting(f);
+    bool CanMend(Unit u, Unit? f) => !u.Out && f != null && f != u && f.Team == u.Team && CanBeMended(f.Kind) && Hurting(f);
 
     void StepMend(Unit u)
     {
         // Told by hand to stay with a friend, it warms up the beam before that friend is hurt. No rule does that: it takes seeing who will be hit next.
         var f = Get(u.MendId); bool told = f != null && u.Order.Kind == OrderKind.Ability && u.Order.Target == f.Id && f.Kind != UnitKind.Keg;
-        u.Mending = !u.Helpless && (told || CanMend(u, f)) && Gap(u, f!) <= u.S.Reach + 0.2f; if (!u.Mending) { u.MendFor = 0; return; }
+        u.Mending = !u.Helpless && !u.Out && (told || CanMend(u, f)) && Gap(u, f!) <= u.S.Reach + 0.2f; if (!u.Mending) { u.MendFor = 0; u.Used = MathF.Max(0, u.Used - T.MendRefill * Dt); if (u.Used <= T.MendSupply * .85f) u.Out = false; return; }
         if (u.MendFor <= 0) Events.Add(new(EvKind.MendStart, u.Pos, f!.Pos, u.Id, f.Id, 0));
-        u.MendFor += Dt; f!.Hp = MathF.Min(f.S.Hp, f.Hp + Dt * Exact.Between(T.MendSlow, T.MendFast, MathF.Min(1, u.MendFor / MathF.Max(.01f, T.MendWarmUp))));
+        u.MendFor += Dt; float give = MathF.Min(MathF.Min(f!.S.Hp - f.Hp, T.MendSupply - u.Used), Dt * Exact.Between(T.MendSlow, T.MendFast, MathF.Min(1, u.MendFor / MathF.Max(.01f, T.MendWarmUp)))); f.Hp += give; if ((u.Used += give) >= T.MendSupply - .001f) { u.Used = T.MendSupply; u.Out = true; Events.Add(new(EvKind.MendOut, u.Pos, u.Pos, u.Id, 0, 0)); }
         if (u.MoveTo == null) Face(u, f.Pos);
     }
     /// <summary>Points the beam at a friend, walking over if it is out of reach. The beam starts weak on each new friend.</summary>
@@ -301,6 +306,7 @@ public sealed partial class World
             {
                 if (u.Kind != UnitKind.Harpooner || t == null || u.AbilityLeft > 0 || u.Helpless || Gap(u, t) > u.S.Reach - 0.3f) return false;
                 var at = t.Pos; if (r.Do == Act.ThrowHookAhead) at += t.Vel * (u.S.Prepare + Vector2.Distance(u.Pos, t.Pos) / T.HookSpeed);
+                if (Vector2.Distance(u.Pos, at) > u.S.Reach + u.S.Radius + t.S.Radius) return false; // They will be out of reach by then.
                 AimHook(u, at); return true;
             }
             case Act.Sidestep:
@@ -315,6 +321,7 @@ public sealed partial class World
             case Act.MendSame: return u.Kind == UnitKind.Medic && Mend(u, Get(u.MendId));
             case Act.RaiseField: if (u.Kind != UnitKind.Jammer || u.Field >= 1) return false; u.FieldWanted = true; return true;
             case Act.LowerField: if (u.Kind != UnitKind.Jammer || !u.FieldWanted) return false; u.FieldWanted = false; return true;
+            case Act.BlowHorn: return CallHorn(u);
         }
         return false;
     }
@@ -325,11 +332,12 @@ public sealed partial class World
 public partial struct UnitFrame
 {
     /// <summary>The friend being mended, or zero.</summary>
-    public int Mends; public float Warmth, Field, Reach, AbilityLeft, Rest, HookAim, Fuse; public bool Jammed, Dazed, Thrown; public Vector2 HookDir;
+    public int Mends; /// <summary>A medic's bandages, from 1 for all of them down to 0.</summary>
+    public float Bandages; public float Warmth, Field, Reach, AbilityLeft, Rest, HookAim, Fuse; public bool Jammed, Dazed, Thrown; public Vector2 HookDir;
     static float Share(float a, float b) => b <= 0 ? 0 : Math.Clamp(a / b, 0, 1);
     internal void Fill(Unit u, World w)
     {
-        Mends = u.Mending ? u.MendId : 0; Warmth = Share(u.MendFor, w.T.MendWarmUp); Field = u.Field; Reach = u.Kind == UnitKind.Keg ? u.S.Splash : u.S.Reach; AbilityLeft = Share(u.AbilityLeft, u.S.Rest); HookDir = u.HookDir; Rest = u.S.Rest; Thrown = u.Rope != null;
+        Mends = u.Mending ? u.MendId : 0; Warmth = Share(u.MendFor, w.T.MendWarmUp); Field = u.Field; Reach = u.Kind == UnitKind.Keg ? u.S.Splash : u.S.Reach; AbilityLeft = Share(u.AbilityLeft, u.S.Rest); HookDir = u.HookDir; Rest = u.S.Rest; Thrown = u.Rope != null; Bandages = u.Out ? 0 : 1 - Share(u.Used, w.T.MendSupply);
         HookAim = u.HookAim > 0 ? 1 - Share(u.HookAim, u.S.Prepare) * .99f : 0; Fuse = u.Fuse > 0 ? 1 - Share(u.Fuse, u.S.Prepare) * .99f : 0; Jammed = u.Jammed; Dazed = u.HookedBy != 0 || u.Dazed > 0;
     }
 }

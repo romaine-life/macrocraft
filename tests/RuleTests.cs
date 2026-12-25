@@ -326,6 +326,14 @@ public class RuleTests
         var w = Field(); var j = Us(w, 20, 20, UnitKind.Jammer, Do(R(Act.RaiseField), R(Act.HoldStill))); Foe(w, 26, 20); Run(w, 1.2f); Assert.True(j.Field >= 1); Assert.Equal(1, j.RuleIndex); j.Package = Do(R(Act.LowerField), R(Act.HoldStill)); Run(w, .2f); Assert.Equal(0, j.Field); Assert.Equal(1, j.RuleIndex);
     }
 
+    [Fact] public void BlowHorn()
+    {
+        var s = new Scenario { Id = "t", Width = 60, Height = 40, TimeLimit = 60, Squads = [new(0, UnitKind.Brawler, 3, 20, 20) { Group = 1, Captain = Flag.Own, Package = Do(R(Act.BlowHorn, 0, new Condition(Cond.EnemyWithin, 9)), R(Act.HoldStill)) }, new(1, UnitKind.Shieldbearer, 1, 26, 20) { Package = Statue }] };
+        var w = s.Build(new Tuning(), 1, 0, q => q.Package); bool blown = false; for (int i = 0; i < 30; i++) { w.Step(); blown |= w.Events.Any(e => e.Kind == EvKind.HornBlown); } Assert.True(blown); Assert.All(w.Units.Where(u => u.Team == 0), u => { Assert.True(u.Charge > 0); Assert.Equal(1, u.RuleIndex); });
+        // Without a captain of its own the squad goes on to the next rule.
+        var none = Field(); var u = Us(none, 20, 20, UnitKind.Brawler, Do(R(Act.BlowHorn), R(Act.HoldStill))); Foe(none, 26, 20); none.Step(); Assert.Equal(1, u.RuleIndex); Assert.True(u.Charge <= 0);
+    }
+
     /// <summary>One package with a rule from another version must not cost the player the rest, nor itself.</summary>
     [Fact] public void APackageThatCannotBeReadIsKeptAndTheRestLoad()
     {
@@ -356,7 +364,7 @@ public class RuleTests
     [Fact] public void EveryPieceIsCoveredHere()
     {
         // This only reminds whoever adds a piece to add its test, above or in MoreRuleTests.
-        Assert.Equal(48, Enum.GetValues<Cond>().Length); Assert.Equal(39, Enum.GetValues<Act>().Length);
+        Assert.Equal(48, Enum.GetValues<Cond>().Length); Assert.Equal(40, Enum.GetValues<Act>().Length);
     }
 
     [Theory, MemberData(nameof(LabTests.DrillIds), MemberType = typeof(LabTests))] public void ADrillIsSolvedWithYourOwnPackageAgainstItsOwnEnemy(string id)

@@ -25,7 +25,7 @@ public static partial class Drills
 
         new("one-patient", "Stay with one friend", "A medic's beam starts weak and grows the longer it stays on the same friend. Switching starts it over.",
             ["The beam gets thicker as it warms up. Watch how often it starts over.", "Keep mending the same friend, and only move on once it is nearly well.", "When you do move on, go to whoever is hurt worst."],
-            S("one-patient", "Stay with one friend", 44, 26, [], Us(UnitKind.Medic, 2, 7, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Brawler, 10, 32, 13, Packages.Chaser())), new(5),
+            S("one-patient", "Stay with one friend", 44, 26, [], Us(UnitKind.Medic, 2, 7, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Brawler, 9, 32, 13, Packages.Chaser())), new(6),
             P("Whoever is nearest", "Mends the closest hurt friend.", R(Act.MendNearest), R(Act.BackToSquad)),
             P("See it through", "Stays with one friend until it is nearly well.", R(Act.BackToSquad, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad))),
 
@@ -34,5 +34,11 @@ public static partial class Drills
             S("lights-out", "Switch their packages off", 44, 26, [], Us(UnitKind.Jammer, 1, 9, 13), Us(UnitKind.Shieldbearer, 4, 11, 13) with { Package = Packages.Chaser(), Group = 2 }, Foe(UnitKind.Rifle, 11, 34, 13, Packages.Kite())), new(1),
             P("Hang back", "Raises its field when somebody comes close.", R(Act.RaiseField, C(Cond.EnemyWithin, 4)), V(Act.Chase, 6f)),
             P("In step", "Keeps up with the squad and raises its field in time.", R(Act.RaiseField, C(Cond.EnemyWithin, 9.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3))),
+
+        new("name-the-rifles", "Save the horn for the rifles", "This squad has a captain of its own. When he blows his horn they all charge for 3 seconds, and for the 3 seconds after that they can hardly lift their arms. He needs 20 seconds before the next one.",
+            ["Watch who they charge at, and who comes after that.", "The horn is spent on three brawlers, and your squad is worn out when the rifles arrive.", "In the first rule, change \"any enemy\" to rifles."],
+            S("name-the-rifles", "Save the horn for the rifles", 50, 28, [], Us(UnitKind.Brawler, 9, 10, 14) with { Captain = Flag.Own }, Foe(UnitKind.Brawler, 3, 34, 14, Packages.Chaser()), Foe(UnitKind.Rifle, 8, 42, 14, Packages.Behind()) with { At = 4 }), new(1),
+            P("Charge at anyone", "Blows the horn at the first enemy to come close.", R(Act.BlowHorn, C(Cond.EnemyWithin, 4)), R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Surround)),
+            P("Charge the rifles", "Keeps the horn until a rifle is close.", R(Act.BlowHorn, C(Cond.EnemyWithin, 4, UnitKind.Rifle)), R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Surround))),
     ];
 }

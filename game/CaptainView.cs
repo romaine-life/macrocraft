@@ -112,11 +112,12 @@ public partial class BattleView
         var flag = (Flag)e.Other; bool seen = _views.TryGetValue(e.Unit, out var v) && v.M.Root.Visible, near = OnScreen(e.A, out float pan);
         // A horn carries. It is heard from beyond the edge of the screen, and faintly out of the fog, where nothing is shown.
         float gain = (near ? 1 : .75f) * (seen ? 1 : .55f);
-        if (e.Kind == EvKind.HornRaised) { if (sound) Sfx.Play("horn", .95f * gain, 1, pan * .7f); return; }
-        if (sound) { Sfx.Play(flag == Flag.Hound ? "hound" : "ram", .52f * gain, 1, pan * .6f); Sfx.Play("roar", .5f * gain, .95f + .1f * _fx.R(), pan); } if (!seen) return;
+        // Your own call starts as he lifts the horn, and its long note comes in with the charge.
+        if (e.Kind == EvKind.HornRaised) { if (sound) Sfx.Play(flag == Flag.Own ? "onward" : "horn", (flag == Flag.Own ? .6f : .95f) * gain, 1, pan * .7f); return; }
+        if (sound) { if (flag != Flag.Own) Sfx.Play(flag == Flag.Hound ? "hound" : "ram", .52f * gain, 1, pan * .6f); Sfx.Play("roar", .5f * gain, .95f + .1f * _fx.R(), pan); } if (!seen) return;
         var at = W(e.A, .06f); if (near) _shake = MathF.Max(_shake, flag == Flag.Ram ? .75f : .45f); var c = v!.F.Team == 0 ? Calm : Alarm; _fx.GroundLight(at, c, 4.6f, .34f, .85f); _fx.Glow(at + new Vector3(0, 1.8f, 0), new("ffe9b0"), 1.7f, .16f, 2.6f, Shape.Star);
         // The ram's blast rolls out as one heavy wave. The hound's leaps ahead in thin quick ones.
-        if (flag == Flag.Ram) { _fx.Ring(at, c with { A = .8f }, .8f, 7.2f, .42f, .07f, 1.5f); _fx.Ring(at, new("ffd9a0", .8f), .5f, 5.2f, .34f, .1f, 1.3f); } else for (int i = 0; i < 3; i++) _fx.Ring(at, i == 1 ? new("ffe9c0") : c, .4f, 9 - i * 2.2f, .26f + i * .09f, .035f, 1.8f);
+        if (flag != Flag.Hound) { _fx.Ring(at, c with { A = .8f }, .8f, 7.2f, .42f, .07f, 1.5f); _fx.Ring(at, flag == Flag.Own ? new("bfe0ff", .8f) : new("ffd9a0", .8f), .5f, 5.2f, .34f, .1f, 1.3f); } else for (int i = 0; i < 3; i++) _fx.Ring(at, i == 1 ? new("ffe9c0") : c, .4f, 9 - i * 2.2f, .26f + i * .09f, .035f, 1.8f);
         for (int i = 0; i < 14; i++) { float a = i * MathF.Tau / 14 + _fx.R(-.2f, .2f); var d = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); _fx.Smoke(at + d * .8f, d * _fx.R(3, 6) + new Vector3(0, _fx.R(.3f, .9f), 0), Dust with { A = .4f }, .25f, _fx.R(.8f, 1.2f), _fx.R(.5f, .8f)); }
         foreach (var m in _views.Values) if (m.F.Team == v.F.Team && m.F.Flag == flag && m.F.Charging > 0) { m.Pulse = 1; m.PulseC = c; }
     }

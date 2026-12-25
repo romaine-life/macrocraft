@@ -2,13 +2,13 @@ using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>
-/// The two flags a captain can carry, drawn from outlines. They differ in shape, animal, brightness and movement, so nobody
+/// The flags a captain can carry, and the one your own flies: a whole standard in your colour with a bugle on it. The enemy's two are drawn from outlines. They differ in shape, animal, brightness and movement, so nobody
 /// has to tell colours apart: a black hound runs along a long torn pennant of pale cloth, and a white ram's skull hangs on a
 /// heavy dark standard.
 /// </summary>
 public static class FlagArt
 {
-    static readonly Color Pale = new("e6d8b4"), Dark = new("1c0f12"), Black = new("17110f"), Bone = new("f4ead0");
+    static readonly Color Pale = new("e6d8b4"), Dark = new("1c0f12"), Black = new("17110f"), Bone = new("f4ead0"), Gold = new("e2b04a");
     // The hound runs to the left, 200 wide and 94 high. The skull looks at you, 100 by 100.
     static readonly float[] Hound = [4, 35, 16, 27, 27, 20, 36, 17, 49, 9, 48, 20, 58, 27, 74, 27, 96, 21, 118, 19, 136, 24, 146, 30, 164, 25, 182, 14, 198, 4, 188, 20, 170, 34, 154, 40, 160, 48, 178, 54, 197, 56, 193, 63, 172, 63, 150, 57, 156, 66, 172, 76, 188, 88, 178, 90, 158, 80, 138, 64, 124, 51, 108, 48, 90, 57, 76, 60, 62, 64, 44, 74, 24, 82, 10, 90, 8, 82, 24, 72, 44, 60, 52, 55, 38, 56, 18, 62, 2, 66, 4, 58, 22, 53, 44, 45, 46, 40, 34, 41, 22, 43, 10, 42];
     static readonly float[] Skull = [36, 30, 50, 26, 64, 30, 68, 42, 63, 56, 58, 72, 57, 86, 50, 92, 43, 86, 42, 72, 37, 56, 32, 42];
@@ -52,6 +52,17 @@ public static class FlagArt
             for (int i = 0; i <= 40; i++) { var (c, r) = Horn(i); s.Dot(c, r); } for (int i = 4; i < 30; i += 4) { var (c, r) = Horn(i); var n = (Horn(i + 1).At - c).Normalized().Orthogonal() * r; s.Line(c - n, c + n, 1.6f * k, 0); }
         }
         s.Fill(Smooth(Skull, at, k), 0); s.Fill(Smooth(Skull, P(4, 3.5f), k * .92f)); foreach (int q in new[] { -1, 1 }) s.Fill([P(50 + q * 4, 46), P(50 + q * 13, 41), P(50 + q * 14, 50), P(50 + q * 7, 54)], 0); s.Fill([P(47, 85), P(50, 71), P(53, 85)], 0);
+    }
+
+    /// <summary>A bugle on its cord, 100 by 86: the sign of a captain who waits for your word.</summary>
+    static void DrawHorn(Sheet s, Vector2 at, float wide)
+    {
+        float k = wide / 100; Vector2 P(float x, float y) => at + new Vector2(x, y) * k;
+        // From the mouthpiece on the left, down and round to a wide bell on the right.
+        (Vector2 At, float R) Tube(float t) { float a = Mathf.DegToRad(168 - 150 * t); return (P(47 + 37 * MathF.Cos(a), 38 + 33 * MathF.Sin(a)), (3.6f + 9.5f * MathF.Pow(t, 1.35f)) * k); }
+        for (int i = 0; i <= 70; i++) { var (c, r) = Tube(i / 70f); s.Dot(c, r); } var (end, wideAt) = Tube(1); var way = (end - Tube(.94f).At).Normalized(); var side = way.Orthogonal(); s.Fill([end - way * 3 * k + side * wideAt, end + way * 9 * k + side * (wideAt + 5 * k), end + way * 9 * k - side * (wideAt + 5 * k), end - way * 3 * k - side * wideAt]);
+        foreach (float t in new[] { .22f, .30f, .66f, .75f }) { var (c, r) = Tube(t); var n = (Tube(t + .01f).At - c).Normalized().Orthogonal() * (r + k); s.Line(c - n, c + n, 2.6f * k, 0); }
+        var knot = P(48, 5); s.Line(Tube(.16f).At, knot, 3.4f * k); s.Line(Tube(.80f).At, knot, 3.4f * k); s.Dot(knot, 5.4f * k); s.Dot(knot, 2.2f * k, 0);
     }
 
     enum Use { Cloth, Icon, Emblem }
@@ -103,7 +114,7 @@ public static class FlagArt
 
     static Pic Sew(Flag h, int team)
     {
-        bool hound = h == Flag.Hound; int w = hound ? 512 : 288, high = hound ? 184 : 324; var cloth = new Sheet(w, high); var mark = new Sheet(w, high); var rng = new Random(5); float R(float a, float b) => a + (b - a) * (float)rng.NextDouble(); var p = new List<Vector2>();
+        bool hound = h == Flag.Hound, own = h == Flag.Own; int w = hound ? 512 : 288, high = hound ? 184 : 324; var cloth = new Sheet(w, high); var mark = new Sheet(w, high); var rng = new Random(5); float R(float a, float b) => a + (b - a) * (float)rng.NextDouble(); var p = new List<Vector2>();
         if (hound)
         {
             // Two torn tails.
@@ -111,6 +122,11 @@ public static class FlagArt
             foreach (var (x, y) in new[] { (.995f, .24f), (.93f, .33f), (.95f, .38f), (.84f, .42f), (.86f, .47f), (.74f, .52f), (.83f, .57f), (.80f, .62f), (.92f, .68f), (.89f, .74f) }) p.Add(new(w * x, high * y));
             for (int i = 12; i > 0; i--) p.Add(new(w * i / 14f, high - 2 - high * .25f * i / 14f + R(-3, 2))); p.Add(new(0, high - 2)); cloth.Fill(p);
             foreach (var (x, y, l) in new[] { (.70f, .40f, .035f), (.63f, .70f, .03f) }) cloth.Fill([new(w * x, high * y), new(w * (x + l), high * (y - .035f)), new(w * (x + l * 1.5f), high * (y + .02f)), new(w * (x + l * .7f), high * (y + .045f))], 0); DrawHound(mark, new(w * .10f, high * .17f), w * .56f);
+        }
+        else if (own)
+        {
+            // A whole, clean standard with a swallow's tail. Nobody has torn this one.
+            p.Add(new(2, 0)); p.Add(new(w - 2, 0)); p.Add(new(w - 2, high - 3)); p.Add(new(w * .5f, high * .80f)); p.Add(new(2, high - 3)); cloth.Fill(p); DrawHorn(mark, new(w * .13f, high * .19f), w * .76f);
         }
         else
         {
@@ -122,6 +138,11 @@ public static class FlagArt
         {
             float u = x / (float)w, v = y / (float)high, weave = .94f + .06f * MathF.Sin(x * 1.9f) * MathF.Sin(y * 2.1f); Color c;
             if (hound) { float edge = MathF.Min(v - .25f * u, 1 - .25f * u - v); c = u < .065f ? band : edge < .055f ? Black : Pale; c = c.Lerp(Black, mark.A[y * w + x]); }
+            else if (own)
+            {
+                // Filled with the colour of its side, where the enemy's flags only carry a band of it.
+                float side = MathF.Min(u, 1 - u) * w, foot = ((.80f + .19f * MathF.Abs(u - .5f) * 2) - v) * high, line = MathF.Min(side, MathF.Min(v * high - high * .075f, foot)); c = v < .075f ? Gold : line is > 8 and < 15 ? Gold : band.Darkened(.32f); c = c.Lerp(Bone, mark.A[y * w + x]);
+            }
             else { float side = MathF.Min(u, 1 - u) * w, top = v * high, foot = (.86f - v) * high, line = MathF.Min(side, MathF.Min(top - high * .075f, foot)); c = v < .075f ? band : line is > 9 and < 16 ? band.Lerp(Bone, .35f) : Dark; c = c.Lerp(Bone, mark.A[y * w + x]); }
             o[y * w + x] = new(c.R * weave, c.G * weave, c.B * weave, cloth.A[y * w + x]);
         }
@@ -135,7 +156,7 @@ public static class FlagArt
     }
     static Pic Beast(Flag h)
     {
-        bool hound = h == Flag.Hound; int w = hound ? 640 : 400, high = hound ? 310 : 400; var s = new Sheet(w, high); if (hound) DrawHound(s, new(8, 8), w - 16); else DrawRam(s, new(w * .075f, w * -.01f), w * .85f); return new Pic(s.A.Select(a => Bone with { A = a }).ToArray(), w, high).Shrink(w * 3 / 8, high * 3 / 8).Edge(5, Black, .8f);
+        bool hound = h == Flag.Hound; int w = hound ? 640 : 400, high = hound ? 310 : 400; var s = new Sheet(w, high); if (hound) DrawHound(s, new(8, 8), w - 16); else if (h == Flag.Own) DrawHorn(s, new(w * .06f, w * .10f), w * .88f); else DrawRam(s, new(w * .075f, w * -.01f), w * .85f); return new Pic(s.A.Select(a => Bone with { A = a }).ToArray(), w, high).Shrink(w * 3 / 8, high * 3 / 8).Edge(5, Black, .8f);
     }
     /// <summary>Draws the flag with the foot of its pole at a point.</summary>
     public static void Small(CanvasItem on, Vector2 foot, Flag h, float high, int team = 1) { if (h == Flag.None) return; var t = Icon(h, team); var z = t.GetSize(); float k = high / z.Y; on.DrawTextureRect(t, new(foot + new Vector2(-6 * k, -high), z * k), false); }

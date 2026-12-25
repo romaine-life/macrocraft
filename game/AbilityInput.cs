@@ -8,6 +8,12 @@ public partial class BattleScreen
     public void UseAbility()
     {
         if (Replaying || Over || Waits()) return; var own = OwnKind(); if (own.Length == 0) { Nobody(); return; }
+        // A captain of your own comes before everything else in the selection. While he gets his breath back the key says so, and never falls through to the kegs.
+        if (own.Where(id => World.Get(id)!.Horn is { Flag: Flag.Own } h && World.Get(h.Captain) != null).ToArray() is { Length: > 0 } led)
+        {
+            if (!led.Any(id => World.HornReady(World.Get(id)!))) { var h = World.Get(led[0])!.Horn!; No(h.Raised ? "He's lifting it now." : h.Rest > 0 ? $"He needs {MathF.Ceiling(h.Rest):0} more seconds to blow it again." : "He can't blow it right now."); return; }
+            if (!Started) Begin(); _acted = true; Give(new(0, OrderKind.Ability, led, View.Ground(_mouse), 0)); Stamp(); return;
+        }
         var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) { No("Nobody you selected has an ability."); return; }
         var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0; // or, for a keg, the enemy to go after
         // A press that cannot do anything says so, instead of sounding like an order that was taken.
@@ -46,8 +52,15 @@ public static class AbilityBar
 
     public static List<string> Lines(IEnumerable<UnitFrame> selected, UnitKind? only = null)
     {
-        var sel = selected.Where(u => u.Team == 0 && (only == null || u.Kind == only)).ToList(); if (Active(sel.Select(u => u.Kind)) is not { } k) return [];
+        var sel = selected.Where(u => u.Team == 0 && (only == null || u.Kind == only)).ToList(); if (sel.Find(u => u.Flag == Flag.Own) is { Flag: Flag.Own } man) return [Horn(man)];
+        if (Active(sel.Select(u => u.Kind)) is not { } k) return [];
         var us = sel.Where(u => u.Kind == k).ToList(); string who = RuleText.TypeNames(k), s = Says(k, us); return [us.Count == sel.Count ? s : char.ToUpperInvariant(who[0]) + who[1..] + ": " + char.ToLowerInvariant(s[0]) + s[1..]];
+    }
+    /// <summary>What the key does for a squad with a captain of its own, and what he is doing now.</summary>
+    static string Horn(in UnitFrame u)
+    {
+        var t = Profile.Tuning; int rest = (int)MathF.Ceiling(u.HornRest);
+        return u.Horn > 0 ? "He lifts the horn" : u.Charging > 0 ? $"Charging, {u.Charging:0.0} s left" : u.WornOut > 0 ? $"Worn out. The horn is ready in {rest} s" : rest > 0 ? $"The horn is ready in {rest} s" : $"Blow the horn: charge for {t.ChargeTime:0.#} s, then worn out for {t.WornTime:0.#} s";
     }
     static string Says(UnitKind k, List<UnitFrame> us)
     {
@@ -56,7 +69,7 @@ public static class AbilityBar
         {
             UnitKind.Keg => us.Count == 1 ? "Roll to the mouse and go off there" : $"Send one keg to the mouse, to go off there ({us.Count(u => !World.OnItsWay(u.Order) && u.Fuse <= 0)} left)",
             UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? "Throwing. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Ceiling(us.Min(u => u.AbilityLeft) * us[0].Rest):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
-            UnitKind.Medic => "Stay with the friend nearest the mouse",
+            UnitKind.Medic => us.All(u => u.Bandages <= 0) ? "Out of bandages. A few come back every second" : $"Stay with the friend nearest the mouse (bandages {us.Average(u => u.Bandages) * 100:0}%)",
             _ => us.Any(u => u.Field > 0) ? "Lower the field" : "Raise the field",
         };
     }

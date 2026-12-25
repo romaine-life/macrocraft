@@ -90,6 +90,27 @@ public class AbilityTests(ITestOutputHelper log)
         f.Hp -= 60; float hp = f.Hp; for (int i = 0; i < 30; i++) w.Step(); Assert.InRange(f.Hp - hp, w.T.MendFast * .9f, w.T.MendFast * 1.1f);
     }
 
+    [Fact] public void BandagesRunOutAndOnlyAFewComeBack()
+    {
+        var w = Field(); w.T.MendSupply = 60; w.T.MendRefill = 3; var m = w.Spawn(UnitKind.Medic, 0, new(10, 16)); var a = Still(w, UnitKind.Shieldbearer, 0, 12, 16); a.Hp = 10; Use(w, m, a.Pos, a.Id); int i = 0;
+        while (!m.Out && ++i < 300) w.Step(); Assert.True(m.Out); Assert.Equal(70, a.Hp, .1f); Assert.Contains(w.Events, e => e.Kind == EvKind.MendOut && e.Unit == m.Id); Run(w, .2f); Assert.False(m.Mending); Run(w, 10); Assert.InRange(a.Hp, 75, 70 + 10.4f * w.T.MendRefill);
+    }
+
+    /// <summary>Two medics could keep the last man up against three, for ever. With an end to their bandages these fights have one too. Two shield walls face to face are not among them: three against three take 109 seconds without a single medic.</summary>
+    [Theory, InlineData(UnitKind.Brawler, 6), InlineData(UnitKind.Rifle, 6), InlineData(UnitKind.Harpooner, 3), InlineData(UnitKind.Lobber, 4)]
+    public void FightsWithMedicsAndJammersOnBothSidesEnd(UnitKind kind, int n)
+    {
+        var late = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.For(1, 13, seed =>
+        {
+            List<Squad> Side(int team, float x) => [new(team, kind, n, x, 16) { Package = Packages.Usual(kind, team == 1), PerRow = 5 }, new(team, UnitKind.Medic, 2, x, 16) { Package = Packages.Usual(UnitKind.Medic, team == 1), PerRow = 5 }, new(team, UnitKind.Jammer, 1, x, 16) { Package = Packages.Usual(UnitKind.Jammer, team == 1), PerRow = 5 }];
+            var w = new Scenario { Id = "end", Width = 50, Height = 32, TimeLimit = 120, Squads = [.. Side(0, 12), .. Side(1, 38).Select(q => q with { Attack = new(10, 16) })] }.Build(new Tuning(), (ulong)seed, .5f, q => q.Package);
+            for (; w.Winner < 0; w.Step()) if (w.Tick % 15 == 0 && w.Units.Where(u => u.Team == 0 && u.Order.Kind == OrderKind.Idle).Select(u => u.Id).ToArray() is { Length: > 0 } ids && w.Units.FirstOrDefault(u => u.Team == 1) is { } foe) w.Issue(new(0, OrderKind.Attack, ids, foe.Pos));
+            if (w.Time > 100) late.Add($"{seed}: {w.Time:0}s, left {string.Join(" ", w.Units.Select(u => $"{u.Team}{u.Kind}"))}");
+        });
+        Assert.True(late.IsEmpty, string.Join("\n", late));
+    }
+
     [Fact] public void AMedicOrJammerAloneHasLost()
     {
         foreach (var k in new[] { UnitKind.Medic, UnitKind.Jammer }) { var w = Field(); w.MoreComing = false; w.Spawn(UnitKind.Rifle, 0, new(5, 5)); w.Spawn(k, 1, new(40, 25)); w.Step(); Assert.Equal(0, w.Winner); }

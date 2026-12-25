@@ -29,6 +29,12 @@ public partial class Banner : Node3D
         if (Poles.TryGetValue(h, out var m)) return m; var s = new Sculpt(); var wood = Wood; var brass = new Sculpt.Paint(new("c08d3c"), .3f, .8f, .05f, .5f); var steel = new Sculpt.Paint(new("aab2b8"), .28f, .85f, .05f, .6f); var bone = new Sculpt.Paint(new("e4d6b0"), .55f, 0, .08f, .4f);
         s.Bar(default, new(0, Tall, 0), .05f, .04f, wood, 8);
         if (h == Flag.Hound) s.Bar(new(0, Tall - .02f, 0), new(0, Tall + .1f, 0), .07f, .06f, brass, 8).Bar(new(0, Tall + .08f, 0), new(0, Tall + .5f, 0), .1f, .004f, steel, 4);
+        else if (h == Flag.Own)
+        {
+            s.Bar(new(-.76f, Tall - .12f, .05f), new(.76f, Tall - .12f, .05f), .055f, .055f, wood, 8); foreach (int q in new[] { -1, 1 }) s.Ball(new(.18f, .18f, .18f), new(q * .78f, Tall - .12f, .05f), brass);
+            // A gilded spearhead over a brass collar.
+            s.Bar(new(0, Tall - .04f, 0), new(0, Tall + .1f, 0), .1f, .07f, brass, 8).Bar(new(0, Tall + .1f, 0), new(0, Tall + .26f, 0), .03f, .13f, brass, 4).Bar(new(0, Tall + .26f, 0), new(0, Tall + .66f, 0), .13f, .004f, brass, 4);
+        }
         else
         {
             s.Bar(new(-.76f, Tall - .12f, .05f), new(.76f, Tall - .12f, .05f), .055f, .055f, wood, 8); foreach (int q in new[] { -1, 1 }) { s.Ball(new(.18f, .18f, .18f), new(q * .78f, Tall - .12f, .05f), brass); Vector3 P(float t) { float a = Mathf.DegToRad(-150 + 400 * t), r = .235f * (1 - .6f * t); return new(q * (.30f + r * MathF.Cos(a)), Tall + .22f - r * MathF.Sin(a), .04f + .10f * t); } for (int i = 0; i < 12; i++) s.Bar(P(i / 12f), P((i + 1) / 12f), .088f - i * .006f, .083f - i * .006f, bone, 7); }

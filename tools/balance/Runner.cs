@@ -96,6 +96,7 @@ public static class Runner
     /// <summary>Nobody touches anything: no orders and no packages. This must never win a fight.</summary>
     public static Outcome Untouched(Scenario s, Tuning t, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null) { Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick?.Invoke(q) : q.Package); var (a, b) = Strengths(s, t); while (w.Winner < 0) w.Step(); return Outcome.Of(w, a, b); }
 
+    static bool OwnCaptain(Scenario s) => s.Squads.Any(q => q is { Team: 0, Captain: Flag.Own });
     public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
 
     public sealed record Practised(BotPlan Plan, float Wins, float Margin, List<BotPlan> Liked);
@@ -112,6 +113,8 @@ public static class Runner
         // Whoever sees a captain's flag tries one package for hounds and another for everybody else.
         if (packages && s.Squads.Any(q => q.Team == 1 && q.Captain == Flag.Hound)) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) { var u = new PackageUse(i, j, SwapWhen.FacingHound); start.Add(new() { Use = keys.ToDictionary(x => x, _ => u), Standing = s.Economy, Wait = s.Economy }); }
         start.Add(new()); start.Add(new() { Wait = true }); start.Add(new() { Step = StepWay.Forward, Focus = FocusOn.Weakest }); start.Add(new() { Step = StepWay.None, Room = 0 }); start.Add(new() { Merge = true, Focus = FocusOn.Weakest });
+        if (keys.Any(k => k % 100 == (int)UnitKind.Keg)) foreach (var p in start.ToList()) start.Add(p with { Ration = false }); // all kegs at once is a plan too
+        if (OwnCaptain(s)) start = start.SelectMany(p => new[] { 1, 4, 7 }.Select(c => p with { HornCount = c })).ToList(); // for whom to keep the horn
         var seen = new Dictionary<BotPlan, (float W, float M, int N)>(new ByRef()); int seed = 1;
         void Try(IReadOnlyList<BotPlan> ps, int tries)
         {
@@ -143,7 +146,7 @@ public static class Runner
         {
             var r = new Random(who * 101 + 17); int seed = 500000 + who * 100; var tried = new List<(BotPlan P, float M)>();
             float Go(BotPlan p) { var o = Bot(s, t, skill, p, seed++); return (o.Win ? 1 : 0) + o.Margin; }
-            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1 }; if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0, s.Economy); tried.Add((p, Go(p))); }
+            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1, HornCount = OwnCaptain(s) ? 1 + i % 3 * 3 : 0 }; if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0, s.Economy); tried.Add((p, Go(p))); }
             var best = tried.OrderByDescending(x => x.M).Take(2).Select(x => (x.P, M: (x.M + Go(x.P) + Go(x.P)) / 3)).MaxBy(x => x.M).P;
             return Bot(s, t, skill, best, seed).Win ? 1f : 0f;
         }).Average();

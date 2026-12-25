@@ -38,8 +38,8 @@ public partial class FlagWords : Control
         var f = _b.Now; _shown = false; if (f.Horns.Length == 0) return; var hover = f.Units.FirstOrDefault(u => u.Id == _b.Hovered && _b.Hovered != 0);
         foreach (var h in f.Horns)
         {
-            int at = Array.FindIndex(f.Units, u => u.Id == h.Captain); if (at < 0 || !(_b.View.ShowsAll || f.Seen[at])) continue; bool asked = hover.Leader == h.Captain; if (!asked) foreach (var u in f.Units) if (u.Leader == h.Captain && _b.Sel.Contains(u.Id) && (u.Captain || u.Team == 1)) { asked = true; break; }
-            bool down = _lowered.TryGetValue(h.Captain, out int since) && f.Tick - since is >= 0 and < 45, up = h.Raise > 0, off = h.Charge > _b.World.T.ChargeTime - 1.2f; if (!asked && !down && !up && !off) continue;
+            int at = Array.FindIndex(f.Units, u => u.Id == h.Captain); if (at < 0 || !(_b.View.ShowsAll || f.Seen[at])) continue; bool asked = hover.Leader == h.Captain; if (!asked) foreach (var u in f.Units) if (u.Leader == h.Captain && _b.Sel.Contains(u.Id) && (u.Captain && h.Flag != Flag.Own || u.Team == 1)) { asked = true; break; }
+            bool down = _lowered.TryGetValue(h.Captain, out int since) && f.Tick - since is >= 0 and < 45, up = h.Raise > 0, off = h.Charge > _b.World.T.ChargeTime - 1.2f; if (h.Flag == Flag.Own) down = up = off = false; /* You gave the word, so you know. */ if (!asked && !down && !up && !off) continue;
             var over = f.Units[at]; if (!_b.OnScreen(over.Pos) && asked && hover.Id != 0) over = hover; if (_b.View.At(over.Id) is not { } p) continue;
             // Above the flag, and above the sign that stands over it while the horn is up.
             Plate(_b.View.Cam.UnprojectPosition(p + new Vector3(0, over.Id != h.Captain ? 1.7f : up || down || off ? 5.7f : 4.8f, 0)), h.Team == 1, down ? "He lowers his horn." : Flags.Says(h.Flag, h.Team == 0), up || off); _shown = true;

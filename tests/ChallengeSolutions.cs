@@ -26,8 +26,8 @@ public static class ChallengeSolutions
     /// <summary>Goes for whoever can hurt the porter and walks on past the bait.</summary>
     public static readonly Package Bodyguard = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 9, UnitKind.Runner)), T(Act.AimType, UnitKind.Brawler, C(Cond.EnemyWithin, 9, UnitKind.Brawler)), V(Act.Chase, 3f, C(Cond.Reloading), C(Cond.TargetWithin, 8)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Runner)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Brawler)), R(Act.Continue));
 
-    /// <summary>One moment of the plan. A squad that is told to stay is not sent after the next enemy when it runs out of orders. With means it walks beside the porter, that far from it. Ring means it is steered back into the ring whenever too many have drifted out. Kill means clicking the nearest enemy of that kind, as soon as one can be seen. Hook means its harpooners throw by hand at that kind whenever the line is clear, and Captain that they throw only at whoever carries the flag. Lead means it is walked away from whoever is close, twice a second, without going far from the other squads.</summary>
-    public sealed record Step(float At, int Group, Package? Package = null, Vector2? Attack = null, Vector2? Move = null, bool Stay = false, Vector2? With = null, bool Ring = false, UnitKind? Kill = null, bool Lead = false, UnitKind? Hook = null, bool Captain = false);
+    /// <summary>One moment of the plan. A squad that is told to stay is not sent after the next enemy when it runs out of orders. With means it walks beside the porter, that far from it. Ring means it is steered back into the ring whenever too many have drifted out. Kill means clicking the nearest enemy of that kind, as soon as one can be seen. Hook means its harpooners throw by hand at that kind whenever the line is clear, and Captain that they throw only at whoever carries the flag. Blow means their captain blows his horn by hand once two in five of them are nearly in reach of somebody of that kind. Lead means it is walked away from whoever is close, twice a second, without going far from the other squads.</summary>
+    public sealed record Step(float At, int Group, Package? Package = null, Vector2? Attack = null, Vector2? Move = null, bool Stay = false, Vector2? With = null, bool Ring = false, UnitKind? Kill = null, bool Lead = false, UnitKind? Hook = null, bool Captain = false, UnitKind? Blow = null);
 
     public static readonly Dictionary<string, Step[]> For = new()
     {
@@ -40,6 +40,7 @@ public static class ChallengeSolutions
         ["the-slow-walk"] = [new(0, 1, Bodyguard, With: new(2, 0)), new(0, 2, Bodyguard, With: new(-2, 0))],
         ["before-the-bell"] = [new(0, 1, Packages.Sidestep(), Move: new(41, 32), Stay: true), new(0, 2, Packages.Pack(), Move: new(61, 27)), new(13, 1, Packages.Sidestep()), new(35, 1, Packages.Press(), Stay: true)],
         ["dead-air"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, null, Stay: true), new(11.5f, 2, null, Kill: UnitKind.Jammer), new(12.3f, 1, Packages.Kite(), Move: new(6, 28), Stay: true), new(17, 1, Packages.Kite())],
+        ["save-your-breath"] = [new(0, 1, null, Blow: UnitKind.Rifle)],
         ["save-some"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, null, Move: new(9, 12), Stay: true), new(0, 3, null, Stay: true), new(0, 4, null, Move: new(9, 28), Stay: true), new(3.5f, 3, Packages.RollIn(), Attack: new(30, 20)), new(16.5f, 2, Packages.RollIn(), Attack: new(30, 20)), new(29.5f, 4, Packages.RollIn(), Attack: new(30, 20))],
         ["chase-me"] = [new(0, 1, Packages.Press(), Stay: true), new(0, 2, null, Stay: true, Lead: true)],
         ["the-flag"] = [new(0, 1, ThiefCatcher, Move: new(28, 28), Stay: true), new(0, 2, null, Move: new(45, 1), Stay: true), new(11, 1, Packages.Bait(), Attack: new(2, 31), Stay: true), new(13.4f, 2, Packages.TimidKite(), Hook: UnitKind.Rifle, Captain: true), new(19, 2, Packages.MedicsFirst(), Stay: true, Hook: UnitKind.Brawler), new(20, 1, Packages.CatchBreath(), Attack: new(70, 11))],
@@ -50,7 +51,7 @@ public static class ChallengeSolutions
 
     public static World Run(Scenario s, Step[] steps, ulong seed = 1, float jitter = 0, Tuning? tuning = null, Action<World>? watch = null)
     {
-        var w = s.Build(tuning ?? new Tuning(), seed, jitter, q => q.Team == 0 ? null : q.Package); var todo = steps.ToList(); var stay = new HashSet<int>(); var with = new Dictionary<int, Vector2>(); var ring = new HashSet<int>(); var lead = new HashSet<int>(); var hook = new Dictionary<int, (UnitKind Kind, bool Captain)>(); var hooked = new Dictionary<int, int>(); Vector2? was = null;
+        var w = s.Build(tuning ?? new Tuning(), seed, jitter, q => q.Team == 0 ? null : q.Package); var todo = steps.ToList(); var stay = new HashSet<int>(); var with = new Dictionary<int, Vector2>(); var ring = new HashSet<int>(); var lead = new HashSet<int>(); var hook = new Dictionary<int, (UnitKind Kind, bool Captain)>(); var hooked = new Dictionary<int, int>(); var blow = new Dictionary<int, UnitKind>(); Vector2? was = null;
         while (w.Winner < 0)
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
@@ -58,7 +59,7 @@ public static class ChallengeSolutions
                 if (!w.StartGroups.TryGetValue(st.Group, out var g)) { todo.Remove(st); continue; } var ids = g.ToArray();
                 // A click needs something to click: the step waits until the squad's side can see one.
                 Unit? prey = null; if (st.Kill is { } kind) { var one = g.Select(w.Get).FirstOrDefault(u => u != null); if (one == null) { todo.Remove(st); continue; } prey = w.SeenBy(0).Where(u => u.Kind == kind).MinBy(u => Vector2.Distance(u.Pos, one.Pos)); if (prey == null) continue; }
-                todo.Remove(st); if (st.Stay) stay.Add(st.Group); else stay.Remove(st.Group); with.Remove(st.Group); if (st.Ring) ring.Add(st.Group); else ring.Remove(st.Group); if (st.Lead) lead.Add(st.Group); else lead.Remove(st.Group); if (st.Hook is { } fish) hook[st.Group] = (fish, st.Captain); else hook.Remove(st.Group);
+                todo.Remove(st); if (st.Stay) stay.Add(st.Group); else stay.Remove(st.Group); with.Remove(st.Group); if (st.Ring) ring.Add(st.Group); else ring.Remove(st.Group); if (st.Lead) lead.Add(st.Group); else lead.Remove(st.Group); if (st.Hook is { } fish) hook[st.Group] = (fish, st.Captain); else hook.Remove(st.Group); if (st.Blow is { } at0) blow[st.Group] = at0; else blow.Remove(st.Group);
                 w.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: st.Package)); if (st.With is { } off) with[st.Group] = off;
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, ids, mv));
                 if (prey != null) w.Issue(new(0, OrderKind.AttackUnit, ids, prey.Pos, prey.Id));
@@ -76,6 +77,7 @@ public static class ChallengeSolutions
                 }
             }
             if (w.Tick % 8 == 1) foreach (var (n, k) in hook) ThrowByHand(w, w.StartGroups[n], u => u.Kind == k.Kind && (!k.Captain || u.IsCaptain), hooked);
+            if (w.Tick % 8 == 1) foreach (var (n, k) in blow) if (w.StartGroups[n].Select(w.Get).Where(u => u != null).ToList() is { Count: > 0 } men && men.Exists(u => w.HornReady(u!)) && men.Count(u => w.SeenBy(0).Any(e => e.Kind == k && World.Gap(u!, e) < 3)) * 5 >= men.Count * 2) w.Issue(new(0, OrderKind.Ability, men.Select(u => u!.Id).ToArray(), men[0]!.Pos));
             if (w.Tick % 15 == 1) foreach (int n in lead) LeadAway(w, w.StartGroups[n]);
             // About as often as a player would look back at the porter.
             if (w.Tick % 45 == 1 && w.Units.FirstOrDefault(u => u.Team == 0 && w.IsMarching(u.Id)) is { } porter) foreach (var (n, off) in with) w.Issue(new(0, OrderKind.Attack, w.StartGroups[n].ToArray(), porter.Pos + off));

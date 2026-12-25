@@ -21,6 +21,12 @@ public static partial class Packages
         R(Act.AimMostDangerous), R(Act.ThrowHookAhead, C(Cond.AbilityReady), C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot));
     public static Package PatchUp() => P("Patch up", "Stays with one friend until it is nearly well, then moves to whoever is worst off. Runs behind the squad when somebody gets close.", 14,
         R(Act.BackToSquad, C(Cond.EnemyWithin, 1.25f)), R(Act.MendWorst, C(Cond.MendingAbove, 85)), R(Act.MendSame), R(Act.MendWorst), R(Act.BackToSquad));
+    /// <summary>For a squad with a captain of its own. It can tell that somebody is close, and nothing about who is still to come.</summary>
+    public static Package SoundTheCharge() => new()
+    {
+        Name = "Sound the charge", Note = "Blows your captain's horn once somebody is close. Then everyone takes a different side of the same target.",
+        Attack = { R(Act.BlowHorn, C(Cond.EnemyWithin, 3)), R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Surround) }, AloneWithin = 6,
+    };
     public static Package Blackout() => P("Blackout", "Walks with the squad and raises its field once enemies are inside it.", 10,
         R(Act.RaiseField, C(Cond.EnemyWithin, 9.5f)), V(Act.BackAway, 4, C(Cond.EnemyWithin, 2)), V(Act.Chase, 3));
     /// <summary>For rifles facing kegs or harpooners.</summary>

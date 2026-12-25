@@ -52,8 +52,8 @@ public sealed record PackageCall
             // Out to the side and back to where it began.
             case Sign.Around: return s.Behind ? [G5, C6, G5] : [D5, A4, D5];
             case Sign.Stands: return s.Reflex || who != For.Nearest ? [F5, F5] : [F5];
-            // Kegs run up and up, a hook flies out and hauls something back, a medic rocks between two friends, and a field shuts everything down.
-            case Sign.Keg: return [A4, D5, A5]; case Sign.Hook: return [A4, D6, D5]; case Sign.Beam: return [F5, D5, F5]; case Sign.Field: return [C6, C6, C5];
+            // Kegs run up and up, a hook flies out and hauls something back, a medic rocks between two friends, a field shuts everything down, and a charge knocks twice and leaps.
+            case Sign.Keg: return [A4, D5, A5]; case Sign.Hook: return [A4, D6, D5]; case Sign.Beam: return [F5, D5, F5]; case Sign.Field: return [C6, C6, C5]; case Sign.Horn: return [D5, D5, A5];
         }
         bool up = way == Sign.In; int far = up ? s.In : s.Back, from = up ? A4 : A5, to = up ? far switch { 1 => C5, 2 => F5, _ => A5 } : far switch { 1 => G5, 2 => D5, _ => A4 };
         if (s.Apart) to = Step(to, up ? 1 : -1);

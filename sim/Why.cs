@@ -124,7 +124,7 @@ public sealed partial class World
         Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank when t == null && u.Posted => "everyone is too far from the spot it guards",
         Act.BackAway => "whoever is near can do no harm, or there's nowhere left to go", Act.Spread => "there is no room to move", Act.Dodge => "the shell won't reach it where it stands, or there's no way out", Act.LightFuse => "only kegs have a fuse", Act.Surround => "it doesn't fight up close",
         Act.ThrowHook or Act.ThrowHookAhead => u.Kind != UnitKind.Harpooner ? "it has no hook" : "it can't throw right now", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => u.Kind != UnitKind.Medic ? "only medics can mend" : "it can't mend right now",
-        Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", Act.GetInFront => "it's already in the way", _ => "there's nothing to do",
+        Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", Act.GetInFront => "it's already in the way", Act.BlowHorn => "its captain can't blow right now", _ => "there's nothing to do",
     };
 
     /// <summary>Whether something an action needs is true right now, and the live value behind it. Kept in step with <see cref="Do"/> by a test.</summary>
@@ -159,8 +159,8 @@ public sealed partial class World
                 if (need.Said == Cond.AbilityReady) return new(u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0, u.Kind != UnitKind.Harpooner ? "it has no hook" : u.AbilityLeft > 0 ? $"ready in {u.AbilityLeft:0.0} seconds" : "it's ready");
                 return t == null ? new(false, "it has no target") : new(Gap(u, t) <= u.S.Reach - 0.3f, $"it's {Away(t, u.S.Reach - 0.3f)}, and the hook reaches {N(MathF.Max(0, u.S.Reach - 0.3f))}");
             case Act.MendWorst: case Act.MendNearest: case Act.MendType:
-            { if (u.Kind != UnitKind.Medic) return new(false, "only medics can mend"); var f = Patient(u, MendSearch, r.Do != Act.MendNearest, r.Do == Act.MendType ? r.Type : null); return new(f != null, f == null ? "nobody is" : $"a {f.Kind.ToString().ToLowerInvariant()} is at {f.HpShare * 100:0}%"); }
-            case Act.MendSame: { var f = Get(u.MendId); can = u.Kind == UnitKind.Medic && CanMend(u, f); return new(can, can ? $"it's at {f!.HpShare * 100:0}%" : "it isn't mending anyone who needs it"); }
+            { if (u.Kind != UnitKind.Medic) return new(false, "only medics can mend"); if (u.Out) return new(false, "its bandages are used up"); var f = Patient(u, MendSearch, r.Do != Act.MendNearest, r.Do == Act.MendType ? r.Type : null); return new(f != null, f == null ? "nobody is" : $"a {f.Kind.ToString().ToLowerInvariant()} is at {f.HpShare * 100:0}%"); }
+            case Act.MendSame: { var f = Get(u.MendId); can = u.Kind == UnitKind.Medic && CanMend(u, f); return new(can, can ? $"it's at {f!.HpShare * 100:0}%" : u.Out ? "its bandages are used up" : "it isn't mending anyone who needs it"); }
             case Act.RaiseField: can = u.Kind == UnitKind.Jammer && u.Field < 1; return new(can, u.Kind != UnitKind.Jammer ? "it has no field" : can ? $"it's {u.Field * 100:0}% up" : "it's up");
             case Act.ShootInRange:
                 if (need.Said == Cond.WeaponReady) return new(u.Reload <= 0, u.Reload > 0 ? $"ready in {MathF.Max(.1f, u.Reload):0.0} seconds" : "it's ready");
@@ -171,6 +171,7 @@ public sealed partial class World
             case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? "everyone is too far from the spot it guards" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
             case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");
             case Act.LowerField: can = u.Kind == UnitKind.Jammer && u.FieldWanted; return new(can, can ? "it is" : u.Kind != UnitKind.Jammer ? "it has no field" : "it's down already");
+            case Act.BlowHorn: return AbleHorn(u);
         }
         return new(true, "");
     }

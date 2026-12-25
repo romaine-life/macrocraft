@@ -27,7 +27,9 @@ public enum Act
     AimCrowd, ThrowHook, ThrowHookAhead, Sidestep, LightFuse, MendWorst, MendNearest, MendType, MendSame, RaiseField, LowerField,
     // The four from AimAttackers on are Aim rules too.
     ShootInRange, BackToSpot, AimAttackers, AimShared, AimNearSpot, AimNearBase,
-    GetInFront
+    GetInFront,
+    // For a squad whose captain waits to be told. There is no piece for what flags show, and there never may be.
+    BlowHorn
 }
 
 public sealed class Condition
@@ -226,6 +228,7 @@ public static class RuleText
         [Act.AimNearSpot] = new("aim at whoever is closest to where I was sent"),
         [Act.AimNearBase] = new("aim at whoever is closest to it") { Needs = [new("we have a base", Cond.EnemyNearBase)], Alone = "aim at whoever is closest to my base" },
         [Act.GetInFront] = new("get in front of it") { Needs = [new("my target is on the move", Cond.TargetPassing)], Alone = "get in front of the target" },
+        [Act.BlowHorn] = new("blow the horn") { Needs = [new("our captain is ready")], Alone = "blow our captain's horn" },
     };
 
     /// <summary>How a Do rule says that it is kept up, and the slider for how long.</summary>
