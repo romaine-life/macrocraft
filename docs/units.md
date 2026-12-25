@@ -43,10 +43,10 @@ Each of the four should reward a person who looks, and still be worth having for
 | 4 harpooners v 6 rifles, Loose order (steps aside; see "Better together") | 0% | 0% | 0% |
 | 6 brawlers and 2 medics v 8 brawlers * | 33% | 45% | 83% |
 | 4 shieldbearers and 2 medics v 10 brawlers * | 33% | 87% | 87% |
-| 9 kegs and 6 rifles v three waves of 8 runners * | 0% | 4% (spends them all on the first wave) | 95% (F every 0.8 s while three or more are close, the rest on Hold), 66 to 83% in other rhythms; 29% on Manual |
-| 9 kegs and 6 rifles v three waves of 5 brawlers | 0% | 20% | 45 to 66% the same way; 37% on Manual |
-| 10 kegs v 6 brawlers in one crowd | 0% | 54% | 100% (F twice a second, on Manual) |
-| 12 kegs v 8 brawlers in one crowd | 0% | 79% | 83% (the same) |
+| 9 kegs and 6 rifles v three waves of 8 runners * | 0% | 4% (spends them all on the first wave) | 95% (F every 0.8 s while three or more are close, the rest on Hold), 70 to 75% in other rhythms; 29% on Manual |
+| 9 kegs and 6 rifles v three waves of 5 brawlers | 0% | 20% | 29 to 50% the same way; 37% on Manual |
+| 10 kegs v 6 brawlers in one crowd | 0% | 54% | 100% (F twice a second, the rest on Hold) |
+| 12 kegs v 8 brawlers in one crowd | 0% | 79% | 100% (the same) |
 
 The enemy's jammer is the same question from the other side. 10 rifles left on Kite always beat 6 brawlers or 3 shieldbearers (24 of 24). Add one jammer with Smother and, left to it, they win 4 of 24 against the brawlers and none against the shieldbearers. With one click on the jammer once the squad is jammed they win 22 and 24. (Tests hold these too.)
 
@@ -66,7 +66,7 @@ The simulated player that checks the campaign, which is limited to a person's sp
 - **Harpooner**: soft, valuable targets worth pulling out (lobbers, rifles that back away), with something in front that fools the package: decoys, a shieldbearer. About 4 harpooners against 4 lobbers or 7 rifles. Against rifles that step aside, give the player a jammer as well.
 - **Enemy jammer**: a player squad that lives on its package (10 rifles with Kite) against 6 brawlers or 3 shieldbearers, with the jammer 4 to 5 behind them. With 5 brawlers it is too easy, with 7 even the click is not enough. Never with runners: they are gone before the field matters.
 - **Medic**: an even brawl or a tough front line, long enough for the beam to warm up, and enemies that go for the medics first. Behind rifles it adds next to nothing.
-- **Keg**: enemies that come in several groups with a pause between, and a few rifles alongside to finish what is left. A gap helps: in the draft Save some, three kegs sent into the gap for each pack win 24 of 24, and all nine sent there at the start win none, because the first blast sets off the rest. In one big crowd the package does most of what a person could.
+- **Keg**: enemies that come in several groups with a pause between, and a few rifles alongside to finish what is left. A gap helps: in the draft Save some, three kegs sent into the gap for each pack win 24 of 24, and all nine sent there at the start win none, because the first blast sets off the rest. Against one crowd, feeding them in two a second beats letting them all go at once.
 
 ## Better together
 

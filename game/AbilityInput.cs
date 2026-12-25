@@ -54,7 +54,7 @@ public static class AbilityBar
         int ready = us.Count(u => u.AbilityLeft <= 0);
         return k switch
         {
-            UnitKind.Keg => us.Count == 1 ? "Roll to the mouse and go off there" : $"Send one keg to the mouse, to go off there ({us.Count(u => u.Order != OrderKind.Ability && u.Fuse <= 0)} left)",
+            UnitKind.Keg => us.Count == 1 ? "Roll to the mouse and go off there" : $"Send one keg to the mouse, to go off there ({us.Count(u => !World.OnItsWay(u.Order) && u.Fuse <= 0)} left)",
             UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? "Throwing. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Ceiling(us.Min(u => u.AbilityLeft) * us[0].Rest):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
             UnitKind.Medic => "Stay with the friend nearest the mouse",
             _ => us.Any(u => u.Field > 0) ? "Lower the field" : "Raise the field",

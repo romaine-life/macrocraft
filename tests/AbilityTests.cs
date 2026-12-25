@@ -35,6 +35,12 @@ public class AbilityTests(ITestOutputHelper log)
         Run(w, 1); Assert.Equal(OrderKind.Ability, keg.Order.Kind); Assert.Equal(-1, keg.RuleIndex); while (w.Get(keg.Id) != null && keg.Order.Kind == OrderKind.Ability && w.Tick < 300) w.Step();
         Assert.Equal(OrderKind.Attack, keg.Order.Kind); Assert.InRange(foes[1].Pos.X - keg.Pos.X, 4, w.T.KegTakeover + .5f); Run(w, 3); Assert.Null(w.Get(keg.Id)); Assert.True(foes.Count(f => f.Hp < f.S.Hp) >= 3);
     }
+    [Fact] public void TheNextPressTakesAnotherKegEvenWhileThePackageLandsTheFirst()
+    {
+        var w = Field(); var kegs = Enumerable.Range(0, 3).Select(i => Still(w, UnitKind.Keg, 0, 14, 12 + i * 4, Packages.RollIn())).ToList(); var foe = Still(w, UnitKind.Shieldbearer, 1, 24, 16); void Press() => w.Issue(new(0, OrderKind.Ability, kegs.Select(k => k.Id).ToArray(), foe.Pos, foe.Id));
+        Press(); while (kegs[1].Order.Kind != OrderKind.Attack && w.Tick < 300) w.Step(); Assert.Equal(OrderKind.Attack, kegs[1].Order.Kind); Assert.Equal([OrderKind.Hold, OrderKind.Hold], new[] { kegs[0], kegs[2] }.Select(k => k.Order.Kind));
+        Press(); w.Step(); w.Step(); Assert.Equal(OrderKind.Attack, kegs[1].Order.Kind); Assert.Single(new[] { kegs[0], kegs[2] }, k => k.Order.Kind == OrderKind.Ability);
+    }
     [Fact] public void AnyOtherOrderCallsASentKegBack()
     {
         var w = Field(); var keg = Still(w, UnitKind.Keg, 0, 10, 16); Use(w, keg, new(16, 16)); Run(w, .5f); Assert.True(keg.Pos.X > 10.8f); w.Issue(new(0, OrderKind.Hold, [keg.Id])); Run(w, 4); Assert.NotNull(w.Get(keg.Id)); Assert.True(keg.Pos.X < 13);

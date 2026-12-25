@@ -75,8 +75,8 @@ public sealed partial class World
         // One press throws one hook or sends one keg, from whoever is best placed, so a squad does not spend them all at once.
         Unit? Nearest(Func<Unit, bool> can) { Unit? best = null; foreach (var u in us) if (can(u) && (best == null || Vector2.DistanceSquared(u.Pos, c.Point) < Vector2.DistanceSquared(best.Pos, c.Point))) best = u; return best; }
         if (Nearest(u => u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0 && !u.Helpless) is { } thrower && c.Point != thrower.Pos) AimHook(thrower, c.Point);
-        // A keg that is already rolling is only turned round when there is no other.
-        if ((Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0 && u.Order.Kind != OrderKind.Ability) ?? Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0)) is { } keg)
+        // A keg that is already on its way, to a spot or at the enemy, is only turned round when no other is left.
+        if ((Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0 && !OnItsWay(u.Order.Kind)) ?? Nearest(u => u.Kind == UnitKind.Keg && u.Fuse <= 0)) is { } keg)
         {
             keg.Queue.Clear(); keg.Phase = Phase.Ready; Ordered(keg, OrderKind.Ability); if (Vector2.DistanceSquared(keg.Pos, c.Point) < 0.25f) Light(keg);
             keg.Order = new() { Kind = OrderKind.Ability, Group = _nextGroup++, Spot = c.Point, Point = Map.PushOut(c.Point, keg.S.Radius), Target = Get(c.Target) is { } foe && foe.Team != keg.Team ? foe.Id : 0 };
@@ -87,6 +87,9 @@ public sealed partial class World
             case UnitKind.Medic: if (Get(c.Target) is { } f && f.Team == u.Team && f != u) { u.Queue.Clear(); u.Order = new() { Kind = OrderKind.Ability, Target = f.Id }; Ordered(u, c.Kind); } break;
         }
     }
+
+    /// <summary>For a keg: sent somewhere, or told to attack. Those are spent as far as the next press is concerned.</summary>
+    public static bool OnItsWay(OrderKind k) => k is OrderKind.Ability or OrderKind.Attack or OrderKind.AttackUnit;
 
     /// <summary>A new order calls off a throw that is still being aimed. Seeing a throw that never comes is what a fake is.</summary>
     void CallOff(Unit u) { if (u.HookAim > 0) { u.HookAim = 0; u.AbilityLeft = T.FeintRest; } }
