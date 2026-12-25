@@ -2,6 +2,8 @@
 .godot/
 /android/
 *.translation
+# Godot writes one of these beside every script and shader. Nothing here refers to them, since the scenes are built in code.
+*.uid
 
 # Exports
 /build/
