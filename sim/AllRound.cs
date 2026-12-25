@@ -52,10 +52,11 @@ public sealed class AllRound
     }
 
     /// <summary>What the whole list adds up to, in a sentence or two.</summary>
-    public string Verdict()
+    /// <param name="table">Leaves out what can be read off the list itself.</param>
+    public string Verdict(bool table = false)
     {
         var strong = Rows.Where(r => r.Rate >= .75f).OrderByDescending(r => r.Rate).ToList(); var weak = Rows.Where(r => r.Rate <= .25f).OrderBy(r => r.Rate).ToList(); var gain = Rows.MaxBy(r => r.Gain)!; var cost = Rows.MinBy(r => r.Gain)!; var l = new List<string>();
-        l.Add(strong.Count == Rows.Count ? "It beats everyone here." : weak.Count == Rows.Count ? "It loses to everyone here." : string.Join(" ", new[] { strong.Count == 0 ? "" : $"Strong against {Names(strong)}.", weak.Count == 0 ? "" : $"Weak against {Names(weak)}." }.Where(x => x != "")) is { Length: > 0 } s ? s : "Nothing here is a sure win or a sure loss for it.");
+        l.Add(strong.Count == Rows.Count ? "It beats everyone here." : weak.Count == Rows.Count ? "It loses to everyone here." : string.Join(" ", new[] { strong.Count == 0 ? "" : $"Strong against {Names(strong)}.", weak.Count == 0 ? "" : $"Weak against {Names(weak)}." }.Where(x => x != "")) is { Length: > 0 } s ? s : "Nothing here is a sure win or a sure loss for it."); if (table && strong.Count < Rows.Count && weak.Count < Rows.Count) l.Clear();
         if (gain.Gain >= 15) l.Add($"It helps most against {gain.Foe.Name}: {gain.Gain} more wins in a hundred than with no package."); else if (cost.Gain > -15) l.Add("So far it does about as well as no package at all."); if (cost.Gain <= -15) l.Add($"Against {cost.Foe.Name} you would do better with no package."); return string.Join(" ", l);
     }
     static string Names(List<Row> l) { var n = l.Take(3).Select(r => r.Foe.Name).ToList(); if (l.Count > 3) return string.Join(", ", n) + $" and {l.Count - 3} more"; return n.Count == 1 ? n[0] : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1]; }

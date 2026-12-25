@@ -102,7 +102,8 @@ public sealed class LabFight
 
     Package? PackageFor(Squad s) { for (int i = 0; i < Scenario.Squads.Count; i++) if (ReferenceEquals(Scenario.Squads[i], s)) return Waits(i) ? s.Package : Packages[i]; return s.Package; }
 
-    public World Build(Tuning t, ulong seed = 0, Action<Squad>? placed = null) => Scenario.Build(t, seed + 1, seed == 0 ? 0 : Shift, s => { placed?.Invoke(s); return PackageFor(s); });
+    // A matchup has no start of its own that matters. Two sides lined up to the hair play oddly, so even its first run is shifted a little.
+    public World Build(Tuning t, ulong seed = 0, Action<Squad>? placed = null) => Scenario.Build(t, seed + 1, seed == 0 && Scenario.Id != Matchup.Id ? 0 : Shift, s => { placed?.Invoke(s); return PackageFor(s); });
 
     /// <summary>Plays the whole fight. Seed 0 is the fixed fight; any other seed shifts the start a little, always the same way.</summary>
     public LabResult Run(Tuning t, ulong seed = 0, Recording? rec = null, CancellationToken stop = default)

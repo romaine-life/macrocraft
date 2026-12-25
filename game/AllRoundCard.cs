@@ -10,7 +10,7 @@ public partial class AllRoundCard : VBoxContainer
 
     Package _p; readonly Modal? _m; UnitKind _kind; public UnitKind Kind => _kind;
     /// <summary>Inside a page: the row that is being shown there, and what to do when another is clicked.</summary>
-    public string Shown = Last; static string Last = "brawlers"; public Action? Picked; bool Small => _m == null; readonly List<(Button B, string Id)> _keys = new(); AllRound _t = null!; int _drawn = -1; bool _kept; int[]? _was; string _print = ""; readonly HBoxContainer _who = new(); readonly VBoxContainer _rows = new(); readonly Label _say = Ui.Label("", 20, null, true), _foot = Ui.Label("", 17, Ui.Dim, true); readonly List<(Bar Bar, Label Rate, Label Was)> _cells = new();
+    public string Shown = Last; static string Last = "brawlers"; public Action? Picked; public bool Talks = true; bool Small => _m == null; readonly List<(Button B, string Id)> _keys = new(); AllRound _t = null!; int _drawn = -1; bool _kept; int[]? _was; string _print = ""; readonly HBoxContainer _who = new(); readonly VBoxContainer _rows = new(); readonly Label _say = Ui.Label("", 20, null, true), _foot = Ui.Label("", 17, Ui.Dim, true); readonly List<(Bar Bar, Label Rate, Label Was)> _cells = new();
 
     public static void Open(Node host, Package p, UnitKind? kind)
     {
@@ -28,7 +28,7 @@ public partial class AllRoundCard : VBoxContainer
 
     public override void _Ready()
     {
-        _who.AddThemeConstantOverride("separation", 6); _rows.AddThemeConstantOverride("separation", Small ? 3 : 4); if (Small) _say.AddThemeFontSizeOverride("font_size", 17); _say.CustomMinimumSize = new(Small ? 540 : 1200, Small ? 74 : 58); _say.VerticalAlignment = VerticalAlignment.Center; this.With(_who, _rows, _say, _foot); Start();
+        _who.AddThemeConstantOverride("separation", 6); _rows.AddThemeConstantOverride("separation", Small ? 3 : 4); if (Small) _say.AddThemeFontSizeOverride("font_size", 17); _say.CustomMinimumSize = new(Small ? 540 : 1200, Small ? 70 : 58); if (Small) _say.AddThemeConstantOverride("line_spacing", 0); _say.Visible = Talks; _say.VerticalAlignment = VerticalAlignment.Center; this.With(_who, _rows, _say, _foot); Start();
     }
 
     void Start()
@@ -42,11 +42,11 @@ public partial class AllRoundCard : VBoxContainer
 
     Button Row(AllRound.Row r, bool open)
     {
-        var b = new Button { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(0, Small ? 33 : 46), Disabled = !open, MouseDefaultCursorShape = open ? CursorShape.PointingHand : CursorShape.Arrow }; b.SetMeta("says", r.Foe.Name); foreach (var s in new[] { "normal", "disabled" }) b.AddThemeStyleboxOverride(s, Ui.Box(Ui.Raised, 4, 3, Ui.Line)); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Hover, 4, 3, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); if (!Small) { Go(r.Foe); return; } Shown = Last = r.Foe.Id; Mark(); Picked?.Invoke(); }; _keys.Add((b, r.Foe.Id));
-        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 12); b.AddChild(h.Full()); h.OffsetLeft = 8; h.OffsetRight = -14; var who = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(Small ? 108 : 134, 0) }; who.AddThemeConstantOverride("separation", Small ? 3 : 5);
+        var b = new Button { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(0, Small ? 31 : 46), Disabled = !open, MouseDefaultCursorShape = open ? CursorShape.PointingHand : CursorShape.Arrow }; b.SetMeta("says", r.Foe.Name); foreach (var s in new[] { "normal", "disabled" }) b.AddThemeStyleboxOverride(s, Ui.Box(Ui.Raised, 4, 3, Ui.Line)); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Hover, 4, 3, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); if (!Small) { Go(r.Foe); return; } Shown = Last = r.Foe.Id; Mark(); Picked?.Invoke(); }; _keys.Add((b, r.Foe.Id));
+        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", Small ? 8 : 12); b.AddChild(h.Full()); h.OffsetLeft = 8; h.OffsetRight = -14; var who = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(Small ? 108 : 134, 0) }; who.AddThemeConstantOverride("separation", Small ? 3 : 5);
         foreach (var e in r.Fight.Theirs) { who.AddChild(Ui.Portrait(e.Kind, 1, Small ? 27 : 36)); var n = Ui.Label(e.Count.ToString(), Small ? 16 : 18, Ui.Dim); n.CustomMinimumSize = new(Small ? 20 : 24, 0); n.SizeFlagsVertical = SizeFlags.ShrinkCenter; who.AddChild(n); }
         Label Cell(string s, float w, int size, Color c, HorizontalAlignment al) { var l = Ui.Label(s, size, c); l.CustomMinimumSize = new(w, 0); l.HorizontalAlignment = al; l.SizeFlagsVertical = SizeFlags.ShrinkCenter; l.MouseFilter = MouseFilterEnum.Ignore; return l; }
-        var bar = new Bar { SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new(Small ? 80 : 300, Small ? 16 : 20), MouseFilter = MouseFilterEnum.Ignore }.Fill(); var rate = Cell("", Small ? 48 : 66, Small ? 17 : 21, Ui.Text, HorizontalAlignment.Right); var was = Cell("", Small ? 64 : 84, Small ? 15 : 17, Ui.Dim, HorizontalAlignment.Left); h.With(who, Cell(char.ToUpperInvariant(r.Foe.Name[0]) + r.Foe.Name[1..], Small ? 196 : 270, Small ? 17 : 19, Ui.Text, HorizontalAlignment.Left), bar, rate, was); _cells.Add((bar, rate, was)); return b;
+        var bar = new Bar { SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new(Small ? 60 : 300, Small ? 16 : 20), MouseFilter = MouseFilterEnum.Ignore }.Fill(); var rate = Cell("", Small ? 48 : 66, Small ? 17 : 21, Ui.Text, HorizontalAlignment.Right); var was = Cell("", Small ? 58 : 84, Small ? 15 : 17, Ui.Dim, HorizontalAlignment.Left); h.With(who, Cell(char.ToUpperInvariant(r.Foe.Name[0]) + r.Foe.Name[1..], Small ? 220 : 270, Small ? 17 : 19, Ui.Text, HorizontalAlignment.Left), bar, rate, was); _cells.Add((bar, rate, was)); return b;
     }
 
     /// <summary>Lights the row whose fight is on show.</summary>
@@ -60,7 +60,7 @@ public partial class AllRoundCard : VBoxContainer
             var r = _t.Rows[i]; var (bar, rate, was) = _cells[i]; if (r.N == 0) continue; int pc = (int)MathF.Round(r.Rate * 100); var c = r.Rate >= .6f ? Ui.Good : r.Rate >= .4f ? Ui.Accent : Ui.Bad; (bar.Rate, bar.Bare, bar.Tint) = (r.Rate, r.BareRate, done ? c : c.Darkened(.25f)); bar.QueueRedraw(); rate.Text = $"{pc}%"; rate.AddThemeColorOverride("font_color", done ? c : Ui.Dim);
             if (done && _was != null) { was.Text = _was[i] == pc ? "same" : $"was {_was[i]}%"; was.AddThemeColorOverride("font_color", pc > _was[i] + 10 ? Ui.Good : pc < _was[i] - 10 ? Ui.Bad : Ui.Dim); }
         }
-        _say.Text = done ? _t.Verdict() : $"Playing: {_drawn} of {_t.Total} fights..."; _say.AddThemeColorOverride("font_color", done ? Ui.Text : Ui.Dim);
+        _say.Text = done ? _t.Verdict(Small) : $"Playing: {_drawn} of {_t.Total} fights..."; _say.AddThemeColorOverride("font_color", done ? Ui.Text : Ui.Dim);
         if (done && !_kept) { _kept = true; Known[(_p.Name, _kind)] = (_print, _t.Rows.Select(r => (int)MathF.Round(r.Rate * 100)).ToArray(), _was); }
     }
 

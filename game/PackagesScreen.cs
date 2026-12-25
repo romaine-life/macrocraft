@@ -45,7 +45,7 @@ public partial class PackagesScreen : CanvasLayer
     void Work()
     {
         _ask = -1; if (_now is not { } p) { _side.Visible = false; return; } _side.Visible = true;
-        if (_all == null) { _side.AddChild(_all = new AllRoundCard(p, _edit.For)); _all.Picked = () => Again(false); } else if (_score) _all.Take(p, _edit.For); _score = false;
+        if (_all == null) { _side.AddChild(_all = new AllRoundCard(p, _edit.For) { Talks = _battle == null }); _all.Picked = () => Again(false); } else if (_score) _all.Take(p, _edit.For); _score = false;
         var x = _all.Fight(); _force.Text = string.Join(" and ", x.Ours.Select(e => $"{e.Count} {(e.Count == 1 ? RuleText.TypeNoun(e.Kind) : RuleText.TypeNames(e.Kind))}")); var f = x.Build().Snapshot(); var t = Profile.Tuning.Clone(); _job = Task.Run(() => new Take(f, t, 0));
     }
     public override void _Process(double dt)
