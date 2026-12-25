@@ -20,9 +20,10 @@ public partial class BattleScreen : Node3D
     {
         AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel;
-        var mine = World.Units.Where(u => u.Team == 0).ToList(); if (mine.Count > 0) { var c = mine.Aggregate(V2.Zero, (a, u) => a + u.Pos) / mine.Count; View.Focus = new(Mathf.Lerp(c.X, Sc.Width / 2, .45f), Mathf.Lerp(c.Y, Sc.Height / 2, .3f)); }
+        // Open on the first squad, looking a little ahead of it.
+        var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = 27;
         foreach (var (g, ids) in World.StartGroups) _groups[g] = new(ids);
-        if (_groups.TryGetValue(1, out var first)) Sel.UnionWith(first);
+        if (_groups.TryGetValue(1, out var one)) Sel.UnionWith(one);
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
     }
 
@@ -95,7 +96,7 @@ public partial class BattleScreen : Node3D
     {
         if (b.ButtonIndex == MouseButton.Middle) { _pan = b.Pressed; return; }
         if (b.ButtonIndex == MouseButton.WheelUp && b.Pressed) { View.Zoom = Math.Max(10, View.Zoom * .9f); return; }
-        if (b.ButtonIndex == MouseButton.WheelDown && b.Pressed) { View.Zoom = Math.Min(42, View.Zoom * 1.1f); return; }
+        if (b.ButtonIndex == MouseButton.WheelDown && b.Pressed) { View.Zoom = Math.Min(46, View.Zoom * 1.1f); return; }
         if (b.ButtonIndex == MouseButton.Right && b.Pressed)
         {
             if (_aiming) { _aiming = false; return; }
