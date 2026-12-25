@@ -1,0 +1,131 @@
+using System.Numerics; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions;
+
+public class RewindTests
+{
+    static (World W, Recording R) Play(string id, Action<World>? each = null, float max = 999)
+    {
+        var w = Campaign.All.First(s => s.Id == id).Build(new Tuning()); var r = new Recording(); r.Add(w);
+        while (w.Winner < 0 && w.Time < max) { each?.Invoke(w); w.Step(); r.Add(w); }
+        return (w, r);
+    }
+    static int[] Mine(World w, int g) => w.StartGroups[g].ToArray();
+
+    [Theory, InlineData("change-of-plan"), InlineData("habits"), InlineData("home-fire")]
+    public void TakingOverStartsFromExactlyWhatHappened(string id)
+    {
+        var kite = Packages.Kite(); var side = Packages.Sidestep();
+        var (w, r) = Play(id, w =>
+        {
+            if (w.Tick == 20) w.Issue(new(0, OrderKind.Idle, Mine(w, 1), SetsPackage: true, Package: kite));
+            if (w.Tick == 25) w.Issue(new(0, OrderKind.Attack, Mine(w, 1), new(30, 16)));
+            if (w.Tick == 300) w.Issue(new(0, OrderKind.Idle, Mine(w, 1), SetsPackage: true, Package: side));
+            if (w.Tick == 320) w.Issue(new(0, OrderKind.Move, Mine(w, 1), new(12, 12)));
+        }, 60);
+        int at = Math.Min(400, r.Frames.Count - 20); var again = World.Rerun(Campaign.All.First(s => s.Id == id), new Tuning(), w.Log, at); var was = r.Frames[at];
+        Assert.Equal(was.Tick, again.Tick); Assert.Equal(was.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
+        // Left to itself it goes on as it did, so the player's new orders are the only difference.
+        if (id != "home-fire") { for (int i = 0; i < 15; i++) again.Step(); Assert.Equal(r.Frames[at + 15].Units.Select(u => u.Pos), again.Units.Select(u => u.Pos)); }
+    }
+
+    [Fact] public void OrdersGivenWhilePausedShowAtOnceAndChangeNothingElse()
+    {
+        World Run(bool flush) { var w = Campaign.All[0].Build(new Tuning()); for (int i = 0; i < 300; i++) { if (i == 50) { w.Issue(new(0, OrderKind.Move, Mine(w, 1), new(8, 8))); if (flush) { Assert.True(w.Flush()); Assert.All(w.Units.Where(u => u.Team == 0), u => Assert.Equal(OrderKind.Move, u.Order.Kind)); } } w.Step(); } return w; }
+        Assert.Equal(Run(false).Units.Select(u => (u.Pos, u.Hp)), Run(true).Units.Select(u => (u.Pos, u.Hp)));
+    }
+
+    [Fact] public void PatrolGoesThereAndBackAgain()
+    {
+        var s = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 10), new(1, UnitKind.Depot, 1, 44, 28) } }; var w = s.Build(new Tuning()); var u = w.Units[0]; float right = 0; int turns = 0, dir = 1;
+        w.Issue(new(0, OrderKind.Attack, [u.Id], new(18, 10), Loop: true));
+        for (int i = 0; i < 900; i++) { w.Step(); right = MathF.Max(right, u.Pos.X); int d = MathF.Sign(u.Vel.X); if (d != 0 && d != dir) { dir = d; turns++; } }
+        Assert.InRange(right, 17.5f, 18.5f); Assert.True(turns >= 3); w.Issue(new(0, OrderKind.Idle, [u.Id])); w.Step(); Assert.Empty(u.Queue);
+    }
+}
+
+public class StoryTests(ITestOutputHelper log)
+{
+    static (Story S, Recording R, World W) Play(Scenario s, Action<World> start)
+    {
+        var w = s.Build(new Tuning()); start(w); var r = new Recording(); r.Add(w); while (w.Winner < 0) { w.Step(); r.Add(w); }
+        return (Story.Of(r, w.T, w.Winner, w.Protect), r, w);
+    }
+    static int[] Mine(World w) => w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray();
+    static Package Only(string name, params Rule[] rules) => new() { Name = name, Attack = rules.ToList(), LeftAlone = rules.Select(r => r.Clone()).ToList() };
+
+    [Fact] public void SaysSoWhenASquadStoodStillUnderFire()
+    {
+        var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 5, 24, 15) { Attack = new(12, 15) } } }, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = Only("Statue", new Rule(Act.HoldStill)); });
+        Assert.Equal(1, w.Winner); Assert.Contains("stood still for", s.Lines[0]); Assert.Contains("without firing back", s.Lines[0]);
+    }
+    [Fact] public void SaysSoWhenThePackageOnlyEverRan()
+    {
+        var (s, _, w) = Play(new() { TimeLimit = 40, Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Runner, 9, 26, 15) { Attack = new(12, 15), Package = Packages.Chaser() } } }, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = Only("Coward", new Rule(Act.BackAway) { Value = 14 }); w.Issue(new(0, OrderKind.Attack, Mine(w), new(20, 15))); });
+        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l.Contains("Coward never got to shoot") || l.Contains("moving away")); Assert.True(s.Squads[0].Backing > .5f);
+    }
+    [Fact] public void SaysSoWhenHitsWentIntoShields()
+    {
+        var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 5, 14, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 5, 26, 15) { Attack = new(12, 15), Package = Packages.Wall() } } }, w => w.Issue(new(0, OrderKind.Attack, Mine(w), new(20, 15))));
+        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l.Contains("front of a shield"));
+    }
+    [Fact] public void NamesTheSquadThatNeverFought()
+    {
+        var (s, _, w) = Play(new() { TimeLimit = 60, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 4, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, 6, 40, 15) { Attack = new(28, 15) } } }, _ => { });
+        Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l == "Squad 2 never attacked anything."); Assert.Equal(0, s.Squads[1].Shots);
+    }
+    [Fact] public void NumbersAddUp()
+    {
+        foreach (var sc in Campaign.All)
+        {
+            var (s, r, w) = Play(sc, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = sc.Given[0]; w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
+            log.WriteLine($"{sc.Id} winner {w.Winner}: {string.Join(" / ", s.Lines)}"); foreach (var q in s.Squads) log.WriteLine($"   {q.Name} {q.Package} {q.Left}/{q.Size} dealt {q.Dealt:0} took {q.Taken:0} fight {q.Fighting:P0} move {q.Moving:P0} back {q.Backing:P0} wait {q.Waiting:P0} shots {q.Shots}");
+            Assert.InRange(s.Lines.Count, 1, 2); Assert.All(s.Squads, q => { Assert.InRange(q.Fighting + q.Moving + q.Backing + q.Waiting, 0, 1.001f); Assert.InRange(q.Left, 0, q.Size); });
+            Assert.Equal(w.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), s.Squads.Sum(q => q.Left));
+        }
+    }
+    [Fact] public void TheCameraGoesToAClashAndNotBetweenTwo()
+    {
+        var (_, r, _) = Play(Campaign.All.First(s => s.Id == "two-fronts"), _ => { }); int at = r.TurningPoint(); var p = Story.Action(r, at);
+        Assert.True(p.Y is < 26 or > 36, p.ToString()); Assert.Contains(r.Frames[at].Units, u => Vector2.Distance(u.Pos, p) < 8);
+    }
+}
+
+public class SquadTests
+{
+    [Fact] public void GroupsBehaveLikeStarcraft()
+    {
+        var g = new ControlGroups(); g.Set(1, [1, 2, 3]); g.Set(2, [3, 4]); Assert.Equal([1, 2, 3], g[1]); // units can be in two squads
+        g.Set(3, [2, 4], steal: true); Assert.Equal([1, 3], g[1]); Assert.Equal([3], g[2]); g.Add(1, [9]); Assert.Contains(9, g[1]);
+        g.Prune(id => id != 9); Assert.DoesNotContain(9, g[1]); Assert.Contains(9, g.Ever(1)); g.Set(1, []); Assert.NotEmpty(g[1]);
+        g.Set(4, [3], steal: true); Assert.DoesNotContain(2, g.Keys);
+    }
+    [Fact] public void TabGoesThroughEachKindAndBackToEveryone()
+    {
+        UnitKind[] k = [UnitKind.Runner, UnitKind.Rifle, UnitKind.Rifle]; Assert.Equal(UnitKind.Rifle, KindCycle.Next(k, null)); Assert.Equal(UnitKind.Runner, KindCycle.Next(k, UnitKind.Rifle));
+        Assert.Null(KindCycle.Next(k, UnitKind.Runner)); Assert.Equal(UnitKind.Runner, KindCycle.Next(k, null, back: true)); Assert.Null(KindCycle.Next([UnitKind.Rifle], null));
+    }
+    [Fact] public void TapSwitchesAndHoldPutsBack()
+    {
+        var h = new HoldToBorrow<string>(); h.Down("T", 10, "kite"); Assert.Null(h.Up("T", 10.1)); h.Down("T", 11, "kite"); Assert.True(h.Held("T", 11.5)); Assert.Equal("kite", h.Up("T", 11.5)); Assert.Null(h.Up("T", 11.6));
+    }
+    [Fact] public void WarnsAboutTheSquadThatIsLosingAndOnlyThatOne()
+    {
+        var w = Campaign.All.First(s => s.Id == "two-fronts").Build(new Tuning()); var kite = Packages.Kite(); var a = w.StartGroups[1].ToHashSet(); var b = w.StartGroups[2].ToHashSet();
+        w.Issue(new(0, OrderKind.Idle, a.ToArray(), SetsPackage: true, Package: kite)); w.Issue(new(0, OrderKind.Attack, a.ToArray(), new(30, 14)));
+        var wa = new SquadWatch(); var wb = new SquadWatch(); bool aLost = false, bLost = false, bHit = false; wb.See(Frame.Of(w), b, w.T); Assert.Equal(1, wb.State.Health, 3);
+        while (w.Winner < 0 && w.Time < 60) { w.Step(); var f = Frame.Of(w); wa.See(f, a, w.T); wb.See(f, b, w.T); aLost |= wa.State.Losing; bLost |= wb.State.Losing; bHit |= wb.State.Hit; }
+        Assert.True(bHit); Assert.True(bLost); Assert.False(aLost);
+    }
+}
+
+public class KeyTests
+{
+    [Fact] public void NothingClashesToBeginWith() { var k = new KeyMap(); foreach (var a in KeyMap.Actions) Assert.True(k.Clashes(a.Id).Count == 0, a.Id + " clashes with " + string.Join(", ", k.Clashes(a.Id).Select(x => x.Id))); }
+    [Fact] public void WarnsOnAClashAndSwapsItAway()
+    {
+        var k = new KeyMap(); k.Put("stop", "Q"); Assert.Equal("package1", Assert.Single(k.Clashes("stop")).Id); Assert.True(k.AnyClash); k.Put("stop", "S"); Assert.Empty(k.Changed);
+        k.Swap("stop", "package1"); Assert.Equal("Q", k["stop"]); Assert.Equal("S", k["package1"]); Assert.False(k.AnyClash);
+        k.Put("rules", "Ctrl+1"); Assert.Contains(k.Clashes("rules"), a => a.Id == "squad1"); // Ctrl with a squad's number sets that squad
+    }
+    [Fact] public void OneKeyCanDoOneThingInAFightAndAnotherInAReplay() { var k = new KeyMap(); Assert.Equal("alert", k.Find("Space", false, false, false, KeyWhen.Fight).Id); Assert.Equal("play", k.Find("Space", false, false, false, KeyWhen.Replay).Id); }
+    [Fact] public void AModifierLeftDownDoesNotEatAnOrder() { var k = new KeyMap(); Assert.Equal(("package1", "Ctrl+"), k.Find("Q", true, false, false, KeyWhen.Fight)); k.Put("stop", "Ctrl+Q"); Assert.Equal("stop", k.Find("Q", true, false, false, KeyWhen.Fight).Id); }
+}
