@@ -107,6 +107,12 @@ public class SquadNumbersTests
         // Two rifles went to the brawlers, so no key picks just the five any more.
         t = new Try(Pair()); t.Number(2, [0, 1, .. Brawlers]); Assert.Equal([("Squad 1", 8), ("Your squad of 5 brawlers", 5)], Card(t));
     }
+    /// <summary>A barracks has a number too, and whom it trains carries it. No key picks them by it.</summary>
+    [Fact] public void WhoeverWasTrainedInTheFightIsStillNew()
+    {
+        var s = Pair(); s.Squads.Add(new(0, UnitKind.Barracks, 1, 6, 34) { Group = 4 }); var t = new Try(s); t.Number(1, Brawlers); t.Number(2, Rifles); t.Rec.Names = t.N.Names(t.W, t.G);
+        Assert.Equal(["Squad 2", "Squad 1", "New squad", "New units"], new[] { 1, 2, 4, 0 }.Select(tag => Story.Called(t.Rec, tag)));
+    }
     [Fact] public void NumberingASquadNeverStopsIt()
     {
         var w = Nine().Build(new Tuning()); var ids = w.StartGroups[1].ToArray(); w.Issue(new(0, OrderKind.Attack, ids, new(34, 20))); w.Flush();
