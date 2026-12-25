@@ -16,7 +16,14 @@
 - `tests/`: `tools/quicktest.sh Captain` before a push (everything but the slow classes, plus whatever has Captain in its name), `dotnet test tests` for all of them. `tools/balance`: simulated players and package search. `tools/playtest.sh`: plays the real game from a script. `tools/fullpass.sh FOLDER`: every fight and screen, with pictures.
 - Settings: `game/SettingsPage.cs` (the page), `game/Options.cs` (what it changes, read through `Profile.I.Set`), `game/Quality.cs` (the three levels of picture quality). Whatever blinks asks `Options.Beat`, and whatever flashes multiplies by `Options.Flash`, so that both keep still for players who want less of it.
 
-- Fights about more than killing: `sim/Objectives.cs` (the rules and the one line on screen), `game/GoalMarks.cs` (marks on the ground and the small map), `sim/BotGoals.cs` (how the simulated player handles them). The fights after the campaign are in `sim/Challenges.cs` and `game/ChallengesScreen.cs`; `dotnet run -c Release --project tools/balance -- challenges` proves them again in seconds.
+- Fights about more than killing: `sim/Objectives.cs` (the rules and the one line on screen), `sim/Gates.cs` (gates, squads that have one behind them, the clock), `sim/GatePackages.cs` (guards, raiders and those who lure), `sim/InquestPosts.cs` (a squad that left its gate, on the loss card), `game/GoalMarks.cs` (marks on the ground and the small map), `sim/BotGoals.cs` (how the simulated player handles them). The fights after the campaign are in `sim/Challenges.cs` and `game/ChallengesScreen.cs`; `dotnet run -c Release --project tools/balance -- challenges` proves them again in seconds.
+- Trying out a fight without opening the game: `dotnet tools/balance/bin/Release/net10.0/Balance.dll` with
+  - `play <fight> "<orders>"`, one fight from a script; `late` at the end begins it a tenth of a second later each time, a number plays that many shifted copies
+  - `ship quick <fights>`, the worked answer, nobody at the keys, everybody sent at once, and each package the fight hands out; without `quick` also every strong package known
+  - `vary <fight> "2 count=5; letpast=1" "..."`, the same for other numbers, without touching the campaign
+  - `mixes <fight>`, which package works for which squad
+  - `deep [seconds] [copies]`, a hunt for one package that wins as many fights as possible
+  - `campaign 20 <fight>`, simulated hands, with and without packages
 - Endless: `sim/Endless.cs` (the run that is saved, who may join, the ten kinds of round) and `game/EndlessScreen.cs`. Its pages and the list of harder fights are both a `game/FightRoom.cs`, which is the main menu's look round any fight. `dotnet run -c Release --project tools/balance -- endless` plays whole runs with nobody steering and says how many rounds each starting army and package beats; `endless flagruns` compares fixed packages with somebody who reads the flags, and `endless trace` shows one run round by round.
 
 **Adding a rule piece.** Put it at the end of `Cond` or `Act`, then: its words in `RuleText` (and in `Needs` everything the action waits for by itself, or later rules will wrongly be shown as never reached), its group in `RuleGuide`, what it says about a live unit in `Why.cs`, one or two words in `Words.Short`, and its name at the end of the list in `ShareText.cs`. The tests fail for any of these that is missing, and compare every explanation with what the unit really did.
@@ -30,7 +37,8 @@
 | Holding a ring, which may move | `Spots` (one place, or several it visits in turn every `SpotEvery` seconds), `SpotSize`, `HoldFor` seconds in all, `TimeLimit`. It counts while `SpotShare` (half) of the units still alive stand in it |
 | Walking somebody home | on the squad: `March` (the route) and `Porter = true`; on the fight: `BringHome = 1`. `One` and `Many` name them |
 | Catching whoever runs | on enemy squads: `March`; on the fight: `LetPast`, `One`, `Many` |
-| Keeping a gate shut | `Gates` (one or more strips of ground, each with its corner and size), `LetPast`, and `SurviveFor` if it only has to hold for a while. Enemies who set foot on one are through. See `sim/Gates.cs` |
+| Keeping a gate shut | `Gates` (one or more strips of ground, each with its corner and size), `LetPast`, and `SurviveFor` if it only has to hold for a while. Enemies who set foot on one are through. Send them there with `Attack` and the package `Raider`. A squad of yours that starts within 18 of it is taken to be its guard. See `sim/Gates.cs` |
+| Beating the clock | `TimeLimit` of 60 seconds or less. The line at the top counts down |
 | Burning one thing in time | on an enemy squad: `Target = true`; on the fight: `TimeLimit`, `One` |
 | Keeping one thing standing | on the squad: `Protect = true`; on the fight: `SurviveFor` |
 

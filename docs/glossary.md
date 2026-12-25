@@ -134,3 +134,12 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Squad line** (briefing): one line per squad before the clock starts, with where it stands, who is in it and which package it goes in with.
 - **Warm-up**: the short fight, won already, that the main menu offers after a day or more away. Winning it leads straight on to the fight that is waiting.
 - **Last win**: the last campaign fight the player won, kept with every order so that the menu can play it again. In the code: `LastWin`.
+- **Post** (code): where a squad starts that has a gate behind it. Whoever stands in for the player keeps the squad there.
+- **Raider**: an enemy on the way to a gate, who fights only whoever is in the way. Also the name of its package. Not a **raid**, which is an attack on workers.
+- **Lure**: somebody who shows himself, takes a few hits and backs off, to lead a squad away from its gate: a canvas cart with the package Lure, or a gun with the package Fall back, which also shoots.
+- **Push on**: the package of an enemy squad that stops to shoot at whoever is near and otherwise keeps walking to where it was sent.
+- **Leash**: how far a package lets a unit stray from where it was sent, the number in "I have strayed more than". **Guard** is a package with a leash of 5. **Long leash** is the same with far too much, which is the mistake fight 5 is about.
+- **Heading past me** (of a target): on its way somewhere else, not coming at the unit that aims at it.
+- **Against the clock**: a fight with a minute or less to beat everybody. The line at the top counts down.
+- **Contender**: a strong all-round package written by hand, to be beaten by the fights. They are kept in `tools/balance/Contenders.cs` and start every hunt together with the champions.
+- **Mix**: a package of its own for each squad, with nobody steering.
