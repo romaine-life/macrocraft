@@ -257,9 +257,64 @@ public class RuleTests
         Assert.True(hurt == 0, $"hit in {hurt} of {n}: {which}");
     }
 
+    // ---------------------------------------------------------------- kegs, harpooners, medics and jammers
+
+    [Fact] public void AbilityReadyAndHooksSpent()
+    {
+        var w = Field(); var h = Us(w, 20, 20, UnitKind.Harpooner); var gun = Foe(w, 26, 20, UnitKind.Harpooner); Assert.True(Fits(w, h, Cond.AbilityReady)); Assert.False(Fits(w, h, Cond.HooksSpent)); h.AbilityLeft = 2; Assert.False(Fits(w, h, Cond.AbilityReady));
+        gun.AbilityLeft = 3; Assert.True(Fits(w, h, Cond.HooksSpent)); Foe(w, 26, 24, UnitKind.Harpooner); Run(w, .2f); Assert.False(Fits(w, h, Cond.HooksSpent));
+    }
+
+    [Fact] public void TargetClear()
+    {
+        var w = Field(); var u = Us(w, 20, 20); var f = Foe(w, 26, 20); u.Target = f.Id; Assert.True(Fits(w, u, Cond.TargetClear)); var between = Foe(w, 23, 20); Run(w, .2f); u.Target = f.Id; Assert.False(Fits(w, u, Cond.TargetClear)); between.Pos = new(23, 24); Run(w, .1f); u.Target = f.Id; Assert.True(Fits(w, u, Cond.TargetClear));
+    }
+
+    [Fact] public void HookComing()
+    {
+        var w = Field(); var u = Us(w, 26, 20, p: Statue); var aside = Us(w, 26, 24, p: Statue); var h = Foe(w, 20, 20, UnitKind.Harpooner); w.Step(); w.Issue(new(1, OrderKind.Ability, [h.Id], u.Pos)); w.Step(); Assert.True(Fits(w, u, Cond.HookComing)); Assert.False(Fits(w, aside, Cond.HookComing));
+    }
+
+    [Fact] public void TargetCrowdAndAimCrowd()
+    {
+        var w = Field(); var u = Us(w, 20, 20); var alone = Foe(w, 23, 17); var mid = Foe(w, 26, 22); Foe(w, 27, 22); Foe(w, 26, 23); Run(w, .1f);
+        u.Target = mid.Id; Assert.True(Fits(w, u, Cond.TargetCrowd, 2, null, 2)); Assert.False(Fits(w, u, Cond.TargetCrowd, 3, null, 2)); u.Target = alone.Id; Assert.False(Fits(w, u, Cond.TargetCrowd, 1, null, 2)); Assert.NotSame(alone, AimedAt(w, u, new(Act.AimCrowd)));
+    }
+
+    [Fact] public void FriendHurtAndMendingAbove()
+    {
+        var w = Field(); var m = Us(w, 20, 20, UnitKind.Medic); var f = Us(w, 24, 20, UnitKind.Shieldbearer, Statue); f.Hp = f.S.Hp * .5f; Assert.True(Fits(w, m, Cond.FriendHurt, 60, null, 6)); Assert.False(Fits(w, m, Cond.FriendHurt, 40, null, 6)); Assert.False(Fits(w, m, Cond.FriendHurt, 60, null, 2));
+        m.Package = null; Run(w, .3f); Assert.True(m.Mending); Assert.True(Fits(w, m, Cond.MendingAbove, 45)); m.Package = null; Run(w, .1f); Assert.False(Fits(w, m, Cond.MendingAbove, 90));
+    }
+
+    [Fact] public void ThrowHookStraightAndAhead()
+    {
+        Vector2 Aim(Act a) { var w = Field(); var h = Us(w, 20, 20, UnitKind.Harpooner); var f = w.Spawn(UnitKind.Rifle, 1, new(26, 18)); Send(w, f, OrderKind.Move, new(26, 34)); Run(w, .3f); h.Package = Do(R(a)); w.Step(); Assert.True(h.HookAim > 0); return h.HookDir - Vector2.Normalize(f.Prev - h.Pos); }
+        Assert.True(Aim(Act.ThrowHook).Length() < .05f); Assert.True(Aim(Act.ThrowHookAhead).Y > .15f);
+        var w = Field(); var away = Us(w, 20, 20, UnitKind.Harpooner, Do(R(Act.ThrowHook), R(Act.HoldStill))); Foe(w, 31, 20); w.Step(); Assert.Equal(1, away.RuleIndex); // out of reach, so the next rule is read
+    }
+
+    [Fact] public void Sidestep()
+    {
+        var w = Field(); var u = Us(w, 26, 20); u.Package = new() { Reflexes = { new(Act.Sidestep), new(Act.HoldStill) } }; var h = Foe(w, 20, 20, UnitKind.Harpooner); w.Step(); Assert.Equal(1, u.RuleIndex); w.Issue(new(1, OrderKind.Ability, [h.Id], u.Pos)); Run(w, 1.5f); Assert.Equal(u.S.Hp, u.Hp);
+    }
+
+    [Fact] public void LightFuse() { var w = Field(); var k = Us(w, 20, 20, UnitKind.Keg, Do(R(Act.LightFuse, 0, new Condition(Cond.EnemyWithin, 2)))); var f = Foe(w, 22.4f, 20, UnitKind.Shieldbearer); Run(w, 1); Assert.Null(w.Get(k.Id)); Assert.True(f.Hp < f.S.Hp); }
+
+    [Fact] public void WhoTheMedicMends()
+    {
+        int Mended(Rule r, int already = 0) { var w = Field(); w.NoFog = true; var m = Us(w, 20, 20, UnitKind.Medic, Do(r)); var near = Us(w, 21.5f, 20, UnitKind.Shieldbearer, Statue); var worst = Us(w, 23.5f, 20, UnitKind.Brawler, Statue); var gun = Us(w, 20, 23, UnitKind.Lobber, Statue); near.Hp *= .8f; worst.Hp *= .2f; gun.Hp *= .5f; Foe(w, 31, 20); m.MendId = already; Run(w, .3f); return m.Mending ? m.MendId : 0; }
+        Assert.Equal(2, Mended(new(Act.MendNearest))); Assert.Equal(3, Mended(new(Act.MendWorst))); Assert.Equal(4, Mended(new(Act.MendType) { Type = UnitKind.Lobber })); Assert.Equal(4, Mended(new(Act.MendSame), 4)); Assert.Equal(2, Mended(new(Act.MendSame), 2));
+    }
+
+    [Fact] public void RaiseAndLowerTheField()
+    {
+        var w = Field(); var j = Us(w, 20, 20, UnitKind.Jammer, Do(R(Act.RaiseField), R(Act.HoldStill))); Foe(w, 26, 20); Run(w, 1.2f); Assert.True(j.Field >= 1); Assert.Equal(1, j.RuleIndex); j.Package = Do(R(Act.LowerField), R(Act.HoldStill)); Run(w, .2f); Assert.Equal(0, j.Field); Assert.Equal(1, j.RuleIndex);
+    }
+
     [Fact] public void EveryPieceIsCoveredHere()
     {
-        // A new piece needs a test of its own. This only reminds whoever adds one.
-        Assert.Equal(36, Enum.GetValues<Cond>().Length); Assert.Equal(32, Enum.GetValues<Act>().Length); // the last 7 and 11 are in AbilityTests
+        // This only reminds whoever adds a piece to add its test above.
+        Assert.Equal(36, Enum.GetValues<Cond>().Length); Assert.Equal(32, Enum.GetValues<Act>().Length);
     }
 }
