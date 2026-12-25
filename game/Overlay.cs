@@ -59,7 +59,7 @@ public partial class Overlay : Control
     {
         // Distances run from edge to edge, so an enemy that touches the ring is exactly that far away.
         var pts = new Vector2[65]; for (int i = 0; i <= 64; i++) { float a = i * MathF.Tau / 64; pts[i] = _b.View.Screen(u.Pos + new V2(MathF.Cos(a), MathF.Sin(a)) * (u.Radius + far), .05f); }
-        DrawPolyline(pts, new(0, 0, 0, .35f), 4, true); DrawPolyline(pts, c, top ? 2 : 1.5f, true); 
+        DrawPolyline(pts, new(0, 0, 0, .35f), 4, true); DrawPolyline(pts, c, top ? 2 : 1.5f, true);
         // The label goes at the top of the ring, or as near to it as is clear of the panels. A unit's own reach is labelled at the bottom, so the two never meet.
         var clear = new Rect2(40, 74, Size.X - 80, Size.Y - 74 - 275); var at = pts[top ? 48 : 16]; foreach (int step in new[] { 0, 6, -6, 11, -11, 16, -16, 22, -22, 32 }) if (clear.HasPoint(pts[((top ? 48 : 16) + step + 64) % 64])) { at = pts[((top ? 48 : 16) + step + 64) % 64]; break; } float w = Font.GetStringSize(says, HorizontalAlignment.Left, -1, 17).X; var box = new Rect2(at.X - w / 2 - 6, at.Y - 11, w + 12, 22); DrawRect(box, Ui.Panel with { A = .9f }); DrawString(Font, box.Position + new Vector2(6, 17), says, HorizontalAlignment.Left, -1, 17, c with { A = 1 });
     }
