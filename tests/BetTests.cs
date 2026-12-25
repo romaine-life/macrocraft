@@ -1,12 +1,12 @@
 using System.Numerics; using Macrocraft.Sim; using Xunit;
 
-/// <summary>Dodge or hold: the jump that saves one squad kills the other, and halfway down each road it is the other way round.</summary>
+/// <summary>Dodge or hold: the jump that saves one squad kills the other, and halfway along it is the other way round.</summary>
 public class BetTests
 {
     static readonly Tuning T = new(); static Scenario Bet => Campaign.All.First(s => s.Id == "the-bet");
     static Package Remembers() { var p = Packages.AlwaysDodge(); p.Reflexes[0].When.Add(new(Cond.EnemyAimedStraightInARow, 1)); return p; }
 
-    /// <summary>How many of twelve slightly shifted copies are won when each squad is sent down its own road. It changes to its second package some time after the first guns on its road are gone, or by an order given at the start.</summary>
+    /// <summary>How many of twelve slightly shifted copies are won when each squad is sent along its own side of the walls. It changes to its second package some time after the first guns on its side are gone, or by an order given at the start.</summary>
     static int Won(Package? north, Package? south, Package? northThen, Package? southThen, float after = .6f, bool queued = false) => Enumerable.Range(1, 12).AsParallel().Count(seed =>
     {
         var s = Bet; var w = s.Build(T, (ulong)seed, .4f, q => q.Team == 0 ? null : q.Package); var gone = new float[3];
@@ -31,7 +31,7 @@ public class BetTests
 
     [Fact] public void OnePackageForEverybodyLoses()
     {
-        // Rules that go by their last shells hear about both roads at once, so they are wrong on one of them.
+        // Rules that go by their last shells hear about both sides at once, so they are wrong on one of them.
         foreach (var p in new[] { null, Packages.AlwaysDodge(), Packages.NeverDodge(), Packages.Sidestep(), Packages.Press(), Packages.Kite(), Remembers() }) Assert.InRange(All(p), 0, 1);
     }
 

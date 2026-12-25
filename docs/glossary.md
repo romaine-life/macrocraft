@@ -225,3 +225,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Canvas** (package of the enemy): a decoy that stands in a row of guns and does nothing. Every rule takes it for a badly hurt lobber that is shooting.
 - **Keep moving**: a package that shoots and walks on between shots, to wherever you sent it. A Kite does the same, but goes straight back.
 - **Caught out** (`Scenario.CaughtOut`): a squad that starts far from the gate it has to look after. It belongs at the fight's rally point.
+- **Always dodge / Never dodge** (packages): the two halves of the bet in "Dodge or hold". The same package, with and without the reflex that dodges shells.
+- **Straight guns / guessing guns** (code: `Packages.Straight`, `Packages.Guesser`): lobbers that shell the spot you stand on, and lobbers that shell the spot you would jump back to. Jumping beats the first, walking on beats the second.

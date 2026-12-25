@@ -118,16 +118,16 @@ public static class Campaign
     };
 
     /// <summary>
-    /// Two roads with the same two batteries in opposite order. The jump that saves one squad is what the guns of the other are waiting for, and halfway down each road it turns round.
-    /// One package for everybody loses, one for each squad loses halfway, and a rule about their last shells loses too: it goes by the shells of both roads.
+    /// The same two batteries on both sides of the walls, in opposite order. The jump that saves one squad is what the guns of the other are waiting for, and halfway along it turns round.
+    /// One package for everybody loses, one for each squad loses halfway, and a rule about their last shells loses too: it goes by the shells of both sides.
     /// </summary>
     static Scenario TheBet() => new()
     {
         Id = "the-bet", Title = "Dodge or hold", Width = 60, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 30, Walls = [new(13, 15.5f, 9, 3), new(30, 15.5f, 20, 3)],
-        Brief = "Two roads, and rows of lobbers across both. Some shoot straight at you. Others shoot where you would jump to. They pack up and leave when the clock runs out, so go and get them, down both roads at once.",
+        Brief = "Rows of lobbers stand on both sides of the walls. Some shoot straight at you. Others shoot where you would jump to. They pack up and leave when the clock runs out, so go and get them, on both sides at once.",
         Hint = "Jump away from a straight shot. Walk on under a guess, and it comes down behind you.",
         Nudge = "Always is wrong here, and so is never. Watch where the shells of each row come down, and give every squad the package for the guns in front of it.",
-        Lesson = "Each road has one row of each kind, but in opposite order. So the right package turns wrong halfway. Change it as soon as the first row on that road is gone.", Answers = [Fault.Shell, Fault.Led, Fault.Package],
+        Lesson = "Both sides of the walls have one row of each kind, but in opposite order. So the right package turns wrong halfway. Change it as soon as the first row in front of that squad is gone.", Answers = [Fault.Shell, Fault.Led, Fault.Package],
         Given = { Packages.AlwaysDodge(), Packages.NeverDodge() },
         Squads =
         {
