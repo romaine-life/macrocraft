@@ -146,6 +146,12 @@ public partial class RivalScreen : Control
         if (_m is not { Over: false, Played: > 0 } m) { Start(who); return; }
         var ask = new Modal("Start a new match?", $"The match against {m.Person.Name} ({Score(m)}) will be dropped.", 520); ask.Body.AddChild(Row().With(Ui.Btn($"Play {who.Name}", () => { ask.Close(); Start(who); }, 20), Ui.Btn("Keep the old one", ask.Close, 20))); ask.On(this);
     }
+    /// <summary>Straight into a match against one of them. A match with them that is still going is carried on, and dropping one with somebody else is asked about first.</summary>
+    public static void Meet(string who)
+    {
+        _m ??= RivalMatch.FromJson(Profile.I.Rival); if (_m is { Over: false } m && m.Who == who) { Main.I.Show(new RivalScreen()); return; }
+        if (_m is not { Over: false, Played: > 0 }) { Start(Rivals.Get(who)); return; } var ask = new RivalScreen(true); Main.I.Show(ask); ask.Ask(Rivals.Get(who));
+    }
     static string Score(RivalMatch m) => m.You == m.Them ? $"{m.You} rounds each" : $"{Math.Max(m.You, m.Them)} to {Math.Min(m.You, m.Them)} {(m.You > m.Them ? "to you" : "to them")}";
     static Label Middle(Label l) { l.VerticalAlignment = VerticalAlignment.Center; l.SizeFlagsVertical = SizeFlags.ExpandFill; return l; }
 

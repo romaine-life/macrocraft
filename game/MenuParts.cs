@@ -28,7 +28,7 @@ public static class MenuParts
     static StyleBox Look(string state) => Ui.Theme.GetStylebox(state, "Button");
     /// <summary>How a key stands: chosen, out of reach, or neither.</summary>
     public static void Stand(Button b, bool on, bool off) { b.AddThemeStyleboxOverride("normal", Look(on ? "pressed" : off ? "disabled" : "normal")); b.AddThemeStyleboxOverride("hover", Look(on ? "pressed" : "hover")); }
-    static void Bare(Button b) { foreach (var s in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty()); }
+    public static void Bare(Button b) { foreach (var s in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty()); }
 
     /// <summary>A small key cap, right-aligned at a point.</summary>
     public static void Cap(CanvasItem c, Vector2 right, string key, Color ink, int size = 14)

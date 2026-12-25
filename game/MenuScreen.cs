@@ -91,7 +91,7 @@ public partial class MenuScreen : Control
     void BuildCampaign()
     {
         var all = Campaign.All; int n = all.Count; float w = (Across(12) - (n - 1) * Gap) / n; const float y = Base + 48, h = 152; var f = ThemeDB.FallbackFont;
-        if (n == 12) foreach (var (from, name) in MenuText.Parts) { var l = Ui.Label(name, 17, new("b4bfc7")); _base.AddChild(l.At(X(from), Base + 14)); float left = l.GetCombinedMinimumSize().X + 14; _base.AddChild(new Hairline(Ui.Line).At(X(from) + left, Base + 27, Across(4) - left, 2)); }
+        if (n == 12) foreach (var (from, name) in MenuText.Parts) { var l = Ui.Label(name, 17, new("b4bfc7")); _base.AddChild(l.At(X(from), Base + 14)); float left = l.GetCombinedMinimumSize().X + 14; var (who, about) = CastBadge.Of(from); _base.AddChild(who.At(X(from) + Across(4) - who.Size.X, Base + 8)); Explain(who, () => about); _base.AddChild(new Hairline(Ui.Line).At(X(from) + left, Base + 27, Across(4) - left - who.Size.X - 14, 2)); }
         for (int i = 0; i < n; i++)
         {
             int k = i; var s = all[i]; var (b, face) = MenuParts.Plate(s.Title, () => { Turn(0); Choose(s); }, w, h); _base.AddChild(b); Crisp(b, Edge + i * (w + Gap), y); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _pick == s) Enter(); };

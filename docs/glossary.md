@@ -110,3 +110,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Close up**: what a squad does when it is sent to a spot inside itself: everyone draws in round that spot.
 - **Place** (of a unit in a squad): where that one unit ends up round the spot the squad was sent to.
 - **Arc**: the bent line that shooters form along the edge of their reach, so that everyone can hit something.
+- **Commander** (campaign): the rival who leads the enemy in one part of the campaign, with a line before and after each fight: Rusk in the first part, Fen in the second, Quill in the third. In the code this is the **cast**. Not the **captain**, who is a unit on the field with a flag, and not `Commander` in the code, which carries out a build plan.
+- **Rematch**: the match a commander asks for once the last fight of their part has been won. Both sides bring the same army, as in every match against a rival.
