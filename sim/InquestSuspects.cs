@@ -213,7 +213,7 @@ public sealed partial class Inquest
         if (s == null && Met(f, -1) is { Count: > 0 } met) band = met.MaxBy(k => (f.Sum(-1, k).Lost, f.Sum(-1, k).Taken));
         var said = new List<string>(); if (story.Status != null) said.Add(story.Status); bool beaten = !_s.HasObjective || _rec.Frames[^1].Strength0 < .5f * _rec.Frames.Max(x => x.Strength0); string? turn, reached = null;
         string count = $"You lost {(story.Lost == 0 ? "nobody" : story.Lost)} and took down {(story.Killed == 0 ? "nobody" : story.Killed)}.";
-        if (beaten && f.Clash.Count > 0) { int? slid = Slide(f, tag, band); story.TurnedAt = slid ?? f.Clash.Max(x => x.Value.From); turn = slid is { } at ? $"It turned at {Story.Clock(at)}, with {Story.Heads(_rec.Frames[at])}." : count; reached = Reached(f, tag, band); }
+        if (beaten && f.Clash.Count > 0) { int? slid = Slide(f, s?.Kind == Fault.Late ? -1 : tag, band); story.TurnedAt = s?.At ?? slid ?? f.Clash.Max(x => x.Value.From); turn = s?.At == null && slid is { } at ? $"It turned at {Story.Clock(at)}, with {Story.Heads(_rec.Frames[at])}." : count; reached = Reached(f, tag, band); }
         // Nobody was beaten, because the fight was about something else. It turned when the first of them got away, the walker was first hit, or the ring was held no more.
         else { story.TurnedAt = f.LastHeld > 0 && f.LastHeld < _end - 4 * World.Rate ? f.LastHeld : Math.Max(0, f.WardHit >= 0 ? f.WardHit - World.Rate : (f.FirstAway >= 0 ? f.FirstAway : _end) - 4 * World.Rate); turn = f.Clash.Count == 0 ? null : count; }
         if (cause != null) said.Add(cause.Text);

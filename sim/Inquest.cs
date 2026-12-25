@@ -244,6 +244,8 @@ public sealed partial class Inquest
     sealed class Suspect
     {
         public Fault Kind; public int Tag, Band; public Package? Pack; public Change[] Ways = []; public Func<string> Say = null!;
+        /// <summary>The frame it happened on, if it was one moment and not a habit. The fight turned there.</summary>
+        public int? At;
         /// <summary>It has nothing to do with which package was carried.</summary>
         public bool Common;
         /// <summary>How much of the trouble there was. It has to drop in the changed fight, or something else made the difference.</summary>
