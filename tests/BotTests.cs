@@ -73,4 +73,15 @@ public class BotTests
         Assert.Equal(1, plain.Winner);
         Assert.True(Enumerable.Range(1, 20).Count(i => HumanBot.Play(s, new Tuning(), BotSkill.Good, new() { Focus = FocusOn.Weakest }, i).Winner == 0) >= 14);
     }
+
+    [Fact] public void StandsItsGroundWhenItMeansTo()
+    {
+        // A player who has decided to stand and shoot never walks away, not even from an enemy that is touching the squad.
+        var stand = new BotPlan { Step = StepWay.None, Room = 0, Dodge = false, Swing = false };
+        foreach (var id in new[] { "overrun", "stop-running", "two-fronts" })
+        {
+            var w = HumanBot.Play(Fight(id), new Tuning(), BotSkill.Good, stand, 1);
+            Assert.DoesNotContain(w.Log, x => x.Cmd.Team == 0 && x.Cmd.Kind == OrderKind.Move);
+        }
+    }
 }

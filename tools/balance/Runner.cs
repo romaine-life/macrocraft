@@ -16,8 +16,8 @@ sealed class ByRef : IEqualityComparer<BotPlan> { public bool Equals(BotPlan? a,
 
 public static class Runner
 {
-    /// <summary>Four threads are left free, since others build on this PC.</summary>
-    public static readonly int Threads = Math.Max(1, Environment.ProcessorCount - 4);
+    /// <summary>All the threads this run was given, or all but four of the PC's when nobody set a limit.</summary>
+    public static readonly int Threads = Environment.GetEnvironmentVariable("DOTNET_PROCESSOR_COUNT") != null ? Environment.ProcessorCount : Math.Max(1, Environment.ProcessorCount - 4);
     static readonly ParallelOptions Opt = new() { MaxDegreeOfParallelism = Threads };
     public static long Fights;
 

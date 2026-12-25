@@ -250,6 +250,7 @@ public sealed partial class HumanBot
         if (q.Kind.IsBuilding()) return Produce(q);
         int t = _w.Tick; var s = Stats(q.Kind);
         // The nearest enemy to any of the squad, and the nearest one that has to touch us to hurt us.
+        // Gaps go a little below zero when bodies touch, so never compare one with a limit of zero.
         float near = float.MaxValue, melee = float.MaxValue, share = q.Share / q.Us.Count; Sight nf = default, mf = default; int inReach = 0;
         foreach (var u in q.Us)
         {
@@ -296,7 +297,7 @@ public sealed partial class HumanBot
 
         if (Shooter(q.Kind))
         {
-            bool pressed = melee < _p.Room, recoil = s.PlantedReload < 1;
+            bool pressed = _p.Room > 0 && melee < _p.Room, recoil = s.PlantedReload < 1;
             if (q.MoveNext)
             {
                 int again = Math.Max(t + 3, q.ShotAt + Around(s.Cooldown + .05f));
@@ -306,7 +307,7 @@ public sealed partial class HumanBot
                 q.MoveNext = false; q.NextAt = again; return null;
             }
             // Too close for a lobber to fire at all: walk first.
-            if (near < s.MinRange) return Go(q, 3.6f, Away(q, 5), n => q.NextAt = n + Around(.5f));
+            if (s.MinRange > 0 && near < s.MinRange) return Go(q, 3.6f, Away(q, 5), n => q.NextAt = n + Around(.5f));
             // Units turn before they aim, so a shot after backing off needs the turn as well as the aim.
             float turn = q.Attacking ? .03f : 120 / _w.T.TurnRate, wait = turn + s.Windup + _p.Linger + (inReach * 2.5f >= q.Us.Count ? 0 : Math.Clamp((near - s.Range + 1f) / s.Speed, .05f, .7f));
             return Strike(q, 3, nf, _p.Focus != FocusOn.Nearest, n => { q.AttackAt = n; int fired = n + Around(wait); q.ShotAt = fired; q.MoveNext = true; q.NextAt = fired; });

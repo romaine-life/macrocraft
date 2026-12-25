@@ -114,18 +114,37 @@ public static class Search
         return p;
     }
 
-    /// <summary>How each shipped package does in each fight when every unit has it and nobody touches the keyboard.</summary>
-    public static void Ship()
+    static Package P(string name, params Rule[] r) => new() { Name = name, Attack = r.ToList() };
+    /// <summary>The plain ideas every fight should pull between, stripped to their simplest form.</summary>
+    static List<Package> Ideas()
     {
-        var t = new Tuning(); Console.WriteLine($"{"package",-18}{"wins",5}   W is a win; columns are fights 1 to {Campaign.All.Count}: {string.Join(", ", Campaign.All.Select(s => s.Id))}\n");
-        foreach (var (p, got) in Shipped().Concat(Champions.All).Select(p => (p, Runner.Map(Campaign.All, s => Runner.Alone(s, t, _ => p).Win))).OrderByDescending(x => x.Item2.Count(w => w))) Console.WriteLine($"{p.Name,-18}{got.Count(w => w),5}   {string.Concat(got.Select(w => w ? " W" : " ."))}");
+        Condition reload = new(Cond.Reloading); Rule near = new(Act.AimNearest), shoot = new(Act.Shoot);
+        Rule V(Act a, float v) => new(a, reload) { Value = v };
+        var l = new List<Package> { P("Stand", near, shoot), P("Back 3", near, V(Act.BackAway, 3), shoot), P("Back 4.5", near, V(Act.BackAway, 4.5f), shoot), P("Back 6", near, V(Act.BackAway, 6), shoot), P("Back 9", near, V(Act.BackAway, 9), shoot), P("Step in 1.5", near, V(Act.Chase, 1.5f), shoot), P("Rifles first, in", new Rule(Act.AimType) { Type = UnitKind.Rifle }, V(Act.Chase, 1.5f), shoot), P("Surround", near, new(Act.Surround)), P("Flee", new Rule(Act.BackAway) { Value = 12 }, shoot) };
+        foreach (var p in new[] { l[2], l[5] }) { var q = p.Clone(); q.Name += " + dodge"; q.Reflexes.Add(new(Act.Dodge, new Condition(Cond.ShellComing))); l.Add(q); }
+        var u = P("All-rounder", new Rule(Act.AimType) { Type = UnitKind.Rifle }, V(Act.BackAway, 5.75f), shoot); u.Reflexes.Add(new(Act.Dodge)); l.Add(u); return l;
+    }
+
+    /// <summary>How simple and shipped packages do in each fight when every unit has one and nobody touches the keyboard.</summary>
+    public static void Ship(string[] only)
+    {
+        var t = new Tuning(); var all = Campaign.All.Where(s => only.Length == 0 || only.Contains(s.Id)).ToList();
+        Console.WriteLine($"Columns: {string.Join(", ", all.Select((s, i) => $"{i + 1} {s.Id}"))}\nW is a win and a digit how near a loss came (9 is close); then the share of shifted copies won.\n");
+        Console.WriteLine($"{"package",-18}{"wins",5}{"shifted",8}  {string.Concat(all.Select((s, i) => $"{i + 1,8}"))}");
+        void Row(string name, Func<Scenario, ulong, float, Outcome> play)
+        {
+            var got = Runner.Map(all.SelectMany(s => Enumerable.Range(0, 13).Select(k => (s, k))).ToList(), x => play(x.s, x.k == 0 ? 1 : (ulong)x.k, x.k == 0 ? 0 : .4f)).Chunk(13).ToArray();
+            Console.WriteLine($"{name,-18}{got.Count(g => g[0].Win),5}{got.Count(g => g.Skip(1).Count(o => o.Win) >= 6),8}  {string.Concat(got.Select(g => $"{(g[0].Win ? "W" : ((int)Math.Min(9, g[0].Margin * 20)).ToString()),3}{g.Skip(1).Count(o => o.Win) / 12f,5:P0}"))}".Replace(" %", "%"));
+        }
+        Row("(worked answer)", (s, seed, jitter) => { var w = Solutions.Run(s, seed, jitter, null, Solutions.For[s.Id]); return new(w.Winner == 0, 0, w.Time); });
+        Row("(no package)", (s, seed, jitter) => Runner.Alone(s, t, _ => null, seed, jitter));
+        foreach (var p in Ideas().Concat(Champions.All).Concat(Packages.Starter()).Concat([Packages.Behind(), Packages.Gunner()])) Row(p.Name, (s, seed, jitter) => Runner.Alone(s, t, _ => p, seed, jitter));
     }
 
     sealed record Rated(Package P, Outcome[] Got, float V) { public readonly int Wins = Got.Count(o => o.Win); public readonly string Key = string.Concat(Got.Select(o => o.Win ? '1' : '0')); }
 
     static void Answers(List<Scenario> fights, Tuning t, double seconds, List<Answer> answers)
     {
-        Console.WriteLine($"The best answer to each fight, unattended with a plain attack order ({seconds:0}s of searching)\n");
         Console.WriteLine($"{"fight",-18}{"solved",-8}{"sturdy",7}  {"one package",-12}{"different answers",18}  best answer");
         foreach (var s in fights)
         {
@@ -137,10 +156,18 @@ public static class Search
 
     }
 
+    public static void Fights(double seconds, string[] only)
+    {
+        var fights = Campaign.All.Where(s => only.Length == 0 || only.Contains(s.Id)).ToList(); Console.WriteLine($"The best answer to each fight, unattended with a plain attack order ({seconds:0}s of searching)\n"); Answers(fights, new(), seconds, new());
+    }
+
+    /// <summary>How many fights one package for everybody may win at most. Set by the lead on 2026-12-24.</summary>
+    public const int FixedGoal = 7, ShiftedGoal = 6;
+
     public static void Run(double seconds, bool answersToo = true)
     {
         var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = Campaign.All.ToList();
-        var answers = new List<Answer>(); if (answersToo) Answers(fights, t, seconds * .45, answers); else seconds /= .55;
+        var answers = new List<Answer>(); if (answersToo) { Console.WriteLine($"The best answer to each fight, unattended with a plain attack order ({seconds * .45:0}s of searching)\n"); Answers(fights, t, seconds * .45, answers); } else seconds /= .55;
         // Every idea found so far seeds the hunt, and so do the worked answers and Kites of every length.
         var known = Shipped().Concat(Champions.All).Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
         Console.WriteLine($"\nOne package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
@@ -179,16 +206,17 @@ public static class Search
             }
         });
         var top = pool.OrderByDescending(p => p.Wins).ThenByDescending(p => p.V).Take(3).ToList(); var best = top[0];
-        top = top.Select(x => { var p = Prune(x.P, q => { for (int i = 0; i < nc; i++) if (x.Got[i].Win && !Runner.Alone(fights[i], t, _ => q).Win) return false; return true; }); return new Rated(p, fights.Select(f => Runner.Alone(f, t, _ => p)).ToArray(), x.V); }).ToList(); best = top[0];
+        top = top.Select(x => { var p = Prune(x.P, q => { for (int i = 0; i < nc; i++) if (x.Got[i].Win && !Runner.Alone(fights[i], t, _ => q).Win) return false; return true; }); return new Rated(p, fights.Select(f => Runner.Alone(f, t, _ => p)).ToArray(), x.V); }).OrderByDescending(x => x.Wins).ToList(); best = top[0]; int shiftedBest = 0;
         var extra = Matchups(t, 16, known);
         foreach (var x in top)
         {
-            var other = Runner.Map(extra, s => Runner.Alone(s, t, _ => x.P).Win); var sturdy = fights.Select(s => Runner.Sturdy(s, t, _ => x.P, 12)).ToArray();
+            var other = Runner.Map(extra, s => Runner.Alone(s, t, _ => x.P).Win); var sturdy = fights.Select(s => Runner.Sturdy(s, t, _ => x.P, 12)).ToArray(); shiftedBest = Math.Max(shiftedBest, sturdy.Count(v => v >= .5f));
             Console.WriteLine($"{(x == best ? "Best" : "Next")}: wins {x.Wins} of {nc} fights (and {sturdy.Count(v => v >= .5f)} of {nc} when they are slightly shifted), and {other.Count(w => w)} of {extra.Count} generated ones that are known to be winnable"); foreach (var l in Genes.Words(x.P, "    ")) Console.WriteLine(l);
             Console.WriteLine("  wins:  " + string.Join(", ", fights.Where((_, i) => x.Got[i].Win).Select((s, _) => $"{s.Id}"))); Console.WriteLine("  loses: " + string.Join(", ", fights.Where((_, i) => !x.Got[i].Win).Select(s => s.Id)) + "\n");
         }
         Console.WriteLine("How often each fight beat a package that got as far as it: " + string.Join(", ", fights.Select((s, i) => $"{s.Id} {lost[i]}")));
-        Console.WriteLine(best.Wins < nc ? $"PASS: no single package won all {nc} fights; the best won {best.Wins}. {tried} packages tried." : $"FAIL: one package won all {nc} fights.");
+        Console.WriteLine($"{(best.Wins < nc ? "PASS" : "FAIL")}: the best package found wins {best.Wins} of {nc} fights. A hunt can only show that a strong package exists, never that none does: {tried} packages tried.");
+        Console.WriteLine($"{(best.Wins <= FixedGoal && shiftedBest <= ShiftedGoal ? "GOAL MET" : "GOAL NOT MET")}: the goal is at most {FixedGoal} fixed fights and {ShiftedGoal} shifted ones; the packages above reach {best.Wins} and {shiftedBest}.");
         Console.WriteLine($"{(answersToo ? $"{answers.Count(a => a.Wins)} of {nc} fights solved unattended. " : "")}{Runner.Fights} fights in {sw.Elapsed.TotalSeconds:0}s on {Runner.Threads} threads.");
     }
 }

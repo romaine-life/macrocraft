@@ -1,12 +1,18 @@
 using Macrocraft.Balance;
-// dotnet run -c Release --project tools/balance -- campaign [attempts] [fight ids...]
+// dotnet run -c Release --project tools/balance -- <command>; the commands are listed at the bottom.
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 var rest = args.Skip(1).ToArray(); int Num(int i, int d) => rest.Length > i && int.TryParse(rest[i], out int v) ? v : d;
 switch (args.FirstOrDefault())
 {
     case "campaign": CampaignReport.Run(Num(0, 60), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
-    case "ship": Search.Ship(); return 0;
+    case "ship": Search.Ship(rest); return 0;
+    case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "hunt": Search.Run(Num(0, 40), false); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
-    default: Console.WriteLine("campaign [attempts] [fight ids...]   search [seconds]   matchups"); return 1;
+    default: 
+        Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
+        Console.WriteLine("ship [fight ids...]                 simple, shipped and past-champion packages against each fight, unattended");
+        Console.WriteLine("solve [seconds] [fight ids...]      different answers to each fight");
+        Console.WriteLine("hunt [seconds]                      one package that wins every fight");
+        Console.WriteLine("search [seconds]                    solve, then hunt"); return 1;
 }
