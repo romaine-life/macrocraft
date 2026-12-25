@@ -137,6 +137,7 @@ public sealed partial class Tuning
         AddAbilityEntries(list);
         AddRivalEntries(list);
         AddCaptainEntries(list);
+        AddRaceEntries(list);
         return list;
     }
 

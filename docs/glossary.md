@@ -188,3 +188,6 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Rivals at the table** (in the settings): whoever you play against, as a dark figure on the far side of the table before a round and after it. In the code this is the **guest** (`TableGuest`).
 - **Shield breaker**: the package fight 6 hands out for the runners. It goes for shieldbearers first, whoever else is about, and that is what is wrong with it.
 - **Nudge** (`Scenario.Nudge`): what the result says after the first loss of a fight, in place of the lesson. It points at the right place without giving the answer; the lesson comes with the second loss.
+- **Best try**: of all the tries at a fight that the player played to the end, the best one: a win before any loss, then more soldiers left, or a better count when it ended. The save keeps who fell when (`RaceTry`).
+- **Ahead, behind**: how many soldiers better or worse this try stands than the best try did in the same second. Theirs down minus yours down, and one less for every enemy through a gate. Stands beside the bar at the top.
+- **Print of a fight**: a few letters that stay the same for as long as the fight, its numbers and the rules do. A best try with another print is forgotten. Part of it is the **plain run**: the fight played once with nobody giving an order.

@@ -13,6 +13,7 @@ public partial class Hud : Control
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddChild(_faces);
         this.With(_top = new(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
+        AddChild(new RaceMark(_b));
         _say = Ui.Label("", 20); AddChild(_say); /* Over the squads, and never under the rules beside them. */ _say.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); _say.OffsetLeft = Grid.MidLeft; _say.OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
         _center.MouseFilter = MouseFilterEnum.Ignore; AddChild(new Page(_center)); AddChild(_brief = new(_b)); AddChild(new CastPlate(_b)); Refresh();
     }
