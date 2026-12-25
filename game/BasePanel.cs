@@ -2,30 +2,36 @@ using Godot; using Macrocraft.Sim;
 using V2 = System.Numerics.Vector2;
 namespace Macrocraft.Game;
 
-/// <summary>Everything about the base during a fight: training, putting up buildings, hurrying them along, and the build plan. Only present in fights with a base.</summary>
+/// <summary>Everything about the base during a fight: training, putting up buildings, overtime and the build plan. Only present in fights with a base.</summary>
 public partial class BasePanel : Control
 {
-    readonly BattleScreen _b; readonly PanelContainer _cardBox = new(), _planBox = new(); readonly VBoxContainer _card = new(), _plan = new(); readonly HBoxContainer _buttons = new(); readonly Label _info = Ui.Label("", 16, Ui.Dim), _toast = Ui.Label("", 20, Ui.Accent);
-    string _cardFor = "?"; readonly List<(Button B, Func<string?> Why, Action Do)> _keys = new(); readonly Marks _marks;
-    bool _menu, _learning, _open; UnitKind? _placing; Models.Mini? _ghost; Action<V2>? _spot; double _toastLeft; V2 _at; bool _fits;
+    readonly BattleScreen _b; readonly PanelContainer _planBox = new(); readonly VBoxContainer _plan = new(); readonly Marks _marks; readonly Portraits _faces = new(); BaseCard _card = null!; BaseInfo _info = null!;
+    bool _menu, _learning, _open; UnitKind? _placing; Models.Mini? _ghost; Action<V2>? _spot; V2 _at; bool _fits, _danger;
     readonly BuildPlan?[] _plans; int _using; readonly List<(Label L, int I)> _lines = new(); Label _head = null!; string _planFor = "?"; readonly HashSet<int> _placed = new();
     public static BasePanel? Now;
-    World W => _b.World; bool Full => W.FullBase; bool Live => !_b.Replaying && !_b.Over;
+    /// <summary>The buttons on the card: five big ones for what can be made, and the smaller row under them.</summary>
+    public List<BaseButton> Cells = new(), Extras = new();
+    World W => _b.World; bool Full => W.FullBase; bool Live => !_b.Replaying && !_b.Over; public float Money => W.Minerals[0];
+    /// <summary>Whether the base has taken the place of the command card, and of the unit portraits.</summary>
+    /// <summary>For the tips above the panels.</summary>
+    public IEnumerable<Drawn> Tiles => [_card, _info];
+    public bool CardUp { get; private set; } public bool InfoUp { get; private set; }
 
-    static readonly UnitKind[] Order = [UnitKind.Barracks, UnitKind.Workshop, UnitKind.Depot, UnitKind.Tower];
-    static readonly Key[] Slots = [Key.Z, Key.X, Key.C, Key.V]; static readonly Key[] PlanKeys = [Key.Y, Key.U, Key.I];
+    /// <summary>With several kinds of building selected, the card starts with the first of these.</summary>
+    public static readonly UnitKind[] Order = [UnitKind.Barracks, UnitKind.Workshop, UnitKind.Depot, UnitKind.Tower];
 
     public BasePanel(BattleScreen b) { _b = b; Now = this; _plans = Profile.PlansFor(b.Sc); _using = Profile.PlanOn(b.Sc); _marks = new Marks(this); }
 
     public override void _Ready()
     {
-        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddChild(_marks.Full());
-        _planBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .92f }, 10, 5, Ui.Line)); _planBox.Position = new(14, 58); _plan.AddThemeConstantOverride("separation", 4); AddChild(_planBox.With(_plan));
-        var stack = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End }; AddChild(stack); stack.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); stack.GrowHorizontal = GrowDirection.Both; stack.GrowVertical = GrowDirection.Begin; stack.OffsetTop = stack.OffsetBottom = -262;
-        _toast.HorizontalAlignment = HorizontalAlignment.Center; _toast.AddThemeColorOverride("font_outline_color", Colors.Black); _toast.AddThemeConstantOverride("outline_size", 6); _info.HorizontalAlignment = HorizontalAlignment.Center; _cardBox.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        _card.AddThemeConstantOverride("separation", 4); _buttons.Alignment = BoxContainer.AlignmentMode.Center; stack.With(_toast, _cardBox.With(_card.With(_info, _buttons))); Send();
+        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; this.With(_faces, _marks.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces)); _card.Visible = _info.Visible = false;
+        _planBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 10, 0, Ui.Line)); _planBox.Position = new(Grid.Edge, 54); _plan.AddThemeConstantOverride("separation", 4); AddChild(_planBox.With(_plan)); Send();
+        // Every building answers to one number, so a base can be run without the mouse.
+        if (Full) foreach (var u in W.Units) if (u.Team == 0) _placed.Add(u.Id);
     }
     public override void _ExitTree() { if (Now == this) Now = null; }
+    static string Cap(string id) => Keys.Map.Cap(id);
+    public void Say(string s) => _b.Say(s, 2.6f);
 
     // ------------------------------------------------------------------ plans
 
@@ -36,10 +42,11 @@ public partial class BasePanel : Control
     }
     /// <summary>Plans were edited or moved to other keys.</summary>
     public void PlansChanged() { var p = Profile.PlansFor(_b.Sc); for (int i = 0; i < _plans.Length; i++) _plans[i] = p[i]; _using = Profile.PlanOn(_b.Sc); Send(); }
+    /// <summary>Starts a plan. The key of the plan that is running stops it.</summary>
     public void Use(int i)
     {
-        if (!Live) return; if (i >= 0 && _plans[i] == null) { Say($"No plan on that key. Press {Keys.Map.Cap("orders")}, then Change plans."); return; }
-        _using = i; Profile.SetPlanOn(_b.Sc, i); Send(); Sfx.Play(i < 0 ? "manual" : "package"); Say(i < 0 ? "No plan. The base waits for you." : $"Plan: {_plans[i]!.Name}");
+        if (!Live) return; if (i >= 0 && _plans[i] == null) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
+        if (i == _using) i = -1; _using = i; Profile.SetPlanOn(_b.Sc, i); Send(); Sfx.Play(i < 0 ? "manual" : "package"); Say(i < 0 ? "Build plan stopped. The base waits for you." : $"Build plan: {_plans[i]!.Name}");
     }
     public void Toggle() { _open = !_open; _planFor = "?"; Sfx.Play("click"); }
 
@@ -48,15 +55,14 @@ public partial class BasePanel : Control
         bool run = W.Bases[0].PlanOn && Using != null; var st = W.Bases[0].States; string id = $"{_open} {_using} {string.Join(',', _plans.Select(p => p?.Name))}";
         if (id != _planFor)
         {
-            _planFor = id; _plan.Clear(); _lines.Clear(); _planBox.Size = default;
-            _head = Ui.Label("", 16, null, true); _head.CustomMinimumSize = new(_open ? 400 : 250, 0); var top = new HBoxContainer(); top.With(_head.Fill(), Ui.Btn(_open ? $"Hide ({Keys.Map.Cap("orders")})" : Keys.Map.Cap("orders"), Toggle, 14, "Show the build plan")); _plan.AddChild(top); if (!_open) return;
-            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{Keys.Map.Cap("plan" + (i + 1))}  {p.Name}", () => Use(k), 15); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
-            var none = Ui.Btn($"{Keys.Map.Cap("noplan")}  No plan", () => Use(-1), 15); if (Using == null) none.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(none);
+            _planFor = id; _plan.Clear(); _lines.Clear(); 
+            _head = Ui.Label("", 16, null, true); _head.CustomMinimumSize = new(_open ? 400 : 260, 0); _head.SizeFlagsVertical = SizeFlags.ShrinkCenter; var top = new HBoxContainer(); top.With(_head.Fill(), Ui.Btn(_open ? $"Hide ({Cap("orders")})" : Cap("orders"), Toggle, 14, "Show the build plan")); _plan.AddChild(top); if (!_open) return;
+            var keys = new HFlowContainer(); _plan.AddChild(keys); for (int i = 0; i < 3; i++) { int k = i; if (_plans[i] is not { } p) continue; var b = Ui.Btn($"{Cap("plan" + (i + 1))}  {p.Name}", () => Use(k), 15, i == _using ? "Running. Click or press again to stop it." : "Run this plan instead."); if (i == _using) b.AddThemeColorOverride("font_color", Ui.Accent); keys.AddChild(b); }
             if (Using is { } u) for (int i = 0; i < u.Lines.Count; i++) { var l = Ui.Label("", 15, null, true); l.CustomMinimumSize = new(400, 0); _plan.AddChild(l); _lines.Add((l, i)); }
             _plan.AddChild(Ui.Btn("Change plans", () => PlanScreen.Open(), 16));
         }
         string Line(int i) => Using!.Lines[i].Do switch { PlanAct.Train or PlanAct.Build => RuleText.TypeName(Using.Lines[i].Make), PlanAct.Learn => PlanText.Name(Using.Lines[i].Doctrine).ToLowerInvariant(), _ => "" };
-        int now = run ? Array.FindIndex(st, s => s == LineState.Saving) : -1; _head.Text = !run ? "No build plan" : now >= 0 && now < Using!.Lines.Count ? $"{Using.Name}: saving for {Line(now)}" : $"{Using!.Name}: under way"; _head.AddThemeColorOverride("font_color", run ? Ui.Text : Ui.Dim);
+        int now = run ? Array.FindIndex(st, s => s == LineState.Saving) : -1; _head.Text = !run ? "No build plan is running" : now >= 0 && now < Using!.Lines.Count ? $"{Using.Name}: saving for {Line(now)}" : $"{Using!.Name}: under way"; _head.AddThemeColorOverride("font_color", run ? Ui.Text : Ui.Dim);
         // Finished lines step aside so the list shows what is still to come.
         int shown = 0; foreach (var (l, i) in _lines)
         {
@@ -67,56 +73,66 @@ public partial class BasePanel : Control
 
     /// <summary>Lets the player click a place on the table for a plan to build at.</summary>
     public void PickSpot(UnitKind k, Action<V2> got) { Stop(); _spot = got; _placing = k; MakeGhost(k); Say($"Click where the {k.ToString().ToLowerInvariant()} should go."); }
+    /// <summary>What the running plan says about soldiers of these kinds, if anything.</summary>
+    public string? JoinLine(UnitKind[] kinds)
+    {
+        if (!W.Bases[0].PlanOn || Using is not { } p) return null; var l = p.Lines.Where(l => l.On && l.Do == PlanAct.SendNew && kinds.Contains(l.Make)).ToList(); if (l.Count == 0) return null;
+        var squads = l.Select(x => x.Squad).Distinct().ToList(); return squads.Count == 1 ? $"The plan puts new soldiers in squad {squads[0]}" : "The plan sorts new soldiers into squads";
+    }
+    public float MineralsNear(Unit depot) { float n = 0; if (W.NodeSize > 0) for (int i = 0; i < W.MineralNodes.Count; i++) if (V2.Distance(W.MineralNodes[i], depot.Pos) < 10) n += W.NodeLeft[i]; return n; }
 
     // ------------------------------------------------------------------ the card for what is selected
 
-    List<Unit> Mine() => _b.Sel.Select(W.Get).Where(u => u is { Team: 0 }).Select(u => u!).ToList();
+    public List<Unit> Mine() => _b.Sel.Select(W.Get).Where(u => u is { Team: 0 }).Select(u => u!).ToList();
     List<Unit> Of(UnitKind? k) => Mine().Where(u => u.Kind == k).OrderBy(u => u.Id).ToList();
-    /// <summary>With several kinds of building selected, the card is for the first of them.</summary>
-    UnitKind? Kind() { var m = Mine(); return Order.Where(k => m.Any(u => u.Kind == k)).Cast<UnitKind?>().FirstOrDefault(); }
+    public UnitKind? Kind()
+    {
+        var m = Mine(); if (m.Count == 0 || m.Any(u => u.Kind.IsSoldier())) return null; if (_b.Kind is { } k && Order.Contains(k) && m.Any(u => u.Kind == k)) return k;
+        foreach (var o in Order) if (m.Any(u => u.Kind == o)) return o; return null;
+    }
+    int[] Ids() => Of(Kind()).Select(u => u.Id).ToArray();
 
     void DrawCard()
     {
-        var sel = Mine(); var kind = Kind(); bool workers = Full && kind == null && sel.Count > 0 && sel.All(u => u.Kind == UnitKind.Worker); bool build = Full && (_menu || workers); var those = Of(kind);
+        var sel = Mine(); var kind = Kind(); bool workers = Full && kind == null && sel.Count > 0 && sel.All(u => u.Kind == UnitKind.Worker), build = Full && (_menu || workers || (_placing != null && _spot == null)); var those = Of(kind);
         bool raw = those.Count > 0 && those.All(u => !u.Ready); if (kind != UnitKind.Workshop || W.Knows(0) != null) _learning = false;
-        string id = !Live || _placing != null ? "" : build ? "build" : kind == null ? "" : $"{kind} {raw} {_learning} {W.Knows(0)}";
-        if (id != _cardFor)
+        CardUp = Live && _spot == null && (build || kind != null); InfoUp = Live && kind != null; _card.Visible = CardUp; _info.Visible = InfoUp; Cells = new(); Extras = new(); if (!CardUp) return;
+        if (build) foreach (var k in World.Buildings) { int have = W.CountOf(k, 0); Cells.Add(new("", k.ToString(), About(k), () => k == UnitKind.Workshop && !W.Has(UnitKind.Barracks, 0) ? "You need a barracks before a workshop." : Poor(W.T[k].Cost), () => Place(k), k, W.T[k].Cost, On: _placing == k)); }
+        else if (raw) { }
+        else if (_learning) foreach (var d in Enum.GetValues<Doctrine>()) Cells.Add(new("", PlanText.Name(d), PlanText.Help(d, W.T) + " You can only ever learn one.", () => Poor(W.T.DoctrineCost), () => { W.Issue(new(0, OrderKind.Idle, Ids(), Learn: d)); _learning = false; }, null, W.T.DoctrineCost));
+        else if (kind is { } c)
         {
-            _cardFor = id; _buttons.Clear(); _keys.Clear(); _cardBox.ResetSize();
-            if (build) foreach (var k in World.Buildings) Key(k.ToString(), W.T[k].Cost, () => k == UnitKind.Workshop && !W.Has(UnitKind.Barracks, 0) ? "You need a barracks before a workshop." : Poor(W.T[k].Cost), () => Place(k), About(k));
-            else if (kind is { } b && raw) { }
-            else if (_learning) foreach (var d in Enum.GetValues<Doctrine>()) Key(PlanText.Name(d), W.T.DoctrineCost, () => Poor(W.T.DoctrineCost), () => { W.Issue(new(0, OrderKind.Idle, Ids(), Learn: d)); _learning = false; }, PlanText.Help(d, W.T) + " You can only ever learn one.");
-            else if (kind is { } c)
+            foreach (var k in W.MadeBy(c))
             {
-                foreach (var k in W.MadeBy(c)) Key(k.ToString(), W.T[k].Cost, () => Poor(W.T[k].Cost) ?? (W.People(0) >= W.Room(0) ? "Your depots can't feed any more. Build another one." : null), () => W.Issue(new(0, OrderKind.Idle, Ids(), Train: k)), About(k));
-                if (c == UnitKind.Workshop && W.Knows(0) == null) Key("Learn...", 0, () => null, () => _learning = true, "One lasting improvement for the whole army. You can only ever pick one.");
-                if (Full && W.MadeBy(c).Length > 0) Extra(Keys.Map.Cap("hurry"), "Hurry", Hurry, $"Works twice as fast for {W.T.HurryFor:0} seconds, then needs a rest. No plan can do this for you.");
+                int n = those.Sum(u => u.Making.Count(m => m == k)); float share = -1; foreach (var u in those) if (u.Making.Count > 0 && u.Making[0] == k) share = Math.Max(share, 1 - u.MakeLeft / W.T[k].BuildTime);
+                Cells.Add(new("", k.ToString(), About(k), () => Poor(W.T[k].Cost) ?? (W.People(0) >= W.Room(0) ? "Your depots can't feed any more. Build another one." : null), () => W.Issue(new(0, OrderKind.Idle, Ids(), Train: k)), k, W.T[k].Cost, n, share));
             }
-            if (kind != null && !build) Extra(Keys.Map.Cap("cancel"), raw ? "Cancel it" : "Cancel last", Cancel, raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.");
-            if (_menu) Extra("Esc", "Never mind", Stop, "");
+            if (c == UnitKind.Workshop) Cells.Add(W.Knows(0) is { } known ? new("", PlanText.Name(known), PlanText.Help(known, W.T), () => W.Bases[0].Doctrine == null ? "It's being worked on." : "You already know it. One is all you get.", () => { }) : new("", "Learn", "One lasting improvement for the whole army. You can only ever pick one.", () => null, () => _learning = true));
         }
-        _cardBox.Visible = id != ""; if (id == "") return;
-        for (int i = 0; i < _keys.Count; i++) _keys[i].B.Modulate = _keys[i].Why() == null ? Colors.White : new(1, 1, 1, .5f);
-        _info.Text = build ? "What should go up? Pick one, then click where." : _learning ? "Choose one. It lasts all game and can't be changed." : raw ? $"Going up: {Share(those[0]) * 100:0}%" + (W.Units.Any(w => w.Site == those[0].Id && w.Job == 5) ? "" : ". Nobody is working on it. Right-click it with a worker.")
-            : string.Join("    ", those.Where(u => u.Making.Count > 0 || u.Learning != null).Take(4).Select(u => u.Learning is { } d ? $"{PlanText.Name(d)} {(1 - u.LearnLeft / W.T.DoctrineTime) * 100:0}%" : $"{u.Making[0]} {(1 - u.MakeLeft / W.T[u.Making[0]].BuildTime) * 100:0}%" + (u.Making.Count > 1 ? $" and {u.Making.Count - 1} more" : "")));
-        if (_info.Text == "") _info.Text = kind == UnitKind.Tower ? "Shoots anything that comes close." : those.Count == 1 ? "Doing nothing." : $"{those.Count} doing nothing."; if (kind != null && those.FirstOrDefault(u => u.HurryLeft > 0) != null) _info.Text += "    Hurrying!";
-        return;
-        int[] Ids() => Of(Kind()).Select(u => u.Id).ToArray();
-        void Key(string name, float cost, Func<string?> why, Action act, string tip) { int n = _keys.Count; void Go() { if (why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } act(); Sfx.Play("click"); } var b = Ui.Btn($"{Keys.Map.Cap("train" + (n + 1))}  {name}" + (cost > 0 ? $"  {cost:0}" : ""), Go, 17, tip); _buttons.AddChild(b); _keys.Add((b, why, Go)); }
-        void Extra(string key, string name, Action act, string tip) { var b = Ui.Btn($"{key}  {name}", act, 15, tip); _buttons.AddChild(b); }
+        if (build && kind == null || _menu || _placing != null) { if (_menu || _placing != null) Extras.Add(new("menu", "Back", "Put it away.", () => null, Stop)); }
+        else if (_learning) Extras.Add(new("menu", "Back", "", () => null, Stop));
+        else if (Full) Extras.Add(new("build", "Build", "Choose a building, then click where it goes. The nearest free worker puts it up.", () => null, () => { Stop(); _menu = true; }));
+        if (kind != null && !build && !_learning)
+        {
+            if (Full && !raw && W.MadeBy(kind.Value).Length > 0) { float left = those.Max(u => u.OvertimeLeft), rest = those.Min(u => u.OvertimeWait); Extras.Add(new("overtime", left > 0 ? "Overtime!" : "Overtime", (kind == UnitKind.Depot ? $"For {W.T.OvertimeFor:0} seconds, minerals brought here count {W.T.OvertimePay:0.#} times and workers are trained twice as fast." : $"Trains twice as fast for {W.T.OvertimeFor:0} seconds.") + " Then it needs a rest. Only you can order this: no build plan can.", () => rest > 0 ? "It needs a rest first." : null, Overtime, On: left > 0, Share: rest > 0 ? 1 - rest / W.T.OvertimeRest : -1)); }
+            Extras.Add(new("cancel", "Cancel", raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.", () => those.Any(u => !u.Ready || u.Making.Count > 0 || u.Learning != null) ? null : "Nothing to cancel.", Cancel));
+        }
+        int idle = Idle().Count; if (idle > 0) Extras.Add(new("idle", $"{idle} idle", "Go to the next worker with nothing to do.", () => null, NextIdle));
     }
+    /// <summary>Presses one of the card's buttons, or says why it can't be done.</summary>
+    public void Do(BaseButton c) { if (c.Why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } if (!_b.Started) _b.Begin(); c.Do(); Sfx.Play("click"); }
+
     string? Poor(float cost) => W.Minerals[0] < cost ? $"Not enough minerals. You need {cost:0}." : null;
-    static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
+    public static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
     static string About(UnitKind k) => k switch
     {
-        UnitKind.Depot => "Workers bring minerals here, and it feeds more people. Lose your last one and you lose.", UnitKind.Barracks => "Trains rifles, brawlers and runners.", UnitKind.Workshop => "Trains shieldbearers, lobbers and decoys, and can learn one lasting improvement. Needs a barracks.", UnitKind.Tower => "Shoots whatever comes close. Good for guarding workers.",
+        UnitKind.Depot => "Workers bring minerals here, and it feeds more people. Lose your last one and you lose.", UnitKind.Barracks => "Trains rifles, brawlers, shieldbearers, runners and medics.", UnitKind.Workshop => "Makes lobbers, kegs, harpooners and jammers, and can learn one lasting improvement. Needs a barracks.", UnitKind.Tower => "Shoots whatever comes close. Good for guarding workers.",
         UnitKind.Worker => "Brings in minerals and puts up buildings.", UnitKind.Rifle => "Shoots from a distance. Reloads slowly if it stands still.", UnitKind.Brawler => "Tough up close. Hits harder when the target is surrounded.", UnitKind.Runner => "Fast. Deadly to anything running away, and to workers.",
-        UnitKind.Shieldbearer => "Stops most of the damage from the front.", UnitKind.Lobber => "Lobs shells from far away. Slow and fragile.", UnitKind.Decoy => "Looks like a hurt lobber and does nothing.", _ => "",
+        UnitKind.Shieldbearer => "Stops most of the damage from the front.", UnitKind.Lobber => "Lobs shells from far away. Slow and fragile.", UnitKind.Keg => "Rolls into a crowd and blows up.", UnitKind.Harpooner => "Hooks an enemy and drags it over.", UnitKind.Medic => "Mends one friend at a time.", UnitKind.Jammer => "Raises a field that switches off enemy packages.", _ => "",
     };
 
-    void Hurry() { var u = Of(Kind()).Where(x => x.HurryWait <= 0 && x.Ready).Select(x => x.Id).Take(1).ToArray(); if (u.Length == 0) { Say("It needs a rest first."); Sfx.Play("manual", .6f); return; } W.Issue(new(0, OrderKind.Idle, u, Hurry: true)); Sfx.Play("package"); }
-    void Cancel() { var u = Of(Kind()).Where(x => !x.Ready || x.Making.Count > 0 || x.Learning != null).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) { W.Issue(new(0, OrderKind.Idle, u, Cancel: true)); Sfx.Play("click"); } }
-    public void Say(string s) { _toast.Text = s; _toastLeft = 2.6; }
+    void Overtime() { var u = Of(Kind()).Where(x => x.OvertimeWait <= 0 && x.Ready).OrderByDescending(x => x.Making.Count).Select(x => x.Id).Take(1).ToArray(); if (u.Length > 0) { W.Issue(new(0, OrderKind.Idle, u, Overtime: true)); Sfx.Play("package"); } }
+    void Cancel() { var u = Of(Kind()).Where(x => !x.Ready || x.Making.Count > 0 || x.Learning != null).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) W.Issue(new(0, OrderKind.Idle, u, Cancel: true)); }
 
     // ------------------------------------------------------------------ placing
 
@@ -137,7 +153,7 @@ public partial class BasePanel : Control
     /// <summary>Mouse clicks while placing. Returns whether the click was used.</summary>
     public bool Click(InputEventMouseButton b)
     {
-        if (_placing is not { } k || b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return false; if (!b.Pressed) return true; if (b.ButtonIndex == MouseButton.Right) { Stop(); return true; } Aim();
+        if (_placing is not { } k || b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return false; if (b.ButtonIndex == MouseButton.Right) { Stop(); return true; } Aim();
         if (!_fits) { Say(k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
         if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
@@ -146,36 +162,39 @@ public partial class BasePanel : Control
 
     // ------------------------------------------------------------------ keys
 
-    public bool Press(Key k)
+    public bool Press(InputEventKey k)
     {
-        if (k == Key.F3) { Toggle(); return true; } if (!Live) return false;
-        int plan = Array.IndexOf(PlanKeys, k); if (plan >= 0) { Use(plan); return true; } if (k == Key.O) { Use(-1); return true; }
-        if (k == Key.Escape && (_menu || _learning || _placing != null)) { Stop(); return true; }
-        if (k == Key.K) { NextIdle(); return true; }
-        if (k == Key.B && Full) { bool was = _menu; Stop(); _menu = !was; return true; }
-        int n = Array.IndexOf(Slots, k); if (n >= 0 && _cardBox.Visible && n < _keys.Count) { _keys[n].Do(); return true; }
-        if (Kind() == null) return false; if (k == Key.N && Full) { Hurry(); return true; } if (k == Key.Backspace) { Cancel(); return true; } return false;
+        if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) return false; Stop(); return true; }
+        if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
+        if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
+        if (id == "build" && Full) { bool was = _menu; Stop(); _menu = !was; return true; }
+        // Orders can be given faster than the screen is drawn, so the card is brought up to date first.
+        DrawCard(); if (!CardUp) return false; int n = id.StartsWith("train") ? id[^1] - '1' : -1; if (n >= 0) { if (n < Cells.Count) Do(Cells[n]); return true; }
+        if (Extras.Find(c => c.Key == id) is { } e) { Do(e); return true; } return false;
     }
 
     int _idle; void NextIdle()
     {
-        var idle = Idle(); if (idle.Count == 0) { Say("Every worker is busy."); return; } var u = idle[_idle++ % idle.Count]; _b.Sel.Clear(); _b.Sel.Add(u.Id); _b.LookAt(u.Pos);
+        var idle = Idle(); if (idle.Count == 0) { Say("Every worker is busy."); return; } var u = idle[_idle++ % idle.Count]; _b.Sel.Clear(); _b.Sel.Add(u.Id); _b.Kind = null; _b.LookAt(u.Pos);
     }
     List<Unit> Idle() => W.Units.Where(u => u.Team == 0 && u.IsIdleWorker).ToList();
 
     public override void _Process(double d)
     {
-        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); return; } Aim(); DrawCard(); DrawPlan(); _toastLeft -= d; _toast.Visible = _toastLeft > 0; _marks.QueueRedraw();
-        // New units a plan has sorted into a squad join it on the number keys.
-        foreach (var u in W.Units) if (u.Team == 0 && u.Squad > 0 && _placed.Add(u.Id)) _b.Groups.Add(u.Squad, [u.Id], false);
+        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
+        // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
+        foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
+        bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); } _danger = hit;
     }
 
     /// <summary>What the clock panel says about the base.</summary>
     public static string Summary(BattleScreen b)
     {
         var w = b.World; if (b.Replaying) return $"{b.Now.Minerals:0} minerals"; int idle = w.Units.Count(u => u.Team == 0 && u.IsIdleWorker), workers = w.Units.Count(u => u.Team == 0 && u.Kind == UnitKind.Worker);
-        return $"{b.Now.Minerals:0} minerals   {workers} workers" + (w.FullBase ? $"   {w.People(0)} of {w.Room(0)} fed" : "") + (idle > 0 ? $"   {idle} idle ({Keys.Map.Cap("idle")})" : "");
+        return $"{b.Now.Minerals:0} minerals    {workers} workers" + (idle > 0 ? $", {idle} idle ({Cap("idle")})" : "") + (w.FullBase ? $"    {w.People(0)} of {w.Room(0)} fed" : "");
     }
+    /// <summary>What to call a numbered group of buildings.</summary>
+    public static string GroupName(List<UnitFrame> us) { var k = us.Select(u => u.Kind).Distinct().ToList(); if (k.Count != 1) return "Base"; string s = us.Count == 1 ? k[0].ToString() : RuleText.TypeNames(k[0]); return char.ToUpperInvariant(s[0]) + s[1..]; }
 
     /// <summary>Progress bars, rally lines and the outline of a building about to be placed.</summary>
     sealed partial class Marks : Control
@@ -188,7 +207,7 @@ public partial class BasePanel : Control
             foreach (var u in w.Units)
             {
                 if (u.Team != 0 || !u.S.Building) continue; bool sel = b.Sel.Contains(u.Id); float share = !u.Ready ? Share(u) : u.Learning != null ? 1 - u.LearnLeft / w.T.DoctrineTime : u.Making.Count > 0 ? 1 - u.MakeLeft / w.T[u.Making[0]].BuildTime : -1;
-                if (share >= 0) { var p = b.View.Screen(u.Pos + new V2(0, u.S.Radius), .1f); DrawRect(new(p.X - 31, p.Y + 3, 62, 8), new(0, 0, 0, .75f)); DrawRect(new(p.X - 30, p.Y + 4, 60 * Math.Clamp(share, 0, 1), 6), !u.Ready ? new("d9b36a") : u.HurryLeft > 0 ? Colors.White : Ui.Accent); }
+                if (share >= 0) { var p = b.View.Screen(u.Pos + new V2(0, u.S.Radius), .1f); DrawRect(new(p.X - 31, p.Y + 3, 62, 8), new(0, 0, 0, .75f)); DrawRect(new(p.X - 30, p.Y + 4, 60 * Math.Clamp(share, 0, 1), 6), !u.Ready ? new("d9b36a") : u.OvertimeLeft > 0 ? Colors.White : Ui.Accent); }
                 if (sel && u.Ready && V2.Distance(u.Rally, u.Pos) > 1.5f) { var to = b.View.Screen(u.Rally); DrawDashedLine(b.View.Screen(u.Pos), to, Ui.Good with { A = .5f }, 2, 8); DrawRect(new(to.X - 1, to.Y - 20, 2, 20), Colors.White); DrawColoredPolygon([to + new Vector2(1, -20), to + new Vector2(14, -15), to + new Vector2(1, -10)], Ui.Good); }
             }
             foreach (var plot in w.Bases[0].Plots) Ring(plot.Pos, w.T[plot.Kind].Radius, Ui.Accent with { A = .6f });
@@ -196,4 +215,10 @@ public partial class BasePanel : Control
             if (_p._placing is not { } k) return; if (k == UnitKind.Depot) foreach (var s in w.BaseSites) if (w.CanPlace(k, 0, s)) Ring(s, 1.9f, Colors.White with { A = .55f }); Ring(_p._at, w.T[k].Radius + .15f, _p._fits ? Ui.Good : Ui.Bad, 3);
         }
     }
+}
+
+public partial class BattleScreen
+{
+    /// <summary>A short line over the squads, for the rest of the battle display to use.</summary>
+    public void Say(string s, float secs = 2.2f) => _hud.Say(s, secs);
 }

@@ -11,7 +11,7 @@ public partial class TipPanel : Drawn
 
     public void Tick(float dt)
     {
-        (Tip T, Rect2 R)? now = null; foreach (var d in _over) if (d.Resting is { } r) { now = r; _from = d; }
+        (Tip T, Rect2 R)? now = null; foreach (var d in _over.Concat(BasePanel.Now?.Tiles ?? [])) if (d.Resting is { } r) { now = r; _from = d; }
         if (now is not { } n || Input.IsMouseButtonPressed(MouseButton.Left)) { _for = 0; _warm -= dt; Visible = false; if (now == null) _tip = null; return; }
         // Once one tip is up, the next tile's comes at once.
         if (n.R.Position != _spot.Position) { _spot = n.R; if (_warm <= 0) _for = 0; } _for += dt; if (_for < Wait && _warm <= 0) return; _warm = .5f; if (_tip != n.T || !Visible) { _tip = n.T; Lay(); } Visible = true;
@@ -19,14 +19,14 @@ public partial class TipPanel : Drawn
 
     void Lay()
     {
-        var t = _tip!; bool card = _from is CommandCard; float wide = card ? Grid.CardWide : 460, room = wide - 28; _lines.Clear(); void Put(string s, int size, Color c, float into = 0, float gap = 0) { foreach (string one in Lines(s, size, room - into)) { _lines.Add((one, size, c, into, Line + gap)); gap = 0; } }
+        var t = _tip!; bool card = _from is CommandCard or BaseCard; float wide = card ? Grid.CardWide : 460, room = wide - 28; _lines.Clear(); void Put(string s, int size, Color c, float into = 0, float gap = 0) { foreach (string one in Lines(s, size, room - into)) { _lines.Add((one, size, c, into, Line + gap)); gap = 0; } }
         foreach (string s in t.Body.Split('\n')) if (s != "") Put(s, 17, Ui.Text);
         if (t.Rules is { } p) foreach (var part in Enum.GetValues<Part>())
         {
             if (p[part].All(r => !r.On)) continue; Put(RuleGuide.PartTitle(part), 16, B.Tint(p), 0, 6); bool first = true;
             foreach (var r in p[part]) if (r.On) { string s = RuleText.Describe(r); if (!r.IsAim && first && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; first &= r.IsAim; Put(s, 16, Grid.Soft, 12); }
         }
-        float high = 40 + _lines.Sum(l => l.Down) + 10, top = _from!.GlobalPosition.Y - Grid.Gap - (_from is SelectionPanel ? Grid.TabTall + Grid.Gap : 0);
+        float high = 40 + _lines.Sum(l => l.Down) + 10, top = _from!.GlobalPosition.Y - Grid.Gap - (_from is SelectionPanel or BaseInfo ? Grid.TabTall + Grid.Gap : 0);
         Size = new(wide, high); GlobalPosition = new(card ? _from.GlobalPosition.X : Math.Clamp(_spot.Position.X, Grid.Edge, GetViewportRect().Size.X - wide - Grid.Edge), top - high);
     }
 

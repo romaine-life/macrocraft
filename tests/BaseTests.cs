@@ -1,0 +1,106 @@
+using System.Numerics; using Macrocraft.Sim; using Xunit;
+/// <summary>The base in a whole game: placing, paying, plans, and the enemy playing by the same rules.</summary>
+public class BaseTests
+{
+    static World Empty(float money = 100, Action<Scenario>? change = null) { var s = Skirmish.Make(new BuildPlan(), "test"); change?.Invoke(s); var w = s.Build(new Tuning(), 1); w.Minerals[0] = money; return w; }
+    static World Run(World w, float secs) { for (int i = 0; i < secs * 30 && w.Winner < 0; i++) w.Step(); return w; }
+    static World Planned(float money, params PlanLine[] lines) { var w = Empty(money); w.SetPlan(0, new() { Lines = lines.ToList() }); return w; }
+    static PlanLine Train(UnitKind k, int upTo, params PlanWhen[] w) => new(PlanAct.Train, w) { Make = k, UpTo = upTo };
+    static PlanLine Build(UnitKind k, int upTo, params PlanWhen[] w) => new(PlanAct.Build, w) { Make = k, UpTo = upTo };
+    static int Count(World w, UnitKind k, int team = 0) => w.Units.Count(u => u.Team == team && u.Kind == k);
+    static void Place(World w, UnitKind k) => w.Issue(new(0, OrderKind.Idle, [], w.FindSpot(k, 0, Macrocraft.Sim.Place.NearHome)!.Value, Build: k));
+
+    // ---- placing
+
+    [Fact] public void ABuildingIsPaidForAtOnceAndPutUpByAWorker()
+    {
+        var w = Empty(500); Place(w, UnitKind.Barracks); w.Step(); Assert.Equal(350, w.Minerals[0]); Assert.False(w.Has(UnitKind.Barracks, 0));
+        Run(w, w.T[UnitKind.Barracks].BuildTime + 12); Assert.True(w.Has(UnitKind.Barracks, 0)); Assert.Equal(6, w.Units.Count(u => u.Team == 0 && u.Kind == UnitKind.Worker && u.Job is 1 or 2 or 3));
+    }
+    [Fact] public void ABuildingThatWasNeverStartedIsRefundedInFull()
+    {
+        var w = Empty(500); Place(w, UnitKind.Barracks); w.Step(); w.Units.First(u => u.Plot != null).Hp = 0; float before = w.Minerals[0]; w.Step(); w.Step(); Assert.InRange(w.Minerals[0] - before, 150, 156); Assert.Empty(w.Bases[0].Plots);
+    }
+    [Fact] public void ABuildingTakenDownHalfwayGivesMostOfItBack()
+    {
+        var w = Empty(500); Place(w, UnitKind.Barracks); Run(w, 12); var b = w.Units.First(u => u.Kind == UnitKind.Barracks && u.Team == 0); Assert.False(b.Ready); float before = w.Minerals[0]; w.Issue(new(0, OrderKind.Idle, [b.Id], Cancel: true)); w.Step(); Assert.InRange(w.Minerals[0] - before, 112, 120); Assert.Null(w.Get(b.Id));
+    }
+    [Fact] public void NothingFitsOnTopOfSomethingElse()
+    {
+        var w = Empty(); Assert.False(w.CanPlace(UnitKind.Barracks, 0, Skirmish.Home)); Assert.False(w.CanPlace(UnitKind.Barracks, 0, w.MineralNodes[0])); Assert.False(w.CanPlace(UnitKind.Tower, 0, new(28, 55))); Assert.False(w.CanPlace(UnitKind.Barracks, 0, new(-5, 5)));
+        Assert.True(w.CanPlace(UnitKind.Depot, 0, w.BaseSites[1]));
+    }
+    [Fact] public void EveryDepotSiteHasMineralsAndFits() { var w = Empty(); foreach (var p in w.BaseSites) { Assert.Equal(6, w.MineralNodes.Count(m => Vector2.Distance(m, p) < 10)); if (!w.Units.Any(u => u.Kind == UnitKind.Depot && u.Pos == p)) Assert.True(w.CanPlace(UnitKind.Depot, 0, p)); } }
+    [Fact] public void AWorkshopNeedsABarracks() { var w = Empty(500); Place(w, UnitKind.Workshop); w.Step(); Assert.Equal(500, w.Minerals[0]); Assert.Empty(w.Bases[0].Plots); }
+
+    // ---- limits and money
+
+    [Fact] public void DepotsLimitHowManyPeopleThereCanBe() { var w = Planned(9999, Train(UnitKind.Worker, 60)); w.T.PeoplePerDepot = 10; Run(w, 60); Assert.Equal(10, w.People(0)); Assert.Equal(LineState.Full, w.Bases[0].States[0]); }
+    [Fact] public void MineralsRunOutAndEveryOneIsAccountedFor()
+    {
+        var w = Empty(0, s => s.NodeSize = 9); Run(w, 60); Assert.All(Enumerable.Range(0, w.MineralNodes.Count).Where(i => Vector2.Distance(w.MineralNodes[i], Skirmish.Home) < 10), i => Assert.Equal(0, w.NodeLeft[i]));
+        // What left the ground is in the bank or on somebody's back. With home empty, workers walk to the next patches by themselves.
+        float gone = w.NodeLeft.Sum(n => 9 - n), carried = w.Units.Sum(u => u.Carry); Assert.Equal(gone, w.Bases[0].Mined + w.Bases[1].Mined + carried, .01f); Assert.True(w.Bases[0].Mined > 54);
+    }
+    [Fact] public void OvertimePaysMoreAndThenNeedsARest()
+    {
+        var a = Empty(); var b = Empty(); var depot = b.Units.First(u => u.Kind == UnitKind.Depot && u.Team == 0); void Go() => b.Issue(new(0, OrderKind.Idle, [depot.Id], Overtime: true)); Go(); Run(a, 9.5f); Run(b, 9.5f); Assert.Equal(a.Bases[0].Mined * b.T.OvertimePay, b.Bases[0].Mined, .01f);
+        Run(b, 2); Assert.True(depot.OvertimeLeft <= 0); Go(); b.Step(); Assert.True(depot.OvertimeLeft <= 0); Run(b, 20); Go(); b.Step(); Assert.True(depot.OvertimeLeft > 0);
+    }
+    [Fact] public void OnlyOneDoctrineEver()
+    {
+        var w = Empty(2000); Place(w, UnitKind.Barracks); Run(w, 40); Place(w, UnitKind.Workshop); Run(w, 45); int shop = w.Units.First(u => u.Kind == UnitKind.Workshop && u.Team == 0).Id; float range = w.T[UnitKind.Rifle].Range;
+        w.Issue(new(0, OrderKind.Idle, [shop], Learn: Doctrine.LongBarrels)); Run(w, w.T.DoctrineTime + 1); Assert.Equal(Doctrine.LongBarrels, w.Knows(0)); float money = w.Minerals[0]; w.Issue(new(0, OrderKind.Idle, [shop], Learn: Doctrine.HeavyPlates)); w.Step(); Assert.Equal(Doctrine.LongBarrels, w.Knows(0)); Assert.True(w.Minerals[0] >= money);
+        w.Issue(new(0, OrderKind.Idle, [w.Units.First(u => u.Kind == UnitKind.Barracks && u.Team == 0).Id], Train: UnitKind.Rifle)); Run(w, 12); Assert.Equal(range + w.T.LongBarrels, w.Units.First(u => u.Kind == UnitKind.Rifle).S.Range); Assert.Equal(range, w.T[UnitKind.Rifle].Range);
+    }
+
+    // ---- plans
+
+    [Fact] public void TheFirstLineThatIsDueHoldsOnToTheMoney() { var w = Planned(60, Build(UnitKind.Barracks, 1), Train(UnitKind.Worker, 20)); while (w.CountOf(UnitKind.Barracks, 0) == 0) { w.Step(); Assert.Equal(6, w.CountOf(UnitKind.Worker, 0)); } Run(w, 30); Assert.True(w.CountOf(UnitKind.Worker, 0) > 6); }
+    [Fact] public void LinesThatAreNotDueLetTheNextOneGo() { var w = Planned(100, Train(UnitKind.Worker, 20, new PlanWhen(PlanCond.After, 500)), Train(UnitKind.Rifle, 5), Train(UnitKind.Worker, 8)); Run(w, 25); Assert.Equal(8, Count(w, UnitKind.Worker)); Assert.Equal([LineState.NotYet, LineState.NoBuilding, LineState.Done], w.Bases[0].States); }
+    [Fact] public void NewUnitsGoWhereThePlanSends() { var p = Packages.Kite(); var w = Planned(400, Build(UnitKind.Barracks, 1), Train(UnitKind.Rifle, 1), new(PlanAct.SendNew) { Make = UnitKind.Rifle, Squad = 3, Package = "Kite", Pack = p }); Run(w, 55); var r = w.Units.Single(u => u.Kind == UnitKind.Rifle); Assert.Equal(3, r.Squad); Assert.Same(p, r.Package); }
+    [Fact] public void AScoutLooksAndComesBackToWork()
+    {
+        var w = Planned(0, new PlanLine(PlanAct.Scout), Train(UnitKind.Rifle, 9, new PlanWhen(PlanCond.Seen, 1, UnitKind.Depot))); w.Step(); var u = w.Units.Single(x => x.Scouting); Assert.Equal(LineState.NotYet, w.Bases[0].States[1]);
+        Run(w, 45); Assert.NotEqual(LineState.NotYet, w.Bases[0].States[1]); Run(w, 45); Assert.False(u.Scouting); Assert.InRange(u.Job, 1, 3); Assert.True(Vector2.Distance(u.Pos, Skirmish.Home) < 15);
+    }
+    [Fact] public void AttacksAreNoticedAndSoIsBeatingThemOff()
+    {
+        var w = Empty(); Assert.False(w.UnderAttack(0)); var foe = w.Spawn(UnitKind.Brawler, 1, Skirmish.Home + new Vector2(8, 0)); Run(w, 1); Assert.True(w.UnderAttack(0)); Assert.False(w.BeatenOff(0)); foe.Hp = 0; Run(w, 6); Assert.False(w.UnderAttack(0)); Assert.True(w.BeatenOff(0)); Run(w, 40); Assert.False(w.BeatenOff(0));
+    }
+    [Fact] public void WorkersRunFromSoldiersAndGoBackWhenItIsQuiet()
+    {
+        var w = Planned(0, new PlanLine(PlanAct.HideWorkers)); var foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1); Assert.Contains(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker); foe.Hp = 0; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);
+    }
+
+    static IEnumerable<BuildPlan> Shipped() => Skirmish.ForPlayer().Concat(Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => Skirmish.Enemy(l, o))));
+    [Fact] public void PlansSurviveSaving() { foreach (var p in Shipped()) { var q = BuildPlan.FromJson(p.ToJson()); Assert.Equal(p.Name, q.Name); Assert.Equal(p.Lines.Select(PlanText.Describe), q.Lines.Select(PlanText.Describe)); } }
+    [Fact] public void EveryPieceHasWords()
+    {
+        Assert.All(Enum.GetValues<PlanCond>(), c => Assert.True(PlanText.Conds.ContainsKey(c))); Assert.All(Enum.GetValues<PlanAct>(), a => Assert.True(PlanText.Acts.ContainsKey(a)));
+        foreach (var l in Shipped().SelectMany(p => p.Lines)) { string s = PlanText.Describe(l); Assert.DoesNotContain("{", s); Assert.True(char.IsUpper(s[0])); }
+    }
+    [Fact] public void ThePlayersPlansNeverMoveTheArmy() => Assert.DoesNotContain(Skirmish.ForPlayer().SelectMany(p => p.Lines), l => PlanText.IsArmyOrder(l.Do));
+
+    // ---- whole games
+
+    [Fact] public void TheEnemyStartsWithExactlyWhatYouDo()
+    {
+        foreach (var l in Enum.GetValues<Level>()) foreach (var o in Enum.GetValues<Opening>())
+        {
+            var w = Skirmish.Make(l, o).Build(new Tuning(), 1); Assert.Equal(w.Minerals[0], w.Minerals[1]); Assert.Equal(w.Room(0), w.Room(1)); foreach (var k in Enum.GetValues<UnitKind>()) { Assert.Equal(Count(w, k), Count(w, k, 1)); Assert.Equal(w.Bases[0].Stats![(int)k].Hp, w.Bases[1].Stats![(int)k].Hp); }
+            foreach (var m in w.MineralNodes) Assert.Contains(w.MineralNodes, n => Vector2.Distance(n, new Vector2(100, 64) - m) < .01f);
+        }
+    }
+    [Fact] public void TheSameGameTwiceIsTheSame()
+    {
+        World Go() => Run(Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Rush), 3, .6f), 200); var (a, b) = (Go(), Go()); Assert.Equal(a.Minerals, b.Minerals); Assert.Equal(a.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)), b.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)));
+    }
+    [Fact] public void ARushAgainstNothingEndsTheGame() { var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Rush), new BuildPlan(), 1); Run(w, 600); Assert.Equal(0, w.Winner); Assert.False(w.Has(UnitKind.Depot, 1)); }
+    [Fact] public void TheLastDepotDecides() { var w = Empty(); w.Units.First(u => u.Kind == UnitKind.Depot && u.Team == 0).Hp = 0; w.Step(); Assert.Equal(1, w.Winner); }
+    [Fact] public void TakingOverAReplayOfAWholeGameLandsOnTheSameMoment()
+    {
+        var s = Skirmish.Make(Level.Captain, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: Skirmish.ForPlayer()[0].Clone(), StandingOn: true)); Run(w, 90); var at = w.Units.Select(u => (u.Id, u.Pos)).ToList(); int tick = w.Tick; Run(w, 5);
+        var again = World.Rerun(s, w.T, w.Log, tick); Assert.Equal(at, again.Units.Select(u => (u.Id, u.Pos)));
+    }
+}

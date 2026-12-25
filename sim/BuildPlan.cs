@@ -1,9 +1,9 @@
 using System.Numerics; using System.Text.Json; using System.Text.Json.Serialization;
 namespace Macrocraft.Sim;
 
-public enum PlanCond { Minerals, After, Before, Have, HaveFewer, Seen, UnderAttack, Quiet, Waiting, FewLeft, Stronger, Dry }
+public enum PlanCond { Minerals, After, Before, Have, HaveFewer, Seen, UnderAttack, Quiet, Waiting, FewLeft, Stronger, Dry, BeatenOff, Crowded }
 /// <summary>From March on, orders move whole squads. Only the enemy's plans have those: the player's army answers to the player.</summary>
-public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, March, Raid, BringHome }
+public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, Scout, March, Raid, BringHome }
 public enum Place { NearHome, Front, AtMinerals, Spot }
 /// <summary>A side can learn one of these and never another.</summary>
 public enum Doctrine { LongBarrels, HeavyPlates, QuickLoaders }
@@ -34,6 +34,8 @@ public sealed class PlanLine
     /// <summary>The package itself, looked up by name before a fight.</summary>
     [JsonIgnore] public Package? Pack { get; set; }
     public Doctrine Doctrine { get; set; }
+    /// <summary>A scout only goes once.</summary>
+    [JsonIgnore] public bool Sent { get; set; }
     public bool On { get; set; } = true;
     public PlanLine() { }
     public PlanLine(PlanAct a, params PlanWhen[] when) { Do = a; When = when.ToList(); }
@@ -83,6 +85,8 @@ public static class PlanText
         [PlanCond.Waiting] = new("{v} or more of the squad are waiting at home", "", 1, 60, 1, 8),
         [PlanCond.FewLeft] = new("fewer than {v} of the squad are left out there", "", 1, 60, 1, 4),
         [PlanCond.Stronger] = new("our army is {v} times what we have seen of theirs", "Goes by the last minute. What you have not seen does not count.", 0.5f, 4, 0.1f, 1.5f),
+        [PlanCond.BeatenOff] = new("we have just beaten off an attack", "For half a minute after the last enemy soldier near our buildings is gone.", 0, 0),
+        [PlanCond.Crowded] = new("there is room for fewer than {v} more people", "Each depot feeds only so many.", 1, 20, 1, 4),
         [PlanCond.Dry] = new("less than {v}% of the minerals by our depots are left", "Time to move on.", 5, 95, 5, 30),
     };
     public static readonly Dictionary<PlanAct, Info> Acts = new()
@@ -92,6 +96,7 @@ public static class PlanText
         [PlanAct.Learn] = new("learn {d}", "Needs a workshop. One for the whole game.", 0, 0),
         [PlanAct.SendNew] = new("new {ts} join squad {s} with {p}", "Costs nothing. Applies as each one steps out.", 0, 0),
         [PlanAct.HideWorkers] = new("workers near the enemy run for it", "They go back to work once it is quiet.", 0, 0),
+        [PlanAct.Scout] = new("send a worker to look at their base", "It goes once and comes back, if they let it. What it sees can set off other lines.", 0, 0),
         [PlanAct.March] = new("squad {s} marches on their nearest base", "", 0, 0),
         [PlanAct.Raid] = new("squad {s} goes after their workers", "", 0, 0),
         [PlanAct.BringHome] = new("squad {s} comes home to defend", "", 0, 0),

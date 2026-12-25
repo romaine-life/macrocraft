@@ -181,10 +181,10 @@ public partial class BattleScreen
     void Press(InputEventKey k)
     {
         var key = k.Keycode;
-        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.Press(key) != true) _hud.OpenMenu(); return; }
+        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.Press(k) != true) _hud.OpenMenu(); return; }
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
-        if (_base != null && !Replaying && _base.Press(BaseKey(k))) return;
+        if (_base != null && !Replaying && _base.Press(k)) return;
         var (id, mod) = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, Replaying ? KeyWhen.Replay : KeyWhen.Fight); if (id == null) return; Touch(id);
         if (id.StartsWith("squad")) { Squad(id[^1] - '0', k); return; }
         if (id == "manual" || id.StartsWith("package")) { int slot = id == "manual" ? -1 : id[^1] - '1'; if (k.ShiftPressed) UsePackage(slot, true); else Lend(id, slot); return; }
@@ -204,11 +204,6 @@ public partial class BattleScreen
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
         }
-    }
-    /// <summary>The base panel knows its keys by their defaults, so the player's own choice is turned back into those. A default that was given to something else does nothing there.</summary>
-    static Key BaseKey(InputEventKey k)
-    {
-        string name = Keys.Name(k); bool moved = false; foreach (var a in KeyMap.Actions) if (a.When == KeyWhen.Base) { if (Keys.Map[a.Id] == name) return OS.FindKeycodeFromString(a.Default); moved |= a.Default == name; } return moved ? Key.None : k.Keycode;
     }
     void Release(InputEventKey k)
     {

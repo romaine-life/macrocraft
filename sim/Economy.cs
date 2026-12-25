@@ -18,13 +18,13 @@ public sealed class StandingOrder
 public sealed partial class Unit
 {
     // A worker's job: 0 none, 1 to the minerals, 2 mining, 3 carrying home, 4 on the way to build, 5 building.
-    public int Node = -1, Site; public Plot? Plot; public bool Hiding;
+    public int Node = -1, Site; public Plot? Plot; public bool Hiding, Scouting;
     public bool IsIdleWorker => Kind == UnitKind.Worker && Job == 0 && Order.Kind == OrderKind.Idle && !Hiding;
     /// <summary>Seconds of work left before a building is finished. Zero means it is ready.</summary>
     public float BuildLeft; public bool Ready => BuildLeft <= 0;
     public Doctrine? Learning; public float LearnLeft;
-    /// <summary>Hurried by hand: works twice as fast for a moment, then has to catch its breath.</summary>
-    public float HurryLeft, HurryWait;
+    /// <summary>Ordered by hand: twice as fast for a moment, and a depot is paid more for what is brought in. Then it has to rest.</summary>
+    public float OvertimeLeft, OvertimeWait;
     /// <summary>The squad a build plan put it in, and whether that squad's orders have it out fighting.</summary>
     public int Squad; public PlanAct? Mission;
 }
@@ -41,6 +41,8 @@ public sealed class Side
     /// <summary>Every enemy ever seen, and when it was last in view.</summary>
     public readonly Dictionary<int, int> Met = new(); public readonly Dictionary<UnitKind, int> MetKinds = new();
     public int DangerTick = -99999; public Vector2 Danger; public int[] LookedAt = [];
+    /// <summary>When a worker last left to look at the enemy, and when one last got there.</summary>
+    public int ScoutLeft = -99999, ScoutSaw = -99999;
     /// <summary>For the summary at the end.</summary>
     public float Mined, Spent; public int WorkersLost, UnitsMade;
 }
@@ -58,8 +60,10 @@ public sealed partial class World
     /// <summary>A whole game: buildings can be placed, minerals run out, and losing the last depot loses.</summary>
     public bool FullBase;
     public static readonly UnitKind[] FromBarracks = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Shieldbearer, UnitKind.Lobber];
-    static readonly UnitKind[] ByHall = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Runner], ByShop = [UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Decoy], ByDepot = [UnitKind.Worker];
+    static readonly UnitKind[] ByHall = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Shieldbearer, UnitKind.Runner, UnitKind.Medic], ByShop = [UnitKind.Lobber, UnitKind.Keg, UnitKind.Harpooner, UnitKind.Jammer], ByDepot = [UnitKind.Worker];
     public static readonly UnitKind[] Buildings = [UnitKind.Depot, UnitKind.Barracks, UnitKind.Workshop, UnitKind.Tower];
+    /// <summary>Everyone a base can train, in the order of the buildings that do it.</summary>
+    public static readonly UnitKind[] Trainable = [.. ByDepot, .. ByHall, .. ByShop];
 
     /// <summary>What a kind of building can train.</summary>
     public UnitKind[] MadeBy(UnitKind b) => b switch { UnitKind.Depot => ByDepot, UnitKind.Barracks => FullBase ? ByHall : FromBarracks, UnitKind.Workshop => ByShop, _ => [] };
@@ -109,11 +113,11 @@ public sealed partial class World
             Unit? w = null; float bd = float.MaxValue; foreach (int id in c.Units) if (Get(id) is { Kind: UnitKind.Worker } u && u.Team == c.Team) { float d = Vector2.Distance(u.Pos, c.Point) + (u.Job >= 4 ? 100 : 0); if (d < bd) { bd = d; w = u; } }
             w ??= SpareWorker(c.Team, c.Point); if (w != null) StartPlot(w, what, c.Point); return true;
         }
-        if (c.Cancel || c.Hurry || c.Learn != null)
+        if (c.Cancel || c.Overtime || c.Learn != null)
         {
             foreach (int id in c.Units) if (Get(id) is { } b && b.Team == c.Team && b.S.Building)
             {
-                if (c.Cancel) Cancel(b); else if (c.Hurry) Hurry(b); else if (Learn(b, c.Learn!.Value)) break;
+                if (c.Cancel) Cancel(b); else if (c.Overtime) Overtime(b); else if (Learn(b, c.Learn!.Value)) break;
             }
             return true;
         }
@@ -144,7 +148,7 @@ public sealed partial class World
     }
 
     /// <summary>Only a player's hands can do this. It is what looking after the base yourself is worth.</summary>
-    void Hurry(Unit b) { if (!b.Ready || b.HurryWait > 0 || MadeBy(b.Kind).Length == 0) return; b.HurryLeft = T.HurryFor; b.HurryWait = T.HurryRest; Events.Add(new(EvKind.PackageSet, b.Pos, b.Pos, b.Id, 1, 0)); }
+    void Overtime(Unit b) { if (!b.Ready || b.OvertimeWait > 0 || MadeBy(b.Kind).Length == 0) return; b.OvertimeLeft = T.OvertimeFor; b.OvertimeWait = T.OvertimeRest; Events.Add(new(EvKind.PackageSet, b.Pos, b.Pos, b.Id, 1, 0)); }
 
     bool Learn(Unit b, Doctrine d)
     {
@@ -242,6 +246,7 @@ public sealed partial class World
             var u = Units[i];
             if (u.S.Building) { if (u.Alive) Produce(u); }
             else if (u.Job != 0) Work(u);
+            else if (u.Scouting) { if (u.Order.Kind == OrderKind.Idle) { u.Scouting = false; u.Job = 1; } else if (u.Queue.Count == 1 && Bases[u.Team].ScoutSaw < Bases[u.Team].ScoutLeft) Bases[u.Team].ScoutSaw = Tick; }
             else if (u.Plot != null || u.Site != 0) Drop(u);
         }
         for (int t = 0; t < 2; t++) for (int i = Bases[t].Plots.Count - 1; i >= 0; i--)
@@ -254,7 +259,7 @@ public sealed partial class World
     void Produce(Unit u)
     {
         if (!u.Ready) return;
-        float dt = Dt * (u.HurryLeft > 0 ? 2 : 1); u.HurryLeft -= Dt; u.HurryWait -= Dt;
+        float dt = Dt * (u.OvertimeLeft > 0 ? 2 : 1); u.OvertimeLeft -= Dt; u.OvertimeWait -= Dt;
         if (u.Learning is { } d && (u.LearnLeft -= dt) <= 0) { u.Learning = null; Learned(u.Team, d); Events.Add(new(EvKind.Built, u.Pos, u.Pos, u.Id, u.Team, 1)); }
         // A tower is a building that shoots.
         if (u.Fights) { var t = Keep(u) ?? PickDefault(u, u.S.Range); if (t != null && CanHit(u, t)) { u.Target = t.Id; u.Fire = t; } }
@@ -313,7 +318,8 @@ public sealed partial class World
             Unit? home = null; foreach (var b in _depots) if (b.Team == u.Team && b.Ready && (home == null || Gap(u, b) < Gap(u, home))) home = b;
             if (home == null) return;
             if (Gap(u, home) > 0.25f) { u.MoveTo = home.Pos; return; }
-            Minerals[u.Team] += u.Carry; Bases[u.Team].Mined += u.Carry; Events.Add(new(EvKind.Mined, u.Pos, home.Pos, u.Id, home.Id, u.Carry)); u.Carry = 0; u.Job = 1;
+            // Overtime at a depot pays: whatever is brought in while it lasts counts for more.
+            float load = u.Carry * (home.OvertimeLeft > 0 ? T.OvertimePay : 1); Minerals[u.Team] += load; Bases[u.Team].Mined += load; Events.Add(new(EvKind.Mined, u.Pos, home.Pos, u.Id, home.Id, load)); u.Carry = 0; u.Job = 1;
             // Think again after every trip, so workers drift from a crowded base to a new one.
             if (u.Node >= 0) _crowd[u.Team, u.Node]--; u.Node = PickNode(u, u.Pos);
         }

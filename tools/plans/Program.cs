@@ -19,22 +19,60 @@ switch (args.FirstOrDefault())
     }
     case "table":
     {
-        int n = args.Length > 1 ? int.Parse(args[1]) : 10; string only = args.Length > 2 ? args[2] : "Captain"; var p = all.Where(x => x.Name.Contains(only)).ToList(); Console.WriteLine($"Share of {n} games won by the row, swapping sides.  Minutes in brackets.");
-        foreach (var a in p) { Console.Write($"{a.Name,-18}"); foreach (var b in p) { int won = 0; float secs = 0; var gate = new object(); Parallel.For(0, n, opt, i => { bool swap = i % 2 == 1; var w = swap ? Skirmish.Versus(b.Make(), a.Make(), (ulong)i + 1, .6f) : Skirmish.Versus(a.Make(), b.Make(), (ulong)i + 1, .6f); while (w.Winner < 0) w.Step(); lock (gate) { secs += w.Time; if (w.Winner == (swap ? 1 : 0)) won++; } }); Console.Write($"  {b.Name[..5]} {won * 100 / n,3}% ({secs / n / 60:0.0})"); } Console.WriteLine(); }
+        // The third number shakes every unit's health and damage by up to that share, differently each game, to see what survives a change of numbers.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 10; string only = args.Length > 2 ? args[2] : "Captain"; float shake = args.Length > 3 ? float.Parse(args[3]) : 0; var p = all.Where(x => x.Name.Contains(only)).ToList(); Console.WriteLine($"Share of {n} games won by the first, swapping sides, unit numbers shaken by {shake * 100:0}%. Minutes in brackets.");
+        for (int x = 0; x < p.Count; x++) for (int y = x + 1; y < p.Count; y++) { var (a, b) = (p[x], p[y]); var (won, mins, longest) = Play(n, a.Make, b.Make, shake); Console.WriteLine($"{a.Name,-16} against {b.Name,-16} {won * 100 / n,3}%  ({mins:0.0}, longest {longest:0.0})"); }
         return 0;
     }
     case "levels":
     {
-        int n = args.Length > 1 ? int.Parse(args[1]) : 12; foreach (var (hi, lo) in new[] { (Level.Captain, Level.Recruit), (Level.General, Level.Captain) }) foreach (var a in Enum.GetValues<Opening>()) { Console.Write($"{hi} {a,-7} beats {lo}:"); foreach (var b in Enum.GetValues<Opening>()) { int won = 0; float secs = 0; var gate = new object(); Parallel.For(0, n, opt, i => { bool swap = i % 2 == 1; var (x, y) = (Skirmish.Enemy(hi, a), Skirmish.Enemy(lo, b)); var w = swap ? Skirmish.Versus(y, x, (ulong)i + 1, .6f) : Skirmish.Versus(x, y, (ulong)i + 1, .6f); while (w.Winner < 0) w.Step(); lock (gate) { secs += w.Time; if (w.Winner == (swap ? 1 : 0)) won++; } }); Console.Write($"  {b} {won * 100 / n}% ({secs / n / 60:0.0})"); } Console.WriteLine(); }
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; float shake = args.Length > 2 ? float.Parse(args[2]) : 0;
+        foreach (var (hi, lo) in new[] { (Level.Captain, Level.Recruit), (Level.General, Level.Captain) }.Where(x => args.Length < 4 || x.Item1.ToString() == args[3])) foreach (var a in Enum.GetValues<Opening>()) { Console.Write($"{hi} {a,-7} beats {lo}:"); foreach (var b in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(hi, a), () => Skirmish.Enemy(lo, b), shake); Console.Write($"  {b} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
         return 0;
     }
     case "packs":
     {
         // Which package suits each kind when nobody is steering: the same plan, with and without it.
-        int n = args.Length > 1 ? int.Parse(args[1]) : 12; var known = Packages.Starter().Concat([Packages.Behind(), Packages.Wall(), Packages.Gunner(), Packages.Straight(), Packages.Chaser(), Packages.Pack()]).ToList();
-        foreach (var (kind, plan) in new (UnitKind, Func<Package?, BuildPlan>)[] { (UnitKind.Rifle, p => Skirmish.Rush(p)), (UnitKind.Brawler, p => Skirmish.Rush(null, p)), (UnitKind.Shieldbearer, p => Skirmish.Steady(null, p)), (UnitKind.Lobber, p => Skirmish.Steady(null, null, p)) })
-            foreach (var p in known) { int won = 0; Parallel.For(0, n, opt, i => { bool swap = i % 2 == 1; var w = swap ? Skirmish.Versus(plan(null), plan(p), (ulong)i + 1, .6f) : Skirmish.Versus(plan(p), plan(null), (ulong)i + 1, .6f); while (w.Winner < 0) w.Step(); if (w.Winner == (swap ? 1 : 0)) Interlocked.Increment(ref won); }); Console.WriteLine($"{kind,-13} {p.Name,-18} {won * 100 / n}%"); }
+        int n = args.Length > 1 ? int.Parse(args[1]) : 8; var known = args.Length > 3 ? args[3].Split(',').Select(x => Packages.Starter().Concat([Packages.Behind(), Packages.Wall(), Packages.Gunner(), Packages.Chaser()]).First(p => p.Name.Replace(" ", "") == x)).ToList() : Packages.Starter().Concat([Packages.Behind(), Packages.Wall(), Packages.Gunner(), Packages.Chaser()]).ToList(); var kinds = args.Length > 2 ? [Enum.Parse<UnitKind>(args[2], true)] : new[] { UnitKind.Rifle, UnitKind.Brawler, UnitKind.Shieldbearer, UnitKind.Lobber };
+        foreach (var kind in kinds) foreach (var p in known) { var (won, _, _) = Play(n, () => Skirmish.Steady(k => k == kind ? p : Packages.Usual(k, true)), () => Skirmish.Steady(k => k == kind ? null : Packages.Usual(k, true)), 0); Console.WriteLine($"{kind,-13} {p.Name,-18} {won * 100 / n}%"); }
         return 0;
     }
-    default: Console.WriteLine("watch A B [seed]   table [runs] [level]"); return 1;
+    case "sets":
+    {
+        // Whole sets of packages against the Captain's, with the same plan on both sides.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 8; Func<UnitKind, Package?> cap = k => Packages.Usual(k, true); Package? With(UnitKind k, params (UnitKind K, Package P)[] x) { foreach (var (kk, p) in x) if (kk == k) return p; return cap(k); }
+        var sets = new (string Name, Func<UnitKind, Package?> F)[]
+        {
+            ("player's usual", k => Packages.Usual(k, false)), ("veteran rifles", k => With(k, (UnitKind.Rifle, Skirmish.Veteran()))), ("kite rifles", k => With(k, (UnitKind.Rifle, Packages.Kite()))), 
+            ("encircle brawlers", k => With(k, (UnitKind.Brawler, Packages.Encircle()))), ("veteran, encircling shields", k => With(k, (UnitKind.Rifle, Skirmish.Veteran()), (UnitKind.Shieldbearer, Packages.Encircle()), (UnitKind.Medic, Packages.PatchUp()))),
+        };
+        foreach (var (name, f) in sets) { Console.Write($"{name,-34}"); foreach (var make in new[] { (Func<Func<UnitKind, Package?>, BuildPlan>)Skirmish.Rush, Skirmish.Steady }) { var (won, mins, _) = Play(n, () => make(f), () => make(cap), 0); Console.Write($"  {make(cap).Name} {won * 100 / n,3}% ({mins:0.0})"); } Console.WriteLine(); }
+        return 0;
+    }
+    case "hands":
+    {
+        // The same plan on both sides. One side also has somebody ordering overtime: the moment it is possible, or only once a minute.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; float pay = args.Length > 2 ? float.Parse(args[2]) : new Tuning().OvertimePay;
+        foreach (var (name, every) in new[] { ("never missing a beat", 15), ("about once a minute", 1800) }) { Console.Write($"Overtime by hand, {name}, against the same plan without (deliveries x{pay}):"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(Level.Captain, o), () => Skirmish.Enemy(Level.Captain, o), .1f, every, pay); Console.Write($"  {o} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
+        return 0;
+    }
+    case "memory":
+    {
+        var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
+        while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
+        return 0;
+    }
+    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   memory"); return 1;
+}
+(int Won, float Mins, float Longest) Play(int n, Func<BuildPlan> a, Func<BuildPlan> b, float shake, int hands = 0, float pay = 0)
+{
+    int won = 0; float secs = 0, longest = 0; var gate = new object();
+    Parallel.For(0, n, opt, i =>
+    {
+        bool swap = i % 2 == 1; ulong seed = (ulong)i + 1; var t = new Tuning(); if (shake > 0) { var rng = new Random(i / 2 * 77 + 5); foreach (var u in t.Units) { u.Hp *= 1 + shake * (float)(rng.NextDouble() * 2 - 1); u.Damage *= 1 + shake * (float)(rng.NextDouble() * 2 - 1); } }
+        if (pay > 0) t.OvertimePay = pay; var w = swap ? Skirmish.Versus(b(), a(), seed, .6f, t) : Skirmish.Versus(a(), b(), seed, .6f, t); // Nobody plays the same opening to the second twice, so each side starts with a little more or less money.
+        var luck = new Random(i * 31 + 7); for (int t2 = 0; t2 < 2; t2++) w.Minerals[t2] += luck.Next(0, 6) * 10; while (w.Winner < 0) { if (hands > 0 && w.Tick % hands == 0) foreach (var u in w.Units) if (u.Team == (swap ? 1 : 0) && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(u.Team, OrderKind.Idle, [u.Id], Overtime: true)); w.Step(); }
+        lock (gate) { secs += w.Time; longest = Math.Max(longest, w.Time); if (w.Winner == (swap ? 1 : 0)) won++; }
+    });
+    return (won, secs / n / 60, longest / 60);
 }

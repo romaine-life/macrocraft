@@ -28,7 +28,7 @@ public partial class Hud : Control
 
     public void Tick(float dt)
     {
-        _sayFor -= dt; _say.Modulate = new(1, 1, 1, Math.Clamp(_sayFor / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _b.Rulers.Clear(); _tip.Tick(dt); _rules.Tick(dt, _tip); _brief.Tick(dt);
+        _sayFor -= dt; _say.Modulate = new(1, 1, 1, Math.Clamp(_sayFor / .4f, 0, 1)); if (_b.Replaying) _replay.Tick(); _b.Rulers.Clear(); _tip.Tick(dt); _rules.Tick(dt, _tip); _brief.Tick(dt); if (BasePanel.Now is { } bp && !_b.Replaying && !_b.Over) { _card.Visible = !bp.CardUp; _sel.Visible = !bp.InfoUp; }
         // Messages step up above a tip that is in their place.
         float low = _tip.Visible && _tip.OffsetLeft < Size.X / 2 + 300 ? Math.Max(300, Size.Y - _tip.GlobalPosition.Y + 10) : 300; _say.OffsetBottom = -low; _say.OffsetTop = -low - 30;
     }

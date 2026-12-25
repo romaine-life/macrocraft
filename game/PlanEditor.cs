@@ -44,7 +44,7 @@ public partial class PlanEditor : VBoxContainer
         _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy.", 17, Ui.Dim, true));
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
         for (int i = 0; i < P.Lines.Count; i++) { var c = Card(i, P.Lines[i]); _cards.Add(c); _lines.AddChild(c); }
-        var add = new HFlowContainer(); _lines.AddChild(add); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", _ => "Save the workers" }, () => Edit(p => p.Lines.Add(New(act))), 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); add.AddChild(b); }
+        var add = new HFlowContainer(); _lines.AddChild(add); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => Edit(p => p.Lines.Add(New(act))), 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); add.AddChild(b); }
     }
     static bool Bought(PlanAct a) => a is PlanAct.Train or PlanAct.Build or PlanAct.Learn;
     static PlanLine New(PlanAct a) => new(a) { Make = a == PlanAct.Build ? UnitKind.Barracks : UnitKind.Rifle, UpTo = a == PlanAct.Build ? 1 : 10 };
@@ -65,7 +65,7 @@ public partial class PlanEditor : VBoxContainer
         if (!army) { var more = Link(l.When.Count == 0 ? "+ when" : "+ and", Ui.Dim, "Add a condition", () => PickCond(null, c => Edit(p => p.Lines[i].When.Add(New(c))), null)); more.AddThemeFontSizeOverride("font_size", 16); f.AddChild(more); }
         Sentence(f, PlanText.Acts[l.Do].Text, tint, null, tag => tag switch
         {
-            "t" or "ts" => Pill(tag == "t" ? RuleText.TypeName(l.Make) : PlanText.Kinds(l.Make), () => PickKind(l.Make, l.Do == PlanAct.Build ? World.Buildings : l.Do == PlanAct.SendNew ? Trained.Where(k => k != UnitKind.Worker) : Trained, false, t => Edit(p => p.Lines[i].Make = t!.Value))),
+            "t" or "ts" => Pill(tag == "t" ? RuleText.TypeName(l.Make) : PlanText.Kinds(l.Make), () => PickKind(l.Make, l.Do == PlanAct.Build ? World.Buildings : l.Do == PlanAct.SendNew ? World.Trainable.Where(k => k != UnitKind.Worker) : World.Trainable, false, t => Edit(p => p.Lines[i].Make = t!.Value))),
             "n" => Chip(l.UpTo, PlanText.Acts[l.Do], "", (v, done) => Edit(p => p.Lines[i].UpTo = v, done, false)), "s" => Chip(l.Squad, new("", "", 1, 9), "", (v, done) => Edit(p => p.Lines[i].Squad = (int)v, done, false)),
             "d" => Pill(PlanText.Name(l.Doctrine), () => { var m = new Modal("Which improvement?", "You can only ever learn one.", 560); foreach (var d in Enum.GetValues<Doctrine>()) m.Body.AddChild(Modal.Choice(PlanText.Name(d), PlanText.Help(d, Profile.Tuning), () => { m.Close(); Edit(p => p.Lines[i].Doctrine = d); }, d == l.Doctrine)); m.On(this); }),
             "w" => Pill(PlanText.Name(l.Where), () => PickPlace(l, i)), _ => Pill(l.Package == "" ? "their building's package" : l.Package, () => PackagePicker.Open(this, $"Package for new {PlanText.Kinds(l.Make)}", null, null, x => Edit(p => { p.Lines[i].Package = x?.Name ?? ""; p.Lines[i].Pack = x; }))),
@@ -73,7 +73,6 @@ public partial class PlanEditor : VBoxContainer
         int last = P!.Lines.Count - 1; var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools);
         tools.With(new IconBtn(l.On ? Glyph.On : Glyph.Off, l.On ? "Turn this line off" : "Turn this line on", () => Edit(p => p.Lines[i].On = !p.Lines[i].On), 34), new IconBtn(Glyph.Up, "Move up", () => Edit(p => (p.Lines[i - 1], p.Lines[i]) = (p.Lines[i], p.Lines[i - 1])), 28) { Disabled = i == 0 }, new IconBtn(Glyph.Down, "Move down", () => Edit(p => (p.Lines[i + 1], p.Lines[i]) = (p.Lines[i], p.Lines[i + 1])), 28) { Disabled = i == last }, new IconBtn(Glyph.Copy, "Copy this line", () => Edit(p => p.Lines.Insert(i + 1, p.Lines[i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this line", () => Edit(p => p.Lines.RemoveAt(i)), 28)); return box;
     }
-    static readonly UnitKind[] Trained = [UnitKind.Worker, UnitKind.Rifle, UnitKind.Brawler, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Decoy];
 
     // ------------------------------------------------------------------ choices
 
