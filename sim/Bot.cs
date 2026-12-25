@@ -38,11 +38,18 @@ public sealed record BotPlan
     public bool Together { get; init; } = true;
     /// <summary>Seconds the shooters hang back behind the front line.</summary>
     public float Lead { get; init; }
+    /// <summary>In fights with a base: how many workers to aim for, what to train, and whether that comes before the fighting.</summary>
+    public int Workers { get; init; } = 9;
+    public UnitKind Train { get; init; } = UnitKind.Rifle;
+    public bool BaseFirst { get; init; }
+    /// <summary>Let standing orders do the training. Counts as automation, like a package.</summary>
+    public bool Standing { get; init; }
     /// <summary>By squad key; see <see cref="HumanBot.KeyOf(int, UnitKind, bool)"/>.</summary>
     public IReadOnlyDictionary<int, PackageUse> Use { get; init; } = new Dictionary<int, PackageUse>();
 
-    public BotPlan Mutate(Random r, IReadOnlyList<int> keys, int packages)
+    public BotPlan Mutate(Random r, IReadOnlyList<int> keys, int packages, bool economy = false)
     {
+        if (economy && r.Next(3) == 0) return r.Next(3) switch { 0 => this with { Workers = 6 + r.Next(7) }, 1 => this with { Train = World.FromBarracks[r.Next(4)] }, _ => this with { BaseFirst = !BaseFirst } };
         var p = this; int n = 1 + r.Next(3);
         for (int i = 0; i < n; i++) p = r.Next(packages > 0 ? 16 : 11) switch
         {
@@ -64,6 +71,7 @@ public sealed record BotPlan
         string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
         var s = new List<string> { Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
         if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
+        if (Standing) s.Add($"standing orders for {Workers} workers and {Train.ToString().ToLowerInvariant()}s");
         foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
         return string.Join(", ", s);
     }
@@ -86,9 +94,9 @@ public sealed class HumanBot
     public readonly List<Deed> Deeds = new();
     public Vector2 Focus { get; private set; }
 
-    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled; }
+    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled; public Package? Pkg; }
     struct ShellSight { public Vector2 Src, At; public int Fired, Lands; }
-    sealed class View { public int Tick; public readonly List<Sight> Mine = new(), Foes = new(); public readonly List<ShellSight> Shells = new(); }
+    sealed class View { public int Tick; public float Minerals; public readonly List<Sight> Mine = new(), Foes = new(); public readonly List<ShellSight> Shells = new(); }
     sealed class Squad
     {
         public int Key; public UnitKind Kind; public readonly List<Sight> Us = new(); public Vector2 Mid; public float Share;
@@ -132,8 +140,8 @@ public sealed class HumanBot
 
     void Record(World w)
     {
-        var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear();
-        foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null });
+        var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Minerals = w.Minerals[0]; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear();
+        foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null, Pkg = u.Package });
         // Rules are fooled by decoys; a person can see they are cloth.
         foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare });
         foreach (var s in w.Shells) if (s.Team == 1) v.Shells.Add(new() { Src = s.Src, At = s.VictimAt, Fired = s.Fired, Lands = s.Lands });
@@ -144,12 +152,17 @@ public sealed class HumanBot
         foreach (var q in _squads.Values) { q.Us.Clear(); q.Mid = default; q.Share = 0; }
         foreach (var m in v.Mine)
         {
-            if (m.Kind >= UnitKind.Worker) continue;
-            int key = m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
-            if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = m.Pos };
+            if (m.Kind == UnitKind.Worker || (m.Kind > UnitKind.Worker && !_s.Economy)) continue;
+            int key = m.Kind > UnitKind.Worker ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
+            if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = _s.Rally ?? m.Pos };
             q.Us.Add(m); q.Mid += m.Pos; q.Share += m.Share;
         }
-        foreach (var q in _squads.Values) if (q.Us.Count > 0) { q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3) q.Home = q.Mid; }
+        foreach (var q in _squads.Values) if (q.Us.Count > 0)
+        {
+            q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3) q.Home = q.Mid;
+            // Reinforcements may not carry what the rest of the squad does yet.
+            var first = q.Us[0].Pkg; q.Pkg = q.Us.TrueForAll(u => u.Pkg == first) ? first == null ? -1 : IndexOf(first) : -2;
+        }
     }
 
     // ---------------------------------------------------------------- acting
@@ -188,20 +201,37 @@ public sealed class HumanBot
         Group(_views[0]); Vector2 mid = default; int n = 0;
         foreach (var q in _squads.Values)
         {
+            if (q.Kind > UnitKind.Worker) continue;
             mid += q.Mid * q.Us.Count; n += q.Us.Count;
-            if (Use(q) is { First: >= 0 } u) { w.Issue(SetPackage(q, u.First)); q.Pkg = u.First; Deeds.Add(new(0, q.Key, 0, q.Mid, q.Mid, 0, true)); }
+            if (Use(q) is { First: >= 0 } u) { w.Issue(SetPackage(q, u.First)); Deeds.Add(new(0, q.Key, 0, q.Mid, q.Mid, 0, true)); }
         }
         if (n > 0) Focus = mid / n;
+        if (!_s.Economy) return;
+        // New units carry their barracks' package.
+        var barracks = _squads.Values.FirstOrDefault(q => q.Kind == UnitKind.Barracks);
+        if (barracks != null && _p.Use.TryGetValue(KeyOf(barracks.Us[0].Tag, _p.Train, _p.Merge), out var b) && b.First >= 0 && b.First < _given.Count) w.Issue(SetPackage(barracks, b.First));
+        if (_p.Standing) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = _p.Workers }, new() { Make = _p.Train, AtMinerals = 50, UpTo = 60 }]));
     }
 
-    PackageUse? Use(Squad q) => q.Key < 9900 && _p.Use.TryGetValue(q.Key, out var u) && u.First < _given.Count && u.Then < _given.Count ? u : null;
+    int IndexOf(Package p) { for (int i = 0; i < _given.Count; i++) if (_given[i] == p) return i; return -2; }
+    PackageUse? Use(Squad q) => q.Key < 8000 && _p.Use.TryGetValue(q.Key, out var u) && u.First < _given.Count && u.Then < _given.Count ? u : null;
     static int[] Ids(Squad q) => q.Us.Select(x => x.Id).ToArray();
     Command SetPackage(Squad q, int i) => new(0, OrderKind.Idle, Ids(q), SetsPackage: true, Package: i < 0 ? null : _given[i]);
     UnitStats Stats(UnitKind k) => _w.T[k];
     bool Shooter(UnitKind k) => Stats(k).Range >= 2;
 
+    /// <summary>Press the training key once: a worker until there are enough, then soldiers, whenever there is money.</summary>
+    Want? Produce(Squad q)
+    {
+        if (_p.Standing || _w.Tick < q.NextAt) return null; int workers = 0; foreach (var m in _v.Mine) if (m.Kind == UnitKind.Worker) workers++;
+        bool depot = q.Kind == UnitKind.Depot; if (depot && workers >= _p.Workers) return null;
+        var make = depot ? UnitKind.Worker : _p.Train; if (_v.Minerals < Stats(make).Cost) return null;
+        return new(_p.BaseFirst ? 3.8f : 1.8f, new(0, OrderKind.Idle, Ids(q), Train: make), n => q.NextAt = n + (depot ? Ticks(Stats(make).BuildTime) : Around(.4f)));
+    }
+
     float NeedFromMinimap(Squad q)
     {
+        if (q.Kind > UnitKind.Worker) return Produce(q)?.Priority ?? 0;
         float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (var f in _v.Foes) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
         bool minded = q.Pkg >= 0; if (Use(q) is { } u && u.First >= 0 && q.Pkg < 0) return 4;
         if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
@@ -215,6 +245,7 @@ public sealed class HumanBot
 
     Want? Decide(Squad q)
     {
+        if (q.Kind > UnitKind.Worker) return Produce(q);
         int t = _w.Tick; var s = Stats(q.Kind);
         // The nearest enemy to any of the squad, and the nearest one that has to touch us to hurt us.
         float near = float.MaxValue, melee = float.MaxValue, share = q.Share / q.Us.Count; Sight nf = default, mf = default; int inReach = 0;
@@ -236,10 +267,10 @@ public sealed class HumanBot
         {
             bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, _ => false };
             int want = swap ? use.Then : use.First;
-            if (want != q.Pkg) return new(5, SetPackage(q, want), n => { q.Pkg = want; q.SwapAt = n; q.Attacking = false; });
+            if (want != q.Pkg) return new(5, SetPackage(q, want), n => { q.SwapAt = n; q.Attacking = false; });
         }
 
-        if (_p.Dodge && q.Key < 9900 + 100 && Shell(q) is { } dodge) return dodge;
+        if (_p.Dodge && Shell(q) is { } dodge) return dodge;
         if (t < q.NextAt) return null;
 
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
@@ -253,7 +284,7 @@ public sealed class HumanBot
             return Strike(q, 3, nf, false, n => q.NextAt = n + Ticks(.8f));
         }
 
-        if (_p.Fallback && share < .4f && near < 7 && t - q.FellAt > 240 && _squads.Values.Any(o => o != q && o.Us.Count > 0 && o.Share / o.Us.Count > .6f))
+        if (_p.Fallback && share < .4f && near < 7 && t - q.FellAt > 240 && _squads.Values.Any(o => o != q && o.Kind < UnitKind.Worker && o.Us.Count > 0 && o.Share / o.Us.Count > .6f))
             return Go(q, 3.5f, Away(q, 7), n => { q.FellAt = n; q.NextAt = n + Around(2f); q.MoveNext = false; });
 
         if (s.Damage <= 0) // bait: show itself, then run when hurt
@@ -323,7 +354,7 @@ public sealed class HumanBot
     Want? Travel(Squad q)
     {
         int t = _w.Tick; bool idle = !q.Ordered || !q.Attacking || Idle(q); if (!idle) return null;
-        var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 9900) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
+        var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 8000) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
         // Anything on the minimap first, then the places it is known to start from.
         Vector2? goal = null; float bd = float.MaxValue;
         foreach (var f in _v.Foes) { float d = Vector2.Distance(f.Pos, army) + (f.Kind >= UnitKind.Depot ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }

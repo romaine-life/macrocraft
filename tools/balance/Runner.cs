@@ -26,6 +26,9 @@ public static class Runner
         var r = new R[items.Count]; Parallel.For(0, items.Count, Opt, i => r[i] = f(items[i])); return r;
     }
 
+    /// <summary>Share of slightly shifted copies of the fight that are won unattended. Tells a sound package from a lucky one.</summary>
+    public static float Sturdy(Scenario s, Tuning t, Func<Squad, Package?> pick, int tries = 24) => Map(Enumerable.Range(1, tries).ToList(), i => Alone(s, t, pick, (ulong)i, .4f).Win ? 1f : 0f).Average();
+
     static (float, float) Strengths(Scenario s, Tuning t)
     {
         float a = .001f, b = .001f; foreach (var q in s.Squads) if (t[q.Kind].Damage > 0) { if (q.Team == 0) a += q.Count * t[q.Kind].Cost; else b += q.Count * t[q.Kind].Cost; }
@@ -41,10 +44,11 @@ public static class Runner
     /// Nobody at the keyboard: every squad is told to attack the nearest known enemy and, whenever it stands idle, the next one.
     /// It sees only what the side sees, plus where enemies start.
     /// </summary>
-    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick)
+    public static Outcome Alone(Scenario s, Tuning t, Func<Squad, Package?> pick, ulong seed = 1, float jitter = 0)
     {
-        Interlocked.Increment(ref Fights); var w = s.Build(t, 1, 0, q => q.Team == 0 ? pick(q) : q.Package); var (a, b) = Strengths(s, t);
+        Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick(q) : q.Package); var (a, b) = Strengths(s, t);
         var places = s.Squads.Where(q => q.Team == 1).Select(q => new Vector2(q.X, q.Y)).ToList(); var idle = new Dictionary<int, List<Unit>>();
+        if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = 9 }, new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         while (w.Winner < 0)
         {
             if (w.Tick % 15 == 0)
@@ -58,6 +62,7 @@ public static class Runner
                     Vector2? goal = null; float bd = float.MaxValue;
                     foreach (var e in w.SeenBy(0)) { float d = Vector2.Distance(e.Pos, mid); if (d < bd) { bd = d; goal = e.Pos; } }
                     if (goal == null) foreach (var p in places) { float d = Vector2.Distance(p, mid); if (d < bd) { bd = d; goal = p; } }
+                    if (w.SeenBy(0).Count == 0 && s.SurviveFor > 0) continue; // holding out: stay put until something comes
                     w.Issue(new(0, OrderKind.Attack, l.Select(u => u.Id).ToArray(), goal ?? new Vector2(w.Rand() * s.Width, w.Rand() * s.Height)));
                 }
             }
@@ -66,19 +71,19 @@ public static class Runner
         return Outcome.Of(w, a, b);
     }
 
-    public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind < UnitKind.Worker).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Distinct().ToList();
+    public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind < UnitKind.Worker).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
 
-    public sealed record Practised(BotPlan Plan, float Wins, float Margin);
+    public sealed record Practised(BotPlan Plan, float Wins, float Margin, List<BotPlan> Liked);
 
     /// <summary>
     /// A player who retries until they find what works for them: tries many plans, keeps the promising ones, then is scored on
     /// fights they have not practised. Scoring on fresh seeds stops a lucky plan from flattering the result.
     /// </summary>
-    public static Practised Practise(Scenario s, Tuning t, BotSkill skill, bool packages, int score, int effort = 45, int salt = 1)
+    public static Practised Practise(Scenario s, Tuning t, BotSkill skill, bool packages, int score, int effort = 45, int salt = 1, IReadOnlyList<BotPlan>? from = null)
     {
         var r = new Random(salt * 7919 + s.Id.Length * 31 + (packages ? 5 : 0)); var keys = Keys(s); int n = packages ? s.Given.Count : 0;
         var start = new List<BotPlan>();
-        if (packages) for (int i = 0; i < n; i++) { int k = i; var p = new BotPlan { Use = keys.ToDictionary(x => x, _ => new PackageUse(k)) }; start.Add(p); start.Add(p with { Wait = true }); }
+        if (packages) for (int i = 0; i < n; i++) { int k = i; var p = new BotPlan { Use = keys.ToDictionary(x => x, _ => new PackageUse(k)), Standing = s.Economy }; start.Add(p); start.Add(p with { Dodge = false }); start.Add(p with { Wait = true }); }
         start.Add(new()); start.Add(new() { Wait = true }); start.Add(new() { Step = StepWay.Forward, Focus = FocusOn.Weakest }); start.Add(new() { Step = StepWay.None, Room = 0 }); start.Add(new() { Merge = true, Focus = FocusOn.Weakest });
         var seen = new Dictionary<BotPlan, (float W, float M, int N)>(new ByRef()); int seed = 1;
         void Try(IReadOnlyList<BotPlan> ps, int tries)
@@ -89,12 +94,14 @@ public static class Runner
         }
         float Worth(BotPlan p) { var (w, m, c) = seen[p]; return (w + m * .5f) / c; }
         List<BotPlan> Best(int k) => seen.Keys.OrderByDescending(Worth).Take(k).ToList();
-        while (start.Count < effort) start.Add(start[r.Next(Math.Min(start.Count, 12))].Mutate(r, keys, n));
+        // A second player can start from what the first one learned, which saves most of the search.
+        if (from != null) { start.AddRange(from); effort = start.Count; }
+        while (start.Count < effort) start.Add(start[r.Next(Math.Min(start.Count, 12))].Mutate(r, keys, n, s.Economy));
         Try(start, 3);
-        for (int round = 0; round < 3; round++) { var top = Best(6); Try(top, 4); Try(Enumerable.Range(0, effort / 3).Select(i => Best(6)[i % Math.Min(6, seen.Count)].Mutate(r, keys, n)).ToList(), 4); }
+        for (int round = 0; round < (from == null ? 3 : 1); round++) { var top = Best(6); Try(top, 4); Try(Enumerable.Range(0, effort / 3).Select(i => Best(6)[i % Math.Min(6, seen.Count)].Mutate(r, keys, n, s.Economy)).ToList(), 4); }
         Try(Best(8), 12); var best = seen.Where(x => x.Value.N >= 12).OrderByDescending(x => Worth(x.Key)).First().Key;
         var fresh = Map(Enumerable.Range(100000, score).ToList(), x => Bot(s, t, skill, best, x));
-        return new(best, fresh.Count(o => o.Win) / (float)score, fresh.Average(o => o.Margin));
+        return new(best, fresh.Count(o => o.Win) / (float)score, fresh.Average(o => o.Margin), Best(10));
     }
 
     /// <summary>
@@ -108,7 +115,7 @@ public static class Runner
         {
             var r = new Random(who * 101 + 17); int seed = 500000 + who * 100; var tried = new List<(BotPlan P, float M)>();
             float Go(BotPlan p) { var o = Bot(s, t, skill, p, seed++); return (o.Win ? 1 : 0) + o.Margin; }
-            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1 }; if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0); tried.Add((p, Go(p))); }
+            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1 }; if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0, s.Economy); tried.Add((p, Go(p))); }
             var best = tried.OrderByDescending(x => x.M).Take(2).Select(x => (x.P, M: (x.M + Go(x.P) + Go(x.P)) / 3)).MaxBy(x => x.M).P;
             return Bot(s, t, skill, best, seed).Win ? 1f : 0f;
         }).Average();
