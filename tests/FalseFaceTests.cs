@@ -113,6 +113,7 @@ public class FalseFaceTests(ITestOutputHelper log)
     [Fact] public void SlowHandsWinItToo() => Assert.All(new[] { 0f, 1, 3 }.Select(after => Won($"slow hands, rifles {after} s later", 24, i => Reader(Packages.Kite(), i, 1.2f, 1.8f, .5f, after))).ToList(), won => Assert.InRange(won, 12, 24));
     /// <summary>To a rule canvas is a gun, and one whose crew is badly hurt, so it goes for that first.</summary>
     [Fact] public void HooksThatRulesAimLose() => Assert.All(new[] { 0f, 1, 3 }.Select(after => Won($"Kite, and Hook and haul, rifles {after} s later", 24, i => Reader(Packages.Kite(), i, after: after, hooks: Packages.HookAndHaul(), eyes: false))).ToList(), won => Assert.InRange(won, 0, 6));
+    [Fact] public void KiteForEverybodyIsNotEnough() => Assert.InRange(Won("Kite for everybody, and nobody throws a hook", 24, i => Reader(Packages.Kite(), i, hooks: Packages.Kite(), eyes: false)), 0, 6);
     [Fact] public void HooksAloneAreNotEnough() => Assert.InRange(Won("hooks by hand, and no package", 24, i => Reader(null, i)), 0, 6);
 
     // ---- what the card says
