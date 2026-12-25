@@ -50,6 +50,7 @@ public partial class AutoPlay : Node
             case "rclick": Click(P(arg), MouseButton.Right); _wait = .1; break;
             case "type": foreach (char c in arg) { Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = true }); Input.ParseInputEvent(new InputEventKey { Unicode = c, Pressed = false }); } _wait = .2; break;
             case "rival": { var a = arg.Split(' '); Main.I.Show(RivalScreen.Begin(a[0], a.Length > 1 ? int.Parse(a[1]) : 0)); _wait = .5; break; }
+            case "war": WarPage(arg); break; // Any page of the short war. See WarPage.
             case "round": if (RivalScreen.Going) { var rest = _steps.ToArray(); _steps.Clear(); foreach (var x in "key Enter;wait .8;key Space;wait .2;attackall;until;wait 1;key Enter;wait .3;think;wait .3;score".Split(';').Concat(rest)) _steps.Enqueue(x); } break; // The next round of a match, by a plain attack.
             case "decide": { var ab = arg.Split(' '); Battle!.Decided = true; foreach (var u in Battle!.World.Units.Where(u => u.Team != int.Parse(ab[0])).Skip(ab.Length > 1 ? int.Parse(ab[1]) : 0)) u.Hp = 0; break; } // The named side wins there and then, or nearly: a second number says how many of the others stay.
             case "score": GD.Print("auto: ", RivalScreen.Report()); break;

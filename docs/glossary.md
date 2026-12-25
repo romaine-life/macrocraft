@@ -213,3 +213,5 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Every fight**: the list on the packages page that plays one package in all the fights you have finished, a hundred starts each, with nobody steering.
 - **The dare**: the number at the top of "Every fight": how many fights one package wins, next to the best that was ever reached. Whoever wins them all has proved that one package can beat everything.
 - **Needs your orders**: what "Every fight" says about a fight with a goal that rules can't see, such as a ring to stand in or somebody to walk home. It doesn't count for the dare.
+- **Short war**: seven even fights in a row. After every win one rule of the beaten package goes on your first or second key. Pages in `game/ShortWarScreen.cs`, rules in `sim/ShortWar.cs`.
+- **Second chance** (short war): a lost fight comes again exactly as it was. There are two in a war, shown as candles, and the loss after that ends it.

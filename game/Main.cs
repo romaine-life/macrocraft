@@ -19,9 +19,9 @@ public partial class Main : Node
     public void Show(Node n) { var t = AutoPlay.Clock; (_screen as BattleScreen)?.PassOn(); if (_held != null && n is not BattleScreen { Again: true }) PageTurn.Keep(); if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); AutoPlay.Cost($"{n.GetType().Name} built in", t); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
-    public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is GuideFight ? GuideFight.Back() : _screen is MakerBattle ? new MakerScreen() : _screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());
+    public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is GuideFight ? GuideFight.Back() : _screen is MakerBattle ? new MakerScreen() : _screen is EndlessBattle ? new EndlessScreen() : _screen is ShortWarBattle ? new ShortWarScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());
     /// <param name="again">Another go at the fight just played: no briefing, the clock runs at once.</param>
-    public void Fight(Scenario s, bool again = false) => Show(s.Id == "endless" ? EndlessScreen.Battle(again) : s.Id == "rival" ? RivalScreen.Battle(s) : s.Id == Matchup.Id ? new OwnFight(s) { Again = again } : GuideFight.Is(s) ? new GuideFight(s) { Again = again } : s.Id == FightMaker.Id ? new MakerBattle(s) { Again = true } : new BattleScreen(s) { Again = again });
+    public void Fight(Scenario s, bool again = false) => Show(s.Id == "endless" ? EndlessScreen.Battle(again) : s.Id == "shortwar" ? ShortWarScreen.Battle(again) : s.Id == "rival" ? RivalScreen.Battle(s) : s.Id == Matchup.Id ? new OwnFight(s) { Again = again } : GuideFight.Is(s) ? new GuideFight(s) { Again = again } : s.Id == FightMaker.Id ? new MakerBattle(s) { Again = true } : new BattleScreen(s) { Again = again });
     // The packages and the tuning panel open over any screen.
     public override void _UnhandledKeyInput(InputEvent e)
     {
