@@ -15,7 +15,7 @@ public partial class MenuScreen : Control
     readonly Welcome? _back = Welcome.Now(); bool Back => _back is { On: true }; readonly MenuStage _stage; public MenuScreen() => _stage = _back?.Stage ?? new MenuStage();
     readonly Control _page = Plain(), _left = Plain(), _base = Plain(); readonly PanelContainer _right = new(); readonly VBoxContainer _words = new();
     readonly List<(Button B, Control Face, Scenario S, Label[] Words)> _tiles = new(); readonly List<(Button B, Control Face, Action Go)> _doors = new(); readonly List<(Button B, Action Go)> _tools = new();
-    Label _caption = null!, _more = null!; readonly Label _line = Ui.Label("", 17); Button _go = null!; Button? _unlock; Scenario _pick = null!; int _next, _door, _tool = -1; float _no; string _said = ""; MenuScore _score = null!; MenuCover _cover = null!;
+    Label _caption = null!, _more = null!; readonly Label _line = Ui.Label("", 17); Button _go = null!; Scenario _pick = null!; int _next, _door, _tool = -1; float _no; string _said = ""; MenuScore _score = null!; MenuCover _cover = null!;
     static Control Plain() => new() { MouseFilter = MouseFilterEnum.Ignore };
 
     /// <summary>A fight opens once the one before it has been won or lost three times, or straight away if everything is unlocked. See sim/Progress.cs.</summary>
@@ -42,7 +42,6 @@ public partial class MenuScreen : Control
     {
         _page.With(MenuParts.Title("Macrocraft").At(Edge, 0, Across(3), Bar - 2), _tag[0].At(Picture.Position.X, 10), _tag[1].At(Picture.Position.X, 37));
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 900 + 12, 0, 900, Bar - 2));
-        if (!Profile.I.UnlockAll && Campaign.All.Count(Won) < Campaign.All.Count - 1) _unlock = Tool("Unlock all", "", Unlock, "Open the whole campaign without winning in order.");
         Tool("Field guide", "F9", GuideScreen.Toggle, "Every unit: what it is for, how to use it, and who beats whom."); Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Picture, sound, colours, larger words and your own keys."); Tool("Quit", "", Leave, "Close the game.");
         // What the game is about gets smaller before it runs into the tools.
         float room = X(12) - Gap + 12 - row.GetCombinedMinimumSize().X - Picture.Position.X - 20; foreach (var l in _tag) { int size = l == _tag[0] ? 19 : 18; while (size > 17 && MenuParts.Width(ThemeDB.FallbackFont, l.Text, size) > room) size--; l.AddThemeFontSizeOverride("font_size", size); }
@@ -110,10 +109,6 @@ public partial class MenuScreen : Control
     void Enter() { if (!Open(Index(_pick))) { _no = 1; AskFight(Profile.OpensWhen(Index(_pick))); return; } if (Back) Profile.WarmUp = _pick.Id; Main.I.Fight(_pick); }
 
     void Leave() { Profile.Save(); Modal.Ask(this, "Quit the game?", SaveCards.OnQuit, "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); }); }
-    void Unlock() => Modal.Ask(this, "Open every fight?", "Each one builds on the one before, so in order is easier. Once they are open they stay open.", "Open them all", "Not yet", () =>
-    {
-        Profile.I.UnlockAll = true; Profile.Save(); if (_unlock != null) { _tools.RemoveAll(t => t.B == _unlock); _unlock.QueueFree(); _unlock = null; } Turn(0); var s = _pick; _words.Clear(); Choose(s);
-    });
 
     /// <summary>Moves the keyboard among the ways to play, where 0 is the campaign, or along the tools at the top.</summary>
     void Turn(int door, int tool = -1) { _door = door; _tool = tool; for (int i = 0; i < _doors.Count; i++) { MenuParts.Stand(_doors[i].B, i > 0 && i == door && tool < 0, Shut(i)); _doors[i].Face.QueueRedraw(); } foreach (var (b, _) in _tools) b.QueueRedraw(); SayDoor(); }
