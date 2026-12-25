@@ -26,6 +26,7 @@ public partial class AutoPlay : Node
             case "match": Main.I.Fight(Match(arg)); _wait = .3; break;
             case "endless": { var ab = arg.Split(' '); Main.I.Show(EndlessScreen.At(int.Parse(ab[0]), ab.Length > 1 ? int.Parse(ab[1]) : 0, ab.Length > 2)); _wait = .5; break; } // Round, and which army it started with.
             case "skirmish": { var ab = arg.Split(' '); SkirmishScreen.Go(Enum.Parse<Level>(ab[0], true), Enum.Parse<Opening>(ab[1], true)); _wait = .5; break; }
+            case "own": Own(arg); break; // The player's own fights: the steps are in MakerBattle.cs.
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
