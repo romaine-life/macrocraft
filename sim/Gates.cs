@@ -19,6 +19,8 @@ public sealed partial class Scenario
     public const float GuardWithin = 18;
     /// <summary>Whether whoever starts here has a gate to look after, so that whoever stands in for the player keeps them at their post.</summary>
     public bool HasPost(Vector2 start) { foreach (var g in Gates) if (Vector2.Distance(g.Middle, start) < GuardWithin) return true; return false; }
+    /// <summary>Where a squad belongs that starts far from the gate it has to look after: the rally point, if that lies by a gate. Null for everybody else.</summary>
+    public Vector2? CaughtOut(Vector2 start) => Gates.Length > 0 && Rally is { } home && HasPost(home) && !HasPost(start) ? home : null;
     /// <summary>The gate closest to a point.</summary>
     public Gate? GateNear(Vector2 p) { Gate? best = null; float bd = float.MaxValue; foreach (var g in Gates) { float d = g.Distance(p); if (d < bd) { bd = d; best = g; } } return best; }
 }
@@ -45,12 +47,13 @@ public sealed partial class World
 
     /// <summary>
     /// For whoever stands in for the player: idle units with a gate to look after are told to attack from where they started, each at its own place, once
-    /// somebody comes near or when they have wandered off. That place is then the one their rules go by. False when this squad has no gate to look after.
+    /// somebody comes near or when they have wandered off. That place is then the one their rules go by. A squad caught far from its gate is told to attack its way there. False when this squad has no gate to look after.
     /// </summary>
     public bool MindPost(Scenario s, IReadOnlyList<Unit> squad, IEnumerable<Unit> foes)
     {
         if (s.Gates.Length == 0 || squad.Count == 0) return false; Vector2 mid = default, post = default; foreach (var u in squad) { mid += u.Pos; post += u.Start; } mid /= squad.Count; post /= squad.Count;
-        if (!s.HasPost(post)) return false; float near = float.MaxValue; foreach (var e in foes) near = MathF.Min(near, Vector2.Distance(e.Pos, mid));
+        var home = s.HasPost(post) ? null : s.CaughtOut(post); if (home == null && !s.HasPost(post)) return false; float near = float.MaxValue; foreach (var e in foes) near = MathF.Min(near, Vector2.Distance(e.Pos, mid));
+        if (home is { } gate) { if (near <= 14 || Vector2.Distance(mid, gate) >= 3) Issue(new(0, OrderKind.Attack, squad.Select(u => u.Id).ToArray(), gate)); return true; }
         if (near <= 14 || Vector2.Distance(mid, post) >= 3) foreach (var u in squad) Issue(new(0, OrderKind.Attack, [u.Id], u.Start)); return true;
     }
 

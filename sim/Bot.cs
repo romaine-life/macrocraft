@@ -115,7 +115,7 @@ public sealed partial class HumanBot
     sealed class Squad
     {
         public int Key; public UnitKind Kind; public readonly List<Sight> Us = new(); public Vector2 Mid; public float Share;
-        public int NextAt, AttackAt = -999, ShotAt = -999, SwungAt = -999, FellAt = -999, SwapAt = -999, UseAt, LookedAt, Pkg = -1, Target; public bool MoveNext, Attacking, Ordered; public Vector2 Home; public int DodgeOf = -1; public bool WillDodge; /// <summary>Aiming a throw until then. Another order would call it off.</summary>
+        public int NextAt, AttackAt = -999, ShotAt = -999, SwungAt = -999, FellAt = -999, SwapAt = -999, UseAt, LookedAt, Pkg = -1, Target; public bool MoveNext, Attacking, Ordered; public Vector2 Home; public int DodgeOf = -1; public bool WillDodge, Walking, Stands; /// <summary>Aiming a throw until then. Another order would call it off.</summary>
         public int Throwing;
     }
     readonly record struct Want(float Priority, Command Cmd, Action<int> Done);
@@ -282,7 +282,7 @@ public sealed partial class HumanBot
 
         if (Use(q) is { } use && t - q.SwapAt > 45)
         {
-            bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, SwapWhen.FacingHound => contact && nf.Flag == Flag.Hound && nf.HornReady, SwapWhen.FacingRam => contact && nf.Flag == Flag.Ram && nf.HornReady, SwapWhen.HornUp => nf.Flag != Flag.None && nf.HornUp, _ => false };
+            bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, SwapWhen.FacingHound => contact && nf.Flag == Flag.Hound && nf.HornReady, SwapWhen.FacingRam => contact && nf.Flag == Flag.Ram && nf.HornReady, SwapWhen.HornUp => nf.Flag != Flag.None && (nf.HornUp || nf.Charging), _ => false };
             int want = swap ? use.Then : use.First;
             if (want != q.Pkg) return new(5, SetPackage(q, want), n => { q.SwapAt = n; q.Attacking = false; });
         }
@@ -295,6 +295,7 @@ public sealed partial class HumanBot
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
             return near < 6 && s.Speed > 0 ? Go(q, 4, Away(q, 5), n => q.NextAt = n + Around(.6f)) : null;
 
+        if (Homeward(q, contact, nf, out var back)) return back;
         if (Minds(q, out var mind)) return mind;
         if (Detour(q) is { } round) return round;
         if (Steer(q) is { } steer) return steer;

@@ -47,6 +47,26 @@ public sealed partial class HumanBot
         return true;
     }
 
+    /// <summary>
+    /// A squad caught far from the gate it has to look after goes home first: on foot if the plan is to wait for them there, else fighting its way back. Whoever reads flags stands
+    /// and shoots while a hound's horn is up or his men are charging, and whoever aims for the captain deals with him before setting off.
+    /// </summary>
+    bool Homeward(Squad q, bool contact, in Sight nf, out Want? want)
+    {
+        want = null; if (!_p.Goal || _s.CaughtOut(q.Home) is not { } home) return false; if (Vector2.Distance(q.Mid, home) < 4) { q.Home = home; q.Stands = q.Walking = false; return false; }
+        bool captain = false, horn = false; foreach (ref readonly var f in Each(_v.Foes)) if (f.Flag == Flag.Hound && Vector2.Distance(Now(f), q.Mid) < 12) { captain |= f.Captain; horn |= f.HornUp || f.Charging; }
+        if (contact && ((_p.ReadsFlags && horn) || (_p.Focus == FocusOn.Captain && captain)))
+        {
+            q.Walking = false; if (q.Pkg < 0) return false; // by hand it is an ordinary fight from here on
+            bool pick = _p.Focus == FocusOn.Captain && captain; if (q.Stands && !pick && !Idle(q)) return true;
+            want = Strike(q, 3.5f, nf, pick, n => { q.Stands = true; q.NextAt = n + Around(.6f); }); return true;
+        }
+        if (q.Walking && !Idle(q)) return true;
+        want = _p.Wait ? Go(q, 3.4f, home, n => { q.Walking = true; q.Stands = false; q.NextAt = n + Around(.3f); })
+            : new(3.4f, new(0, OrderKind.Attack, Ids(q), _w.Map.Clamp(Slip(home), .5f)), n => { q.Walking = q.Attacking = true; q.Stands = false; q.NextAt = n + Around(.3f); });
+        return true;
+    }
+
     readonly HashSet<int> _round = new();
     /// <summary>Walks a squad round the edge of the map to the building, ignoring everyone on the way.</summary>
     Want? Detour(Squad q)

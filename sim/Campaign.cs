@@ -106,15 +106,16 @@ public static class Campaign
 
     static Scenario StopRunning() => new()
     {
-        Id = "stop-running", Title = "Stop running", Width = 36, Height = 22, Table = TableTop.Desert, CanEdit = true, SurviveFor = 30, Gates = [new(0, 6, 2, 10)], LetPast = 1,
-        Brief = "Hold the gate for 30 seconds. Runners are faster than you, and they hit much harder when you run away. First comes a gun that would love you to chase it.",
-        Hint = "Only one may get through. They stop to fight if you're close to them, so stay in their way.",
-        Lesson = "Dodge the shells, stay by the gate, and step in when the runners come. An enemy who is busy with you isn't running through your gate.", Answers = [Fault.Chase, Fault.Far, Fault.Walk, Fault.Chaser, Fault.Shell, Fault.Goal],
-        Given = { Packages.Kite() },
+        Id = "stop-running", Title = "Stop running", Width = 54, Height = 36, Table = TableTop.Desert, CanEdit = true, SurviveFor = 35, Gates = [new(0, 3, 2, 10)], LetPast = 1, Rally = new(6, 8),
+        Brief = "Your squad is caught in the open, a long way from its gate, with a pack at its heels. Runners are racing for that gate. Be home before they are.",
+        Hint = "Q walks on between shots. W stands and fights. You'll hear a horn just before the pack charges.",
+        Lesson = "Send them home on Q. When the horn sounds, hold W until he lowers it: he only charges people who run. Or shoot the man with the flag first. Without him nobody charges.", Answers = [Fault.Horn, Fault.Goal, Fault.Far, Fault.Walk, Fault.Package, Fault.Planted],
+        Given = { Packages.KeepMoving(), Packages.HoldTheLine() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 9, 11, 11) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Lobber, 1, 30, 3) { Attack = new(11, 7), Package = Packages.FallBack() }, new(1, UnitKind.Runner, 8, 32, 19) { Attack = new(1, 13), Delay = 8, Package = Packages.Raider() },
+            new(0, UnitKind.Rifle, 12, 32, 22) { Group = 1, PerRow = 5 },
+            new(1, UnitKind.Brawler, 9, 39, 26) { Attack = new(6, 8), PerRow = 3, Package = Packages.Chaser(), Captain = Flag.Hound },
+            new(1, UnitKind.Runner, 5, 52, 3) { At = 11, Attack = new(1, 8), Package = Packages.Raider() },
         },
     };
 

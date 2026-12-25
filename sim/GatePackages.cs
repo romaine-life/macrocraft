@@ -14,6 +14,8 @@ public static partial class Packages
     };
     /// <summary>A Guard on far too long a leash, for the player to fix.</summary>
     public static Package LongLeash() { var p = Guard(16, 12); p.Name = "Long leash"; p.Note = "Guards a spot, but strays too far from it. Try a shorter distance."; return p; }
+    /// <summary>A Kite that walks where it was told instead of straight back: good for getting home with somebody at your heels, and bad for making them think again about charging.</summary>
+    public static Package KeepMoving() => new() { Name = "Keep moving", Note = "Walks on between shots, to wherever you sent it.", Attack = { R(Act.AimWeakest), R(Act.Continue, C(Cond.Reloading)), R(Act.Shoot) } };
 
     // ---- the enemy's
 

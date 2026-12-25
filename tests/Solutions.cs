@@ -29,7 +29,8 @@ public static class Solutions
     const int Everybody = 0;
     /// <param name="Kill">A hand that stays on the squad for the whole fight: each time half of it has been dark for a second and a half, it clicks on the nearest one of this kind.</param>
     /// <param name="Hook">Its harpooners throw by hand at that kind whenever the line is clear, and go for that kind and nobody else while there is one.</param>
-    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null, UnitKind? Kill = null, UnitKind? Hook = null);
+    /// <param name="Horn">The package held down for as long as an enemy horn is up or a charge is on, by a player who hears it just under half a second late.</param>
+    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null, UnitKind? Kill = null, UnitKind? Hook = null, Package? Horn = null);
     public static readonly Dictionary<string, Step[]> For = new()
     {
         ["overrun"] = [new(0, 1, Packages.Kite())],
@@ -39,7 +40,7 @@ public static class Solutions
         ["short-leash"] = [new(0, 1, Packages.Guard())],
         ["pick-your-target"] = [new(0, 1, Packages.Press(), new(29, 17)), new(0, 2, OneWord, new(33, 17))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
-        ["stop-running"] = [new(0, 1, WithReflex(RunnersFirst, R(Act.Dodge)))],
+        ["stop-running"] = [new(0, 1, Packages.KeepMoving(), new(6, 8), Horn: Packages.HoldTheLine())],
         ["false-face"] = [new(0, 1, WithReflex(Packages.Kite(), DodgeStraight)), new(0, 2, null, Hook: UnitKind.Lobber), new(0, 3, WithReflex(Packages.Kite(), DodgeStraight))],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
         ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Press(), Kill: UnitKind.Jammer), new(0, 3, GunsFirst), new(60, 2, Packages.Press(), new(40, 6))],
@@ -52,6 +53,7 @@ public static class Solutions
     {
         var w = s.Build(tuning ?? new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
         var todo = (steps ?? []).ToList(); var clicks = todo.Where(x => x.Kill != null).ToDictionary(x => x, _ => 0); var hook = new Dictionary<int, UnitKind>(); var hooked = new Dictionary<int, int>();
+        var ear = new Dictionary<int, (Step Step, List<int> Squad)>(); const int late = 13; bool held = false; var heard = new Queue<bool>();
         if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         while (w.Winner < 0)
         {
@@ -59,6 +61,7 @@ public static class Solutions
             {
                 todo.Remove(st); var g = st.Group == Everybody ? w.Units.Where(u => u.Team == 0 && (u.Kind.IsSoldier() || u.Kind == UnitKind.Barracks)).Select(u => u.Id).ToList() : w.StartGroups.GetValueOrDefault(st.Group); if (g == null) continue;
                 if (st.Hook is { } fish) hook[st.Group] = fish; else hook.Remove(st.Group);
+                if (st.Horn != null) ear[st.Group] = (st, g); else ear.Remove(st.Group);
                 w.Issue(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: st.Package));
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, g.ToArray(), mv));
                 if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, g.ToArray(), at));
@@ -70,6 +73,8 @@ public static class Solutions
                 if (prey != null) w.Issue(new(0, OrderKind.AttackUnit, us.Select(u => u.Id).ToArray(), prey.Pos, prey.Id));
             }
             if (w.Tick % 8 == 1) foreach (var (n, k) in hook) ChallengeSolutions.ThrowByHand(w, w.StartGroups[n], u => u.Kind == k, hooked);
+            heard.Enqueue(w.Horns.Any(h => h.Raised) || w.Units.Any(u => u.Team == 1 && u.Charge > 0));
+            if (heard.Count > late && heard.Dequeue() is var up && up != held) { held = up; foreach (var (st, squad) in ear.Values) w.Issue(new(0, OrderKind.Idle, squad.ToArray(), SetsPackage: true, Package: up ? st.Horn : st.Package)); }
             if (w.Tick % 30 == 1)
                 foreach (var (n, g) in w.StartGroups)
                 {
