@@ -24,4 +24,15 @@ public sealed partial class World
         }
         return w;
     }
+
+    /// <summary>
+    /// Puts everybody on the package they have in a recorded moment. What was handed over while the clock stood still, such as the packages a retry starts with, is in
+    /// that moment already, but its orders carry the same tick, so <see cref="Rerun"/> leaves them out.
+    /// </summary>
+    public void Repack(Frame was)
+    {
+        var then = was.Units.ToDictionary(u => u.Id, u => u.Package); bool Same(Package? a, Package? b) => ReferenceEquals(a, b) || a != null && b != null && a.ToJson() == b.ToJson();
+        foreach (var g in Units.Where(u => then.TryGetValue(u.Id, out var p) && !Same(p, u.Package)).GroupBy(u => (u.Team, Package: then[u.Id])).ToList()) Issue(new(g.Key.Team, OrderKind.Idle, g.Select(u => u.Id).ToArray(), SetsPackage: true, Package: g.Key.Package));
+        Flush();
+    }
 }

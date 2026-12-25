@@ -69,6 +69,19 @@ public class LastTryTests
         var w = Two().Build(new Tuning()); var ids = w.StartGroups[1].ToArray(); w.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: A)); w.Flush(); for (int i = 0; i < 200; i++) w.Step();
         var again = World.Rerun(Two(), new Tuning(), w.Log, 200); Assert.Equal(w.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
     }
+
+    /// <summary>Taking over from a replay: whoever is on a package in the picture is on it in the fight as well, also when it was handed over at that very moment, with the clock standing still.</summary>
+    [Fact] public void TakingOverKeepsThePackagesOnShow()
+    {
+        var s = Two(); var w = s.Build(new Tuning()); var rec = new Recording(); rec.Add(w); Give(w, 1, A); Paused(); Give(w, 2, B); Paused(); void Paused() { w.Flush(); rec.Frames[^1] = Frame.Of(w); }
+        while (w.Winner < 0 && w.Time < 60) { w.Step(); rec.Add(w); if (w.Tick == 90) { Give(w, 1, C); Give(w, 2, null, 2); Paused(); } }
+        foreach (int at in new[] { 0, 1, 89, 90, 91, 200 })
+        {
+            var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at]); Assert.Equal(rec.Frames[at].Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), over.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
+            // The fight that goes on from there can be replayed in its turn.
+            for (int i = 0; i < 60; i++) over.Step(); var again = World.Rerun(s, new Tuning(), over.Log, over.Tick); Assert.Equal(over.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
+        }
+    }
 }
 
 public class WaveTests
