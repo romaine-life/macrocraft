@@ -78,7 +78,7 @@ public class WhileAwayTests(ITestOutputHelper log)
         var w = World.Rerun(x.S, new Tuning(), x.W.Log, a.From); int next = x.W.Log.TakeWhile(l => l.Tick < a.From).Count(), through = 0, lost = 0; float dealt = 0, left = -1;
         while (w.Tick < late && w.Winner < 0)
         {
-            while (next < x.W.Log.Count && x.W.Log[next].Tick <= w.Tick) w.Issue(x.W.Log[next++].Cmd); foreach (var u in w.Units) if (ids.Contains(u.Id) && ReferenceEquals(u.Package, a.Package)) { u.Package = less; u.RuleIndex = u.AimIndex = -1; u.Keeping = null; }
+            while (next < x.W.Log.Count && x.W.Log[next].Tick <= w.Tick) w.Issue(x.W.Log[next++].Cmd); foreach (var u in w.Units) if (ids.Contains(u.Id) && ReferenceEquals(u.Package, a.Package)) { u.Package = less; u.RuleIndex = u.AimIndex = -1; u.Keep = u.KeepReflex = default; }
             w.Step(); foreach (var e in w.Events) { if (e.Kind == EvKind.Through) through++; if (w.Tick > a.To) continue; if (e.Kind == EvKind.Death && ids.Contains(e.Unit)) lost++; if (e.Kind == EvKind.Hit && ids.Contains(e.Other) && !ids.Contains(e.Unit)) dealt += e.Value; } if (w.Tick == a.To) left = Health(w.Units.Select(u => (u.Id, u.Hp)), ids);
         }
         if (left < 0) left = Health(w.Units.Select(u => (u.Id, u.Hp)), ids); float had = Health(fr[a.From].Units.Select(u => (u.Id, u.Hp)), ids), kept = Health(fr[a.To].Units.Select(u => (u.Id, u.Hp)), ids), did = Dealt(x, ids, a.From + 1, a.To); int went = Passed(x, a.From + 1, late); died = Died(x, ids, a.From + 1, a.To);

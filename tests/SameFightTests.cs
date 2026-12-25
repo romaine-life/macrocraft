@@ -26,7 +26,7 @@ public class SameFightTests
         var p = new Package { Attack = { new(Act.AimNearest), new(Act.BackAway, new Condition(Cond.HealthBelow, 80)) { Value = 9, For = 4 }, new(Act.Shoot) } }; var w = Two(p); int copies = 0;
         while (w.Winner < 0)
         {
-            w.Step(); if (w.Tick % 20 != 0 || w.Units.All(u => u.Keeping == null)) continue; var on = w.Fork(); var one = w.Fork(); copies++; Assert.Equal(w.Units.Count(u => u.Keeping != null), one.Units.Count(u => u.Keeping != null));
+            w.Step(); if (w.Tick % 20 != 0 || w.Units.All(u => u.Keep.Rule == null)) continue; var on = w.Fork(); var one = w.Fork(); copies++; Assert.Equal(w.Units.Count(u => u.Keep.Rule != null), one.Units.Count(u => u.Keep.Rule != null));
             for (int i = 0; i < 45; i++) { on.Step(); one.Step(); if (i < 15) { w.Step(); Assert.Equal(State(w), State(on)); } Assert.Equal(State(on), State(one)); }
         }
         Assert.True(copies > 4);

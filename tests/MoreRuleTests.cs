@@ -169,36 +169,36 @@ public class MoreRuleTests(ITestOutputHelper log)
     [Fact] public void AUnitThatLeavesStaysAway()
     {
         var (w, u, f) = Retreat(0); Run(w, 2); Assert.True(World.Gap(u, f) < 5.2f); // without it, it turns round as soon as it is clear
-        (w, u, f) = Retreat(3); float far = 0; for (int i = 0; i < 2.8f * World.Rate; i++) { w.Step(); Assert.Equal(0, u.RuleIndex); Assert.NotNull(u.Keeping); far = MathF.Max(far, World.Gap(u, f)); } Assert.True(far > 7.5f); Run(w, .4f); Assert.Null(u.Keeping); Run(w, 1.5f); Assert.Equal(1, u.RuleIndex); Assert.True(World.Gap(u, f) < 6);
+        (w, u, f) = Retreat(3); float far = 0; for (int i = 0; i < 2.8f * World.Rate; i++) { w.Step(); Assert.Equal(0, u.RuleIndex); Assert.NotNull(u.Keep.Rule); far = MathF.Max(far, World.Gap(u, f)); } Assert.True(far > 7.5f); Run(w, .4f); Assert.Null(u.Keep.Rule); Run(w, 1.5f); Assert.Equal(1, u.RuleIndex); Assert.True(World.Gap(u, f) < 6);
     }
 
     [Fact] public void KeepsItsTimeEvenOutOfSight()
     {
-        var (w, u, f) = Retreat(6); Run(w, 1); f.Pos = new(55, 35); Run(w, 1); Assert.Null(w.SeenBy(0).FirstOrDefault()); Assert.NotNull(u.Keeping); Assert.Equal(0, u.RuleIndex); float x = u.Pos.X; Run(w, 1); Assert.Equal(x, u.Pos.X, .01f); // it waits there instead of walking back
-        Run(w, 4); Assert.Null(u.Keeping); Assert.True(u.Pos.X > x);
+        var (w, u, f) = Retreat(6); Run(w, 1); f.Pos = new(55, 35); Run(w, 1); Assert.Null(w.SeenBy(0).FirstOrDefault()); Assert.NotNull(u.Keep.Rule); Assert.Equal(0, u.RuleIndex); float x = u.Pos.X; Run(w, 1); Assert.Equal(x, u.Pos.X, .01f); // it waits there instead of walking back
+        Run(w, 4); Assert.Null(u.Keep.Rule); Assert.True(u.Pos.X > x);
     }
 
     [Fact] public void WhatBreaksIt()
     {
-        var (w, u, _) = Retreat(8); Assert.NotNull(u.Keeping); Send(w, u, OrderKind.Move, new(10, 30)); w.Step(); Assert.Null(u.Keeping); // a new order
-        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Idle, [u.Id], SetsPackage: true, Package: Packages.Press())); w.Step(); Assert.Null(u.Keeping); // a new package
-        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Attack, [u.Id], new(5, 5), Queue: true)); w.Step(); Assert.NotNull(u.Keeping); // an order for later does not
-        (w, u, _) = Retreat(8); var j = w.Spawn(UnitKind.Jammer, 1, u.Pos + new Vector2(0, 2)); w.Issue(new(1, OrderKind.Ability, [j.Id])); Run(w, 1.5f); if (u.Jammed) Assert.Null(u.Keeping); // a jammer
+        var (w, u, _) = Retreat(8); Assert.NotNull(u.Keep.Rule); Send(w, u, OrderKind.Move, new(10, 30)); w.Step(); Assert.Null(u.Keep.Rule); // a new order
+        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Idle, [u.Id], SetsPackage: true, Package: Packages.Press())); w.Step(); Assert.Null(u.Keep.Rule); // a new package
+        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Attack, [u.Id], new(5, 5), Queue: true)); w.Step(); Assert.NotNull(u.Keep.Rule); // an order for later does not
+        (w, u, _) = Retreat(8); var j = w.Spawn(UnitKind.Jammer, 1, u.Pos + new Vector2(0, 2)); w.Issue(new(1, OrderKind.Ability, [j.Id])); Run(w, 1.5f); if (u.Jammed) Assert.Null(u.Keep.Rule); // a jammer
     }
 
     [Fact] public void AnAbilityOrderBreaksItToo()
     {
         // The medic is keeping away from a brawler when its player points it at a hurt friend.
-        (World, Unit) Leaving(UnitKind k) { var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 8; var w = Field(); var u = Us(w, 25, 20, k, new() { Attack = { back } }); u.Hp = 9999; Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.NotNull(u.Keeping); return (w, u); }
-        var (w, m) = Leaving(UnitKind.Medic); var hurt = Us(w, 25, 32, UnitKind.Rifle, Statue); hurt.Hp = 20; float gap = World.Gap(m, hurt); w.Issue(new(0, OrderKind.Ability, [m.Id], default, hurt.Id)); w.Step(); Assert.Null(m.Keeping);
+        (World, Unit) Leaving(UnitKind k) { var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 8; var w = Field(); var u = Us(w, 25, 20, k, new() { Attack = { back } }); u.Hp = 9999; Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.NotNull(u.Keep.Rule); return (w, u); }
+        var (w, m) = Leaving(UnitKind.Medic); var hurt = Us(w, 25, 32, UnitKind.Rifle, Statue); hurt.Hp = 20; float gap = World.Gap(m, hurt); w.Issue(new(0, OrderKind.Ability, [m.Id], default, hurt.Id)); w.Step(); Assert.Null(m.Keep.Rule);
         Run(w, 2); Assert.Equal(hurt.Id, m.MendId); Assert.True(World.Gap(m, hurt) < gap - 2);
         // A jammer told to raise its field stands where it is.
-        (w, var j) = Leaving(UnitKind.Jammer); w.Issue(new(0, OrderKind.Ability, [j.Id])); w.Step(); Assert.Null(j.Keeping); var at = j.Pos; Run(w, 1); Assert.True(j.FieldWanted); Assert.True(Vector2.Distance(at, j.Pos) < .3f);
+        (w, var j) = Leaving(UnitKind.Jammer); w.Issue(new(0, OrderKind.Ability, [j.Id])); w.Step(); Assert.Null(j.Keep.Rule); var at = j.Pos; Run(w, 1); Assert.True(j.FieldWanted); Assert.True(Vector2.Distance(at, j.Pos) < .3f);
     }
 
     [Fact] public void AChargeIsACommitmentToOneTarget()
     {
-        var w = Field(); var charge = R(Act.Shoot, 0, C(Cond.TargetWithin, 5)); charge.For = 6; var u = Us(w, 20, 20, UnitKind.Brawler, Do(R(Act.AimNearest), charge, R(Act.HoldStill))); u.Hp = 9999; var a = Foe(w, 24, 20); a.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.Equal(a.Id, u.Target); Assert.NotNull(u.Keeping);
+        var w = Field(); var charge = R(Act.Shoot, 0, C(Cond.TargetWithin, 5)); charge.For = 6; var u = Us(w, 20, 20, UnitKind.Brawler, Do(R(Act.AimNearest), charge, R(Act.HoldStill))); u.Hp = 9999; var a = Foe(w, 24, 20); a.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.Equal(a.Id, u.Target); Assert.NotNull(u.Keep.Rule);
         var b = Foe(w, 22, 21.5f); a.Pos = new(29, 20); Run(w, 1); Assert.Equal(a.Id, u.Target); Assert.Equal(1, u.RuleIndex); // someone nearer turned up and the target got away, and it still goes for the first
         a.Hp = 0; w.Step(); w.Step(); Assert.Equal(b.Id, u.Target); // it is over when the target dies
     }
@@ -206,7 +206,19 @@ public class MoreRuleTests(ITestOutputHelper log)
     [Fact] public void AReflexInterruptsOnlyForAMoment()
     {
         var w = Field(); var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 4; var p = Do(back, R(Act.Shoot)); p.Reflexes.Add(R(Act.HoldStill, 0, C(Cond.HealthBelow, 50))); var u = Us(w, 25, 20, p: p); var f = Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Attack, new(50, 20)); Run(w, .5f); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex));
-        float left = u.KeepLeft; u.Hp = u.S.Hp * .3f; Run(w, .5f); Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex)); Assert.Equal(left - .5f, u.KeepLeft, .05f); u.Hp = u.S.Hp; w.Step(); w.Step(); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex));
+        float left = u.Keep.Left; u.Hp = u.S.Hp * .3f; Run(w, .5f); Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex)); Assert.Equal(left - .5f, u.Keep.Left, .05f); u.Hp = u.S.Hp; w.Step(); w.Step(); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex));
+    }
+
+    [Fact] public void AReflexThatIsKeptUpGivesTheRuleBelowItBack()
+    {
+        // Backing away for six seconds, and half a second of standing still in the middle of it.
+        var w = Field(); var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 6; var freeze = R(Act.HoldStill, 0, C(Cond.HealthBelow, 50)); freeze.For = .5f; var p = Do(back, R(Act.Shoot)); p.Reflexes.Add(freeze);
+        var u = Us(w, 25, 20, p: p); var f = Foe(w, 27, 20, UnitKind.Brawler); f.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); Run(w, .3f); float left = u.Keep.Left; u.Hp = u.S.Hp * .3f; w.Step(); u.Hp = u.S.Hp; Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex));
+        Run(w, .4f); Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex)); Assert.Equal(u.KeepReflex.Left, Frame.Of(w).Units.First(x => x.Id == u.Id).Kept); // the panel counts down whichever of the two it is busy with
+        Run(w, .2f); Assert.Null(u.KeepReflex.Rule); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex)); Assert.Equal(left - .63f, u.Keep.Left, .07f); Assert.Equal(u.Keep.Left, Frame.Of(w).Units.First(x => x.Id == u.Id).Kept); // its own clock ran on meanwhile
+        Assert.True(u.Vel.X < 0); Run(w, 1); Assert.True(World.Gap(u, f) > 5.5f); Send(w, u, OrderKind.Move, new(10, 30)); w.Step(); Assert.Null(u.Keep.Rule);
+        // An order ends both at once.
+        u.Hp = u.S.Hp * .3f; w.Step(); Assert.NotNull(u.KeepReflex.Rule); u.Hp = u.S.Hp; Send(w, u, OrderKind.Move, new(12, 30)); w.Step(); Assert.Null(u.KeepReflex.Rule);
     }
 
     [Fact] public void AKeptReflexGoesOnWhileMoving()
@@ -277,7 +289,7 @@ public class MoreRuleTests(ITestOutputHelper log)
             if (w.Tick >= next && done < steps && gap < 5) { All(OrderKind.Move, at - new Vector2(2.4f, 0)); done++; next = w.Tick + 33; } // one step back takes a second, with a breath in between
             else if (!after && done >= steps && (leaving > 8 || w.Tick >= next)) { All(OrderKind.Attack, new(44, 20)); after = true; } // it takes a person a moment to see them turn
             else if (after && steps > 0 && leaving == 0 && gap < 3.5f && w.Tick > next + 90) { done = 0; after = false; next = w.Tick; }
-            float ours = w.DamageBy[0], theirs = w.DamageBy[1]; w.Step(); if (them.Any(f => f.Alive) && them.Where(f => f.Alive).All(f => f.Keeping != null)) { free += w.DamageBy[0] - ours; taken += w.DamageBy[1] - theirs; }
+            float ours = w.DamageBy[0], theirs = w.DamageBy[1]; w.Step(); if (them.Any(f => f.Alive) && them.Where(f => f.Alive).All(f => f.Keep.Rule != null)) { free += w.DamageBy[0] - ours; taken += w.DamageBy[1] - theirs; }
         }
         log.WriteLine($"{steps} steps back, brawlers {(habit ? "with" : "without")} the rule: {mine.Count(u => u.Alive)} of 7 rifles and {foes.Count(f => f.Alive)} of 5 brawlers left, {free:0} damage dealt and {taken:0} taken while they walked home"); return (mine.Count(u => u.Alive), free, taken);
     }

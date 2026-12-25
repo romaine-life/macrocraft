@@ -174,7 +174,7 @@ public sealed partial class World
         }
     }
 
-    static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; u.Keeping = null; }
+    static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; LetGo(u); }
     void SwapsDue(Unit u) { while (u.Queue.Count > 0 && u.Queue[0].Kind == OrderKind.Swap) { Take(u, u.Queue[0].Package); u.Queue.RemoveAt(0); Events.Add(new(EvKind.PackageSet, u.Pos, u.Pos, u.Id, 1, 1)); } }
     void Finish(Unit u)
     {

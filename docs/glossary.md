@@ -75,7 +75,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Advice**: what the result card says to try next. The next try repeats it in amber beside the fight.
 - **Where I was sent**: the place its player last sent a unit to, the same for the whole squad. Told to stop or hold, it is where the unit stands. Before any order, it is where the unit started.
 - **Strayed**: farther from its own place there than a rule allows, or led off by as much on the way there.
-- **Keep at it**: a Do rule that goes on for some seconds once it has been followed, whatever its conditions say by then. A reflex, a new order or a new package goes first.
+- **Keep at it**: a Do rule that goes on for some seconds once it has been followed, whatever its conditions say by then. A new order or a new package ends it. A reflex goes first for as long as it lasts, and then the rule has the rest of its own time.
 - **Under attack** (of a friend): hit within the last two seconds, being aimed at, or with a shell on its way.
 - **In a row** (habits): how often enemies have backed away, or chased, without doing something else in between, as your side has seen it.
 - **Another squad** (in rules): your units with another number than this one.

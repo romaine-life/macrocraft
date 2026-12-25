@@ -34,8 +34,10 @@ public sealed partial class Unit
     /// <summary>The nearest it has been to its place since it was sent there. Until it has been there, straying counts from here.</summary>
     public float SpotNearest;
 
-    /// <summary>The rule it is keeping up, where that rule stands, the seconds left, and whom it was about.</summary>
-    public Rule? Keeping; public Part KeepPart; public int KeepIndex, KeepTarget; public float KeepLeft;
+    /// <summary>What it is keeping at: a rule from its Attack or Left alone part and, on top of that for as long as it lasts, a reflex.</summary>
+    public Upkeep Keep, KeepReflex;
+    /// <summary>The seconds left on the rule it is following, if that is one it keeps up.</summary>
+    public float KeptFor => KeepReflex.Is(RulePart, RuleIndex) ? MathF.Max(0, KeepReflex.Left) : Keep.Is(RulePart, RuleIndex) ? MathF.Max(0, Keep.Left) : 0;
 
     /// <summary>When it was last hit and by whom, and whom it last hit and when.</summary>
     public int HitAt = -9999, HitBy, Struck, StruckAt = -9999;
@@ -48,6 +50,13 @@ public sealed partial class Unit
     /// <summary>How many times in a row it has backed away, or come after somebody who backed away, as the other side has seen it.</summary>
     public int Backed, Chased;
     internal int NearId, SeenAt = -9999, HabitAt; internal Vector2 LookPos; internal float Run, RunLull, Stood, Fled, Followed, FledLull; internal int RunCount, ChaseCount;
+}
+
+/// <summary>A rule that is being kept up: where it stands, whom it is about, and the seconds left.</summary>
+public struct Upkeep
+{
+    public Rule? Rule; public Part Part; public int Index, About; public float Left;
+    public readonly bool Is(Part part, int index) => Rule != null && Part == part && Index == index;
 }
 
 public sealed partial class World
@@ -66,13 +75,21 @@ public sealed partial class World
         // Once it has come to rest, its place is where it ended up standing among the others.
         else if (u.Sent) { u.Sent = false; if (Vector2.Distance(u.Pos, u.Place) < 4) { u.Place = u.Pos; u.SpotNearest = 0; } }
         if (u.SpotNearest > 0.5f) u.SpotNearest = MathF.Min(u.SpotNearest, Vector2.Distance(u.Pos, u.Place));
-        if (u.Keeping is { } k) { u.KeepLeft -= Dt; if (u.KeepLeft <= 0 || u.Jammed || u.Package is not { } p || u.KeepIndex >= p[u.KeepPart].Count || !ReferenceEquals(p[u.KeepPart][u.KeepIndex], k)) u.Keeping = null; }
-        // A rule about an enemy is about that one enemy, and it is over when they are gone.
-        if (u.Keeping is { } kept && AboutTarget(kept.Do)) { if (Seen(u, u.KeepTarget) is { } prey) u.Target = prey.Id; else u.Keeping = null; }
+        Goes(u, ref u.Keep); Goes(u, ref u.KeepReflex);
     }
 
+    /// <summary>The clock of a kept rule runs on whatever else happens, also while a reflex has the unit for a moment.</summary>
+    void Goes(Unit u, ref Upkeep k)
+    {
+        if (k.Rule == null) return; k.Left -= Dt;
+        if (k.Left <= 0 || u.Jammed || u.Package is not { } p || k.Index >= p[k.Part].Count || !ReferenceEquals(p[k.Part][k.Index], k.Rule)) { k = default; return; }
+        // A rule about an enemy is about that one enemy, and it is over when they are gone.
+        if (AboutTarget(k.Rule.Do)) { if (Seen(u, k.About) is { } prey) u.Target = prey.Id; else k = default; }
+    }
+    static void LetGo(Unit u) => u.Keep = u.KeepReflex = default;
+
     /// <summary>A new order ends whatever a unit was keeping up. Told to stop or hold, it has been sent to where it stands.</summary>
-    static void Ordered(Unit u, OrderKind k) { u.Keeping = null; if (k is OrderKind.Idle or OrderKind.Hold) { u.Sent = false; u.Spot = u.Place = u.Pos; u.SpotNearest = 0; } }
+    static void Ordered(Unit u, OrderKind k) { LetGo(u); if (k is OrderKind.Idle or OrderKind.Hold) { u.Sent = false; u.Spot = u.Place = u.Pos; u.SpotNearest = 0; } }
     /// <summary>For an order to attack somebody, the spot is where that enemy stood when it was given.</summary>
     Vector2 SpotOf(Command c) => c.Kind == OrderKind.AttackUnit && Get(c.Target) is { } prey ? prey.Pos : c.Point;
 
@@ -275,24 +292,30 @@ public sealed partial class World
 
     Unit? Seen(Unit u, int id) => Get(id) is { } t && Sees(u, t) ? t : null;
     static bool AboutTarget(Act a) => a is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank or Act.GetInFront;
-    static void KeepAt(Unit u, Rule r, Part part, int i) { u.Keeping = r; u.KeepPart = part; u.KeepIndex = i; u.KeepLeft = r.For; u.KeepTarget = u.Target; }
+    static void KeepAt(Unit u, Rule r, Part part, int i) { var k = new Upkeep { Rule = r, Part = part, Index = i, Left = r.For, About = u.Target }; if (part == Part.Reflexes) u.KeepReflex = k; else u.Keep = k; }
+    static Rule? KeptIn(Unit u, Part part) => part == Part.Reflexes ? u.KeepReflex.Rule : u.Keep.Rule;
     /// <summary>
-    /// Carries on with the rule a unit is keeping up, whatever its conditions say by now. With nothing to do for a moment it stands its ground and
-    /// shoots whoever is in range, instead of going back to what the rule took it away from. False when a reflex it keeps up has nothing to do and there is an order to move.
+    /// Carries on with the rule a unit is keeping up, whatever its conditions say by now. A reflex goes first for as long as it is kept up, and then the
+    /// rule it interrupted has the rest of its own time.
     /// </summary>
-    bool StillAt(Unit u)
+    bool StillAt(Unit u) => (u.KeepReflex.Rule != null && StillAt(u, u.KeepReflex)) || (u.Keep.Rule != null && StillAt(u, u.Keep));
+    /// <summary>
+    /// With nothing to do for a moment the unit stands its ground and shoots whoever is in range, instead of going back to what the rule took it away
+    /// from. False when a reflex it keeps up has nothing to do and there is an order to move.
+    /// </summary>
+    bool StillAt(Unit u, Upkeep k)
     {
-        var r = u.Keeping!; var t = Seen(u, u.KeepTarget);
-        if (u.KeepPart == Part.Reflexes) { if (u.Order.Kind is OrderKind.Move or OrderKind.Hold) return false; } // the reflexes were just read, and there was nothing to do
-        else if (Do(u, r, t)) { u.RulePart = u.KeepPart; u.RuleIndex = u.KeepIndex; return true; }
+        var r = k.Rule!; var t = Seen(u, k.About);
+        if (k.Part == Part.Reflexes) { if (u.Order.Kind is OrderKind.Move or OrderKind.Hold) return false; } // the reflexes were just read, and there was nothing to do
+        else if (Do(u, r, t)) { u.RulePart = k.Part; u.RuleIndex = k.Index; return true; }
         if (r.Do != Act.HoldStill && InReach(u, t) is { } e) { u.Target = e.Id; u.Fire = e; u.Aim = ShotAim.Straight; }
-        u.RulePart = u.KeepPart; u.RuleIndex = u.KeepIndex; return true;
+        u.RulePart = k.Part; u.RuleIndex = k.Index; return true;
     }
 }
 
 public partial struct UnitFrame
 {
-    /// <summary>Seconds left of the rule it is keeping up, or zero.</summary>
+    /// <summary>Seconds left of the rule it is following, if that is one it keeps up, or zero.</summary>
     public float Kept;
     /// <summary>Where its player last sent it.</summary>
     public Vector2 Spot;

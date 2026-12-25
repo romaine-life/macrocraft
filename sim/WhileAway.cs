@@ -260,7 +260,7 @@ public sealed class WhileAway
         return new(had, open ? Health(w) : left, dealt, lost, through, w.Winner >= 0);
         float Health(World x) => x.Units.Where(u => squad.Contains(u.Id) && u.Kind.IsSoldier()).Sum(u => u.Hp);
         // Whatever else the unit was in the middle of goes on.
-        static void Leave(Unit u, Package less) { Rule? Now(Part part, int i) => i >= 0 && i < less[part].Count && less[part][i].On ? less[part][i] : null; if (Now(u.RulePart, u.RuleIndex) == null) u.RuleIndex = -1; if (u.Keeping != null) u.Keeping = Now(u.KeepPart, u.KeepIndex); u.Package = less; }
+        static void Leave(Unit u, Package less) { Rule? Now(Part part, int i) => i >= 0 && i < less[part].Count && less[part][i].On ? less[part][i] : null; if (Now(u.RulePart, u.RuleIndex) == null) u.RuleIndex = -1; Same(ref u.Keep); Same(ref u.KeepReflex); u.Package = less; void Same(ref Upkeep k) { if (k.Rule != null) k.Rule = Now(k.Part, k.Index); } }
     }
 
     /// <summary>The share of the squad's hits in these seconds that came from shots started by the rule.</summary>

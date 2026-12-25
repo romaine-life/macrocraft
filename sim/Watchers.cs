@@ -17,7 +17,7 @@ public sealed partial class World
         for (int k = 0; k < 2; k++, part = part == Part.Attack ? Part.LeftAlone : Part.Attack) { var l = p[part]; for (at = 0; at < l.Count; at++) if (IsRest(l[at])) return l[at]; } return null;
     }
     /// <summary>Seconds this unit is an easy target: worn out by a charge, or resting because it has stopped believing somebody.</summary>
-    public static float OffGuard(Unit u) => u.Worn > 0 ? u.Worn : u.Keeping is { } r && IsRest(r) ? MathF.Max(0, u.KeepLeft) : 0;
+    public static float OffGuard(Unit u) => u.Worn > 0 ? u.Worn : u.Keep.Rule is { } r && IsRest(r) ? MathF.Max(0, u.Keep.Left) : 0;
     /// <summary>How much a watcher still believes that they are coming: 1 at first, less each time they turn back, 0 while it rests. Null for anybody else.</summary>
     public float? Belief(Unit u)
     {
@@ -30,7 +30,7 @@ public sealed partial class World
     /// </summary>
     public void Lull(int team, bool on)
     {
-        if (on) { foreach (var u in Units) if (u.Team == team && OffGuard(u) > 0) u.KeepLeft = MathF.Max(u.KeepLeft, .5f); return; }
+        if (on) { foreach (var u in Units) if (u.Team == team && OffGuard(u) > 0) u.Keep.Left = MathF.Max(u.Keep.Left, .5f); return; }
         bool near = false; foreach (var u in Units) if (u.Team == team && !u.Lulled && RestRule(u) != null) foreach (var e in Units) if (e.Team != team && !e.S.Building && Gap(u, e) <= u.S.Range) { near = true; break; } if (!near) return;
         foreach (var u in Units) if (u.Team == team && !u.Lulled && RestRule(u, out var part, out int at) is { } r) { u.Lulled = true; u.Fire = null; KeepAt(u, r, part, at); }
     }

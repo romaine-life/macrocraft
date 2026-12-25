@@ -20,7 +20,7 @@ public sealed partial class World
         {
             if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
             if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); return; }
-            if (u.Keeping != null && StillAt(u)) { StayNear(u); return; }
+            if (StillAt(u)) { StayNear(u); return; }
             if (near != null)
             {
                 if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
@@ -94,7 +94,7 @@ public sealed partial class World
     /// <param name="far">Nobody is in sight: skip rules that do not look elsewhere, until one that does has picked a target.</param>
     bool Run(Unit u, List<Rule> rules, Part part, bool aiming, bool far = false)
     {
-        Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null;
+        Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null; var kept = KeptIn(u, part);
         bool aimed = target != null;
         target ??= Handy(u);
         for (int i = 0; i < rules.Count; i++)
@@ -103,14 +103,14 @@ public sealed partial class World
             if (r.IsAim && (aimed || aiming)) continue;
             if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) continue;
             // A reflex it is keeping up goes on, whatever its conditions say by now.
-            bool ok = true; if (!ReferenceEquals(r, u.Keeping)) foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
+            bool ok = true; if (!ReferenceEquals(r, kept)) foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
             if (!ok) continue;
             if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; far = false; u.AimIndex = i; } continue; }
             if (target != null) u.Target = target.Id;
             if (Do(u, r, target))
             {
                 if (aiming) { u.Phase = Phase.Ready; u.Reload = 0; }
-                u.RulePart = part; u.RuleIndex = i; if (r.For > 0 && !ReferenceEquals(r, u.Keeping)) KeepAt(u, r, part, i); return true;
+                u.RulePart = part; u.RuleIndex = i; if (r.For > 0 && !ReferenceEquals(r, kept)) KeepAt(u, r, part, i); return true;
             }
         }
         // No Do rule applied, but the choice of target still holds for whatever the unit does by itself.

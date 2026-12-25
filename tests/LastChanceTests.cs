@@ -49,6 +49,22 @@ public class LastChanceTests
         }
     }
 
+    /// <summary>The simulated player above has no rules that are kept up for a while, so those get a test of their own: a copy taken in the middle of one carries on with it.</summary>
+    [Theory, InlineData(UnitKind.Rifle, UnitKind.Brawler), InlineData(UnitKind.Brawler, UnitKind.Rifle), InlineData(UnitKind.Lobber, UnitKind.Runner)]
+    public void ACopyGoesOnWithARuleThatIsBeingKeptUp(UnitKind mine, UnitKind theirs)
+    {
+        // Once hurt they leave for three seconds, and a reflex of its own takes them out of it for one and a half.
+        var p = Packages.CatchBreath(); p.Reflexes.Add(new(Act.BackAway, C(Cond.EnemyWithin, 1), C(Cond.HealthBelow, 80)) { Value = 4, For = 1.5f }); int kept = 0; var copies = new List<World>();
+        var s = new Scenario { Width = 60, Height = 40, TimeLimit = 40, Squads = [new(0, mine, 9, 16, 20) { Group = 1, Package = p }, new(1, theirs, 9, 34, 20) { Attack = new(12, 20), Package = Packages.Chaser() }] };
+        var w = s.Build(new Tuning()); w.Issue(new(0, OrderKind.Attack, Mine(w), new(34, 20)));
+        while (w.Winner < 0)
+        {
+            if (w.Tick % 10 == 5 && w.Units.Any(u => u.Keep.Rule != null || u.KeepReflex.Rule != null)) { kept++; copies.Add(w.Fork()); } if (copies.Count > 12) copies.RemoveAt(0);
+            w.Step(); foreach (var c in copies) { c.Step(); if (Print(c) != Print(w)) Assert.Fail($"A copy went another way at {w.Tick}."); }
+        }
+        Assert.True(kept > 3, $"Only {kept} copies were made while a rule was kept up.");
+    }
+
     // ---------------------------------------------------------------- giving the old orders again
 
     /// <summary>A lost fight in which the squad is woken up at one second instead, up to just after the tick given.</summary>

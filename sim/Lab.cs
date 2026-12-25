@@ -217,7 +217,8 @@ public sealed class LabRun
     static void Trade(Unit u, Package? p)
     {
         int Now(Part part, int i) => u.Package is not { } was || p == null || i < 0 || i >= was[part].Count ? -1 : i < p[part].Count && Says(p[part][i]) == Says(was[part][i]) ? i : p[part].FindIndex(r => Says(r) == Says(was[part][i]));
-        (u.RuleIndex, u.AimIndex) = (Now(u.RulePart, u.RuleIndex), Now(u.RulePart, u.AimIndex)); if (u.Keeping != null) { u.KeepIndex = Now(u.KeepPart, u.KeepIndex); u.Keeping = u.KeepIndex < 0 ? null : p![u.KeepPart][u.KeepIndex]; } u.Package = p;
+        (u.RuleIndex, u.AimIndex) = (Now(u.RulePart, u.RuleIndex), Now(u.RulePart, u.AimIndex)); Same(ref u.Keep); Same(ref u.KeepReflex); u.Package = p;
+        void Same(ref Upkeep k) { if (k.Rule == null) return; k.Index = Now(k.Part, k.Index); if (k.Index < 0) k = default; else k.Rule = p![k.Part][k.Index]; }
     }
     static string Says(Rule r) => new Package { Attack = { r } }.ToJson();
     public LabResult Result()
