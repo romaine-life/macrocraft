@@ -91,6 +91,8 @@ public static class Ui
     public static Control Portrait(Macrocraft.Sim.UnitKind kind, int team = 0, float size = 48) => UnitPicture.Framed(kind, team, size);
     /// <summary>An army as a row of pictures, with how many of each kind.</summary>
     public static HBoxContainer Army(IEnumerable<(Macrocraft.Sim.UnitKind Kind, int Count)> who, int team = 0, float size = 48) => UnitPicture.Row(who, team, size);
+    /// <summary>The same for the soldiers of these squads, those under a captain with his flag.</summary>
+    public static HBoxContainer Army(IEnumerable<Macrocraft.Sim.Squad> squads, int team, float size = 48) => UnitPicture.Row(squads, team, size);
     public static T With<T>(this T parent, params Node[] kids) where T : Node { foreach (var k in kids) parent.AddChild(k); return parent; }
     public static T Fill<T>(this T c) where T : Control { c.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; return c; }
     public static T Full<T>(this T c) where T : Control { c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); return c; }

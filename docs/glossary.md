@@ -91,3 +91,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Against everyone**: a test of one package, run by one kind of unit, against eleven sorts of enemy that cost about the same.
 - **Fight it yourself** (lab): play the fight on the lab's screen by hand, with the packages from the lab. A matchup of your own never counts as a campaign win.
 - **New units** (lab): the packages a base plan hands to what it trains, listed beside the squads.
+- **Captain**: a soldier who leads his squad with a flag and a horn. He is bigger, wears a great helm, and stands on a second, brass ring.
+- **Flag**: what a captain carries over his men, and what he is waiting for. **Hound**: a long torn pale pennant with a running hound; he charges when you give ground. **Ram**: a heavy dark square with a ram's skull; he charges when you stand your ground.
+- **Horn**: what a captain lifts to his mouth half a second before he charges. His animal stands in the air over him while it is up. It dies with him.
+- **Charge**: a few seconds in which a captain's whole squad runs and strikes much faster.
+- **Worn out**: what a squad is after a charge: slow, bent and grey. A yellow ring round each of them runs down like a clock.

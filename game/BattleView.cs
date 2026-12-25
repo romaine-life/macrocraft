@@ -12,7 +12,7 @@ public partial class BattleView : Node3D
 
     sealed class UnitView
     {
-        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public float Blast; public Vector3 BlastAt; public bool Marked; public Vector3 Push = Vector3.Right;
+        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public float Blast; public Vector3 BlastAt; public bool Marked; public Vector3 Push = Vector3.Right; public Command? Lead; public float Rush, Tired, Lung, Gasp, WornFor;
         public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; M.Body.SetInstanceShaderParameter("flash", f); M.Arm.SetInstanceShaderParameter("flash", f); M.Base.SetInstanceShaderParameter("flash", MathF.Min(f, 0)); }
     }
     sealed class Fallen { public UnitView V = null!; public float T; public float Force; public Vector3 From, Axis; public Basis Start; }
@@ -94,7 +94,7 @@ public partial class BattleView : Node3D
     public void MarkPath(V2 a, V2 b, Color c, float wide = .07f) => _fx.MarkPath(W(a, .045f), W(b, .045f), c, wide);
 
     /// <summary>Forget everything in flight, for jumping around a replay.</summary>
-    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
+    public void Reset() { foreach (var f in _fallen) f.V.M.Root.QueueFree(); _fallen.Clear(); foreach (var (f, _, _) in _lost) f.QueueFree(); _lost.Clear(); _fx.Clear(); foreach (var v in _views.Values) { v.Kick = v.Flash = v.Pulse = v.Raise = 0; v.Tint(0); } _shake = 0; _jumped = true; }
 
     /// <param name="k">How far from a to b. Below zero means b was brought forward for an order: everyone else is still on the way from <paramref name="older"/> to a.</param>
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
@@ -112,8 +112,8 @@ public partial class BattleView : Node3D
             if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = PackageTint?.Invoke(f.Package) ?? (f.Package == null ? new("e8eef2") : Ui.Accent); }
             v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
-            if (!building) Pose(v, f, moving, dt); else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
-            if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
+            if (!building) { Pose(v, f, moving, dt); PoseHeart(v, f, moving, dt); } else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
+            if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : v.Tired > 0 ? -.5f * v.Tired : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
             bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
             // A thin ring in the package's colour, so squads can be told apart by what they are running.
@@ -122,8 +122,8 @@ public partial class BattleView : Node3D
             else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : new("ff8a66", .85f), .07f, .3f, 1);
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
-        _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
-        Topple(dt); DrawShells(b, k); DrawAbilities(b, k); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
+        _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { Lower(_views[id]); _views[id].M.Root.QueueFree(); _views.Remove(id); }
+        Topple(dt); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
         _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
     }
 
@@ -175,8 +175,8 @@ public partial class BattleView : Node3D
 
     public void Play(Frame f, bool sound)
     {
-        if (sound) Music.Feel(f);
-        foreach (var e in f.Events) if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
+        if (sound) Music.Feel(f); HearHearts(f, sound);
+        foreach (var e in f.Events) if (e.Kind is EvKind.HornRaised or EvKind.HornBlown) PlayHorn(e, sound); else if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;
             case EvKind.Shot:
@@ -209,7 +209,7 @@ public partial class BattleView : Node3D
             case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
             case EvKind.Death:
             {
-                if (!_views.Remove(e.Unit, out var v)) break; if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
+                if (!_views.Remove(e.Unit, out var v)) break; if (v.Lead != null) { Lower(v); if (sound && v.M.Root.Visible) Say("flagdown", e.A, .8f); } if (!v.M.Root.Visible) { v.M.Root.QueueFree(); break; } var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
                 bool blast = v.Blast > 0; if (blast) { var from = v.At - v.BlastAt; from.Y = 0; if (from.LengthSquared() > .01f) v.Push = from.Normalized(); }
                 if (v.Marked) { v.Marked = false; v.M.Body.SetInstanceShaderParameter("mark", 0f); v.M.Arm.SetInstanceShaderParameter("mark", 0f); }
                 _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized(), Force = big ? 0 : blast ? 1.6f : .6f }); int n = big ? 46 : 8; var chest = v.At + new Vector3(0, .65f, 0);
@@ -228,7 +228,7 @@ public partial class BattleView : Node3D
         {
             case EvKind.Shot: _fx.Beam(W(e.A, .82f), W(e.B, .72f), new("ffd0a0"), .045f, .085f, 2.2f); break;
             case EvKind.ShellLanded: _fx.Scorch(W(e.A, .02f), e.Value * .95f, 12); break;
-            case EvKind.Death: if (_views.Remove(e.Unit, out var v)) v.M.Root.QueueFree(); break;
+            case EvKind.Death: if (_views.Remove(e.Unit, out var v)) { Lower(v); v.M.Root.QueueFree(); } break;
         }
     }
 

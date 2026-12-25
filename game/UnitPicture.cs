@@ -4,32 +4,39 @@ namespace Macrocraft.Game;
 /// <summary>Pictures of the miniatures themselves. Each kind is photographed once for each side, and every screen shares the result.</summary>
 public static class UnitPicture
 {
-    const int Side = 256; static readonly Dictionary<(UnitKind, int), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
+    const int Side = 256; static readonly Dictionary<(UnitKind, int, Flag), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team, Flag Flag)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
 
     /// <summary>The picture alone, on a clear background. The very first time it is asked for it stays blank for a frame or two, then fills in by itself.</summary>
-    public static Texture2D Of(UnitKind kind, int team = 0)
+    /// <param name="flag">Shows him as the captain who carries this flag.</param>
+    public static Texture2D Of(UnitKind kind, int team = 0, Flag flag = Flag.None)
     {
-        if (All.TryGetValue((kind, team), out var t)) return t;
-        using var blank = Image.CreateEmpty(Side, Side, true, Image.Format.Rgba8); t = All[(kind, team)] = ImageTexture.CreateFromImage(blank); Waiting.Enqueue((kind, team));
+        if (All.TryGetValue((kind, team, flag), out var t)) return t;
+        using var blank = Image.CreateEmpty(Side, Side, true, Image.Format.Rgba8); t = All[(kind, team, flag)] = ImageTexture.CreateFromImage(blank); Waiting.Enqueue((kind, team, flag));
         if (!_busy) { _busy = true; Callable.From(Shoot).CallDeferred(); } return t;
     }
 
     /// <summary>The picture in a dark steel frame with its side's colour along the bottom.</summary>
-    public static Control Framed(UnitKind kind, int team, float size)
+    public static Control Framed(UnitKind kind, int team, float size, Flag flag = Flag.None)
     {
         var frame = new PanelContainer { CustomMinimumSize = new(size, size), MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, ClipContents = true };
         var box = Ui.Box(Ui.Inset, 0, 2, Ui.Line); box.BorderWidthBottom = size < 40 ? 2 : 3; box.BorderColor = team == 0 ? Ui.Mine : Ui.Theirs; box.BorderWidthLeft = box.BorderWidthRight = box.BorderWidthTop = 0; box.ContentMarginBottom = box.BorderWidthBottom; frame.AddThemeStyleboxOverride("panel", box);
         frame.AddChild(new TextureRect { Texture = _back ??= new GradientTexture2D { Width = 4, Height = 64, FillFrom = new(0, 0), FillTo = new(0, 1), Gradient = new() { Offsets = [0, 1], Colors = [new("0b0e12"), new("242d36")] } }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore });
-        frame.AddChild(new TextureRect { Texture = Of(kind, team), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore }); return frame;
+        frame.AddChild(new TextureRect { Texture = Of(kind, team, flag), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore });
+        if (flag != Flag.None) { var t = FlagArt.Icon(flag, team); float high = MathF.Max(17, size * .44f); frame.AddChild(new TextureRect { Texture = t, CustomMinimumSize = new(high * t.GetWidth() / t.GetHeight(), high), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore }); }
+        return frame;
     }
 
     /// <summary>One picture for each kind, with how many there are.</summary>
-    public static HBoxContainer Row(IEnumerable<(UnitKind Kind, int Count)> who, int team, float size)
+    public static HBoxContainer Row(IEnumerable<(UnitKind Kind, int Count)> who, int team, float size) => Row(who.Select(w => (w.Kind, w.Count, Flag.None)), team, size);
+    /// <summary>The soldiers of one side, those under a captain with his flag.</summary>
+    public static HBoxContainer Row(IEnumerable<Squad> squads, int team, float size) => Row(squads.Where(q => q.Team == team && q.Kind.IsSoldier()).GroupBy(q => (q.Kind, q.Captain)).Select(g => (g.Key.Kind, g.Sum(q => q.Count), g.Key.Captain)), team, size);
+    /// <summary>One picture for each kind and flag, with how many there are.</summary>
+    public static HBoxContainer Row(IEnumerable<(UnitKind Kind, int Count, Flag Flag)> who, int team, float size)
     {
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", (int)(size / 9));
-        foreach (var (kind, n) in who)
+        foreach (var (kind, n, flag) in who)
         {
-            var f = Framed(kind, team, size); row.AddChild(f); f.TooltipText = $"{n} {(n == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}"; f.MouseFilter = Control.MouseFilterEnum.Pass;
+            var f = Framed(kind, team, size, flag); row.AddChild(f); f.TooltipText = $"{n} {(n == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}" + (flag == Flag.None ? "" : "\n" + Flags.Says(flag)); f.MouseFilter = Control.MouseFilterEnum.Pass;
             var l = Ui.Label(n.ToString(), Math.Max(14, (int)(size * .32f)), Colors.White); l.HorizontalAlignment = HorizontalAlignment.Right; l.VerticalAlignment = VerticalAlignment.Bottom; l.SizeFlagsVertical = Control.SizeFlags.Fill; l.MouseFilter = Control.MouseFilterEnum.Ignore; l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .9f)); l.AddThemeConstantOverride("outline_size", 6);
             var pad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; pad.AddThemeConstantOverride("margin_right", 4); f.AddChild(pad.With(l));
         }
@@ -41,18 +48,18 @@ public static class UnitPicture
         // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.
         while (Waiting.Count > 0)
         {
-            var set = new List<((UnitKind, int) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team)));
+            var set = new List<((UnitKind, int, Flag) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team, w.Flag)));
             for (int i = 0; i < 2; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); }
         }
         _busy = false;
     }
-    static SubViewport Studio(UnitKind kind, int team)
+    static SubViewport Studio(UnitKind kind, int team, Flag flag)
     {
         var v = new SubViewport { Size = new(Side, Side), TransparentBg = true, OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; Main.I.AddChild(v);
         v.AddChild(new WorldEnvironment { Environment = _light ??= new() { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("9db2cf"), AmbientLightEnergy = .5f, Sky = BattleView.Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.1f } });
         v.AddChild(new DirectionalLight3D { RotationDegrees = new(-42, -38, 0), LightEnergy = 2.1f, LightColor = new("ffe2bd"), ShadowEnabled = true }); v.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 152, 0), LightEnergy = 1.3f, LightColor = new("8fb4f0") });
-        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; v.AddChild(cam); cam.MakeCurrent(); var m = Models.Build(kind, team, kind.IsBuilding() ? 1.5f : .42f); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); m.Base.MaterialOverride = _calm ??= Calm(); v.AddChild(m.Root); Frame(cam, m); return v;
+        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; v.AddChild(cam); cam.MakeCurrent(); var m = Models.Build(kind, team, kind.IsBuilding() ? 1.5f : .42f); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); m.Base.MaterialOverride = _calm ??= Calm(); v.AddChild(m.Root); if (flag != Flag.None) Models.Blow(Models.Promote(m, kind, team, flag), kind, .8f); Frame(cam, m); return v;
     }
     // The rings under the figures glow in a dark battle. In a picture that only draws the eye away from the figure.
     static ShaderMaterial Calm() { var c = (ShaderMaterial)Models.Paint.Duplicate(); c.SetShaderParameter("glow", .7f); return c; }
@@ -61,7 +68,7 @@ public static class UnitPicture
     static void Frame(Camera3D cam, Models.Mini m)
     {
         cam.LookAtFromPosition(new(0, 3.2f, 6), Vector3.Zero); var b = cam.GlobalBasis; float l = 99, r = -99, lo = 99, hi = -99;
-        foreach (var part in new[] { m.Body, m.Arm }) { if (part.Mesh == null) continue; var box = part.Mesh.GetAabb(); var to = part.GlobalTransform; for (int i = 0; i < 8; i++) { var p = to * box.GetEndpoint(i); float x = p.Dot(b.X), y = p.Dot(b.Y); l = MathF.Min(l, x); r = MathF.Max(r, x); lo = MathF.Min(lo, y); hi = MathF.Max(hi, y); } }
+        foreach (var part in new[] { m.Body, m.Arm }.Concat(m.Body.GetChildren().OfType<MeshInstance3D>())) { if (part.Mesh == null) continue; var box = part.Mesh.GetAabb(); var to = part.GlobalTransform; for (int i = 0; i < 8; i++) { var p = to * box.GetEndpoint(i); float x = p.Dot(b.X), y = p.Dot(b.Y); l = MathF.Min(l, x); r = MathF.Max(r, x); lo = MathF.Min(lo, y); hi = MathF.Max(hi, y); } }
         cam.Size = MathF.Max(r - l, hi - lo) * 1.02f; cam.GlobalPosition = b.X * ((l + r) / 2) + b.Y * ((lo + hi) / 2) + b.Z * 6;
     }
 }

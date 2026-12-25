@@ -23,6 +23,22 @@ public static class Synth
         }
         /// <summary>Struck metal: partials that are not in tune with each other.</summary>
         public Take Ring(float at, float f, float decay, float gain) { float[] m = [1, 1.51f, 2.32f, 3.17f, 4.23f]; for (int k = 0; k < m.Length; k++) Tone(at, f * m[k], f * m[k], 0, decay * (1 + k * .5f), gain / (1 + k * .8f)); return this; }
+        /// <summary>A horn. The harder it is blown the brighter it gets, as real brass does, and a growl makes it shake.</summary>
+        /// <param name="pitch">Pitch at each moment of the note, in Hz.</param>
+        /// <param name="blow">How hard it is blown at each moment, from 0 to 1.</param>
+        public Take Brass(float at, float secs, Func<float, float> pitch, Func<float, float> blow, float gain, float bright, float growl = 0, float rate = 27)
+        {
+            double ph = R(0, 6), gp = 0; float drift = 0, h = 0; int from = (int)(at * Hz), to = Math.Min(D.Length, from + (int)(secs * Hz)); Span<float> amp = stackalloc float[28];
+            for (int i = from; i < to; i++)
+            {
+                float t = (i - from) / (float)Hz, b = Math.Clamp(blow(t), 0, 1), f = pitch(t) * (1 + .004f * MathF.Sin(t * 34) * b); if ((i & 63) == 0) { drift += (R(-1, 1) - drift) * .1f; float cut = bright * (.18f + b * b); for (int k = 0; k < amp.Length; k++) amp[k] = f * (k + 1) > 9000 ? 0 : MathF.Exp(-f * k / cut) / MathF.Sqrt(k + 1); }
+                ph += Math.Tau * f / Hz; gp += Math.Tau * rate * (1 + drift * .3f) / Hz; double c = Math.Cos(ph) * 2, s0 = 0, s1 = Math.Sin(ph), sum = 0; for (int k = 0; k < amp.Length && amp[k] > 1e-3f; k++) { sum += s1 * amp[k]; double n = c * s1 - s0; s0 = s1; s1 = n; }
+                h += (R(-1, 1) - h) * .2f; D[i] += (float)(sum + h * .25 * b) * b * (1 - growl * (.5f + .5f * (float)Math.Sin(gp))) * gain;
+            }
+            return this;
+        }
+        /// <summary>A cast bell: a hum, a strike note and a minor third, as bells have.</summary>
+        public Take Bell(float at, float f, float gain) { (float M, float G, float D)[] p = [(.5f, .5f, 2.2f), (1, 1, 3.4f), (1.19f, .7f, 4.4f), (1.5f, .45f, 5), (2, .8f, 6), (2.74f, .4f, 9), (3.76f, .28f, 13), (5.4f, .16f, 20)]; foreach (var (m, g, d) in p) Tone(at, f * m, f * m, 0, d, gain * g * .4f, .0008f); return Hiss(at, 1500, 7000, 170, gain * .35f); }
         public Take Drive(float k) { for (int i = 0; i < D.Length; i++) D[i] = MathF.Tanh(D[i] * k); return this; }
         public Sound Done(string name, float loud)
         {
@@ -37,6 +53,7 @@ public static class Synth
     }
     public static float Loudest(float[] d) { int w = Math.Min(d.Length, Hz / 20); double sum = 0, best = 0; for (int i = 0; i < d.Length; i++) { sum += d[i] * (double)d[i]; if (i >= w) sum -= d[i - w] * (double)d[i - w]; best = Math.Max(best, sum); } return (float)Math.Sqrt(best / w); }
 
+    static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     /// <summary>Sounds named "shot", "shot2", ... are takes of the same sound, picked at random.</summary>
     public static IEnumerable<Sound> All()
     {
@@ -60,6 +77,20 @@ public static class Synth
         yield return new Take(.95f, 116).Tone(0, 62, 118, 5, 2.6f, .7f, .08f, .5f).Tone(0, 93, 178, 5, 2.8f, .4f, .1f, .4f).Tone(0, 124.7f, 237, 5, 3, .3f, .1f, .3f).Hiss(0, 300, 1400, 4, .15f, .1f).Drive(1.3f).Done("fieldup", .2f);
         yield return new Take(.6f, 117).Tone(0, 178, 60, 7, 6, .7f, .004f, .5f).Tone(0, 119, 41, 7, 6, .4f, .004f, .4f).Hiss(0, 300, 1200, 14, .2f).Done("fielddown", .18f);
         for (int i = 0; i < 2; i++) { var t = new Take(.6f, 118 + i); float f = i == 0 ? 659.3f : 784; yield return t.Tone(0, f, f, 0, 7, .3f, .02f, .15f).Tone(.07f, f * 1.5f, f * 1.5f, 0, 8, .22f, .02f, .1f).Tone(0, f / 4, f / 4, 0, 6, .3f, .03f, .3f).Hiss(0, 3500, 9000, 12, .12f, .03f).Done(N("mend", i), .1f); }
+
+        // Captains. The horn going up is short, rising and bright, in the gap between gunfire and explosions, so it cuts through both.
+        yield return new Take(.62f, 130).Ring(0, 1175, 13, .30f).Brass(0, .56f, t => 146.8f + 146.8f * Ease(t / .34f), t => .25f + .95f * Ease(t / .3f), .62f, 2600, .12f, 31).Brass(.02f, .54f, t => 220 + 220 * Ease(t / .34f), t => .9f * Ease(t / .3f), .34f, 3000).Drive(1.3f).Done("horn", .24f);
+        // Hounds: a hunting call that leaps a fifth and turns into a howl. Rams: one deep note, two of them rubbing against each other, over drums.
+        yield return new Take(1.75f, 131).Brass(0, 1.7f, t => (t < .16f ? 146.8f : 220 * (1 + .06f * Ease((t - .5f) / .5f) - .2f * Ease((t - 1.05f) / .6f))) * (1 + .012f * Ease((t - .4f) / .4f) * MathF.Sin(t * 36)), t => Ease(t / .03f) * (t < .16f ? .8f : 1) * (1 - Ease((t - 1.1f) / .58f)), .8f, 2500, .30f, 33).Brass(.16f, 1.5f, t => 110 * (1 - .15f * Ease((t - .9f) / .6f)), t => Ease(t / .05f) * (1 - Ease((t - .95f) / .5f)), .75f, 1500, .35f, 29).Brass(.18f, 1.4f, t => 331.5f * (1 + .05f * Ease((t - .45f) / .5f) - .18f * Ease((t - .95f) / .5f)), t => .75f * Ease(t / .12f) * (1 - Ease((t - .8f) / .55f)), .28f, 2600, .2f, 37).Tone(0, 130, 52, 22, 9, .9f).Hiss(0, 100, 900, 22, .5f).Drive(1.5f).Done("hound", .32f);
+        yield return new Take(2.2f, 132).Brass(0, 2.1f, t => 73.4f * (1 - .03f * Ease((t - 1.3f) / .8f)), t => (.45f + .55f * Ease(t / .45f)) * Ease(t / .06f) * (1 - Ease((t - 1.35f) / .7f)), .9f, 1500, .48f, 22).Brass(.02f, 2.1f, t => 74.6f * (1 - .03f * Ease((t - 1.3f) / .8f)), t => (.4f + .6f * Ease(t / .5f)) * Ease(t / .08f) * (1 - Ease((t - 1.3f) / .7f)), .75f, 1300, .4f, 25).Brass(.25f, 1.7f, t => 110, t => .8f * Ease(t / .4f) * (1 - Ease((t - .95f) / .6f)), .35f, 1700, .3f, 19).Tone(0, 104, 36, 16, 5.5f, 1.5f, .002f, .3f).Hiss(0, 60, 700, 16, .8f).Tone(.52f, 98, 36, 16, 5.5f, 1.2f, .002f, .3f).Hiss(.52f, 60, 700, 16, .6f).Drive(1.6f).Done("ram", .34f);
+        // Many throats at once: rough voices around the open vowel of a shout, over feet.
+        for (int i = 0; i < 2; i++) { var t = new Take(1.3f, 134 + i); for (int k = 0; k < 7; k++) { float f = t.R(105, 185), rise = t.R(.06f, .2f), end = t.R(.55f, .85f), wob = t.R(3, 7), at = t.R(0, .09f); t.Brass(at, 1.15f, x => f * (1 + .22f * Ease(x / .25f) - .2f * Ease((x - .5f) / .6f) + .02f * MathF.Sin(x * wob * 6)), x => Ease(x / rise) * (1 - Ease((x - end + .3f) / .55f)), .3f, 1900, .45f, t.R(38, 60)); } yield return t.Hiss(0, 550, 1300, 3.4f, .55f, .12f).Hiss(0, 2000, 3400, 5, .16f, .12f).Hiss(0, 60, 260, 3, .5f, .1f).Drive(1.6f).Done(N("roar", i), .22f); }
+        // Worn out: the squad breathes out, plates sag and knock.
+        for (int i = 0; i < 2; i++) { var t = new Take(1.0f, 138 + i); t.Hiss(0, 350, 1500, 4.6f, .8f, .13f).Hiss(.03f, 1600, 3400, 7, .2f, .12f).Brass(.02f, .6f, x => 118 - 36 * Ease(x / .5f), x => .55f * Ease(x / .1f) * (1 - Ease((x - .2f) / .35f)), .3f, 900, .3f, 40); for (int k = 0; k < 6; k++) t.Ring(t.R(.12f, .55f), t.R(420, 900), 34, t.R(.05f, .12f)); yield return t.Done(N("spent", i), .13f); }
+        // A captain and his flag go down: cloth, a long pole, one low drum.
+        yield return new Take(1.1f, 141).Hiss(0, 250, 1600, 7, .5f, .05f).Tone(.16f, 210, 150, 24, 30, .8f, .001f, .45f).Hiss(.16f, 500, 3200, 70, .7f).Tone(.29f, 180, 140, 24, 36, .5f, .001f, .45f).Hiss(.29f, 500, 3000, 90, .4f).Ring(.17f, 640, 12, .22f).Tone(.16f, 92, 40, 14, 5, 1.1f, .002f, .25f).Drive(1.3f).Done("flagdown", .26f);
+        // Somebody is through the gate: timber bursting, then the alarm bell.
+        for (int i = 0; i < 2; i++) { var t = new Take(1.7f, 143 + i); t.Hiss(0, 900, 6000, 60, 1.1f).Tone(0, 160, 58, 26, 15, 1.2f, .001f, .4f).Hiss(.01f, 200, 1500, 26, .8f); for (int k = 0; k < 9; k++) { float at = t.R(.01f, .22f), f = t.R(260, 620); t.Hiss(at, 900, 5200, 170, t.R(.2f, .6f)).Tone(at, f, f * .8f, 30, 60, .25f, .001f, .5f); } t.Bell(.20f, 587.3f, .75f).Bell(.50f, 587.3f, .7f).Bell(.80f, 587.3f, .62f); yield return t.Drive(1.25f).Done(N("gate", i), .26f); }
 
         // Interface. Quiet and low: a small steel latch, felt more than heard. The full thud is kept for swapping packages.
         yield return new Take(.1f, 90).Tone(0, 200, 108, 50, 52, .9f, .001f, .35f).Tone(0, 390, 340, 30, 80, .4f).Hiss(0, 700, 3200, 170, .7f).Drive(1.1f).Done("click", .14f);
