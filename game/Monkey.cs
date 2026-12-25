@@ -9,16 +9,17 @@ public partial class AutoPlay
 
     async void Monkey(int n, int seed)
     {
-        var r = new Random(seed); var held = new List<(ulong Until, string Key)>(); var seen = new SortedDictionary<string, int>(); int away = 0; var fights = Campaign.All.Concat(Challenges.All).ToList();
+        var r = new Random(seed); var held = new List<(ulong Until, string Key)>(); var seen = new SortedDictionary<string, int>(); int away = 0, shut = 0; var fights = Campaign.All.Concat(Challenges.All).ToList();
         for (int i = 0; i < n && IsInsideTree(); i++)
         {
             string at = Main.I.Current?.GetType().Name ?? "nothing"; seen[at] = seen.GetValueOrDefault(at) + 1;
-            // Menus are part of it, but it comes back to a fight after a while.
+            // Menus and panels are part of it, but it comes back to the fight after a while.
+            shut = TopLayer() == GetTree().Root ? 0 : shut + 1; if (shut > 15) { shut = 0; Key("Escape", true); Key("Escape", false); }
             if (at == nameof(BattleScreen)) away = 0; else if (++away > 60) { away = 0; Main.I.Fight(fights[r.Next(fights.Count)]); }
             var size = GetViewport().GetVisibleRect().Size; Vector2 Spot() => new(r.NextSingle() * size.X, r.NextSingle() < .5f ? size.Y * (.75f + .25f * r.NextSingle()) : r.NextSingle() * size.Y); var p = Spot(); int what = r.Next(100);
             if (what < 55)
             {
-                string key = r.Next(20) == 0 ? "Escape" : Keys.Map[KeyMap.Actions[r.Next(KeyMap.Actions.Length)].Id], mod = r.Next(8) switch { 0 => "Ctrl+", 1 => "Shift+", 2 when r.Next(2) == 0 => "Alt+", _ => "" };
+                var act = KeyMap.Actions[r.Next(KeyMap.Actions.Length)]; if ((act.Fixed || act.Id == "restart") && r.Next(5) > 0) continue; string key = r.Next(30) == 0 ? "Escape" : Keys.Map[act.Id], mod = r.Next(8) switch { 0 => "Ctrl+", 1 => "Shift+", 2 when r.Next(2) == 0 => "Alt+", _ => "" };
                 Key(mod + key, true); held.Add((Time.GetTicksMsec() + (ulong)r.Next(20, 700), mod + key));
             }
             else if (!All<Button>().Any(b => HandsOff.Any(Says(b).Contains) && b.GetGlobalRect().Grow(4).HasPoint(p)))
