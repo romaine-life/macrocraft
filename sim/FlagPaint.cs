@@ -92,6 +92,7 @@ public static class FlagPaint
             // Mending is about friends, so there is no enemy on this one.
             case Sign.Beam: m.Add(Either(Box(x, y, 2.7f, 8.2f * k), Box(x, y, 8.2f * k, 2.7f))); dot = null; break;
             case Sign.Field: for (int i = 0; i < 3; i++) m.Add(Arc(p.Left - 1.5f, y, 6.6f + i * 6.4f, 2.9f, -46 + i * 5, 46 - i * 5)); break;
+            case Sign.Horn: float bx = p.Left + 9.4f, by = y - 6.2f; m.Add(Either(Either(Arc(bx, by, 9.4f, 2.3f, 100, 176), Arc(bx, by, 9.6f, 3.8f, 52, 125)), Poly((bx + 3.8f, by + 6.4f), (bx + 7.4f, by + 10.6f), (bx + 16, by + 3.4f), (bx + 11.2f, by - 2.6f)))); break;
             default: dot = null; break;
         }
         if (p.Pips) for (int i = 0; i < 3; i++) m.Add(Box(p.Left + p.Step * (i + .5f), s.Reflex ? 21.9f : 22.4f, 1.4f, 1.4f)); return (m, dot);
@@ -153,6 +154,7 @@ public static class FlagPaint
             case Sign.Hook: l.Add("A hook: it throws hooks."); break;
             case Sign.Beam: l.Add("A cross: it mends friends."); break;
             case Sign.Field: l.Add("Waves: it raises its jamming field."); break;
+            case Sign.Horn: l.Add("A horn: it blows your captain's horn."); break;
         }
         if (s.Apart && s.Main != Sign.Stands) l.Add("Three small squares: they keep apart."); if (s.Reflex) l.Add("A border: it has a reflex."); if (s.Own) l.Add("A notch at the end: it's your own."); return l;
     }

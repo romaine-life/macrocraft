@@ -62,7 +62,7 @@ public class PackageSignTests
 /// <summary>The painted flags, looked at as pixels at the sizes they have on screen.</summary>
 public class FlagPaintTests
 {
-    static readonly PackageSign[] Signs = [.. Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).Append(Packages.Bait()).Append(Packages.Wall()).Append(new Package()).Append(null).Select(PackageSign.Of).Distinct()];
+    static readonly PackageSign[] Signs = [.. Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).Append(Packages.Bait()).Append(Packages.Wall()).Append(Packages.SoundTheCharge()).Append(new Package()).Append(null).Select(PackageSign.Of).Distinct()];
     static (byte R, byte G, byte B, byte A)[] Pixels(PackageSign s, float k, FlagLook look = FlagLook.Ours) { var p = FlagPaint.Paint(s, 0x56cdb9, k, look); var (w, h) = FlagPaint.Size(k); Assert.Equal(w * h * 4, p.Length); return Enumerable.Range(0, w * h).Select(i => (p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3])).ToArray(); }
 
     /// <summary>

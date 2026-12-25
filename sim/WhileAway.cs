@@ -319,7 +319,7 @@ public static class AwayWords
         Act.Shoot => Aimed(aim), Act.ShootInRange => close ? "hit whoever was in reach" : "fired at whoever was in range", Act.ShootAhead => "fired where they would dodge", Act.ShootStraight => "fired straight at them", Act.Chase => "closed in", Act.BackAway => "backed away",
         Act.BackToSquad => "pulled back together", Act.BackToStart => "ran back to where it started", Act.HoldStill => "held still", Act.Dodge => "jumped out of the way", Act.Surround => "spread round them and attacked", Act.Regroup => "waited for everyone to gather", Act.Spread => "spread out", Act.Flank => "circled behind them", Act.Continue => "kept going",
         Act.ThrowHook => "threw its hooks", Act.ThrowHookAhead => "threw its hooks where they were heading", Act.Sidestep => "stepped out of the way", Act.LightFuse => "lit its fuses", Act.MendWorst => "mended whoever was worst off", Act.MendNearest => "mended whoever was nearest", Act.MendType => $"mended its {RuleText.KindWord("ks", r.Type)}", Act.MendSame => "kept mending the same friend",
-        Act.RaiseField => "raised its field", Act.LowerField => "lowered its field", Act.BackToSpot => "turned back", Act.GetInFront => "cut them off", _ => null
+        Act.RaiseField => "raised its field", Act.LowerField => "lowered its field", Act.BackToSpot => "turned back", Act.GetInFront => "cut them off", Act.BlowHorn => "blew its horn", _ => null
     };
     /// <summary>Attacking is told by who was attacked first, because that is what the player chose.</summary>
     static string Aimed(Rule? aim) => aim?.Do switch
