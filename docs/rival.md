@@ -13,7 +13,7 @@ The score sheet keeps both sides of the race: what they changed after each round
 
 Before any new unit takes the field, the first round included, they try a couple of dozen ways of running it, all in their own style, against the packages everybody starts with. They bring the one that makes the closest fight, so no round is handed to anybody, whatever the units are worth after the next change of numbers. What they settled on is not told: the page says the unit is new, and you find out by meeting it. The lab keeps to that too: until you have met a unit, it only has a guess there, the package everybody starts with.
 
-If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. A take-over from the replay is practice and never counts. So does closing the game during a round: the match is saved as the round starts, and on return the page says that the round went to them.
+If a round is still going after 90 seconds, whoever has more left takes it. Within 5% is level, and nobody scores. For the last 20 seconds the screen says who would take it as it stands. They give up earlier once hardly anything of theirs is left (less than 30% of your strength) and it cost you less than a tenth of yours in 6 seconds, so nobody has to chase the last two shieldbearers round the table. A round that has started counts: giving up or leaving it hands it to them, after asking. So does closing the game, because the match is saved as the round starts, and on return the page says who took it. A take-over from the replay is practice and never counts.
 
 The rounds to win, the rounds between new units, the time limit, when they get bored and how strong a change they look for are in the tuning panel, under Rival. A match keeps the numbers it started with.
 
@@ -71,3 +71,15 @@ Nothing depends on the clock, so the same round always leads to the same thought
 - **Quill** is a trickster. Coin flips, flanks and odd targets, often changes two things at once, and may simply start fighting the way you were seen fighting. Lobbers, then runners, then harpooners.
 
 Each has their own first packages, armies, and moves they would never make (a rule they do not like is not even tried until nothing else helps), so the same player meets three different races.
+
+## Not built yet
+
+**A second package with one moment to change over.** From the second army on, a rival would bring two packages for one kind of unit and say when they switch: "Once their brawlers are down, their rifles stop pressing and start backing off." You would prepare the answer and put it on a key, and press it when they switch. It needs:
+
+- the second package and the moment, as part of the match and of its save file. A few moments are enough: a kind of theirs is gone, half of them are gone, or so many seconds after the first blow;
+- the switch itself, given by `RivalLeader`, so that rounds, practice, the picture in the middle and the lab all play it. Today the leader only gives attack orders;
+- rings in the colour of the package on their units, with a pulse and a sound at the switch. Today only your own units have them;
+- one sentence for the moment, made from the data like the others, and both packages on the page;
+- a search over three things, the first package, the second and the moment, which multiplies the practice fights.
+
+**Noticing a package swapped in the middle of a fight.** They see one way of fighting per round and kind of unit, a mix of both. Looking at each unit before and after its behaviour turns would do it, and it would have to come before the second package, or the copy of you could not answer theirs.

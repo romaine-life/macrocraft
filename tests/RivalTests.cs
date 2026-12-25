@@ -121,6 +121,17 @@ public partial class RivalRoundTests(ITestOutputHelper log)
         }
     }
 
+    /// <summary>They go by what they saw. The same packages look the same again, others do not, and a round in which nobody was seen says nothing either way.</summary>
+    [Fact] public void FightingTheSameWayAgainIsNoticed()
+    {
+        foreach (var who in Names)
+        {
+            var m = RivalMatch.Start(who); m.Take(new() { Warm = true }); Dictionary<UnitKind, Habit> Saw(Package p, ulong start) { var eyes = new Spectator(0, T); RivalFight.Play(m.Scenario(), T, _ => p, m.Theirs.GetValueOrDefault, start, eyes: eyes); return eyes.Habits(); }
+            var a = Saw(Packages.Kite(), 1); var b = Saw(Packages.Kite(), 2); var c = Saw(Packages.Press(), 3); log.WriteLine($"{who}: {RivalMatch.Alike(a, b):0.00} apart with the same package, {RivalMatch.Alike(b, c):0.00} with another");
+            m.Finish(1, a); Assert.Equal(0, m.Same); m.Finish(1, b); Assert.Equal(1, m.Same); m.Finish(1, new()); Assert.Equal(1, m.Same); m.Finish(1, c); Assert.Equal(0, m.Same);
+        }
+    }
+
     /// <summary>Where a player goes is their hands and not their package. Running to a corner first must not look the same as walking straight in or standing still.</summary>
     [Fact] public void GoingOffToOneSideIsNoticed()
     {
