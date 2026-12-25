@@ -31,7 +31,7 @@ public static class Campaign
     static Scenario TwoFronts() => new()
     {
         Id = "two-fronts", Title = "Two fronts", Width = 46, Height = 62, Walls = [new(8, 29.5f, 30, 3)],
-        Brief = "Two squads, two attacks, at the same moment and too far apart to watch both. You can micro one of them. Something has to look after the other.",
+        Brief = "Two squads, two attacks, at the same moment and too far apart to watch both. You can only steer one squad at a time, so a package has to look after the other.",
         Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Space jumps to where you're being hit.",
         Lesson = "Give one squad Kite and send it to attack. Then your hands are free for the other.",
         Given = { Packages.Kite() },
@@ -47,7 +47,7 @@ public static class Campaign
         Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32, Table = TableTop.Dusk,
         Brief = "First brawlers, then rifles, then runners. Backing away beats the first wave and gets you shot by the second.",
         Hint = "Q is Kite, W is Press. Switch as each wave arrives.",
-        Lesson = "Kite the brawlers. Press the rifles, since they out-shoot you if you give ground. Then watch what the runners do.",
+        Lesson = "Use Kite on the brawlers. Switch to Press for the rifles, because backing away from them only gets you shot. Then watch what the runners do.",
         Given = { Packages.Kite(), Packages.Press() },
         Squads =
         {
@@ -87,9 +87,9 @@ public static class Campaign
     static Scenario TheBet() => new()
     {
         Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true,
-        Brief = "Two batteries of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. You can't see where a shell will land until it's too late.",
+        Brief = "Two groups of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. You can't see where a shell will land until it's too late.",
         Hint = "Dodging beats a straight shot. Holding still beats a guess. Rules can remember what the last few shells did.",
-        Lesson = "Try a reflex: dodge if a shell is coming and their last shells were aimed straight. Otherwise stay put.",
+        Lesson = "Add a reflex, which is a rule that can interrupt all the others: dodge if a shell is coming and their last shells were aimed straight. Otherwise stay put.",
         Given = { Packages.Sidestep(), Packages.Press() },
         Squads =
         {
@@ -132,7 +132,7 @@ public static class Campaign
     static Scenario Habits() => new()
     {
         Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, Walls = [new(25, 11, 2.5f, 12)],
-        Brief = "These gunners learn. Dodge twice and they start leading you. So let them learn something that isn't true.",
+        Brief = "These gunners learn. Dodge twice and they start aiming where you're about to go. So teach them something that isn't true.",
         Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
         Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.",
         Given = { Packages.Sidestep(), Packages.Press() },
