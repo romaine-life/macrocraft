@@ -53,7 +53,7 @@ public sealed class Progress(IReadOnlyList<string> ids, IReadOnlySet<string> won
     public static int RulesChanged(IEnumerable<string> then, IEnumerable<Package> now, IEnumerable<Package> shipped)
     {
         // Everything is read back from text, because that rounds numbers a little, and rounding is no change.
-        static Package? Read(string s) => ShareText.Read(s).Package; var from = then.Concat(shipped.Select(ShareText.Write)).Select(Read).OfType<Package>().ToList(); int all = 0;
+        static Package? Read(string s) => ShareText.Read(s).Package; var from = then.OfType<string>().Concat(shipped.Select(ShareText.Write)).Select(Read).OfType<Package>().ToList(); int all = 0;
         foreach (var p in now.Select(p => Read(ShareText.Write(p)) ?? p)) { int best = Enum.GetValues<Part>().Sum(part => p[part].Count); foreach (var q in from) best = Math.Min(best, Differ(q, p)); all += best; }
         return all;
     }

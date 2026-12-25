@@ -32,13 +32,13 @@ public sealed class LastWin
     /// <summary>Which packages the player's soldiers fought with, in order. A key pressed by mistake and taken back within a second is not worth telling.</summary>
     static (List<string>, List<string>) Used(Recording rec)
     {
-        var on = new Dictionary<string, (int From, int Frames)>(); int met = rec.Frames.Count;
+        const int Step = 5; var on = new Dictionary<string, (int From, int Frames)>(); int met = rec.Frames.Count;
         for (int i = 0; i < rec.Frames.Count; i++)
         {
             var f = rec.Frames[i]; if (met > i && f.Events.Any(e => e.Kind is EvKind.Hit or EvKind.Blocked)) met = i;
-            foreach (string n in f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Package?.Name).OfType<string>().Distinct()) on[n] = on.TryGetValue(n, out var had) ? (had.From, had.Frames + 1) : (i, 1);
+            if (i % Step == 0) foreach (string n in f.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Package?.Name).OfType<string>().Distinct()) on[n] = on.TryGetValue(n, out var had) ? (had.From, had.Frames + 1) : (i, 1);
         }
-        var real = on.Where(x => x.Value.Frames >= World.Rate).OrderBy(x => x.Value.From).ToList(); return (real.Where(x => x.Value.From <= met).Select(x => x.Key).ToList(), real.Where(x => x.Value.From > met).Select(x => x.Key).ToList());
+        var real = on.Where(x => x.Value.Frames * Step >= World.Rate).OrderBy(x => x.Value.From).ToList(); return (real.Where(x => x.Value.From <= met).Select(x => x.Key).ToList(), real.Where(x => x.Value.From > met).Select(x => x.Key).ToList());
     }
 
     // ------------------------------------------------------------------ played again

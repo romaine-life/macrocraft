@@ -9,8 +9,8 @@ public static class StillOpen
     /// <summary>The quiet last line of the result card after the third loss, or null as long as it is too early for it.</summary>
     public static Control? Line(BattleScreen b)
     {
-        int at = Campaign.All.ToList().IndexOf(b.Sc); if (at < 0 || Profile.Road.Instead(at) is not { } to) return null; var next = Campaign.All[to]; const int size = 18;
-        string says = to > at ? $"Leave it for now and try {next.Title}." : $"Leave it for now and go back to {next.Title}."; var f = ThemeDB.FallbackFont; float w = MenuParts.Width(f, says, size);
+        int at = Campaign.All.ToList().IndexOf(b.Sc); if (at < 0 || Profile.Road.Instead(at) is not { } to) return null; var next = Campaign.All[to];
+        string says = to > at ? $"Leave it for now and try {next.Title}." : $"Leave it for now and go back to {next.Title}."; var f = ThemeDB.FallbackFont; int size = 18; while (size > 15 && MenuParts.Width(f, says, size) > 420) size--; float w = MenuParts.Width(f, says, size);
         var line = Ui.Btn("", () => Main.I.Fight(next), size); line.SetMeta("says", says); line.CustomMinimumSize = new(w + 30, 30); line.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; Bare(line);
         line.Draw += () =>
         {

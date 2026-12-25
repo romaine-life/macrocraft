@@ -8,7 +8,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class BriefSquads : Drawn
 {
-    const float Head = 28, Row = 37, Gap = 5; /* Kegs without a package are not forgotten: they wait to be sent by hand, and that is often the best way to use them. */ sealed record Squad(int Id, string Who, Package? P, bool None, UnitKind Kind, (Package? P, int N) Rest);
+    const float Head = 27, Row = 34, Gap = 4; /* Kegs without a package are not forgotten: they wait to be sent by hand, and that is often the best way to use them. */ sealed record Squad(int Id, string Who, Package? P, bool None, UnitKind Kind, (Package? P, int N) Rest);
     public BriefSquads(BattleScreen b) : base(b) { Tall(); }
     /// <summary>Only where there is a package to give. The very first try has none, so nothing is said about them there.</summary>
     public static bool Any(BattleScreen b) => !b.Sc.FullBase && b.Slots.Any(p => p != null) && Squads(b).Count > 0;
@@ -28,7 +28,7 @@ public partial class BriefSquads : Drawn
     public (string Says, bool Ready) Start() { var all = Now(); var none = all.Where(q => q.None).Select(q => Cap(q.Id)).ToList(); return (Muster.Start(none, all.Count), none.Count == 0); }
 
     int _tall; void Tall() { int n = Squads(B).Count; if (n == _tall) return; _tall = n; CustomMinimumSize = new(0, Head + n * (Row + Gap) - Gap); }
-    public override void _Process(double d) { base._Process(d); Tall(); }
+    public override void _Process(double d) { base._Process(d); if (IsVisibleInTree()) Tall(); }
 
     /// <summary>Gives a squad the next package on the keys. The first one is what its kind of unit usually runs, if that is there, and after the last one it has none again.</summary>
     void Next(Squad q, int by)
@@ -48,10 +48,10 @@ public partial class BriefSquads : Drawn
         Text(new(w, 19), how, 17, Ui.Dim, -1, HorizontalAlignment.Right);
         for (int i = 0; i < all.Count; i++)
         {
-            var q = all[i]; var r = Lane(i); bool on = B.Groups[q.Id].All(B.Sel.Contains), hot = Over(r); var tint = q.None ? Ui.Accent : q.P == null ? Ui.Dim : B.Tint(q.P); float y = r.Position.Y + 25, right = w - 14;
+            var q = all[i]; var r = Lane(i); bool on = B.Groups[q.Id].All(B.Sel.Contains), hot = Over(r); var tint = q.None ? Ui.Accent : q.P == null ? Ui.Dim : B.Tint(q.P); float y = r.Position.Y + 23.5f, right = w - 14;
             DrawRect(r, hot || on ? Ui.Hover : Ui.Raised with { A = .55f }); DrawRect(r, on ? Ui.Text with { A = .75f } : hot ? new("8499a8") : Ui.Line, false, 1); DrawRect(new(r.Position, new(3, Row)), tint);
             float x = 16 + Text(new(16, y + 1), Cap(q.Id), 22, on ? Colors.White : Ui.Text) + 12; if (B.SlotOf(q.P) is var slot and >= 0) { MenuParts.Cap(this, new(right, r.Position.Y + Row / 2), Key(slot), tint, 15); right -= MenuParts.Width(ThemeDB.FallbackFont, Key(slot), 15) + 14 + 9; }
-            string what = q.None ? "no package yet" : q.P == null ? "on Manual, they wait for you" : q.Rest.N > 0 ? $"{q.P!.Name}, {q.Rest.N} on {q.Rest.P?.Name ?? "Manual"}" : q.P!.Name; float wide = Text(new(right, y), what, 18, tint, -1, HorizontalAlignment.Right); if (!q.None) wide += 9 + Flag(q.Id, q.P, right - wide - 9, r.Position.Y + 6, tint); Text(new(x, y), q.Who, 18, Ui.Text, right - wide - 14 - x);
+            string what = q.None ? "no package yet" : q.P == null ? "on Manual, they wait for you" : q.Rest.N > 0 ? $"{q.P!.Name}, {q.Rest.N} on {q.Rest.P?.Name ?? "Manual"}" : q.P!.Name; float wide = Text(new(right, y), what, 18, tint, -1, HorizontalAlignment.Right); if (!q.None) wide += 9 + Flag(q.Id, q.P, right - wide - 9, r.Position.Y + 4.5f, tint); Text(new(x, y), q.Who, 18, Ui.Text, right - wide - 14 - x);
             Glow(r, "squad" + q.Id); Spots.Add((r, b => { B.Touch("squad" + q.Id); Next(q, b.ButtonIndex == MouseButton.Right ? -1 : 1); }, null));
         }
     }
@@ -61,8 +61,8 @@ public partial class BriefSquads : Drawn
 public partial class BriefStart : MarginContainer
 {
     readonly BriefSquads _s; readonly Button _ready, _short; string _says = "";
-    public BriefStart(BriefSquads s, Action go) { _s = s; _ready = MenuParts.Go(go, 0, 52, () => ("Start", "Space", true, 0), 26); _ready.SetMeta("says", "Start"); _short = MenuParts.Keyed(() => _says, "Space", go, 21); _short.CustomMinimumSize = new(0, 52); this.With(_ready, _short); }
+    public BriefStart(BriefSquads s, Action go) { _s = s; _ready = MenuParts.Go(go, 0, 50, () => ("Start", "Space", true, 0), 26); _ready.SetMeta("says", "Start"); _short = MenuParts.Keyed(() => _says, "Space", go, 21); _short.CustomMinimumSize = new(0, 50); this.With(_ready, _short); }
     public override void _Ready() => Look();
-    public override void _Process(double d) => Look();
+    public override void _Process(double d) { if (IsVisibleInTree()) Look(); }
     void Look() { var (says, ready) = _s.Start(); _ready.Visible = ready; _short.Visible = !ready; if (ready) _ready.QueueRedraw(); else if (_says != says) { _short.SetMeta("says", $"{_says = says} (Space)"); _short.QueueRedraw(); } }
 }
