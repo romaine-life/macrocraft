@@ -108,7 +108,7 @@ public static class Campaign
         Id = "stop-running", Title = "Stop running", Width = 36, Height = 22, Table = TableTop.Desert, CanEdit = true, SurviveFor = 30, Gates = [new(0, 6, 2, 10)], LetPast = 1,
         Brief = "Hold the gate for 30 seconds. Runners are faster than you, and they hit much harder when you run away. First comes a gun that would love you to chase it.",
         Hint = "Only one may get through. They stop to fight if you're close to them, so stay in their way.",
-        Lesson = "Dodge the shells, stay by the gate, and step in when the runners come. An enemy who is busy with you isn't running through your gate.", Answers = [Fault.Chase, Fault.Far, Fault.Walk, Fault.Chaser, Fault.Goal],
+        Lesson = "Dodge the shells, stay by the gate, and step in when the runners come. An enemy who is busy with you isn't running through your gate.", Answers = [Fault.Chase, Fault.Far, Fault.Walk, Fault.Chaser, Fault.Shell, Fault.Goal],
         Given = { Packages.Kite() },
         Squads =
         {
@@ -124,7 +124,7 @@ public static class Campaign
         Id = "false-face", Title = "False face", Width = 50, Height = 58, Table = TableTop.Dusk, CanEdit = true, Walls = [new(6, 28, 34, 2), new(18, 47, 20, 2)], Gates = [new(0, 40, 2, 12)], LetPast = 1,
         Brief = "Two roads again, and lobbers on both. Look closer. In the north they're canvas on a cart, with rifles behind them. In the south the gun is real, and it wants you to come and get it. There's a gate behind that squad.",
         Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. Your squad can't, and you can only watch one road.",
-        Lesson = "In the north, aim at rifles first and forget the decoys. In the south, dodge the gun and let it shoot: tell that squad how far it may stray.", Answers = [Fault.Aim, Fault.Chaser, Fault.Goal],
+        Lesson = "In the north, aim at rifles first and forget the decoys. In the south, dodge the gun and let it shoot: tell that squad how far it may stray.", Answers = [Fault.Aim, Fault.Chaser, Fault.Shell, Fault.Goal],
         Given = { Packages.Headhunter(), Packages.Press() },
         Squads =
         {
@@ -153,7 +153,7 @@ public static class Campaign
         Id = "three-fronts", Title = "Three fronts", Width = 70, Height = 56, CanEdit = true, Walls = [new(26, 18, 26, 2), new(26, 36, 26, 2), new(24, 8, 30, 1.5f)], Gates = [new(0, 4, 2, 10)],
         Brief = "Three roads, three kinds of trouble, one pair of hands. In the north there's a gate behind you, and a gun that wants to be chased. In the south the guns have to be chased. Set each squad up for its own road.",
         Hint = "Look before you start: the fight is the same every time, so what you learn from losing stays true.",
-        Lesson = "The same gun wants two different answers. Go and get the ones in the south. In the north, dodge the shells and stay by the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
+        Lesson = "The same gun wants two different answers. Go and get the ones in the south. In the north, dodge the shells and stay by the gate.", Answers = [Fault.Package, Fault.Planted, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Shell, Fault.Goal],
         Given = { Packages.Kite(), Packages.Encircle(), Packages.Sidestep(), Packages.Press() },
         Squads =
         {

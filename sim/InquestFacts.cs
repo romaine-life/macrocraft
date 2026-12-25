@@ -24,7 +24,7 @@ public sealed partial class Inquest
     /// <summary>Watches one run of the fight and counts what the suspects need to know.</summary>
     sealed class Facts
     {
-        sealed class Track { public Unit U = null!; public int Band = -1, Born, StillSince, LastFire = -999, LastHit = -999, HitBy, HookedAt = -999, HoldTill = -1; public bool Shot; public float Walked; public Vector2 Was; public Package? Real, Set; public Vector2[]? Way; public Vector2 From; public Key By; public bool Ahead; }
+        sealed class Track { public Unit U = null!; public int Band = -1, Born, StillSince, LastFire = -999, LastHit = -999, HitBy, HookedAt = -999, HoldTill = -1; public bool Shot; public float Walked; public Vector2 Was; public Package? Real, Set; public Vector2[]? Way; public Vector2 From; public Key By; public bool Ahead, Raider; }
 
         public readonly Dictionary<Key, Tally> By = new(); public readonly SortedSet<int> Tags = new();
         /// <summary>The first and last blow between a squad and a band.</summary>
@@ -54,10 +54,13 @@ public sealed partial class Inquest
         {
             while (_w.GetAny(_all.Count) is { } n)
             {
-                int squad = _squadOf(n.Id); var t = new Track { U = n, Born = _w.Tick, StillSince = _w.Tick, Was = n.Pos, Real = n.Package, Set = n.Package, Band = n.Team == 1 && squad >= 0 ? _q._bandOfSquad[squad] : -1, Way = squad >= 0 ? _q._s.Squads[squad].March : null, From = n.Pos }; _all.Add(t);
+                int squad = _squadOf(n.Id); var t = new Track { U = n, Born = _w.Tick, StillSince = _w.Tick, Was = n.Pos, Real = n.Package, Set = n.Package, Band = n.Team == 1 && squad >= 0 ? _q._bandOfSquad[squad] : -1, Way = squad >= 0 ? _q._s.Squads[squad].March : null, From = n.Pos, Raider = squad >= 0 && _q._raider[squad] }; _all.Add(t);
                 if (n.Team != 0 || !n.Kind.IsSoldier()) continue; Tags.Add(n.Tag); Size[n.Tag] = Size.GetValueOrDefault(n.Tag) + 1; if (n.Fights) Ours += n.S.Cost;
             }
         }
+        float _raidersDown;
+        /// <summary>How much of those who were after a gate has been beaten, in what they cost. Whoever got through has not been.</summary>
+        public float Raided(World w) { float hurt = _raidersDown; foreach (var u in w.Units) if (_all[u.Id].Raider) hurt += u.S.Cost * (1 - Math.Clamp(u.HpShare, 0, 1)); return hurt; }
         /// <summary>The package the player gave a unit, whatever it carries in this run.</summary>
         public Package? Carries(Unit u) { var t = _all[u.Id]; if (_w.Tick < t.HoldTill) return t.Real; if (!ReferenceEquals(u.Package, t.Set)) t.Real = t.Set = u.Package; return t.Real; }
         public void Put(Unit u, Package? p, int hold = 0) { var t = _all[u.Id]; t.Set = p; if (hold > 0) t.HoldTill = _w.Tick + hold; }
@@ -130,7 +133,7 @@ public sealed partial class Inquest
                         break;
                     }
                     case EvKind.Death:
-                        if (!ours) { if (a.Way != null) Caught++; if (a.HitBy > 0 && a.By.Band >= 0) At(a.By).Killed++; break; } if (!a.U.Kind.IsSoldier()) break;
+                        if (!ours) { if (a.Raider) _raidersDown += a.U.S.Cost; if (a.Way != null) Caught++; if (a.HitBy > 0 && a.By.Band >= 0) At(a.By).Killed++; break; } if (!a.U.Kind.IsSoldier()) break;
                         var dead = At(Of(a, a.HitBy > 0 && a.HitBy < _all.Count && _all[a.HitBy].Band >= 0 ? _all[a.HitBy].Band : Facing(a.U.Tag))); dead.Lost++; if (now - a.HookedAt < 4 * World.Rate) dead.HookedDead++; break;
                 }
             }

@@ -194,7 +194,9 @@ sealed class Check(Game g)
         if (Is(While + $@"(?<who>.+?) spent {Share}{Vs} closing in on anyone farther than (?<d>[\d.]+)\.")) { Spent(Subject(G("who")), G("foe"), G("part"), G("share"), r => r.Do == Act.Chase && r.Value == N("d")); return true; }
         if (Is(While + $@"(?<who>.+?) spent {Share}{Vs} on one rule: ""(?<rule>.+)""\.")) { string rule = G("rule"); Spent(Subject(G("who")), G("foe"), G("part"), G("share"), r => RuleText.Describe(r) == rule); return true; }
         if (Is($@"(?<who>.+?) spent {Share}{Vs} inside a jammer's field, where packages don't run\.(?<alive> The jammer was still standing at the end(?<weak>, and it falls to a few shots)?\.)?")) { var w = Subject(G("who")); if (Has("alive") != _f[^1].Units.Any(u => u.Team == 1 && u.Kind == UnitKind.Jammer)) Bad("the jammer was gone, or was not"); if (Has("weak") && _t[UnitKind.Jammer].Hp > 12 * _e.All.Values.Where(u => u.Team == 0 && w.Tags.Contains(u.Tag)).Max(u => _t[u.Kind].Damage)) Bad("it takes more than a few shots"); Fits("jammed", G("share"), Part(w, Band(G("foe"), w), (_, u) => u.Jammed), G("foe")); return true; }
-        if (Is($@"(?<who>.+?) had no orders for {Share}{Vs}\.")) { var w = Subject(G("who")); Fits("without orders", G("share"), Part(w, Band(G("foe"), w), (_, u) => u.Order == OrderKind.Idle), G("foe")); return true; }
+        if (Is($@"(?<who>.+??)(?<sent> had got where you sent (?:it|them) and)? had no orders for {Share}{Vs}\."))
+        {
+            var w = Subject(G("who")); bool sent = _f.Any(f => f.Units.Any(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag) && u.Order != OrderKind.Idle)); if (sent != Has("sent") && (Has("sent") || G("share") == "the whole fight")) Bad(sent ? "it did get an order" : "it was never sent anywhere"); Fits("without orders", G("share"), Part(w, Band(G("foe"), w), (_, u) => u.Order == OrderKind.Idle), G("foe")); return true; }
         if (Is(@"(?:Against (?<foe>the .+), )?(?<who>.+?) put (?<p>\d+)% of (?:its|their) hits into (?<kind>\w+)\."))
         {
             var w = Subject(G("who")); int band = Band(G("foe"), w); var hits = Ours(w, band); Near("hits into " + G("kind"), N("p"), 100f * hits.Count(b => RuleText.TypeNames(_e.All[b.On].Kind) == G("kind")) / Math.Max(1, hits.Count), 4); return true;
@@ -233,6 +235,21 @@ sealed class Check(Game g)
             var w = Subject(G("who")); int thrown = _e.Other.Count(x => _f[x.At].Events.Any(e => e.Kind == EvKind.HookThrown && e.Unit == x.By) && Is2(w, x.At, x.By)), caught = _f.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Hooked && Is2(w, i, e.Other))).Count(); Near("hooks thrown", N("n"), thrown, 0);
             Near("caught", Has("all") ? G("all") == "every one" ? thrown : N("all") : G("c") == "nobody" ? 0 : G("c") == "one enemy" ? 1 : int.Parse(G("c").Split(' ')[0]), caught, 0); if (Has("t")) Near("turned aside", G("t") == "every one" ? thrown : N("t"), _e.Blows.Count(b => b.Blocked && b.Value <= 0 && _e.All[b.On].Team == 1 && Is2(w, b.At, b.By)), 0);
             if (Has("dodge") && !_f.Any(f => f.Units.Any(u => u.Team == 1 && Rule(u)?.Do == Act.Sidestep))) Bad("none of them ever stepped aside"); return true;
+        }
+
+        if (Is(@"You (?<did>gave|stood your) ground at (?<t>\d+:\d\d) while their captain flew a (?<flag>hound|ram)\. He charged, and you lost (?<n>\d+) in the next (?<s>\d+) seconds\."))
+        {
+            bool hound = G("flag") == "hound"; if (hound != (G("did") == "gave")) Bad("that flag waits for the opposite"); var ups = _f.SelectMany((f, i) => f.Events.Select(e => (At: i, e.Kind, Who: e.Unit, Flag: (Flag)e.Other))).Where(e => e.Kind is EvKind.HornRaised or EvKind.HornLowered or EvKind.HornBlown && _e.All[e.Who].Team == 1).ToList();
+            // A horn that went up at that moment and was then blown, not lowered again.
+            var blown = ups.Where(e => e.Kind == EvKind.HornBlown && e.Flag == (hound ? Flag.Hound : Flag.Ram)).Select(e => (Up: ups.LastOrDefault(x => x.Who == e.Who && x.At < e.At), Blown: e)).Where(x => x.Up.Kind == EvKind.HornRaised && Clock(x.Up.At) == G("t")).ToList(); if (blown.Count == 0) { Bad("no horn went up then"); return true; }
+            int Fell(int from) => _e.All.Values.Count(u => u.Team == 0 && u.Kind.IsSoldier() && u.DiedAt > from && u.DiedAt <= from + N("s") * World.Rate); if (!blown.Any(x => Fell(x.Blown.At) == N("n"))) Bad($"lost after the charge: the card says {G("n")}, the recording {string.Join(" or ", blown.Select(x => Fell(x.Blown.At)))}");
+            // How many of those near his men were walking away from them in the last moments before.
+            float Away(int up, int captain)
+            {
+                int near = 0, away = 0; for (int i = Math.Max(0, up - 20); i <= up; i++) { var his = _f[i].Units.Where(u => u.Leader == captain).ToList(); if (his.Count > 0) foreach (var u in _f[i].Units) if (u.Team == 0 && u.Kind.IsSoldier() && his.MinBy(x => Eyes.Gap(u, x)) is var m && Eyes.Gap(u, m) <= _t.HornReach) { near++; if (u.Vel.LengthSquared() > .5f && Vector2.Dot(Vector2.Normalize(u.Vel), Vector2.Normalize(u.Pos - m.Pos)) > .3f) away++; } }
+                return away / (float)Math.Max(1, near);
+            }
+            if (!blown.Any(x => Away(x.Up.At, x.Up.Who) is var share && (hound ? share > .2f : share < .45f))) Bad($"they had not {(hound ? "given ground" : "stood their ground")}: {string.Join(" or ", blown.Select(x => $"{Away(x.Up.At, x.Up.Who):0.00}"))} of them were walking away"); return true;
         }
 
         // Fights about something else than killing everyone.
@@ -452,6 +469,8 @@ sealed class Trial(Game g, Eyes e)
             case Fault.Walk: yield return new(null, Fight); yield return new(Hands: turn); break;
             case Fault.Alone: case Fault.Unused: case Fault.Late: yield return new(Hands: go); break;
             case Fault.Minerals: yield return new(Hands: (w, _) => { if (w.Tick % 15 == 0) foreach (var b in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Barracks && u.Making.Count < 2).ToList()) w.Issue(new(0, OrderKind.Idle, [b.Id], Train: g.W.Log.Select(x => x.Cmd.Train).LastOrDefault(k => k is { } s && s.IsSoldier()) ?? UnitKind.Rifle)); }); break;
+            // No other stance is tried here, only the charge taken away, because that is what the card says did it.
+            case Fault.Horn: yield return new(Hands: (w, _) => { foreach (var h in w.Horns) if (w.GetAny(h.Captain) is { Team: 1 }) (h.Raise, h.Rest) = (0, 9); }); break;
             case Fault.Goal:
                 Action<World, List<Unit>> mind = (w, us) =>
                 {
@@ -497,7 +516,14 @@ sealed class Trial(Game g, Eyes e)
         bool Counts(UnitKind k) => k.IsSoldier() && w.T[k].Damage > 0; float Strength(IEnumerable<Unit> us) => us.Where(u => Counts(u.Kind)).Sum(u => u.S.Cost * MathF.Max(0, u.Hp) / u.S.Hp); var s = g.S; var t = w.T; float all = MathF.Max(1, s.Squads.Where(q => q.Team == 1 && Counts(q.Kind)).Sum(q => q.Count * t[q.Kind].Cost)), mine = MathF.Max(1, e.All.Values.Where(u => u.Team == 0 && Counts(u.Kind)).Sum(u => t[u.Kind].Cost));
         if (w.Winner == 0) return .5f + Strength(w.Units.Where(u => u.Team == 0)) / mine; float left = MathF.Min(1, (Strength(w.Units.Where(u => u.Team == 1)) + s.Squads.Where(q => q.Team == 1 && Counts(q.Kind) && q.At * World.Rate > w.Tick).Sum(q => q.Count * t[q.Kind].Cost)) / all);
         if (s.SurviveFor > 0 && !s.HasObjective) return -MathF.Min(1, 2 * (1 - w.Time / s.SurviveFor)); if (!s.HasObjective) return -left;
-        float done; if (s.Holds) done = w.HeldSeconds / s.HoldFor; else if (s.Squads.Any(q => q.Team == 1 && q.Target)) done = 1 - w.Units.Where(u => w.IsTarget(u.Id)).Sum(u => MathF.Max(0, u.Hp) / u.S.Hp);
+        // A gate falls to those who were sent to it, so what counts is how much of them was beaten before it did. Whoever walked through it was not.
+        float done; if (s.Gates.Length > 0)
+        {
+            var raid = s.Squads.Where(q => q.Team == 1 && Counts(q.Kind) && q.Attack is { } to && s.Gates.Any(x => to.X > x.X - 3 && to.X < x.X + x.W + 3 && to.Y > x.Y - 3 && to.Y < x.Y + x.H + 3)).ToList(); float whole = MathF.Max(1, raid.Sum(q => q.Count * t[q.Kind].Cost));
+            bool Raider(Unit u) => u.Team == 1 && s.Squads.Where(q => q.Team == 1 && q.Kind == u.Kind).MinBy(q => Vector2.Distance(new(q.X, q.Y), u.Start)) is { } its && raid.Contains(its);
+            done = 1 - (Strength(w.Units.Where(Raider)) + w.Through.Sum(x => t[x.Kind].Cost) + raid.Where(q => q.At * World.Rate > w.Tick).Sum(q => q.Count * t[q.Kind].Cost)) / whole;
+        }
+        else if (s.Holds) done = w.HeldSeconds / s.HoldFor; else if (s.Squads.Any(q => q.Team == 1 && q.Target)) done = 1 - w.Units.Where(u => w.IsTarget(u.Id)).Sum(u => MathF.Max(0, u.Hp) / u.S.Hp);
         else if (s.BringHome > 0) { var ward = e.All.Values.First(u => u.Team == 0 && u.Squad >= 0 && s.Squads[u.Squad].March != null); var end = s.Squads[ward.Squad].March![^1]; done = 1 - Vector2.Distance(w.GetAny(ward.Id)!.Pos, end) / Vector2.Distance(ward.At, end); }
         else { var run = s.Squads.Where(q => q.Team == 1 && q.March != null).ToList(); float n = MathF.Max(1, run.Sum(q => q.Count)); done = (n - w.Units.Count(u => u.Team == 1 && w.IsMarching(u.Id)) - w.GotAway[1] - run.Where(q => q.At * World.Rate > w.Tick).Sum(q => q.Count)) / n; }
         return -(.3f * left + .7f * (1 - done));

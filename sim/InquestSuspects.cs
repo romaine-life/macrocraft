@@ -103,7 +103,11 @@ public sealed partial class Inquest
         if (p != null && a.Chased > .3f * a.Taken && Ran(p, a, Act.BackAway) > 0) Add(Fault.Chase, Now(x => x.Chased), () => $"{pack} backed away from {Hunters(f, tag, band)}, which hit harder on anyone moving away. {Story.Pct(a.Chased / a.Taken)} of the damage{vs} came that way.", To(Stand, Hand.Fight), To(q => Step(Stand(q), 0, 0), Hand.Fight));
         var fly = f.Of(band >= 0 ? [band] : Met(f, tag));
         if (a.Shell > .4f * a.Taken && fly.Fired >= 3 && !mixed && Dodges(p) && fly.Ahead >= .5f * fly.Hit) Add(Fault.Led, null, () => $"{(vs == "" ? "" : $"A{vs[2..]}, ")}{fly.Ahead} of the {fly.Hit} shells that hit were aimed ahead, at where {low} jumps to.", To(q => Edit(q, c => { foreach (var r in c.Reflexes.Concat(c.Attack).Concat(c.LeftAlone)) if (r.Do == Act.Dodge) r.On = false; })));
-        if (a.Alone > .6f * a.Ticks) Add(Fault.Alone, null, () => $"{pack} had no orders for {Fight(a.Alone / (float)a.Ticks)}{vs}.", To(null, Hand.Join));
+        if (a.Alone > .6f * a.Ticks)
+        {
+            // Whoever sent it somewhere did give it an order, only not one that was still going on when the enemy came.
+            string share = Fight(a.Alone / (float)a.Ticks), sent = share == "the whole fight" && Sent(tag) ? many ? "had got where you sent them and " : "had got where you sent it and " : ""; Add(Fault.Alone, null, () => $"{pack} {sent}had no orders for {share}{vs}.", To(null, Hand.Join));
+        }
         return all;
     }
 
@@ -132,6 +136,7 @@ public sealed partial class Inquest
         if (a.Walked > .3f * a.Taken) Add(Fault.Walk, Now(x => x.Walked), () => $"{who} took {Story.Pct(a.Walked / a.Taken)} of {its} damage{vs} while walking where you sent {(many ? "them" : "it")}, not fighting.", To(null, Hand.Fight));
         return all;
     }
+    bool Sent(int tag) => _rec.Frames.Any(f => f.Units.Any(u => u.Team == 0 && u.Kind.IsSoldier() && (tag < 0 || u.Tag == tag) && u.Order != OrderKind.Idle));
     static bool Dodges(Package? p) => p != null && p.Reflexes.Concat(p.Attack).Concat(p.LeftAlone).Any(r => r.On && r.Do == Act.Dodge);
     List<UnitKind> Kinds(Facts f, int tag, int band) => (band >= 0 ? [_bands[band]] : Met(f, tag).Select(k => _bands[k])).SelectMany(w => w.Kinds.Select(k => k.Kind)).Distinct().ToList();
     /// <summary>Those among them who hit harder on anyone moving away.</summary>

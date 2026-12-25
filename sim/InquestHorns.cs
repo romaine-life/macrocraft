@@ -19,7 +19,7 @@ public sealed partial class Inquest
             at = i; for (int j = i; j >= 0 && i - j <= (_t.HornRaise + 1) * World.Rate; j--) if (frames[j].Events.Any(x => x.Kind == EvKind.HornRaised && x.Unit == e.Unit)) { at = j; break; }
         }
         if (at < 0) return null;
-        return new() { Kind = Fault.Horn, Tag = -1, Band = f.BandAt(who), Common = true, Ways = [new(-1, -1, null, Hand.Hush)], Say = () => $"Their captain flew a {(hound ? "hound" : "ram")}. You {(hound ? "gave ground" : "stood your ground")} at {Story.Clock(at)}, he charged, and you lost {lost} in the next {secs} seconds." };
+        return new() { Kind = Fault.Horn, Tag = -1, Band = f.BandAt(who), Common = true, Ways = [new(-1, -1, null, Hand.Hush)], Say = () => $"You {(hound ? "gave ground" : "stood your ground")} at {Story.Clock(at)} while their captain flew a {(hound ? "hound" : "ram")}. He charged, and you lost {lost} in the next {secs} seconds." };
 
         // Whoever died is gone from the frame that tells of it, so look in the one before as well.
         UnitFrame Find(int j, int id) { foreach (var u in frames[j].Units) if (u.Id == id) return u; if (j > 0) foreach (var u in frames[j - 1].Units) if (u.Id == id) return u; return new() { Team = -1 }; }

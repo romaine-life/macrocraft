@@ -96,7 +96,7 @@ public sealed partial class Inquest
     const float Near = .66f;
 
     readonly Scenario _s; readonly Tuning _t; readonly List<(int Tick, Command Cmd)> _log = new(); readonly LabFight? _lab; readonly ulong _seed; readonly Recording _rec = new(); readonly int _protect, _winner, _end;
-    readonly List<Package> _offer; readonly List<Band> _bands; readonly int[] _bandOfSquad; readonly float _theirs; CancellationToken _stop;
+    readonly List<Package> _offer; readonly bool[] _raider; readonly float _raiders; readonly List<Band> _bands; readonly int[] _bandOfSquad; readonly float _theirs; CancellationToken _stop;
     /// <summary>What was tested and how much better it went, best first. For tests and for finding out why a card says what it says.</summary>
     public readonly List<(Fault Kind, string Text, float First, float Mean, bool Passed)> Tried = new(); public int Runs; public bool Matched;
 
@@ -116,6 +116,8 @@ public sealed partial class Inquest
     {
         _s = s; _t = t.Clone(); _end = Math.Clamp(end, 0, rec.Frames.Count - 1); _rec.Frames.AddRange(rec.Frames.Take(_end + 1)); _winner = _rec.Frames[^1].Winner; _offer = []; _bands = Band.Of(s);
         _bandOfSquad = s.Squads.Select((_, i) => _bands.FindIndex(w => w.Squads.Contains(i))).ToArray(); _theirs = MathF.Max(1, s.Squads.Where(q => q.Team == 1 && t[q.Kind].Damage > 0).Sum(q => q.Count * t[q.Kind].Cost));
+        // Those who head for a gate: what they cost, all together.
+        _raider = s.Squads.Select(q => q.Team == 1 && t[q.Kind].Damage > 0 && q.Attack is { } to && s.Gates.Any(g => g.Distance(to) < 3)).ToArray(); _raiders = s.Squads.Where((_, i) => _raider[i]).Sum(q => q.Count * t[q.Kind].Cost);
         _protect = _rec.Frames[0].Units.Zip(Placed(0)).Where(x => x.Second.Protect).Select(x => x.First.Id).FirstOrDefault();
     }
     IEnumerable<Squad> Placed(float at) => _s.Squads.Where(q => q.At <= at).SelectMany(q => Enumerable.Repeat(q, q.Count));
@@ -226,6 +228,8 @@ public sealed partial class Inquest
     /// <summary>How much of the fight's own goal was still to do, from nothing to all of it.</summary>
     float Missing(World w, Facts f)
     {
+        // A gate falls to those who are after it. Beating anybody else, on some other road, doesn't keep it shut.
+        if (_raiders > 0) return Math.Clamp(1 - f.Raided(w) / _raiders, 0, 1);
         if (_s.Holds) return Math.Clamp(1 - w.HeldSeconds / _s.HoldFor, 0, 1); if (_s.BringHome > 0) return 1 - f.Walked;
         if (_s.Squads.Any(q => q.Team == 1 && q.Target)) return Math.Clamp(w.Units.Where(u => w.IsTarget(u.Id)).Sum(u => u.HpShare) / _s.Squads.Where(q => q.Team == 1 && q.Target).Sum(q => q.Count), 0, 1);
         if (_s.SurviveFor > 0) return Math.Clamp(1 - w.Time / _s.SurviveFor, 0, 1); int all = Math.Max(1, _s.Squads.Where(q => q.Team == 1 && q.March != null).Sum(q => q.Count)); return Math.Clamp(1 - f.Caught / (float)all, 0, 1);

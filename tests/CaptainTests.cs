@@ -128,6 +128,6 @@ public class CaptainTests(ITestOutputHelper log)
         }
         Assert.Equal(1, w.Winner); var q = new Inquest(s, t, w.Log, rec, rec.Frames.Count - 1, []); var story = q.Hold(); log.WriteLine(string.Join(" / ", story.Lines)); foreach (var x in q.Tried) log.WriteLine($"{x.Kind} {x.Mean:0.00} {x.Passed} {x.Text}");
         if (f == Flag.None) { Assert.DoesNotContain(story.Lines, l => l.Contains("captain")); return; }
-        Assert.Equal(Fault.Horn, story.Cause?.Kind); Assert.Contains($"Their captain flew a {(f == Flag.Hound ? "hound. You gave ground" : "ram. You stood your ground")} at {up / World.Rate / 60}:{up / World.Rate % 60:00}, he charged, and you lost {died} in the next 4 seconds.", story.Lines);
+        Assert.Equal(Fault.Horn, story.Cause?.Kind); Assert.Contains($"You {(f == Flag.Hound ? "gave" : "stood your")} ground at {up / World.Rate / 60}:{up / World.Rate % 60:00} while their captain flew a {(f == Flag.Hound ? "hound" : "ram")}. He charged, and you lost {died} in the next 4 seconds.", story.Lines);
     }
 }
