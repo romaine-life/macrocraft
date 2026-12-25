@@ -34,7 +34,7 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 | Ctrl and F5 to F8, then F5 to F8 | Save a view, and come back to it |
 | F4, F9, F1 | Your packages, the field guide, all the keys |
 
-With a base, click a building and use Z X C V B to make things. Y, U and I start a build plan, and J stops it. Every key can be changed under Settings.
+With a base, click a building and use Z X C V B to make things. Y, U and I start a build plan, and J stops it. Nearly every key can be changed under Settings, and one button there sets them as in StarCraft 2.
 
 ## What is in it
 
