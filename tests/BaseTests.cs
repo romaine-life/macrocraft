@@ -101,6 +101,8 @@ public class BaseTests
     [Fact] public void WorkersRunFromSoldiersAndGoBackWhenItIsQuiet()
     {
         var w = Planned(0, new PlanLine(PlanAct.HideWorkers)); var foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1); Assert.Contains(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker); foe.Hp = 0; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);
+        // Stopping the plan while they hide does not leave them there.
+        foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1); Assert.Contains(w.Units, u => u.Hiding); w.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); foe.Hp = 0; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);
     }
 
     static IEnumerable<BuildPlan> Shipped() => Skirmish.ForPlayer().Concat(Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => Skirmish.Enemy(l, o))));

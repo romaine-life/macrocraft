@@ -142,13 +142,34 @@ switch (args.FirstOrDefault())
         }
         return 0;
     }
+    // Soldiers who are meant to be on the march and get nowhere, though nobody is near them.
+    case "stuck":
+    {
+        int n = args.Length > 1 ? int.Parse(args[1]) : 3; foreach (var l in new[] { Level.Sergeant, Level.General }) foreach (var a in Enum.GetValues<Opening>()) foreach (var b in Enum.GetValues<Opening>())
+        {
+            float worst = 0, sum = 0; string who = ""; for (int g = 0; g < n; g++)
+            {
+                var w = Skirmish.Versus(Skirmish.Enemy(l, a), Skirmish.Enemy(l, b), (ulong)(g + 1), .6f); var at = new Dictionary<int, (System.Numerics.Vector2 P, float T)>();
+                while (w.Winner < 0 && w.Time < 900)
+                {
+                    w.Step(); if (w.Tick % 30 != 0) continue; foreach (var u in w.Units)
+                    {
+                        if (u.Mission == null || w.Units.Any(e => e.Team != u.Team && System.Numerics.Vector2.Distance(e.Pos, u.Pos) < 14) || !at.TryGetValue(u.Id, out var was) || System.Numerics.Vector2.Distance(u.Pos, was.P) > 1.5f) { at[u.Id] = (u.Pos, w.Time); continue; }
+                        float still = w.Time - was.T; if (still > 12) sum += 1; if (still > worst) { worst = still; who = $"{u.Kind} at {u.Pos.X:0.0},{u.Pos.Y:0.0} until {PlanText.Clock(w.Time)}, seed {g + 1}, team {u.Team}"; }
+                    }
+                }
+            }
+            Console.WriteLine($"{l} {a} against {b}: stood still for up to {worst:0} s ({who}), {sum / n:0} soldier-seconds a game");
+        }
+        return 0;
+    }
     case "memory":
     {
         var w = Skirmish.Versus(Skirmish.Enemy(Level.Sergeant, Opening.Steady), Skirmish.Enemy(Level.Sergeant, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
         while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
         return 0;
     }
-    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   memory"); return 1;
+    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   stuck [runs]   memory"); return 1;
 }
 (int Won, float Mins, float Longest) Play(int n, Func<BuildPlan> a, Func<BuildPlan> b, float shake, int hands = 0, float pay = 0)
 {

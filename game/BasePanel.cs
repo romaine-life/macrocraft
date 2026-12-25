@@ -40,7 +40,8 @@ public partial class BasePanel : Control
 
     // ------------------------------------------------------------------ plans
 
-    BuildPlan? Using => _using >= 0 && _using < _plans.Length ? _plans[_using] : null;
+    /// <summary>The plan that runs the base, or null when the player does.</summary>
+    public BuildPlan? Using => _using >= 0 && _using < _plans.Length ? _plans[_using] : null;
     void Send()
     {
         if (Using is { } p) W.Issue(new(0, OrderKind.Idle, [], Plan: p.Clone().With(Profile.Available(_b.Sc)), StandingOn: true)); else W.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); _planFor = "?";

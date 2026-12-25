@@ -53,7 +53,7 @@ public partial class BattleScreen : Node3D
     (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : at + 1 < all.Count ? (all[at + 1], false) : (null, true); } }
     public Scenario? Next => After.Next; public bool WonLast => After.Last;
     /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
-    public void GoOn() { if (EnterTries) TryChance(); else if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else Retry(); }
+    public void GoOn() { if (EnterTries) TryChance(); else if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else if (SkirmishScreen.Onward(this) is { } up) up(); else Retry(); }
     /// <summary>Whether another try starts with the packages of the last one. Not where the start is chosen somewhere else.</summary>
     public virtual bool Remembers => !Sc.FullBase;
     /// <summary>What starting over is called here, if it means something else.</summary>

@@ -43,7 +43,7 @@ public sealed class Side
     public Doctrine? Doctrine; public Vector2 Home, Front;
     public readonly List<Plot> Plots = new(); public UnitStats[]? Stats;
     /// <summary>Every enemy ever seen, and when it was last in view.</summary>
-    public readonly Dictionary<int, int> Met = new(); public readonly Dictionary<UnitKind, int> MetKinds = new();
+    public readonly Dictionary<int, int> Met = new(); /* where each was seen last */ public readonly Dictionary<int, Vector2> MetAt = new(); public readonly Dictionary<UnitKind, int> MetKinds = new();
     public int DangerTick = -99999; public Vector2 Danger; public int[] LookedAt = [];
     /// <summary>When a worker last left to look at the enemy, and when one last got there.</summary>
     public int ScoutLeft = -99999, ScoutSaw = -99999;

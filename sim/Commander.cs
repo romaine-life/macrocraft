@@ -7,7 +7,7 @@ public sealed partial class World
     /// <summary>Remembers who has been seen and whether the base is in danger.</summary>
     void Notice(int team)
     {
-        var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; }
+        var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; s.MetAt[e.Id] = e.Pos; }
         float near = 11; foreach (var b in Units)
         {
             // A worker who is out looking, or far from home for any other reason, is not the base.
@@ -63,7 +63,7 @@ public sealed partial class World
     /// <summary>Reads the plan from the top. The first line that is due gets the money, or holds on to it until there is enough.</summary>
     void RunPlan(int team)
     {
-        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) return; if (s.States.Length != s.Plan.Lines.Count) s.States = new LineState[s.Plan.Lines.Count];
+        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) { if (FullBase && Tick % 45 == 0) ComeBack(team); return; } if (s.States.Length != s.Plan.Lines.Count) s.States = new LineState[s.Plan.Lines.Count];
         bool spent = false; int ordered = 0;
         for (int i = 0; i < s.Plan.Lines.Count; i++)
         {
@@ -81,11 +81,14 @@ public sealed partial class World
             }
         }
         if (!FullBase) return;
-        if (Tick % 45 == 0) foreach (var u in Units) if (u.Team == team && u.Hiding && NearestSeen(u, 11, null, true) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; }
+        if (Tick % 45 == 0) ComeBack(team);
         // Someone has to finish what a dead or distracted worker left behind.
         if (Tick % 30 == 0) foreach (var b in Units) if (b.Team == team && b.S.Building && !b.Ready && !Units.Any(w => w.Site == b.Id && w.Job == 5) && SpareWorker(team, b.Pos) is { } spare) { spare.Site = b.Id; spare.Job = 5; break; }
         if (Tick % 45 == 0) { KeepMarching(team); StandReady(team); }
     }
+
+    /// <summary>Workers who ran away go back to their minerals once it is quiet there, whether or not a plan still runs.</summary>
+    void ComeBack(int team) { foreach (var u in Units) if (u.Team == team && u.Hiding && NearestSeen(u, 11, null, true) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; } }
 
     /// <summary>In front of the only depot, or between all of them, a little toward the enemy.</summary>
     Vector2 Post(int team)
@@ -194,7 +197,7 @@ public sealed partial class World
     {
         var bases = Units.Where(b => b.Team != team && b.Kind == UnitKind.Depot && Knows(team, b)).Select(b => b.Pos).ToList(); if (bases.Count == 0) bases.Add(Bases[1 - team].Home);
         Vector2 Ore(Vector2 b) { Vector2 m = default; int n = 0; foreach (var p in MineralNodes) if (Vector2.Distance(p, b) < 10) { m += p; n++; } return n == 0 ? b : Vector2.Lerp(b, m / n, .7f); }
-        float Guard(Vector2 b) { int n = 0; foreach (var e in Units) if (e.Team != team && (e.Kind.IsSoldier() || e.Kind == UnitKind.Tower) && Bases[team].Met.TryGetValue(e.Id, out int t) && Tick - t < 20 * Rate && Vector2.Distance(e.Pos, b) < 14) n++; return n * 6 + Vector2.Distance(from, b) * .3f; }
+        float Guard(Vector2 b) { int n = 0; foreach (var e in Units) if (e.Team != team && (e.Kind.IsSoldier() || e.Kind == UnitKind.Tower) && Bases[team].Met.TryGetValue(e.Id, out int t) && Tick - t < 20 * Rate && Vector2.Distance(Bases[team].MetAt[e.Id], b) < 14) n++; return n * 6 + Vector2.Distance(from, b) * .3f; }
         return Map.PushOut(Ore(bases.OrderBy(Guard).First()), .6f);
     }
 }
