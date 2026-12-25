@@ -228,7 +228,7 @@ public partial class TableGuest : Node3D
     public override void _Process(double d)
     {
         Linger((float)d); if (_frozen || _part == Part.Away) return; _t += (float)Math.Min(d, .05);
-        if (_part is Part.Waiting or Part.Staying && (_b.Replaying || !_b.Over)) { Leave(); return; } if (_part == Part.Waiting) { if (_t > .7f) Fall(); return; }
+        if (_part is Part.Waiting or Part.Staying && (_b.Replaying || !_b.Over)) { Leave(); return; } if (_part == Part.Waiting) { if (_b.LastBlow) _t = 0; else if (_t > .3f) Fall(); return; } // The last blow is seen out first.
         // Whoever moves the view wants to see the table.
         if (_part == Part.Staying) { if (_won == false && _t > 1.3f && View.Focus.DistanceTo(_left) > .4f) { _won = null; _t = 1.25f; } _left = View.Focus; Stay(_t, (float)Math.Min(d, .05)); return; }
         if (_b.Started) { Close(); return; } if (_part == Part.Opening && _t >= Hold) { _part = Part.Rising; _t = 0; } if (_part == Part.Rising && _t >= Rise) { Close(); Echo(); return; } if (_part is Part.Opening or Part.Rising) Show_(_t);
