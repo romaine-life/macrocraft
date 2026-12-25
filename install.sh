@@ -23,4 +23,5 @@ Terminal=false
 Categories=Game;StrategyGame;
 StartupWMClass=macrocraft
 END
+chmod +x "$menu/macrocraft.desktop" # without this, KDE refuses to open it from anywhere but the menu
 echo "Installed. Macrocraft is in your start menu."
