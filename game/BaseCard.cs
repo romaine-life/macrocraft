@@ -69,3 +69,21 @@ public partial class BaseInfo : Drawn
         var line = _p.JoinLine(W.MadeBy(kind)); Note(line ?? $"New soldiers start with {pk}", packs.Count == 1 && line == null ? B.Tint(packs[0]) : Ui.Text); Note(line == null ? $"{keys} here changes that" : "The build plan decides that", Grid.Soft); Note("Right-click where they should gather", Grid.Soft, 4);
     }
 }
+
+/// <summary>What our side has seen of theirs and not yet destroyed. In a whole game it stands where other fights show the balance of strength, so that looking is worth something.</summary>
+public partial class SeenBar : Drawn
+{
+    static readonly UnitKind[] Kinds = [.. World.Trainable.Skip(1), UnitKind.Worker, .. World.Buildings]; readonly Portraits _faces;
+    public SeenBar(BattleScreen b, Portraits faces) : base(b) { _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop); OffsetTop = 10; OffsetBottom = 48; MouseFilter = MouseFilterEnum.Pass; }
+    public override bool _HasPoint(Vector2 p) => Spots.Any(s => s.R.HasPoint(p));
+    public override void _Draw()
+    {
+        Spots.Clear(); var w = B.World; var seen = w.Bases[0].Met; var by = w.Units.Where(u => u.Team == 1 && seen.ContainsKey(u.Id)).GroupBy(u => u.Kind).ToDictionary(g => g.Key, g => g.Count()); const float face = 30;
+        if (by.Count == 0) { const string none = "You haven't seen any of them yet"; float nw = Wide(none, 17); Back(new(Size.X / 2 - nw / 2 - 14, 0, nw + 28, 38)); Text(new(Size.X / 2, 25), none, 17, Grid.Soft, -1, HorizontalAlignment.Center); return; }
+        var show = Kinds.Where(by.ContainsKey).ToList(); const string head = "Seen of them"; float wide = 28 + Wide(head, 17) + 12 + show.Sum(k => face + 5 + Wide(by[k].ToString(), 18) + 14), x = Size.X / 2 - wide / 2; Back(new(x, 0, wide, 38)); x += 14; x += Text(new(x, 25), head, 17, Grid.Soft) + 12;
+        foreach (var k in show)
+        {
+            int n = by[k]; DrawTextureRect(_faces.Of(k, 1), new(x, 4, face, face), false); float nw = Text(new(x + face + 5, 26), n.ToString(), 18, k.IsSoldier() ? new("ff9d7c") : Grid.Soft); x += face + 5 + nw + 14;
+        }
+    }
+}

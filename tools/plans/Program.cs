@@ -56,13 +56,22 @@ switch (args.FirstOrDefault())
         foreach (var (name, every) in new[] { ("never missing a beat", 15), ("about once a minute", 1800) }) { Console.Write($"Overtime by hand, {name}, against the same plan without (deliveries x{pay}):"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(Level.Captain, o), () => Skirmish.Enemy(Level.Captain, o), .1f, every, pay); Console.Write($"  {o} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
         return 0;
     }
+    case "players":
+    {
+        // Three make-believe people with the plans that come with the game, against every level. The army lines stand in for their hands.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
+        BuildPlan With(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
+        var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => With(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => With(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => With(p, Back(), Go(20)), 15) };
+        foreach (var (name, make, every) in people) { Console.WriteLine(name); foreach (var p in ours.Take(3)) { Console.Write($"  {p.Name,-7}"); foreach (var l in Enum.GetValues<Level>()) { Console.Write($"  {l}:"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => make(p), () => Skirmish.Enemy(l, o), 0, every); Console.Write($" {won * 100 / n,3}%"); } } Console.WriteLine(); } }
+        Console.WriteLine("(against Rush, Greedy and Steady, in that order)"); return 0;
+    }
     case "memory":
     {
         var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
         while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
         return 0;
     }
-    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   memory"); return 1;
+    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   memory"); return 1;
 }
 (int Won, float Mins, float Longest) Play(int n, Func<BuildPlan> a, Func<BuildPlan> b, float shake, int hands = 0, float pay = 0)
 {

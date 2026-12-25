@@ -5,10 +5,12 @@ namespace Macrocraft.Game;
 public partial class SkirmishScreen : Control
 {
     static Level _level = Level.Recruit; static Opening? _opening; readonly HBoxContainer _cols = new();
-    public static void Go(Level l, Opening? o) { _level = l; _opening = o; Main.I.Fight(Skirmish.Make(l, o ?? (Opening)(GD.Randi() % 3))); }
+    public static void Go(Level l, Opening? o) { _level = l; _opening = o; Profile.I.SkirmishLevel = l.ToString(); Profile.I.SkirmishOpening = o?.ToString() ?? ""; Profile.Save(); Main.I.Fight(Skirmish.Make(l, o ?? (Opening)(GD.Randi() % 3))); }
 
     public override void _Ready()
     {
+        // Starts from what was chosen last time.
+        if (Enum.TryParse(Profile.I.SkirmishLevel, out Level last)) _level = last; _opening = Enum.TryParse(Profile.I.SkirmishOpening, out Opening first) ? first : null;
         this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); pad.AddThemeConstantOverride("margin_top", 34); pad.AddThemeConstantOverride("margin_bottom", 34); AddChild(pad.Full());
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 22); pad.AddChild(page); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); var home = Ui.Btn("Main menu", Main.I.ShowMenu, 18); home.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Skirmish", 46), Ui.Label("A whole game. You both start with a depot and six workers. Destroy every depot they have.", 20, Ui.Dim)), home)); _cols.AddThemeConstantOverride("separation", 40); page.AddChild(_cols);
@@ -28,7 +30,7 @@ public partial class SkirmishScreen : Control
             foreach (var d in _s.Sites)
             {
                 var at = P(d); int team = _s.Squads.FirstOrDefault(q => q.Kind == UnitKind.Depot && new System.Numerics.Vector2(q.X, q.Y) == d)?.Team ?? -1; var c = team == 0 ? Ui.Mine : team == 1 ? Ui.Theirs : Ui.Dim with { A = .8f };
-                if (team >= 0) { DrawRect(new(at - new Vector2(9, 9), new(18, 18)), c); Name(at + new Vector2(0, 30), team == 0 ? "You" : "Them", Colors.White); } else DrawArc(at, 9, 0, MathF.Tau, 24, c, 2, true);
+                if (team >= 0) { DrawRect(new(at - new Vector2(9, 9), new(18, 18)), c); Name(at + new Vector2(team == 0 ? 34 : -36, 6), team == 0 ? "You" : "Them", Colors.White); } else DrawArc(at, 9, 0, MathF.Tau, 24, c, 2, true);
             }
             DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
         }

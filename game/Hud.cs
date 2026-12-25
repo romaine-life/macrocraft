@@ -63,10 +63,16 @@ public partial class TopBar : Drawn
         var f = B.Now; float t = B.ClockTick * World.Dt, e = Grid.Edge; string sub = B.Replaying ? "Replay" : B.Paused ? $"Paused. Orders still work. {Keys.Map.Cap("pause")} to go on" : B.TookOverAt != null ? "Practice" : "";
         float a = Wide(B.Sc.Title, 20), s = sub == "" ? 0 : Wide(sub, 16) + 22; Back(new(e, 10, a + 96 + s, 38)); Text(new(e + 14, 36), Clock(t), 20, Colors.White); Text(new(e + 76, 36), B.Sc.Title, 20, Ui.Text); if (sub != "") Text(new(e + 98 + a, 35), sub, 16, B.Paused && !B.Replaying ? Ui.Accent : Ui.Dim);
         static string Clock(float t) => Hud.Clock(t);
+        // In a whole game the enemy's strength is something to find out, so what has been seen of them stands here instead.
+        if (B.World.FullBase && !B.Replaying) { Money(e); return; }
         // The tug of war: how much fighting strength is left on each side, with heads counted at the ends. Waves still to come hold the far end, striped, so the bar is only ever all yours once it is over.
         B.Waves.At(f.Tick); float w = 420, x = Size.X / 2 - w / 2, more = B.Waves.Strength(B.World.T), sum = f.Strength0 + f.Strength1 + more, k = sum <= 0 ? .5f : f.Strength0 / sum, late = sum <= 0 ? 0 : more / sum; string wave = B.Waves.Say(); Back(new(x - 48, 10, w + 96, wave == "" ? 38 : 61)); DrawRect(new(x, 24, w * k, 10), Ui.Mine); DrawRect(new(x + w * k, 24, w * (1 - k), 10), Ui.Theirs);
         if (late > 0) Stripes(new(x + w * (1 - late), 24, w * late, 10)); DrawRect(new(x + w / 2 - .5f, 19, 1.5f, 20), Colors.White); if (wave != "") { if (wave != _wave) { _fresh = _wave == null ? 0 : 1; _wave = wave; } Text(new(Size.X / 2, 61), wave, 18, Ui.Text.Lerp(Ui.Accent, Math.Clamp(_fresh * 3, 0, 1)), -1, HorizontalAlignment.Center); }
         int us = 0, them = 0; for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Kind.IsSoldier()) { if (f.Units[i].Team == 0) us++; else them++; } Text(new(x - 12, 36), us.ToString(), 19, new("8fc4ff"), -1, HorizontalAlignment.Right); Text(new(x + w + 12, 36), them.ToString(), 19, new("ff9d7c"));
+        Money(e);
+    }
+    void Money(float e)
+    {
         if (B.Sc.Economy) { string m = BasePanel.Summary(B); float mw = Wide(m, 20); Back(new(Size.X - e - mw - 28, 10, mw + 28, 38)); Text(new(Size.X - e - 14, 36), m, 20, Ui.Accent, -1, HorizontalAlignment.Right); }
     }
 }

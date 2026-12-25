@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 /// <summary>Everything about the base during a fight: training, putting up buildings, overtime and the build plan. Only present in fights with a base.</summary>
 public partial class BasePanel : Control
 {
-    readonly BattleScreen _b; readonly PanelContainer _planBox = new(); readonly VBoxContainer _plan = new(); readonly Marks _marks; readonly Portraits _faces = new(); BaseCard _card = null!; BaseInfo _info = null!;
+    readonly BattleScreen _b; readonly PanelContainer _planBox = new(); readonly VBoxContainer _plan = new(); readonly Marks _marks; readonly Portraits _faces = new(); BaseCard _card = null!; BaseInfo _info = null!; SeenBar _seen = null!;
     bool _menu, _learning, _open; UnitKind? _placing; Models.Mini? _ghost; Action<V2>? _spot; V2 _at; bool _fits, _danger;
     readonly BuildPlan?[] _plans; int _using; readonly List<(Label L, int I)> _lines = new(); Label _head = null!; string _planFor = "?"; readonly HashSet<int> _placed = new();
     public static BasePanel? Now;
@@ -24,7 +24,7 @@ public partial class BasePanel : Control
 
     public override void _Ready()
     {
-        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; this.With(_faces, _marks.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces)); _card.Visible = _info.Visible = false;
+        this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; this.With(_faces, _marks.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces), _seen = new(_b, _faces)); _card.Visible = _info.Visible = _seen.Visible = false;
         _planBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 10, 0, Ui.Line)); _planBox.Position = new(Grid.Edge, 54); _plan.AddThemeConstantOverride("separation", 4); AddChild(_planBox.With(_plan)); Send();
         // Every building answers to one number, so a base can be run without the mouse.
         if (Full) foreach (var u in W.Units) if (u.Team == 0) _placed.Add(u.Id);
@@ -137,7 +137,7 @@ public partial class BasePanel : Control
     // ------------------------------------------------------------------ placing
 
     void Place(UnitKind k) { _menu = false; _spot = null; _placing = k; MakeGhost(k); }
-    void MakeGhost(UnitKind k) { _ghost?.Root.QueueFree(); _ghost = Models.Build(k, 0, W.T[k].Radius); _b.View.AddChild(_ghost.Root); }
+    void MakeGhost(UnitKind k) { _ghost?.Root.QueueFree(); _ghost = Models.Build(k, 0, W.T[k].Radius); foreach (var m in new[] { _ghost.Body, _ghost.Arm, _ghost.Base }) m.Transparency = .45f; _b.View.AddChild(_ghost.Root); }
     /// <summary>The fight is over: put everything away.</summary>
     public void Close() => Stop();
     void Stop() { _menu = _learning = false; _placing = null; _spot = null; _ghost?.Root.QueueFree(); _ghost = null; }
@@ -184,7 +184,18 @@ public partial class BasePanel : Control
         Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
         foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
-        bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); } _danger = hit;
+        bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
+    }
+
+    World? _known; readonly HashSet<int> _up = new(); bool _learned; int _fullAt = -9999; readonly HashSet<int> _empty = new();
+    /// <summary>Says once when something is finished, when the depots can feed no more, and when a patch runs out.</summary>
+    void News()
+    {
+        // Taking over a replay swaps the whole world, and what was finished long ago is no news.
+        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); } string? s = null;
+        foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
+        if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
+        if (W.People(0) >= W.Room(0) && Money > 150 && W.Tick - _fullAt > 45 * 30) { _fullAt = W.Tick; _b.Say("Your depots can't feed any more people. Build another one.", 3.5f); Sfx.Play("alert"); }
     }
 
     /// <summary>What the clock panel says about the base.</summary>
