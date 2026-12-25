@@ -24,7 +24,7 @@ public sealed partial class Tuning
     void AddAbilityUnits()
     {
         Units[(int)UnitKind.Keg] = new() { Name = "Keg", BuildTime = 7, Hp = 40, Speed = 3.9f, Radius = 0.42f, Range = 0.2f, Damage = 40, Splash = 2.1f, Windup = 0.05f, Backswing = 0.1f, Cooldown = 1f, Threat = 5, Cost = 45, Prepare = 0.3f };
-        Units[(int)UnitKind.Harpooner] = new() { Name = "Harpooner", BuildTime = 14, Hp = 100, Speed = 2.8f, Radius = 0.48f, Range = 0.5f, Damage = 12, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 4, Cost = 90, Reach = 8f, Rest = 5f, Prepare = 0.45f };
+        Units[(int)UnitKind.Harpooner] = new() { Name = "Harpooner", BuildTime = 14, Hp = 110, Speed = 2.8f, Radius = 0.48f, Range = 0.5f, Damage = 12, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 4, Cost = 90, Reach = 8f, Rest = 5f, Prepare = 0.45f };
         Units[(int)UnitKind.Medic] = new() { Name = "Medic", BuildTime = 12, Hp = 60, Speed = 3.2f, Radius = 0.38f, Range = 3f, Damage = 0, Cooldown = 1f, Threat = 1, Cost = 75, Reach = 5f };
         Units[(int)UnitKind.Jammer] = new() { Name = "Jammer", BuildTime = 14, Hp = 55, Speed = 3.3f, Radius = 0.48f, Range = 3f, Damage = 0, Cooldown = 1f, Threat = 4, Cost = 100, Reach = 10f, Prepare = 0.8f };
     }
