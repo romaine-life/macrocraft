@@ -89,11 +89,11 @@ public partial class Overlay : Control
                 _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, u.Kind == UnitKind.Keg && o.Kind == OrderKind.Ability ? OrderKind.Attack : o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
             }
         }
-        foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
+        var seen = GetViewportRect().Grow(40); foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
             var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : kind == OrderKind.Build ? Ui.Accent : loop ? Patrol : Ui.Bad) with { A = leg == 0 || loop ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8);
-            // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot.
-            if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; DrawColoredPolygon([b, b - d * 14 + side, b - d * 14 - side], c with { A = .95f }); } else DrawCircle(b, 4, c with { A = .9f });
+            // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot. Tens of thousands of pixels away an arrow's corners all fall on one spot, which the engine can't draw.
+            if (!seen.HasPoint(b)) continue; if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; DrawColoredPolygon([b, b - d * 14 + side, b - d * 14 - side], c with { A = .95f }); } else DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
         // Where a package will change: its flag stands on the spot, with its key beside it.

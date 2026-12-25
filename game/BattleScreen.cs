@@ -333,13 +333,13 @@ public partial class BattleScreen : Node3D
     // ------------------------------------------------------------------ how fast it answers
 
     /// <summary>When the last order was read, when the battle acted on it and when that was drawn, in microseconds. For measuring only.</summary>
-    public ulong ReadAt, ActedAt, DrawnAt; int _waitTick = -1;
+    public ulong ReadAt, ActedAt, DrawnAt; int _waitTick = -1; /* Without a screen no picture ever comes, and asking for one twice is an error. */ bool _unseen;
     /// <summary>Off puts back the old behaviour, where an order waited for the next step. For measuring only.</summary>
     public static bool Snappy = true;
     void Shown()
     {
         if (!Snappy) _rush = false;
-        if (_waitTick >= 0 && Now.Tick > _waitTick) { _waitTick = -1; ActedAt = Time.GetTicksUsec(); RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => DrawnAt = Time.GetTicksUsec()), (uint)ConnectFlags.OneShot); }
+        if (_waitTick >= 0 && Now.Tick > _waitTick) { _waitTick = -1; ActedAt = Time.GetTicksUsec(); if (_unseen) return; _unseen = true; RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => { DrawnAt = Time.GetTicksUsec(); _unseen = false; }), (uint)ConnectFlags.OneShot); }
     }
     void Stamp() { ReadAt = Time.GetTicksUsec(); ActedAt = DrawnAt = 0; _waitTick = Now.Tick; if (!Snappy) _rush = false; }
 }

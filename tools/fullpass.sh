@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 [ -n "${NOBUILD:-}" ] || dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
 # However busy the PC is: a part that takes seven minutes hangs.
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
-play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.6;shot $out/$f-1.png;covered;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
+play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.6;shot $out/$f-1.png;covered;cut;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;wait 1;cut;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
 parts=(); part() { while (( $(jobs -rp | wc -l) >= ${PARTS:-4} )); do wait -n; done; parts+=("$1"); one "$@" & }
 # Every page, in the default window and in a small one, and at the end the menu of a new player, before and after the first four fights. "cut" fails on words that are cut off or stand over other words.
 look() { echo "wait ${2:-1};shot $out/$1$small.png;cut;"; }
@@ -39,7 +39,7 @@ once=(
   # The wheel beside a card doesn't close it. A click does.
   "press Settings;wait .5;wheel 20,500 1;wait .3;expect SettingsPage;click 20,500;wait .4;expect not SettingsPage"
   # The lab tests again when a package of its fight changes on the Packages page, also one that isn't on show, and "Change the matchup" goes on from there.
-  "won 4;lab;press matchup;wait .6;press Run it;wait 4;slide 1 .3;wait 3;expect versions=2;expect package=My kite;press brawlers: Chaser;wait .3;key F4;wait .8;press My kite;wait .3;slide 1 .8;wait .4;key F4;wait 3;press rifles: My kite;wait .3;expect versions=3;press Change the matchup;wait .6;expect My kite;key Escape;wait .3"
+  "won 4;lab;press matchup;wait .6;press Run it;wait 4;slide 1 .3;wait 3;expect versions=2;expect package=My kite;press brawlers: Chaser|harpooners: Hook and haul;wait .3;key F4;wait .8;press My kite;wait .3;slide 1 .8;wait .4;key F4;wait 3;press rifles: My kite;wait .3;expect versions=3;press Change the matchup;wait .6;expect My kite;key Escape;wait .3"
   # Whoever changes an enemy's package in the lab keeps what is on their keys.
   "lab catch-kiter;wait 1;press More;wait 1;press rifles: Kite;wait .4;slide 1 .1;wait 1;expect for the enemy"
   # A package that changed since the fight stands beside the version that was played, and Ctrl+Z takes back whatever was done last, also a moved order.

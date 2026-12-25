@@ -21,7 +21,7 @@ public partial class ResultCard : Control
     {
         // Laid out beside the screen while it waits, so it is whole when it comes. It shrinks a little rather than run over the edge of a small screen.
         var v = Size; var z = _box.GetCombinedMinimumSize(); if (_box.Size != z) _box.Size = z; float room = v.Y - Top - Grid.Edge, s = Math.Min(1, room / Math.Max(1, z.Y)), dt = (float)Math.Min(d, .05); _box.Scale = new(s, s);
-        _in = !_b.Told ? 0 : _b.Hurried ? 1 : Math.Min(1, _in + dt / .34f); float to = Top + (room - z.Y * s) / 2; _y = _in <= 0 || _y < 0 ? to : Mathf.Lerp(_y, to, 1 - MathF.Exp(-dt * 12));
+        _in = !_b.Told ? 0 : _b.Hurried ? 1 : Math.Min(1, _in + dt / .34f); float to = Top + (room - z.Y * s) / 2; _y = _in <= 0 || _y < 0 ? to : Mathf.Lerp(_y, to, 1 - MathF.Exp(-dt * 12)); _y = Math.Min(_y, Top + room - z.Y * s); // Words that come in late make it longer, and its keys stay on the screen.
         float k = 1 - _in; k *= k * k; _box.Position = new(MathF.Round(v.X - Grid.Edge - z.X * s + k * (z.X * s + Grid.Edge + 6)), MathF.Round(_y));
     }
 
