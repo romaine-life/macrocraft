@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Everything a player may want different on this PC, on one page. A change works at once, is saved, and has a way back to normal.</summary>
 public partial class SettingsPage : Sheet
 {
-    const float Column = 700, Knob = 336; static readonly Options Usual = new() { Desk = .7f, Cover = Cover.Window };
+    const float Column = 700, Knob = 336; static readonly Options Usual = new() { Desk = .7f, Cover = Cover.Window, Letters = Options.Fitting };
     readonly List<Action> _show = new(); readonly List<(Func<bool> Off, Action Back)> _rows = new(); Label? _speed; double _next; Button _reset = null!; List<Action>? _undo;
     static Options S => Profile.I.Set;
     public SettingsPage() : base("Settings", null!) { }
@@ -23,7 +23,7 @@ public partial class SettingsPage : Sheet
         a.AddChild(Pick("Most frames a second", () => "Fewer keeps a laptop cool and quiet.", [("30", 30), ("60", 60), ("120", 120), ("144", 144), ("No limit", 0)], () => S.Cap, x => S.Cap = x, Usual.Cap));
         a.AddChild(Flip("Wait for the screen", () => "No torn pictures. Also called VSync.", () => S.Sync, x => S.Sync = x, Usual.Sync));
         Part(a, "Easier on the eyes");
-        a.AddChild(Pick("Words and buttons", () => "Large helps on a small screen.", [("Small", Letters.Small), ("Normal", Letters.Normal), ("Large", Letters.Large)], () => S.Letters, x => S.Letters = x, Usual.Letters));
+        a.AddChild(Pick("Words and buttons", () => "Large helps on a small screen.", [("Small", Letters.Small), ("Normal", Letters.Normal), ("Large", Letters.Large)], () => S.Letters ?? Letters.Normal, x => S.Letters = x, Usual.Letters ?? Letters.Normal));
         a.AddChild(Pick("Colours", () => S.Eyes switch { Eyes.RedGreen => "If red and green look alike to you.", Eyes.BlueYellow => "If blue and green look alike to you.", _ => "Pick what you tell apart best." }, [("Usual", Eyes.Usual), ("Red-green", Eyes.RedGreen), ("Blue-yellow", Eyes.BlueYellow)], () => S.Eyes, x => S.Eyes = x, Usual.Eyes)); a.AddChild(new Swatches());
         a.AddChild(Pick("Shaking and flashing", () => S.Calm ? "Nothing shakes or blinks." : "Blasts are bright and shake the view.", [("Full", false), ("Less", true)], () => S.Calm, x => S.Calm = x, Usual.Calm));
 

@@ -16,8 +16,12 @@ public sealed class Options
     public Cover? Cover { get; set; } public Detail Detail { get; set; } = Detail.High; /* Frames a second at most, 0 for as many as the PC can. */ public int Cap { get; set; } public bool Sync { get; set; } = true;
     /// <summary>Less shaking, dimmer flashes, and nothing that blinks.</summary>
     public bool Calm { get; set; }
-    /// <summary>How large words, buttons and everything else made of them are.</summary>
-    public Letters Letters { get; set; } = Letters.Normal; public static float Factor(Letters w) => w switch { Letters.Small => .85f, Letters.Large => 1.25f, _ => 1 };
+    /// <summary>How large words, buttons and everything else made of them are. Null until the first start, which picks what the screen needs.</summary>
+    public Letters? Letters { get; set; } public static float Factor(Letters? w) => w switch { Game.Letters.Small => .85f, Game.Letters.Large => 1.25f, _ => 1 };
+    /// <summary>On a small screen, as many laptops have, words of the normal size are hard to read in a fight.</summary>
+    public static Letters Fitting => Mine && DisplayServer.ScreenGetSize(DisplayServer.WindowGetCurrentScreen()).Y is > 0 and < 900 ? Game.Letters.Large : Game.Letters.Normal;
+    /// <summary>A PC without a graphics card of its own starts with low quality. "Test this PC" can raise it.</summary>
+    static bool Weak => Mine && RenderingServer.GetVideoAdapterType() is RenderingDevice.DeviceType.IntegratedGpu or RenderingDevice.DeviceType.Cpu;
     /// <summary>Which set of colours.</summary>
     public Eyes Eyes { get; set; }
     public float Loud { get; set; } = 1; /* Buttons, orders and warnings. Below zero until chosen: as loud as the battle was. */ public float Desk { get; set; } = -1;
@@ -42,9 +46,9 @@ public sealed class Options
     /// <summary>Puts what the save says to work. Settings are worth nothing if a broken number in the save can spoil them.</summary>
     public static void Read()
     {
-        var s = Now; s.Cover ??= Profile.I.FullScreen ? Game.Cover.Full : Game.Cover.Window; if (s.Desk < 0) s.Desk = Sfx.Volume; s.Scroll = Math.Clamp(s.Scroll, .4f, 2); s.Loud = Math.Clamp(s.Loud, 0, 1); s.Desk = Math.Clamp(s.Desk, 0, 1); if (s.Cap != 0) s.Cap = Math.Clamp(s.Cap, 30, 1000);
-        if (!Enum.IsDefined(s.Detail)) s.Detail = Detail.High; if (!Enum.IsDefined(s.Cover.Value)) s.Cover = Game.Cover.Window; if (!Enum.IsDefined(s.Eyes)) s.Eyes = Eyes.Usual; if (!Enum.IsDefined(s.Letters)) s.Letters = Letters.Normal;
-        if (Mine) Put(s.Cover.Value); Apply();
+        var s = Now; bool first = s.Letters == null; s.Cover ??= Profile.I.FullScreen ? Game.Cover.Full : Game.Cover.Window; if (s.Desk < 0) s.Desk = Sfx.Volume; s.Scroll = Math.Clamp(s.Scroll, .4f, 2); s.Loud = Math.Clamp(s.Loud, 0, 1); s.Desk = Math.Clamp(s.Desk, 0, 1); if (s.Cap != 0) s.Cap = Math.Clamp(s.Cap, 30, 1000);
+        if (!Enum.IsDefined(s.Detail)) s.Detail = Detail.High; if (!Enum.IsDefined(s.Cover.Value)) s.Cover = Game.Cover.Window; if (!Enum.IsDefined(s.Eyes)) s.Eyes = Eyes.Usual; if (s.Letters is not { } size || !Enum.IsDefined(size)) s.Letters = Fitting;
+        if (first && Weak) s.Detail = Detail.Low; if (Mine) Put(s.Cover.Value); Apply();
     }
     /// <summary>Puts everything but the window to work at once. Cheap, and safe to call as often as you like.</summary>
     public static void Apply()
@@ -54,11 +58,11 @@ public sealed class Options
     }
     public static Cover Shown => DisplayServer.WindowGetMode() switch { DisplayServer.WindowMode.Fullscreen => Game.Cover.Borderless, DisplayServer.WindowMode.ExclusiveFullscreen => Game.Cover.Full, _ => Game.Cover.Window };
     public static void Put(Cover c) { var to = c switch { Game.Cover.Full => DisplayServer.WindowMode.ExclusiveFullscreen, Game.Cover.Borderless => DisplayServer.WindowMode.Fullscreen, _ => DisplayServer.WindowMode.Maximized }; if (c != Shown || c == Game.Cover.Window && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed && Main.Auto == null) DisplayServer.WindowSetMode(to); }
-    /// <summary>For scripted games: one setting by its name, as "detail low" or "cap 60".</summary>
+    /// <summary>For scripted games: one setting by its name, as "detail low" or "cap 60". "letters none" forgets what was chosen.</summary>
     public static void Script(string line)
     {
         var ab = line.Split(' ', 2); var p = typeof(Options).GetProperties().FirstOrDefault(p => p.Name.Equals(ab[0], StringComparison.OrdinalIgnoreCase)); if (p == null) { GD.PushError("No such setting: " + line); return; } var t = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType; if (p.Name is nameof(Cover) or nameof(Cap) or nameof(Sync)) InScripts = true; // Low quality alone must not take the limit off the frames.
-        p.SetValue(Now, t.IsEnum ? Enum.Parse(t, ab[1], true) : Convert.ChangeType(ab[1], t, System.Globalization.CultureInfo.InvariantCulture)); if (p.Name == nameof(Cover)) Put(Now.Cover!.Value); Apply();
+        p.SetValue(Now, t.IsEnum ? ab[1] == "none" ? null : Enum.Parse(t, ab[1], true) : Convert.ChangeType(ab[1], t, System.Globalization.CultureInfo.InvariantCulture)); if (p.Name == nameof(Cover)) Put(Now.Cover!.Value); Apply();
     }
     /// <summary>Changes the window and remembers it.</summary>
     public static void Keep(Cover c) { Put(c); Now.Cover = c; Profile.I.FullScreen = c != Game.Cover.Window; Profile.Save(); }

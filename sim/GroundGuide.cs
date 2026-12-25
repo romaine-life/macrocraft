@@ -9,7 +9,7 @@ public static class GroundGuide
     static Table[]? _all; public static Table[] All => _all ??= [Gate(), Ring(), Walls(), Fog()];
     static string N(float v) => v.ToString("0.##");
 
-    static Table Gate() => new("Gate", "Keep them off the strip", "An enemy who sets foot on the red strip is through, and out of the fight.", _ =>
+    static Table Gate() => new("Gate", "Keep them off the strip", "An enemy who sets foot on the painted strip is through, and out of the fight.", _ =>
         ["The line at the top of the screen says how many may still get through.", "Only soldiers count. A decoy that gets there means nothing.", "Rules can't see a gate. A package never knows what it is guarding."],
         ["Leave a few by the gate before you send the rest anywhere.", "They stop to fight whoever is close. Stand in their way, not beside it.", "The package Guard stays near the spot you sent it to."],
         ["The gate. The small map shows it too.", "It pulses: the next one through loses you the fight."],
@@ -44,7 +44,7 @@ public static class GroundGuide
 
     static Table Fog() => new("Fog", "You see what they see", "You only see enemies that one of your units can see.", t =>
         [$"A unit sees {N(t[UnitKind.Rifle].Sight)} around it, a lobber {N(t[UnitKind.Lobber].Sight)}, and nothing behind a wall.", "What one of yours sees, all of them know about. So do their packages.", "Buildings stay on the map once you have seen them. The same goes for the enemy."],
-        ["Look before you walk in. One runner sees as much as ten rifles.", "Watch the small map. Red dots come out of the fog there first.", "Out of their sight, you can go round them."],
+        ["Look before you walk in. One runner sees as much as ten rifles.", "Watch the small map. Their dots come out of the fog there first.", "Out of their sight, you can go round them."],
         ["One of yours sees this ground.", "Nobody does. Whoever is there doesn't show."],
         new()
         {
