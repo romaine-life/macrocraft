@@ -92,7 +92,7 @@ public static class ChallengeSolutions
     }
 
     /// <summary>One press of F with the mouse a little ahead of somebody walking: only down a clear line, and never at somebody who is already on a hook. Aimed a quarter of a second late, as a hand would.</summary>
-    static void ThrowByHand(World w, List<int> squad, Func<Unit, bool> wanted, Dictionary<int, int> hooked)
+    internal static void ThrowByHand(World w, List<int> squad, Func<Unit, bool> wanted, Dictionary<int, int> hooked)
     {
         var foes = w.SeenBy(0).Where(u => u.Team == 1 && u.HookedBy == 0).ToList(); Unit? by = null, pick = null; float bs = float.MaxValue;
         foreach (var h in squad.Select(w.Get)) if (h is { Kind: UnitKind.Harpooner, AbilityLeft: <= 0, HookAim: <= 0, Helpless: false }) foreach (var f in foes.Where(f => wanted(f) && hooked.GetValueOrDefault(f.Id) <= w.Tick))

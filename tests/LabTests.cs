@@ -212,7 +212,7 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void InTheLabEverySquadStaysOnItsOwnRoad()
     {
-        foreach (var id in new[] { "two-fronts", "false-face", "three-fronts" })
+        foreach (var id in new[] { "two-fronts", "three-fronts" })
         {
             var sc = Campaign.All.First(s => s.Id == id); var f = new LabFight(sc); for (int i = 0; i < sc.Squads.Count; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = sc.Given[0]; var r = new LabRun(f.Snapshot(), T, 0);
             while (!r.Over && r.W.Time < 12) { r.Step(); foreach (var u in r.W.Units.Where(u => u.Team == 0 && u.Pos.X > 27 && u.Pos.X < 37)) Assert.True(ReferenceEquals(sc.Squads.Where(q => q.Team == 0).MinBy(q => MathF.Abs(u.Pos.Y - q.Y)), sc.Squads[r.SquadOf[u.Id]]), $"{id}: {u.Kind} of the squad at {sc.Squads[r.SquadOf[u.Id]].Y} is at {u.Pos}"); }

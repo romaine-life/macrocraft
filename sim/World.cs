@@ -186,11 +186,14 @@ public sealed partial class World
 
     // ---------------------------------------------------------------- sight
 
+    /// <summary>For the loss card: the player's rules can tell canvas from a real gun, as eyes can, and pass it by.</summary>
+    public bool KnowsCanvas;
     void Look()
     {
         _seen[0].Clear(); _seen[1].Clear(); _look++; _eyes[0].FillEyes(Units, 0, NoFog); _eyes[1].FillEyes(Units, 1, NoFog);
         foreach (var e in Units)
         {
+            if (KnowsCanvas && e.Team == 1 && e.Kind == UnitKind.Decoy) continue;
             foreach (int k in _eyes[1 - e.Team].Near(e.Pos, 0))
             {
                 var u = Units[k]; if (u.Team == e.Team) continue;

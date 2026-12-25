@@ -121,16 +121,19 @@ public static class Campaign
 
     static Scenario FalseFace() => new()
     {
-        Id = "false-face", Title = "False face", Width = 50, Height = 58, Table = TableTop.Dusk, CanEdit = true, Walls = [new(6, 28, 34, 2), new(18, 47, 20, 2)], Gates = [new(0, 40, 2, 12)], LetPast = 1,
-        Brief = "Two roads again, and lobbers on both. Look closer. In the north they're canvas on a cart, with rifles behind them. In the south the gun is real, and it wants you to come and get it. There's a gate behind that squad.",
-        Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. Your squad can't, and you can only watch one road.",
-        Lesson = "In the north, aim at rifles first and forget the decoys. In the south, dodge the gun and let it shoot: tell that squad how far it may stray.", Answers = [Fault.Aim, Fault.Chaser, Fault.Shell, Fault.Goal],
-        Given = { Packages.Headhunter(), Packages.Press() },
+        Id = "false-face", Title = "False face", Width = 44, Height = 30, Table = TableTop.Dusk, CanEdit = true,
+        Brief = "A row of guns, holding their fire until somebody comes near. Look closely. About half of them are canvas on a cart, with a straw man at the back. You can tell which are real. Your rules can't.",
+        Hint = "A harpooner drags whoever it hooks right out of the line. F throws one hook at the mouse, from whoever is ready and closest to it.",
+        Lesson = "To your rules, every gun in that row is real. You can see which ones are canvas. So who should aim the hooks?", Answers = [Fault.Aim],
+        Given = { Packages.Kite(), Packages.HookAndHaul() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 7, 11, 14) { Group = 1 }, new(0, UnitKind.Rifle, 7, 13, 44) { Group = 2 },
-            new(1, UnitKind.Decoy, 2, 32, 14) { Attack = new(14, 14), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 7, 38, 14) { Attack = new(12, 14), Delay = 3, Package = Packages.Behind() },
-            new(1, UnitKind.Lobber, 1, 32, 38) { Attack = new(12, 42), Package = Packages.FallBack() }, new(1, UnitKind.Runner, 6, 46, 53) { Attack = new(1, 47), Delay = 7, Package = Packages.Raider() },
+            // The hands have the harpooners to look after, so the rifles on either side of them have to manage alone.
+            new(0, UnitKind.Rifle, 6, 12, 9) { Group = 1, PerRow = 3 }, new(0, UnitKind.Harpooner, 4, 12.2f, 15) { Group = 2 }, new(0, UnitKind.Rifle, 6, 12, 21) { Group = 3, PerRow = 3 },
+            // Near enough to be seen, and told apart, before the fight starts. They don't fire until somebody takes a few steps. The canvas in the middle is closest to the harpooners.
+            new(1, UnitKind.Decoy, 1, 22.4f, 7.65f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 23f, 9.75f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.4f, 11.85f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 23f, 13.95f) { Package = Packages.Canvas() },
+            new(1, UnitKind.Decoy, 1, 22.4f, 16.05f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 23f, 18.15f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.4f, 20.25f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 23f, 22.35f) { Package = Packages.Canvas() },
+            new(1, UnitKind.Brawler, 5, 26, 10) { PerRow = 5, Package = Packages.GunGuard() }, new(1, UnitKind.Brawler, 5, 26, 20) { PerRow = 5, Package = Packages.GunGuard() },
         },
     };
 

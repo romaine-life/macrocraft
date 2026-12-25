@@ -31,6 +31,7 @@ public sealed partial class Inquest
         }
         if (_s.HasObjective) { var goal = f.Tags.Select(t => Aside(f, t)).OfType<Suspect>().ToList(); foreach (var s in goal) yield return s; if (goal.Count > 1 && goal.Count == f.Tags.Count && Aside(f, -1) is { } nobody) yield return nobody; }
         if (Charged(f) is { } horn) yield return horn;
+        if (Fooled() is { } canvas) yield return canvas;
         if (_s.Economy && _rec.Frames[^1].Minerals is var left && left >= 3 * _t[f.Favourite].Cost) yield return new() { Kind = Fault.Minerals, Tag = -1, Band = -1, Ways = [new(-1, -1, null, Hand.Spend)], Say = () => $"You still had {left:0} minerals to spend when it ended." };
     }
     /// <summary>The bands a squad traded blows with.</summary>
@@ -93,7 +94,7 @@ public sealed partial class Inquest
         {
             var kinds = Kinds(f, tag, band);
             foreach (var k in kinds) if (a.HitKind[(int)k] is var n && n >= (k == UnitKind.Decoy ? .25f : .4f) * a.Hits && kinds.Count > 1)
-                Add(Fault.Aim, Now(x => x.HitKind[(int)k] / (float)Math.Max(1, x.Hits)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).ToArray());
+                Add(Fault.Aim, Now(x => x.HitKind[(int)k] / (float)Math.Max(1, x.Hits)), () => $"{(vs == "" ? pack : $"A{vs[2..]}, {low}")} put {Story.Pct(n / (float)a.Hits)} of {my} hits into {RuleText.TypeNames(k)}.", kinds.Where(o => o != k && o != UnitKind.Decoy).Select(o => To(q => AimAt(q, o), Hand.Free)).Concat(k == UnitKind.Decoy && Kind(tag) != UnitKind.Harpooner ? [To(null, Hand.Eyes)] : []).ToArray()); // what harpooners did wrong with canvas is told by Fooled
         }
 
         // What the units did between shots.

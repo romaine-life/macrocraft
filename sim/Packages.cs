@@ -95,4 +95,10 @@ public static partial class Packages
         Name = "Bait", Note = "Dances just out of reach, looking like a hurt lobber.",
         Attack = { V(Act.BackAway, 3.5f), V(Act.Chase, 5) }, AloneWithin = 8,
     };
+    /// <summary>Stands where it was put: all looks.</summary>
+    public static Package Canvas() => new() { Name = "Canvas", Note = "Stands still and looks like a hurt lobber.", LeftAlone = { R(Act.HoldStill) } };
+    /// <summary>A gun crew that holds its fire until somebody is close, and then shells like a Gunner.</summary>
+    public static Package QuietGun(float wakes = 8.5f) => new() { Name = "Quiet gun", Note = "Holds its fire until you come close.", Attack = Gunner().Attack, LeftAlone = { R(Act.AimNearest), R(Act.ShootAhead, C(Cond.EnemyDodgedInARow, 2), C(Cond.EnemyWithin, wakes)), R(Act.ShootStraight, C(Cond.EnemyWithin, wakes)), R(Act.HoldStill) } };
+    /// <summary>Waits by the guns and runs at whoever comes near.</summary>
+    public static Package GunGuard(float wakes = 10) => new() { Name = "Gun guard", Note = "Waits by the guns and runs at whoever comes near them.", Attack = Chaser().Attack, LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, wakes)), R(Act.HoldStill) } };
 }

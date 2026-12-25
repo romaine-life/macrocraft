@@ -25,7 +25,8 @@ public static class Solutions
     /// <summary>The whole army as it is at that moment, and the barracks, so that whoever joins later carries the same.</summary>
     const int Everybody = 0;
     /// <param name="Kill">A hand that stays on the squad for the whole fight: each time half of it has been dark for a second and a half, it clicks on the nearest one of this kind.</param>
-    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null, UnitKind? Kill = null);
+    /// <param name="Hook">Its harpooners throw by hand at that kind whenever the line is clear, and go for that kind and nobody else while there is one.</param>
+    public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null, UnitKind? Kill = null, UnitKind? Hook = null);
     public static readonly Dictionary<string, Step[]> For = new()
     {
         ["overrun"] = [new(0, 1, Packages.Kite())],
@@ -36,7 +37,7 @@ public static class Solutions
         ["pick-your-target"] = [new(0, 1, RiflesFirst, new(24, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(5.75f, 2, Flankers, new(41, 18))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
         ["stop-running"] = [new(0, 1, WithReflex(RunnersFirst, R(Act.Dodge)))],
-        ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, WithReflex(RunnersFirst, R(Act.Dodge)))],
+        ["false-face"] = [new(0, 1, WithReflex(Packages.Kite(), DodgeStraight)), new(0, 2, null, Hook: UnitKind.Lobber), new(0, 3, WithReflex(Packages.Kite(), DodgeStraight))],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
         ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Press(), Kill: UnitKind.Jammer), new(0, 3, GunsFirst), new(60, 2, Packages.Press(), new(40, 6))],
         // By the flag: hold for a hound, back away for a ram. Everybody, and forward to the gap each time.
@@ -47,13 +48,14 @@ public static class Solutions
     public static World Run(Scenario s, ulong seed, float jitter, Func<Squad, Package?>? pick, Step[]? steps = null, Tuning? tuning = null, Action<World>? watch = null)
     {
         var w = s.Build(tuning ?? new Tuning(), seed, jitter, pick == null ? null : q => q.Team == 0 ? pick(q) : q.Package);
-        var todo = (steps ?? []).ToList(); var clicks = todo.Where(x => x.Kill != null).ToDictionary(x => x, _ => 0);
+        var todo = (steps ?? []).ToList(); var clicks = todo.Where(x => x.Kill != null).ToDictionary(x => x, _ => 0); var hook = new Dictionary<int, UnitKind>(); var hooked = new Dictionary<int, int>();
         if (s.Economy && steps != null) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
         while (w.Winner < 0)
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
             {
                 todo.Remove(st); var g = st.Group == Everybody ? w.Units.Where(u => u.Team == 0 && (u.Kind.IsSoldier() || u.Kind == UnitKind.Barracks)).Select(u => u.Id).ToList() : w.StartGroups.GetValueOrDefault(st.Group); if (g == null) continue;
+                if (st.Hook is { } fish) hook[st.Group] = fish; else hook.Remove(st.Group);
                 w.Issue(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: st.Package));
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, g.ToArray(), mv));
                 if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, g.ToArray(), at));
@@ -64,11 +66,12 @@ public static class Solutions
                 if (w.Tick - lit < 45 || us.Any(u => u.Order.Kind == OrderKind.AttackUnit)) continue; var prey = w.SeenBy(0).Where(u => u.Kind == st.Kill).MinBy(u => Vector2.Distance(u.Pos, us[0].Pos));
                 if (prey != null) w.Issue(new(0, OrderKind.AttackUnit, us.Select(u => u.Id).ToArray(), prey.Pos, prey.Id));
             }
+            if (w.Tick % 8 == 1) foreach (var (n, k) in hook) ChallengeSolutions.ThrowByHand(w, w.StartGroups[n], u => u.Kind == k, hooked);
             if (w.Tick % 30 == 1)
-                foreach (var g in w.StartGroups.Values)
+                foreach (var (n, g) in w.StartGroups)
                 {
                     var us = g.Select(w.Get).Where(u => u != null && !u.S.Building && u.Order.Kind == OrderKind.Idle).ToList(); if (us.Count == 0 || (steps != null && w.MindPost(s, us!, w.Units.Where(u => u.Team == 1)))) continue;
-                    var mid = us.Aggregate(Vector2.Zero, (a, u) => a + u!.Pos) / us.Count; var e = w.Units.Where(u => u.Team == 1).OrderBy(u => Vector2.Distance(u.Pos, mid)).FirstOrDefault();
+                    var mid = us.Aggregate(Vector2.Zero, (a, u) => a + u!.Pos) / us.Count; var e = w.Units.Where(u => u.Team == 1).OrderBy(u => (hook.TryGetValue(n, out var k) && u.Kind != k ? 1000 : 0) + Vector2.Distance(u.Pos, mid)).FirstOrDefault();
                     var goal = s.Rally ?? e?.Pos; // with a base to guard, hold the gap instead of wandering off
                     if (goal is { } at) w.Issue(new(0, OrderKind.Attack, us.Select(u => u!.Id).ToArray(), at));
                 }

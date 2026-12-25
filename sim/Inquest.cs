@@ -147,7 +147,7 @@ public sealed partial class Inquest
 
     sealed class Run { public World W = null!; public Facts F = null!; public float Score; }
 
-    [Flags] enum Hand { None, /* walking under fire turns into attacking */ Fight = 1, /* a squad that stands there being hit hits back */ Answer = 2, /* a squad with nothing to do joins the fight */ Join = 4, /* minerals are spent */ Spend = 8, /* the squad goes for the jammer once it is jammed */ Unjam = 16, /* clicks on one enemy become a plain attack */ Free = 32, /* the squad goes for whoever the fight is about, or guards them, or stays in the ring or by its gate */ Goal = 64, /* the enemy's horns stay silent */ Hush = 128 }
+    [Flags] enum Hand { None, /* walking under fire turns into attacking */ Fight = 1, /* a squad that stands there being hit hits back */ Answer = 2, /* a squad with nothing to do joins the fight */ Join = 4, /* minerals are spent */ Spend = 8, /* the squad goes for the jammer once it is jammed */ Unjam = 16, /* clicks on one enemy become a plain attack */ Free = 32, /* the squad goes for whoever the fight is about, or guards them, or stays in the ring or by its gate */ Goal = 64, /* the enemy's horns stay silent */ Hush = 128, /* rules can tell canvas from a real gun */ Eyes = 256 }
 
     /// <summary>One thing taken away from a fight. Everything else, every order included, stays as it was.</summary>
     sealed record Change(int Tag, int Band, Func<Package?, Package?>? Swap, Hand Hands = 0)
@@ -164,6 +164,7 @@ public sealed partial class Inquest
         if (_lab != null) { lab = new(_lab, _t, copy == 0 ? _seed : _seed * 1000 + 7000 + (ulong)copy); w = lab.W; }
         else w = _s.Build(_t, copy == 0 ? 1 : (ulong)copy + 1, copy == 0 ? 0 : Shift, q => { placed.Enqueue(_s.Squads.FindIndex(x => ReferenceEquals(x, q))); return q.Package; });
         var f = new Facts(this, w, id => lab != null ? lab.SquadOf.GetValueOrDefault(id, -1) : placed.Count > 0 ? placed.Dequeue() : -1); int at = 0, cap = Math.Max(_end + 45 * World.Rate, (int)(_s.SurviveFor * World.Rate) + 2); var into = new Dictionary<Package, Package?>(ReferenceEqualityComparer.Instance); Package? bare = null;
+        w.KnowsCanvas = ch != null && ch.Hands.HasFlag(Hand.Eyes);
         while (w.Winner < 0 && w.Tick < cap)
         {
             if ((w.Tick & 63) == 0) _stop.ThrowIfCancellationRequested();

@@ -158,6 +158,8 @@ public sealed partial class World
     /// <summary>Asked for every pair of units in a big fight, so it must not make any garbage.</summary>
     bool Attacks(Unit e, Unit f)
     {
+        // A canvas gun points at whoever is in a lobber's reach, and to a rule that is a lobber at work.
+        if (e.Kind == UnitKind.Decoy) return Gap(e, f) <= T[UnitKind.Lobber].Range;
         float lull = T.FightLull * Rate; if ((e.Struck == f.Id && Tick - e.StruckAt <= lull) || (f.HitBy == e.Id && Tick - f.HitAt <= lull) || (e.Target == f.Id && (e.Phase == Phase.Windup || e.Fire != null))) return true;
         foreach (var s in f.Incoming) if (s.From == e.Id) return true; return false;
     }

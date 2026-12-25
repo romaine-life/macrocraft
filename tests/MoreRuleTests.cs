@@ -103,6 +103,14 @@ public class MoreRuleTests(ITestOutputHelper log)
         var b = w.Spawn(UnitKind.Brawler, 1, new(15, 25)); Run(w, 1); Assert.Equal(b.Id, u.Target); Assert.Equal(0, u.AimIndex);
     }
 
+    [Fact] public void ARuleTakesCanvasForAGunThatIsShooting()
+    {
+        // Canvas never fires, but it stands there like a gun at work. Asking who attacks my friends must not give it away, or eyes would be no better than rules.
+        var w = Field(); var l = Us(w, 14, 24, UnitKind.Lobber, Statue); l.Hp = 9999; var u = Us(w, 14, 20, p: Do(new Rule(Act.AimAttackers) { Type = UnitKind.Lobber }, R(Act.AimNearest), R(Act.HoldStill)));
+        var near = Foe(w, 14, 17); var far = w.Spawn(UnitKind.Decoy, 1, new(26, 24)); Run(w, 1); Assert.Equal(near.Id, u.Target); Assert.Equal(1, u.AimIndex);
+        var canvas = w.Spawn(UnitKind.Decoy, 1, new(22, 24)); Run(w, 1); Assert.Equal(canvas.Id, u.Target); Assert.Equal(0, u.AimIndex);
+    }
+
     [Fact] public void NoMoreThanFourOnOne()
     {
         var w = Field(); var us = Enumerable.Range(0, 12).Select(i => Us(w, 10 + i % 2, 14 + i, p: Do(R(Act.AimShared, 4), R(Act.HoldStill)))).ToList(); foreach (var u in us) Send(w, u, OrderKind.Attack, new(30, 20)); for (int i = 0; i < 3; i++) Foe(w, 15, 17 + i * 3); Run(w, 1);
