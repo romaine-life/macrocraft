@@ -25,6 +25,8 @@ public sealed partial class Profile
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
     /// <summary>Scripted runs use their own save so they never touch the player's.</summary>
     public static string Path = "user://save.json";
+    /// <summary>A scripted run has thrown its save away and is closing. Whatever is still open must not write it again.</summary>
+    public static bool Gone;
 
     public static void Load()
     {
@@ -36,7 +38,7 @@ public sealed partial class Profile
     }
     public static void Save()
     {
-        SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.MusicVolume = Music.Volume; I.Keys = Game.Keys.Map.Changed;
+        if (Gone) return; SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.MusicVolume = Music.Volume; I.Keys = Game.Keys.Map.Changed;
         // Written beside the old save, then put in its place, so a crash or a full disk halfway never costs the player anything.
         string fresh = Path + ".new"; using (var f = FileAccess.Open(fresh, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning("Could not save."); return; } f.StoreString(JsonSerializer.Serialize(I)); f.Flush(); if (f.GetError() != Error.Ok) { GD.PushWarning("Could not save: " + f.GetError()); return; } }
         if (DirAccess.RenameAbsolute(fresh, Path) is not Error.Ok and var bad) GD.PushWarning("Could not save: " + bad);
