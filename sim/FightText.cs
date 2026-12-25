@@ -52,7 +52,7 @@ public static class FightText
     static Package Sane(Package? p)
     {
         if (p == null || Enum.GetValues<Part>().Any(x => p[x] is not { Count: <= 40 } rules || rules.Any(r => r is not { When.Count: <= 12 }))) throw new JsonException(); static float In(float v) => float.IsFinite(v) ? Math.Clamp(v, 0, 200) : 0;
-        foreach (var part in Enum.GetValues<Part>()) foreach (var r in p[part]) { r.Value = In(r.Value); r.For = In(r.For); foreach (var c in r.When) { c.Value = In(c.Value); c.Within = In(c.Within); } } p.Name = FightMaker.Name(p.Name); return p;
+        foreach (var part in Enum.GetValues<Part>()) foreach (var r in p[part]) { r.Value = In(r.Value); r.For = In(r.For); foreach (var c in r.When) { c.Value = In(c.Value); c.Within = In(c.Within); } } p.AloneWithin = In(p.AloneWithin); p.Name = FightMaker.Name(p.Name); return p;
     }
     static string Code(Package p) { string s = ShareText.Write(p); int a = s.LastIndexOf(':') + 1; return s[a..^1]; }
     /// <summary>Shared text leaves a package's note out. The game's own packages get theirs back.</summary>

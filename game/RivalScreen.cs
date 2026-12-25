@@ -110,7 +110,7 @@ public partial class RivalScreen : Control
         }
         Save();
     }
-    static string All(Package p) => string.Join("|", new[] { p.Attack, p.LeftAlone, p.Reflexes }.Select(l => string.Join(";", l.Select(RuleText.Describe))));
+    static string All(Package p) => string.Join("|", new[] { p.Attack, p.LeftAlone, p.Reflexes }.Select(l => string.Join(";", l.Select(RuleText.Describe)))) + p.AloneWithin;
 
     // The pages stand on the main menu's twelve columns, with its bar along the top and its console along the bottom.
     static float X(int col) => MenuScreen.Edge + col * (MenuScreen.Cell + MenuScreen.Gap); static float Across(int cols) => cols * (MenuScreen.Cell + MenuScreen.Gap) - MenuScreen.Gap;
