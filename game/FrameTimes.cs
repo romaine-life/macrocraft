@@ -5,8 +5,8 @@ namespace Macrocraft.Game;
 public partial class FrameTimes(double seconds) : Node
 {
     struct Clock { public long Seconds, Nanos; } [DllImport("libc")] static extern int clock_gettime(int which, out Clock at);
-    /// <summary>Milliseconds the processor has spent on this thread so far, which draws and runs the game. On a PC that is busy with other things this says what a frame really costs. Only on Linux; elsewhere 0.</summary>
-    public static double Work => OperatingSystem.IsLinux() && clock_gettime(3, out var t) == 0 ? t.Seconds * 1000 + t.Nanos / 1e6 : 0;
+    /// <summary>Milliseconds the processor has spent on this thread so far, which draws and runs the game. On a PC that is busy with other things this says what a frame really costs. Only in scripted games and on Linux; elsewhere 0.</summary>
+    public static double Work => Main.Auto != null && OperatingSystem.IsLinux() && clock_gettime(3, out var t) == 0 ? t.Seconds * 1000 + t.Nanos / 1e6 : 0;
     readonly double _worked = Work;
     readonly List<(double Ms, bool Over)> _all = new(); long _last = Stopwatch.GetTimestamp(); readonly long _from = Stopwatch.GetTimestamp(); readonly TimeSpan _paused = GC.GetTotalPauseDuration(); readonly int _gcs = GC.CollectionCount(0);
     public override void _Process(double dt)
