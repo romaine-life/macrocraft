@@ -15,7 +15,7 @@ public sealed class Unwon
 
 /// <summary>
 /// The way through the campaign: which fights can be gone into, and which one comes next. A win opens the next one. So do three losses, because one idea that
-/// does not click tonight should not be the end of the game. The last fight still needs all the others won.
+/// does not click tonight should not be the end of the game. The last fight is no exception.
 /// </summary>
 public sealed class Progress(IReadOnlyList<string> ids, IReadOnlySet<string> won, IReadOnlyDictionary<string, Unwon> tried, bool everything = false)
 {
@@ -24,7 +24,7 @@ public sealed class Progress(IReadOnlyList<string> ids, IReadOnlySet<string> won
     int Last => ids.Count - 1;
     public bool Won(int i) => won.Contains(ids[i]);
     public int Lost(int i) => tried.TryGetValue(ids[i], out var t) ? t.Lost : 0;
-    public bool Open(int i) => i == 0 || everything || Won(i) || (i == Last ? Enumerable.Range(0, Last).All(Won) : Won(i - 1) || Lost(i - 1) >= Enough && Open(i - 1));
+    public bool Open(int i) => i == 0 || everything || Won(i) || Won(i - 1) || Lost(i - 1) >= Enough && Open(i - 1);
     /// <summary>Waiting for the player to come back to it.</summary>
     public bool Left(int i) => !Won(i) && Open(i) && tried.TryGetValue(ids[i], out var t) && t.Left;
     bool ToDo(int i) => Open(i) && !Won(i);

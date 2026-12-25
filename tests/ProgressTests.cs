@@ -23,19 +23,22 @@ public class ProgressTests
     {
         var p = Road([1, 2, 3, 4], (5, 3, true)); Assert.True(p.Left(4)); Assert.Equal(5, p.Next); Assert.Null(p.Waiting);
         // With everything else won it is the next one again.
-        Assert.Equal(4, Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11], (5, 3, true)).Next);
+        Assert.Equal(4, Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12], (5, 3, true)).Next);
         Assert.False(Road([1, 2, 3, 4, 5], (5, 3, true)).Left(4));
     }
-    [Fact] public void TheLastFightNeedsAllTheOthers()
+    [Fact] public void TheLastFightOpensLikeEveryOther()
     {
-        var p = Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11], (5, 3, true)); Assert.False(p.Open(11)); Assert.True(Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).Open(11));
-        // Lost often enough, the one before it offers what was left earlier, and never the last one.
-        Assert.Null(Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (11, 5, false)).Instead(10)); Assert.Equal(4, Road([1, 2, 3, 4, 6, 7, 8, 9, 10], (5, 3, true), (11, 3, false)).Instead(10));
+        Assert.False(Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (11, 2, false)).Open(11)); Assert.True(Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11], (5, 3, true)).Open(11));
+        // Lost often enough, the one before it offers it, even with another one still waiting. Nobody has to stop at the eleventh.
+        Assert.Equal(11, Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (11, 3, false)).Instead(10)); Assert.Equal(11, Road([1, 2, 3, 4, 6, 7, 8, 9, 10], (5, 3, true), (11, 3, false)).Instead(10));
+        // Lost often enough itself, it offers what was left earlier, and with nothing left there is nothing to offer.
+        Assert.Equal(10, Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (11, 3, true), (12, 3, false)).Instead(11)); Assert.Null(Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], (12, 5, false)).Instead(11));
     }
     [Fact] public void AWinLeadsOnToWhatIsNotWonYet()
     {
         Assert.Equal(5, Road([1, 2, 3, 4, 5]).After(4)); Assert.Equal(7, Road([1, 2, 3, 4, 5, 6, 7]).After(4)); Assert.Equal(6, Road([1, 2, 3, 4, 6], (5, 3, true)).After(5));
-        Assert.Equal(4, Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11], (5, 3, true)).After(10));
+        // A win in the last one leads back to what was left.
+        Assert.Equal(11, Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11], (5, 3, true)).After(10)); Assert.Equal(4, Road([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12], (5, 3, true)).After(11));
         // With all of them won it is simply the one after it, and nothing after the last.
         var all = Road([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); Assert.Equal(1, all.After(0)); Assert.Null(all.After(11));
     }

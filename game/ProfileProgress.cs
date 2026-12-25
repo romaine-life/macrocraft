@@ -37,8 +37,8 @@ public sealed partial class Profile
     /// <summary>The same as a few words for the button.</summary>
     public static string OnwardSays(Scenario won, Scenario next) => Place(next) is var to && to >= 0 && to != Place(won) + 1 ? $"On to {next.Title}" : "Next fight";
     /// <summary>What opens a fight that is still locked: for the button, and as a sentence.</summary>
-    public static string WinFirst(int i) => i == Ids.Length - 1 ? "Win the other eleven first" : $"Win “{Campaign.All[i - 1].Title}” first";
-    public static string OpensWhen(int i) => i == Ids.Length - 1 ? "Opens when you have won the other eleven." : $"Opens when you win “{Campaign.All[i - 1].Title}”.";
+    public static string WinFirst(int i) => $"Win “{Campaign.All[i - 1].Title}” first";
+    public static string OpensWhen(int i) => $"Opens when you win “{Campaign.All[i - 1].Title}”.";
 
     /// <summary>How often a fight was lost, and what that has opened. Nothing if it was only once or twice.</summary>
     public static string? LostOften(Scenario s)
