@@ -10,7 +10,7 @@ public partial class BattleScreen : Node3D
     public readonly HashSet<int> Sel = new(); readonly Dictionary<int, HashSet<int>> _groups = new();
     public Package?[] Slots = new Package?[4]; public Frame Now = null!; Frame _prev = null!;
     double _acc; bool _aiming; Vector2? _dragFrom; Vector2 _mouse; bool _pan; ulong _lastGroupAt, _lastClickAt; int _lastGroup; bool _ended; float _speed = 1;
-    Overlay _over = null!; Hud _hud = null!; public V2? Alert; public bool ShowRules; public bool Aiming => _aiming; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
+    Overlay _over = null!; Hud _hud = null!; BasePanel? _base; public V2? Alert; public bool ShowRules; public bool Aiming => _aiming; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
 
     public BattleScreen(Scenario s) => Sc = s;
 
@@ -21,7 +21,7 @@ public partial class BattleScreen : Node3D
         var mine = World.Units.Where(u => u.Team == 0).ToList(); if (mine.Count > 0) { var c = mine.Aggregate(V2.Zero, (a, u) => a + u.Pos) / mine.Count; View.Focus = new(Mathf.Lerp(c.X, Sc.Width / 2, .45f), Mathf.Lerp(c.Y, Sc.Height / 2, .3f)); }
         foreach (var (g, ids) in World.StartGroups) _groups[g] = new(ids);
         if (_groups.TryGetValue(1, out var first)) Sel.UnionWith(first);
-        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this));
+        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
     }
 
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}";
@@ -156,7 +156,7 @@ public partial class BattleScreen : Node3D
 
     void Press(InputEventKey k)
     {
-        var key = k.Keycode;
+        var key = k.Keycode; if (_base != null && !Replaying && _base.Press(key)) return;
         if (key >= Key.Key0 && key <= Key.Key9)
         {
             int g = (int)(key - Key.Key0); ulong now = Time.GetTicksMsec();
