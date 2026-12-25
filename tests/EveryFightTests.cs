@@ -71,7 +71,7 @@ public class EveryFightTests(ITestOutputHelper log)
 
     [Fact] public void OnlyMoreFightsBeatTheBest()
     {
-        var b = new DareBook(); b.Open("1"); var p = Named("First", 2); var q = Named("Second", 1); var one = Fake(("overrun", 90), ("ring", 10)); var two = Fake(("overrun", 60), ("ring", 50)); Assert.False(b.Beats(p, one)); Assert.Equal(("First", 1), (b.Best!.Name, b.Best.Won)); Assert.False(b.Beats(q, Fake(("overrun", 99), ("ring", 49)))); Assert.Equal("First", b.Best.Name);
+        var b = new DareBook(); b.Open("1"); var p = Named("First", 2); var q = Named("Second", 1); var one = Fake(("overrun", 90), ("ring", 10)); var two = Fake(("overrun", 60), ("ring", 50)); Assert.False(b.Beats(new Package { Name = "No package" }, two)); Assert.Null(b.Best); Assert.False(b.Beats(p, one)); Assert.Equal(("First", 1), (b.Best!.Name, b.Best.Won)); Assert.False(b.Beats(q, Fake(("overrun", 99), ("ring", 49)))); Assert.Equal("First", b.Best.Name);
         Assert.True(b.Beats(q, two)); Assert.Equal(("Second", 2), (b.Best.Name, b.Best.Won)); Assert.Equal(DareBook.Mark(q), DareBook.Mark(b.Winner!)); Assert.False(b.Stale(two));
         Assert.NotEqual(EveryFight.Game(T), EveryFight.Game(new Tuning { ShellReveal = T.ShellReveal + 1 })); Assert.Equal(EveryFight.Game(T), EveryFight.Game(new Tuning { GameSpeed = T.GameSpeed + .5f }));
         // One more fight on the list, or an update: the best has to show it again first.

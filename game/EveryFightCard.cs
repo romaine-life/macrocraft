@@ -13,7 +13,7 @@ public sealed partial class Profile
 /// </summary>
 public partial class EveryFightCard : VBoxContainer
 {
-    const float High = 27.5f, Step = 30, Head = 24;
+    const float High = 27, Step = 29.4f, Head = 24;
     /// <summary>Whether the page last showed this, so that it still does on the way back from the lab.</summary>
     public static bool On; static string _last = "";
     /// <summary>The player wants to work on this package, or a list has just been finished.</summary>
@@ -47,7 +47,7 @@ public partial class EveryFightCard : VBoxContainer
     {
         Stop(); if (_p?.Name != p.Name) _big.Text = "Playing them all..."; _p = p; Book.Open(EveryFight.Game(Profile.Tuning)); var fights = Fights(); if (!fights.SequenceEqual(_lines.Select(l => l.S))) Build(fights); var before = Book.Before(p); _from = before?.Name ?? ""; _t = new EveryFight(p, fights, Profile.Tuning, Book.Known(p)); (_drawn, _counted, _record) = (-1, false, false);
         foreach (var l in _lines) { l.Up = false; l.R = _t.Rows.First(r => r.Fight == l.S); l.Was = before is { } b && b.Wins.TryGetValue(l.S.Id, out var was) ? was : null; }
-        Place(false); if (_t.Total == 0) Finish(); else _big.Modulate = _best.Modulate = new(1, 1, 1, .5f); Say(); Show(_lines.FirstOrDefault(l => l.S.Id == _last) ?? _lines.FirstOrDefault());
+        Place(false); if (_t.Total == 0) Finish(); else _big.Modulate = _best.Modulate = new(1, 1, 1, .5f); Say(); Show(_lines.FirstOrDefault(l => l.S.Id == _last) ?? _lines.FirstOrDefault() ?? new Line { S = Campaign.All[0] });
     }
     /// <summary>Stops all work at once. Lists that were finished are kept.</summary>
     public void Stop() { _t?.Cancel(); _check?.Cancel(); _check = null; _ask = -1; }
@@ -77,10 +77,10 @@ public partial class EveryFightCard : VBoxContainer
     {
         Heads(); if (_field.Size.X < 10) return; float y = 0, w = _field.Size.X; bool known = _lines.Any(l => l.Was != null && l.R is { Yours: false }) && (_counted || _lines.Any(l => l.Up)); var turned = !known ? [] : _lines.Where(l => l.Up).OrderByDescending(l => Math.Abs(l.Gain)).ToList(); var rest = _lines.Except(turned).ToList();
         Label Title(string s, Color c) { var h = MenuParts.Small(s, c, 14); _field.AddChild(h.At(2, y + 1)); _heads.Add(h); y += Head; return h; } void Put(IEnumerable<Line> all) { foreach (var l in all) { l.To = y; l.B.Size = new(w, High); l.B.CustomMinimumSize = new(w, High); if (now) l.B.Position = new(0, y); y += Step; } }
-        bool other = _from != "" && _from != _p?.Name; _count = null; if (_lines.Count > 0) { var h = Title(!known ? "Can one package win them all?" : other ? turned.Count == 0 ? $"No clear difference from {_from}" : $"Different from {_from}" : turned.Count == 0 ? "No clear change since last time" : "Changed since last time", turned.Count == 0 && known ? Ui.Dim : Ui.Accent); if (turned.Count == 0) { _count = h; _plain = h.Text; Tell(); } } if (turned.Count > 0) { Put(turned); y += 6; _scroll.ScrollVertical = 0; }
+        bool other = _from != "" && _from != _p?.Name; _count = null; if (_lines.Count > 0) { var h = Title(!known ? "Can one package win them all?" : other ? turned.Count == 0 ? $"No clear difference from {_from}" : $"Different from {_from}" : turned.Count == 0 ? "No clear change since last time" : "Changed since last time", turned.Count == 0 && known ? Ui.Dim : Ui.Accent); if (turned.Count == 0) { _count = h; _plain = h.Text; Tell(); } } if (turned.Count > 0) { Put(turned); y += 4; _scroll.ScrollVertical = 0; }
         Put(rest.Where(l => !Hard(l.S))); var hard = rest.Where(l => Hard(l.S)).OrderBy(l => EveryFight.NeedsOrders(l.S)).ToList(); if (hard.Count > 0) { y += 3; Title("Harder fights", Ui.Dim); Put(hard); }
         string more = _lines.Count == 0 ? "Fight a fight to its end, won or lost, and it joins this list." : Campaign.All.Count - _lines.Count(l => !Hard(l.S)) is var left and > 0 ? $"{(left == 1 ? "One more joins" : $"{left} more join")} this list once you've fought {(left == 1 ? "it" : "them")} to the end." : ""; if (more != "") { var l = Ui.Label(more, 16, Ui.Dim, true); _field.AddChild(l.At(2, y + 2, w - 4, 44)); _heads.Add(l); y += 48; }
-        _field.CustomMinimumSize = new(0, y); _sliding = !now;
+        _field.CustomMinimumSize = new(0, y - (Step - High)); _sliding = !now;
     }
 
     /// <summary>The line over the list says how far it is, until there is something to say about the result.</summary>
@@ -103,7 +103,7 @@ public partial class EveryFightCard : VBoxContainer
     {
         _big.Visible = _how.Visible = _bar.Visible = _lines.Count > 0; if (_t is not { } t) return; if (_counted) { _big.Text = $"Wins {t.Won} of {t.Of}"; _big.Modulate = _best.Modulate = Colors.White; } bool all = _counted && t.Won == t.Of && t.Of >= Campaign.All.Count; _big.AddThemeColorOverride("font_color", _record || all ? Ui.Good : Ui.Text);
         int gain = _counted ? More() ?? 0 : 0; string than = _from != "" && _from != _p?.Name ? _from : "before your last change"; string[] few = ["", "One", "Two", "Three", "Four", "Five", "Six"]; string N(int n) => n < few.Length ? few[n] : n.ToString();
-        _how.Text = all ? "Every one of them, with nobody steering. We didn't think a package could." : _record ? "That's a new best. Nothing you've tried has won that many before." : gain != 0 ? $"{N(Math.Abs(gain))} {(gain > 0 ? "more" : "fewer")} than {than}. {EveryFight.Enough} of {EveryFight.Starts} starts win a fight." : $"Wins in {EveryFight.Starts} slightly different starts. One attack order, nobody steering. {EveryFight.Enough} is enough."; _how.AddThemeColorOverride("font_color", _record || all ? Ui.Text : Ui.Dim); _best.Visible = Book.Best != null && _lines.Count > 0; _bestFace.QueueRedraw();
+        _how.Text = all ? "Every one of them, with nobody steering. We didn't think a package could." : _record ? "That's a new best. Nothing you've tried has won that many before." : gain != 0 ? $"{N(Math.Abs(gain))} {(gain > 0 ? "more" : "fewer")} than {than}. {EveryFight.Enough} of {EveryFight.Starts} starts win a fight." : $"Wins in {EveryFight.Starts} slightly different starts. One attack order, nobody steering. {EveryFight.Enough} is enough."; _how.AddThemeColorOverride("font_color", _record || all ? Ui.Text : Ui.Dim); _best.Visible = Book.Best is { Won: > 0 } && _lines.Count > 0; _bestFace.QueueRedraw();
     }
     void PaintBest()
     {

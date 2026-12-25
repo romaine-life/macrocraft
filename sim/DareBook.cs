@@ -52,8 +52,8 @@ public sealed class DareBook
     public bool Stale(EveryFight list) => Best != null && !Best.Fights.SequenceEqual(Counted(list));
     /// <summary>The best package, played again on the fights there are now.</summary>
     public void Renew(EveryFight again) { if (Best != null) (Best.Won, Best.Fights) = (again.Won, Counted(again)); }
-    /// <summary>Compares a finished list with the best so far. Only more fights are better: a tie leaves the old one standing.</summary>
-    public bool Beats(Package p, EveryFight list) { if (Best != null && list.Won <= Best.Won) return false; bool first = Best == null; Best = new() { Name = p.Name, Json = p.ToJson(), Won = list.Won, Fights = Counted(list) }; return !first; }
+    /// <summary>Compares a finished list with the best so far. Only more fights are better: a tie leaves the old one standing. A package without a rule is none at all.</summary>
+    public bool Beats(Package p, EveryFight list) { if (Best != null && list.Won <= Best.Won || Mark(p) == Mark(new())) return false; bool first = Best == null; Best = new() { Name = p.Name, Json = p.ToJson(), Won = list.Won, Fights = Counted(list) }; return !first; }
     /// <summary>The best package as it was when it set the record, or nothing if this version can't read it.</summary>
     [JsonIgnore] public Package? Winner { get { if (Best == null) return null; try { return Package.FromJson(Best.Json); } catch (JsonException) { return null; } } }
 }

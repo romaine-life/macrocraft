@@ -56,7 +56,7 @@ public partial class PackagesScreen : CanvasLayer
     void Again(bool score = true) { _ask = .2f; _score |= score; }
     void Work()
     {
-        _ask = -1; if (EveryFightCard.On) { if (_every.Visible = _now != null) _every.Take(_now!); return; } if (_now is not { } p) { _side.Visible = false; return; } _side.Visible = true;
+        _ask = -1; _go.Visible = _battle != null || !EveryFightCard.On || EveryFightCard.Any; if (EveryFightCard.On) { if (_every.Visible = _now != null) _every.Take(_now!); return; } if (_now is not { } p) { _side.Visible = false; return; } _side.Visible = true;
         if (_all == null) { _side.AddChild(_all = new AllRoundCard(p, _edit.For) { Talks = _battle == null }); _all.Picked = () => Again(false); } else if (_score) _all.Take(p, _edit.For); _score = false; _side.ProcessMode = ProcessModeEnum.Inherit;
         var x = _all.Fight(); _force.Text = string.Join(" and ", x.Ours.Select(e => $"{e.Count} {(e.Count == 1 ? RuleText.TypeNoun(e.Kind) : RuleText.TypeNames(e.Kind))}")); var f = x.Build().Snapshot(); var t = Profile.Tuning.Clone(); BattleView.Ready(); _job = Task.Run(() => { BattleView.Ready(f.Scenario); return new Take(f, t, 0); });
     }
