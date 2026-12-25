@@ -141,7 +141,7 @@ public static class Challenges
     static Scenario TheSlowWalk() => new()
     {
         Id = "the-slow-walk", Title = "The slow walk", Width = 76, Height = 32, Table = TableTop.Snow, CanEdit = true, Walls = [new(18, 0, 10, 9), new(18, 23, 10, 9), new(40, 0, 10, 10), new(38, 24, 14, 8), new(60, 9, 3, 14)],
-        Brief = "The porter has a long way to go and won't hurry or stop for anyone. Get it to the green ring alive.",
+        Brief = "The porter has a long way to go and won't hurry or stop for anyone. Get it to the marked ring alive.",
         Hint = "They want the porter, not you. The rest of them only want you to look the other way.",
         Lesson = "Canvas lobbers on the hillside can't hurt anyone, and a squad that runs after them isn't there when the porter needs it. Walk beside the porter, and give your squads a rule about whom to ignore.", Answers = [Fault.Goal, Fault.Aim],
         Given = { Packages.Press(), Packages.Encircle(), Packages.Kite() }, BringHome = 1,

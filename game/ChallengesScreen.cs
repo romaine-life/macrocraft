@@ -48,7 +48,7 @@ public partial class ChallengesScreen : FightRoom
     static string ToWin(Scenario s) =>
         s.Gates.Length > 0 ? MenuText.Goal(s)
         : s.Holds ? $"Hold the ring for {s.HoldFor:0} seconds in all{(s.Spots.Length > 1 ? ". It keeps moving" : "")}."
-        : s.BringHome > 0 ? $"Get the {s.One} to the green ring alive."
+        : s.BringHome > 0 ? $"Get the {s.One} to the marked ring alive."
         : s.Routes.Any(r => r.Team == 1) ? $"Let {Past(s)} of the {s.Many} get away."
         : s.Squads.Any(q => q.Target) ? $"Destroy the {s.One} within {Hud.Clock(s.TimeLimit)}." : MenuText.Goal(s);
     static string Past(Scenario s) => s.LetPast == 0 ? "none" : $"no more than {MenuText.Number(s.LetPast)}";

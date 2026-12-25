@@ -12,10 +12,10 @@ public partial class SpeedTest : CanvasLayer
     public readonly record struct Result(float Frames, float Slow, float Card);
     /// <summary>What the last test found, by level, for as long as the game is open.</summary>
     public static Result[]? Found; public static string Fight = "";
-    const float Settle = .5f, Look = 1.4f; const int Long = 120; static readonly Detail[] Order = [Detail.Low, Detail.Medium, Detail.High, Detail.High, Detail.Medium, Detail.Low];
+    const float Look = 1.4f; /* Whatever shows up for the first time takes the card longer, so that has to be over first. */ float Settle => _step == 0 ? 1.6f : .5f; const int Long = 120; static readonly Detail[] Order = [Detail.Low, Detail.Medium, Detail.High, Detail.High, Detail.Medium, Detail.Low];
 
-    readonly Action _done; readonly SubViewport _port = new() { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Task<(Scenario S, List<Frame> F, V2 At)>? _work; List<Frame> _f = new();
-    readonly List<float>[] _ms = [new(), new(), new()], _card = [new(), new(), new()]; int _at, _step = -1; float _t; double _acc; long _last; readonly Label _says = Ui.Label("Setting up the biggest fight...", 20); readonly ColorRect _bar = new() { Color = Ui.Accent }; Detail _was; bool _had3D; TextureRect _picture = null!;
+    readonly Action _done; readonly SubViewport _port = new() { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Task<(Scenario S, World From, V2 At)>? _work; Scenario _s = null!; World _from = null!, _live = null!; Frame _a = null!, _b = null!;
+    readonly List<float>[] _ms = [new(), new(), new()], _card = [new(), new(), new()], _labour = [new(), new(), new()]; double _before; int _step = -1; float _t; double _acc; long _last; readonly Label _says = Ui.Label("Setting up the biggest fight...", 20); readonly ColorRect _bar = new() { Color = Ui.Accent }; Detail _was; bool _had3D; TextureRect _picture = null!;
     public SpeedTest(Action done) { _done = done; Layer = 90; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Ready()
@@ -30,13 +30,13 @@ public partial class SpeedTest : CanvasLayer
     void End() { QueueFree(); _done(); }
     public override void _Input(InputEvent e) { if (e is not (InputEventKey or InputEventMouseButton)) return; GetViewport().SetInputAsHandled(); if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) End(); }
 
-    /// <summary>Plays the fight with the most soldiers in it, each side by its packages, and keeps the four seconds with the most going on.</summary>
-    static (Scenario, List<Frame>, V2) Record(Tuning t)
+    /// <summary>Plays the fight with the most soldiers in it, each side by its packages, and finds the four seconds with the most going on: how things stood when they began, and where to look.</summary>
+    static (Scenario, World, V2) Record(Tuning t)
     {
-        var s = Campaign.All.Concat(Challenges.All).MaxBy(s => s.Squads.Where(q => q.Kind.IsSoldier()).Sum(q => q.Count))!; var w = s.Build(t, 1, 0, q => q.Team == 0 ? MenuStage.Given(s, q) : q.Package); var all = new List<Frame>();
-        for (int i = 0; i < 2400 && w.Winner < 0; i++) { if (i % 45 == 0) MenuStage.Command(w, s); w.Step(); all.Add(Frame.Of(w)); }
-        int Busy(Frame f) => f.Units.Length * 2 + f.Events.Length; int n = Math.Min(Long, all.Count), at = 0, sum = all.Take(n).Sum(Busy), best = sum; for (int i = n; i < all.Count; i++) { sum += Busy(all[i]) - Busy(all[i - n]); if (sum > best) (best, at) = (sum, i - n + 1); }
-        var part = all.GetRange(at, n); var us = part[n / 2].Units.Where(u => u.Kind.IsSoldier()).ToList(); return (s, part, us.Aggregate(V2.Zero, (a, u) => a + u.Pos) / Math.Max(1, us.Count));
+        var s = Campaign.All.Concat(Challenges.All).MaxBy(s => s.Squads.Where(q => q.Kind.IsSoldier()).Sum(q => q.Count))!; var w = s.Build(t, 1, 0, q => q.Team == 0 ? MenuStage.Given(s, q) : q.Package); var busy = new List<int>(); var stood = new List<World>(); const int every = 30, look = 120;
+        for (int i = 0; i < 2400 && w.Winner < 0; i++) { if (i % 45 == 0) MenuStage.Command(w, s); if (i % every == 0) stood.Add(w.Fork(w.Map)); w.Step(); busy.Add((w.Events.Count + w.Shells.Count) * 6 + w.Units.Count); }
+        int best = Enumerable.Range(0, stood.Count).MaxBy(k => busy.Skip(k * every).Take(look).Sum()); var from = stood[best]; var then = from.Fork(from.Map); for (int i = 0; i < look / 2 && then.Winner < 0; i++) then.Step();
+        var us = then.Units.Where(u => u.Kind.IsSoldier()).ToList(); int Near(Unit u, bool foes) => us.Count(x => (!foes || x.Team != u.Team) && V2.Distance(x.Pos, u.Pos) < 9); return (s, from, us.Count == 0 ? new(s.Width / 2f, s.Height / 2f) : us.MaxBy(u => Math.Min(Near(u, true), 12) * 20 + Near(u, false))!.Pos);
     }
 
     public override void _Process(double d)
@@ -44,20 +44,22 @@ public partial class SpeedTest : CanvasLayer
         if (_view == null)
         {
             if (_work is not { IsCompleted: true } done) return; if (done.IsFaulted) { GD.PushError("The speed test could not set up its fight: " + done.Exception); End(); return; }
-            var (s, f, at) = done.Result; _f = f; Fight = s.Title; _port.AddChild(_view = new BattleView()); _view.SetUp(s); _view.Focus = new(at.X, at.Y); _view.Zoom = 27; _picture.Visible = true; Next(); return;
+            (_s, _from, var at) = done.Result; Fight = _s.Title; _port.AddChild(_view = new BattleView()); _view.SetUp(_s); _view.Focus = new(at.X, at.Y); _view.Zoom = 27; _picture.Visible = true; Next(); return;
         }
         long now = Stopwatch.GetTimestamp(); float ms = (float)Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds; _last = now; _t += ms / 1000; _bar.Size = new((_step + Math.Min(1, _t / (Settle + Look))) / Order.Length * (_bar.GetParent<Control>().Size.X), 4);
-        if (_t > Settle) { int q = (int)Order[_step]; _ms[q].Add(ms); _card[q].Add((float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(_port.GetViewportRid())); }
+        if (_t > Settle) { int q = (int)Order[_step]; _ms[q].Add(ms); _card[q].Add((float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(_port.GetViewportRid())); _labour[q].Add((float)(FrameTimes.Work - _before)); }
+        _before = FrameTimes.Work;
         if (_t > Settle + Look) { Next(); if (_step >= Order.Length) return; }
-        _acc += Math.Min(d, .1); while (_acc >= World.Dt) { _acc -= World.Dt; if (++_at >= _f.Count) { _at = 1; _view.Reset(); } _view.Play(_f[_at], false); } _view.Draw(_f[Math.Max(0, _at - 1)], _f[_at], (float)(_acc / World.Dt), (float)Math.Min(d, .1), false);
+        // The fight goes on for real, because working that out is part of what the PC has to do.
+        _acc += Math.Min(d, .1); while (_acc >= World.Dt) { _acc -= World.Dt; if (_live.Winner >= 0) break; if (_live.Tick % 45 == 0) MenuStage.Command(_live, _s); _live.Step(); (_a, _b) = (_b, Frame.Of(_live)); _view.Play(_b, false); } _view.Draw(_a, _b, (float)(_acc / World.Dt), (float)Math.Min(d, .1), false);
     }
     void Next()
     {
-        _t = 0; _last = Stopwatch.GetTimestamp(); if (++_step < Order.Length) { _at = 0; _acc = 0; _view!.Reset(); Quality.Use(Order[_step]); _says.Text = $"Testing: {Order[_step].ToString().ToLowerInvariant()} quality"; return; }
+        _t = 0; _last = Stopwatch.GetTimestamp(); if (++_step < Order.Length) { _acc = 0; _live = _from.Fork(_from.Map); _a = _b = Frame.Of(_live); _view!.Reset(); Quality.Use(Order[_step]); _says.Text = $"Testing: {Order[_step].ToString().ToLowerInvariant()} quality"; return; }
         Found = Enumerable.Range(0, 3).Select(q => { var ms = _ms[q].Order().ToList(); return ms.Count == 0 ? default : new Result(1000 / ms.Average(), ms[(int)(ms.Count * .9f)], _card[q].Order().ElementAt(_card[q].Count / 2)); }).ToArray();
-        if (Main.Auto != null) GD.Print($"auto: speed in \"{Fight}\", {_f.Max(f => f.Units.Length)} units, at {_port.Size.X}x{_port.Size.Y}: " + string.Join("; ", Found.Select((r, q) => $"{(Detail)q} {r.Frames:0} frames a second, 9 in 10 under {r.Slow:0.0} ms, the card {r.Card:0.00} ms ({_ms[q].Count} frames)")));
+        if (Main.Auto != null) GD.Print($"auto: speed in \"{Fight}\", {_from.Units.Count} units, at {_port.Size.X}x{_port.Size.Y}: " + string.Join("; ", Found.Select((r, q) => $"{(Detail)q} {r.Frames:0} frames a second, 9 in 10 under {r.Slow:0.0} ms, the card {r.Card:0.00} ms, {_card[q].Order().ElementAt(_card[q].Count / 10):0.00} at its best, the processor {_labour[q].Average():0.0} ms ({_ms[q].Count} frames)")));
         _was = Best; Profile.I.Set.Detail = _was; End();
     }
-    /// <summary>The best picture that still moves smoothly: nine frames in ten fast enough for 60 a second.</summary>
-    static Detail Best => new[] { Detail.High, Detail.Medium }.FirstOrDefault(q => Found![(int)q].Slow is > 0 and < 17.5f, Detail.Low);
+    /// <summary>The best picture that still moves smoothly: nine frames in ten in under 19 milliseconds, which is 60 a second with a little room for a busy moment.</summary>
+    static Detail Best => new[] { Detail.High, Detail.Medium }.FirstOrDefault(q => Found![(int)q].Slow is > 0 and < 19, Detail.Low);
 }

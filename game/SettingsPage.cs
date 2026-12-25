@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Everything a player may want different on this PC, on one page. A change works at once, is saved, and has a way back to normal.</summary>
 public partial class SettingsPage : Sheet
 {
-    const float Column = 676, Knob = 336; static readonly Options Usual = new() { Desk = .7f, Cover = Cover.Window };
+    const float Column = 700, Knob = 336; static readonly Options Usual = new() { Desk = .7f, Cover = Cover.Window };
     readonly List<Action> _show = new(); readonly List<(Func<bool> Off, Action Back)> _rows = new(); Label? _speed; double _next; Button _reset = null!; List<Action>? _undo;
     static Options S => Profile.I.Set;
     public SettingsPage() : base("Settings", null!) { }
@@ -24,15 +24,15 @@ public partial class SettingsPage : Sheet
         a.AddChild(Flip("Wait for the screen", () => "No torn pictures. Also called VSync.", () => S.Sync, x => S.Sync = x, Usual.Sync));
         Part(a, "Easier on the eyes");
         a.AddChild(Pick("Words and buttons", () => "Large helps on a small screen.", [("Small", Letters.Small), ("Normal", Letters.Normal), ("Large", Letters.Large)], () => S.Letters, x => S.Letters = x, Usual.Letters));
-        a.AddChild(Pick("Colours", () => S.Eyes switch { Eyes.RedGreen => "For eyes that mix up red and green.", Eyes.BlueYellow => "For eyes that mix up blue and green.", _ => "Pick what you tell apart best." }, [("Usual", Eyes.Usual), ("Red-green", Eyes.RedGreen), ("Blue-yellow", Eyes.BlueYellow)], () => S.Eyes, x => S.Eyes = x, Usual.Eyes)); a.AddChild(new Swatches());
-        a.AddChild(Pick("Shaking and flashing", () => S.Calm ? "The view stays still and blasts stay dim." : "Blasts are bright and shake the view.", [("Full", false), ("Less", true)], () => S.Calm, x => S.Calm = x, Usual.Calm));
+        a.AddChild(Pick("Colours", () => S.Eyes switch { Eyes.RedGreen => "If red and green look alike to you.", Eyes.BlueYellow => "If blue and green look alike to you.", _ => "Pick what you tell apart best." }, [("Usual", Eyes.Usual), ("Red-green", Eyes.RedGreen), ("Blue-yellow", Eyes.BlueYellow)], () => S.Eyes, x => S.Eyes = x, Usual.Eyes)); a.AddChild(new Swatches());
+        a.AddChild(Pick("Shaking and flashing", () => S.Calm ? "Nothing shakes or blinks." : "Blasts are bright and shake the view.", [("Full", false), ("Less", true)], () => S.Calm, x => S.Calm = x, Usual.Calm));
 
         var b = Col(); Part(b, "Sound");
         b.AddChild(Slide("All sound", () => "", () => S.Loud, x => S.Loud = x, Usual.Loud, 0, 1)); b.AddChild(Slide("Music", () => "", () => Music.Volume, x => Music.Volume = x, .5f, 0, 1));
         b.AddChild(Slide("Battle", () => "Shots, blasts and horns.", () => Sfx.Volume, x => Sfx.Volume = x, .7f, 0, 1)); b.AddChild(Slide("Buttons and warnings", () => "Clicks, orders, and squads being hit.", () => S.Desk, x => S.Desk = x, Usual.Desk, 0, 1));
         b.AddChild(Slide("Package calls", () => S.Calls > 0 ? "A horn says what a squad was just told to do." : "Off. A package key only makes its thud.", () => S.Calls, x => S.Calls = x, Usual.Calls, 0, 1, () => Calls.Blow(Macrocraft.Sim.Packages.Kite())));
         Part(b, "Playing");
-        b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side of the screen.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
+        b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
         var keys = Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()), 17); keys.CustomMinimumSize = new(Knob, 0); b.AddChild(Row("Keys", () => "Every key can be a different one.", keys, null, null));
 

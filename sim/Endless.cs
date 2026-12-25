@@ -156,7 +156,7 @@ public static class EndlessRounds
                 Say("Dead air", "Brawlers around a jammer. Inside its field your packages do nothing.", "It breaks easily, if somebody gets to it. Orders still work in there."); s.Walls = [new(27, 7, 3, 5), new(27, 24, 3, 5)];
                 { int jam = 1 + again + (int)(money / 2500); s.Squads.Add(new(1, UnitKind.Jammer, jam, 46, 18) { Attack = home, Delay = 1.5f, Package = Packages.Smother(), PerRow = 1 }); money -= jam * t[UnitKind.Jammer].Cost; } Send(UnitKind.Brawler, 1, 48, 18, home); break;
             case 8:
-                Say("The slow walk", "Runners and rifles, all after the porter. Get it to the green ring.", "The porter won't hurry and won't stop for anyone."); s.Width = 64; s.Walls = [new(24, 0, 8, 10), new(24, 26, 8, 10), new(42, 14, 3, 8)]; s.Muster = (19, 18); s.BringHome = 1;
+                Say("The slow walk", "Runners and rifles, all after the porter. Get it to the marked ring.", "The porter won't hurry and won't stop for anyone."); s.Width = 64; s.Walls = [new(24, 0, 8, 10), new(24, 26, 8, 10), new(42, 14, 3, 8)]; s.Muster = (19, 18); s.BringHome = 1;
                 s.Squads.Add(new(0, UnitKind.Worker, 1, 9, 18) { March = [new(38, 18), new(43.5f, 26), new(56, 18)], Porter = true }); var road = new Vector2(20, 18);
                 Send(UnitKind.Runner, .2f, 28, 13, road, 4, Challenges.Robber()); Send(UnitKind.Rifle, .3f, 59, 10, new(40, 18), 8); Send(UnitKind.Runner, .25f, 50, 33, new(42, 24), 20, Challenges.Robber()); Send(UnitKind.Brawler, .25f, 60, 20, new(46, 22), 26, Challenges.Robber()); break;
             default:

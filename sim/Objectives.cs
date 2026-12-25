@@ -134,7 +134,7 @@ public sealed partial class World
             if (g.BringHome > 0)
             {
                 int all = GotAway[0] + Walking(0) + StillToCome(0, q => q.March != null);
-                return g.BringHome == 1 && all <= 1 ? $"Get the {g.One} to the green ring" : $"Get {g.BringHome} {g.Many} to the green ring: {GotAway[0]} there, {all - GotAway[0]} on the way";
+                return g.BringHome == 1 && all <= 1 ? $"Get the {g.One} to the marked ring" : $"Get {g.BringHome} {g.Many} to the marked ring: {GotAway[0]} there, {all - GotAway[0]} on the way";
             }
             int spare = g.LetPast - GotAway[1];
             if (g.Gates.Length > 0) return GateLine(spare);
