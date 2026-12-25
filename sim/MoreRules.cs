@@ -8,7 +8,10 @@ public sealed partial class Tuning
 {
     /// <summary>How far somebody moves, without a pause, before it counts as backing away or as chasing.</summary>
     public float HabitStep = 1.1f;
-    /// <summary>Only what happens this close to one of us says anything about how they fight. A longer reach than this adds to it.</summary>
+    /// <summary>
+    /// Only what happens this close to one of us, or within reach of whoever of the two reaches further, says anything about how they fight. Whoever turns back
+    /// before that has dared nothing, so nobody is fooled by it.
+    /// </summary>
     public float HabitNear = 7f;
     /// <summary>In one long go, every further stretch of this length counts as one more time.</summary>
     public float HabitAgain = 3f;
@@ -158,7 +161,7 @@ public sealed partial class World
             if (Tick - e.HabitAt > T.HabitForget * Rate) e.Backed = e.Chased = 0;
             if (!before || Get(e.NearId) is not { } n || n.Team == e.Team) { e.Run = e.Fled = e.Followed = e.Stood = 0; e.RunCount = e.ChaseCount = 0; continue; }
             var off = Dir(e.Pos - n.Pos); var step = e.Pos - e.LookPos; float back = Vector2.Dot(step, off), ours = -Vector2.Dot(n.Pos - n.LookPos, off); const float look = 3 * Dt;
-            bool close = Gap(e, n) <= MathF.Max(T.HabitNear, MathF.Max(e.S.Range, n.S.Range) + 2.5f);
+            bool close = Gap(e, n) <= MathF.Max(T.HabitNear, MathF.Max(e.S.Range, n.S.Range));
             if (back > 0.05f && back > step.Length() * 0.5f && (close || e.Run > 0))
             {
                 e.Run += back; e.RunLull = 0; if (e.Run >= T.HabitStep + e.RunCount * T.HabitAgain) { e.RunCount++; e.Backed++; e.Chased = 0; e.Stood = 0; e.HabitAt = Tick; }

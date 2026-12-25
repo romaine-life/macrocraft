@@ -38,6 +38,10 @@ public sealed class Story
     internal string? Hooks;
     /// <summary>What to say about a fight that had long stopped when the time ran out.</summary>
     internal string? Quiet;
+    /// <summary>Gunners who watch were put to rest. So the player knows the trick, and needs to hear what to do with it, not a push towards it.</summary>
+    public bool Fooled;
+    /// <summary>Whether half of them rest, or more. Fooling them with the last few men is too late to count.</summary>
+    internal static bool Shut(int watch, int rest, int ours, int most) => watch > 0 && rest * 2 >= watch && ours * 2 >= most;
 
     sealed class Track
     {
@@ -48,17 +52,18 @@ public sealed class Story
     public static Story Of(Recording rec, Tuning t, int winner, int protect = 0)
     {
         var s = new Story { Won = winner == 0 }; var frames = rec.Frames; if (frames.Count < 2) return s;
-        var mine = new Dictionary<int, Track>(); var tally = new Dictionary<int, Tally>(); var foes = new HashSet<int>(); int shells = 0, shellsHit = 0, lastHit = -1; bool dodged = false;
+        var mine = new Dictionary<int, Track>(); var tally = new Dictionary<int, Tally>(); var foes = new HashSet<int>(); int shells = 0, shellsHit = 0, lastHit = -1, most = 0; bool dodged = false;
         for (int i = 0; i < frames.Count; i++)
         {
-            var f = frames[i]; int now = f.Tick;
+            var f = frames[i]; int now = f.Tick, ours = 0, watch = 0, rest = 0;
             foreach (var u in f.Units)
             {
-                if (u.Team == 1) { foes.Add(u.Id); dodged |= Doing(u) == Act.Sidestep; continue; }
-                if (!u.Kind.IsSoldier()) continue;
+                if (u.Team == 1) { foes.Add(u.Id); dodged |= Doing(u) == Act.Sidestep; if (u.Watches) { watch++; if (u.WornOut > 0) rest++; } continue; }
+                if (!u.Kind.IsSoldier()) continue; ours++;
                 if (!mine.TryGetValue(u.Id, out var m)) { m = mine[u.Id] = new() { Tag = u.Tag, Kind = u.Kind }; if (!tally.ContainsKey(u.Tag)) tally[u.Tag] = new(); }
                 m.Last = u;
             }
+            most = Math.Max(most, ours); s.Fooled |= Shut(watch, rest, ours, most);
             foreach (var e in f.Events)
             {
                 if (e.Kind is EvKind.Shot or EvKind.Melee or EvKind.ShellFired) { if (e.Kind == EvKind.ShellFired && foes.Contains(e.Unit)) shells++; if (mine.TryGetValue(e.Unit, out var m)) { m.LastFire = now; tally[m.Tag].Shots++; } }

@@ -95,7 +95,7 @@ public sealed partial class World
             var r = rules[i]; if (!r.On) { notes[i] = new(Verdict.Off, [], "Turned off."); continue; }
             bool stays = ReferenceEquals(r, kept) && (part != Part.Reflexes || (!done && w.Follow < 0));
             if (!read && !late && !stays) { notes[i] = new(Verdict.Unread, [], ""); continue; }
-            var needs = RuleText.Needs(r); var conds = new CondTruth[r.When.Count + needs.Length]; bool ok = true, able = true; for (int c = 0; c < r.When.Count; c++) { bool h = Holds(u, r.When[c], target); ok &= h; conds[c] = new(h, Now(u, r.When[c], target)); }
+            var needs = RuleText.Needs(r); var conds = new CondTruth[r.When.Count + needs.Length]; bool ok = true, able = true; for (int c = 0; c < r.When.Count; c++) { bool h = Holds(u, r.When[c], target, rules, i); ok &= h; conds[c] = new(h, Now(u, r.When[c], target, rules, i)); }
             for (int c = 0; c < needs.Length; c++) { var x = Able(u, r, needs[c], target); able &= x.Holds; conds[r.When.Count + c] = x; }
             RuleTruth Say(Verdict v, string why) => new(v, conds, why); string left = $"{MathF.Max(.1f, up.Left):0.0} more seconds";
             if (stays && !aiming)
@@ -178,7 +178,7 @@ public sealed partial class World
     }
 
     /// <summary>The live value a condition looks at.</summary>
-    string Now(Unit u, Condition c, Unit? t)
+    string Now(Unit u, Condition c, Unit? t, List<Rule>? rules = null, int at = 0)
     {
         string Row(int n) => n == 0 ? "none so far" : $"{n} in a row so far"; string Away(Unit x, float limit = -1) => $"{D(Gap(u, x), limit)} away";
         switch (c.Kind)
@@ -209,7 +209,7 @@ public sealed partial class World
             case Cond.WeOutnumber: case Cond.TheyOutnumber: { float r = Ratio(u, c.Within); return r >= 99 ? "no enemies that near" : c.Kind == Cond.WeOutnumber ? $"we are {D(r, c.Value)} times as strong" : r <= .01f ? "we have nothing that near" : $"they are {D(1 / r, c.Value)} times as strong"; }
             case Cond.ShellComing: return u.Shell is { } s ? $"it lands in {MathF.Max(0, (s.Lands - Tick) * Dt):0.0} seconds" : "none right now";
             case Cond.EnemyDodgedInARow: return Row(Mem[u.Team].Dodged); case Cond.EnemyHeldInARow: return Row(Mem[u.Team].Held); case Cond.EnemyLedInARow: return Row(Mem[u.Team].Led); case Cond.EnemyAimedStraightInARow: return Row(Mem[u.Team].Straight);
-            case Cond.Chance: return $"it rolled {u.Coin * 100:0.#}, and needs less than {N(c.Value)}";
+            case Cond.Chance: return $"it rolled {Flip(u, rules, at) * 100:0.#}, and needs less than {N(c.Value)}";
             case Cond.FightingFor: return $"{u.EngagedFor:0.0} seconds so far";
             case Cond.NearWall: return NearestSeen(u, 14) == null ? "no enemy to back away from" : Holds(u, c, t) ? "there is one" : "it's clear behind";
         }

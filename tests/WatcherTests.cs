@@ -44,24 +44,69 @@ public class WatcherTests(ITestOutputHelper log)
         foreach (var p in Fight.Given.Append(null!)) { var w = Solutions.Run(Fight, 1, 0, _ => p); Assert.Equal(1, w.Winner); Assert.True(Guns(w).Count >= 5, $"{p?.Name ?? "no package"} got too close"); }
     }
 
+    /// <summary>The red line is the truth. Whoever turns back before it has dared nothing and fools nobody, however often he does it. Once most of the squad has been over it, it counts.</summary>
+    [Theory, InlineData(.4f, false), InlineData(1.5f, false), InlineData(-2, true)] public void OnlyWhoeverStepsOverTheLineFoolsThem(float before, bool fooled)
+    {
+        var w = Fight.Build(new Tuning()); int turns = 0; bool forth = false; float least = 1, reach = w.T[UnitKind.Lobber].Range;
+        while (w.Winner < 0 && turns < 6 && least > 0)
+        {
+            var us = w.Units.Where(u => u.Team == 0).ToList(); float gap = us.Min(u => Guns(w).Min(e => World.Gap(u, e))) - reach; least = MathF.Min(least, Guns(w).Average(u => w.Belief(u)!.Value));
+            if (forth ? gap < before : gap > MathF.Max(0, before) + 2) { forth = !forth; if (!forth) turns++; w.Issue(new(0, OrderKind.Move, us.Select(u => u.Id).ToArray(), forth ? There : Back)); }
+            w.Step();
+        }
+        Assert.Equal(fooled ? 3 : 6, turns); Assert.Equal(fooled ? 0 : 1, least);
+    }
+
+    /// <summary>
+    /// The fooling is up to the player. A package can turn round by itself whenever a gun is near, and when that happened just before the line it won nearly every time with
+    /// nobody at the keyboard. These are the best of 1,300 packages that try it, from both sides of the line.
+    /// </summary>
+    [Fact] public void NoPackageFoolsThemByItself()
+    {
+        static Condition C(Cond k, float v = 0) => new(k, v); static Rule Close(Cond c, float v) => new(Act.Chase, C(Cond.Reloading), C(c, v)) { Value = 1.5f }; static Rule Away(float line, float keep) => new(Act.BackAway, C(Cond.EnemyWithin, line)) { Value = 14, For = keep };
+        const int tries = 20; int most = 0;
+        foreach (var (line, keep) in new[] { (12f, .5f), (11.5f, .5f), (11, .5f), (10.5f, .5f), (10, .5f), (9.5f, .5f), (9, .5f), (9, 2.5f), (8.5f, 1), (7.5f, 2.5f) }) foreach (bool dodges in new[] { false, true })
+        {
+            var p = new Package { Name = $"Turns round at {line}", Attack = [new(Act.AimNearest), Close(Cond.TargetWorn, 0), new(Act.Shoot, C(Cond.TargetWorn)), Close(Cond.EnemyWithin, 6.5f), new(Act.Shoot, C(Cond.EnemyWithin, 6.5f)), Away(line, keep), new(Act.Shoot)], AloneWithin = 14 };
+            if (dodges) p.Reflexes.Add(new(Act.Dodge, C(Cond.ShellComing))); int won = 0; Parallel.For(1, tries + 1, i => { if (Solutions.Run(Fight, (ulong)i, i == 1 ? 0 : .4f, _ => p).Winner == 0) Interlocked.Increment(ref won); }); log.WriteLine($"{p.Name} for {keep}{(dodges ? ", dodges" : "")}: {won} of {tries}"); most = Math.Max(most, won);
+        }
+        Assert.True(most <= tries / 4, $"one of them wins {most} of {tries} with nobody at the keyboard");
+    }
+
     /// <summary>
     /// What the fight is about: whoever has the right idea wins with slow hands too, as long as a package does the shooting. The same idea and good hands alone are too slow,
-    /// because the guns don't rest long enough for them.
+    /// because the guns don't rest long enough for them, not even for those who click attack again before the weapons are loaded.
     /// </summary>
     [Fact] public void TheRightIdeaAndAPackageBeatGoodHands()
     {
         var slow = new BotSkill("slow", 55, .5f, .08f, .2f, .9f, 2, .3f, .9f); const int tries = 24;
-        int Won(BotSkill hands, Package? p, float dare, StepWay step)
+        int Won(BotSkill hands, Package? p, float dare, StepWay step, float stride = 0)
         {
-            var s = FightMaker.Copy(Fight); s.Given = p == null ? [] : [p]; var plan = new BotPlan { Feints = 5, Dare = dare, Retreat = 2.5f, Step = step, Dodge = false, Linger = step == StepWay.None ? .15f : 0, Use = p == null ? new Dictionary<int, PackageUse>() : new Dictionary<int, PackageUse> { [HumanBot.KeyOf(1, UnitKind.Rifle, false)] = new(0) } };
-            int won = 0; Parallel.For(1, tries + 1, i => { if (HumanBot.Play(s, new Tuning(), hands, plan, i).Winner == 0) Interlocked.Increment(ref won); }); log.WriteLine($"{hands.Name}, {p?.Name ?? "by hand"}, {dare} over the line, steps {step}: {won} of {tries}"); return won;
+            var s = FightMaker.Copy(Fight); s.Given = p == null ? [] : [p]; var plan = new BotPlan { Feints = 5, Dare = dare, Retreat = 2.5f, Step = step, Stride = stride, Dodge = false, Linger = step == StepWay.None ? .15f : 0, Use = p == null ? new Dictionary<int, PackageUse>() : new Dictionary<int, PackageUse> { [HumanBot.KeyOf(1, UnitKind.Rifle, false)] = new(0) } };
+            int won = 0; Parallel.For(1, tries + 1, i => { if (HumanBot.Play(s, new Tuning(), hands, plan, i).Winner == 0) Interlocked.Increment(ref won); }); log.WriteLine($"{hands.Name}, {p?.Name ?? "by hand"}, {dare} over the line, steps {step} {stride}: {won} of {tries}"); return won;
         }
-        // Whether they turn back when the guns fire or already before the line.
-        foreach (float dare in new[] { 2f, -1 })
+        // Whoever turns back when they fire is two or three over the line by then.
+        var bad = new List<string>(); void Must(bool ok, string what) { if (!ok) bad.Add(what); }
+        foreach (float dare in new[] { 2f, 3 })
         {
-            Assert.True(Won(slow, Packages.Press(), dare, StepWay.None) >= tries / 2); Assert.True(Won(BotSkill.Good, Packages.Press(), dare, StepWay.None) > tries * .65f);
-            foreach (var step in new[] { StepWay.None, StepWay.Forward }) Assert.True(Won(BotSkill.Good, null, dare, step) < tries * .35f);
+            Must(Won(slow, Packages.Press(), dare, StepWay.None) >= tries / 2, $"slow hands with Press, {dare}"); Must(Won(BotSkill.Good, Packages.Press(), dare, StepWay.None) > tries * .65f, $"good hands with Press, {dare}");
+            foreach (var (step, stride) in new[] { (StepWay.None, 0), (StepWay.Forward, 0), (StepWay.Forward, .25f), (StepWay.Forward, .35f) }) Must(Won(BotSkill.Good, null, dare, step, stride) < tries * .35f, $"by hand, {dare}, {step} {stride}");
         }
+        Assert.True(bad.Count == 0, string.Join("; ", bad));
+    }
+
+    /// <summary>Half of the shells go where they stand and half where they were heading, and it stays like that when half of the gunners no longer bother to fire. So the briefing is right to the end.</summary>
+    [Fact] public void TheyAimBothWaysForAsLongAsTheyFire()
+    {
+        var n = new int[3, 2]; for (ulong seed = 1; seed <= 12; seed++)
+        {
+            var seen = new HashSet<Shell>(); bool shut = false; Solutions.Run(Fight, seed, .4f, null, Solutions.For["habits"], null, w =>
+            {
+                var g = Guns(w); if (g.Count == 0 || shut) return; if (g.Any(u => World.OffGuard(u) > 0)) { shut = true; return; }
+                int turns = (int)MathF.Round((1 - g.Average(u => w.Belief(u)!.Value)) * 3); foreach (var x in w.Shells) if (x.Team == 1 && seen.Add(x)) n[Math.Min(2, turns), x.Ahead ? 1 : 0]++;
+            });
+        }
+        for (int k = 0; k < 3; k++) { log.WriteLine($"after {k} turns: {n[k, 0]} at them, {n[k, 1]} ahead of them"); Assert.InRange(n[k, 1] / (float)Math.Max(1, n[k, 0] + n[k, 1]), .35f, .65f); }
     }
 
     /// <summary>A player's own rule can tell a gun that rests from one that is awake: these rifles only ever shoot at the first kind.</summary>
@@ -89,11 +134,11 @@ public class WatcherTests(ITestOutputHelper log)
     /// <summary>Whoever just walks in is told that they were awake, and gets a word of advice.</summary>
     [Fact] public void TheLossStoryTellsThatTheirEyesWereOpen()
     {
-        var (story, w) = Lose((0, There, true)); Assert.Equal(1, w.Winner); Assert.Equal(Fault.Awake, story.Cause?.Kind); Assert.StartsWith("Their eyes were open when you went in.", story.Cause!.Text); Assert.Equal(Fight.Lesson, story.Advice);
+        var (story, w) = Lose((0, There, true)); Assert.Equal(1, w.Winner); Assert.Equal(Fault.Awake, story.Cause?.Kind); Assert.StartsWith("Their eyes were open when you went in.", story.Cause!.Text); Assert.Equal(Fight.Lesson, story.Advice); Assert.False(story.Fooled);
     }
-    /// <summary>Whoever puts them to rest and then waits too long is told that they woke up.</summary>
+    /// <summary>Whoever puts them to rest and then waits too long is told that they woke up. He knows the trick, so his card doesn't push him towards it, not even after a first loss.</summary>
     [Fact] public void TheLossStoryTellsThatTheyWokeUp()
     {
-        var (story, w) = Lose((0, There, false), (2.2f, Back, false), (3.5f, There, false), (4.9f, Back, false), (6.2f, There, false), (7.5f, Back, false), (11, There, true)); Assert.Equal(1, w.Winner); Assert.Equal(Fault.Awake, story.Cause?.Kind); Assert.Contains("guns were still standing when they opened", story.Cause!.Text);
+        var (story, w) = Lose((0, There, false), (2.2f, Back, false), (3.5f, There, false), (4.9f, Back, false), (6.2f, There, false), (7.5f, Back, false), (11, There, true)); Assert.Equal(1, w.Winner); Assert.Equal(Fault.Awake, story.Cause?.Kind); Assert.Contains("guns were still standing when they opened", story.Cause!.Text); Assert.True(story.Fooled); Assert.Equal(Fight.Lesson, story.Advice);
     }
 }

@@ -12,8 +12,7 @@ public sealed partial class Inquest
         for (int i = 0; i < frames.Count; i++)
         {
             int all = 0, rest = 0, ours = 0; foreach (var u in frames[i].Units) if (u.Team == 1 && u.Watches) { all++; who = u.Id; if (u.WornOut > 0) rest++; } else if (u.Team == 0 && u.Kind.IsSoldier()) ours++; most = Math.Max(most, ours);
-            // Fooling them with the last few men is too late to count.
-            if (shut < 0 && rest * 2 >= Math.Max(1, all) && ours * 2 >= most) (shut, had) = (i, all); else if (shut >= 0 && open < 0 && rest == 0 && all > 0) (open, left) = (i, all);
+            if (shut < 0 && Story.Shut(all, rest, ours, most)) (shut, had) = (i, all); else if (shut >= 0 && open < 0 && rest == 0 && all > 0) (open, left) = (i, all);
             if (shut >= 0 && open < 0) continue; foreach (var e in frames[i].Events) if (e.Kind == EvKind.Death && frames[Math.Max(0, i - 1)].Units.Any(u => u.Id == e.Unit && u.Team == 0)) dead++;
         }
         if (who == 0) return null; int band = f.BandAt(who); var fly = f.Of([band]); if (fly.Fired < 3) return null;

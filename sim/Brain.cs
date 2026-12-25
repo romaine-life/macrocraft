@@ -104,7 +104,7 @@ public sealed partial class World
             if (r.IsAim && (aimed || aiming)) continue;
             if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) continue;
             // A reflex it is keeping up goes on, whatever its conditions say by now.
-            bool ok = true; if (!ReferenceEquals(r, kept)) foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
+            bool ok = true; if (!ReferenceEquals(r, kept)) foreach (var c in r.When) if (!Holds(u, c, target, rules, i)) { ok = false; break; }
             if (!ok) continue;
             if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; far = false; u.AimIndex = i; } continue; }
             if (target != null) u.Target = target.Id;
@@ -135,7 +135,18 @@ public sealed partial class World
         return them <= 0 ? 99 : us / them;
     }
 
-    bool Holds(Unit u, Condition c, Unit? t)
+    /// <summary>
+    /// The coin a rule asks, from 0 to 1 and the same until the next shot. Every rule in a list flips its own: with one coin for all of them, the second of two rules with the
+    /// same chance would never come up.
+    /// </summary>
+    static float Flip(Unit u, List<Rule>? rules, int at)
+    {
+        uint n = 0; for (int i = 0; rules != null && i < at; i++) if (rules[i].On && rules[i].When.Exists(c => c.Kind == Cond.Chance)) n++; if (n == 0) return u.Coin;
+        uint h = BitConverter.SingleToUInt32Bits(u.Coin) + n * 0x9E3779B9u; h = (h ^ h >> 16) * 0x85EBCA6Bu; h = (h ^ h >> 13) * 0xC2B2AE35u; return ((h ^ h >> 16) >> 8) / 16777216f;
+    }
+
+    /// <param name="rules">The list that this condition is read from, and at which rule.</param>
+    bool Holds(Unit u, Condition c, Unit? t, List<Rule>? rules = null, int at = 0)
     {
         float v = c.Value;
         switch (c.Kind)
@@ -166,7 +177,7 @@ public sealed partial class World
             case Cond.EnemyHeldInARow: return Mem[u.Team].Held >= v;
             case Cond.EnemyLedInARow: return Mem[u.Team].Led >= v;
             case Cond.EnemyAimedStraightInARow: return Mem[u.Team].Straight >= v;
-            case Cond.Chance: return u.Coin * 100 < v;
+            case Cond.Chance: return Flip(u, rules, at) * 100 < v;
             case Cond.FightingFor: return u.EngagedFor >= v;
             case Cond.NearWall: { var e = NearestSeen(u, 14); if (e == null) return false; var p = u.Pos + Dir(u.Pos - e.Pos) * v; return Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f); }
         }

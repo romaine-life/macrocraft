@@ -120,6 +120,18 @@ public class RuleTests
         var a = Us(w, 5, 5); bool first = Fits(w, a, Cond.Chance, 50); for (int i = 0; i < 20; i++) Assert.Equal(first, Fits(w, a, Cond.Chance, 50));
     }
 
+    /// <summary>With one coin for the whole list, the second of these rules would never come up. And the panel names the number that each rule went by.</summary>
+    [Fact] public void EveryRuleFlipsItsOwnCoin()
+    {
+        var w = Field(); var n = new int[3]; var half = new Condition(Cond.Chance, 50); var p = new Package { Reflexes = { R(Act.HoldStill, 0, half), R(Act.HoldStill, 0, half), R(Act.HoldStill) } };
+        for (int i = 0; i < 600; i++)
+        {
+            var u = Us(w, 5, 5); u.Package = p; w.Step(); Assert.Equal(Part.Reflexes, u.RulePart); n[u.RuleIndex]++; var told = w.Think(u, null, p).Rules[(int)Part.Reflexes]; w.Units.Clear(); if (i >= 40) continue;
+            for (int k = 0; k < 2; k++) { var c = told[k].Conds[0]; Assert.Equal(c.Holds, float.Parse(System.Text.RegularExpressions.Regex.Match(c.Now, @"rolled ([\d.]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) < 50); if (k == u.RuleIndex) Assert.True(c.Holds); }
+        }
+        Assert.InRange(n[0], 250, 350); Assert.InRange(n[1], 105, 195); Assert.InRange(n[2], 105, 195);
+    }
+
     [Fact] public void FightingFor()
     {
         var w = Field(); var u = Us(w, 20, 20, p: Statue); Run(w, 4); Foe(w, 26, 20); Run(w, 2); Assert.False(Fits(w, u, Cond.FightingFor, 3)); u.Package = Statue; Run(w, 1.2f); Assert.True(Fits(w, u, Cond.FightingFor, 3));

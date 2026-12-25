@@ -21,12 +21,12 @@ public static class RuleGuide
         new("Friends", [C(Cond.AlliesNear, "I am not alone."), C(Cond.FewerAlliesThan, "I have been separated."), C(Cond.FriendWithin, "Somebody to stay close to, or to look after."), C(Cond.FriendAttacked, "Hit a moment ago, or being aimed at."),
             C(Cond.SquadFighting, "Squads are your control groups. Lets one start and the other follow."), C(Cond.NoSquadFighting, "Leaves the first move to them. Over once any of us is in a fight, or if there is no other squad.")]),
         new("Charges", [C(Cond.EnemyCharging, "They are running at you now. Their flag and a raised horn are for you to watch: no rule sees them."), C(Cond.TargetWorn, "After a charge they are slow for a few seconds, and gunners who stopped believing you rest. A good moment to hit back.")]),
-        new("Their habits", [C(Cond.TheyBackedOff, "They give ground whenever we get close. Standing to fight breaks the row."), C(Cond.TheyChased, "They follow whenever we give ground. Letting us go breaks the row.")]),
+        new("Their habits", [C(Cond.TheyBackedOff, "They come within reach, theirs or ours, and give ground again. Standing to fight breaks the row."), C(Cond.TheyChased, "They follow whenever we give ground. Letting us go breaks the row.")]),
         new("Shells", [C(Cond.ShellComing, "A lobber has fired at me or right next to me."), C(Cond.EnemyAimedStraightInARow, "They expect us to hold still."), C(Cond.EnemyLedInARow, "They expect us to dodge."),
             C(Cond.EnemyDodgedInARow, "For lobbers: they dodge what we fire."), C(Cond.EnemyHeldInARow, "For lobbers: they do not dodge.")]),
         new("Hooks", [C(Cond.HookComing, "A harpooner is aiming along a line I stand on."), C(Cond.HooksSpent, "A good moment to go in."), C(Cond.AbilityReady, "For harpooners: the hook is wound in and ready.")]),
         new("Mending", [C(Cond.FriendHurt, "For medics: somebody needs me."), C(Cond.MendingAbove, "For medics: this one will be fine without me.")]),
-        new("Time and luck", [C(Cond.FightingFor, "Counts from the first enemy seen."), C(Cond.Chance, "Flipped again for each shot, so you are hard to predict.")]),
+        new("Time and luck", [C(Cond.FightingFor, "Counts from the first enemy seen."), C(Cond.Chance, "Each rule flips its own, again for each shot, so you are hard to predict.")]),
     ];
 
     public static readonly Group<Act>[] Aims =
