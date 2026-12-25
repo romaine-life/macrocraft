@@ -77,13 +77,15 @@ public partial class AutoPlay : Node
     /// <summary>Gives orders at odd moments and reports how long each took to be acted on and to be drawn.</summary>
     async void Time_(int n)
     {
-        var act = new List<double>(); var draw = new List<double>(); var b = Battle!; var rng = new Random(5); bool q = false;
+        var took = new Dictionary<string, List<(double Act, double Draw)>> { ["keys"] = new(), ["clicks"] = new() }; var b = Battle!; var rng = new Random(5); bool q = false;
         for (int i = 0; i < n && IsInstanceValid(b) && !b.Over; i++)
         {
-            await ToSignal(GetTree().CreateTimer(.08 + rng.NextDouble() * .05), SceneTreeTimer.SignalName.Timeout); ulong t = Godot.Time.GetTicksUsec(); q = !q; if (i % 3 == 0) Click(World($"{20 + i % 7},{12 + i % 5}"), MouseButton.Right); else { Key(q ? "Q" : "T", true); Key(q ? "Q" : "T", false); }
-            for (int f = 0; f < 8 && (b.DrawnAt < t); f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (b.DrawnAt >= t) { act.Add((b.ActedAt - t) / 1000.0); draw.Add((b.DrawnAt - t) / 1000.0); }
+            // Keys and clicks are timed apart, each from the press itself. The mouse gets there a frame earlier, as a hand would.
+            await ToSignal(GetTree().CreateTimer(.08 + rng.NextDouble() * .05), SceneTreeTimer.SignalName.Timeout); bool click = i % 2 == 0; var p = World($"{20 + i % 7},{12 + i % 5}"); if (click) { Motion(p); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } else q = !q;
+            string key = q ? "Q" : "T"; ulong t = Godot.Time.GetTicksUsec(); if (click) Btn(p, MouseButton.Right, true); else Key(key, true);
+            for (int f = 0; f < 8 && b.DrawnAt < t; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (b.DrawnAt >= t) took[click ? "clicks" : "keys"].Add(((b.ActedAt - t) / 1000.0, (b.DrawnAt - t) / 1000.0)); if (click) Btn(p, MouseButton.Right, false); else Key(key, false);
         }
-        if (act.Count == 0) { GD.PushError("Nothing was timed."); return; } act.Sort(); draw.Sort(); GD.Print($"auto: {act.Count} orders, {(BattleScreen.Snappy ? "step brought forward" : "waiting for the step")}: acted on after {act.Average():0.0} ms (worst {act[^1]:0.0}), drawn after {draw.Average():0.0} ms (worst {draw[^1]:0.0}), {Engine.GetFramesPerSecond()} frames a second");
+        foreach (var (what, all) in took) { if (all.Count == 0) { GD.PushError($"No {what} were timed."); continue; } GD.Print($"auto: {all.Count} {what}, {(BattleScreen.Snappy ? "step brought forward" : "waiting for the step")}: acted on after {all.Average(x => x.Act):0.0} ms (worst {all.Max(x => x.Act):0.0}), drawn after {all.Average(x => x.Draw):0.0} ms (worst {all.Max(x => x.Draw):0.0}), {Engine.GetFramesPerSecond()} frames a second"); }
     }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }
