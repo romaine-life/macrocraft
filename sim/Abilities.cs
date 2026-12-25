@@ -132,7 +132,7 @@ public sealed partial class World
             Hurt(hit, from, T.HookDamage, false); Events.Add(new(EvKind.Hooked, hit.Pos, from.Pos, hit.Id, from.Id, 0));
             if (hit.S.Building) { End(); return; }
             CallOff(hit); if (hit.Rope != null) { Hooks.Remove(hit.Rope); hit.Rope = null; }
-            h.Caught = hit.Id; h.Pos = hit.Pos; hit.HookedBy = h.From; hit.DragFor = 0; hit.Phase = Phase.Ready; hit.MoveTo = null; hit.Fire = null; hit.Shell = null; return;
+            h.Caught = hit.Id; h.Pos = hit.Pos; hit.HookedBy = h.From; hit.DragFor = 0; hit.Phase = Phase.Ready; hit.MoveTo = null; hit.Fire = null; hit.Shell = null; hit.Incoming.Clear(); return;
         }
         if (wall || h.Left <= 0) { Events.Add(new(EvKind.HookMissed, h.Pos, h.Start, h.From, 0, 0)); End(); }
         void End() { Hooks.Remove(h); from!.Rope = null; }

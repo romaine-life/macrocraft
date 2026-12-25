@@ -9,22 +9,22 @@ public sealed partial class World
         var near = NearestSeen(u, u.S.Sight + 2);
         if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
         Watching?.Invoke(u, near);
-        u.Aim = ShotAim.Normal; if (u.Helpless) { u.RuleIndex = u.AimIndex = -1; return; }
+        if (u.Helpless) { u.RuleIndex = u.AimIndex = -1; return; }
         // Never break off a shot already being aimed, except for a dodge reflex.
-        bool aiming = u.Phase == Phase.Windup;
+        bool aiming = u.Phase == Phase.Windup; if (!aiming) u.Aim = ShotAim.Normal;
         int keepRule = u.RuleIndex, keepAim = u.AimIndex; var keepPart = u.RulePart;
         u.RuleIndex = u.AimIndex = -1;
 
         if (u.Package is { } p && !u.Jammed)
         {
             if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
-            if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); u.Aim = _aimKeep.GetValueOrDefault(u.Id); return; }
+            if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); return; }
             if (near != null)
             {
                 if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
                 {
                     if (u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) Finish(u);
-                    if (u.Order.Kind != OrderKind.Idle && Run(u, p.Attack, Part.Attack, false)) return;
+                    if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit && Run(u, p.Attack, Part.Attack, false)) return;
                 }
                 else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && p.LeftAlone.Count > 0 && Run(u, p.LeftAlone, Part.LeftAlone, false)) return;
             }
@@ -45,7 +45,7 @@ public sealed partial class World
             }
             case OrderKind.Attack:
             {
-                var t = Keep(u) ?? PickDefault(u, u.S.Sight);
+                var t = (u.AimIndex >= 0 ? Get(u.Target) : null) ?? Keep(u) ?? PickDefault(u, u.S.Sight);
                 if (t != null) Engage(u, t); else Walk(u);
                 break;
             }
@@ -58,7 +58,6 @@ public sealed partial class World
             }
         }
     }
-    readonly Dictionary<int, ShotAim> _aimKeep = new();
 
     void Walk(Unit u)
     {
@@ -115,9 +114,11 @@ public sealed partial class World
             if (Do(u, r, target))
             {
                 if (aiming) { u.Phase = Phase.Ready; u.Reload = 0; }
-                u.RulePart = part; u.RuleIndex = i; _aimKeep[u.Id] = u.Aim; return true;
+                u.RulePart = part; u.RuleIndex = i; return true;
             }
         }
+        // No Do rule applied, but the choice of target still holds for whatever the unit does by itself.
+        if (aimed && !aiming && u.AimIndex >= 0) u.Target = target!.Id;
         return false;
     }
 
@@ -170,7 +171,7 @@ public sealed partial class World
             case Cond.EnemyAimedStraightInARow: return Mem[u.Team].Straight >= v;
             case Cond.Chance: return u.Coin * 100 < v;
             case Cond.FightingFor: return u.EngagedFor >= v;
-            case Cond.NearWall: { var e = NearestSeen(u, 14); return e != null && Map.Blocked(u.Pos + Dir(u.Pos - e.Pos) * v, u.S.Radius); }
+            case Cond.NearWall: { var e = NearestSeen(u, 14); if (e == null) return false; var p = u.Pos + Dir(u.Pos - e.Pos) * v; return Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f); }
         }
         return HoldsMore(u, c, t);
     }
@@ -224,7 +225,7 @@ public sealed partial class World
             case Act.BackAway:
             {
                 var e = NearestSeen(u, r.Value, null, true); if (e == null) return false;
-                var d = Away(u); if (d == default) return false;
+                var d = Away(u, r.Value); if (d == default) return false;
                 u.MoveTo = u.Pos + d * 2; return true;
             }
             case Act.BackToSquad:
@@ -242,11 +243,13 @@ public sealed partial class World
             {
                 if (u.Shell is not { } s) return false;
                 var from = u.Pos - s.VictimAt; var dir = from.Length() < 0.35f ? Dir(s.VictimAt - s.Src) : Dir(from);
-                if (Vector2.Distance(u.Pos, s.VictimAt) > s.Splash + u.S.Radius + 0.2f) return false;
-                for (int k = 0; k < 8; k++)
+                if (!UnderShell(u, s)) return false;
+                // Straight out of the blast if there is room, and not into another one unless every way leads there.
+                for (int k = 0; k < 16; k++)
                 {
-                    float a = (k + 1) / 2 * 0.6f * ((k & 1) == 0 ? 1 : -1); var dd = Rotate(dir, a);
-                    if (!Map.Blocked(u.Pos + dd * 1.8f, u.S.Radius)) { u.MoveTo = u.Pos + dd * 2; return true; }
+                    float a = (k % 8 + 1) / 2 * 0.6f * ((k & 1) == 0 ? 1 : -1); var dd = Rotate(dir, a); var to = u.Pos + dd * 1.8f;
+                    if (Map.Blocked(to, u.S.Radius) || (k < 8 && u.Incoming.Exists(o => o != s && Vector2.Distance(to, o.VictimAt) < o.Splash + u.S.Radius))) continue;
+                    u.MoveTo = u.Pos + dd * 2; return true;
                 }
                 return false;
             }
@@ -273,7 +276,7 @@ public sealed partial class World
                 if (Vector2.Dot(face, rel) < -0.25f) return false;
                 u.MoveTo = Orbit(u, t, MathF.Atan2(-face.Y, -face.X)); return true;
             }
-            case Act.Continue: if (u.Order.Kind is OrderKind.Idle or OrderKind.Hold) return false; Walk(u); return true;
+            case Act.Continue: if (u.Order.Kind is OrderKind.Idle or OrderKind.Hold) return false; if (u.Order.Kind == OrderKind.AttackUnit) u.MoveTo = Get(u.Order.Target)?.Pos; else Walk(u); return true;
         }
         return DoMore(u, r, t);
     }
@@ -296,22 +299,28 @@ public sealed partial class World
         var mates = new List<(float A, Unit U)>();
         foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) < 7) mates.Add((MathF.Atan2(o.Pos.Y - t.Pos.Y, o.Pos.X - t.Pos.X), o));
         if (mates.Count == 0) return false;
-        mates.Sort((x, y) => x.A != y.A ? x.A.CompareTo(y.A) : x.U.Id.CompareTo(y.U.Id));
-        int max = Math.Min(mates.Count, 6), me = mates.FindIndex(m => m.U == u);
+        // Whoever is closest keeps its place and the others fan out from it in order, to whichever side of it they already are.
+        var first = mates[0]; float bd = float.MaxValue; foreach (var m in mates) { float g = Gap(m.U, t); if (g < bd) { bd = g; first = m; } }
+        mates.Sort((x, y) => Wrap(x.A - first.A) is var a && Wrap(y.A - first.A) is var b && a != b ? a.CompareTo(b) : x.U.Id.CompareTo(y.U.Id));
+        int max = Math.Min(mates.Count, 6), me = mates.FindIndex(m => m.U == u), lead = mates.FindIndex(m => m.U == first.U);
         if (me < 0) return false;
-        // Whoever is closest keeps its place and the others fan out from it in order.
-        int lead = 0; float bd = float.MaxValue; for (int i = 0; i < mates.Count; i++) { float g = Gap(mates[i].U, t); if (g < bd) { bd = g; lead = i; } }
-        float want = mates[lead].A + (me - lead) * MathF.Tau / max, off = MathF.Abs(Wrap(want - mates[me].A));
+        float want = first.A + (me - lead) * MathF.Tau / max, off = MathF.Abs(Wrap(want - mates[me].A));
         if (off < 0.45f || (CanHit(u, t) && u.Reload <= 0 && off < 0.9f)) { Engage(u, t); return true; }
         u.MoveTo = Orbit(u, t, want); return true;
     }
 
     /// <summary>The best way out: away from the enemies nearby, but not into a wall or a corner.</summary>
-    Vector2 Away(Unit u)
+    Vector2 Away(Unit u, float room = 0)
     {
         if (Tick - u.AwayTick < 4) return u.AwayDir;
         Span<Vector2> foes = stackalloc Vector2[8]; int n = 0;
-        foreach (var e in _seen[u.Team]) if (e.Alive && e.S.Threat >= 0.3f && Gap(u, e) < 9 && n < 8) foes[n++] = e.Pos + e.Vel * 0.3f;
+        Span<float> gaps = stackalloc float[8]; room = MathF.Max(9, room);
+        // Only the nearest eight matter, wherever they are in the list.
+        foreach (var e in _seen[u.Team])
+        {
+            float g; if (!e.Alive || e.S.Threat < 0.3f || (g = Gap(u, e)) > room || (n == 8 && g >= gaps[7])) continue;
+            int at = n < 8 ? n++ : 7; for (; at > 0 && gaps[at - 1] > g; at--) { gaps[at] = gaps[at - 1]; foes[at] = foes[at - 1]; } gaps[at] = g; foes[at] = e.Pos + e.Vel * 0.3f;
+        }
         if (n == 0) return default;
         Vector2 best = default; float bs = float.MinValue, step = MathF.Max(1.2f, u.S.Speed * 0.6f);
         for (int k = 0; k < 16; k++)

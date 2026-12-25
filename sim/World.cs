@@ -20,7 +20,7 @@ public sealed partial class Unit
     public Order Order; public readonly List<Order> Queue = new();
     public Package? Package;
     public int Target; public Phase Phase; public float PhaseLeft, Reload; public float MovedSinceShot = 99;
-    public ShotAim Aim; public Shell? Shell; public float Coin; public float EngagedFor, SinceEnemy = 99;
+    public ShotAim Aim; public Shell? Shell; public readonly List<Shell> Incoming = new(); public float Coin; public float EngagedFor, SinceEnemy = 99;
     public int AttackersNow;
     /// <summary>The rule in force this instant, for the inspector. Index -1 means built-in behaviour.</summary>
     public Part RulePart; public int RuleIndex = -1; public int AimIndex = -1;
@@ -138,7 +138,7 @@ public sealed partial class World
         bool shape = us.Count > 1 && spread < 1.2f + 0.75f * MathF.Sqrt(us.Count) && Vector2.Distance(mid, c.Point) > spread;
         foreach (var u in us)
         {
-            if (u.S.Building) { u.Rally = c.Point; continue; }
+            if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
             var back = o; if (c.Loop) back.Point = !c.Queue || u.Order.Kind == OrderKind.Idle ? u.Pos : u.Queue.Count > 0 ? u.Queue[^1].Point : u.Order.Point;
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
@@ -189,7 +189,7 @@ public sealed partial class World
 
     void Weapon(Unit u)
     {
-        if (u.Shell != null && u.Shell.Lands <= Tick) u.Shell = null;
+        if (u.Incoming.Count > 0) { u.Incoming.RemoveAll(s => s.Lands <= Tick); u.Shell = Pressing(u); }
         if (u.Reload > 0)
             u.Reload -= Dt * (u.S.PlantedReload < 1 && u.MovedSinceShot < T.RecoilClearDistance ? u.S.PlantedReload : 1);
         if (u.Phase != Phase.Ready)
@@ -212,6 +212,10 @@ public sealed partial class World
             u.Target = u.Fire.Id; u.Phase = Phase.Windup; u.PhaseLeft = u.S.Windup; u.Reload = u.S.Cooldown; u.MoveTo = null;
         }
     }
+
+    /// <summary>The shell to worry about: the next to land among those the unit still stands under, or else the next to land.</summary>
+    static Shell? Pressing(Unit u) => u.Incoming.OrderBy(s => UnderShell(u, s) ? 0 : 1).ThenBy(s => s.Lands).FirstOrDefault();
+    static bool UnderShell(Unit u, Shell s) => Vector2.Distance(u.Pos, s.VictimAt) <= s.Splash + u.S.Radius + 0.2f;
 
     bool CanHit(Unit u, Unit t)
     {
@@ -240,7 +244,7 @@ public sealed partial class World
                 impact += t.Vel.LengthSquared() > 0.5f ? t.Vel * flight * 0.8f : Dir(t.Pos - u.Pos) * T.DodgeGuess;
             var s = new Shell { Team = u.Team, From = u.Id, Victim = t.Id, Src = u.Pos, Impact = Map.Clamp(impact, 0.1f), VictimAt = t.Pos, Damage = u.S.Damage, Splash = u.S.Splash, Fired = Tick, Lands = Tick + (int)(flight * Rate), Ahead = u.Aim == ShotAim.Ahead };
             Shells.Add(s); Events.Add(new(EvKind.ShellFired, u.Pos, s.Impact, u.Id, t.Id, flight));
-            foreach (var v in Units) if (v.Team != u.Team && Vector2.Distance(v.Pos, t.Pos) < u.S.Splash + 0.4f) { v.Shell = s; v.Coin = Rand(); }
+            foreach (var v in Units) if (v.Team != u.Team && Vector2.Distance(v.Pos, t.Pos) < u.S.Splash + 0.4f) { v.Incoming.Add(s); v.Shell = Pressing(v); v.Coin = Rand(); }
             return;
         }
         if (Gap(u, t) > u.S.Range + 1.2f) return; // slipped away during the swing
@@ -272,7 +276,7 @@ public sealed partial class World
     {
         int bits = 0;
         foreach (var m in t.MeleeFrom) if (Tick - m.Tick <= 45) bits |= 1 << ((int)((m.Angle + MathF.PI) / MathF.Tau * 6) % 6);
-        return Math.Max(1, BitOperations.PopCount((uint)bits));
+        return BitOperations.PopCount((uint)bits);
     }
 
     static bool Fleeing(Unit t, Unit from) => t.Vel.LengthSquared() > 1 && Vector2.Dot(Dir(t.Vel), Dir(t.Pos - from.Pos)) > 0.3f;
@@ -312,10 +316,12 @@ public sealed partial class World
 
     void Move()
     {
+        // Everyone steps at once: a unit sees where the others stood, not where those listed before it have already gone.
+        foreach (var u in Units) u.Prev = u.Pos;
         foreach (var u in Units)
         {
-            u.Prev = u.Pos; u.Vel = default;
-            if (u.S.HitsOnTheRun && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Gap(u, prey) > 0.05f && (u.Order.Kind != OrderKind.Move)) u.MoveTo = prey.Pos;
+            u.Vel = default;
+            if (u.S.HitsOnTheRun && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Vector2.Distance(u.Pos, prey.Prev) - u.S.Radius - prey.S.Radius > 0.05f && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) u.MoveTo = prey.Prev;
             if (u.MoveTo is not { } to || (u.Phase == Phase.Windup && !u.S.HitsOnTheRun) || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
             var next = Map.Next(u.Pos, to, u.S.Radius); var d = next - u.Pos; float dist = d.Length();
             if (dist < 0.02f) continue;
@@ -325,7 +331,7 @@ public sealed partial class World
             foreach (var o in Units)
             {
                 if (o == u || (o.MoveTo != null && o.Team == u.Team) || (u.Fire == null && o.Id == u.Target && u.Order.Kind != OrderKind.Move)) continue;
-                var r = o.Pos - u.Pos; float reach = u.S.Radius + o.S.Radius + 0.45f;
+                var r = o.Prev - u.Pos; float reach = u.S.Radius + o.S.Radius + 0.45f;
                 if (r.LengthSquared() > reach * reach) continue;
                 float ahead = Vector2.Dot(r, dir); if (ahead <= 0.05f || ahead > dist + 0.2f) continue;
                 float cross = dir.X * r.Y - dir.Y * r.X;
@@ -337,11 +343,13 @@ public sealed partial class World
             u.Pos += u.Vel * Dt;
             if (u.S.FrontBlock > 0) FaceThreat(u); else Face(u, u.Pos + dir);
         }
+        // Pushing apart depends a little on who is pushed first, so the list is read backwards every other time.
+        int last = Units.Count - 1;
         for (int it = 0; it < 3; it++)
-            for (int i = 0; i < Units.Count; i++)
-                for (int j = i + 1; j < Units.Count; j++)
+            for (int i = 0; i <= last; i++)
+                for (int j = i + 1; j <= last; j++)
                 {
-                    var a = Units[i]; var b = Units[j]; float min = a.S.Radius + b.S.Radius; var d = b.Pos - a.Pos;
+                    bool back = ((Tick + it) & 1) != 0; var a = Units[back ? last - i : i]; var b = Units[back ? last - j : j]; float min = a.S.Radius + b.S.Radius; var d = b.Pos - a.Pos;
                     if (MathF.Abs(d.X) >= min || MathF.Abs(d.Y) >= min) continue;
                     float l2 = d.LengthSquared(); if (l2 >= min * min) continue;
                     if (Ghost(a) && Ghost(b) && a.Team == b.Team) continue;
