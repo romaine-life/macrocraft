@@ -80,7 +80,8 @@ public partial class MakerScreen
         {
             // The chooser shows the package that is on now, rules and all. For one the player may not read yet it gets a blank in its place.
             bool secret = q.Package is { } hidden && Secret(hidden); var now = secret ? new Package { Name = "Not known yet", Note = "Finish the fight it comes from, won or lost, and you can read it." } : q.Package; var b = Ui.Btn(q.Package == null ? ours ? "None: you decide" : "None" : secret ? "Not known yet" : q.Package.Name, () => PackagePicker.Open(this, $"Package for {(ours ? "your" : "their")} {RuleText.TypeNames(q.Kind)}", ours ? "They start with it. You can still switch them in the fight." : null, now, p => { if (secret && p == now) return; D.Mark(); Set(x => x with { Package = p?.Clone() }); Changed(); }, HereToo(q)), 18, secret ? "Finish the fight it comes from, won or lost, and you can read it." : q.Package == null ? "Choose a package" : PackagePicker.Text(q.Package)).Fill(); b.ClipText = true; _card.AddChild(Row(ours ? "Starts with" : "Package", b));
-            var flags = new HBoxContainer(); flags.AddThemeConstantOverride("separation", 6); foreach (var f in Enum.GetValues<Flag>()) flags.AddChild(Choice(f == Flag.None ? "None" : Flags.Name(f), q.Captain == f, () => Set(x => x with { Captain = f, Band = 0 }), f == Flag.None ? "Nobody leads them." : Flags.Says(f, ours), f == Flag.None ? null : FlagArt.Icon(f, q.Team))); _card.With(Skin.Cap("Captain"), flags);
+            _card.With(Skin.Cap("Captain"), Captains(q.Team, f => q.Captain == f, f => Set(x => x with { Captain = f, Band = 0 })));
+            if (q.Captain is Flag.Hound or Flag.Ram) _card.AddChild(Row("His flag", Choice("Stays", !q.Turns, () => Set(x => x with { Turns = false }), "He waits for the same thing all through the fight."), Choice("Changes", q.Turns, () => Set(x => x with { Turns = true }), "After every charge, or a while without one, the other flag goes up.")));
             if (q.Captain != Flag.None) _card.AddChild(Note(Flags.Says(q.Captain, ours))); else if (q.Band > 0 && D.Now.Squads.Find(x => x.Team == q.Team && x.Band == q.Band && x.Captain != Flag.None) is { } led) _card.AddChild(Note($"They follow the captain of the {Words(led)}."));
         }
         _card.AddChild(new Hairline(Ui.Line, 7)); _card.AddChild(Row("Comes after", Chip(q.At, 0, Math.Max(120, q.At), 1, " s", "at" + i, v => Set(x => x with { At = v }))));
@@ -88,6 +89,12 @@ public partial class MakerScreen
         if (!ours && q.March != null && D.Now.Gates.Length == 0) _card.AddChild(GetAway());
         if (!ours && (q.Attack != null || q.March != null)) _card.AddChild(Row("Then waits", Chip(q.Delay, 0, Math.Max(60, q.Delay), .5f, " s", "delay" + i, v => Set(x => x with { Delay = v }))));
         if (ours && soldier) _card.AddChild(Row("Key", Chip(q.Group, 0, 9, 1, "", "key" + i, v => Set(x => x with { Group = (int)v }))));
+    }
+    /// <summary>The captains to choose from. One who blows his horn when he is told to is for your side only: nobody over there would tell him.</summary>
+    GridContainer Captains(int team, Func<Flag, bool> on, Action<Flag> set)
+    {
+        var all = Enum.GetValues<Flag>().Where(f => f != Flag.Own || team == 0 || on(f)).OrderBy(f => f == Flag.None ? 0 : f == Flag.Own ? 1 : 2).ToList(); var g = new GridContainer { Columns = all.Count > 3 ? 2 : 3 }; g.AddThemeConstantOverride("h_separation", 6); g.AddThemeConstantOverride("v_separation", 6);
+        foreach (var f in all) g.AddChild(Choice(f == Flag.None ? "None" : Flags.Name(f), on(f), () => set(f), f == Flag.None ? "Nobody leads them." : Flags.Says(f, team == 0), f == Flag.None ? null : FlagArt.Icon(f, team))); return g;
     }
     /// <summary>Several squads at once: when they come, whether they attack, and one captain for all of them.</summary>
     void SeveralCard()
@@ -97,9 +104,8 @@ public partial class MakerScreen
         if (team >= 0 && soldiers)
         {
             // One of them carries the flag for everybody, so all of them charge together.
-            int band = all.Select(q => q.Band).Distinct().Count() == 1 ? all[0].Band : 0; var now = band == 0 ? Flag.None : all.Select(q => q.Captain).FirstOrDefault(f => f != Flag.None); var flags = new HBoxContainer(); flags.AddThemeConstantOverride("separation", 6);
-            foreach (var f in Enum.GetValues<Flag>()) flags.AddChild(Choice(f == Flag.None ? "None" : Flags.Name(f), f == now && (f != Flag.None || all.All(q => q.Captain == Flag.None && q.Band == 0)), () => { int free = f == Flag.None ? 0 : D.Now.Squads.Max(q => q.Band) + 1, lead = D.Many.MaxBy(i => D.Now.Squads[i].Count); foreach (int i in D.Many) D.Now.Squads[i] = D.Now.Squads[i] with { Band = free, Captain = i == lead ? f : Flag.None }; }, f == Flag.None ? "Nobody leads them." : Flags.Says(f, team == 0), f == Flag.None ? null : FlagArt.Icon(f, team)));
-            _card.With(Skin.Cap("One captain for all"), flags);
+            int band = all.Select(q => q.Band).Distinct().Count() == 1 ? all[0].Band : 0; var now = band == 0 ? Flag.None : all.Select(q => q.Captain).FirstOrDefault(f => f != Flag.None);
+            _card.With(Skin.Cap("One captain for all"), Captains(team, f => f == now && (f != Flag.None || all.All(q => q.Captain == Flag.None && q.Band == 0)), f => { int free = f == Flag.None ? 0 : D.Now.Squads.Max(q => q.Band) + 1, lead = D.Many.MaxBy(i => D.Now.Squads[i].Count); foreach (int i in D.Many) D.Now.Squads[i] = D.Now.Squads[i] with { Band = free, Captain = i == lead ? f : Flag.None }; }));
         }
         _card.AddChild(new Hairline(Ui.Line, 7)); float first = all.Min(q => q.At); _card.AddChild(Row("Come after", Chip(first, 0, Math.Max(120, first), 1, " s", "together", v => Each(q => q with { At = v }))));
         void All(Errand e) { foreach (int i in D.Many.ToList()) FightMaker.Send(D.Now, i, e); }
