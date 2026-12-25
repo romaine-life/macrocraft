@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class RulePanel : Drawn
 {
-    const float Row = 27; readonly Dictionary<(Part, int), float> _share = new(); Package? _was; Part _part;
+    const float Row = 27, Tall = 44; readonly Dictionary<(Part, int), float> _share = new(); Package? _was; Part _part;
     public RulePanel(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetRight = -Grid.Edge; OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - 60; MouseFilter = MouseFilterEnum.Ignore; Visible = false; }
 
     public void Tick(float dt)
@@ -24,17 +24,20 @@ public partial class RulePanel : Drawn
             // Rules can change thirty times a second. Smoothed, a flicker becomes a proportion.
             _share[(part, i)] = was + (now - was) * (1 - MathF.Exp(-Math.Max(dt, .001f) * (top.Count == 1 ? 14 : 7))); _rows.Add((RuleText.Describe(r), _share[(part, i)], part == Part.Reflexes));
         }
-        OffsetTop = OffsetBottom - 40 - _rows.Count * Row - 6;
+        OffsetTop = OffsetBottom - 40 - _rows.Sum(r => High(r.Text, r.Reflex)) - 6;
     }
+    static float Room(bool reflex) => Grid.CardWide - 70 - (reflex ? Wide("Reflex", 13) + 8 : 0); static float High(string s, bool reflex) => Wide(s, 16) > Room(reflex) ? Tall : Row;
     string _title = "", _state = ""; Color _tint; int _others; readonly List<(string Text, float Share, bool Reflex)> _rows = new();
 
     public override void _Draw()
     {
-        Back(new(Vector2.Zero, Size)); DrawRect(new(0, 0, 3, Size.Y), _tint); float w = Text(new(14, 26), _title, 19, _tint); Text(new(26 + w, 26), _state, 15, Ui.Dim); if (_others > 0) Text(new(Size.X - 12, 26), $"{_others} more on something else", 14, Ui.Dim, -1, HorizontalAlignment.Right);
+        Back(new(Vector2.Zero, Size)); DrawRect(new(0, 0, 3, Size.Y), _tint); float w = Text(new(14, 26), _title, 19, _tint); Text(new(26 + w, 26), _state, 15, Ui.Dim); if (_others > 0) Text(new(Size.X - 12, 26), $"{_others} more on other packages", 14, Ui.Dim, -1, HorizontalAlignment.Right);
         float y = 38; foreach (var (text, share, reflex) in _rows)
         {
-            if (share > .02f) DrawRect(new(3, y, (Size.X - 4) * share, Row - 3), _tint with { A = .10f + .16f * share }); float x = 14; if (reflex) x += Text(new(x, y + 17), "Reflex", 13, Ui.Accent) + 8;
-            Text(new(x, y + 18), text, 16, Ui.Dim.Lerp(Colors.White, Math.Min(1, share * 1.6f)), Size.X - x - 56); if (share > .06f) Text(new(Size.X - 12, y + 18), $"{MathF.Round(share * 20) * 5:0}%", 14, Ui.Dim, -1, HorizontalAlignment.Right); y += Row;
+            float high = High(text, reflex), room = Room(reflex); var ink = Ui.Dim.Lerp(Colors.White, Math.Min(1, share * 1.6f));
+            if (share > .02f) DrawRect(new(3, y, (Size.X - 4) * share, high - 3), _tint with { A = .10f + .16f * share }); float x = 14; if (reflex) x += Text(new(x, y + 17), "Reflex", 13, Ui.Accent) + 8;
+            if (high == Row) Text(new(x, y + 18), text, 16, ink, room); else { var two = Lines(text, 15, room); Text(new(x, y + 17), two[0], 15, ink, room); if (two.Count > 1) Text(new(x, y + 35), string.Join(" ", two.Skip(1)), 15, ink, room); }
+            if (share > .06f) Text(new(Size.X - 12, y + high / 2 + 4), $"{MathF.Round(share * 20) * 5:0}%", 14, Ui.Dim, -1, HorizontalAlignment.Right); y += high;
         }
     }
 }

@@ -14,8 +14,10 @@ public partial class BattleScreen
     Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
     readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _acted; readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[4];
     static double Clock => Time.GetTicksMsec() / 1000.0;
-    /// <summary>A package key is being held down and will be undone on release.</summary>
-    public bool Borrowing => _borrow.Any(Clock);
+    /// <summary>This package key has been held long enough that letting go undoes it.</summary>
+    public bool Lent(string key) => _borrow.Held(key, Clock);
+    /// <summary>The squad number being held after an order, so letting go brings the old selection back. Zero counts as a number, so none is -1.</summary>
+    public int Visiting => _acted ? Enumerable.Range(0, 10).FirstOrDefault(g => _visit.Held("squad" + g, Clock), -1) : -1;
 
     public override void _Input(InputEvent ev)
     {
@@ -67,7 +69,7 @@ public partial class BattleScreen
         int? best = null; float bd = 14, px = View.PixelsPerUnit;
         for (int i = 0; i < Now.Units.Length; i++)
         {
-            var u = Now.Units[i]; if ((team >= 0 && u.Team != team) || (!Now.Seen[i] && !Replaying && !Over)) continue;
+            var u = Now.Units[i]; if ((team >= 0 && u.Team != team) || (!Now.Seen[i] && !View.ShowsAll)) continue;
             // Anywhere on the miniature counts, from its base to its head, with a little slack around it.
             var foot = View.At(u.Id) is { } at ? View.Cam.UnprojectPosition(at) : View.Screen(u.Pos); var head = foot - new Vector2(0, (u.Kind.IsBuilding() ? 2.2f : 1.1f) * px * .55f);
             float d = Geometry2D.GetClosestPointToSegment(p, foot, head).DistanceTo(p) - u.Radius * px; if (d < bd) { bd = d; best = u.Id; }

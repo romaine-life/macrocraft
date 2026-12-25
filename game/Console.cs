@@ -14,7 +14,8 @@ public abstract partial class Drawn : Control
 {
     protected readonly BattleScreen B; protected readonly List<(Rect2 R, Action<InputEventMouseButton> Go, string Tip)> Spots = new(); protected Vector2 At = new(-1, -1);
     protected Drawn(BattleScreen b) { B = b; MouseExited += () => At = new(-1, -1); }
-    protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
+    protected static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; static Font Face(int size) => size >= 22 ? Ui.Heading : Font;
+    protected static float Wide(string s, int size) => Face(size).GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
     public override void _Process(double d) { if (IsVisibleInTree()) QueueRedraw(); }
     public override void _GuiInput(InputEvent e)
     {
@@ -23,12 +24,22 @@ public abstract partial class Drawn : Control
     }
     public override string _GetTooltip(Vector2 at) { for (int i = Spots.Count - 1; i >= 0; i--) if (Spots[i].R.HasPoint(at)) return Spots[i].Tip; return ""; }
     protected bool Over(Rect2 r) => r.HasPoint(At);
-    protected void Back(Rect2 r) { DrawRect(r, Ui.Panel with { A = .95f }); DrawRect(r, Ui.Line, false, 1); DrawLine(r.Position + new Vector2(1, 1.5f), r.Position + new Vector2(r.Size.X - 1, 1.5f), new(1, 1, 1, .07f)); }
+    /// <summary>The same steel plate every other panel in the game is made of.</summary>
+    protected void Back(Rect2 r) => DrawStyleBox(Ui.Theme.GetStylebox("panel", "PanelContainer"), r);
+    /// <summary>A key set into the plate: lit when it is on, lighter under the mouse.</summary>
+    protected void Cell(Rect2 r, bool on, bool dead = false) { DrawRect(r, on ? Ui.Lit : dead ? Ui.Inset : Over(r) ? Ui.Hover : Ui.Raised with { A = .55f }); DrawRect(r, on ? Ui.Accent : dead ? Ui.Line with { A = .4f } : Ui.Line, false, 1); }
     /// <summary>Text on a baseline, cut with dots if it does not fit.</summary>
     protected float Text(Vector2 at, string s, int size, Color c, float wide = -1, HorizontalAlignment side = HorizontalAlignment.Left)
     {
-        float w = Font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X; if (wide > 0 && w > wide) { while (s.Length > 1 && Font.GetStringSize(s + "…", HorizontalAlignment.Left, -1, size).X > wide) s = s[..^1]; s = s.TrimEnd() + "…"; w = wide; }
-        if (side == HorizontalAlignment.Right) at.X -= w; else if (side == HorizontalAlignment.Center) at.X -= w / 2; DrawString(Font, at, s, HorizontalAlignment.Left, -1, size, c); return w;
+        float w = Wide(s, size); if (wide > 0 && w > wide) { while (s.Length > 1 && Wide(s + "…", size) > wide) s = s[..^1]; s = s.TrimEnd() + "…"; w = wide; }
+        if (side == HorizontalAlignment.Right) at.X -= w; else if (side == HorizontalAlignment.Center) at.X -= w / 2; DrawString(Face(size), at, s, HorizontalAlignment.Left, -1, size, c); return w;
+    }
+    /// <summary>Words broken over as many lines as they need.</summary>
+    protected static List<string> Lines(string s, int size, float wide)
+    {
+        var all = new List<string>(); string line = "";
+        foreach (string word in s.Split(' ')) { string next = line == "" ? word : line + " " + word; if (line != "" && Wide(next, size) > wide) { all.Add(line); line = word; } else line = next; }
+        all.Add(line); return all;
     }
     protected void Bar(Rect2 r, float share, Color c) { DrawRect(r, new(0, 0, 0, .55f)); DrawRect(new(r.Position, new(r.Size.X * Math.Clamp(share, 0, 1), r.Size.Y)), c); }
     protected static Color HealthTint(float s) => s < .35f ? Ui.Bad : s < .65f ? new("d9b64a") : Ui.Good;
@@ -56,8 +67,8 @@ public partial class SquadTabs : Drawn
     static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", _ => "no orders" };
     void Tab(Rect2 r, string key, List<UnitFrame> us, SquadState s, bool on, int g, float blink)
     {
-        bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on) DrawRect(r, new(1, 1, 1, .06f)); if (Over(r)) DrawRect(r, new(1, 1, 1, .05f));
-        var edge = gone ? Ui.Line with { A = .5f } : s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .4f) : s.Hit ? Ui.Accent : on ? Colors.White with { A = .85f } : Ui.Line; DrawRect(r, edge, false, s.Losing || on ? 2 : 1); if (s.Losing) DrawRect(r, Ui.Bad with { A = .10f + .12f * blink });
+        bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on || Over(r)) DrawRect(r.Grow(-1), on ? Ui.Hover : Ui.Raised);
+        if (s.Losing) DrawRect(r.Grow(-1), Ui.Bad with { A = .12f + .14f * blink }); if (!gone && (s.Losing || s.Hit || on)) DrawRect(r, s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .4f) : s.Hit ? Ui.Accent : Ui.Text, false, s.Losing || on ? 2 : 1);
         var p = r.Position; var dim = gone ? new Color(Ui.Dim, .45f) : Ui.Dim; float nw = Text(p + new Vector2(10, 32), key, 24, gone ? dim : on ? Colors.White : Ui.Text);
         float tx = 18 + nw, right = r.Size.X - 10; bool building = us.Count > 0 && us.All(u => u.Kind.IsBuilding());
         string count = building ? $"{us.Count}" : $"{us.Count}/{s.Size}"; float cw = Text(p + new Vector2(right, 21), gone ? "gone" : count, 16, gone ? dim : Ui.Text, -1, HorizontalAlignment.Right);
@@ -89,10 +100,11 @@ public partial class SelectionPanel : Drawn
         // The heading doubles as the choice of kind that package keys go to.
         foreach (var k in kinds)
         {
-            string s = $"{k.Count()} {(k.Count() == 1 ? RuleText.TypeNoun(k.Key) : RuleText.TypeNames(k.Key))}"; bool on = B.Kind == k.Key, off = B.Kind != null && !on; float w = Font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X; Text(new(x, 27), s, 18, on ? Ui.Accent : off ? Ui.Dim with { A = .6f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
+            string s = $"{k.Count()} {(k.Count() == 1 ? RuleText.TypeNoun(k.Key) : RuleText.TypeNames(k.Key))}"; bool on = B.Kind == k.Key, off = B.Kind != null && !on; float w = Wide(s, 18); Text(new(x, 27), s, 18, on ? Ui.Accent : off ? Ui.Dim with { A = .6f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
             var kind = k.Key; if (kinds.Count > 1) Spots.Add((new(x - 6, 6, w + 12, 30), _ => B.Kind = B.Kind == kind ? null : kind, "Package keys go to this kind only.")); x += w + 26;
         }
-        if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", 14, Ui.Dim, -1, HorizontalAlignment.Right);
+        if (B.Visiting is var back and >= 0) Text(new(Size.X - 16, 27), $"Let go of {Keys.Map.Cap("squad" + back)} to go back to your last selection", 14, Ui.Accent, -1, HorizontalAlignment.Right);
+        else if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", 14, Ui.Dim, -1, HorizontalAlignment.Right);
         var can = AbilityBar.Lines(us, B.Kind); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
         while (true) { per = Math.Max(1, (int)((wide + 5) / (size + 5))); if (MathF.Ceiling(us.Count / (float)per) * (size + 5) - 5 <= high || size <= 24) break; size -= 2; }
         for (int i = 0; i < us.Count; i++)
@@ -133,28 +145,28 @@ public partial class CommandCard : Drawn
             int slot = i < 4 ? i : -1; var p = i < 4 ? B.Slots[i] : null; var r = new Rect2(8 + i * (Grid.Cell + 4), 8, Grid.Cell, top); string id = i < 4 ? "package" + (i + 1) : "manual"; bool some = B.Slots.Any(x => x != null);
             if (i < 4 && p == null || i == 4 && !some)
             {
-                DrawRect(r, new(0, 0, 0, .28f)); DrawRect(r, Ui.Line with { A = .35f }, false, 1); Text(r.Position + new Vector2(10, 27), Keys.Map.Cap(id), 20, Ui.Dim with { A = .4f });
-                if (B.Sc.CanEdit && !B.Started && i < 4) { if (Over(r)) DrawRect(r, new(1, 1, 1, .05f)); Text(r.Position + new Vector2(10, 84), "Choose", 15, Ui.Dim); Spots.Add((r, _ => PackagesScreen.Toggle(), "Put a package on this key.")); } continue;
+                Cell(r, false, true); Text(r.Position + new Vector2(10, 27), Keys.Map.Cap(id), 20, Ui.Quiet with { A = .6f });
+                if (B.Sc.CanEdit && !B.Started && i < 4) { if (Over(r)) DrawRect(r, Ui.Hover); Text(r.Position + new Vector2(10, 84), "Choose", 15, Ui.Dim); Spots.Add((r, _ => PackagesScreen.Toggle(), "Put a package on this key.")); } continue;
             }
             var tint = BattleScreen.SlotTint(slot); int using_ = sel.Count(u => ReferenceEquals(u.Package, p)), all = army.Count(u => ReferenceEquals(u.Package, p)); bool on = using_ > 0 && using_ == sel.Count;
-            DrawRect(r, on ? tint.Darkened(.72f) : using_ > 0 ? tint.Darkened(.84f) : new(1, 1, 1, .035f)); if (Over(r)) DrawRect(r, new(1, 1, 1, .06f)); DrawRect(r, on ? tint : Ui.Line, false, on ? 2 : 1);
-            Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0) Text(r.Position + new Vector2(Grid.Cell - 9, 26), all.ToString(), 16, Ui.Dim, -1, HorizontalAlignment.Right);
+            Cell(r, on); if (on) DrawRect(r.Grow(-1), Ui.Accent, false, 1);
+            Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0 && !B.Lent(id)) Text(r.Position + new Vector2(Grid.Cell - 9, 26), all.ToString(), 16, Ui.Dim, -1, HorizontalAlignment.Right);
+            if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "while held", 13, Ui.Accent, Grid.Cell - 44);
             Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, top - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint);
             Spots.Add((r, _ => B.UsePackage(slot), (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap the key to switch. Hold it to borrow the package until you let go."));
         }
         (string Id, string Name, bool On, Action Go, string Tip)[] orders = [("attack", "Attack", B.Aim == BattleScreen.Cursor.Attack, () => B.StartAim(BattleScreen.Cursor.Attack), "Then click. Units go there and do whatever their package says."), ("move", "Move", B.Aim == BattleScreen.Cursor.Move, () => B.StartAim(BattleScreen.Cursor.Move), "Then click. Right-clicking does the same."), ("patrol", "Patrol", B.Aim == BattleScreen.Cursor.Patrol, () => B.StartAim(BattleScreen.Cursor.Patrol), "Then click. Back and forth between here and there, attacking on the way."), ("stop", "Stop", false, () => B.OrderNow(OrderKind.Idle), "Forget every order."), ("hold", "Hold", sel.Count > 0 && sel.All(u => u.Order == OrderKind.Hold), () => B.OrderNow(OrderKind.Hold), "Stand here and shoot what comes in range.")];
         for (int i = 0; i < 5; i++)
         {
-            var (id, name, on, go, tip) = orders[i]; var r = new Rect2(8 + i * (Grid.Cell + 4), 8 + top + 6, Grid.Cell, Size.Y - top - 22); bool can = sel.Count > 0 && !B.Over; DrawRect(r, on ? Ui.Accent.Darkened(.7f) : new(1, 1, 1, .035f)); if (Over(r) && can) DrawRect(r, new(1, 1, 1, .06f)); DrawRect(r, on ? Ui.Accent : Ui.Line with { A = .7f }, false, on ? 2 : 1);
-            float w = Text(r.Position + new Vector2(10, 31), Keys.Map.Cap(id), 17, can ? Ui.Text : Ui.Dim with { A = .5f }); Text(r.Position + new Vector2(18 + w, 31), name, 16, can ? Ui.Dim : Ui.Dim with { A = .5f }, Grid.Cell - 24 - w); Spots.Add((r, _ => go(), tip));
+            var (id, name, on, go, tip) = orders[i]; var r = new Rect2(8 + i * (Grid.Cell + 4), 8 + top + 6, Grid.Cell, Size.Y - top - 22); bool can = sel.Count > 0 && !B.Over; Cell(r, on, !can);
+            float w = Text(r.Position + new Vector2(10, 31), Keys.Map.Cap(id), 17, can ? Ui.Text : Ui.Quiet with { A = .8f }); Text(r.Position + new Vector2(18 + w, 31), name, 16, can ? Ui.Dim : Ui.Quiet with { A = .8f }, Grid.Cell - 24 - w); Spots.Add((r, _ => go(), tip));
         }
     }
     void Wrapped(Rect2 r, string s, Color c)
     {
-        // Two short lines read better than one cut off.
-        float wide = Grid.Cell - 18; if (Font.GetStringSize(s, HorizontalAlignment.Left, -1, 17).X <= wide || !s.Contains(' ')) { Text(r.Position + new Vector2(10, 88), s, 17, c, wide); return; }
-        int cut = s.IndexOf(' '); for (int i = cut + 1; i < s.Length; i++) if (s[i] == ' ' && Font.GetStringSize(s[..i], HorizontalAlignment.Left, -1, 17).X <= wide) cut = i;
-        Text(r.Position + new Vector2(10, 67), s[..cut], 17, c, wide); Text(r.Position + new Vector2(10, 88), s[(cut + 1)..], 17, c, wide);
+        // Two short lines read better than one cut off, and a long word is set smaller before it is cut.
+        const float wide = Grid.Cell - 18; int size = 17; var lines = Lines(s, size, wide); while (size > 13 && (lines.Count > 2 || lines.Any(l => Wide(l, size) > wide))) lines = Lines(s, --size, wide);
+        if (lines.Count > 2) lines = [lines[0], string.Join(" ", lines.Skip(1))]; for (int i = 0; i < lines.Count; i++) Text(r.Position + new Vector2(10, 88 - 21 * (lines.Count - 1 - i)), lines[i], size, c, wide);
     }
 }
 
@@ -181,8 +193,9 @@ public partial class Minimap : Drawn
     public override void _Draw()
     {
         Back(new(Vector2.Zero, Size)); DrawRect(new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), new("2f3a2c")); foreach (var w in B.Sc.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * _k), new("6d6a60"));
+        if (B.View.Fog.On) DrawTextureRect(B.View.Fog.Map, new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), false, Colors.Black);
         foreach (var m in B.Sc.Minerals) DrawRect(new(P(m) - new Vector2(2, 2), new(4, 4)), new("58d6dc"));
-        var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.Replaying || B.Over) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
+        var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
         var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
         float beat = Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
         if (B.Alert is { } a && !B.OnScreen(a)) DrawArc(P(a), 5 + 8 * beat, 0, MathF.Tau, 24, Ui.Bad with { A = 1 - beat }, 2, true);

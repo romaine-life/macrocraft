@@ -72,6 +72,29 @@ public class StoryTests(ITestOutputHelper log)
         var (s, _, w) = Play(new() { TimeLimit = 60, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 4, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, 6, 40, 15) { Attack = new(28, 15) } } }, _ => { });
         Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l == "Squad 2 never attacked anything."); Assert.Equal(0, s.Squads[1].Shots);
     }
+    [Fact] public void TheSameTroubleInEverySquadIsToldOnce()
+    {
+        var (s, _, w) = Play(Campaign.All.First(x => x.Id == "two-fronts"), _ => { }); Assert.Equal(1, w.Winner); Assert.Equal(2, s.Squads.Count);
+        Assert.Contains(s.Lines, l => l.StartsWith("Both squads")); Assert.DoesNotContain(s.Lines, l => l.StartsWith("Squad 1 ") || l.StartsWith("Squad 2 "));
+    }
+    [Fact] public void SaysSoWhenNobodyMet()
+    {
+        var (s, _, w) = Play(new() { TimeLimit = 5, Squads = { new(0, UnitKind.Rifle, 3, 6, 15), new(1, UnitKind.Brawler, 3, 42, 15) } }, _ => { });
+        Assert.Equal(1, w.Winner); Assert.Equal(["Time ran out with 3 enemies still standing. The two sides never met."], s.Lines);
+    }
+    [Fact] public void CountsHowManyWereAliveWhenTheyGotClose()
+    {
+        var (s, r, _) = Play(Campaign.All.First(x => x.Id == "overrun"), _ => { }); var line = s.Lines.First(l => l.StartsWith("Brawlers reached")); var m = System.Text.RegularExpressions.Regex.Match(line, @"at 0:(\d\d) with all (\d+)");
+        var at = r.Frames.First(f => f.Events.Any(e => e.Kind == EvKind.Hit && f.Units.Any(u => u.Id == e.Unit && u.Team == 0))); Assert.Equal(at.Tick / World.Rate, int.Parse(m.Groups[1].Value)); Assert.Equal(at.Units.Count(u => u.Team == 1), int.Parse(m.Groups[2].Value)); Assert.Equal(r.Frames[0].Units.Count(u => u.Team == 1), int.Parse(m.Groups[2].Value));
+    }
+    [Fact] public void TheTurnAlwaysGoesAgainstTheLoser()
+    {
+        foreach (var sc in Campaign.All) foreach (var p in sc.Given.Append(null))
+        {
+            var (s, _, w) = Play(sc, w => { foreach (var u in w.Units) if (u.Team == 0) u.Package = p; w.Issue(new(0, OrderKind.Attack, Mine(w), new(sc.Width * .7f, sc.Height / 2))); });
+            foreach (var l in s.Lines) { Assert.DoesNotContain(" 1 seconds", l); Assert.DoesNotContain("  ", l); Assert.EndsWith(".", l); var m = System.Text.RegularExpressions.Regex.Match(l, @"you lost (\d+)% of your army and they lost (\d+|none)"); if (m.Success) Assert.True(int.Parse(m.Groups[1].Value) > (m.Groups[2].Value == "none" ? 0 : int.Parse(m.Groups[2].Value)), l); }
+        }
+    }
     [Fact] public void NumbersAddUp()
     {
         foreach (var sc in Campaign.All)

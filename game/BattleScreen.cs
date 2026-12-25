@@ -36,6 +36,8 @@ public partial class BattleScreen : Node3D
 
     /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
     int _endAt = -1; const int Tail = 60;
+    /// <summary>What the clock at the top says: it stops when the fight does.</summary>
+    public int ClockTick => _endAt >= 0 && !Replaying ? Math.Min(Now.Tick, _endAt) : Now.Tick;
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";
 
     public void Begin() { if (_hud.MenuUp) _hud.ToggleMenu(); Started = true; Paused = false; _hud.Refresh(); }
@@ -54,7 +56,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); Notice();
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) Notice();
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
@@ -93,12 +95,15 @@ public partial class BattleScreen : Node3D
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
         // Leave the last clash in view, above the result.
-        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _glide = at + new V2(0, View.Zoom * .2f); _base?.Close(); _hud.ShowEnd(won);
+        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _clash = at; _base?.Close(); _hud.ShowEnd(won);
     }
+    V2? _clash;
+    /// <summary>Where to put the camera so that a place on the table shows at a given height on screen.</summary>
+    V2 FocusFor(V2 at, float height) { var v = GetViewport().GetVisibleRect().Size; var g = View.Ground(new(v.X / 2, height)); return at + new V2(View.Focus.X - g.X, View.Focus.Y - g.Y); }
 
     // ------------------------------------------------------------------ replay
 
-    public void StartReplay(int at) { Replaying = Watching = true; Paused = false; Alert = null; View.Slack = 0; Follow = 0; Kind = null; Aim = Cursor.None; _glide = null; Sel.Clear(); _hud.Refresh(); Seek(at); LookAtAction(true); }
+    public void StartReplay(int at) { Replaying = Watching = true; Paused = false; Alert = null; View.Slack = 0; Follow = 0; Kind = null; Aim = Cursor.None; _glide = _clash = null; Sel.Clear(); _hud.Refresh(); Seek(at); LookAtAction(true); }
     public int TurnedAt => Story?.TurnedAt ?? Rec.TurningPoint(World.Winner == 0 ? 1 : 0);
     public void GoToTurn() { Watching = true; Follow = 0; Seek(Math.Max(0, TurnedAt - 30)); Paused = false; LookAtAction(true); }
     public void Seek(int at)
@@ -147,11 +152,13 @@ public partial class BattleScreen : Node3D
         }
         if (d != Vector2.Zero) { Moved(); View.Focus += d.LimitLength(1) * dt * View.Zoom * 1.35f; }
         if (Replaying && Watching && (_sinceLook += dt) > .25f) { _sinceLook = 0; LookAtAction(false); }
+        // Once a fight is over its last clash sits in the space between the top bar and the result.
+        if (_clash is { } c) _glide = FocusFor(c, (60 + _hud.EndTop) / 2);
         if (_glide is { } g) { View.Focus = View.Focus.Lerp(new(g.X, g.Y), 1 - MathF.Exp(-dt * (Replaying ? 2.2f : 5))); if (!Replaying && View.Focus.DistanceTo(new(g.X, g.Y)) < .05f) _glide = null; }
         View.Zoom = Mathf.Lerp(View.Zoom, View.ZoomTo, 1 - MathF.Exp(-dt * 22));
     }
     /// <summary>The player moved the camera, so it is theirs.</summary>
-    public void Moved() { Watching = false; Follow = 0; _glide = null; }
+    public void Moved() { Watching = false; Follow = 0; _glide = _clash = null; }
     public void LookAt(V2 p) { Moved(); View.Focus = new(p.X, p.Y); }
     void CenterOn(IReadOnlySet<int> ids)
     {
@@ -162,11 +169,12 @@ public partial class BattleScreen : Node3D
 
     // ------------------------------------------------------------------ packages at a glance
 
-    static readonly Color[] Tints = [new("f2c14e"), new("5fc9b8"), new("b79cf2"), new("f08fb4")]; public static readonly Color NoPackage = new("aab4bd");
+    // Never amber, blue or orange: those mean "look here", ours and theirs.
+    static readonly Color[] Tints = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")]; public static readonly Color NoPackage = new("93a1ac");
     public static Color SlotTint(int i) => i < 0 ? NoPackage : Tints[i];
     /// <summary>Which of the four keys a package is on, or -1.</summary>
     public int SlotOf(Package? p) { if (p == null) return -1; for (int i = 0; i < 4; i++) if (ReferenceEquals(Slots[i], p)) return i; for (int i = 0; i < 4; i++) if (Slots[i]?.Name == p.Name) return i; return -1; }
-    public Color Tint(Package? p) => p == null ? NoPackage : SlotOf(p) is var i and >= 0 ? Tints[i] : new("d8cdb8");
+    public Color Tint(Package? p) => p == null ? NoPackage : SlotOf(p) is var i and >= 0 ? Tints[i] : new("cdd8df");
 
     // ------------------------------------------------------------------ how fast it answers
 

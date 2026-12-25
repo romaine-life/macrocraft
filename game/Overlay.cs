@@ -5,23 +5,24 @@ namespace Macrocraft.Game;
 /// <summary>Everything drawn flat over the table: health, orders, rule labels, and pointers to squads in trouble off screen.</summary>
 public partial class Overlay : Control
 {
-    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly Dictionary<(int Group, int Leg), (Vector2 From, Vector2 To, int N, OrderKind Kind, bool Loop)> _legs = new();
+    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<(int Group, int Leg), (Vector2 From, Vector2 To, int N, OrderKind Kind, bool Loop)> _legs = new();
     public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
 
     public override void _Draw()
     {
-        var f = _b.Now; bool all = _b.Replaying || _b.Over, rules = _b.ShowRules || _b.Replaying, any = _b.Sel.Count > 0; float blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .012f); _taken.Clear();
+        var f = _b.Now; bool all = _b.Replaying || _b.Over, rules = _b.ShowRules || _b.Replaying, any = _b.Sel.Count > 0; float blink = .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .012f); _taken.Clear(); _says.Clear();
         if (!all) Orders();
         for (int i = 0; i < f.Units.Length; i++)
         {
-            var u = f.Units[i]; if (!all && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
+            var u = f.Units[i]; if (!_b.View.ShowsAll && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
             var p = _b.View.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 20 + u.Radius * 26, share = u.Hp / u.MaxHp; bool sel = _b.Sel.Contains(u.Id), low = u.Team == 0 && share < .35f;
             if (sel || share < .999f || _b.Hovered == u.Id || _b.Preview.Contains(u.Id)) Health(p, w, share, u.Team, low ? blink : 0);
             if (u.ShellComing && u.Team == 0) { var q = p + new Vector2(0, -9); DrawColoredPolygon([q + new Vector2(-6, -11), q + new Vector2(6, -11), q], Ui.Bad); }
             // Whoever is selected shows a rule label, or everyone if nobody is.
-            if (rules && (!any || sel) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count) Label(p, RuleText.DescribeAct(u.Package[u.Part][u.Rule]), u.Team == 0 ? new("cfe4fa") : new("ffd0be"));
+            if (rules && (!any || sel) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count) Says(p, RuleText.DescribeAct(u.Package[u.Part][u.Rule]), u.Team);
         }
+        foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, team == 0 ? new("cfe4fa") : new("ffd0be"));
         if (!_b.Over || _b.Replaying) Trouble(blink);
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .09f }); DrawRect(r, Ui.Good with { A = .9f }, false, 1.5f); }
         if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : Ui.Good);
@@ -31,6 +32,13 @@ public partial class Overlay : Control
     {
         var box = new Rect2(p.X - w / 2, p.Y, w, 4); DrawRect(box.Grow(1), new(0, 0, 0, .8f));
         DrawRect(new(box.Position, new(w * share, 4)), team == 1 ? Ui.Theirs : share < .35f ? Ui.Bad.Lerp(new("ffd9c9"), blink * .6f) : share < .65f ? new("d9b64a") : Ui.Good);
+    }
+
+    /// <summary>Neighbours doing the same thing share one label, with a count.</summary>
+    void Says(Vector2 p, string s, int team)
+    {
+        for (int i = 0; i < _says.Count; i++) { var q = _says[i]; if (q.Team == team && q.Text == s && (q.Sum / q.N).DistanceTo(p) < 170) { _says[i] = (s, team, q.Sum + p, Math.Min(q.Top, p.Y), q.N + 1); return; } }
+        _says.Add((s, team, p, p.Y, 1));
     }
 
     void Label(Vector2 p, string s, Color c)

@@ -5,11 +5,11 @@ namespace Macrocraft.Game;
 public partial class EndPanel : PanelContainer
 {
     readonly BattleScreen _b; readonly bool _won; public EndPanel(BattleScreen b, bool won) { _b = b; _won = won; }
-    static readonly (string Name, Color C)[] Did = [("fighting", new("7cc576")), ("moving", new("6fa8dc")), ("backing off", new("d9b64a")), ("waiting", new("6b625a"))];
+    static readonly (string Name, Color C)[] Did = [("fighting", new("7cc576")), ("moving", new("6fa8dc")), ("backing off", new("d9b64a")), ("waiting", new("62707b"))];
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .97f }, 24, 0, Ui.Line)); var s = _b.Story!; var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
+        var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 10); AddChild(pad); var s = _b.Story!; var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
         var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); int left = _b.World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); head.With(Ui.Label(_won ? "Won" : "Lost", 44, _won ? Ui.Good : Ui.Bad));
         var facts = Ui.Label($"{_b.Sc.Title}   {Hud.Clock(_b.Now.Tick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
         foreach (var line in s.Lines) v.AddChild(Ui.Label(line, 21, null, true)); if (s.Squads.Count > 0) v.AddChild(new Squads(s) { CustomMinimumSize = new(0, 30 + s.Squads.Count * 30) });
@@ -17,7 +17,7 @@ public partial class EndPanel : PanelContainer
         if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent));
         var all = Campaign.All.ToList(); int at = all.FindIndex(x => x.Id == _b.Sc.Id); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
         if (_won && _b.TookOverAt == null && at >= 0 && at + 1 < all.Count) row.AddChild(Ui.Btn("Next fight", () => Main.I.Fight(all[at + 1]), 20));
-        row.With(Ui.Btn("Retry (Enter)", _b.Retry, 20), Ui.Btn(_won ? "Watch replay" : "See where it turned", () => { if (_won) _b.StartReplay(0); else { _b.StartReplay(0); _b.GoToTurn(); } }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20), Ui.Btn("Leave", Main.I.ShowMenu, 20)); AddChild(v.With(row));
+        row.With(Ui.Btn("Retry (Enter)", _b.Retry, 20), Ui.Btn(_won ? "Watch replay" : "See where it turned", () => { if (_won) _b.StartReplay(0); else { _b.StartReplay(0); _b.GoToTurn(); } }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20), Ui.Btn("Leave", Main.I.ShowMenu, 20)); pad.AddChild(v.With(row));
     }
 
     sealed partial class Squads(Story s) : Control
