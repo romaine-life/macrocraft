@@ -39,7 +39,7 @@ public sealed class SaveTests : IDisposable
     [Fact] public void AUnitThatHadNoPackageStillHadNone()
     {
         var was = new Kept { Began = { ["ring"] = new() { [0] = [new(1, "Kite"), null, new(1, "Kite")], [2] = [null] } } }; var s = Start(JsonSerializer.Serialize(was)); Assert.Equal(Opened.Fine, s.How);
-        Assert.Equal([new(1, "Kite"), null, new(1, "Kite")], s.It.Began["ring"][0]); Assert.Equal([null], s.It.Began["ring"][2]);
+        Assert.Equal<OnKey?>(new OnKey?[] { new(1, "Kite"), null, new(1, "Kite") }, s.It.Began["ring"][0].ToList()); Assert.Equal<OnKey?>(new OnKey?[] { null }, s.It.Began["ring"][2].ToList());
     }
 
     [Fact] public void APartThatMakesNoSenseDoesNotTakeTheRestAlong()

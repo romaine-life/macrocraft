@@ -6,7 +6,7 @@ public partial class WhyPanel : PanelContainer
 {
     /// <summary>True while it takes the place of the plain rule list.</summary>
     public static bool Showing; public static float Top;
-    readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; (int Tick, int Id) _asked = (-1, 0), _shown = (-1, 0); Dictionary<int, Thinking>? _got; int _gotTick = -1; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; (int Tick, int Id) _asked = (-1, 0), _shown = (-1, 0); Dictionary<int, Thinking>? _got; int _gotTick = -1; World? _of; Explainer? _explain; double _since; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     public WhyPanel(BattleScreen b) { _b = b; Visible = false; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Skin.Plate(14)); }
     public override void _Ready()
     {
@@ -19,7 +19,11 @@ public partial class WhyPanel : PanelContainer
         int id = _b.Sel.Count == 1 ? _b.Sel.First() : 0; bool on = id != 0 && _b.Now.Tick > 0 && (_b.Replaying || !_b.Over && _b.Paused); var at = _b.Now.Units.FirstOrDefault(u => u.Id == id); if (at.Id == 0 || !at.Kind.IsSoldier()) on = false;
         Visible = Showing = on; if (!on) return; Fit(); int tick = _b.Now.Tick;
         if (_job is { IsCompleted: true } j) { _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else { _got = j.Result; _gotTick = _asked.Tick; _shown = (-1, 0); } }
-        if (_gotTick != tick && _job == null) { _asked = (tick, id); var log = _b.World.Log.ToArray(); var t = _b.World.T.Clone(); var f = _b.Now; var sc = _b.Sc; _job = Task.Run(() => Moment.Of(sc, t, log, f)); }
+        // While a replay runs, new words more often than this could not be read anyway.
+        if (_gotTick != tick && _job == null && ((_since += dt) > .12 || _b.Paused))
+        {
+            _since = 0; _asked = (tick, id); if (_of != _b.World) { _of = _b.World; _explain = new(_b.Sc, _of.T.Clone()); } var x = _explain!; var log = _of.Log.ToArray(); var f = _b.Now; _job = Task.Run(() => x.At(f, log));
+        }
         if (_got == null && _gotTick < 0 || _shown == (_gotTick, id)) return; _shown = (_gotTick, id); Fill(at);
     }
 

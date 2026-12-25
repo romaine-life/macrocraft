@@ -308,17 +308,35 @@ public static class Moment
         return Listen(r.W, r.Step);
     }
     /// <summary>The same for a fight that was played by hand, from its list of orders.</summary>
-    public static Dictionary<int, Thinking>? Of(Scenario sc, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Frame shown)
-    {
-        var w = sc.Build(t); int at = 0; void Next() { while (at < log.Count && log[at].Tick <= w.Tick) w.Issue(log[at++].Cmd); w.Step(); }
-        int frame = Math.Max(1, shown.Tick); while (w.Tick < frame - 1) Next(); var got = Listen(w, Next);
-        // Say nothing rather than something wrong if the replay did not come out the same.
-        if (shown.Tick == 0) return got; if (w.Units.Count != shown.Units.Length) return null; for (int i = 0; i < w.Units.Count; i++) if (w.Units[i].Id != shown.Units[i].Id || Vector2.DistanceSquared(w.Units[i].Pos, shown.Units[i].Pos) > 1e-6f) return null; return got;
-    }
-    static Dictionary<int, Thinking> Listen(World w, Action step)
+    public static Dictionary<int, Thinking>? Of(Scenario sc, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Frame shown) => new Explainer(sc, t).At(shown, log);
+    internal static Dictionary<int, Thinking> Listen(World w, Action step)
     {
         var d = new Dictionary<int, Thinking>(); w.Watching = (u, near) => d[u.Id] = w.Think(u, near, u.Package); step(); w.Watching = null;
         // Whoever finished an order in this very step has the package that waited behind it by now, and has not read that one yet.
         foreach (var u in w.Units) if (d.TryGetValue(u.Id, out var th) && !ReferenceEquals(th.Package, u.Package)) d[u.Id] = World.Switched(u); return d;
+    }
+}
+
+/// <summary>
+/// Explains a fight that was played by hand, one moment after the other. Going forward it only plays what lies in between, so the replay of a whole game can be explained while it runs.
+/// </summary>
+public sealed class Explainer(Scenario sc, Tuning t)
+{
+    World? _w; readonly List<Command> _given = new(); /// <summary>How often it had to play the fight from the start.</summary>
+    public int Starts { get; private set; }
+    /// <param name="shown">The recorded moment.</param> <param name="log">Every order of the fight, as far as it has gone.</param>
+    /// <returns>What every unit was thinking, or null if the fight does not come out the way it was recorded.</returns>
+    public Dictionary<int, Thinking>? At(Frame shown, IReadOnlyList<(int Tick, Command Cmd)> log)
+    {
+        int frame = Math.Max(1, shown.Tick); if (_w == null || _w.Tick >= frame || !Same(log)) { _w = sc.Build(t); _given.Clear(); Starts++; }
+        while (_w.Tick < frame - 1) Next(log); var got = Moment.Listen(_w, () => Next(log));
+        // Say nothing rather than something wrong if the replay did not come out the same.
+        if (shown.Tick == 0) return got; if (_w.Units.Count != shown.Units.Length) return null; for (int i = 0; i < _w.Units.Count; i++) if (_w.Units[i].Id != shown.Units[i].Id || Vector2.DistanceSquared(_w.Units[i].Pos, shown.Units[i].Pos) > 1e-6f) return null; return got;
+    }
+    void Next(IReadOnlyList<(int Tick, Command Cmd)> log) { while (_given.Count < log.Count && log[_given.Count].Tick <= _w!.Tick) { _given.Add(log[_given.Count].Cmd); _w.Issue(_given[^1]); } _w!.Step(); }
+    /// <summary>Whether what has been played so far still belongs to these orders. After taking over from a replay it does not.</summary>
+    bool Same(IReadOnlyList<(int Tick, Command Cmd)> log)
+    {
+        if (log.Count < _given.Count || (log.Count > _given.Count && log[_given.Count].Tick < _w!.Tick)) return false; for (int i = 0; i < _given.Count; i++) if (!ReferenceEquals(log[i].Cmd, _given[i])) return false; return true;
     }
 }
