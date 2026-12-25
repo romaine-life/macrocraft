@@ -51,13 +51,20 @@ public partial class Music : Node
     public static bool Quiet;
     /// <summary>Every piece by itself, under the name a player would give it.</summary>
     public static IEnumerable<(string Id, string Says)> Pieces { get { yield return ("menu", "Menu"); for (int i = 0; i < Score.Begins.Length; i++) yield return ("battle" + (i + 1), "Battle, part " + (i + 1)); yield return ("won", "A win"); yield return ("lost", "A loss"); yield return ("room", "The room around the table"); } }
-    AudioStreamPlayer _try = null!; double _tryLeft;
-    /// <summary>Plays one piece from its start, a part of the battle with drums and brass. "mix" is the battle as it goes on under a fight. Null stops it.</summary>
-    public static void Listen(string? piece)
+    AudioStreamPlayer _try = null!; double _tryLeft; float _tryLoud; bool _tryMix; const float Ending = 1.2f;
+    /// <summary>Plays one piece from its start, a part of the battle with drums and brass. "mix" is the battle as it goes on under a big fight. Null stops it.</summary>
+    /// <returns>False if it can't be played yet: writing all of the music takes some seconds after the game has started.</returns>
+    public static bool Listen(string? piece)
     {
-        if (_it is not { } m) return; m._try.Stop(); m._tryLeft = 0; if (piece == null) return; bool battle = piece == "mix" || piece.StartsWith("battle"); AudioStream? s = null;
-        if (!battle) s = m._ready.GetValueOrDefault(piece); else if (m._layers != null) { var all = new AudioStreamSynchronized { StreamCount = 3 }; for (int i = 0; i < 3; i++) all.SetSyncStream(i, m._ready["battle" + (i + 1)]); s = all; } if (s == null) return;
-        double from = !battle || piece == "mix" ? 0 : Score.Begins[piece[^1] - '1']; m._try.Stream = s; m._try.VolumeDb = Mathf.LinearToDb(MathF.Max(1e-4f, piece == "room" ? Sfx.Volume : Volume * (piece is "won" or "lost" ? 1.25f : 1))); m._try.Play((float)from); m._tryLeft = battle ? Score.Begins[1] : 40;
+        if (_it is not { } m) return false; m._try.Stop(); m._tryLeft = 0; if (piece == null) return true; bool battle = piece == "mix" || piece.StartsWith("battle"); AudioStream? s = null;
+        if (!battle) s = m._ready.GetValueOrDefault(piece); else if (m._layers != null) { var all = new AudioStreamSynchronized { StreamCount = 3 }; for (int i = 0; i < 3; i++) all.SetSyncStream(i, m._ready["battle" + (i + 1)]); s = all; } if (s == null) return false;
+        double from = !battle || piece == "mix" ? 0 : Score.Begins[piece[^1] - '1']; m._try.Stream = s; m._tryMix = piece == "mix"; m._tryLoud = piece == "room" ? Sfx.Volume : Volume * (piece is "won" or "lost" ? 1.25f : 1); m._tryLeft = battle ? Score.Begins[1] : 40; m.Try(0); m._try.Play((float)from); return true;
+    }
+    /// <summary>The piece that is being listened to dies away, instead of stopping dead.</summary>
+    public static void LetGo() { if (_it is { _tryLeft: > Ending } m) m._tryLeft = Ending; }
+    void Try(double d)
+    {
+        if (_tryLeft <= 0) return; if ((_tryLeft -= d) <= 0) { _try.Stop(); return; } float g = _tryLoud * MathF.Min(1, (float)_tryLeft / Ending); if (_tryMix) g *= (1 - .6f * _dip) * Under(99); _try.VolumeDb = Mathf.LinearToDb(MathF.Max(1e-4f, g));
     }
 
     void Take()
@@ -96,12 +103,17 @@ public partial class Music : Node
         float want = (1 - MathF.Exp(-_busy / 26)) * (.45f + .55f * _hard); _heat = Mathf.MoveToward(_heat, want, dt * (want > _heat ? .55f : .13f));
         bool fight = b is { Over: false }, last = b is { LastBlow: true }, talk = b is { Told: true };
         _battle.Want = !fight ? 0 : !b!.Started ? .55f : b.Paused ? .4f : 1; _menu.Want = fight || last ? 0 : talk ? (_hush > 0 ? 0 : .45f) : Main.I.Current is LabScreen ? .55f : 1; _room.Want = fight && b!.Started ? .5f : 1;
-        if (Quiet) _menu.Want = _battle.Want = _room.Want = 0; if (_tryLeft > 0 && (_tryLeft -= d) <= 0) _try.Stop();
+        if (Quiet) _menu.Want = _battle.Want = _room.Want = 0; Try(d);
         // The last blow and the phrase after it need silence around them.
         if (last || _hush > 5 && b is { Over: true }) _battle.Now = Mathf.MoveToward(_battle.Now, 0, dt * (last ? 6 : 2));
-        _dipFor = MathF.Max(0, _dipFor - dt); _dip = Mathf.MoveToward(_dip, _dipFor > 0 ? 1 : 0, dt * (_dipFor > 0 ? 12 : .9f)); Fade(_menu, dt, Volume); Fade(_battle, dt, Volume * (1 - .6f * _dip)); Fade(_room, dt, Sfx.Volume);
+        _dipFor = MathF.Max(0, _dipFor - dt); _dip = Mathf.MoveToward(_dip, _dipFor > 0 ? 1 : 0, dt * (_dipFor > 0 ? 12 : .9f)); Fade(_menu, dt, Volume); Fade(_battle, dt, Volume * (1 - .6f * _dip) * Under(_busy)); Fade(_room, dt, Sfx.Volume);
         for (int i = 0; i < 2; i++) { float to = i == 0 ? Step(.10f, .38f, _heat) : Step(.40f, .72f, _heat); _layer[i] = Mathf.MoveToward(_layer[i], to, dt * .8f); _layers?.SetSyncStreamVolume(i + 1, Mathf.LinearToDb(MathF.Max(.001f, _layer[i]))); }
     }
+    /// <summary>
+    /// How strong the battle music is played under a fight as busy as this. A few shots do not take much from it, so once they fall it steps back by a third itself.
+    /// The biggest fights take so much that of their drums and brass hardly anything was left, so there it is played twice as strong. It stays under the fight in both.
+    /// </summary>
+    static float Under(float busy) => 1 - .33f * Step(.5f, 3, busy) + 1.33f * Step(20, 90, busy);
     static float Step(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     static void Fade(Track t, float dt, float volume)
     {
