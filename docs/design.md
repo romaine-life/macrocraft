@@ -1,62 +1,104 @@
-# macrocraft — design
+# Design
 
-Status: concept. Nothing here is settled beyond the pillars; open questions are listed at the end.
+Macrocraft is a real-time strategy game for one player on a PC. It asks for more hands than you have. You write rules for your squads, and they fight by them while you look somewhere else.
 
-## Premise
+This page says what the game is now. The reasons are in [decisions.md](decisions.md), and a title in quotes is an entry there. [glossary.md](glossary.md) explains the words.
 
-An RTS where unit behavior in combat is the core of the game, and where that behavior can be **fully automated and pre-customized** before the battle starts.
+## The brief
 
-A lot of what RTS players call *micro* (fine-grained control of individual units in a fight) is really just carrying out known attack patterns by hand: retreat while the weapon reloads, turn and fire, keep retreating; swap targets to the low-health unit; pull a damaged unit back. Those patterns can be written down. macrocraft packages them so that units can reach their full potential without the player having to perform each pattern by hand every time.
+What the owner wants the game to be:
+
+- Put an unreasonable burden on the player's hands, and let them find out in the lab which rules take it off them: if a threat comes here, do x; if they have done z every time, do this.
+- A package is good and never perfect, "not because they aren't trying; because the decisionmaking high level players use is hard to capture". It gets more out of a squad while its player is away.
+- One package must not solve everything. There are forced bets, and things a person can do on purpose to throw a calculation off.
+- The play is "very intense hotkey management, with package changing on the fly". It is not "set a package and never play an RTS again".
+- "Dying is a form of learning."
+- The lab is a big part of the game, and it leads people by the hand.
+- StarCraft 2 is the model for how it feels.
 
 ## Pillars
 
-1. **Preparation replaces execution.** If a player wants to prepare, nothing should *require* mechanical execution. Build orders, opening moves and unit micro can all be run from preset patterns or scripts.
-2. **Reaction still matters.** Sooner or later you have to respond to what the opponent actually does. That takes some live control: choosing which pattern to run, retargeting, committing or pulling back. Preparation lowers the execution ceiling; it doesn't remove decision-making.
-3. **Both styles are valid.** A player can micro by hand, program their units, or mix the two from one fight to the next. Neither should be strictly better.
+1. **Attention is what you run out of, and preparation buys it back.** The first concept said that preparation replaces execution. That was tried: one good package won 10 or 11 of the 12 fights, and nothing was left to do. ("Fights ask for something no rule can see: what a squad is guarding.")
+2. **Reaction still matters.** This has not changed. From the third fight on, nearly every fight holds something that a person can see and a rule cannot.
+3. **Hands and packages belong together.** The first concept said that either should be enough on its own. Now neither is. Hands alone are meant to lose most fights, and the best results should come from doing both.
 
-## Behavior patterns
+## Packages
 
-The central system. A **behavior** is a reusable program attached to a unit or group that decides moment to moment what the unit does.
+A package is a list of rules in three parts:
 
-### (a) Packaged patterns
+- **Attack**: what the attack order means.
+- **Left alone**: what a unit does when it has no orders. Usually the same as Attack, once an enemy is near enough.
+- **Reflexes**: what may interrupt anything, even a move. Most packages have none.
 
-Units come with (or can be given) built-in patterns that cover standard micro, so a unit can use its full ability without the player's hands. Examples:
+A unit reads its rules from the top and follows the first one that can act. A rule is a sentence, such as "If any enemy is closer than 4.5 then back away", and the words in it are the controls. ("Rules read as sentences whose words are the controls.")
 
-- **Kite**: walk away, stop to shoot when the weapon's cooldown ends, then continue walking. (A *cooldown* is the delay before a weapon can fire again; *kiting* is attacking a slower enemy while keeping your distance.)
-- **Stutter-step / flicker-shot while retreating**: the same move cycle tuned to fire on the exact frame the cooldown is ready, wasting as little movement time as possible.
-- **Focus fire**: all units in a group target the same enemy, chosen by a rule (lowest health, highest threat, closest).
-- **Retarget on condition**: switch targets when the current one dies, goes out of range, or a higher-priority target appears.
-- **Pull back when hurt**: a damaged unit retreats behind the line and rejoins once it has recovered.
+Orders and packages share a squad like this:
 
-These go beyond the usual "move" and "attack" orders. They're compound orders with conditions in them.
+- Moving is yours. Only a reflex may interrupt it.
+- An attack order does what the package says, even if that means walking backwards.
+- One key switches a squad to another package. Holding the key only borrows it.
+- Each squad can have its own. Abilities, such as throwing a hook, can be left to a package, but a good hand is better at them.
 
-### (b) Player-customized patterns
+Enemies run the same kind of packages, so they can be read and fooled.
 
-Players can author and edit their own patterns before battle: change target priorities, timings, ranges and conditions, or compose new patterns from smaller pieces. The authoring model (visual blocks, a rule list, a small scripting language, or some mix) is an open question.
+Packages cost nothing and may be as long as you like. Their limit is what a rule can ask about: distances, health, who aims at whom, what the enemy did the last few times, where the unit was sent. Never a goal, a gate or a flag. ("No rule piece may ask about a gate, or about any other goal.")
 
-### Campaign hook
+## Why one package does not win everything
 
-Customizing patterns can be part of the campaign itself: each battle can be won by micro, by programming, or by both. Programming your units is a way to progress, not just a settings menu.
+- **Ground worth holding.** One squad has a gate behind it, another has room. Backing away wins on one road and loses on the other.
+- **Lures.** Somebody shows himself and backs off, to lead a squad away from its gate.
+- **Clocks.** Where waiting would be safe, time is short.
+- **Captains.** A captain's flag shows what he is waiting for. Under a hound his squad charges when you give ground, under a ram when you stand. You can read the flag, and a rule cannot. His horn leaves you about a second to react. ("A captain's flag is a bet no package can make for you.")
+- **Bets.** Some gunners aim at you and some ahead of you. Dodging beats the first and standing still beats the second. Some remember what you did, so you can teach them something false.
+- **Things that fool a rule.** A canvas decoy looks like a badly hurt gun. A jammer switches off every package near it, on both sides.
 
-## Live control
+The basic units are poor until somebody steers them: a rifle that stands still between shots reloads at less than half speed.
 
-During a battle the player can still:
+## How a fight is judged
 
-- issue direct orders (which override or pause a unit's behavior),
-- switch which behavior a unit or group is running,
-- set or adjust behavior parameters on the fly (e.g. the target priority).
+A simulated player with the speed, aim and reaction time of a person plays each campaign fight many times. Three things should be true:
 
-How direct orders and running behaviors interact (does an order interrupt the behavior, queue inside it, or replace it?) is a key design decision.
+- With hands alone, a good one wins less than 35 of 100 tries.
+- With packages, it wins more than 65. From the fifth fight on it may edit them first.
+- No single package, given to everybody with nobody steering, wins more than 7 of the 12 fights.
 
-## Macro automation
+These are aims, not promises. When units change, a fight can miss them until it is tuned again. Every fight also has a worked answer, kept in the tests and never shown in the game. ("Fights are tuned against a simulated player, not by feel.")
 
-The same idea applies outside fights: build orders and economy can be run from presets or scripts, so a prepared player can play the opening without executing it by hand.
+## The campaign
 
-## Open questions
+Twelve fights in three parts, each commanded by one of the three rivals.
 
-- Authoring model for behaviors: visual node graph, ordered rule list, a restricted script language, or layered (rules for most players, script for power users).
-- How behaviors are represented at runtime so they're deterministic. This matters for replays and fairness, and for lockstep multiplayer if we add it.
-- What limits automation: does running complex behaviors cost anything (supply, a per-unit "doctrine" budget, research), or is it free?
-- Single player only at first, or is versus multiplayer in scope early?
-- Art direction and scale (unit counts per battle).
-- Simulation tick rate, and whether game logic is decoupled from Godot's physics.
+1. **Packages are handed to you.** You lose by hand first. Then you get a package, press one key, and the same fight turns. Later two squads need different packages, and one squad has to switch in the middle.
+2. **Now you write the rules.** First one number is wrong. Then it is about whom to aim at, about reflexes, and about unlearning what the first part taught.
+3. **Enemies that play you.** Decoys, gunners who learn, three roads at once, and at the end a base that has to grow while captains come at it.
+
+The same orders always give the same fight, so a loss can be explained. The result names a cause only after playing the fight again without it, and it never says what the better number would be. It can also say when one key press would still have won. ("The result only names a cause it has tried out.") Three losses open the next fight too, so nobody gets stuck.
+
+## The lab
+
+The lab is where packages are made. Drills teach one idea each, and every one starts with a package that is not good enough. The first three show one rule, one number and a hundred squares, and the rest of the lab comes after that. Campaign fights and harder fights can be opened there too, and so can any two armies you choose.
+
+The lab gives one order at the start and none after it, so the result is the package's doing. After each change it plays a hundred starts that differ a little. You can try every value of a number, see what each rule is worth, ask a unit why it did something, or change a rule in the middle of a run.
+
+## Other ways to play
+
+- **Skirmish**: a whole game with bases. A build plan does for the base what a package does for a squad: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
+- **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their packages to beat you. See [rival.md](rival.md).
+- **Harder fights**: fifteen for after the campaign, each about something different.
+- **Endless**: one army, round after round. The dead stay dead.
+
+## Left out on purpose
+
+- Rule pieces for goals, gates and flags. They would hand the last decision to the package.
+- Orders while the game is paused. You can look round and ask a unit why, but time to think is part of what you run out of. ("Pause stops the player too.")
+- A scripting language.
+- A build plan that attacks for you, and upgrades that everybody would buy in the same order.
+- Chance in the campaign. In endless, and against the best skirmish enemy, it decides the flags, because there reading them is the point.
+
+## Still open
+
+- **Nobody has played it.** What is known about difficulty comes from simulated players, who practise a fight hundreds of times. How the game reads and looks was judged by agents, from scripted games and pictures.
+- **Nobody has listened to it.** Loudness, pitch and clicks were measured, taste was not.
+- **How much good hands add on top of good packages.** Next to nothing before gates and captains came in, and not shown for every fight since.
+- **How hard running a base by hand should be.** The owner likes the idea of making it very hard. Today a build plan can do nearly all of it. Only overtime needs hands.
+- **Other people.** You only play against the computer, and nobody has decided whether that stays so. Packages can be passed on as a line of text.
