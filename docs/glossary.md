@@ -103,5 +103,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Charge**: three seconds in which a captain's whole squad runs twice as fast, strikes harder and takes half the damage.
 - **Worn out**: what a squad is for three seconds after a charge: slow, bent and grey, and the best moment to hit it. A yellow ring round each of them runs down like a clock.
 - **Bait** (against a captain): a unit that does what the flag is waiting for while everybody else stays out of the captain's sight, so that the charge goes after it alone. Not the decoy, and not the package called Bait.
-- **Band** (code): squads that follow one captain. Those with the same number share him.
+- **A captain's band** (`Band` on a squad): squads that follow one captain. Those with the same number share him. The result's band above is something else: squads that attack together.
 - **Plan** (main menu): a fight drawn as marks on a small map: your units in blue, theirs in red, where they are heading, and a stroke for each wave still to come.

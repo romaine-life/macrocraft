@@ -7,3 +7,6 @@
 *.wav binary
 *.ttf binary
 *.otf binary
+# Everybody adds lines to these: keep the additions of both sides instead of stopping with a conflict.
+docs/decisions.md merge=union
+docs/glossary.md merge=union
