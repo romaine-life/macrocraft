@@ -64,7 +64,7 @@ public class ShownByHandTests
     }
 
     /// <summary>In the thick of it, clicks that lead out are pulls, whichever way they go. Clicks to the other side of everybody are not, and no rule can say them.</summary>
-    [Theory, InlineData("step-back", .5f), InlineData("step-back", .9f), InlineData("step-back", 1.4f), InlineData("cannot-outrun", .5f)]
+    [Theory, InlineData("step-back", .4f), InlineData("step-back", .5f), InlineData("step-back", .8f), InlineData("step-back", .9f), InlineData("step-back", 1.3f), InlineData("step-back", 1.4f), InlineData("cannot-outrun", .5f), InlineData("cannot-outrun", .8f)]
     public void WalkingThroughTheEnemyIsNotSteppingBack(string id, float walk)
     {
         var d = D(id); var x = Circle(d.ByHand(), walk, .5f, MathF.PI, 6); var n = Write(x, d.Fight); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move); string says = $"sent {sent} times, {n.Facts.Through} through, {n.Facts.Pulled} back, {n.Facts.Pushed} in: {string.Join(" ", n.Rules.Select(r => $"{r.Says} [{r.Seen}]"))} {n.Word}";
@@ -137,7 +137,7 @@ public class ShownByHandTests
             {
                 var us = frames[tick].Units.Where(u => u.Team == 0 && c.Units.Contains(u.Id)).ToList(); if (us.Count == 0) continue; string? now = null; var mid = new Vector2(us.Average(u => u.Pos.X), us.Average(u => u.Pos.Y));
                 var close = frames[tick].Units.Where(e => e.Team == 1 && us.Min(u => Gap(u, e)) < 8).ToList();
-                if (c.Kind == OrderKind.Move && close.Count > 0) { var foe = new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)); var (a, b) = (c.Point - mid, foe - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); bool leaves = b.Length() < 3 && Vector2.Distance(c.Point, foe) > b.Length() + 2, over = cos > 0 && close.Count(e => Vector2.Dot(e.Pos - mid, a) > 0) * 4 >= close.Count * 3; now = leaves && over ? "through" : cos < -.3f || leaves ? "away" : cos > .3f ? "in" : null; }
+                if (c.Kind == OrderKind.Move && close.Count > 0) { var foe = new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)); var (a, b) = (c.Point - mid, foe - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); bool leaves = b.Length() < 3 && Vector2.Distance(c.Point, foe) > b.Length() + 2, over = cos > 0 && close.Count(e => Vector2.Dot(e.Pos - mid, a) > 0) * 4 >= close.Count * 3 || cos > .6f && b.Length() > .4f; now = leaves && over ? "through" : cos < -.3f || leaves ? "away" : cos > .3f ? "in" : null; }
                 if (now != null && (now != was.Way || tick - was.At > 12) && now == way) n++; was = (now, tick);
             }
             return n;

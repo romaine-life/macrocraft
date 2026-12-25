@@ -67,6 +67,8 @@ public static class MyHands
     const float Mixed = 3;
     /// <summary>With this share of them between a squad and the place it is sent to, it is sent through them and not out of a scuffle.</summary>
     const float Ahead = .75f;
+    /// <summary>And so it is when it is sent across the middle of them, this straight and from at least this far beside it, even if some stand left and right of the way.</summary>
+    const float Across = .6f, Beside = .4f;
     /// <summary>With fewer of their shots past the shields than this, they did not go round them.</summary>
     const float Round = .35f;
     /// <summary>Fewer shots than this say nothing about anybody. A lobber gets few in, but each takes seconds, and so does whatever it does meanwhile.</summary>
@@ -127,8 +129,8 @@ public static class MyHands
                 if (n > 0 && foe / n is var there && c.Point != mid && c.Point != there)
                 {
                     float apart = System.Numerics.Vector2.Distance(there, mid), toward = apart > .3f ? Cos(c.Point - mid, there - mid) : 0; way = shields && apart > .3f && Cos(c.Point - there, mid - there) < .5f ? 2 : toward < -.3f ? -1 : toward > .3f ? 1 : 0;
-                    // In the middle of a scuffle there is no side to step back to. Shooters who are sent well out of it are pulled back, whichever way that is, unless nearly everybody they fight stands in that way.
-                    if (way != 2 && apart < Mixed && Shoots(who.Kind, t) && System.Numerics.Vector2.Distance(c.Point, there) > apart + 2) way = toward > 0 && ahead >= Ahead * n ? 3 : -1;
+                    // In the middle of a scuffle there is no side to step back to. Shooters who are sent well out of it are pulled back, whichever way that is, unless it leads across the middle of those they fight, or nearly everybody stands in it.
+                    if (way != 2 && apart < Mixed && Shoots(who.Kind, t) && System.Numerics.Vector2.Distance(c.Point, there) > apart + 2) way = toward > 0 && ahead >= Ahead * n || toward > Across && apart > Beside ? 3 : -1;
                 }
             }
             if (way != 0 && (way != last || tick - when > .4f * World.Rate)) { if (way == 2) f.Rounded++; else if (way == 3) f.Through++; else if (way < 0) f.Pulled++; else f.Pushed++; } (last, when) = (way, tick);
