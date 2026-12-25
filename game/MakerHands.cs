@@ -10,12 +10,12 @@ public partial class MakerScreen
     public readonly record struct InHand(What What, UnitKind Kind = default, int Team = 0);
     Hold _hold; int _at, _corner; V2 _off, _fixed; bool _moved, _along, _twin; Vector2 _downAt, _mouse; InHand? _hand; Thing _hover; readonly List<V2> _were = new();
     /// <summary>For the marks: what is being drawn right now, what is in the hand, and what the mouse is on.</summary>
-    public Wall? Drawing { get; private set; } public InHand? Hand => _hand; public Thing Hover => _hover; public V2 MouseOn => _view.Ground(_mouse);
+    public Wall? Drawing { get; private set; } public InHand? Hand => _hand; public Thing Hover => _hover; public V2 MouseOn => Ground(_mouse); public bool OverTable => OnTable(_mouse);
     /// <summary>The box being drawn round squads to pick them.</summary>
     public Rect2? Box => _hold == Hold.Box && _moved ? new Rect2(_downAt, _mouse - _downAt).Abs() : null;
 
     /// <summary>The mouse is over the table itself, not over a panel.</summary>
-    public bool OnTable(Vector2 p) => Modal.Top == null && !_plates.Any(c => c.IsVisibleInTree() && c.GetGlobalRect().HasPoint(p));
+    public bool OnTable(Vector2 p) => Modal.Top == null && !_plates.Any(c => c.IsVisibleInTree() && Over(c, p));
     static V2 Snap(V2 p) { var s = D.Now; p = FightMaker.Half(p); return new(Math.Clamp(p.X, .5f, s.Width - .5f), Math.Clamp(p.Y, .5f, s.Height - .5f)); }
     static V2 Edgewise(V2 p) { var s = D.Now; p = FightMaker.Half(p); return new(Math.Clamp(p.X, 0, s.Width), Math.Clamp(p.Y, 0, s.Height)); }
     /// <summary>What is in the hand, shown where it would stand.</summary>
@@ -28,7 +28,7 @@ public partial class MakerScreen
 
     // ------------------------------------------------------------------ what is where
 
-    bool Near(V2 w, Vector2 p, float px = 17) => _view.Screen(w).DistanceTo(p) < px;
+    bool Near(V2 w, Vector2 p, float px = 17) => Screen(w).DistanceTo(p) < px;
     static bool In(Wall w, V2 g, float more = 0) => g.X > w.X - more && g.X < w.X + w.W + more && g.Y > w.Y - more && g.Y < w.Y + w.H + more;
     public static V2[] Corners(Wall w) => [new(w.X, w.Y), new(w.X + w.W, w.Y), new(w.X + w.W, w.Y + w.H), new(w.X, w.Y + w.H)];
     static Wall Area(Gate g) => new(g.X, g.Y, g.W, g.H); static Gate AsGate(Wall w) => new(w.X, w.Y, w.W, w.H);
@@ -40,14 +40,14 @@ public partial class MakerScreen
     /// <summary>What a press at this point of the screen would take hold of.</summary>
     (Thing T, Hold H, int Corner) Under(Vector2 p)
     {
-        var s = D.Now; var g = _view.Ground(p); var on = D.On;
+        var s = D.Now; var g = Ground(p); var on = D.On;
         // The handles of what is picked lie on top of everything else.
         if (on.What == What.Squad && s.Squads[on.At] is var q) { if (q.Attack is { } a && Near(a, p, 20)) return (on, Hold.Tip, 0); if (q.March is { } m) for (int i = 0; i < m.Length; i++) if (Near(m[i], p, 20)) return (on, Hold.Way, i); }
         if (on.What == What.Wall) { var c = Corners(s.Walls[on.At]); for (int i = 0; i < 4; i++) if (Near(c[i], p)) return (on, Hold.WallCorner, i); }
         if (on.What == What.Gate) { var c = Corners(Area(s.Gates[on.At])); for (int i = 0; i < 4; i++) if (Near(c[i], p)) return (on, Hold.GateCorner, i); }
         if (on.What == What.Ring && Near(Grip(s.Spots[on.At]), p)) return (on, Hold.RingEdge, 0);
         // A miniature stands up from the ground, so its middle is what counts, a little above where its feet are.
-        int best = -1; float near = 1; for (int i = 0; i < _frame.Units.Length; i++) { ref var u = ref _frame.Units[i]; if (_squadOf[i] < 0 || _squadOf[i] >= s.Squads.Count) continue; float d = _view.Screen(u.Pos, .45f).DistanceTo(p) / MathF.Max(13, u.Radius * 1.55f * _view.PixelsPerUnit); if (d < near) { near = d; best = _squadOf[i]; } }
+        int best = -1; float near = 1, unit = _view.PixelsPerUnit / GetGlobalTransform().Scale.X; for (int i = 0; i < _frame.Units.Length; i++) { ref var u = ref _frame.Units[i]; if (_squadOf[i] < 0 || _squadOf[i] >= s.Squads.Count) continue; float d = Screen(u.Pos, .45f).DistanceTo(p) / MathF.Max(13, u.Radius * 1.55f * unit); if (d < near) { near = d; best = _squadOf[i]; } }
         if (best >= 0) return (new(What.Squad, best), on.What == What.Several && D.Chosen(best) ? Hold.Several : Hold.Squad, 0);
         for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i].Attack is { } to && s.Squads[i].Team == 1 && Near(to, p)) return (new(What.Squad, i), Hold.Tip, 0);
         for (int i = s.Walls.Length - 1; i >= 0; i--) if (In(s.Walls[i], g, .3f)) return (new(What.Wall, i), Hold.Wall, 0);
@@ -61,7 +61,13 @@ public partial class MakerScreen
     /// <summary>What is in the hand is followed everywhere, and so is a drag, so one that ends over a panel still ends.</summary>
     public override void _Input(InputEvent e)
     {
-        if (e is InputEventMouseMotion m) { _mouse = m.Position; if (_hand is { What: What.Squad }) _dirty = true; if (_hold != Hold.None) Move(m.Position); else if (Modal.Top == null) Point(m.Position); return; }
+        if (e is not InputEventMouse) return; e = MakeInputLocal(e);
+        if (e is InputEventMouseMotion m)
+        {
+            _mouse = m.Position; if (_hand is { What: What.Squad }) _dirty = true;
+            // Let go while another panel had the mouse: the drag ends where it got to.
+            if (_hold != Hold.None && m.ButtonMask == 0) { if (_hold == Hold.Pan) _hold = Hold.None; else Up(m.Position, false); } else if (_hold != Hold.None) Move(m.Position); else if (Modal.Top == null) Point(m.Position); return;
+        }
         if (Modal.Top != null || e is not InputEventMouseButton b) return; _mouse = b.Position;
         if (b.ButtonIndex == MouseButton.Left && !b.Pressed && _hold is not (Hold.None or Hold.Pan)) { Up(b.Position, b.ShiftPressed); return; }
         if (b.ButtonIndex is MouseButton.Middle or MouseButton.Right && !b.Pressed && _hold == Hold.Pan) { _hold = Hold.None; return; }
@@ -80,7 +86,7 @@ public partial class MakerScreen
         {
             case MouseButton.Left when b.DoubleClick && Under(b.Position) is ({ What: What.Squad } t, Hold.Squad or Hold.Several, _): { var all = D.Now.Squads; var q = all[t.At]; PickAll(Enumerable.Range(0, all.Count).Where(i => all[i].Kind == q.Kind && all[i].Team == q.Team).ToList()); break; }
             case MouseButton.Left: Down(b.Position, b.ShiftPressed, b.CtrlPressed); break;
-            case MouseButton.Middle or MouseButton.Right: _hold = Hold.Pan; _downAt = b.Position; _moved = true; _off = _view.Ground(b.Position); break;
+            case MouseButton.Middle or MouseButton.Right: _hold = Hold.Pan; _downAt = b.Position; _moved = true; _off = Ground(b.Position); break;
             case MouseButton.WheelUp: _view.ZoomTo = MathF.Max(13, _view.ZoomTo * .87f); break; case MouseButton.WheelDown: _view.ZoomTo = MathF.Min(Farthest, _view.ZoomTo * 1.15f); break;
         }
     }
@@ -88,7 +94,7 @@ public partial class MakerScreen
 
     void Down(Vector2 p, bool shift, bool ctrl)
     {
-        var (t, h, corner) = Under(p); _downAt = p; _moved = false; (_hold, _corner, _at) = (h, corner, t.At); _twin = ctrl && h is Hold.Squad or Hold.Several or Hold.Wall or Hold.Gate or Hold.Ring; if (h == Hold.Box) return; var g = _view.Ground(p); var s = D.Now;
+        var (t, h, corner) = Under(p); _downAt = p; _moved = false; (_hold, _corner, _at) = (h, corner, t.At); _twin = ctrl && h is Hold.Squad or Hold.Several or Hold.Wall or Hold.Gate or Hold.Ring; if (h == Hold.Box) return; var g = Ground(p); var s = D.Now;
         // Shift adds a squad to the ones that are picked, or takes it out again.
         if (shift && h is Hold.Squad or Hold.Several && shift) { _hold = Hold.None; var all = D.All.ToList(); if (!all.Remove(t.At)) all.Add(t.At); Sfx.Play("click", .5f); PickAll(all.Order().ToList()); return; }
         if (h != Hold.Several && D.On != t) { Sfx.Play("click", .5f); Pick(t); BuildCard(); /* At once, because a drag may follow and the rest waits for its end. */ }
@@ -107,7 +113,7 @@ public partial class MakerScreen
                 _were.Clear(); if (_hold == Hold.Several) _were.AddRange(D.Many.Select(i => new V2(D.Now.Squads[i].X, D.Now.Squads[i].Y)));
             }
         }
-        var g = _view.Ground(p); var s = D.Now; var to = Snap(g - _off);
+        var g = Ground(p); var s = D.Now; var to = Snap(g - _off);
         switch (_hold)
         {
             case Hold.Pan: _view.Focus += new Vector2(_off.X - g.X, _off.Y - g.Y); _view.PlaceCamera(0); return;
@@ -136,7 +142,7 @@ public partial class MakerScreen
     void Follow(V2 was, V2 now) { if (_twin) return; /* It is a copy that moves, and they were sent to the first one. */ for (int i = 0; i < D.Now.Squads.Count; i++) if (D.Now.Squads[i].Attack is { } a && V2.Distance(a, was) < .6f) Aim(i, now); }
     static void Aim(int i, V2 to) { var q = D.Now.Squads[i]; D.Now.Squads[i] = q with { Attack = to, Facing = q.Team == 1 ? FightMaker.Toward(new(q.X, q.Y), to) : q.Facing }; }
     /// <summary>The squads with somebody inside the box that is being drawn.</summary>
-    HashSet<int> Boxed() { var all = new HashSet<int>(); if (Box is { } r) for (int i = 0; i < _frame.Units.Length; i++) if (_squadOf[i] >= 0 && _squadOf[i] < D.Now.Squads.Count && r.HasPoint(_view.Screen(_frame.Units[i].Pos, .3f))) all.Add(_squadOf[i]); return all; }
+    HashSet<int> Boxed() { var all = new HashSet<int>(); if (Box is { } r) for (int i = 0; i < _frame.Units.Length; i++) if (_squadOf[i] >= 0 && _squadOf[i] < D.Now.Squads.Count && r.HasPoint(Screen(_frame.Units[i].Pos, .3f))) all.Add(_squadOf[i]); return all; }
 
     void Up(Vector2 p, bool shift)
     {
@@ -145,16 +151,16 @@ public partial class MakerScreen
         // A click on one of several picks that one.
         if (!_moved) { if (was == Hold.Several) Pick(new(What.Squad, _at)); return; }
         // Dropped back into the tray, it is gone.
-        if (_tray.GetGlobalRect().HasPoint(p)) Remove(true); else Changed(); Sfx.Play("click", .5f);
+        if (Over(_tray, p)) Remove(true); else Changed(); Sfx.Play("click", .5f);
     }
 
     /// <summary>Starts drawing a wall or a gate from corner to corner.</summary>
-    void Begin(What w, Vector2 p) { _hold = Hold.Draw; _downAt = p; _moved = false; _fixed = Edgewise(_view.Ground(p)); Drawing = Span(_fixed, _fixed); }
+    void Begin(What w, Vector2 p) { _hold = Hold.Draw; _downAt = p; _moved = false; _fixed = Edgewise(Ground(p)); Drawing = Span(_fixed, _fixed); }
 
     /// <summary>Puts what was in the hand on the table and picks it, so its card is there at once.</summary>
     void Put(InHand h, Vector2 where, bool another, Wall? drawn = null)
     {
-        var s = D.Now; var g = Snap(_view.Ground(where)); if (!another) _hand = null; if (Full(h.What) is { } no) { Tell(no); return; } D.Mark();
+        var s = D.Now; var g = Snap(Ground(where)); if (!another) _hand = null; if (Full(h.What) is { } no) { Tell(no); return; } D.Mark();
         switch (h.What)
         {
             // What comes out of the tray can always be read, even before the fight it comes from has been played.
@@ -210,23 +216,27 @@ public partial class MakerScreen
     }
     static Wall Beside(Wall w, V2 off) => w with { X = w.X + off.X, Y = w.Y + off.Y };
     /// <summary>Puts copies of these squads on the table, this far from where they were, and says which ones they are now.</summary>
-    /// <param name="same">They are copied within one fight, so their captain is there.</param>
+    /// <param name="same">They stay in the same fight, so their captain is there, and what they are after.</param>
     static List<int> AddSquads(List<Squad> squads, V2 off, bool same = true)
     {
         var s = D.Now; int first = s.Squads.Count, band = s.Squads.Select(q => q.Band).DefaultIfEmpty(0).Max(); var bands = new Dictionary<int, int>();
         // Copied together with their captain they get him copied too. Without him they go on following the first one.
         foreach (var q in squads) if (q is { Captain: not Flag.None, Band: > 0 }) bands.TryAdd(q.Band, ++band);
-        foreach (var q in squads) { var at = Snap(new V2(q.X, q.Y) + off); s.Squads.Add(q with { X = at.X, Y = at.Y, Count = Math.Min(q.Count, Room(0)), Group = q.Team == 0 && q.Group > 0 ? FightMaker.FreeKey(s) : q.Group, Band = bands.TryGetValue(q.Band, out int b) ? b : same ? q.Band : 0 }); }
+        foreach (var one in squads)
+        {
+            var q = one; var at = Snap(new V2(q.X, q.Y) + off); if (!same && q.Attack != null) q = q with { Attack = FightMaker.Aim(s, at), Facing = q.Team == 1 ? FightMaker.Toward(at, FightMaker.Aim(s, at)) : q.Facing }; if (!same && q.March is { } way) q = q with { March = way.Select(Snap).ToArray() };
+            s.Squads.Add(q with { X = at.X, Y = at.Y, Count = Math.Min(q.Count, Room(0)), Group = q.Team == 0 && q.Group > 0 ? FightMaker.FreeKey(s) : q.Group, Band = bands.TryGetValue(q.Band, out int b) ? b : same ? q.Band : 0 });
+        }
         return Enumerable.Range(first, squads.Count).ToList();
     }
 
     // Kept while the game runs, so that a squad can go from one fight to another.
-    static (What What, List<Squad> Squads, Wall Area)? _kept; static string _then = "";
+    static (What What, List<Squad> Squads, Wall Area, Desk From)? _kept; static string _then = "";
     /// <summary>With something picked, that is copied. With nothing picked it is the whole fight, as text.</summary>
     void Copy()
     {
         if (D.On.What == What.Nothing) { _kept = null; Share(); return; } var s = D.Now; int i = D.On.At; _then = MakerList.Clip;
-        _kept = (D.On.What, Picked, D.On.What switch { What.Wall => s.Walls[i], What.Gate => Area(s.Gates[i]), _ => default }); Sfx.Play("click", .5f); Tell("Copied. Ctrl+V puts one down where the mouse is.");
+        _kept = (D.On.What, Picked, D.On.What switch { What.Wall => s.Walls[i], What.Gate => Area(s.Gates[i]), _ => default }, D); Sfx.Play("click", .5f); Tell("Copied. Ctrl+V puts one down where the mouse is.");
     }
     /// <summary>Puts down what was copied last. If that was text from somewhere else, it is a fight to be opened.</summary>
     void Paste()
@@ -234,7 +244,7 @@ public partial class MakerScreen
         if (_kept is not { } k || MakerList.Clip != _then) { MakerList.Paste(this); return; } if (Full(k.What, k.Squads) is { } no) { Tell(no); return; }
         var s = D.Now; var g = OnTable(_mouse) ? Snap(MouseOn) : FightMaker.Half(new(s.Width / 2, s.Height / 2)); var corner = FightMaker.Half(g - new V2(k.Area.W, k.Area.H) / 2); D.Mark(); switch (k.What)
         {
-            case What.Squad or What.Several: PickAll(AddSquads(k.Squads, FightMaker.Half(g - new V2(k.Squads.Average(q => q.X), k.Squads.Average(q => q.Y))), false)); break;
+            case What.Squad or What.Several: PickAll(AddSquads(k.Squads, FightMaker.Half(g - new V2(k.Squads.Average(q => q.X), k.Squads.Average(q => q.Y))), k.From == D)); break;
             case What.Wall: AddWall(k.Area with { X = corner.X, Y = corner.Y }); break; case What.Gate: AddGate(k.Area with { X = corner.X, Y = corner.Y }); break; case What.Ring: FightMaker.AddRing(s, g); Pick(new(What.Ring, s.Spots.Length - 1)); break;
         }
         Changed(); Sfx.Play("order");

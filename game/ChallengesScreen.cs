@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>The fights for after the campaign: the chosen one plays itself in the big picture, and all of them stand along the bottom.</summary>
 public partial class ChallengesScreen : FightRoom
 {
-    static string? _last; Scenario _pick = null!; readonly List<(Button B, Control Face, Scenario S)> _tiles = new(); static int Columns => (Challenges.All.Count + 1) / 2;
+    static string? _last; Scenario _pick = null!; readonly List<(Button B, Control Face, Scenario S)> _tiles = new(); static int Columns => (Challenges.All.Count + 2) / 2; // One place more than there are fights, for the player's own.
     public static bool Has(Scenario? s) => s != null && Challenges.All.Any(x => x.Id == s.Id);
     /// <summary>The page as it should look on the way out of a fight: that fight picked, or the next one to win if it is beaten. Nothing for fights from elsewhere.</summary>
     public static ChallengesScreen? After(Scenario? s) { if (!Has(s)) return null; _last = Won(s!) ? null : s!.Id; return new(); }
@@ -33,6 +33,7 @@ public partial class ChallengesScreen : FightRoom
                 if (_pick == s) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
             };
         }
+        var (own, sign) = MenuParts.Plate("Your own fights", () => MakerScreen.Open(() => new ChallengesScreen()), w, h); Place(Strip, own, Edge + all.Count % Columns * (w + Gap), Base + 14 + all.Count / Columns * (h + 12)); Explain(own, () => "Your own fights. Draw one, play it, and share it as a line of text."); var mine = Ui.Label("Your own fights", 17, null, true); mine.AddThemeConstantOverride("line_spacing", -2); sign.AddChild(mine.At(map + 20, 20, w - map - 26, 48)); sign.Draw += () => MenuParts.Plan(sign, new(10, 11, map, h - 22), MakerScreen.D.Now, 1);
         Choose(all.FirstOrDefault(s => s.Id == _last) ?? all.FirstOrDefault(s => !Won(s)) ?? all[0]);
     }
 

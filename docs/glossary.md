@@ -159,3 +159,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Without your orders** (lab): how the same 100 starts go with the same packages when each squad gets one order to attack and nobody touches it after that.
 - **From the lab** (in a fight; code: `LabNote`): the short list under the clock with the orders you moved in the lab and their new moments.
 - **Try every moment** (lab): right-clicking a mark plays the fight with that one order at every second and draws how well each moment did.
+- **Escapes** (your own fights): said of an enemy squad that runs past you to the end of its arrow and is gone there. The fight is lost when more get away than you allowed. In the code: `Errand.Escape`, `Squad.March`, `LetPast`.

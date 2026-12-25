@@ -1,14 +1,18 @@
 using System.Collections; using System.Numerics; using System.Reflection;
 namespace Macrocraft.Sim;
 
+/// <summary>What an enemy squad is there to do.</summary>
+public enum Errand { Attack, Stay, Escape }
+
 /// <summary>What the player does to a fight of their own: starting one, putting things on its table, and keeping it within bounds. A fight is an ordinary <see cref="Scenario"/>.</summary>
 public static class FightMaker
 {
     public const string Id = "own-fight"; public const int NameLength = 28;
     public const float MinWidth = 24, MaxWidth = 98, MinHeight = 16, MaxHeight = 66;
     public const int MostSquads = 40, MostUnits = 30, MostWalls = 40, MostGates = 4, MostSpots = 4, MostGiven = 4, MostTogether = 300; /* Units of both sides. More than that and the fight crawls. */ public const float LongestWait = 300, LongestFight = 600;
+    static readonly UnitKind[] Learned = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Decoy, UnitKind.Keg, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer];
     /// <summary>Everything a player may put on the table, in the order they learn them.</summary>
-    public static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Decoy, UnitKind.Keg, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer];
+    public static readonly UnitKind[] Kinds = [.. Learned, .. Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && !Learned.Contains(k))]; // A new unit is in the tray by itself.
 
     static readonly FieldInfo[] Fields = typeof(Scenario).GetFields(BindingFlags.Instance | BindingFlags.Public);
     /// <summary>A copy to change without touching the first. Squads, walls and packages are never changed in place, only replaced, so the two may share them.</summary>
@@ -63,9 +67,12 @@ public static class FightMaker
     public static int Total(Scenario s) => s.Squads.Sum(q => q.Count);
     /// <summary>What still keeps a fight from being played, in words for the player, or nothing.</summary>
     public static string? Missing(Scenario s) =>
-        !s.Squads.Any(q => q.Team == 0 && q.Kind.IsSoldier()) ? "Nobody is on your side yet. Drag a blue unit onto the table." :
-        !s.Squads.Any(q => q.Team == 1) ? "There is nobody to fight yet. Drag an orange unit onto the table." :
-        s.Squads.All(q => q.Team == 0 && q.Kind.IsSoldier() ? q.At > 0 : true) ? "Nobody of yours is there at the start, so the fight would be lost at once." : null;
+        !s.Squads.Any(q => q.Team == 0 && q.Kind.IsSoldier()) ? "Nobody is on your side yet. Drag one of yours onto the table." :
+        !s.Squads.Any(q => q.Team == 1) ? "There is nobody to fight yet. Drag one of theirs onto the table." :
+        // Such a side has lost before anybody moves. A ring can be held by anybody.
+        !s.Holds && s.Squads.All(q => q.Team != 0 || World.CannotWin(q.Kind)) ? "Decoys, medics and jammers can't win a fight alone. Add one of yours that can." :
+        !s.Holds && s.Squads.All(q => q.Team != 1 || World.CannotWin(q.Kind)) ? "Decoys, medics and jammers can't win a fight alone. Add one of theirs that can." :
+        !s.Squads.Any(q => q.Team == 0 && q.At <= 0 && (s.Holds ? q.Kind.IsSoldier() : !World.CannotWin(q.Kind))) ? "Nobody of yours is there at the start, so the fight would be lost at once." : null;
 
     // ------------------------------------------------------------------ putting things down
 
@@ -84,6 +91,18 @@ public static class FightMaker
     public static Squad New(Scenario s, UnitKind kind, int team, Vector2 at) => team == 0 ? new(0, kind, Usual(kind), at.X, at.Y) { Group = FreeKey(s), PerRow = 3 } : new(1, kind, Usual(kind), at.X, at.Y) { Package = Packages.Usual(kind, true), Attack = Aim(s, at), PerRow = 3, Facing = Toward(at, Aim(s, at)) };
     /// <summary>The way a squad looks when it is sent somewhere. Zero stands for the usual way: right for yours, left for theirs.</summary>
     public static float Toward(Vector2 from, Vector2 to) { var d = to - from; return d.LengthSquared() < 1 || d.X < 0 && MathF.Abs(d.Y) < -d.X * .35f ? 0 : MathF.Atan2(d.Y, d.X) is var a && MathF.Abs(a) < .01f ? .01f : a; }
+
+    public static bool Escapes(Scenario s) => s.Squads.Any(q => q is { Team: 1, March: not null });
+    /// <summary>Gives an enemy squad something else to do.</summary>
+    public static void Send(Scenario s, int i, Errand e)
+    {
+        var q = s.Squads[i]; var from = new Vector2(q.X, q.Y); bool first = !Escapes(s); if (e == Errand.Attack ? q.Attack != null : e == Errand.Escape ? q.March != null : q.Attack == null && q.March == null) return;
+        // An escape leads to the far side of the table, past whoever stands in between.
+        Vector2? to = e switch { Errand.Attack => Aim(s, from), Errand.Escape => new(q.X > s.Width / 2 ? 3 : s.Width - 3, q.Y), _ => null }; s.Squads[i] = q with { Attack = e == Errand.Attack ? to : null, March = e == Errand.Escape ? [to!.Value] : null, Facing = to is { } t ? Toward(from, t) : q.Facing };
+        if (e != Errand.Escape) { if (!Escapes(s) && s.Gates.Length == 0) s.LetPast = 0; return; } if (first && s.Gates.Length == 0) s.LetPast = q.Count / 4;
+        // What the line on screen calls them. A name the fight came with stays.
+        if (first || s.Many == "units" || Kinds.Any(k => s.Many == RuleText.TypeNames(k))) { var kinds = s.Squads.Where(x => x is { Team: 1, March: not null }).Select(x => x.Kind).Distinct().ToList(); (s.One, s.Many) = kinds.Count == 1 ? (RuleText.TypeNoun(kinds[0]), RuleText.TypeNames(kinds[0])) : ("unit", "units"); }
+    }
 
     /// <summary>A wall, gate or ring dropped without drawing it.</summary>
     public static Wall NewWall(Vector2 at) => new(at.X - 1, at.Y - 3, 2, 6);

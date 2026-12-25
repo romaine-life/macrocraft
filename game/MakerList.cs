@@ -16,7 +16,7 @@ public static class MakerList
         var mine = Side("Yours", 2, 1.02f); mine.AddChild(Card("New fight", "An empty table", null, () => Go(() => MakerScreen.Add(FightMaker.Empty())))); mine.AddChild(Card("Paste a fight", "From a line of text", null, () => { m.Close(); Paste(on); }));
         for (int i = 0; i < Profile.I.Fights.Count; i++)
         {
-            int n = i; var (f, _) = FightText.Read(Profile.I.Fights[i]); if (f == null) continue; var c = Card(f.Title, MakerScreen.Goal(f), f, () => { if (n == Profile.I.FightOpen) m.Close(); else Go(() => MakerScreen.Turn(n)); }, n == Profile.I.FightOpen); mine.AddChild(c);
+            int n = i; var (f, _) = FightText.Read(Profile.I.Fights[i]); if (f == null) continue; var c = Card(f.Title, f.GoalName, f, () => { if (n == Profile.I.FightOpen) m.Close(); else Go(() => MakerScreen.Turn(n)); }, n == Profile.I.FightOpen); mine.AddChild(c);
             var bin = new IconBtn(Glyph.Trash, "Throw this fight away", () => Ask(on, m, n, f.Title), 34); c.AddChild(bin); bin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight); bin.OffsetLeft = -40; bin.OffsetTop = 6; bin.OffsetRight = -6; bin.OffsetBottom = 40;
         }
         var game = Side("Start from one of the game's", 3, 1.5f); foreach (var s in Campaign.All.Concat(Challenges.All)) game.AddChild(Card(s.Title, s.GoalName, s, () => Go(() => MakerScreen.Add(FightMaker.From(s))))); m.On(on);
@@ -29,7 +29,7 @@ public static class MakerList
         {
             float w = face.Size.X, h = face.Size.Y; var pic = new Rect2(8, 8, w - 16, h - 62); if (s != null) MenuParts.Plan(face, pic, s, b.IsHovered() ? 1 : .85f); else { face.DrawRect(pic, Ui.Inset); var o = pic.GetCenter(); var c = b.IsHovered() ? Colors.White : MenuParts.Steel; face.DrawLine(o - new Vector2(13, 0), o + new Vector2(13, 0), c, 3); face.DrawLine(o - new Vector2(0, 13), o + new Vector2(0, 13), c, 3); }
             var f = ThemeDB.FallbackFont; string Cut(string t, int size) { if (MenuParts.Width(f, t, size) <= w - 24) return t; while (t.Length > 1 && MenuParts.Width(f, t + "…", size) > w - 24) t = t[..^1]; return t.TrimEnd() + "…"; }
-            face.DrawString(f, new(12, h - 30), Cut(name, 19), HorizontalAlignment.Left, -1, 19, here ? Ui.Accent : Colors.White); face.DrawString(f, new(12, h - 10), Cut(about, 16), HorizontalAlignment.Left, -1, 16, new("b4c0c9"));
+            face.DrawString(f, new(12, h - 30), Cut(name, 19), HorizontalAlignment.Left, -1, 19, here ? Ui.Accent : Colors.White); face.DrawString(f, new(12, h - 10), Cut(about, 17), HorizontalAlignment.Left, -1, 17, new("b4c0c9"));
         };
         return b;
     }

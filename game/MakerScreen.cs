@@ -74,7 +74,7 @@ public partial class MakerScreen : Control
 
     public override void _Ready()
     {
-        this.Full(); Theme = Ui.Theme; MouseFilter = MouseFilterEnum.Stop; AddChild(_marks = new MakerMarks(this)); BuildBar(); BuildTray(); BuildRight(); BuildClock(); Renew(); Table(); Show_(); FitTable(); if (D.Focus is { } f) { _view.Focus = f; _view.Zoom = _view.ZoomTo = MathF.Min(D.Zoom, Farthest); } Resized += Refit;
+        this.Full(); Theme = Ui.Theme; MouseFilter = MouseFilterEnum.Stop; AddChild(_marks = new MakerMarks(this)); BuildBar(); BuildTray(); BuildRight(); BuildClock(); Renew(); Table(); Show_(); Resized += Refit; CustomMinimumSize = new(1480, 960); // What the panels need at their fullest.
     }
     public override void _ExitTree() { if (IsInstanceValid(_view)) Remember(); StopJudging(true); if (_save >= 0) Keep(); }
     /// <summary>Closing the window keeps what was changed in the last second.</summary>
@@ -82,6 +82,8 @@ public partial class MakerScreen : Control
 
     // ------------------------------------------------------------------ the table
 
+    // With large words the page is shown smaller, so that everything fits. The table behind it is not, so its places are turned into places on the page here.
+    public Vector2 Screen(V2 p, float h = 0) => GetGlobalTransform().AffineInverse() * _view.Screen(p, h); V2 Ground(Vector2 p) => _view.Ground(GetGlobalTransform() * p); bool Over(Control c, Vector2 p) => c.GetGlobalRect().HasPoint(GetGlobalTransform() * p);
     /// <summary>How big the table on show is. While its size is being dragged the fight is already ahead of it.</summary>
     public V2 Shown { get; private set; }
     /// <summary>Whatever the floor, the light or the walls are made of has changed: the table is set again, just as the battle does it.</summary>
@@ -99,14 +101,16 @@ public partial class MakerScreen : Control
     void Measure()
     {
         var s = D.Now; var (focus, zoom) = (_view.Focus, _view.Zoom); var room = Between; const float rim = 1.3f; V2[] corners = [new(-rim, -rim), new(s.Width + rim, -rim), new(s.Width + rim, s.Height + rim), new(-rim, s.Height + rim)]; _view.Cam.Far = 320; if (room.Size.X < 50 || room.Size.Y < 50) return;
-        Rect2 Seen(float from) { _view.Focus = new(s.Width / 2, s.Height / 2); _view.Zoom = from; _view.PlaceCamera(0); Shift(); var r = new Rect2(_view.Screen(corners[0]), Vector2.Zero); foreach (var c in corners) r = r.Expand(_view.Screen(c)); return r; }
+        Rect2 Seen(float from) { _view.Focus = new(s.Width / 2, s.Height / 2); _view.Zoom = from; _view.PlaceCamera(0); Shift(); var r = new Rect2(Screen(corners[0]), Vector2.Zero); foreach (var c in corners) r = r.Expand(Screen(c)); return r; }
         _down = 0; float lo = 11, hi = 190; for (int i = 0; i < 14; i++) { float mid = (lo + hi) / 2; var r = Seen(mid); if (r.Size.X <= room.Size.X && r.Size.Y <= room.Size.Y) hi = mid; else lo = mid; }
         _whole = hi; _down = room.GetCenter().Y - Seen(hi).GetCenter().Y; (_view.Focus, _view.Zoom) = (focus, zoom); _view.PlaceCamera(0); Shift();
     }
-    void FitTable() { Measure(); _view.Focus = new(D.Now.Width / 2, D.Now.Height / 2); _view.Zoom = _view.ZoomTo = _whole; }
+    /// <summary>The first look at it: as it was left, or all of it. Only now is it known how large the page is.</summary>
+    void Place() { if (_placed) return; _placed = true; FitTable(); if (D.Focus is { } f) { _view.Focus = f; _view.Zoom = _view.ZoomTo = MathF.Min(D.Zoom, Farthest); } }
+    bool _placed; void FitTable() { Measure(); _view.Focus = new(D.Now.Width / 2, D.Now.Height / 2); _view.Zoom = _view.ZoomTo = _whole; }
     void Shift() { float unit = 2 * MathF.Tan(Mathf.DegToRad(_view.Cam.Fov / 2)) * _view.Zoom * 1.026f / Size.Y; var off = Between.GetCenter() - Size / 2; _view.Cam.HOffset = -off.X * unit; _view.Cam.VOffset = (off.Y + _down) * unit; }
     /// <summary>The window has another size, so the table has to fit again.</summary>
-    void Refit() { if (!IsInstanceValid(_view)) return; bool all = MathF.Abs(_view.ZoomTo - _whole) < .5f; if (all) FitTable(); else { Measure(); _view.ZoomTo = MathF.Min(_view.ZoomTo, Farthest); } }
+    void Refit() { if (!IsInstanceValid(_view) || !_placed) return; bool all = MathF.Abs(_view.ZoomTo - _whole) < .5f; if (all) FitTable(); else { Measure(); _view.ZoomTo = MathF.Min(_view.ZoomTo, Farthest); } }
 
     /// <summary>Stands everybody up where they would start. Late squads are shown too, and each miniature keeps to one kind of unit for as long as this screen is open.</summary>
     void Stand()
@@ -134,14 +138,14 @@ public partial class MakerScreen : Control
 
     public override void _Process(double d)
     {
-        float dt = MathF.Min((float)d, .1f); if ((_look -= d) < 0) { _look = 1; if (_hold == Hold.None) Renew(); } if (_hold == Hold.None && _hand == null) { if (_stale) Show_(); } if (_dirty) { Stand(); _dirty = false; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; }
+        float dt = MathF.Min((float)d, .1f); Place(); if ((_look -= d) < 0) { _look = 1; if (_hold == Hold.None) Renew(); } if (_hold == Hold.None && _hand == null) { if (_stale) Show_(); } if (_dirty) { Stand(); _dirty = false; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; }
         if (_save >= 0 && (_save -= d) < 0) { Keep(); _saved.Text = "Saved"; } else if (_save >= 0) _saved.Text = "";
         Glide(dt); Shift(); _marks.Ground(_view); _view.Draw(_frame, _frame, 1, dt, true); _marks.QueueRedraw(); _clock.QueueRedraw(); Judging();
     }
     void Glide(float dt)
     {
         if (!Typing && D.On.What == What.Nothing && Modal.Top == null) { var way = Vector2.Zero; foreach (var (k, v) in new[] { (Key.Left, Vector2.Left), (Key.Right, Vector2.Right), (Key.Up, Vector2.Up), (Key.Down, Vector2.Down) }) if (Input.IsKeyPressed(k)) way += v; _view.Focus += way * dt * _view.Zoom * .9f; }
-        if (MathF.Abs(_view.Zoom - _view.ZoomTo) < .02f) return; Shift(); _view.PlaceCamera(0); var on = _view.Ground(_mouse); _view.Zoom = Mathf.Lerp(_view.Zoom, _view.ZoomTo, 1 - MathF.Exp(-dt * 20)); Shift(); _view.PlaceCamera(0); var now = _view.Ground(_mouse); _view.Focus += new Vector2(on.X - now.X, on.Y - now.Y); _view.PlaceCamera(0);
+        if (MathF.Abs(_view.Zoom - _view.ZoomTo) < .02f) return; Shift(); _view.PlaceCamera(0); var on = Ground(_mouse); _view.Zoom = Mathf.Lerp(_view.Zoom, _view.ZoomTo, 1 - MathF.Exp(-dt * 20)); Shift(); _view.PlaceCamera(0); var now = Ground(_mouse); _view.Focus += new Vector2(on.X - now.X, on.Y - now.Y); _view.PlaceCamera(0);
     }
     bool Typing => GetViewport().GuiGetFocusOwner() is LineEdit;
 
@@ -214,7 +218,7 @@ public partial class MakerScreen : Control
         if (w == What.Wall) for (int y = 0; y < 3; y++) for (int x = 0; x < 2; x++) b.DrawRect(new(o.X - 13 + x * 13 + (y % 2 == 1 ? 3 : 0), o.Y - 11 + y * 8, y % 2 == 1 && x == 1 ? 9 : 11, 6), c);
         else if (w == What.Gate) { for (int i = -2; i <= 2; i++) b.DrawColoredPolygon([o + new Vector2(i * 6 - 2, 12), o + new Vector2(i * 6 - 2, -7), o + new Vector2(i * 6, -11), o + new Vector2(i * 6 + 2, -7), o + new Vector2(i * 6 + 2, 12)], c); b.DrawLine(o + new Vector2(-15, 4), o + new Vector2(15, 4), c, 2.5f); }
         else { b.DrawArc(o, 12, 0, MathF.Tau, 32, c, 2.4f, true); b.DrawCircle(o, 2.6f, c, true, -1, true); }
-        b.DrawString(ThemeDB.FallbackFont, new(0, b.Size.Y - 9), name, HorizontalAlignment.Center, b.Size.X, 16, c);
+        b.DrawString(ThemeDB.FallbackFont, new(0, b.Size.Y - 9), name, HorizontalAlignment.Center, b.Size.X, 17, c);
     }
 
     // ------------------------------------------------------------------ keys
@@ -240,5 +244,5 @@ public partial class MakerScreen : Control
 
     /// <summary>For scripted games: where a point of the table is on screen.</summary>
     public Vector2 On(V2 p) => _view.Screen(p);
-    public string Report() { var s = D.Now; return $"own fight \"{s.Title}\" {s.Width:0}x{s.Height:0} {s.Table}, {s.Squads.Count} squads ({string.Join(", ", s.Squads.Select(q => $"{(q.Team == 0 ? "our" : "their")} {q.Count} {q.Kind} at {q.X:0.#},{q.Y:0.#}{(q.At > 0 ? $" after {q.At:0}s" : "")}{(q.Captain != Flag.None ? " " + q.Captain : "")}{(q.Package != null ? $" [{q.Package.Name}]" : "")}{(q.Attack is { } to ? $" to {to.X:0.#},{to.Y:0.#}" : "")}"))}), walls {string.Join(" ", s.Walls.Select(w => $"{w.X:0.#},{w.Y:0.#},{w.W:0.#}x{w.H:0.#}"))}, {s.Gates.Length} gates, {s.Spots.Length} rings of {s.SpotSize:0.#}, picked {D.On.What} {D.On.At}, {FightText.Write(s).Length} letters{(D.Said is { } r ? $", judged: {r.Says}" : "")}"; }
+    public string Report() { var s = D.Now; return $"own fight \"{s.Title}\" {s.Width:0}x{s.Height:0} {s.Table}, {s.Squads.Count} squads ({string.Join(", ", s.Squads.Select(q => $"{(q.Team == 0 ? "our" : "their")} {q.Count} {q.Kind} at {q.X:0.#},{q.Y:0.#}{(q.At > 0 ? $" after {q.At:0}s" : "")}{(q.Captain != Flag.None ? " " + q.Captain : "")}{(q.Package != null ? $" [{q.Package.Name}]" : "")}{(q.Attack is { } to ? $" to {to.X:0.#},{to.Y:0.#}" : q.March is { } way ? $" away to {way[^1].X:0.#},{way[^1].Y:0.#}" : "")}"))}), walls {string.Join(" ", s.Walls.Select(w => $"{w.X:0.#},{w.Y:0.#},{w.W:0.#}x{w.H:0.#}"))}, {s.Gates.Length} gates, {s.Spots.Length} rings of {s.SpotSize:0.#}, picked {D.On.What} {D.On.At}, {FightText.Write(s).Length} letters{(D.Said is { } r ? $", judged: {r.Says}" : "")}"; }
 }

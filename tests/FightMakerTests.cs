@@ -58,6 +58,25 @@ public class FightMakerTests(ITestOutputHelper say)
         s.LetPast = 3; FightMaker.DropGate(s, 0); Assert.Equal(new Vector2(8, 14), s.Squads[1].Attack); Assert.Equal(0, s.LetPast); FightMaker.AddRing(s, new(22, 14)); Assert.True(s.Holds); Assert.Equal(new Vector2(22, 14), s.Squads[1].Attack); FightMaker.DropRing(s, 0); Assert.False(s.Holds); Assert.Equal(new Vector2(8, 14), s.Squads[1].Attack);
     }
 
+    /// <summary>Whatever may be played has to go on for longer than a moment, and nothing else is held back.</summary>
+    [Fact] public void AFightThatWouldBeOverAtOnceCannotBeStarted()
+    {
+        foreach (var ours in FightMaker.Kinds) foreach (var theirs in FightMaker.Kinds) foreach (float late in new[] { 0f, 5 }) foreach (bool ring in new[] { false, true })
+        {
+            var s = FightMaker.Empty(); s.Squads.Add(new(0, ours, 3, 8, 14) { At = late }); s.Squads.Add(new(1, theirs, 3, 36, 14)); if (ring) FightMaker.AddRing(s, new(22, 14)); var w = s.Build(new Tuning()); w.Step(); w.Step();
+            Assert.True(FightMaker.Missing(s) == null == w.Winner < 0, $"3 {ours} after {late} s against 3 {theirs}{(ring ? " with a ring" : "")}: {FightMaker.Missing(s) ?? "may be played"}, and after two steps the winner is {w.Winner}");
+        }
+    }
+
+    [Fact] public void ASquadCanRunForItAndHasToBeStopped()
+    {
+        var s = FightMaker.Empty(); s.Squads.Add(FightMaker.New(s, UnitKind.Rifle, 0, new(8, 14))); s.Squads.Add(FightMaker.New(s, UnitKind.Runner, 1, new(36, 6))); s.Squads.Add(FightMaker.New(s, UnitKind.Brawler, 1, new(36, 20))); Assert.False(s.HasObjective);
+        FightMaker.Send(s, 1, Errand.Escape); Assert.Equal(new Vector2(3, 6), Assert.Single(s.Squads[1].March!)); Assert.Null(s.Squads[1].Attack); Assert.Equal(1, s.LetPast); Assert.Equal("runners", s.Many); FightMaker.Send(s, 2, Errand.Escape); Assert.Equal("units", s.Many);
+        FightMaker.Send(s, 2, Errand.Attack); Assert.Equal(new Vector2(8, 14), s.Squads[2].Attack); Assert.Null(s.Squads[2].March); FightMaker.Send(s, 1, Errand.Stay); Assert.False(FightMaker.Escapes(s)); Assert.Equal(0, s.LetPast); FightMaker.Send(s, 1, Errand.Escape); Assert.Equal("runners", s.Many);
+        // With nobody in their way they are gone, and that loses it.
+        s.Squads.RemoveAt(2); s.Squads[0] = new(0, UnitKind.Rifle, 1, 40, 26); var w = s.Build(new Tuning()); while (w.Winner < 0) w.Step(); Assert.Equal(1, w.Winner); Assert.True(w.GotAway[1] > s.LetPast);
+    }
+
     static Ruling Judge(int ours, int theirs) { var s = FightMaker.Empty(); s.Squads.Add(new(0, UnitKind.Rifle, ours, 10, 14) { Group = 1 }); s.Squads.Add(new(1, UnitKind.Brawler, theirs, 34, 14) { Package = Packages.Chaser(), Attack = new(10, 14) }); return new FightJudge(s, new Tuning()).Rule(); }
     [Fact] public void TheJudgeKnowsAWalkoverFromAMassacre()
     {

@@ -13,19 +13,22 @@ public partial class MakerClock : Control
 
     public override void _Draw()
     {
-        DrawStyleBox(Skin.Plate(0), new(Vector2.Zero, Size)); _drawn.Clear(); var all = Late.ToList(); var dim = new Color("8b979f"); DrawLine(new(Side, Line), new(Size.X - Side, Line), Ui.Line.Lightened(.12f), 2);
-        // Marks as close together as there is room for their times.
-        float step = new float[] { 5, 10, 15, 30, 60, 120, 300 }.First(s => s / End * (Size.X - Side * 2) > 74 || s == 300); var said = all.Select(i => X(D.Now.Squads[i].At)).ToList();
-        for (float t = 0; t <= End + .01f; t += step) Mark(t, t == 0 ? "Start" : Hud.Clock(t)); if (End % step != 0) Mark(End, Hud.Clock(End));
-        void Mark(float t, string s) { float x = X(t); if (t < End && t > End - step * .6f && End % step != 0) return; DrawLine(new(x, Line - 4), new(x, Line + 4), Ui.Line.Lightened(.2f), 2); if (said.All(a => MathF.Abs(a - x) > 44)) Write(s, x, dim); }
-        // One wave after the other, each picture as near to its time as the one before leaves room for.
-        float free = 0; foreach (int i in all)
+        DrawStyleBox(Skin.Plate(0), new(Vector2.Zero, Size)); _drawn.Clear(); var all = Late.ToList(); float At(int i) => D.Now.Squads[i].At; bool Lit(int i) => D.Chosen(i) || i == _over; DrawLine(new(Side, Line), new(Size.X - Side, Line), Ui.Line.Lightened(.12f), 2);
+        // Each picture as near to its time as the others leave room for, and none beyond either end.
+        int many = all.Count; var left = new float[many]; float gap = MathF.Min(Pic + 3, (Size.X - 12 - Pic) / Math.Max(1, many - 1));
+        for (int k = 0; k < many; k++) { var with = all.Where(n => At(n) == At(all[k])).ToList(); left[k] = MathF.Max(X(At(all[k])) + (with.IndexOf(all[k]) - (with.Count - 1) / 2f) * gap - Pic / 2, k == 0 ? 6 : left[k - 1] + gap); }
+        for (int k = many - 1; k >= 0; k--) left[k] = MathF.Min(left[k], k == many - 1 ? Size.X - 6 - Pic : left[k + 1] - gap);
+        for (int k = 0; k < many; k++)
         {
-            var q = D.Now.Squads[i]; float at = X(q.At); int with = all.Count(n => D.Now.Squads[n].At == q.At), no = all.Where(n => D.Now.Squads[n].At == q.At).ToList().IndexOf(i); float x = MathF.Max(free, at + (no - (with - 1) / 2f) * (Pic + 3) - Pic / 2); free = x + Pic + 3; var r = new Rect2(x, 5, Pic, Pic); var c = q.Team == 0 ? Ui.Mine : Ui.Theirs; bool lit = D.Chosen(i);
-            DrawLine(new(r.GetCenter().X, r.End.Y), new(at, Line), c with { A = .8f }, 1.5f, true); DrawRect(r, lit || i == _over ? Ui.Hover : Ui.Inset); DrawTextureRect(UnitPicture.Of(q.Kind, q.Team), r.Grow(-1), false); DrawRect(new(r.Position.X, r.End.Y - 3, Pic, 3), c); if (lit) DrawRect(r, Ui.Accent, false, 2); _drawn.Add((i, r)); if (no == 0) { DrawCircle(new(at, Line), 4, q.At > End ? Ui.Bad : c, true, -1, true); Write(q.At == 0 ? "Start" : Hud.Clock(q.At), at, q.At > End ? Ui.Bad : c.Lightened(.4f)); }
+            int i = all[k]; var q = D.Now.Squads[i]; float at = X(q.At); var r = new Rect2(left[k], 5, Pic, Pic); var c = q.Team == 0 ? Ui.Mine : Ui.Theirs;
+            DrawLine(new(r.GetCenter().X, r.End.Y), new(at, Line), c with { A = .8f }, 1.5f, true); DrawRect(r, Lit(i) ? Ui.Hover : Ui.Inset); DrawTextureRect(UnitPicture.Of(q.Kind, q.Team), r.Grow(-1), false); DrawRect(new(r.Position.X, r.End.Y - 3, Pic, 3), c); if (D.Chosen(i)) DrawRect(r, Ui.Accent, false, 2); _drawn.Add((i, r));
         }
-        if (all.Count == 0) { const string how = "Everybody is there from the start. Pick a squad, then drag it along here to make it come later."; float w = MenuParts.Width(Font, how, 17); if (w < Size.X - 20) DrawString(Font, new((Size.X - w) / 2, 28), how, HorizontalAlignment.Left, -1, 17, new("b4c0c9")); }
-        void Write(string s, float x, Color c) { float w = MenuParts.Width(Font, s, 16); DrawString(Font, new(Math.Clamp(x - w / 2, 6, Size.X - w - 6), Size.Y - 8), s, HorizontalAlignment.Left, -1, 16, c); }
+        // The times below. Two never run into each other: whoever is picked comes first, then the waves in their order, then the marks of the clock.
+        var taken = new List<(float From, float To)>(); foreach (int i in all.OrderByDescending(Lit)) { var c = At(i) > End ? Ui.Bad : D.Now.Squads[i].Team == 0 ? Ui.Mine : Ui.Theirs; DrawCircle(new(X(At(i)), Line), 4, c, true, -1, true); Write(At(i) == 0 ? "Start" : Hud.Clock(At(i)), X(At(i)), At(i) > End ? c : c.Lightened(.4f), 6); }
+        float step = new float[] { 5, 10, 15, 30, 60, 120, 300 }.First(s => s / End * (Size.X - Side * 2) > 74 || s == 300); for (float t = 0; t <= End + .01f; t += step) Mark(t); if (End % step != 0) Mark(End);
+        void Mark(float t) { float x = X(t); if (t < End && t > End - step * .6f && End % step != 0) return; if (all.All(i => At(i) != t)) DrawLine(new(x, Line - 4), new(x, Line + 4), Ui.Line.Lightened(.2f), 2); Write(t == 0 ? "Start" : Hud.Clock(t), x, new("8b979f"), 12); }
+        void Write(string s, float x, Color c, float room) { float w = MenuParts.Width(Font, s, 17), from = Math.Clamp(x - w / 2, 6, Size.X - w - 6); if (taken.Any(t => from < t.To + room && from + w > t.From - room)) return; taken.Add((from, from + w)); DrawString(Font, new(from, Size.Y - 8), s, HorizontalAlignment.Left, -1, 17, c); }
+        if (many == 0) { const string how = "Everybody is there from the start. Pick a squad, then drag it along here to make it come later."; float w = MenuParts.Width(Font, how, 17); if (w < Size.X - 20) DrawString(Font, new((Size.X - w) / 2, 28), how, HorizontalAlignment.Left, -1, 17, new("b4c0c9")); }
     }
     int Under(Vector2 p) { for (int i = _drawn.Count - 1; i >= 0; i--) if (_drawn[i].At.Grow(3).HasPoint(p)) return _drawn[i].Squad; return -1; }
 
@@ -33,7 +36,7 @@ public partial class MakerClock : Control
     {
         if (e is InputEventMouseMotion m)
         {
-            if (_held < 0) { int o = Under(m.Position); if (o != _over) { _over = o; MouseDefaultCursorShape = o < 0 ? CursorShape.Arrow : CursorShape.Hsize; TooltipText = o < 0 || o >= D.Now.Squads.Count ? "" : "Drag it to the moment they should come"; QueueRedraw(); } return; }
+            if (m.ButtonMask == 0) _held = -1; if (_held < 0) { int o = Under(m.Position); if (o != _over) { _over = o; MouseDefaultCursorShape = o < 0 ? CursorShape.Arrow : CursorShape.Hsize; TooltipText = o < 0 || o >= D.Now.Squads.Count ? "" : "Drag it to the moment they should come"; QueueRedraw(); } return; }
             if (!_moved && m.Position.DistanceTo(_down) < 5) return; _moved = true; float t = MathF.Round(Math.Clamp(Time(m.Position.X - _grab), 0, End)); float by = t - D.Now.Squads[_held].At; if (by == 0) return; D.Mark("when" + _held); foreach (int n in D.Chosen(_held) ? D.All.ToList() : [_held]) { var q = D.Now.Squads[n]; D.Now.Squads[n] = q with { At = MathF.Max(0, q.At + by) }; } _m.Moved(); QueueRedraw(); AcceptEvent();
         }
         else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b)
