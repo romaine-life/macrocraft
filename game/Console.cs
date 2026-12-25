@@ -29,6 +29,8 @@ public abstract partial class Drawn : Control
         // The fight moves 30 times a second, so drawing more often shows nothing new, except right after a key, a click or a move of the mouse here.
         _since += d; if (!IsVisibleInTree() || !EveryFrame && _since < .033 && _inputs == B.Inputs && _was == At) return; (_since, _inputs, _was) = (0, B.Inputs, At); QueueRedraw();
     }
+    /// <summary>Behind a menu nothing is drawn again, so whatever was let go when it opened is shown now.</summary>
+    public override void _Notification(int what) { if (what == NotificationPaused) QueueRedraw(); }
     public override void _GuiInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m) At = m.Position;

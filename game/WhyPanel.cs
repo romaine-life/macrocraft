@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class WhyPanel : PanelContainer
 {
     /// <summary>True while it takes the place of the plain rule list.</summary>
-    public static bool Showing;
+    public static bool Showing; public static float Top;
     readonly BattleScreen _b; readonly VBoxContainer _v = new(); Task<Dictionary<int, Thinking>?>? _job; (int Tick, int Id) _asked = (-1, 0), _shown = (-1, 0); Dictionary<int, Thinking>? _got; int _gotTick = -1; readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     public WhyPanel(BattleScreen b) { _b = b; Visible = false; Theme = Ui.Theme; AddThemeStyleboxOverride("panel", Skin.Plate(14)); }
     public override void _Ready()
@@ -33,7 +33,7 @@ public partial class WhyPanel : PanelContainer
         // Not measured here: new words have no width yet, so they would count as one word to a line. The next frame has them laid out.
     }
     /// <summary>As tall as its words need, standing on the command card.</summary>
-    void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Edge + Grid.Tall + Grid.Gap; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); }
+    void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Edge + Grid.Tall + Grid.Gap; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); Top = Position.Y; }
 
     /// <summary>A whole explanation as text.</summary>
     public static void Tell(VBoxContainer v, Thinking th)
