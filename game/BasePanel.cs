@@ -85,9 +85,9 @@ public partial class BasePanel : Control
         }
         _head.Text = !run ? $"Base by hand. {StartsPlan}" : SavingFor is { } what ? $"{Using!.Name}: saving for {what}" : $"{Using!.Name}: under way"; _head.AddThemeColorOverride("font_color", run ? Ui.Text : Lazy != Slack.None ? Ui.Accent : Ui.Dim);
         // Finished lines step aside so the list shows what is still to come.
-        int shown = 0; foreach (var (l, i) in _lines)
+        int shown = 0; bool fresh = st.All(x => x == LineState.Off); /* not read for the first time yet */ foreach (var (l, i) in _lines)
         {
-            var s = i < st.Length ? st[i] : LineState.NotYet; bool quiet = Using!.Lines[i].Do is PlanAct.SendNew or PlanAct.HideWorkers; l.Visible = s is not (LineState.Done or LineState.Off) && !quiet && shown < 9; if (l.Visible) shown++; else continue;
+            var s = i < st.Length ? st[i] : LineState.NotYet; if (fresh && Using!.Lines[i].On) s = LineState.Waiting; bool quiet = Using!.Lines[i].Do is PlanAct.SendNew or PlanAct.HideWorkers; l.Visible = s is not (LineState.Done or LineState.Off) && !quiet && shown < 9; if (l.Visible) shown++; else continue;
             l.Text = PlanText.Describe(Using.Lines[i]) + (_b.Started ? $"  ({PlanText.Say(s, Using.Lines[i])})" : ""); l.AddThemeColorOverride("font_color", s == LineState.Saving ? Ui.Accent : s == LineState.Active ? Ui.Good : s == LineState.Full ? Ui.Bad : Ui.Dim);
         }
     }
@@ -205,7 +205,7 @@ public partial class BasePanel : Control
 
     public override void _Process(double d)
     {
-        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); Watch(); if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
+        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); Watch(); _planBox.Visible = !_b.Over; if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
         foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
         bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
