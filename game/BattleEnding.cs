@@ -51,6 +51,10 @@ public partial class BattleScreen
     }
     /// <summary>Where the winners stand together for the last picture.</summary>
     public V2? Stand { get; private set; }
+    /// <summary>How far a commander's big card reaches in from the left once their last fight is won. The winners stand between it and the result.</summary>
+    public float TakenLeft; float _taken;
+    /// <summary>Their commander has left the table: the view comes to rest on the winners again.</summary>
+    public void BackToWinners() { if (Stand is { } at && Over && !Replaying) { _clash = at; _from = View.Focus; _moved = 49; } }
     /// <summary>A win belongs to whoever is left. They come together where most of them are, turn round to the player and cheer, and the view goes down to them. Where a place decided the fight, that place stays in the picture, and they cheer where they stand.</summary>
     void Gather()
     {
@@ -80,7 +84,7 @@ public partial class BattleScreen
     void LastLook(V2 at, float dt)
     {
         // Measured through the camera as it stands, so it stays right while the camera sinks.
-        var g = View.Ground(ResultCard.Free(GetViewport().GetVisibleRect().Size)); var to = View.Kept(new(at.X + View.Focus.X - g.X, at.Y + View.Focus.Y - g.Y));
+        _taken = Mathf.Lerp(_taken, TakenLeft, 1 - MathF.Exp(-dt * 5)); var g = View.Ground(ResultCard.Free(GetViewport().GetVisibleRect().Size) + new Vector2(_taken / 2, 0)); var to = View.Kept(new(at.X + View.Focus.X - g.X, at.Y + View.Focus.Y - g.Y));
         _moved += dt; float t = Math.Min(1, _moved / Math.Clamp(.45f + _from.DistanceTo(to) * .017f, .7f, Blow)); View.Focus = t >= 1 && _moved < 50 ? View.Focus.Lerp(to, 1 - MathF.Exp(-dt * 6)) : _from.Lerp(to, t = t * t * (3 - 2 * t));
         View.Low = Mathf.Lerp(_lookFrom.Low, _lookTo.Low, t); View.Zoom = View.ZoomTo = Mathf.Lerp(_lookFrom.Zoom, _lookTo.Zoom, t);
     }

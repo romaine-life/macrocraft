@@ -212,11 +212,11 @@ public partial class TableGuest : Node3D
     /// <param name="won">True if the player won, null if nobody did.</param>
     public void After(bool? won) { Close(); if (!Wanted || Calm || !Build()) return; _won = won; _part = Part.Waiting; _t = 0; SetProcessInput(true); }
 
-    bool? _won; readonly List<CanvasItem> _quiet = new(); Vector2 _left; V2 _clash;
+    bool? _won; readonly List<CanvasItem> _quiet = new(); Vector2 _left, _found; V2 _clash;
     /// <summary>The view goes down to the edge of the table, to where the fight ended, with them straight across from it.</summary>
     void Fall()
     {
-        Room(); _part = Part.Staying; _t = _lean = _step = 0; _b.Moved(); _left = View.Focus; var f = _b.Now; _clash = _b.Stand ?? Story.Action(_b.Rec, _b.Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y));
+        Room(); _part = Part.Staying; _t = _lean = _step = 0; _b.Moved(); _left = _found = View.Focus; var f = _b.Now; _clash = _b.Stand ?? Story.Action(_b.Rec, _b.Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y));
         foreach (var l in _b.GetChildren().OfType<CanvasLayer>()) foreach (var c in l.GetChildren()) if (c is Overlay or FlagWords or GoalMarks or GoalBar) _quiet.Add((CanvasItem)c); else if (c is Hud h) foreach (var part in h.GetChildren()) if (part is TopBar or Minimap) _quiet.Add((CanvasItem)part);
         var c0 = BattleView.W(new(Math.Clamp(_clash.X, 7, _b.Sc.Width - 7), _clash.Y)); float size = K["endSize"] * (c0.Z + K["endBack"] + K["endOut"]) / 42; var at = new Vector3(c0.X + K["endOff"], -.6f - K["sink"] * size, -K["endOut"]); var eye = new Vector3(c0.X - K["endOff"], K["endHigh"], c0.Z + K["endBack"]);
         Seat(at, eye, size); float down = K["endPitch"] * MathF.PI / 180; var ahead = ((at - eye) with { Y = 0 }).Normalized(); float far = ((at - eye) with { Y = 0 }).Length();
@@ -239,7 +239,7 @@ public partial class TableGuest : Node3D
         if (!theirs && t >= Gone) Leave();
     }
     /// <summary>They are gone, and the table is as it was.</summary>
-    void Leave() { _part = Part.Away; _share = 0; SetProcessInput(false); Light(0, 0); foreach (var q in _quiet) if (IsInstanceValid(q)) q.Modulate = Colors.White; _quiet.Clear(); }
+    void Leave() { if (_part == Part.Staying && View.Focus.DistanceTo(_found) < .05f) _b.BackToWinners(); /* unless the player has moved the view meanwhile */ _part = Part.Away; _share = 0; SetProcessInput(false); Light(0, 0); foreach (var q in _quiet) if (IsInstanceValid(q)) q.Modulate = Colors.White; _quiet.Clear(); }
 
     // ------------------------------------------------------------------ time, and being told to go
 
