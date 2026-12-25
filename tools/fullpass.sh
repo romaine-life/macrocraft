@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plays every fight of the campaign and every harder one, the lab, the package screen and the tuning panel in the real game, on screen, and fails on any error.
-# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn.
+# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn. NOBUILD=1 uses the build that is there.
 set -uo pipefail
 cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
-dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
+[ -n "${NOBUILD:-}" ] || dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
 # However busy the PC is: a part that takes seven minutes hangs.
 one() { NOBUILD=1 tools/playtest.sh "$2" 420 >"$out/$1.log" 2>&1; echo $? >"$out/$1.code"; }
 play() { local s="" k; for f in "$@"; do k=Q; [ "$f" = ring ] && k=E; s+="speed 1;fight $f;wait 0.3;shot $out/$f-1.png;key Space;key F2;key $k;attackall;wait 5;shot $out/$f-2.png;speed 6;until;say;shot $out/$f-3.png;until replay|turned;press replay|turned;wait 0.8;shot $out/$f-4.png;"; done; echo "$s"; }
