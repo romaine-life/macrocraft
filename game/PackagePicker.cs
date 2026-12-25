@@ -29,14 +29,14 @@ public static class PackagePicker
     {
         foreach (var part in Enum.GetValues<Part>())
         {
-            if (p[part].All(r => !r.On)) continue; v.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0; bool any = false;
-            foreach (var r in p[part].Where(r => r.On)) { string s = RuleText.Describe(r); if (!r.IsAim && !any && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; any |= !r.IsAim; v.AddChild(Ui.Label($"{++n}.  {s}", 18, r.IsAim ? PackageEditor.AimTint : null, true)); }
+            if (p[part].All(r => !r.On)) continue; v.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0;
+            for (int i = 0; i < p[part].Count; i++) if (p[part][i] is { On: true } r) v.AddChild(Ui.Label($"{++n}.  {RuleText.Describe(p[part], i)}", 18, r.IsAim ? PackageEditor.AimTint : null, true));
         }
         if (v.GetChildCount() == 0) v.AddChild(Ui.Label("It has no rules.", 18, Ui.Dim));
     }
 
     /// <summary>The whole package as plain sentences, for a tooltip.</summary>
-    public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0).Select(x => RuleGuide.PartTitle(x) + "\n" + string.Join("\n", p[x].Where(r => r.On).Select(RuleText.Describe))));
+    public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0).Select(x => RuleGuide.PartTitle(x) + "\n" + string.Join("\n", Enumerable.Range(0, p[x].Count).Where(i => p[x][i].On).Select(i => RuleText.Describe(p[x], i)))));
     public static void Read(Node host, Package p, string? useText = null, Action? use = null)
     {
         var m = new Modal(p.Name, p.Note, 760); var v = new VBoxContainer(); Lines(v, p); m.Tall(v);

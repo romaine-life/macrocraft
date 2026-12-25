@@ -5,15 +5,15 @@ namespace Macrocraft.Game;
 /// <summary>Marks on the ground for fights about more than killing: the ring to hold and where it goes next, where the walkers are heading, the gate to keep shut, what has to burn and what has to stand.</summary>
 public partial class GoalMarks : Control
 {
-    readonly BattleScreen _b; readonly List<(int Team, V2[] Route)> _routes; readonly bool _burn;
-    public GoalMarks(BattleScreen b) { _b = b; _routes = b.Sc.Routes.ToList(); _burn = b.Sc.Squads.Any(q => q.Target); MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
+    readonly IStage _b; readonly List<(int Team, V2[] Route)> _routes; readonly bool _burn;
+    public GoalMarks(IStage b) { _b = b; _routes = b.Sc.Routes.ToList(); _burn = b.Sc.Squads.Any(q => q.Target); MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Color Tint(int team) => team == 0 ? Ui.Good : Ui.Bad;
     static float Beat => .5f + .5f * MathF.Sin(Time.GetTicksMsec() * .004f);
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
-    public override void _Process(double d) { if (_b.Sc.HasObjective || _b.World.Protect != 0) QueueRedraw(); }
+    public override void _Process(double d) { if (_b.Sc.HasObjective || _b.Guarded != 0) QueueRedraw(); }
 
     /// <summary>How many of the player's units stand in the ring, and how many have to. Read from the moment on screen, so replays show it too.</summary>
-    static (int On, int Need, bool Held) InRing(BattleScreen b)
+    static (int On, int Need, bool Held) InRing(IStage b)
     {
         var at = b.Sc.SpotAt(b.Now.Tick * World.Dt); int all = 0, on = 0; foreach (var u in b.Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) { all++; if (V2.Distance(u.Pos, at) <= b.Sc.SpotSize) on++; } int need = b.Sc.NeededInRing(all); return (on, need, all > 0 && on >= need);
     }
@@ -30,7 +30,7 @@ public partial class GoalMarks : Control
         foreach (var u in _b.Now.Units)
         {
             if (_burn && u.Team == 1 && u.Kind == UnitKind.Depot) Ring(u.Pos, u.Radius + .7f + .25f * Beat, Ui.Bad, 0, 3);
-            if (u.Id == _b.World.Protect) Ring(u.Pos, u.Radius + .6f, Ui.Good, 0, 2);
+            if (u.Id == _b.Guarded) Ring(u.Pos, u.Radius + .6f, Ui.Good, 0, 2);
             // A marker over the porter, so it can be found in a crowd.
             if (_b.Sc.BringHome > 0 && u.Team == 0 && u.Kind == UnitKind.Worker && Spot(u.Pos, 2.1f) is { } p) { p.Y -= 4 * Beat; DrawColoredPolygon([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2)], Ui.Good); DrawPolyline([p + new Vector2(-10, -13), p + new Vector2(10, -13), p + new Vector2(0, 2), p + new Vector2(-10, -13)], new(0, 0, 0, .7f), 1.5f, true); }
         }
@@ -53,7 +53,7 @@ public partial class GoalMarks : Control
     }
 
     /// <summary>What is left of the porter's way, starting where it stands.</summary>
-    static List<V2> Ahead(BattleScreen b, V2[] way)
+    static List<V2> Ahead(IStage b, V2[] way)
     {
         var u = b.Now.Units.FirstOrDefault(x => x.Team == 0 && x.Kind == UnitKind.Worker); if (u.Id == 0) return [];
         // The leg it is on is the one it stands closest to.
@@ -69,7 +69,7 @@ public partial class GoalMarks : Control
     void Line(V2 a, V2 b, Color c) => _b.View.MarkPath(a, b, c with { A = .7f });
 
     /// <summary>The same on the small map.</summary>
-    public static void OnMap(CanvasItem m, BattleScreen b, Func<V2, Vector2> at, float scale)
+    public static void OnMap(CanvasItem m, IStage b, Func<V2, Vector2> at, float scale)
     {
         void Circle(V2 p, float r, Color c, float wide = 2) => m.DrawArc(at(p), Math.Max(5, r * scale), 0, MathF.Tau, 28, c, wide, true); float t = b.Now.Tick * World.Dt;
         if (b.Sc.Holds) { var c = InRing(b).Held ? Ui.Good : Ui.Accent; var p = b.Sc.SpotAt(t); m.DrawCircle(at(p), Math.Max(5, b.Sc.SpotSize * scale), c with { A = .25f }); Circle(p, b.Sc.SpotSize, c); if (b.Sc.SpotMovesIn(t) is { } secs) Circle(b.Sc.SpotAfter(t), b.Sc.SpotSize, Colors.White with { A = secs < 6 ? .3f + .6f * Beat : .3f }, 1); }

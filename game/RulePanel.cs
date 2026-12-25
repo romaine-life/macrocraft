@@ -24,7 +24,7 @@ public partial class RulePanel : Drawn
         {
             var r = p[part][i]; if (!r.On) continue; int n = top.Count(u => u.Part == part && u.Rule >= 0 && (r.IsAim ? u.Aim == i : u.Rule == i)); float now = n / (float)top.Count, was = _share.GetValueOrDefault((part, i));
             // Rules can change thirty times a second. Smoothed, a flicker becomes a proportion.
-            _share[(part, i)] = was + (now - was) * (1 - MathF.Exp(-Math.Max(dt, .001f) * (top.Count == 1 ? 14 : 7))); _rows.Add((Words.For(RuleText.Describe(r), close), _share[(part, i)], part == Part.Reflexes, r, r.For <= 0 || n == 0 ? 0 : top.Where(u => u.Part == part && u.Rule == i).Max(u => u.Kept)));
+            _share[(part, i)] = was + (now - was) * (1 - MathF.Exp(-Math.Max(dt, .001f) * (top.Count == 1 ? 14 : 7))); _rows.Add((Words.For(RuleText.Describe(p[part], i), close), _share[(part, i)], part == Part.Reflexes, r, r.For <= 0 || n == 0 ? 0 : top.Where(u => u.Part == part && u.Rule == i).Max(u => u.Kept)));
         }
         // The mouse over a rule with a distance in it draws that distance on the ground. Clicks still go through to the battle.
         _over = -1; var m = B.Mouse - GlobalPosition; if (m.X >= 0 && m.X < Size.X) { float y = 40; for (int i = 0; i < _rows.Count; i++) { float h = High(_rows[i].Text, _rows[i].Reflex); if (m.Y >= y && m.Y < y + h) _over = i; y += h; } } if (_over >= 0) Ruler(p, [_rows[_over].R]);

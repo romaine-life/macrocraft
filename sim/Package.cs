@@ -83,7 +83,17 @@ public sealed class Package
 public static class RuleText
 {
     /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {n} the bare noun, {w} the distance counted within. For our own side, {f} is "a friendly lobber", {fs} "friendly lobbers" and {ks} just "lobbers".</summary>
-    public sealed record Info(string Text, float Min = 0, float Max = 0, float Step = 0, float Default = 0, float WithinDefault = 0);
+    public sealed record Info(string Text, float Min = 0, float Max = 0, float Step = 0, float Default = 0, float WithinDefault = 0)
+    {
+        /// <summary>What has to be true before the action does anything. Without it the rule is skipped, so it belongs in the sentence.</summary>
+        public Need[] Needs { get; init; } = [];
+        /// <summary>The action named by itself, where the words of the sentence would not be clear alone.</summary>
+        public string Alone { get; init; } = "";
+        /// <summary>The value is a distance on the ground.</summary>
+        public bool Far { get; init; }
+    }
+    /// <summary><see cref="Said"/> is the condition that says the same, so it is not repeated when the player has written it.</summary>
+    public sealed record Need(string Text, Cond? Said = null);
 
     public static readonly Dictionary<Cond, Info> Conds = new()
     {
@@ -94,10 +104,10 @@ public static class RuleText
         [Cond.HealthBelow] = new("my health is below {v}%", 5, 100, 5, 35),
         [Cond.HealthAbove] = new("my health is above {v}%", 0, 95, 5, 50),
         [Cond.TargetedBy] = new("{v} or more enemies are attacking me", 1, 12, 1, 2),
-        [Cond.EnemyWithin] = new("{t} is within {v}", 0.5f, 14, 0.25f, 4),
-        [Cond.NoEnemyWithin] = new("no {n} is within {v}", 0.5f, 14, 0.25f, 4),
-        [Cond.TargetWithin] = new("my target is within {v}", 0.5f, 14, 0.25f, 4),
-        [Cond.TargetBeyond] = new("my target is farther than {v}", 0.5f, 14, 0.25f, 4),
+        [Cond.EnemyWithin] = new("{t} is closer than {v}", 0.5f, 14, 0.25f, 4) { Far = true },
+        [Cond.NoEnemyWithin] = new("no {n} is closer than {v}", 0.5f, 14, 0.25f, 4) { Far = true },
+        [Cond.TargetWithin] = new("my target is closer than {v}", 0.5f, 14, 0.25f, 4) { Far = true },
+        [Cond.TargetBeyond] = new("my target is farther than {v}", 0.5f, 14, 0.25f, 4) { Far = true },
         [Cond.TargetIs] = new("my target is {t}"),
         [Cond.TargetHealthBelow] = new("my target's health is below {v}%", 5, 100, 5, 40),
         [Cond.TargetComingAtMe] = new("my target is coming at me"),
@@ -115,8 +125,8 @@ public static class RuleText
         [Cond.EnemyAimedStraightInARow] = new("their last {v} shells were aimed straight at us", 1, 6, 1, 2),
         [Cond.Chance] = new("a {v}% coin flip comes up", 5, 95, 5, 50),
         [Cond.FightingFor] = new("this fight has lasted {v} seconds", 1, 60, 1, 5),
-        [Cond.NearWall] = new("a wall is within {v} behind me", 0.5f, 6, 0.25f, 2),
-        [Cond.AbilityReady] = new("my ability is ready"),
+        [Cond.NearWall] = new("a wall is within {v} behind me", 0.5f, 6, 0.25f, 2) { Far = true },
+        [Cond.AbilityReady] = new("my hook is ready"),
         [Cond.TargetClear] = new("nobody stands between me and my target"),
         [Cond.HookComing] = new("a hook is aimed at me"),
         [Cond.HooksSpent] = new("their harpooners have all just thrown"),
@@ -126,8 +136,8 @@ public static class RuleText
         [Cond.EnemyNearSpot] = new("{t} is within {v} of where I was sent", 1, 20, 0.5f, 8),
         [Cond.FarFromSpot] = new("I have strayed more than {v} from where I was sent", 1, 20, 0.5f, 6),
         [Cond.EnemyNearBase] = new("{t} is within {v} of my base", 1, 20, 0.5f, 10),
-        [Cond.FriendWithin] = new("{f} is within {v}", 0.5f, 14, 0.25f, 5),
-        [Cond.FriendAttacked] = new("{f} within {v} is under attack", 1, 14, 0.5f, 8),
+        [Cond.FriendWithin] = new("{f} is within {v}", 0.5f, 14, 0.25f, 5) { Far = true },
+        [Cond.FriendAttacked] = new("{f} within {v} is under attack", 1, 14, 0.5f, 8) { Far = true },
         [Cond.TheyBackedOff] = new("they have backed away {v} times in a row", 1, 6, 1, 3),
         [Cond.TheyChased] = new("they have chased us {v} times in a row", 1, 6, 1, 3),
         [Cond.SquadFighting] = new("another of my squads has been fighting for {v} seconds", 0.5f, 20, 0.5f, 2),
@@ -141,41 +151,41 @@ public static class RuleText
         [Act.AimNearest] = new("aim at the nearest"),
         [Act.AimWeakest] = new("aim at the one with least health"),
         [Act.AimMostDangerous] = new("aim at the most dangerous-looking"),
-        [Act.AimType] = new("aim at {ts} first"),
-        [Act.AimWithSquad] = new("aim at what most of my squad is aiming at"),
-        [Act.AimFarthest] = new("aim at the farthest in range"),
-        [Act.AimFinishable] = new("aim at one my next shot would kill"),
-        [Act.Shoot] = new("shoot, moving in if needed"),
+        [Act.AimType] = new("aim at it") { Needs = [new("{t} is in sight")], Alone = "aim at {ts}" },
+        [Act.AimWithSquad] = new("aim at the one most of them chose") { Needs = [new("friends are aiming at someone near me")], Alone = "aim where my squad aims" },
+        [Act.AimFarthest] = new("aim at the farthest one") { Needs = [new("any enemy is in range")], Alone = "aim at the farthest in range" },
+        [Act.AimFinishable] = new("aim at that one") { Needs = [new("my next shot would kill someone in range")], Alone = "aim at one my next shot would kill" },
+        [Act.Shoot] = new("move in and attack"),
         [Act.ShootAhead] = new("shoot where they will dodge"),
         [Act.ShootStraight] = new("shoot straight at them"),
-        [Act.Chase] = new("close in until {v} apart", 0, 12, 0.25f, 0),
-        [Act.BackAway] = new("back away until {v} apart", 1, 14, 0.25f, 6),
-        [Act.BackToSquad] = new("fall back to my squad"),
-        [Act.BackToStart] = new("run back to where I started"),
+        [Act.Chase] = new("close in", 0, 12, 0.25f, 0) { Far = true, Needs = [new("my target is farther than {v}")] },
+        [Act.BackAway] = new("back away", 1, 14, 0.25f, 6) { Far = true, Needs = [new("any enemy is closer than {v}")] },
+        [Act.BackToSquad] = new("fall back to it") { Needs = [new("I'm away from my squad")], Alone = "fall back to my squad" },
+        [Act.BackToStart] = new("run back there") { Needs = [new("I'm away from where I started")], Alone = "run back to where I started" },
         [Act.HoldStill] = new("hold still"),
-        [Act.Dodge] = new("dodge the shell"),
-        [Act.Surround] = new("take a free side of the target"),
-        [Act.Regroup] = new("wait for my squad to gather"),
-        [Act.Spread] = new("spread out to {v} apart", 0.5f, 5, 0.25f, 2),
-        [Act.Flank] = new("circle behind the target"),
-        [Act.Continue] = new("keep going where I was told"),
+        [Act.Dodge] = new("dodge the shell") { Needs = [new("a shell is about to hit me", Cond.ShellComing)] },
+        [Act.Surround] = new("take a free side of my target and attack") { Alone = "take a free side" },
+        [Act.Regroup] = new("wait for it to gather") { Needs = [new("my squad is strung out")], Alone = "wait for my squad to gather" },
+        [Act.Spread] = new("spread out", 0.5f, 5, 0.25f, 2) { Far = true, Needs = [new("a friend is closer than {v}")] },
+        [Act.Flank] = new("circle behind it") { Needs = [new("I'm not behind my target yet")], Alone = "circle behind the target" },
+        [Act.Continue] = new("keep following it") { Needs = [new("I have an order to go somewhere")], Alone = "keep going where I was told" },
         [Act.AimCrowd] = new("aim at the thickest crowd"),
-        [Act.ThrowHook] = new("throw my hook straight at the target"),
-        [Act.ThrowHookAhead] = new("throw my hook where the target is heading"),
-        [Act.Sidestep] = new("step out of the hook's path"),
+        [Act.ThrowHook] = new("throw it straight at them") { Needs = [new("my hook is ready", Cond.AbilityReady), new("it can reach my target")], Alone = "throw my hook straight at the target" },
+        [Act.ThrowHookAhead] = new("throw it where they are heading") { Needs = [new("my hook is ready", Cond.AbilityReady), new("it can reach my target")], Alone = "throw my hook where the target is heading" },
+        [Act.Sidestep] = new("step out of its path") { Needs = [new("a hook is aimed at me", Cond.HookComing)], Alone = "step out of the hook's path" },
         [Act.LightFuse] = new("light my fuse"),
-        [Act.MendWorst] = new("mend whoever is hurt worst"),
-        [Act.MendNearest] = new("mend the nearest hurt friend"),
-        [Act.MendType] = new("mend hurt {ts}"),
-        [Act.MendSame] = new("keep mending the same friend"),
-        [Act.RaiseField] = new("raise my jamming field"),
-        [Act.LowerField] = new("lower my jamming field"),
-        [Act.ShootInRange] = new("shoot whoever is in range"),
-        [Act.BackToSpot] = new("go back to where I was sent"),
-        [Act.AimAttackers] = new("aim at whoever is attacking my {ks}"),
-        [Act.AimShared] = new("aim at the nearest that fewer than {v} of us are aiming at", 1, 12, 1, 4),
+        [Act.MendWorst] = new("mend whoever is worst off") { Needs = [new("a friend nearby is hurt", Cond.FriendHurt)] },
+        [Act.MendNearest] = new("mend the nearest one") { Needs = [new("a friend nearby is hurt", Cond.FriendHurt)], Alone = "mend the nearest hurt friend" },
+        [Act.MendType] = new("mend it") { Needs = [new("{t} nearby is hurt")], Alone = "mend hurt {ts}" },
+        [Act.MendSame] = new("keep mending the same friend") { Needs = [new("the friend I was mending is still hurt")] },
+        [Act.RaiseField] = new("raise it") { Needs = [new("my jamming field isn't up")], Alone = "raise my jamming field" },
+        [Act.LowerField] = new("lower it") { Needs = [new("my jamming field is up")], Alone = "lower my jamming field" },
+        [Act.ShootInRange] = new("shoot that enemy") { Needs = [new("my weapon is ready", Cond.WeaponReady), new("an enemy is in range")], Alone = "shoot whoever is in range" },
+        [Act.BackToSpot] = new("go back there") { Needs = [new("I'm away from where I was sent", Cond.FarFromSpot)], Alone = "go back to where I was sent" },
+        [Act.AimAttackers] = new("aim at whoever is attacking it") { Needs = [new("{f} nearby is under attack")], Alone = "aim at whoever is attacking my {ks}" },
+        [Act.AimShared] = new("aim at the nearest of those", 1, 12, 1, 4) { Needs = [new("fewer than {v} of us are aiming at someone")], Alone = "aim at the nearest that fewer than {v} of us are aiming at" },
         [Act.AimNearSpot] = new("aim at whoever is closest to where I was sent"),
-        [Act.AimNearBase] = new("aim at whoever is closest to my base"),
+        [Act.AimNearBase] = new("aim at whoever is closest to it") { Needs = [new("we have a base", Cond.EnemyNearBase)], Alone = "aim at whoever is closest to my base" },
     };
 
     /// <summary>How a Do rule says that it is kept up, and the slider for how long.</summary>
@@ -194,19 +204,47 @@ public static class RuleText
         foreach (string tag in KindTags) if (s.Contains(tag)) s = s.Replace(tag, KindWord(tag[1..^1], t)); return s;
     }
     static readonly string[] KindTags = ["{ts}", "{t}", "{n}", "{fs}", "{f}", "{ks}"];
-    public static bool HasKind(Info i) => KindTags.Any(i.Text.Contains);
-    /// <summary>Whether a phrase is about our own side, so that "any" means any friend and not any enemy.</summary>
-    public static bool AboutFriends(Info i) => i.Text.Contains("{f}") || i.Text.Contains("{fs}") || i.Text.Contains("{ks}");
+    public static bool HasKind(Info i) => i.Needs.Select(n => n.Text).Append(i.Text).Any(s => KindTags.Any(s.Contains));
     public static string KindWord(string tag, UnitKind? t) => tag switch
     {
         "ts" => TypeNames(t), "n" => TypeNoun(t), "f" => t is null ? "a friend" : "a friendly " + TypeNoun(t), "fs" => t is null ? "friends" : "friendly " + TypeNames(t), "ks" => t is null ? "friends" : TypeNames(t), _ => TypeName(t),
     };
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
-    public static string DescribeAct(Rule r) => Fill(Acts[r.Do].Text, r.Value, 0, r.Type) + (r.For > 0 ? ", " + Fill(Keep.Text, r.For, 0, null) : "");
-    public static string Describe(Rule r)
+    static string Up(string s) => s == "" ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    /// <summary>The action by itself, without saying when.</summary>
+    public static string DescribeAct(Rule r) { var i = Acts[r.Do]; return Fill(i.Alone != "" ? i.Alone : i.Text, r.Value, 0, r.Type) + Kept(r); }
+    static string Kept(Rule r) => r.For > 0 ? ", " + Fill(Keep.Text, r.For, 0, null) : "";
+    /// <summary>What the action needs and the player has not already written as a condition.</summary>
+    public static Need[] Needs(Rule r) => Covered(r) ? [] : Acts[r.Do].Needs.Where(n => n.Said is not { } c || r.When.All(w => w.Kind != c)).ToArray();
+    /// <summary>A condition of the player's own already sees to what the action needs, such as "any enemy is closer than 3" for backing away to 6.</summary>
+    static bool Covered(Rule r) => r.When.Any(w => r.Do switch
     {
-        var w = r.When.Where(c => c.Kind != Cond.Always).Select(Describe).ToList();
-        if (w.Count == 0) { var a = DescribeAct(r); return r.IsAim ? char.ToUpperInvariant(a[0]) + a[1..] : "Otherwise, " + a; }
-        return "If " + string.Join(" and ", w) + ", " + DescribeAct(r);
+        Act.BackAway => w.Kind == Cond.EnemyWithin && w.Type == null && w.Value <= r.Value, Act.Chase => w.Kind == Cond.TargetBeyond && w.Value >= r.Value,
+        Act.AimType => w.Type == r.Type && w.Kind is Cond.EnemyWithin or Cond.EnemiesSeen or Cond.EnemyNearSpot or Cond.EnemyNearBase, _ => false,
+    });
+    /// <summary>What the rule does, as it goes into its sentence. A distance that the conditions have made pointless is only named again when the rule is kept up, because then it is where the unit stops.</summary>
+    public static string ActText(Rule r) => !Covered(r) ? Acts[r.Do].Text : r.Do == Act.AimType ? Acts[r.Do].Alone : r.For <= 0 ? Acts[r.Do].Text : r.Do == Act.Chase ? "close in until it is within {v}" : "back away until nobody is closer than {v}";
+    public static string Describe(Rule r, Need n) => Fill(n.Text, r.Value, 0, r.Type);
+    /// <summary>Everything that has to be true for the rule to be followed, in words.</summary>
+    public static List<string> Whens(Rule r) => r.When.Where(c => c.Kind != Cond.Always).Select(Describe).Concat(Needs(r).Select(n => Describe(r, n))).ToList();
+    /// <summary>Nothing to check, so it always goes ahead.</summary>
+    public static bool Always(Rule r) => r.When.All(c => c.Kind == Cond.Always) && Acts[r.Do].Needs.Length == 0;
+    /// <summary>Once it is reached, no later rule of its sort ever is.</summary>
+    public static bool Closes(Rule r) => r.On && Always(r) && r.Do != Act.LightFuse;
+
+    /// <summary>
+    /// The word in front of a rule: "If" when it has something to check, "Always" or "Otherwise" when it does not, and "Never" when a rule
+    /// above it already takes every case. Aim rules and Do rules are read separately, so each only looks at its own sort.
+    /// </summary>
+    public static string Lead(IReadOnlyList<Rule> part, int i)
+    {
+        var r = part[i]; bool any = false; for (int k = 0; k < i; k++) { if (!part[k].On || part[k].IsAim != r.IsAim) continue; if (Closes(part[k])) return Always(r) ? "Never" : "If"; any = true; }
+        return !Always(r) ? "If" : any ? "Otherwise" : r.IsAim ? "" : "Always";
     }
+    public static bool Reached(IReadOnlyList<Rule> part, int i) { for (int k = 0; k < i; k++) if (part[k].IsAim == part[i].IsAim && Closes(part[k])) return false; return true; }
+    static string Say(Rule r, string lead) { string a = Fill(ActText(r), r.Value, 0, r.Type) + Kept(r); return lead switch { "If" => "If " + string.Join(" and ", Whens(r)) + ", " + a, "" => Up(a), "Always" => "Always " + a, "Never" => "Never reached: " + a, _ => lead + ", " + a }; }
+    /// <summary>One rule by itself.</summary>
+    public static string Describe(Rule r) => Say(r, !Always(r) ? "If" : r.IsAim ? "" : "Otherwise");
+    /// <summary>A rule as a sentence, in its place among the others.</summary>
+    public static string Describe(IReadOnlyList<Rule> part, int i) => Say(part[i], Lead(part, i));
 }

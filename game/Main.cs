@@ -8,7 +8,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         I = this; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
-        if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{OS.GetProcessId()}.json";
+        if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{(Array.IndexOf(args, "--save") is var keep and >= 0 ? args[keep + 1] : OS.GetProcessId())}.json";
         Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
         if (at < 0) DisplayServer.WindowSetMode(Profile.I.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized);
@@ -17,9 +17,9 @@ public partial class Main : Node
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
-    public void Leave() => Show(_screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());
+    public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());
     /// <param name="again">Another go at the fight just played: no briefing, the clock runs at once.</param>
-    public void Fight(Scenario s, bool again = false) => Show(s.Id == "endless" ? EndlessScreen.Battle(again) : s.Id == "rival" ? RivalScreen.Battle(s) : new BattleScreen(s) { Again = again });
+    public void Fight(Scenario s, bool again = false) => Show(s.Id == "endless" ? EndlessScreen.Battle(again) : s.Id == "rival" ? RivalScreen.Battle(s) : s.Id == Matchup.Id ? new OwnFight(s) { Again = again } : new BattleScreen(s) { Again = again });
     // The packages and the tuning panel open over any screen.
     public override void _UnhandledKeyInput(InputEvent e)
     {

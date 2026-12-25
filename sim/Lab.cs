@@ -9,8 +9,8 @@ public enum LabOrder { Attack, LeftAlone, AsPlayed }
 
 /// <summary>The orders of a fight that was really played, and the tick it ended on.</summary>
 public sealed record Played(IReadOnlyList<(int Tick, Command Cmd)> Log, int End);
-/// <summary>Who runs a package: one of the scenario's squads, from the start (zero) or from the second the player switched it over.</summary>
-public readonly record struct Seat(int Squad, float From);
+/// <summary>Who runs a package: one of the scenario's squads, from the start (zero) or from the second the player switched it over. Below zero, it is for units a plan trains, which belong with the base.</summary>
+public readonly record struct Seat(int Squad, float From) { public bool Trained => From < 0; }
 
 /// <summary>How one lab fight went.</summary>
 public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int Started, int EnemyLeft, int EnemyStarted, float Health, float Seconds);
@@ -18,6 +18,8 @@ public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int 
 /// <summary>What a drill asks for beyond winning.</summary>
 public sealed record Goal(int KeepAlive = 0, float Within = 0)
 {
+    /// <summary>"win with 5 or more left in under 20 seconds."</summary>
+    public string Words => $"win{(KeepAlive > 1 ? $" with {KeepAlive} or more left" : "")}{(Within > 0 ? $" in under {Within:0} seconds" : "")}.";
     public bool Met(bool won, int left, float seconds) => won && left >= KeepAlive && (Within <= 0 || seconds <= Within);
 }
 
@@ -25,10 +27,14 @@ public sealed record Goal(int KeepAlive = 0, float Within = 0)
 public sealed class LabFight
 {
     public readonly Scenario Scenario; public readonly Goal Goal; public LabOrder Order;
-    /// <summary>One for each of the scenario's squads, in the same order, then one for each package a squad was switched to later. <see cref="Seats"/> says whose is whose.</summary>
-    public readonly Package?[] Packages; public readonly Seat[] Seats;
+    /// <summary>One for each of the scenario's squads, in the same order, then one for each package a squad was switched to later and one for each package a plan hands to new units. <see cref="Seats"/> says whose is whose.</summary>
+    public Package?[] Packages { get; private set; } public Seat[] Seats { get; private set; }
     /// <summary>Set for a fight opened after playing it. <see cref="LabOrder.AsPlayed"/> then plays the very same fight.</summary>
     public readonly Played? Played; readonly Dictionary<(int Squad, Package P), int> _seat = new(); readonly HashSet<int> _switched = new();
+    /// <summary>What the base does without being told, in a fight that has one. When set it takes the place of whatever the player ran in the fight as played.</summary>
+    public BuildPlan? Plan { get => _plan; set { _plan = value; Take(value); } } BuildPlan? _plan;
+    /// <summary>Where each package that a plan hands to new units has its place here, by the name the plan uses. Replaced, never changed, because copies of the fight share it.</summary>
+    Dictionary<string, int> _packs = new();
     /// <summary>How far units may start from their usual place, and how late a side may set off, in the varied runs.</summary>
     public const float Shift = 0.6f;
 
@@ -36,7 +42,7 @@ public sealed class LabFight
     {
         Scenario = s; Goal = goal ?? new(); Order = order; Packages = s.Squads.Select(q => q.Package).ToArray(); Seats = s.Squads.Select((_, i) => new Seat(i, 0)).ToArray();
     }
-    LabFight(LabFight from, Package?[] ps) { Scenario = from.Scenario; Goal = from.Goal; Order = from.Order; Packages = ps; Seats = from.Seats; Played = from.Played; _seat = from._seat; _switched = from._switched; }
+    LabFight(LabFight from, Package?[] ps) { Scenario = from.Scenario; Goal = from.Goal; Order = from.Order; Packages = ps; Seats = from.Seats; Played = from.Played; _plan = from._plan; _packs = from._packs; _seat = from._seat; _switched = from._switched; }
     LabFight(Scenario s, Played played, List<Package?> ps, List<Seat> seats, Dictionary<(int, Package), int> seat, HashSet<int> switched) { Scenario = s; Goal = new(); Order = LabOrder.AsPlayed; Packages = ps.ToArray(); Seats = seats.ToArray(); Played = played; _seat = seat; _switched = switched; }
 
     /// <summary>
@@ -46,14 +52,32 @@ public sealed class LabFight
     /// <param name="own">Trades a package from the log for the one to edit.</param>
     public static LabFight AsPlayed(Scenario s, IReadOnlyList<(int Tick, Command Cmd)> log, int end, Tuning t, Func<Package, Package>? own = null)
     {
-        var ps = s.Squads.Select(q => q.Package).ToList(); var seats = s.Squads.Select((_, i) => new Seat(i, 0)).ToList(); var seat = new Dictionary<(int, Package), int>(); var switched = new HashSet<int>(); var mine = new Dictionary<Package, Package>(ReferenceEqualityComparer.Instance);
+        var ps = s.Squads.Select(q => q.Package).ToList(); var seats = s.Squads.Select((_, i) => new Seat(i, 0)).ToList(); var plans = log.Where(x => x.Cmd.Team == 0 && x.Cmd.Plan != null).Select(x => x.Cmd.Plan!).ToList(); var seat = new Dictionary<(int, Package), int>(); var switched = new HashSet<int>(); var mine = new Dictionary<Package, Package>(ReferenceEqualityComparer.Instance);
         // Played through once, because who a package was handed to is only known when the order comes: units may be trained on the way.
-        var run = new LabRun(new LabFight(s, new Played(log, end), ps, seats, seat, switched), t, 0) { Handed = (squad, p, tick) => {
+        LabFight Whole() { var f = new LabFight(s, new Played(log, end), ps, seats, seat, switched); foreach (var p in plans) f.Take(p, own); return f; }
+        var run = new LabRun(Whole(), t, 0) { Handed = (squad, p, tick) => {
             if (squad < 0 || seat.ContainsKey((squad, p))) return; if (!mine.TryGetValue(p, out var live)) mine[p] = live = own?.Invoke(p) ?? p; int at = squad;
-            if (switched.Add(squad)) ps[squad] = live; else { int old = Enumerable.Range(0, ps.Count).FirstOrDefault(i => seats[i].Squad == squad && ReferenceEquals(ps[i], live), -1); if (old >= 0) at = old; else { at = ps.Count; ps.Add(live); seats.Add(new(squad, tick * World.Dt)); } } seat[(squad, p)] = at; } };
-        while (!run.Over && run.W.Tick < end) run.Step();
-        return new(s, new Played(log, end), ps, seats, seat, switched);
+            if (!s.Squads[squad].Kind.IsBuilding() || s.Squads[squad].Kind == UnitKind.Barracks ? switched.Add(squad) : false) ps[squad] = live; else { int old = Enumerable.Range(0, ps.Count).FirstOrDefault(i => seats[i].Squad == squad && ReferenceEquals(ps[i], live), -1); if (old >= 0) at = old; else { at = ps.Count; ps.Add(live); seats.Add(new(squad, tick * World.Dt)); } } seat[(squad, p)] = at; } };
+        while (!run.Over && run.W.Tick < end) run.Step(); return Whole();
     }
+
+    /// <summary>Gives every package the plan hands out a place here, so that it can be read, changed and swapped like any other.</summary>
+    void Take(BuildPlan? plan, Func<Package, Package>? own = null)
+    {
+        int home = Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()); if (home < 0) return;
+        foreach (var l in plan?.Lines ?? [])
+        {
+            if (l.Pack is not { } p || _packs.ContainsKey(p.Name)) continue; int at = Enumerable.Range(0, Seats.Length).FirstOrDefault(i => Seats[i].Trained && Packages[i]?.Name == p.Name, -1);
+            if (at < 0) { at = Packages.Length; Packages = [.. Packages, own?.Invoke(p) ?? p]; Seats = [.. Seats, new(home, -1)]; } _packs = new(_packs) { [p.Name] = at };
+        }
+    }
+    /// <summary>The same plan, handing out the packages as they are here.</summary>
+    public BuildPlan Suit(BuildPlan plan) { var c = plan.Clone(); foreach (var l in c.Lines) if (l.Pack is { } p && _packs.TryGetValue(p.Name, out int at)) { l.Pack = Packages[at]; l.Package = Packages[at]?.Name ?? ""; } return c; }
+    /// <summary>What a package that a plan asks for by name is called here now: changing one of the game's own makes a copy with a new name. Null if the plan's packages are not looked after here.</summary>
+    public string? NameNow(string asked) => _packs.TryGetValue(asked, out int at) ? Packages[at]?.Name ?? "" : null;
+    /// <summary>Places the plan in use hands out, and to which kinds of unit.</summary>
+    public IEnumerable<(int Place, UnitKind[] Kinds)> Trained => (Plan != null ? [Plan] : Order == LabOrder.AsPlayed && Played != null ? Played.Log.Where(x => x.Cmd.Team == 0 && x.Cmd.Plan != null).Select(x => x.Cmd.Plan!) : Enumerable.Empty<BuildPlan>())
+        .SelectMany(p => p.Lines).Where(l => l.On && l.Pack != null && _packs.ContainsKey(l.Pack.Name)).GroupBy(l => _packs[l.Pack!.Name]).OrderBy(g => g.Key).Select(g => (g.Key, g.Select(l => l.Make).Distinct().ToArray()));
     /// <summary>A rough guess at how well a package goes with a kind of unit, for dealing packages out before the player has chosen.</summary>
     public static int Fit(Package p, UnitKind k)
     {
@@ -63,15 +87,18 @@ public sealed class LabFight
     }
     /// <summary>The same fight with other packages, in the order of <see cref="Packages"/>.</summary>
     public LabFight With(Package?[] ps) => new(this, ps);
+    public LabFight With(Package?[] ps, BuildPlan? plan) { var f = new LabFight(this, ps); f.Plan = plan; return f; }
     /// <summary>A copy that is safe to run on another thread while the original is edited. Each place gets a package of its own, so a unit's package also says which place it has.</summary>
-    public LabFight Snapshot() => With(Packages.Select(p => p?.Clone()).ToArray());
+    public LabFight Snapshot() { var f = With(Packages.Select(p => p?.Clone()).ToArray()); f.Plan = Plan?.Clone(); foreach (var l in f.Plan?.Lines ?? []) l.Pack = l.Pack?.Clone(); return f; }
+    /// <summary>The plan the player ran in the fight as played: the last one, if there were several.</summary>
+    public BuildPlan? PlanPlayed => Played?.Log.Where(x => x.Cmd.Team == 0 && (x.Cmd.Plan != null || x.Cmd.Standing != null)).Select(x => x.Cmd.Plan ?? BuildPlan.From(x.Cmd.Standing!)).LastOrDefault();
     public bool FollowsPlayer => Order == LabOrder.AsPlayed && Played != null;
     /// <summary>Where a package from the log is looked up, or minus one to use it as it was.</summary>
     public int SeatOf(int squad, Package p) => _seat.GetValueOrDefault((squad, p), -1);
     /// <summary>The squad starts without this package, because the player only handed it over during the fight.</summary>
     public bool Waits(int squad) => FollowsPlayer && _switched.Contains(squad);
     /// <summary>Two fights with the same text play out the same.</summary>
-    public string Fingerprint() => Order + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }));
+    public string Fingerprint() => Order + "|" + string.Join("|", Packages.Select(p => { if (p == null) return "-"; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); })) + (Plan == null ? "" : "|" + string.Join("|", Plan.Lines.Select(l => PlanText.Describe(l) + l.On + l.X + "," + l.Y + l.Pack?.ToJson())));
 
     Package? PackageFor(Squad s) { for (int i = 0; i < Scenario.Squads.Count; i++) if (ReferenceEquals(Scenario.Squads[i], s)) return Waits(i) ? s.Package : Packages[i]; return s.Package; }
 
@@ -89,13 +116,13 @@ public sealed class LabFight
 /// <summary>One lab fight in progress. The same fight, tuning and seed always play out the same, so any moment can be reached again by replaying up to it.</summary>
 public sealed class LabRun
 {
-    public readonly LabFight Fight; public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next;
+    public readonly LabFight Fight; public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next; readonly int _home;
     /// <summary>Which of the scenario's squads each unit came with, and which of the fight's packages it is running. A trained unit belongs with the building that made it.</summary>
     public readonly Dictionary<int, int> SquadOf = new(), SeatOf = new(); public bool Over => W.Winner >= 0;
     /// <summary>Called when the player's log hands a package to a unit of a squad.</summary>
     internal Action<int, Package, int>? Handed;
 
-    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); Sort(); }
+    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; _home = f.Scenario.Economy ? f.Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()) : -1; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); if (f.Plan != null) W.SetPlan(0, f.Suit(f.Plan)); Sort(); }
     void Sort()
     {
         // Whoever is new stands at the end of the list.
@@ -104,7 +131,7 @@ public sealed class LabRun
         foreach (var u in W.Units) if (u.Id > _known)
         {
             _known = u.Id; if (_placed.Count > 0) { int q = _placed.Dequeue(); if (q >= 0) { SquadOf[u.Id] = q; SeatOf[u.Id] = u.Team == 0 && Fight.Waits(q) ? -1 : q; } continue; }
-            int at = u.Package == null ? -1 : Array.FindIndex(Fight.Packages, p => ReferenceEquals(p, u.Package)); if (at >= 0) { SquadOf[u.Id] = Fight.Seats[at].Squad; SeatOf[u.Id] = at; }
+            int at = u.Package == null ? -1 : Array.FindIndex(Fight.Packages, p => ReferenceEquals(p, u.Package)); if (at >= 0) { SquadOf[u.Id] = Fight.Seats[at].Squad; SeatOf[u.Id] = at; } else if (u.Team == 0 && _home >= 0) SquadOf[u.Id] = _home;
         }
     }
     public void Step()
@@ -123,7 +150,7 @@ public sealed class LabRun
     {
         for (var log = Fight.Played!.Log; _next < log.Count && log[_next].Tick <= W.Tick; _next++)
         {
-            var c = log[_next].Cmd; if (!c.SetsPackage || c.Team != 0) { W.Issue(c); continue; }
+            var c = log[_next].Cmd; if (Fight.Plan != null && c.Team == 0 && (c.Plan != null || c.Standing != null || c.StandingOn != null)) continue; if (!c.SetsPackage || c.Team != 0) { W.Issue(c.Team == 0 && c.Plan != null ? c with { Plan = Fight.Suit(c.Plan) } : c); continue; }
             if (c.Package is not { } p) { foreach (int id in c.Units) SeatOf[id] = -1; W.Issue(c); continue; }
             foreach (int id in c.Units) if (W.Get(id) != null) Handed?.Invoke(SquadOf.GetValueOrDefault(id, -1), p, W.Tick);
             foreach (var g in c.Units.GroupBy(id => Handed != null ? -1 : Fight.SeatOf(SquadOf.GetValueOrDefault(id, -1), p))) { foreach (int id in g) SeatOf[id] = g.Key; W.Issue(c with { Units = g.ToArray(), Package = g.Key < 0 ? p : Fight.Packages[g.Key] }); }

@@ -5,16 +5,21 @@ namespace Macrocraft.Game;
 /// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
 public sealed class Take
 {
-    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was;
+    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was; public readonly string Reason;
     /// <summary>For a "what if": the frame where the packages changed, and what they were before. Minus one for an ordinary run.</summary>
     public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
     public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
         Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); _was = r.Fight.Packages.ToArray(); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
-        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); } Result = r.Result(); SquadOf = r.SquadOf; Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        Guarded = r.W.Protect; void Tell() { string now = r.W.GoalText(); Goal.Add(Goal.Count > 0 && Goal[^1].Text == now && Goal[^1].Risk == r.W.GoalAtRisk ? Goal[^1] : (now, r.W.GoalAtRisk)); } Tell();
+        while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); Tell(); } Result = r.Result(); SquadOf = r.SquadOf; Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        // The same sentence the end of a real fight would show. When nothing stands out there is none, and the lab says so by leaving it out.
+        var story = Story.Of(Rec, t, Result.Won ? 0 : 1, r.W.Protect); r.W.TellGoal(story); Reason = story.Lines.Find(l => !l.StartsWith("It turned") && !l.StartsWith("Time ran out")) ?? "";
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
+    /// <summary>How the goal of the fight stood at each frame, in a fight that has one, and whether it was close to being lost.</summary>
+    public readonly List<(string Text, bool Risk)> Goal = new(); public readonly int Guarded;
     /// <summary>Which of the fight's packages a unit is running at a frame, or minus one for none of them.</summary>
     public int SeatOf(in UnitFrame u) { if (u.Package is not { } p) return SquadOf.TryGetValue(u.Id, out int q) && Fight.Packages[q] == null && _was[q] == null ? q : -1; int at = Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p)); return at >= 0 ? at : Array.FindIndex(_was, x => ReferenceEquals(x, p)); }
     /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>
@@ -22,31 +27,32 @@ public sealed class Take
 }
 
 /// <summary>A window onto a lab run, with its own small 3D world, so two can play next to each other.</summary>
-public partial class LabView : Control
+public partial class LabView : Control, IStage
 {
     readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
-    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1;
+    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1, Edits = -1;
+    Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
     /// <summary>The player clicked a unit, or empty ground (zero).</summary>
     public event Action<int>? Clicked;
 
     public LabView()
     {
-        ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new Marks(this)).Full());
+        ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new Marks(this)).Full()); _goalBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 10, 3)); AddChild(_goalBox.With(_goal)); _goalBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop); _goalBox.GrowHorizontal = GrowDirection.Both; _goalBox.OffsetTop = _goalBox.OffsetBottom = 50;
     }
 
     public void Load(Take t)
     {
-        if (_for != t.Fight.Scenario) { _view?.QueueFree(); _port.AddChild(_view = new BattleView()); _view.SetUp(t.Fight.Scenario); _for = t.Fight.Scenario; _snap = true; }
-        Take = t; Seek(0); _snap = true;
+        if (_for != t.Fight.Scenario) { _view?.QueueFree(); _port.AddChild(_view = new BattleView()); _view.SetUp(t.Fight.Scenario); _for = t.Fight.Scenario; _snap = true; _aims?.QueueFree(); _aims = null; }
+        Take = t; Seek(0); _snap = true; if (_aims == null && (_for.HasObjective || t.Guarded != 0)) { AddChild(_aims = new GoalMarks(this)); MoveChild(_aims, _marks.GetIndex()); }
     }
     public void Seek(int at) { if (Take == null) return; At = Math.Clamp(at, 0, Take.Last); _prev = _now = Take.Rec.Frames[At]; _view!.Reset(); }
     /// <summary>One simulation step forward. False at the end.</summary>
     public bool Step() { if (Take == null || At >= Take.Last) { _prev = _now; return false; } _prev = _now; _now = Take.Rec.Frames[++At]; _view!.Play(_now, Sound); return true; }
-    public Frame? Now => _now; public Vector2 OnScreen(V2 p) => _view!.Screen(p, .5f);
+    public Frame? Now => _now; public Vector2 OnScreen(V2 p, float high = .5f) => _view!.Screen(p, high);
 
     public void Render(float k, float dt, float real)
     {
-        if (_view == null || _now == null) return; Follow(real); _view.Selected.Clear(); if (Picked != 0) _view.Selected.Add(Picked); _view.Draw(_prev!, _now, k, dt, true); _marks.QueueRedraw();
+        if (_view == null || _now == null) return; Follow(real); _view.Selected.Clear(); if (Picked != 0) _view.Selected.Add(Picked); _view.Draw(_prev!, _now, k, dt, true); _marks.QueueRedraw(); var (aim, risk) = Take!.Goal[At]; if (_goal.Text != aim) { _goal.Text = aim; _goalBox.Visible = aim != ""; _goalBox.ResetSize(); } _goal.AddThemeColorOverride("font_color", risk ? Ui.Accent : Ui.Text);
     }
 
     /// <summary>Keeps everyone still fighting in the picture.</summary>
@@ -70,23 +76,29 @@ public partial class LabView : Control
         else return; AcceptEvent();
     }
 
-    static string Short(string s) { int i = s.IndexOf(','); return i < 0 ? s : s[..i]; }
 
     /// <summary>Health bars, and what each unit is doing in words. Neighbours doing the same thing share one label.</summary>
     sealed partial class Marks : Control
     {
         readonly LabView _v; public Marks(LabView v) { _v = v; MouseFilter = MouseFilterEnum.Ignore; }
         sealed class Tag { public string S = ""; public int Team, N; public Vector2 Sum; public float Top = 1e9f; public bool Hot; public Vector2 Mid => Sum / N; }
+        /// <summary>The distance being changed, drawn round the unit it matters to most: the one asked about, or the one nearest to an enemy.</summary>
+        void Reach(Frame f, float far, Font font)
+        {
+            var us = f.Units.Where(u => _v.Take!.SquadOf.GetValueOrDefault(u.Id, -1) == _v.Edits).ToList(); if (us.Count == 0) return; float Gap(UnitFrame u) => f.Units.Where(e => e.Team != u.Team).Select(e => V2.Distance(e.Pos, u.Pos) - e.Radius).DefaultIfEmpty(99).Min();
+            int at = us.FindIndex(u => u.Id == _v.Picked); if (at < 0) at = us.IndexOf(us.MinBy(Gap)); var one = us[at]; float r = far + one.Radius; var p = new Vector2[65]; for (int i = 0; i < p.Length; i++) { float a = i * Mathf.Tau / 64; p[i] = _v.OnScreen(one.Pos + new V2(MathF.Cos(a), MathF.Sin(a)) * r, .03f); }
+            DrawColoredPolygon(p[..^1], Ui.Accent with { A = .10f }); DrawPolyline(p, Ui.Accent with { A = .9f }, 2, true); string s = NumberChip.Text(far); var q = p.MinBy(x => x.Y); DrawString(font, q + new Vector2(-font.GetStringSize(s, HorizontalAlignment.Left, -1, 18).X / 2, -5), s, HorizontalAlignment.Left, -1, 18, Ui.Accent);
+        }
         public override void _Draw()
         {
-            var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>();
+            var f = _v._now; var view = _v._view; if (f == null || view == null) return; var font = ThemeDB.FallbackFont; var tags = new List<Tag>(); if (NumberChip.Hot is { Distance: true } far) Reach(f, far.Value, font);
             foreach (var u in f.Units)
             {
                 if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
                 if (share < .999f || u.Id == _v.Picked) { DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs); }
                 if (u.ShellComing) DrawString(font, p + new Vector2(-4, -4), "!", HorizontalAlignment.Left, -1, 24, Ui.Accent);
-                if (!_v.Labels || !new Rect2(Vector2.Zero, Size).Grow(12).HasPoint(p) || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;
-                var act = u.Package[u.Part][u.Rule].Do; string s = act is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Vel.LengthSquared() > .1f && u.Phase == Phase.Ready ? "move in to shoot" : Short(RuleText.DescribeAct(u.Package[u.Part][u.Rule])); bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
+                if (!_v.Labels || !new Rect2(Vector2.Zero, Size).Grow(12).HasPoint(p) || (u.Team == 1 && !_v.EnemyLabels)) continue;
+                string s = Words.Doing(u, _v.Take!.Tuning); if (s == "") continue; bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
             }
             var placed = new List<Rect2>();
             foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))
@@ -109,7 +121,8 @@ public partial class Timeline : Control
     {
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b) { _held = b.Pressed; if (_held) Go(b.Position.X); AcceptEvent(); } else if (e is InputEventMouseMotion m && _held) Go(m.Position.X);
     }
-    void Go(float x) => Sought?.Invoke((int)(Math.Clamp(x / Size.X, 0, 1) * Last));
+    // The last few pixels are the end itself, where the result is shown.
+    void Go(float x) => Sought?.Invoke(x > Size.X - 6 ? Last : (int)(Math.Clamp(x / Size.X, 0, 1) * Last));
     public override void _Draw()
     {
         float w = Size.X, h = Size.Y; DrawStyleBox(Ui.Box(Ui.Theirs.Darkened(.72f), 0, 4), new(0, 0, w, h)); if (A == null) return; int last = Math.Max(1, Last); float X(int i) => w * i / last;
@@ -127,6 +140,13 @@ public partial class RunGrid : Control
 {
     IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20, Sq = 17; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
     public RunGrid() { CustomMinimumSize = new(Cols * Sq, 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    static Color Good => Ui.Good.Darkened(.35f); static Color Half => Ui.Accent.Darkened(.3f); static Color Bad => Ui.Theirs.Darkened(.15f);
+    /// <summary>What the colours of the squares mean.</summary>
+    public static Control Key(bool goal)
+    {
+        (string S, Color C)[] all = goal ? [("met the goal", Good), ("won, but missed it", Half), ("lost", Bad)] : [("won", Good), ("lost", Bad)]; var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6);
+        foreach (var (s, c) in all) { row.AddChild(new ColorRect { Color = c, CustomMinimumSize = new(11, 11), SizeFlagsVertical = SizeFlags.ShrinkCenter }); var l = Ui.Label(s, 15, Ui.Dim); l.CustomMinimumSize = new(l.GetMinimumSize().X + 10, 0); row.AddChild(l); } return row;
+    }
     public void Show(IReadOnlyList<LabResult> r) { _r = r; QueueRedraw(); }
     int Hit(Vector2 p) { int i = (int)(p.Y / Sq) * Cols + (int)(p.X / Sq); return p.X < 0 || p.X >= Cols * Sq || i < 0 || i >= _r.Count ? -1 : i; }
     public override void _GuiInput(InputEvent e)
@@ -138,7 +158,7 @@ public partial class RunGrid : Control
     {
         for (int i = 0; i < Total; i++)
         {
-            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Ui.Good.Darkened(.35f) : _r[i].Won ? Ui.Accent.Darkened(.3f) : Ui.Theirs.Darkened(.15f); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Good : _r[i].Won ? Half : Bad; DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
         }
     }
 }

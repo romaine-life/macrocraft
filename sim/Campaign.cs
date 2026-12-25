@@ -65,7 +65,7 @@ public static class Campaign
         Id = "short-leash", Title = "Short leash", Width = 46, Height = 32, Table = TableTop.Desert, CanEdit = true,
         Brief = "The package you're given backs off far too late. Open it and change one number.",
         Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
-        Lesson = "Raise the distance in \"back away until\". Too short and they catch you. Too long and you stop shooting.",
+        Lesson = "Raise the number in \"any enemy is closer than\". Too low and they catch you. Too high and you stop shooting.",
         Given = { Packages.TimidKite() },
         Squads = { new(0, UnitKind.Rifle, 9, 14, 16) { Group = 1 }, new(1, UnitKind.Brawler, 8, 40, 16) { Attack = new(12, 16), Delay = 2, Package = Packages.Chaser() } },
     };

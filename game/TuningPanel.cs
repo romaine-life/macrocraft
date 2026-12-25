@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>Every tunable number in the game, in one place. F10 opens it from anywhere.</summary>
 public partial class TuningPanel : CanvasLayer
 {
-    static TuningPanel? _open; readonly VBoxContainer _rows = new(); readonly VBoxContainer _groups = new(); readonly Label _count = Ui.Label("", 18, Ui.Dim); string _find = "", _group = "Battle"; bool _onlyChanged, _was; string _before = ""; readonly List<(TuningEntry E, Action Refresh)> _live = new(); LineEdit _search = null!;
+    static TuningPanel? _open; readonly VBoxContainer _rows = new(); readonly VBoxContainer _groups = new(); readonly Label _count = Ui.Label("", 18, Ui.Dim); string _find = "", _group = "Battle"; bool _onlyChanged, _was; string _before = ""; readonly List<(TuningEntry E, Action Refresh)> _live = new(); LineEdit _search = null!; Button _reset = null!;
     public static bool Showing => _open != null;
     public static void Toggle() { if (_open != null) _open.Shut(); else Main.I.AddChild(_open = new TuningPanel()); }
 
@@ -12,8 +12,8 @@ public partial class TuningPanel : CanvasLayer
     {
         Layer = 90; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _before = Profile.Tuning.ToJson(); var back = new ColorRect { Color = new(.03f, .04f, .05f, .8f), Theme = Ui.Theme }; AddChild(back.Full()); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(24)); back.AddChild(card.Full()); card.OffsetLeft = 250; card.OffsetRight = -250; card.OffsetTop = 28; card.OffsetBottom = -28;
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 14); card.AddChild(page); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Tuning", 32), Ui.Label("Every number in the game. Changes apply to the next fight or lab run, for both sides.", 18, Ui.Dim)), new IconBtn(Glyph.Close, "Close (F10)", Shut, 42)));
-        _search = new LineEdit { PlaceholderText = "Search, for example: rifle reload", ClearButtonEnabled = true }.Fill(); _search.TextChanged += s => { _find = s.Trim(); Fill(); }; var only = new CheckButton { Text = "Only changed", FocusMode = Control.FocusModeEnum.None }; only.Toggled += on => { _onlyChanged = on; Fill(); }; page.AddChild(new HBoxContainer().With(_search, only, _count, Ui.Btn("Reset all", ResetAll)));
-        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 22); page.AddChild(body); _groups.CustomMinimumSize = new(210, 0); _groups.AddThemeConstantOverride("separation", 2); body.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(_groups)); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 16); _rows.AddThemeConstantOverride("separation", 4); body.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.Fill().With(pad.With(_rows.Fill()))); Fill(); _search.GrabFocus();
+        _search = new LineEdit { PlaceholderText = "Search, for example: rifle reload", ClearButtonEnabled = true }.Fill(); _search.TextChanged += s => { _find = s.Trim(); Fill(); }; var only = new CheckButton { Text = "Only changed", FocusMode = Control.FocusModeEnum.None }; only.Toggled += on => { _onlyChanged = on; Fill(); }; page.AddChild(new HBoxContainer().With(_search, only, _count, _reset = Ui.Btn("Reset all", ResetAll)));
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 22); page.AddChild(body); _groups.AddThemeConstantOverride("separation", 6); var side = new MarginContainer().Fill(); side.AddThemeConstantOverride("margin_right", 12); body.AddChild(new ScrollContainer { CustomMinimumSize = new(226, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(side.With(_groups.Fill()))); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 16); _rows.AddThemeConstantOverride("separation", 4); body.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.Fill().With(pad.With(_rows.Fill()))); Fill(); _search.GrabFocus();
     }
     static bool IsChanged(TuningEntry e) => MathF.Abs(e.Get() - e.Default) > e.Step * .01f;
     static string Num(float v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
@@ -26,7 +26,7 @@ public partial class TuningPanel : CanvasLayer
         var words = _find.Split(' ', StringSplitOptions.RemoveEmptyEntries); var show = all.Where(e => (!_onlyChanged || IsChanged(e)) && (words.Length > 0 ? words.All(w => (e.Group + " " + e.Label).Contains(w, StringComparison.OrdinalIgnoreCase)) : _onlyChanged || e.Group == _group)).ToList(); string last = "";
         foreach (var e in show) { if (e.Group != last) { last = e.Group; _rows.AddChild(Ui.Label(e.Group, 23)); } Row(e); } if (show.Count == 0) _rows.AddChild(Ui.Label(_onlyChanged ? "Nothing has been changed." : "Nothing matches that search.", 19, Ui.Dim)); Count();
     }
-    void Count() { int n = Profile.Tuning.Entries().Count(IsChanged); _count.Text = n == 0 ? "Nothing changed" : $"{n} changed"; _count.AddThemeColorOverride("font_color", n == 0 ? Ui.Dim : Ui.Accent); }
+    void Count() { int n = Profile.Tuning.Entries().Count(IsChanged); _count.Text = n == 0 ? "Nothing changed" : $"{n} changed"; _count.AddThemeColorOverride("font_color", n == 0 ? Ui.Dim : Ui.Accent); _reset.Disabled = n == 0; }
 
     void Row(TuningEntry e)
     {
@@ -36,7 +36,7 @@ public partial class TuningPanel : CanvasLayer
         s.ValueChanged += x => { e.Set((float)x); Now(); }; s.DragEnded += _ => Heads(); Now();
     }
     // Refreshing the group list alone keeps the slider under the mouse alive.
-    void Heads() { var all = Profile.Tuning.Entries().GroupBy(e => e.Group).ToList(); for (int i = 0; i < all.Count && i < _groups.GetChildCount(); i++) { int n = all[i].Count(IsChanged); var b = (Button)_groups.GetChild(i); b.Text = all[i].Key + (n > 0 ? $"  ({n})" : ""); if (n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); } }
+    void Heads() { var all = Profile.Tuning.Entries().GroupBy(e => e.Group).ToList(); for (int i = 0; i < all.Count && i < _groups.GetChildCount(); i++) { int n = all[i].Count(IsChanged); var b = (Button)_groups.GetChild(i); b.Text = all[i].Key + (n > 0 ? $"  ({n})" : ""); if (n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); else if (all[i].Key != _group) b.RemoveThemeColorOverride("font_color"); } }
 
     void Shut() { _open = null; GetTree().Paused = _was; Profile.Save(); if (Profile.Tuning.ToJson() != _before && Main.I.Current is LabScreen lab) lab.Retuned(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F10 }) { GetViewport().SetInputAsHandled(); Shut(); } }

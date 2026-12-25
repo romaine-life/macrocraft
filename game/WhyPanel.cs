@@ -43,7 +43,7 @@ public partial class WhyPanel : PanelContainer
             if (p[part].Count == 0 || (part != Part.Reflexes && part != th.Reading)) continue; v.AddChild(new HSeparator()); v.AddChild(Ui.Label(RuleGuide.PartTitle(part), 19));
             for (int i = 0; i < p[part].Count; i++)
             {
-                var r = p[part][i]; var t = th[part][i]; bool hot = t.Verdict is Verdict.Followed or Verdict.Picked; string s = RuleText.Describe(r); if (i == 0 && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; v.AddChild(Ui.Label($"{i + 1}. {s}", 17, t.Verdict == Verdict.Off ? Ui.Dim : hot ? Ui.Accent : Ui.Text, true));
+                var r = p[part][i]; var t = th[part][i]; bool hot = t.Verdict is Verdict.Followed or Verdict.Picked; v.AddChild(Ui.Label($"{i + 1}. {RuleText.Describe(p[part], i)}", 17, t.Verdict == Verdict.Off ? Ui.Dim : hot ? Ui.Accent : Ui.Text, true));
                 foreach (var row in Rows(r, t)) v.AddChild(row); if (t.Why != "" && t.Verdict != Verdict.NotReached) v.AddChild(Ui.Label("     " + t.Why, 16, Tint(t.Verdict), true));
             }
         }
@@ -53,12 +53,12 @@ public partial class WhyPanel : PanelContainer
     /// <summary>One line for each condition of a rule: a tick or a cross, and the value it looked at.</summary>
     public static IEnumerable<Control> Rows(Rule r, RuleTruth t)
     {
-        bool many = r.When.Count(c => c.Kind != Cond.Always) > 1;
-        for (int i = 0; i < t.Conds.Length && i < r.When.Count; i++)
+        var needs = RuleText.Needs(r); int all = r.When.Count + needs.Length; bool many = all - r.When.Count(c => c.Kind == Cond.Always) > 1;
+        for (int i = 0; i < t.Conds.Length && i < all; i++)
         {
-            if (r.When[i].Kind == Cond.Always) continue; var c = t.Conds[i]; var tint = c.Holds ? Ui.Good : Ui.Bad; var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 6);
+            if (i < r.When.Count && r.When[i].Kind == Cond.Always) continue; string says = i < r.When.Count ? RuleText.Describe(r.When[i]) : RuleText.Describe(r, needs[i - r.When.Count]); var c = t.Conds[i]; var tint = c.Holds ? Ui.Good : Ui.Bad; var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 6);
             var mark = new Control { CustomMinimumSize = new(20, 20), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore }; mark.Draw += () => IconBtn.Paint(mark, c.Holds ? Glyph.Tick : Glyph.Cross, new(10, 12), 6, tint); row.AddChild(mark);
-            row.AddChild(Ui.Label($"{(many ? RuleText.Describe(r.When[i]) + ": " : c.Holds ? "Yes, " : "No, ")}{c.Now}", 16, tint, true).Fill()); ((Control)row.GetChild(1)).CustomMinimumSize = new(280, 0); yield return row;
+            row.AddChild(Ui.Label($"{(many ? says + ": " : c.Holds ? "Yes, " : "No, ")}{c.Now}", 16, tint, true).Fill()); ((Control)row.GetChild(1)).CustomMinimumSize = new(280, 0); yield return row;
         }
     }
 }

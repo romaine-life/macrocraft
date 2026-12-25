@@ -1,0 +1,65 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>One package against a range of enemies: where it is strong, where it is weak, and how much of that is the package's doing. Clicking a row opens that fight.</summary>
+public partial class AllRoundCard : VBoxContainer
+{
+    static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Keg, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer, UnitKind.Decoy];
+    /// <summary>What each package scored last time, and the time before its latest change.</summary>
+    static readonly Dictionary<(string, UnitKind), (string Print, int[] Rates, int[]? Before)> Known = new();
+
+    readonly Package _p; readonly Modal _m; UnitKind _kind; AllRound _t = null!; int _drawn = -1; bool _kept; int[]? _was; string _print = ""; readonly HBoxContainer _who = new(); readonly VBoxContainer _rows = new(); readonly Label _say = Ui.Label("", 20, null, true), _foot = Ui.Label("", 17, Ui.Dim, true); readonly List<(Bar Bar, Label Rate, Label Was)> _cells = new();
+
+    public static void Open(Node host, Package p, UnitKind? kind)
+    {
+        var m = new Modal($"{p.Name}, against everyone", $"Every fight costs both sides about the same. {AllRound.Runs} varied starts each.", 1260); var c = new AllRoundCard(p, kind is { } k && Kinds.Contains(k) ? k : AllRound.For(p), m); m.Body.AddChild(c); m.Closed += () => c._t.Cancel(); m.On(host);
+    }
+    AllRoundCard(Package p, UnitKind kind, Modal m) { (_p, _kind, _m) = (p, kind, m); AddThemeConstantOverride("separation", 12); }
+
+    public override void _Ready()
+    {
+        _who.AddThemeConstantOverride("separation", 6); _rows.AddThemeConstantOverride("separation", 4); _say.CustomMinimumSize = new(1200, 58); _say.VerticalAlignment = VerticalAlignment.Center; this.With(_who, _rows, _say, _foot); Start();
+    }
+
+    void Start()
+    {
+        _t?.Cancel(); _t = new AllRound(_kind, _p, Profile.Tuning); _drawn = -1; _kept = false; _cells.Clear(); _who.Clear(); _rows.Clear(); var bare = _p.Clone(); bare.Name = bare.Note = ""; _print = bare.ToJson() + Profile.Tuning.ToJson(); _was = Known.TryGetValue((_p.Name, _kind), out var old) ? old.Print == _print ? old.Before : old.Rates : null;
+        var by = Ui.Label("Run by", 18, Ui.Dim); by.SizeFlagsVertical = SizeFlags.ShrinkCenter; _who.AddChild(by); foreach (var k in Kinds) { var x = k; var b = new Button { CustomMinimumSize = new(54, 54), FocusMode = FocusModeEnum.None, TooltipText = Plural(k) }; b.SetMeta("says", "Run by " + RuleText.TypeNames(k)); if (k == _kind) Skin.On(b); b.Pressed += () => { Sfx.Play("click"); if (_kind == x) return; _kind = x; Start(); }; var pic = Ui.Portrait(k, 0, 42); b.AddChild(pic); pic.Position = new(6, 6); _who.AddChild(b); }
+        var ours = Ui.Label("  " + string.Join(" and ", _t.Rows[0].Fight.Ours.Select(e => $"{e.Count} {(e.Count == 1 ? e.Kind.ToString().ToLowerInvariant() : RuleText.TypeNames(e.Kind))}")), 20); ours.SizeFlagsVertical = SizeFlags.ShrinkCenter; _who.AddChild(ours);
+        bool open = Main.I.Current is not BattleScreen; foreach (var r in _t.Rows) _rows.AddChild(Row(r, open)); _foot.Text = $"The white line is the same units with no package.{(_was != null ? " \"Was\" is this package before you changed it." : "")}{(open ? " Click a row to open that fight and work on it." : "")}";
+    }
+    static string Plural(UnitKind k) { string s = RuleText.TypeNames(k); return char.ToUpperInvariant(s[0]) + s[1..]; }
+
+    Button Row(AllRound.Row r, bool open)
+    {
+        var b = new Button { FocusMode = FocusModeEnum.None, CustomMinimumSize = new(0, 46), Disabled = !open, MouseDefaultCursorShape = open ? CursorShape.PointingHand : CursorShape.Arrow }; b.SetMeta("says", r.Foe.Name); foreach (var s in new[] { "normal", "disabled" }) b.AddThemeStyleboxOverride(s, Ui.Box(Ui.Raised, 4, 3, Ui.Line)); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Hover, 4, 3, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Go(r); };
+        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 12); b.AddChild(h.Full()); h.OffsetLeft = 8; h.OffsetRight = -14; var who = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(134, 0) }; who.AddThemeConstantOverride("separation", 5);
+        foreach (var e in r.Fight.Theirs) { who.AddChild(Ui.Portrait(e.Kind, 1, 36)); var n = Ui.Label(e.Count.ToString(), 18, Ui.Dim); n.CustomMinimumSize = new(24, 0); n.SizeFlagsVertical = SizeFlags.ShrinkCenter; who.AddChild(n); }
+        Label Cell(string s, float w, int size, Color c, HorizontalAlignment al) { var l = Ui.Label(s, size, c); l.CustomMinimumSize = new(w, 0); l.HorizontalAlignment = al; l.SizeFlagsVertical = SizeFlags.ShrinkCenter; l.MouseFilter = MouseFilterEnum.Ignore; return l; }
+        var bar = new Bar { SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new(300, 20), MouseFilter = MouseFilterEnum.Ignore }.Fill(); var rate = Cell("", 66, 21, Ui.Text, HorizontalAlignment.Right); var was = Cell("", 84, 17, Ui.Dim, HorizontalAlignment.Left); h.With(who, Cell(char.ToUpperInvariant(r.Foe.Name[0]) + r.Foe.Name[1..], 270, 19, Ui.Text, HorizontalAlignment.Left), bar, rate, was); _cells.Add((bar, rate, was)); return b;
+    }
+
+    public override void _Process(double dt)
+    {
+        if (_t.Error is { } e) { GD.PushError(e.ToString()); return; } if (_t.Done == _drawn) return; _drawn = _t.Done; bool done = _drawn == _t.Total;
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            var r = _t.Rows[i]; var (bar, rate, was) = _cells[i]; if (r.N == 0) continue; int pc = (int)MathF.Round(r.Rate * 100); var c = r.Rate >= .6f ? Ui.Good : r.Rate >= .4f ? Ui.Accent : Ui.Bad; (bar.Rate, bar.Bare, bar.Tint) = (r.Rate, r.BareRate, done ? c : c.Darkened(.25f)); bar.QueueRedraw(); rate.Text = $"{pc}%"; rate.AddThemeColorOverride("font_color", done ? c : Ui.Dim);
+            if (done && _was != null) { was.Text = _was[i] == pc ? "same" : $"was {_was[i]}%"; was.AddThemeColorOverride("font_color", pc > _was[i] + 10 ? Ui.Good : pc < _was[i] - 10 ? Ui.Bad : Ui.Dim); }
+        }
+        _say.Text = done ? _t.Verdict() : $"Playing: {_drawn} of {_t.Total} fights..."; _say.AddThemeColorOverride("font_color", done ? Ui.Text : Ui.Dim);
+        if (done && !_kept) { _kept = true; Known[(_p.Name, _kind)] = (_print, _t.Rows.Select(r => (int)MathF.Round(r.Rate * 100)).ToArray(), _was); }
+    }
+
+    /// <summary>Opens the fight of one row in the lab, with the very package that was tested, so a change there is a change to it.</summary>
+    void Go(AllRound.Row r)
+    {
+        var x = AllRound.Setup(_kind, _p, r.Foe, Profile.Tuning); Profile.I.Matchup = x.ToJson(); Profile.Save(); _m.Close(); PackagesScreen.Hide(); Main.I.Show(new LabScreen(x.Build()));
+    }
+
+    sealed partial class Bar : Control
+    {
+        public float Rate, Bare; public Color Tint = Ui.Dim;
+        public override void _Draw() { DrawRect(new(0, 3, Size.X, Size.Y - 6), Ui.Inset); DrawRect(new(0, 3, Size.X * Rate, Size.Y - 6), Tint with { A = .75f }); foreach (float q in new[] { .25f, .5f, .75f }) DrawLine(new(Size.X * q, 3), new(Size.X * q, Size.Y - 3), new(0, 0, 0, .35f), 1); float x = Math.Clamp(Size.X * Bare, 1, Size.X - 1); DrawLine(new(x, 0), new(x, Size.Y), Colors.White, 2); }
+    }
+}

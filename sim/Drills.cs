@@ -13,6 +13,8 @@ public sealed record Drill(string Id, string Title, string Idea, string[] Hints,
         bool own = false; for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; else own |= Taught(i) && Rules(used[i]) != Rules(Answer); return own;
         static string Rules(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
     }
+    /// <summary>The same fight without the package, for the player to give every order.</summary>
+    public Scenario ByHand() => new() { Id = "hand-" + Id, Title = Title, Brief = $"No package this time, so every order is yours. Goal: {Goal.Words}", Width = Scenario.Width, Height = Scenario.Height, Walls = Scenario.Walls, TimeLimit = Scenario.TimeLimit, Squads = Scenario.Squads.Select((s, i) => s.Team == 0 && s.Group == 0 ? s with { Group = i + 1 } : s).ToList() };
 }
 
 public static partial class Drills
@@ -29,24 +31,34 @@ public static partial class Drills
 
     /// <summary>Share of varied runs a package must pass to count as dependable.</summary>
     public const float Sturdy = 0.8f;
-    public static readonly IReadOnlyList<Drill> All = [.. Make(), .. Abilities()];
+    /// <summary>What the drills are about, in the order they are best taken.</summary>
+    public static readonly (string Title, string Note, string[] Ids)[] Chapters =
+    [
+        ("Distance", "How far to stand, and who gets to choose.", ["step-back", "catch-kiter", "cannot-outrun", "shield-wall"]),
+        ("Choosing", "Whom to shoot, whom to run from, and when to wait.", ["decoy", "focus", "fight-or-run", "wait-for-the-rest"]),
+        ("Together", "Where everyone stands matters more than how hard they hit.", ["every-side", "split", "lead-them-on"]),
+        ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside"]),
+        ("Specialists", "Units with a trick of their own.", ["past-the-shield", "kegs-apart", "one-patient", "lights-out"]),
+    ];
+    static List<Drill> Sorted() { var all = Make().Concat(Abilities()).ToList(); var order = Chapters.SelectMany(c => c.Ids).ToList(); return all.OrderBy(d => order.IndexOf(d.Id) is var i and >= 0 ? i : 999).ToList(); }
+    public static readonly IReadOnlyList<Drill> All = Sorted();
 
     static List<Drill> Make() =>
     [
         new("step-back", "Step back between shots", "A rifle that stands still reloads slowly. Moving between shots fixes that and keeps the brawlers off you.",
-            ["What should a rifle do while its weapon is reloading?", "Add a rule above the shooting rule: if my weapon is reloading, back away."],
+            ["What should a rifle do while its weapon is reloading?", "Add the Do rule \"back away\", then give it the condition \"my weapon is reloading\".", "Try a distance of about 4.5: too far for them to hit you, near enough to keep shooting."],
             S("step-back", "Step back between shots", 40, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Brawler, 5, 28, 13)), new(6),
             P("Stand and shoot", "Shoots the nearest enemy and never moves.", R(Act.AimNearest), R(Act.Shoot)),
             P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))),
 
         new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots. If you only shoot, they choose the distance. Close it while you reload.",
-            ["Your rifles have nothing to do while they reload.", "Add a rule above the shooting rule: if my weapon is reloading, close in until 2 apart."],
+            ["Your rifles have nothing to do while they reload.", "Add the Do rule \"close in\", then give it the condition \"my weapon is reloading\".", "Get close enough that they cannot slip out of range: about 2."],
             S("catch-kiter", "Catch a unit that keeps backing off", 44, 26, [], Us(UnitKind.Rifle, 8, 9, 13), Foe(UnitKind.Rifle, 8, 28, 13, Packages.Kite())), new(2),
             P("Stand and shoot", "Shoots the nearest enemy.", R(Act.AimNearest), R(Act.Shoot)),
             P("Close in", "Steps forward while reloading.", R(Act.AimWeakest), V(Act.Chase, 2f, C(Cond.Reloading)), R(Act.Shoot))),
 
         new("shield-wall", "Get around the shields", "A shield stops most of a shot from the front, but shieldbearers turn slowly. Backing off is not enough in a small arena.",
-            ["Blue sparks are blocked shots. Watch how many there are.", "Shoot from behind: circle behind the target first.", "Keep a rule that backs away when one gets very close, or you will be caught while circling."],
+            ["Blue sparks are blocked shots. Watch how many there are.", "Attack from behind: add the Do rule \"circle behind the target\".", "Now back away less, or you never get round. Click \"my weapon is reloading\" to remove it, then bring 4.5 down to about 1.5."],
             S("shield-wall", "Get around the shields", 26, 16, [], Us(UnitKind.Rifle, 8, 7, 8), Foe(UnitKind.Shieldbearer, 5, 18, 8) with { Attack = new(6, 8) }), new(6),
             P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)),
             P("Get around", "Circles behind before shooting.", R(Act.AimNearest), V(Act.BackAway, 1.5f), R(Act.Flank), R(Act.Shoot))),
@@ -58,19 +70,43 @@ public static partial class Drills
             Reflex(P("Read the shells", "Dodges until they start aiming ahead.", R(Act.AimNearest), R(Act.ShootStraight)), R(Act.HoldStill, C(Cond.ShellComing), C(Cond.EnemyLedInARow, 1)), R(Act.Dodge, C(Cond.ShellComing)))),
 
         new("decoy", "Leave the decoy alone", "To your rules a decoy looks like a badly hurt lobber: the best target on the field. It cannot hurt you.",
-            ["Which of your rules would pick a decoy?", "Aim at the units that are really shooting."],
+            ["Which of your rules would pick a decoy?", "Aim at the units that are really shooting.", "Change the Aim rule to \"aim at one kind first\", and choose rifles."],
             S("decoy", "Leave the decoy alone", 44, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Decoy, 3, 24, 13), Foe(UnitKind.Rifle, 6, 29, 13)), new(5),
             P("Shoot the weak", "Goes for whoever has least health.", R(Act.AimWeakest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot)),
             P("Rifles first", "Ignores the bait.", T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot))),
 
-        new("stop-running", "Know when to stop running", "Backing away is safe but slow. Once they are few, stand and finish it.",
-            ["Win sooner without losing more.", "Only back away while there are enough of them to be a threat.", "Add 'three or more enemies are within' to the rule that backs away."],
-            S("stop-running", "Know when to stop running", 40, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Brawler, 6, 28, 13)), new(5, 20),
-            P("Always running", "Keeps far away the whole time.", R(Act.AimNearest), V(Act.BackAway, 7f), R(Act.Shoot)),
-            P("Run, then finish", "Stops backing off when few are left.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.EnemiesSeen, 3, null, 10)), V(Act.Chase, 3f, C(Cond.Reloading)), R(Act.Shoot))),
+        new("cannot-outrun", "Some you cannot outrun", "Runners are faster than you, and hit much harder when you turn your back on them. Stepping away is just what they want.",
+            ["Watch who the runners are hitting: whoever is walking away.", "You still have to move between shots, or you reload slowly. Just not away from them.", "Take out \"back away\", and add the Do rule \"close in\" with the condition \"my weapon is reloading\". Set its distance to 0."],
+            S("cannot-outrun", "Some you cannot outrun", 40, 26, [], Us(UnitKind.Rifle, 10, 10, 13), Foe(UnitKind.Runner, 12, 30, 13)), new(5),
+            P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)),
+            P("Step in", "Steps toward them while reloading.", R(Act.AimNearest), V(Act.Chase, 0, C(Cond.Reloading)), R(Act.Shoot))),
+
+        new("fight-or-run", "Fight some, run from others", "Runners first, then brawlers. You cannot outrun a runner, and you should not stand next to a brawler. One package has to handle both.",
+            ["Which of the two can you outrun?", "Step back from brawlers only: give that rule the condition \"any enemy is closer than\", then click \"any enemy\" and choose brawlers.", "For everyone else, put \"close in\" below it, with the condition \"my weapon is reloading\" and a distance of 0."],
+            S("fight-or-run", "Fight some, run from others", 40, 26, [], Us(UnitKind.Rifle, 9, 10, 13), Foe(UnitKind.Runner, 10, 30, 13), Foe(UnitKind.Brawler, 4, 34, 13) with { At = 10 }), new(4),
+            P("Step back", "Backs off from everyone while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)),
+            P("Know who it is", "Backs off from brawlers, and closes in on the rest.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.EnemyWithin, 4.5f, UnitKind.Brawler)), V(Act.Chase, 0, C(Cond.Reloading)), R(Act.Shoot))),
+
+        new("wait-for-the-rest", "Wait for the rest", "Half of your brawlers come late. Five against seven is a bad fight, and ten against seven is a good one. Give ground until everyone is here.",
+            ["Your first five have to notice that they are too few.", "Add the Do rule \"back away\" and move it to the top. Give it the condition \"they are at least 1.5 times as strong\".", "Seven against five is less than 1.5 times as strong, so your brawlers think they can win. Try 1.2."],
+            S("wait-for-the-rest", "Wait for the rest", 48, 26, [], Us(UnitKind.Brawler, 5, 18, 13), Us(UnitKind.Brawler, 5, 5, 9) with { At = 8 }, Foe(UnitKind.Brawler, 7, 40, 13, Packages.Chaser())), new(5),
+            P("Rush in", "Hits whoever is nearest.", R(Act.AimNearest), R(Act.Shoot)),
+            P("Not without the others", "Gives ground while they are stronger.", R(Act.AimNearest), V(Act.BackAway, 6, C(Cond.TheyOutnumber, 1.2f, null, 9)), R(Act.Shoot))),
+
+        new("every-side", "Take every side", "A shield only faces one way, and brawlers hit harder the more sides they attack from. Six of yours against four shields.",
+            ["Watch where your brawlers stand. How many are hitting the front of a shield?", "Change \"move in and attack\" to \"take a free side\", so nobody stands where a friend already is.", "Sides only add up if you are all on the same one. Put the Aim rule \"aim where my squad aims\" at the top."],
+            S("every-side", "Take every side", 40, 26, [], Us(UnitKind.Brawler, 6, 10, 13), Foe(UnitKind.Shieldbearer, 4, 28, 13, Packages.Chaser())), new(3),
+            P("Rush in", "Hits whoever is nearest.", R(Act.AimNearest), R(Act.Shoot)),
+            P("Every side", "One target, attacked from all around.", R(Act.AimWithSquad), R(Act.AimNearest), R(Act.Surround))),
+
+        new("lead-them-on", "Lead them on", "Brawlers run at whoever is nearest. That is a habit, and you can use it: your decoys are quicker than they are.",
+            ["Whom do the brawlers run after? It should never be your rifles.", "A decoy helps by being chased, not by being hit. Give it the Do rule \"back away\", and move that rule above \"close in\".", "Stay just out of reach. Back away when an enemy is closer than 2, and close in when your target is farther than 3."],
+            S("lead-them-on", "Lead them on", 44, 26, [], Us(UnitKind.Decoy, 3, 14, 9), Us(UnitKind.Rifle, 5, 8, 13) with { Package = Packages.Kite(), Group = 2 }, Foe(UnitKind.Brawler, 6, 32, 13, Packages.Chaser())), new(5),
+            P("Walk right up", "Goes and stands next to the nearest enemy.", R(Act.AimNearest), V(Act.Chase, 0)),
+            P("Just ahead of them", "Stays near enough to be chased and too far to be hit.", R(Act.AimNearest), V(Act.BackAway, 2), V(Act.Chase, 3))),
 
         new("focus", "Outnumbered: shoot together", "Nine rifles against your eight. A dead rifle stops shooting, a hurt one does not, so put your shots together.",
-            ["Everyone shooting whoever is nearest spreads the damage out.", "Change the aim rule so your squad agrees on a target.", "Aiming at what most of the squad aims at works well, with the weakest as the fallback."],
+            ["Everyone shooting whoever is nearest spreads the damage out.", "Change the aim rule so your squad agrees on a target.", "Add \"aim where my squad aims\" at the top, and keep a rule below it for the first shot, such as the one with least health."],
             S("focus", "Outnumbered: shoot together", 44, 26, [], Us(UnitKind.Rifle, 8, 12, 13), Foe(UnitKind.Rifle, 9, 28, 13)), new(1),
             P("Each to their own", "Shoots the nearest, stepping in between shots.", R(Act.AimNearest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot)),
             P("Together", "The squad agrees on a target.", R(Act.AimWithSquad), R(Act.AimWeakest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot))),

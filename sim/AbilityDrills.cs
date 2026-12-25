@@ -18,7 +18,7 @@ public static partial class Drills
             P("Pick the catch", "Waits for a clear line to a rifle.", T(Act.AimType, UnitKind.Rifle), R(Act.ThrowHookAhead, C(Cond.AbilityReady), C(Cond.TargetClear), C(Cond.TargetBeyond, 2)), R(Act.Shoot))),
 
         new("kegs-apart", "Keep your kegs apart", "Kegs go off when they are hit, and one blast sets off every keg beside it. Ten in a bunch are one big bang in the wrong place.",
-            ["Watch how many kegs reach the brawlers.", "Spread out on the way in, while no enemy is close.", "Add a rule above the shooting rule: if no enemy is within 4, spread out."],
+            ["Watch how many kegs reach the brawlers.", "Spread out on the way in, while no enemy is close.", "Add the Do rule \"spread out\", then give it the condition \"no enemy is closer than 4\"."],
             S("kegs-apart", "Keep your kegs apart", 44, 26, [], Us(UnitKind.Keg, 10, 9, 13), Foe(UnitKind.Brawler, 5, 32, 13, Packages.Chaser())), new(1),
             P("All together", "Every keg heads for the thickest crowd.", R(Act.AimCrowd), R(Act.Shoot)),
             P("Well apart", "Keeps a gap on the way in, then heads for the crowd.", R(Act.AimCrowd), V(Act.Spread, 1.75f, C(Cond.NoEnemyWithin, 4)), R(Act.Shoot))),

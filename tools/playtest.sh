@@ -3,6 +3,7 @@
 # Usage: tools/playtest.sh "fight overrun; key Q; ..." [seconds before giving up]
 # Uses its own save file. Fails on a build error, any game error, or a timeout.
 #   FRESH=1    start as a brand new player
+#   SAVE=name  keep the save, so the next run with the same name starts where this one stopped ("forget" deletes it)
 #   NOBUILD=1  skip the build
 #   SHOW=1     use a normal window with sound
 #   AT_ONCE=3  how many scripted games may run at the same time on this PC; the rest wait their turn
@@ -13,7 +14,7 @@ if [ -z "${NOBUILD:-}" ]; then
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
 game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps 60 --resolution 1600x900)
-play=(--play "$1; quit" ${FRESH:+--fresh})
+play=(--play "$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
 if [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
 else

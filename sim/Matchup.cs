@@ -9,7 +9,7 @@ public sealed class Matchup
     public sealed class Entry { public UnitKind Kind { get; set; } public int Count { get; set; } = 6; public Package? Package { get; set; } }
     public List<Entry> Ours { get; set; } = new(); public List<Entry> Theirs { get; set; } = new();
     public Ground Ground { get; set; } public LabOrder OurOrder { get; set; } public LabOrder TheirOrder { get; set; }
-    public const int MaxSquads = 3, MaxCount = 20;
+    public const int MaxSquads = 3, MaxCount = 20; public const string Id = "own-matchup";
 
     public static Matchup Default() => new() { Ours = { new() { Kind = UnitKind.Rifle, Count = 8, Package = Packages.Kite() } }, Theirs = { new() { Kind = UnitKind.Brawler, Count = 6, Package = Packages.Chaser() } } };
 
@@ -25,7 +25,7 @@ public sealed class Matchup
 
     public LabFight Build()
     {
-        var (w, h, walls) = Layout(Ground); float front = Ground == Ground.Small ? 9 : 13; var s = new Scenario { Id = "own-matchup", Title = "Your own matchup", Width = w, Height = h, Walls = walls, CanEdit = true, TimeLimit = 120 };
+        var (w, h, walls) = Layout(Ground); float front = Ground == Ground.Small ? 9 : 13; var s = new Scenario { Id = Id, Title = "Your own matchup", Width = w, Height = h, Walls = walls, CanEdit = true, TimeLimit = 120 };
         foreach (int team in new[] { 0, 1 })
         {
             float x = front; int group = 1; int most = Ground == Ground.Small ? 6 : 8;

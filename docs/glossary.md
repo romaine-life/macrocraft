@@ -84,3 +84,10 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Workshop**: makes lobbers, kegs, harpooners and jammers, and learns doctrines. **Tower**: a building that shoots.
 - **Raid**: an attack on workers instead of soldiers.
 - **Scout** (build plan): a worker sent once to look at the enemy's base.
+- **By hand**: fighting a drill with no package, to compare your own orders with what a package does.
+- **Usual start**: the exact starting places a drill or fight has on paper. The run on screen uses it; the 100 varied runs shift everybody a little.
+- **Dependable** (of a package in a drill): it meets the goal in at least 80 of 100 varied runs.
+- **Worth** (of a rule): how the same varied starts go with that one rule turned off, shown on its card as "Without it: 36%".
+- **Against everyone**: a test of one package, run by one kind of unit, against eleven sorts of enemy that cost about the same.
+- **Fight it yourself** (lab): play the fight on the lab's screen by hand, with the packages from the lab. A matchup of your own never counts as a campaign win.
+- **New units** (lab): the packages a base plan hands to what it trains, listed beside the squads.

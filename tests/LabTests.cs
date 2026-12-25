@@ -69,7 +69,7 @@ public class LabTests(ITestOutputHelper log)
 
     [Fact] public void TheTurningPointComesBeforeTheEndAndWhileBothSidesFight()
     {
-        foreach (var d in Drills.All) { var rec = new Recording(); d.Fight().Run(T, 0, rec); int at = rec.TurningPoint(); Assert.InRange(at, 1, rec.Frames.Count - 2); Assert.True(rec.Frames[at].Strength0 > 0 && rec.Frames[at].Strength1 > 0, d.Id); }
+        foreach (var d in Drills.All) { var rec = new Recording(); var end = d.Fight().Run(T, 0, rec); int at = rec.TurningPoint(end.Won ? 1 : 0); Assert.InRange(at, 1, rec.Frames.Count - 2); Assert.True(rec.Frames[at].Strength0 > 0 && rec.Frames[at].Strength1 > 0, d.Id); }
     }
 
     [Fact] public void SharedPathsDoNotChangeAResult()
@@ -80,7 +80,20 @@ public class LabTests(ITestOutputHelper log)
 
     static void SameMind(IEnumerable<Thinking> all, Frame f, string where)
     {
-        foreach (var th in all) { int i = Array.FindIndex(f.Units, u => u.Id == th.Unit); if (i < 0 || f.Units[i].Package == null) continue; var u = f.Units[i]; Assert.True(u.Rule == th.Follow && (u.Rule < 0 || u.Part == th.FollowPart), $"{where} tick {f.Tick} {u.Kind}: did {u.Part} {u.Rule}, explained {th.FollowPart} {th.Follow}. {th.Doing}"); }
+        foreach (var th in all) { int i = Array.FindIndex(f.Units, u => u.Id == th.Unit); if (i < 0 || f.Units[i].Package == null) continue; var u = f.Units[i]; Assert.True(u.Rule == th.Follow && (u.Rule < 0 || u.Part == th.FollowPart), $"{where} tick {f.Tick} {u.Kind}: did {u.Part} {u.Rule}, explained {th.FollowPart} {th.Follow}. {th.Doing}"); Honest(th, where, f.Tick); }
+    }
+    /// <summary>A followed rule must have everything its sentence asks for, and a skipped one must show what was missing.</summary>
+    static readonly Dictionary<string, int> Odd = new();
+    static void Honest(Thinking th, string where, int tick)
+    {
+        foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < th[part].Length; i++)
+        {
+            var t = th[part][i]; var r = th.Package![part][i]; string Say() => $"{where} tick {tick} {th.Kind}: \"{RuleText.Describe(r)}\" was {t.Verdict}: {string.Join(", ", t.Conds.Select(c => $"{c.Holds} ({c.Now})"))} {t.Why}";
+            // "Keep at it for 3 seconds" means exactly that the conditions no longer matter for so long, and then the explanation must say so.
+            bool kept = r.For > 0 && (t.Why.StartsWith("Keeping at it for ") || t.Why.StartsWith("Still on for "));
+            if (kept) { } else if (t.Verdict is Verdict.Followed or Verdict.Picked) Assert.True(t.Conds.All(c => c.Holds), Say()); else if (t.Verdict == Verdict.NotMet) Assert.True(t.Conds.Any(c => !c.Holds), Say()); else if (t.Verdict == Verdict.NothingToDo) { Assert.True(t.Conds.All(c => c.Holds), Say()); lock (Odd) { string k = $"{r.Do}: {t.Why}"; Odd[k] = Odd.GetValueOrDefault(k) + 1; } }
+            if (t.Conds.Length > 0) Assert.Equal(r.When.Count + RuleText.Needs(r).Length, t.Conds.Length); Assert.All(t.Conds, c => Assert.True(c.Now != "" || r.When.Any(w => w.Kind == Cond.Always), Say()));
+        }
     }
 
     /// <summary>Every kind of soldier with its usual packages, so every rule piece gets explained somewhere.</summary>
@@ -109,6 +122,32 @@ public class LabTests(ITestOutputHelper log)
             // Explaining must not have changed how the fight went.
             var plain = new LabRun(f.Snapshot(), T, 3); while (plain.W.Tick < r.W.Tick) plain.Step(); Assert.Equal(r.W.Units.Select(u => u.Pos), plain.W.Units.Select(u => u.Pos));
         }
+    }
+
+    /// <summary>Every action in turn, on every kind of unit that can use it, so none of the sentences escapes the check above.</summary>
+    [Fact] public void EverySentenceSaysWhatTheActionNeeds()
+    {
+        var seen = new HashSet<Act>(); Odd.Clear();
+        foreach (var act in Enum.GetValues<Act>()) foreach (var k in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k != UnitKind.Decoy && RuleGuide.Suits(k, act)))
+        {
+            var rule = RuleGuide.New(act); rule.Type = act == Act.AimType ? UnitKind.Lobber : act is Act.MendType or Act.AimAttackers ? UnitKind.Rifle : null; var p = new Package { Name = "One", Attack = rule.IsAim ? [rule, new(Act.AimNearest), new(Act.Shoot)] : [new(Act.AimNearest), rule, new(Act.Shoot)] }; if (act is Act.Dodge or Act.Sidestep) p = new() { Name = "One", Attack = { new(Act.Shoot) }, Reflexes = { rule } }; if (act == Act.LowerField) p.Attack.Insert(0, new(Act.RaiseField, [new(Cond.EnemyWithin, 6)]));
+            var m = new Matchup { Ours = { new() { Kind = k, Count = 5, Package = p }, new() { Kind = UnitKind.Rifle, Count = 4, Package = Packages.Kite() } }, Theirs = { new() { Kind = UnitKind.Lobber, Count = 2, Package = Packages.Straight() }, new() { Kind = UnitKind.Harpooner, Count = 2, Package = Packages.HookAndHaul() }, new() { Kind = UnitKind.Brawler, Count = 4, Package = Packages.Chaser() } } };
+            if (act == Act.AimNearBase) m.Ours.Add(new() { Kind = UnitKind.Depot, Count = 1 });
+            var r = new LabRun(m.Build().Snapshot(), T, 2); while (!r.Over && r.W.Tick < 900) { var got = new List<Thinking>(); r.W.Watching = (u, near) => got.Add(r.W.Think(u, near, u.Package)); r.Step(); SameMind(got, Frame.Of(r.W), $"{act} on {k}"); foreach (var th in got) if (th.Kind == k && th.Team == 0) foreach (var part in Enum.GetValues<Part>()) for (int i = 0; i < th[part].Length; i++) if (th.Package![part][i].Do == act && th[part][i].Verdict is Verdict.Followed or Verdict.Picked) seen.Add(act); }
+        }
+        foreach (var (k, n) in Odd.OrderByDescending(x => x.Value)) log.WriteLine($"{n,6}  {k}"); Assert.Empty(Enum.GetValues<Act>().Except(seen));
+    }
+
+    [Fact] public void RulesReadAsOneStory()
+    {
+        Rule R(Act a, params Condition[] w) => new(a, w); Condition C(Cond k, float v = 0, UnitKind? t = null) => new(k, v, t); string[] Read(params Rule[] l) => l.Select((_, i) => RuleText.Describe(l, i)).ToArray();
+        Assert.Equal(["Aim at the nearest", "If my weapon is reloading and any enemy is closer than 4.5, back away", "Otherwise, move in and attack"], Read([.. Packages.Kite().Attack]));
+        Assert.Equal(["If a rifle is in sight, aim at it", "Otherwise, aim at the nearest", "Always move in and attack"], Read(new Rule(Act.AimType) { Type = UnitKind.Rifle }, R(Act.AimNearest), R(Act.Shoot)));
+        Assert.Equal(["If any enemy is closer than 1.5, back away", "If I'm not behind my target yet, circle behind it", "Otherwise, move in and attack", "Never reached: hold still"], Read(new Rule(Act.BackAway) { Value = 1.5f }, R(Act.Flank), R(Act.Shoot), R(Act.HoldStill)));
+        // What the player wrote is not said twice, and a rule that is off does not count.
+        Assert.Equal(["If a shell is coming at me, dodge the shell"], Read(R(Act.Dodge, C(Cond.ShellComing)))); Assert.Equal(["If a shell is about to hit me, dodge the shell"], Read(R(Act.Dodge)));
+        Assert.Equal("Always hold still", Read(new Rule(Act.Shoot) { On = false }, R(Act.HoldStill))[1]);
+        foreach (var p in Packages.Starter()) foreach (var part in Enum.GetValues<Part>()) { var all = p[part].Select((_, i) => RuleText.Describe(p[part], i)).ToList(); foreach (var line in all) log.WriteLine($"{p.Name}, {part}: {line}"); Assert.True(all.Count(x => x.StartsWith("Otherwise, aim")) <= 1 && all.Count(x => x.StartsWith("Otherwise") && !x.StartsWith("Otherwise, aim")) <= 1, p.Name); Assert.DoesNotContain(all, x => x.StartsWith("Never")); }
     }
 
     [Fact] public void AMomentCanBeExplainedLater()
@@ -141,6 +180,33 @@ public class LabTests(ITestOutputHelper log)
             // Every unit knows which package it is running, and a package it switched to later can be changed by itself.
             var tried = f.Snapshot(); foreach (var rule in tried.Packages[Array.FindIndex(tried.Packages, p => p != null && p.Name == kite.Name)]!.Attack) rule.On = false; Assert.NotEqual(f.Fingerprint(), tried.Fingerprint()); log.WriteLine($"{sc.Id}: {w.Time:0.0}s, winner {w.Winner}, places {f.Seats.Length}, changed {tried.Run(T)}");
         }
+    }
+
+    [Fact] public void InTheLabABaseTrainsByItsStandingOrders()
+    {
+        var sc = Campaign.All.First(s => s.Id == "home-fire"); LabFight Fight(BuildPlan? plan) { var f = new LabFight(sc, null, LabOrder.LeftAlone) { Plan = plan }; for (int i = 0; i < f.Packages.Length; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = Packages.Kite(); return f; }
+        static BuildPlan Rifles(int most) => new() { Name = "Rifles", Lines = { new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = most } } };
+        LabRun Watch(LabFight f) { var r = new LabRun(f.Snapshot(), T, 0); while (!r.Over && r.W.Tick < 60 * 30) r.Step(); return r; } int Made(LabRun r) => r.W.Units.Where(u => u.Team == 0).Select(u => u.Id).Except(r.SquadOf.Where(x => !sc.Squads[x.Value].Kind.IsBuilding()).Select(x => x.Key)).Count(id => r.W.Get(id)!.Kind == UnitKind.Rifle);
+        var none = Watch(Fight(null)); var some = Watch(Fight(Rifles(40))); Assert.Equal(0, Made(none)); Assert.True(Made(some) >= 3, $"only {Made(some)} trained in a minute"); Assert.NotEqual(Fight(Rifles(40)).Fingerprint(), Fight(Rifles(12)).Fingerprint());
+        // A trained unit runs the package of the building that made it, and the lab knows which one that is.
+        foreach (var u in some.W.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Rifle)) { Assert.True(some.SeatOf.TryGetValue(u.Id, out int seat)); Assert.Same(some.Fight.Packages[seat], u.Package); }
+
+        // In a fight as it was played, a plan set in the lab takes the place of the player's, and the rest of their orders stay.
+        var w = sc.Build(T.Clone()); w.Issue(new(0, OrderKind.Idle, [], Plan: Rifles(9))); while (w.Winner < 0 && w.Tick < 60 * 30) w.Step(); var played = LabFight.AsPlayed(sc, w.Log.ToArray(), w.Tick, T); Assert.Equal(9, played.PlanPlayed!.Lines[0].UpTo);
+        int before = Made(Watch(played)); Assert.True(before > 0); played.Plan = Rifles(1); Assert.True(Made(Watch(played)) < before);
+    }
+
+    [Fact] public void PackagesThatAPlanHandsOutCanBeChangedInTheLab()
+    {
+        var sc = Skirmish.Make(Level.Recruit, Opening.Steady); sc.StartMinerals = 900; static BuildPlan Plan(Package p) => new() { Name = "Rifles", Lines = { new(PlanAct.Build) { Make = UnitKind.Barracks, UpTo = 1 }, new(PlanAct.Train) { Make = UnitKind.Rifle, UpTo = 6 }, new(PlanAct.SendNew) { Make = UnitKind.Rifle, Squad = 1, Package = p.Name, Pack = p } } };
+        LabRun Watch(LabFight f) { var r = new LabRun(f.Snapshot(), T, 0); while (!r.Over && r.W.Tick < 120 * 30) r.Step(); return r; } var kite = Packages.Kite(); var f = new LabFight(sc, null, LabOrder.LeftAlone) { Plan = Plan(kite) };
+        var (place, kinds) = Assert.Single(f.Trained); Assert.Same(kite, f.Packages[place]); Assert.Equal([UnitKind.Rifle], kinds); Assert.True(f.Seats[place].Trained);
+        void AllRun(LabRun r, Package want) { var made = r.W.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Rifle).ToList(); Assert.True(made.Count >= 3, $"only {made.Count} trained"); foreach (var u in made) { Assert.Equal(place, r.SeatOf[u.Id]); Assert.Same(r.Fight.Packages[place], u.Package); Assert.Equal(want.ToJson(), u.Package!.ToJson()); } }
+        AllRun(Watch(f), kite); string before = f.Fingerprint(); f.Packages[place] = Packages.Press(); Assert.NotEqual(before, f.Fingerprint()); AllRun(Watch(f), Packages.Press()); Assert.Equal("Press", f.NameNow("Kite"));
+
+        // The same in a fight as it was played: unchanged it comes out the same, and a change reaches the units the plan sorted.
+        var w = sc.Build(T.Clone()); w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(kite))); while (w.Winner < 0 && w.Tick < 120 * 30) w.Step(); var played = LabFight.AsPlayed(sc, w.Log.ToArray(), w.Tick, T); place = Assert.Single(played.Trained).Place;
+        var same = Watch(played); AllRun(same, kite); Assert.Equal(w.Units.Select(u => (u.Id, u.Pos, u.Hp)), same.W.Units.Select(u => (u.Id, u.Pos, u.Hp))); played.Packages[place] = Packages.Press(); AllRun(Watch(played), Packages.Press());
     }
 
     [Fact] public void InTheLabEverySquadStaysOnItsOwnRoad()
@@ -202,4 +268,27 @@ public class LabTests(ITestOutputHelper log)
         var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }
+
+    [Fact] public void EveryRuleCanSayWhatItIsWorth()
+    {
+        var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); p.Attack.Add(new(Act.Spread) { Value = 2, On = false }); p.LeftAlone.Add(new(Act.AimNearest)); var f = d.Fight(p); var b = Many(f, 40); var w = new Worth(f, T, [0], b.Results); w.Work.Wait(); var all = w.Known.ToList(); Assert.Equal(p.Attack.Count + 1, all.Count);
+        var back = all.First(x => x.Part == Part.Attack && p.Attack[x.Rule].Do == Act.BackAway); log.WriteLine(string.Join("\n", all.Select(x => $"{x.Part} {x.Rule}: {x.Label}. {x.Tip(true)}"))); Assert.Equal(Worth.Side.Helps, back.Verdict); Assert.True(back.Clear); Assert.StartsWith("Without it: ", back.Label); Assert.Equal(b.Results.Count(r => r.Passed), back.As);
+        // A rule below the one that takes every case, or in a part that never applies, changes nothing.
+        Assert.All(all.Where(x => !x.On || x.Part == Part.LeftAlone), x => { Assert.Equal(Worth.Side.Nothing, x.Verdict); Assert.Equal(x.As, x.Other); }); Assert.Equal(d.Answer.ToJson(), d.Answer.Clone().ToJson()); Assert.False(p.Attack[^1].On);
+    }
+
+    [Fact] public void AWorthIsOnlyClaimedWhenItIsMoreThanLuck()
+    {
+        LabResult R(int i, bool pass, int left = 4, int foes = 0) => new((ulong)i, pass, pass, left, 8, foes, 8, .5f, 20); Worth.Of J(bool on, Func<int, bool> now, Func<int, bool> other) => Worth.Judge(Part.Attack, 0, on, Enumerable.Range(0, 100).Select(i => R(i, now(i))).ToList(), Enumerable.Range(0, 100).Select(i => R(i, other(i))).ToList());
+        Assert.Equal("Makes no difference", J(true, i => i < 50, i => i < 47).Label); Assert.Equal("Without it: 20%", J(true, i => i < 90, i => i < 20).Label); Assert.Equal("Better without: 90%", J(true, i => i < 20, i => i < 90).Label); Assert.Equal("With it: 90%", J(false, i => i < 20, i => i < 90).Label); Assert.Equal("Worse with it: 20%", J(false, i => i < 90, i => i < 20).Label);
+        var little = Worth.Judge(Part.Attack, 0, true, Enumerable.Range(0, 100).Select(i => R(i, false, 0, 2 + i % 2)).ToList(), Enumerable.Range(0, 100).Select(i => R(i, false, 0, 5 + i % 2)).ToList()); Assert.Equal("Helps a little", little.Label); Assert.Contains("they had 5.5 instead of 2.5", little.Tip(true));
+    }
+
+    [Theory, InlineData(UnitKind.Rifle), InlineData(UnitKind.Medic)] public void APackageCanBeTriedAgainstEveryone(UnitKind k)
+    {
+        var a = new AllRound(k, Packages.Usual(k, false), T, 8); a.Work.Wait(); Assert.Equal(a.Total, a.Done); log.WriteLine(string.Join("\n", a.Rows.Select(r => $"{r.Foe.Name}: {string.Join(" and ", r.Fight.Ours.Select(e => $"{e.Count} {e.Kind}"))} v {string.Join(" and ", r.Fight.Theirs.Select(e => $"{e.Count} {e.Kind}"))}: {r.Rate:0%}, no package {r.BareRate:0%}")) + "\n" + a.Verdict()); Assert.All(a.Rows, r => Assert.Equal(8, r.N)); Assert.EndsWith(".", a.Verdict());
+        // Both sides cost about the same, and what is tested is what opens in the lab.
+        int Cost(List<Matchup.Entry> l) => l.Sum(e => e.Count * (int)T[e.Kind].Cost); Assert.All(a.Rows, r => Assert.InRange(Cost(r.Fight.Theirs), Cost(r.Fight.Ours) * .75f, Cost(r.Fight.Ours) * 1.3f)); var row = a.Rows[2]; Assert.Equal(row.Rate, Many(AllRound.Setup(k, Packages.Usual(k, false), row.Foe, T).Build(), 8).WinRate, 4);
+    }
+    [Fact] public void TheRightUnitIsGuessedForAPackage() { foreach (var k in new[] { UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer }) Assert.Equal(k, AllRound.For(Packages.Usual(k, false))); }
 }

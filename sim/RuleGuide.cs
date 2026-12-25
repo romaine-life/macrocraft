@@ -3,10 +3,11 @@ namespace Macrocraft.Sim;
 /// <summary>How rule pieces are grouped and explained when choosing one.</summary>
 public static class RuleGuide
 {
-    public sealed record Piece<T>(T Kind, string Help);
+    /// <param name="Title">What it is called in the list, where the words of the sentence would not be enough.</param>
+    public sealed record Piece<T>(T Kind, string Help, string Title = "");
     public sealed record Group<T>(string Name, Piece<T>[] Pieces);
     static Piece<Cond> C(Cond k, string h) => new(k, h);
-    static Piece<Act> A(Act k, string h) => new(k, h);
+    static Piece<Act> A(Act k, string h, string title = "") => new(k, h, title);
 
     public static readonly Group<Cond>[] Conditions =
     [
@@ -30,28 +31,29 @@ public static class RuleGuide
 
     public static readonly Group<Act>[] Aims =
     [
+        new("By kind", [A(Act.AimType, "Rifles, lobbers, shieldbearers: you choose the kind next.", "Aim at one kind first"), A(Act.AimMostDangerous, "Goes by looks, so a decoy can fool it.")]),
         new("By distance", [A(Act.AimNearest, "The simplest choice."), A(Act.AimFarthest, "Reaches past the front line.")]),
-        new("By health", [A(Act.AimWeakest, "Prefers enemies already in reach."), A(Act.AimFinishable, "Skipped when nobody in reach is that hurt.")]),
-        new("By kind", [A(Act.AimType, "Skipped when there are none."), A(Act.AimMostDangerous, "Goes by looks, so a decoy can fool it.")]),
-        new("Together", [A(Act.AimAttackers, "Looks after friends nearby. Skipped when nobody is hurting them."), A(Act.AimCrowd, "Whoever has the most enemies standing close to it."), A(Act.AimWithSquad, "Puts the squad's shots on one enemy."), A(Act.AimShared, "Spreads the squad's shots, so none are wasted on somebody already falling.")]),
+        new("By health", [A(Act.AimWeakest, "Prefers enemies already in reach."), A(Act.AimFinishable, "Finishes off anyone in reach who is nearly gone.")]),
+        new("Together", [A(Act.AimWithSquad, "Puts the squad's attacks on one enemy.", "Aim where my squad aims"), A(Act.AimAttackers, "Looks after friends nearby. You choose the kind next.", "Aim at whoever attacks my friends"), A(Act.AimShared, "Spreads the attacks, so none are wasted on somebody already falling."), A(Act.AimCrowd, "Whoever has the most enemies standing close to it.")]),
         new("By place", [A(Act.AimNearSpot, "For guarding a spot."), A(Act.AimNearBase, "For coming home when it is raided.")]),
     ];
 
     public static readonly Group<Act>[] Actions =
     [
-        new("Shoot or strike", [A(Act.Shoot, "Works for every unit."), A(Act.ShootInRange, "Never walks up to anybody. As a reflex, they fire on the way while you steer."), A(Act.ShootStraight, "For lobbers: aims where the target is."), A(Act.ShootAhead, "For lobbers: aims where the target is heading, or would dodge to.")]),
-        new("Get closer", [A(Act.Chase, "Skipped once that close."), A(Act.Flank, "Gets behind a shield."), A(Act.Surround, "For brawlers: more sides attacked, more damage.")]),
-        new("Get away", [A(Act.BackAway, "Skipped once that far apart."), A(Act.Dodge, "Skipped when no shell is about to hit."), A(Act.Sidestep, "Skipped when no hook is aimed at me."), A(Act.BackToSpot, "The last place you clicked. Skipped once there."), A(Act.BackToStart, "All the way home.")]),
-        new("Stay together or apart", [A(Act.BackToSquad, "Puts friends between me and the enemy."), A(Act.Regroup, "Skipped once everyone is close."), A(Act.Spread, "So one shell cannot hit us all.")]),
-        new("Abilities", [A(Act.ThrowHook, "Hits whoever is still standing there when it lands."), A(Act.ThrowHookAhead, "For targets on the move."), A(Act.LightFuse, "For kegs: go off in a moment, without touching anyone."), A(Act.RaiseField, "For jammers: packages stop working inside it, for both sides. Skipped once it is up."), A(Act.LowerField, "For jammers: walk at full speed again.")]),
-        new("Mend", [A(Act.MendWorst, "Changes its mind a lot, and each change starts the beam weak again."), A(Act.MendSame, "The beam grows stronger the longer it stays on one friend."), A(Act.MendNearest, "Less walking about."), A(Act.MendType, "Hurt worst first, but only that kind.")]),
-        new("Wait", [A(Act.HoldStill, "Do nothing for now."), A(Act.Continue, "Carry on with the last order.")]),
+        new("Attack", [A(Act.Shoot, "Works for every unit."), A(Act.ShootInRange, "Never walks up to anybody. As a reflex, they fire on the way while you steer."), A(Act.ShootStraight, "For lobbers: aims where the target is."), A(Act.ShootAhead, "For lobbers: aims where the target is heading, or would dodge to.")]),
+        new("Get closer", [A(Act.Chase, "Whenever the target is farther than a distance you set."), A(Act.Flank, "Gets past a shield. Stops once it is behind."), A(Act.Surround, "For brawlers: the more sides attacked, the more damage.", "Take a free side of the target")]),
+        new("Get away", [A(Act.BackAway, "Whenever an enemy is closer than a distance you set."), A(Act.Dodge, "Whenever a shell is about to land on me."), A(Act.Sidestep, "Whenever a harpooner is aiming at me."), A(Act.BackToSpot, "The last place you clicked."), A(Act.BackToStart, "All the way home.")]),
+        new("Stay together or apart", [A(Act.BackToSquad, "Puts friends between me and the enemy."), A(Act.Regroup, "Only while the squad is strung out."), A(Act.Spread, "Whenever a friend is closer than a distance you set. One shell cannot hit us all.")]),
+        new("Abilities", [A(Act.ThrowHook, "Hits whoever is still standing there when it lands."), A(Act.ThrowHookAhead, "For targets on the move."), A(Act.LightFuse, "For kegs: go off in a moment, without touching anyone."), A(Act.RaiseField, "For jammers: packages stop working inside it, for both sides."), A(Act.LowerField, "For jammers: walk at full speed again.")]),
+        new("Mend", [A(Act.MendWorst, "Changes its mind a lot, and each change starts the beam weak again."), A(Act.MendSame, "The beam grows stronger the longer it stays on one friend."), A(Act.MendNearest, "Less walking about."), A(Act.MendType, "Hurt worst first, but only the kind you choose next.", "Mend one kind only")]),
+        new("Wait", [A(Act.HoldStill, "Do nothing for now. Rules below it are never reached."), A(Act.Continue, "Carry on with the last order.")]),
     ];
 
     /// <summary>Pieces that only do something for certain units. All the others suit everybody.</summary>
     static readonly Dictionary<Act, UnitKind[]> ActsFor = new()
     {
         [Act.ShootStraight] = [UnitKind.Lobber], [Act.ShootAhead] = [UnitKind.Lobber], [Act.ThrowHook] = [UnitKind.Harpooner], [Act.ThrowHookAhead] = [UnitKind.Harpooner], [Act.LightFuse] = [UnitKind.Keg], [Act.RaiseField] = [UnitKind.Jammer], [Act.LowerField] = [UnitKind.Jammer],
+        [Act.Surround] = [UnitKind.Brawler, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Keg, UnitKind.Worker],
         [Act.MendWorst] = [UnitKind.Medic], [Act.MendSame] = [UnitKind.Medic], [Act.MendNearest] = [UnitKind.Medic], [Act.MendType] = [UnitKind.Medic],
     };
     static readonly Dictionary<Cond, UnitKind[]> CondsFor = new()
@@ -67,6 +69,9 @@ public static class RuleGuide
     static readonly Act[] SpecialActs = [Act.AimCrowd, Act.AimShared, Act.AimNearSpot, Act.AimNearBase];
     public static bool Usual(Act a) => !SpecialActs.Contains(a);
     public static bool Usual(Cond c) => !SpecialConds.Contains(c);
+    /// <summary>Whether a piece can matter against these enemies. Without a list, every piece does.</summary>
+    public static bool Matters(IReadOnlyCollection<UnitKind>? foes, Act a) => foes == null || a switch { Act.Dodge => foes.Contains(UnitKind.Lobber), Act.Sidestep => foes.Contains(UnitKind.Harpooner), Act.Flank => foes.Contains(UnitKind.Shieldbearer), _ => true };
+    public static bool Matters(IReadOnlyCollection<UnitKind>? foes, Cond c) => foes == null || c switch { Cond.ShellComing or Cond.EnemyAimedStraightInARow or Cond.EnemyLedInARow or Cond.EnemyDodgedInARow or Cond.EnemyHeldInARow => foes.Contains(UnitKind.Lobber), Cond.HookComing or Cond.HooksSpent => foes.Contains(UnitKind.Harpooner), _ => true };
 
     /// <summary>A new piece with sensible starting numbers.</summary>
     public static Condition New(Cond k) { var i = RuleText.Conds[k]; return new(k, i.Default, k == Cond.TargetIs ? UnitKind.Brawler : k is Cond.FriendWithin or Cond.FriendAttacked ? UnitKind.Lobber : null, i.WithinDefault); }

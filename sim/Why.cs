@@ -5,6 +5,7 @@ namespace Macrocraft.Sim;
 public enum Verdict { Off, Unread, NotMet, NothingToDo, TargetTaken, Picked, Followed, NotReached }
 /// <summary>Whether a condition held, and the live value behind it in words.</summary>
 public sealed record CondTruth(bool Holds, string Now);
+/// <param name="Conds">One for each condition the player wrote, then one for each thing the action itself needs (<see cref="RuleText.Needs"/>).</param>
 public sealed record RuleTruth(Verdict Verdict, CondTruth[] Conds, string Why);
 
 /// <summary>Everything a unit weighed up at one instant: which rules were read, which conditions held, and what it settled on.</summary>
@@ -76,7 +77,8 @@ public sealed partial class World
             var r = rules[i]; if (!r.On) { notes[i] = new(Verdict.Off, [], "Turned off."); continue; }
             bool stays = ReferenceEquals(r, kept) && (part != Part.Reflexes || (!done && w.Follow < 0));
             if (!read && !late && !stays) { notes[i] = new(Verdict.Unread, [], ""); continue; }
-            var conds = new CondTruth[r.When.Count]; bool ok = true; for (int c = 0; c < conds.Length; c++) { bool h = Holds(u, r.When[c], target); ok &= h; conds[c] = new(h, Now(u, r.When[c], target)); }
+            var needs = RuleText.Needs(r); var conds = new CondTruth[r.When.Count + needs.Length]; bool ok = true, able = true; for (int c = 0; c < r.When.Count; c++) { bool h = Holds(u, r.When[c], target); ok &= h; conds[c] = new(h, Now(u, r.When[c], target)); }
+            for (int c = 0; c < needs.Length; c++) { var x = Able(u, r, needs[c], target); able &= x.Holds; conds[r.When.Count + c] = x; }
             RuleTruth Say(Verdict v, string why) => new(v, conds, why); string left = $"{MathF.Max(.1f, u.KeepLeft):0.0} more seconds";
             if (stays && !aiming)
             {
@@ -90,22 +92,69 @@ public sealed partial class World
             if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) { notes[i] = Say(Verdict.NotReached, "In the middle of a shot. Only a dodge can interrupt it."); continue; }
             if (r.IsAim && aimed) { notes[i] = Say(Verdict.TargetTaken, told ? "Not needed: you told it who to attack." : "Not needed: an Aim rule above already picked a target."); continue; }
             if (!ok) { notes[i] = Say(Verdict.NotMet, ""); continue; }
-            if (r.IsAim) { var t = PickAim(u, r); if (t == null) notes[i] = Say(Verdict.NothingToDo, "Nobody fits, so the next Aim rule is tried."); else { target = t; aimed = true; far = false; Note(w, u, t); notes[i] = Say(Verdict.Picked, $"Picked the {w.TargetIs}."); } continue; }
+            if (r.IsAim) { var t = PickAim(u, r); if (t == null) notes[i] = Say(able ? Verdict.NothingToDo : Verdict.NotMet, able ? "Nobody fits, so the next Aim rule is tried." : ""); else { target = t; aimed = true; far = false; Note(w, u, t); notes[i] = Say(Verdict.Picked, $"Picked the {w.TargetIs}."); } continue; }
             if (target != null) u.Target = target.Id;
-            if (Do(u, r, target)) { done = true; w.FollowPart = part; w.Follow = i; notes[i] = Say(Verdict.Followed, "This is what it's doing."); } else notes[i] = Say(Verdict.NothingToDo, "It fits, but " + Idle(r.Do, u, target) + ", so the next rule is tried.");
+            if (Do(u, r, target)) { done = true; w.FollowPart = part; w.Follow = i; notes[i] = Say(Verdict.Followed, "This is what it's doing."); } else notes[i] = able ? Say(Verdict.NothingToDo, "It fits, but " + Idle(r.Do, u, target) + ", so the next rule is tried.") : Say(Verdict.NotMet, "");
         }
         return done;
     }
     static void Note(Thinking w, Unit u, Unit t) { w.Target = t.Id; w.TargetIs = $"{t.Looks.ToString().ToLowerInvariant()} {D(Gap(u, t))} away"; }
 
     static string Plain(UnitKind k) => k switch { UnitKind.Medic => "it mends whoever is hurt nearby.", UnitKind.Jammer => "it stays with its orders.", UnitKind.Keg => "it runs at the nearest enemy.", _ => "it does the obvious: walks up and fights." };
+    /// <summary>Why an action did nothing although everything its sentence asks for was true.</summary>
     static string Idle(Act a, Unit u, Unit? t) => a switch
     {
-        Act.Chase => "it's already that close", Act.BackAway => "nothing dangerous is that near", Act.Dodge => "no shell is about to land on it", Act.BackToSquad => "it's already with its squad", Act.BackToStart => "it's already there",
-        Act.Regroup => "everyone is already close together", Act.Spread => "it already has room, or no space to move", Act.Flank => "it's already behind the target", Act.ThrowHook or Act.ThrowHookAhead => u.Kind != UnitKind.Harpooner ? "it has no hook" : u.AbilityLeft > 0 ? $"its hook is ready in {u.AbilityLeft:0.0} seconds" : t == null ? "it has no target" : $"the target is out of the hook's reach of {N(u.S.Reach)}",
-        Act.Sidestep => "no hook is coming at it", Act.LightFuse => "only kegs have a fuse", Act.MendWorst or Act.MendNearest => u.Kind == UnitKind.Medic ? "no hurt friend is near" : "only medics can mend", Act.MendType => u.Kind == UnitKind.Medic ? "no hurt friend of that kind is near" : "only medics can mend", Act.MendSame => u.Kind == UnitKind.Medic ? "it isn't mending anyone who still needs it" : "only medics can mend", Act.RaiseField => u.Kind == UnitKind.Jammer ? "its field is already up" : "only jammers have a field", Act.LowerField => u.Kind == UnitKind.Jammer ? "its field is already down" : "only jammers have a field",
-        Act.Continue => "it has nowhere it was told to go", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to shoot", Act.ShootInRange => !u.Fights ? "it can't shoot" : u.Reload > 0 ? $"its weapon needs {MathF.Max(.1f, u.Reload):0.0} more seconds" : "nobody is in range", Act.BackToSpot => "it's already there", _ => "there's nothing to do",
+        Act.BackAway => "whoever is near can do no harm, or there's nowhere left to go", Act.Spread => "there is no room to move", Act.Dodge => "the shell won't reach it where it stands, or there's no way out", Act.LightFuse => "only kegs have a fuse", Act.Surround => "it doesn't fight up close",
+        Act.ThrowHook or Act.ThrowHookAhead => u.Kind != UnitKind.Harpooner ? "it has no hook" : "it can't throw right now", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => u.Kind != UnitKind.Medic ? "only medics can mend" : "it can't mend right now",
+        Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", _ => "there's nothing to do",
     };
+
+    /// <summary>Whether something an action needs is true right now, and the live value behind it. Kept in step with <see cref="Do"/> by a test.</summary>
+    CondTruth Able(Unit u, Rule r, RuleText.Need need, Unit? t)
+    {
+        string Away(Unit x) => $"{D(Gap(u, x))} away"; bool can;
+        switch (r.Do)
+        {
+            case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? "none in sight" : $"the nearest is {Away(e)}"); }
+            case Act.AimWithSquad: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is yet" : $"most are on the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
+            case Act.AimFarthest: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight" : $"the farthest is {Away(e)}"); }
+            case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
+            case Act.Chase: return t == null ? new(false, "it has no target") : new(Gap(u, t) > MathF.Max(0.05f, r.Value), $"it's {Away(t)}");
+            case Act.BackAway: { var e = NearestSeen(u, 99, null, true); return new(e != null && Gap(u, e) <= r.Value, e == null ? "none in sight" : $"the nearest is {Away(e)}"); }
+            case Act.BackToSquad:
+            {
+                Vector2 m = default; int n = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) < 14) { m += o.Pos; n++; }
+                if (n == 0) return new(false, "there is nobody left to go to"); m /= n; var e = NearestSeen(u, 14); if (e != null) m += Dir(m - e.Pos) * 2.5f; float d = Vector2.Distance(m, u.Pos); return new(d >= 0.7f, d < 0.7f ? "it's right there" : $"it's {D(d)} away");
+            }
+            case Act.BackToStart: { float d = Vector2.Distance(u.Pos, u.Start); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
+            case Act.Dodge: can = u.Shell is { } s && UnderShell(u, s); return new(can, can ? $"it lands in {MathF.Max(0, (u.Shell!.Lands - Tick) * Dt):0.0} seconds" : u.Shell != null ? "it will miss" : "none right now");
+            case Act.Regroup:
+            {
+                int n = 1; float far = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) < 14) { n++; far = MathF.Max(far, Gap(u, o)); }
+                float room = 1.2f + 0.8f * MathF.Sqrt(n); return n < 2 ? new(false, "there is nobody to wait for") : new(far >= room, $"the farthest friend is {D(far)} away, and up to {N(MathF.Round(room, 1))} is close enough");
+            }
+            case Act.Spread: { Unit? c = null; float bd = float.MaxValue; foreach (var o in Units) if (o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } } return new(c != null && bd < r.Value, c == null ? "there is nobody else" : $"the nearest is {Away(c)}"); }
+            case Act.Flank: { if (t == null) return new(false, "it has no target"); can = Vector2.Dot(new(MathF.Cos(t.Facing), MathF.Sin(t.Facing)), Dir(u.Pos - t.Pos)) >= -0.25f; return new(can, can ? "it's in front or beside it" : "it's behind it now"); }
+            case Act.Continue: can = u.Order.Kind is not (OrderKind.Idle or OrderKind.Hold); return new(can, can ? "it does" : u.Order.Kind == OrderKind.Hold ? "it was told to hold" : "it has none");
+            case Act.Sidestep: can = HookAtMe(u, out _, out _); return new(can, can ? "it would be hit where it stands" : "none right now");
+            case Act.ThrowHook: case Act.ThrowHookAhead:
+                if (need.Said == Cond.AbilityReady) return new(u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0, u.Kind != UnitKind.Harpooner ? "it has no hook" : u.AbilityLeft > 0 ? $"ready in {u.AbilityLeft:0.0} seconds" : "it's ready");
+                return t == null ? new(false, "it has no target") : new(Gap(u, t) <= u.S.Reach - 0.3f, $"it's {Away(t)}, and the hook reaches {N(MathF.Max(0, u.S.Reach - 0.3f))}");
+            case Act.MendWorst: case Act.MendNearest: case Act.MendType:
+            { if (u.Kind != UnitKind.Medic) return new(false, "only medics can mend"); var f = Patient(u, MendSearch, r.Do != Act.MendNearest, r.Do == Act.MendType ? r.Type : null); return new(f != null, f == null ? "nobody is" : $"a {f.Kind.ToString().ToLowerInvariant()} is at {f.HpShare * 100:0}%"); }
+            case Act.MendSame: { var f = Get(u.MendId); can = u.Kind == UnitKind.Medic && CanMend(u, f); return new(can, can ? $"it's at {f!.HpShare * 100:0}%" : "it isn't mending anyone who needs it"); }
+            case Act.RaiseField: can = u.Kind == UnitKind.Jammer && u.Field < 1; return new(can, u.Kind != UnitKind.Jammer ? "it has no field" : can ? $"it's {u.Field * 100:0}% up" : "it's up");
+            case Act.ShootInRange:
+                if (need.Said == Cond.WeaponReady) return new(u.Reload <= 0, u.Reload > 0 ? $"ready in {MathF.Max(.1f, u.Reload):0.0} seconds" : "it's ready");
+                { var e = InReach(u, t); return new(e != null, e != null ? $"the {e.Looks.ToString().ToLowerInvariant()} {Away(e)} is" : NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight"); }
+            case Act.BackToSpot: { float d = Vector2.Distance(u.Pos, u.Place); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
+            case Act.AimAttackers: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is" : $"by the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
+            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
+            case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");
+            case Act.LowerField: can = u.Kind == UnitKind.Jammer && u.FieldWanted; return new(can, can ? "it is" : u.Kind != UnitKind.Jammer ? "it has no field" : "it's down already");
+        }
+        return new(true, "");
+    }
 
     /// <summary>The live value a condition looks at.</summary>
     string Now(Unit u, Condition c, Unit? t)

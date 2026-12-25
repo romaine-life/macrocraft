@@ -43,8 +43,10 @@ public sealed class Sweep
     public bool Beats(int a, int b)
     {
         int up = 0, down = 0; for (int s = 0; s < Runs; s++) if (_r[a, s] is { } x && _r[b, s] is { } y && x.Passed != y.Passed) { if (x.Passed) up++; else down++; }
-        return up - down > 2 * MathF.Sqrt(up + down) && up + down >= 5;
+        return MoreThanLuck(up, down);
     }
+    /// <summary>Of the starts that came out differently, whether clearly more went one way than the other.</summary>
+    public static bool MoreThanLuck(int up, int down) => up - down > 2 * MathF.Sqrt(up + down) && up + down >= 5;
     /// <summary>The value with the best rate, by health left when several tie.</summary>
     public int Best => Enumerable.Range(0, Values.Length).MaxBy(v => (Pass(v).Rate, Health(v)));
     /// <summary>Every value that cannot be told apart from the best one.</summary>

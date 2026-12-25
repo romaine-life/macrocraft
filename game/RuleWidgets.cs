@@ -23,11 +23,14 @@ public partial class NumberChip : Control
     public event Action<float, bool>? Moved; Action? _sweep;
     /// <summary>What a right click does, if anything.</summary>
     public Action? Sweep { get => _sweep; set { _sweep = value; TooltipText = value == null ? "Drag, or use the mouse wheel" : "Drag, or use the mouse wheel.\nRight-click to try every value."; } }
+    /// <summary>The number under the pointer, or being dragged. While it is a distance, the lab draws it on the ground.</summary>
+    public static NumberChip? Hot; public bool Distance; void Cool() { if (Hot == this && !_over && !_held) Hot = null; }
+    public override void _ExitTree() { if (Hot == this) Hot = null; }
     double _wheel; ulong _since;
     public NumberChip(float value, float min, float max, float step, string unit = "", float width = 92)
     {
         (_min, _max, _step, _unit) = (min, Math.Max(max, value), step, unit); Value = value; CustomMinimumSize = new(width, 34); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseDefaultCursorShape = CursorShape.Hsize; TooltipText = "Drag, or use the mouse wheel";
-        MouseEntered += () => { _over = true; _since = Time.GetTicksMsec(); QueueRedraw(); }; MouseExited += () => { _over = false; QueueRedraw(); };
+        MouseEntered += () => { _over = true; if (Hot is not { _held: true }) Hot = this; _since = Time.GetTicksMsec(); QueueRedraw(); }; MouseExited += () => { _over = false; Cool(); QueueRedraw(); };
     }
     public static string Text(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     public void Show(float v) { Value = v; QueueRedraw(); }
@@ -38,7 +41,7 @@ public partial class NumberChip : Control
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } && Time.GetTicksMsec() - _since < 400) { _since = Time.GetTicksMsec(); return; }
         switch (e)
         {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } b: _held = b.Pressed; if (b.Pressed) At(b.Position.X, false); else To(Value, true); AcceptEvent(); break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } b: _held = b.Pressed; if (b.Pressed) At(b.Position.X, false); else { To(Value, true); Cool(); } AcceptEvent(); break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } when _sweep != null && !_held: AcceptEvent(); Sfx.Play("click"); _sweep(); break;
             case InputEventMouseMotion m when _held: At(m.Position.X, false); AcceptEvent(); break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }: To(Value + _step, false); _wheel = .35; AcceptEvent(); break;
@@ -119,11 +122,12 @@ public partial class Modal : CanvasLayer
     public override void _Input(InputEvent e) { if (Top == this && (Layer >= 100 || !TuningPanel.Showing) && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }
 
     /// <summary>One choice: what it is, and a line about it.</summary>
-    public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null)
+    public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null, UnitKind? pic = null, int team = 0)
     {
         var b = new Button { FocusMode = Control.FocusModeEnum.None, Text = "" }; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 0); b.AddChild(v.Full()); v.OffsetLeft = 12; v.OffsetRight = -12; v.OffsetTop = 6; v.OffsetBottom = -6;
+        if (pic is { } kind) { v.OffsetLeft = 62; v.Alignment = BoxContainer.AlignmentMode.Center; var face = Ui.Portrait(kind, team, 44); b.AddChild(face); face.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterLeft); face.OffsetLeft = 8; face.OffsetRight = 52; face.OffsetTop = -22; face.OffsetBottom = 22; }
         var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
-        void Fit() => b.CustomMinimumSize = new(0, v.GetCombinedMinimumSize().Y + 14); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
+        void Fit() => b.CustomMinimumSize = new(b.CustomMinimumSize.X, Math.Max(pic == null ? 0 : 58, v.GetCombinedMinimumSize().Y + 14)); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
         b.AddThemeStyleboxOverride("normal", Ui.Box(current ? Ui.Lit : Ui.Raised, 4, 5, current ? Ui.Accent : Ui.Line)); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
     }
 }

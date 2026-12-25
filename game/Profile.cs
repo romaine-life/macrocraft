@@ -13,8 +13,8 @@ public sealed partial class Profile
     public Dictionary<string, Dictionary<int, OnKey?[]>> Began { get; set; } = new(); public Dictionary<string, int> WavesSeen { get; set; } = new();
     /// <summary>What the last lost try of each fight said to do next. Empty if it had nothing to say.</summary>
     public Dictionary<string, string> Told { get; set; } = new();
-    /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, and the last matchup set up.</summary>
-    public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public string Matchup { get; set; } = "";
+    /// <summary>Lab progress: drills whose goal was met, the best result out of 100 for each, the player's package each was left with, and the last matchup set up.</summary>
+    public HashSet<string> DrillsDone { get; set; } = new(); public Dictionary<string, int> DrillBest { get; set; } = new(); public Dictionary<string, string> DrillPackage { get; set; } = new(); public string Matchup { get; set; } = "";
     public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public float MusicVolume { get; set; } = .5f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; } public bool FullScreen { get; set; }
     /// <summary>Quicker keys the player has been told about or already uses.</summary>
     public HashSet<string> KeysKnown { get; set; } = new();
@@ -63,7 +63,7 @@ public sealed partial class Profile
     }
     public static void SetSlot(Scenario s, int i, Package? p) { var cur = SlotsFor(s); cur[i] = p; I.Slots[s.Id] = cur.Select(x => x?.Name ?? "").ToArray(); Save(); }
     /// <summary>Keeps a renamed package on the keys it was on.</summary>
-    public static void Renamed(string old, string now) { foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; Save(); }
+    public static void Renamed(string old, string now) { foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; Save(); }
     /// <summary>What to try next in this fight, word for word as the result card said it, or nothing if it has not been lost.</summary>
     public static string Advice(Scenario s) => I.Told.TryGetValue(s.Id, out var said) ? said : I.LostTo.Contains(s.Id) ? s.Lesson : "";
     /// <summary>Who starts a try with which package: what they took into the last one, as it is on the keys now.</summary>
