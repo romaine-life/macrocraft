@@ -85,7 +85,7 @@ public partial class BattleView
     readonly List<GateView> _gates = new(); readonly List<(Models.Mini M, Vector3 From, Vector3 To, float T)> _slipping = new(); int _most;
     /// <summary>Every strip of ground this fight asks the player to keep shut.</summary>
     /// <remarks>The corner and the size of each. The only place that knows how a scenario stores its gates.</remarks>
-    static IEnumerable<(V2 At, V2 Size)> GatesOf(Scenario s) { if (s.Gate is { } g) yield return (g - new V2(s.GateSize), new V2(s.GateSize * 2)); }
+    static IEnumerable<(V2 At, V2 Size)> GatesOf(Scenario s) { foreach (var g in s.Gates) yield return (new(g.X, g.Y), new(g.W, g.H)); }
 
     void PlaceGates(Scenario s) { _most = s.LetPast; foreach (var (at, size) in GatesOf(s)) { var g = new GateView(at, size, _w, _h); AddChild(g); _gates.Add(g); } }
 
