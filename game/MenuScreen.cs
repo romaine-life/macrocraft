@@ -69,7 +69,7 @@ public partial class MenuScreen : Control
             face.Draw += () =>
             {
                 bool on = _pick == s, open = Open(k); MenuParts.Plan(face, new(10, 34, w - 20, 58), s, open || on ? 1 : .55f); var r = new Vector2(w - 12, 19);
-                if (Won(s)) { string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 24), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 18), 5.5f, Ui.Good); }
+                if (Won(s)) { MarkArt.Earned(face, s, new(10, 34, w - 20, 58)); string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 24), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 18), 5.5f, Ui.Good); }
                 else if (!open) MenuParts.Padlock(face, new(r.X - 5, 17), on ? Ui.Text : Ui.Quiet);
                 else { bool left = k != _next && Profile.Left(s); string t = k == _next ? "Next" : left ? "Open" : Profile.I.LostTo.Contains(s.Id) ? "Lost" : ""; face.DrawString(f, new(r.X - MenuParts.Width(f, t, 16), 24), t, HorizontalAlignment.Left, -1, 16, k == _next || left ? Ui.Accent : Ui.Bad); }
                 if (on) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
@@ -100,6 +100,7 @@ public partial class MenuScreen : Control
         Space(12); string about = Keys.Map.InWords(Profile.Spelled(s, s.Brief)); var brief = Ui.Label(about, Lines(19) > Lines(18) ? 18 : 19, null, true); int Lines(int size) => (int)MathF.Round(ThemeDB.FallbackFont.GetMultilineStringSize(about, HorizontalAlignment.Left, wide, size).Y / ThemeDB.FallbackFont.GetHeight(size)); brief.AddThemeConstantOverride("line_spacing", 0); _words.AddChild(brief); Space(16); _words.AddChild(new Hairline(Ui.Line)); Space(14);
         if (fresh) { Row("1", "Fight by hand. Losing is how you learn.", 24, 18, 10); Row("2", "Get a package: rules your squad follows.", 24, 18, 10); Row("3", "Fight again, with your hands free.", 24, 18, 10); }
         else { Row("To win", MenuText.Goal(s), 92); Row("Packages", MenuText.OnKeys(s), 92); Row("Record", MenuText.Record(s), 92); }
+        if (MasteryRows.Any(s)) { var marks = new MasteryRows(s); Explain(marks, () => MasteryRows.About); _words.AddChild(marks); }
         var who = new LineUp(s) { SizeFlagsVertical = SizeFlags.ExpandFill }; Explain(who, () => $"You: {MenuText.Everyone(s, 0)}.   Them: {MenuText.Everyone(s, 1)}."); _words.AddChild(who);
         _words.Modulate = new(1, 1, 1, .25f); CreateTween().TweenProperty(_words, "modulate:a", 1f, .12f);
 

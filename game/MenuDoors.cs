@@ -81,7 +81,7 @@ public partial class MenuScreen
     {
         var face = w.Face; var z = face.Size; bool here = _door == i && _tool < 0; var font = ThemeDB.FallbackFont; int n = Campaign.All.Count; var h = w.Full.GetChild<Label>(1);
         // Not lit like the others when chosen: this is where the menu starts, and Fight has to be the first thing seen.
-        int won = Campaign.All.Count(Won); h.Text = won == n ? $"All {n} fights won. Go back and beat your times." : won == 0 ? $"{n} fights. Each one teaches you something." : $"{won} of {n} won. Next: {Campaign.All[_next].Title}."; face.DrawRect(new(1, 1, 4, z.Y - 2), here ? Ui.Accent : Ui.Line);
+        int won = Campaign.All.Count(Won); h.Text = won == n ? MarkArt.Count(Campaign.All) is { Length: > 0 } marks ? $"All {n} fights won, with {marks}." : $"All {n} fights won. Go back and beat your times." : won == 0 ? $"{n} fights. Each one teaches you something." : $"{won} of {n} won. Next: {Campaign.All[_next].Title}."; face.DrawRect(new(1, 1, 4, z.Y - 2), here ? Ui.Accent : Ui.Line);
         void Strip(int from, int to, float at) { float wide = (z.X - Side * 2 - (to - from - 1) * 4) / (to - from); for (int k = from; k < to; k++) face.DrawRect(new(Side + (k - from) * (wide + 4), at, wide, 4), Won(Campaign.All[k]) ? new("aebbc4") : k == _next ? Ui.Accent : new("37434d")); }
         if (n != 12 || z.Y < Parts) { Strip(0, n, z.Y - 22); return; }
         // With only a few other ways to play open there is room for the three parts of the campaign, spread evenly over the key.

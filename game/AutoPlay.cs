@@ -89,6 +89,7 @@ public partial class AutoPlay : Node
             case "latency": _wait = 999; Time_(int.Parse(arg)); break;
             case "won": for (int i = 0; i < int.Parse(arg); i++) { var f = Campaign.All[i]; Profile.I.Won.Add(f.Id); Profile.I.Best[f.Id] = 31 + i * 37 % 90; } Main.I.ShowMenu(); _wait = .3; break;
             case "away": { var d = TimeSpan.FromDays(F(arg)); Profile.I.LastFight -= d; if (Profile.I.LastWin is { } w) w.At -= d; Main.I.ShowMenu(); _wait = .3; break; } // As if the last fight had been that many days ago.
+            case "marks": { int n = int.Parse(arg); foreach (var f in Campaign.All.Concat(Challenges.All).Where(f => Profile.I.Won.Contains(f.Id))) foreach (var g in Mastery.Of(f)) if (n-- > 0) { if (!Profile.I.MarksWon.TryGetValue(f.Id, out var had)) Profile.I.MarksWon[f.Id] = had = new(); had.Add(g.Mark.ToString()); } Main.I.ShowMenu(); _wait = .3; break; }
             case "modes": { int n = int.Parse(arg); if (Mode.All.Count > n) Mode.All.RemoveRange(n, Mode.All.Count - n); for (int i = 0; Mode.All.Count < n; i++) Mode.All.Add(Mode.All[i] with { Name = "More of " + Mode.All[i].Name }); Main.I.ShowMenu(); _wait = .3; break; }
             case "open": _wait = 999; Opens(arg); break; // open TEXT or open key K: presses it and reports how long the page it opens took.
             case "costs": _costs = arg != "off"; break;

@@ -29,7 +29,7 @@ public partial class ChallengesScreen : FightRoom
             face.Draw += () =>
             {
                 MenuParts.Plan(face, new(10, 11, map, h - 22), s, 1); var r = new Vector2(w - 12, 20);
-                if (Won(s)) { string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 25), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 19), 5.5f, Ui.Good); }
+                if (Won(s)) { MarkArt.Earned(face, s, new(10, 11, map, h - 22)); string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 25), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 19), 5.5f, Ui.Good); }
                 else if (Lost(s)) face.DrawString(f, new(r.X - MenuParts.Width(f, "Lost", 16), 25), "Lost", HorizontalAlignment.Left, -1, 16, Ui.Bad);
                 if (_pick == s) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
             };
@@ -42,7 +42,7 @@ public partial class ChallengesScreen : FightRoom
     {
         if (_pick == s) return; _pick = s; _last = s.Id; Show(s); foreach (var (b, face, x) in _tiles) { MenuParts.Stand(b, x == s, false); face.QueueRedraw(); }
         Words.Clear(); var (state, tint) = Won(s) ? ("Won", Ui.Good) : Lost(s) ? ("Not won yet", Ui.Bad) : ("Not fought yet", Ui.Dim); Title(state, tint, $"Fight {Index(s) + 1} of {Challenges.All.Count}", s.Title, s.GoalName + "."); Tell(Profile.Spelled(s, s.Brief)); Rule();
-        Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); Armies(s);
+        Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); if (MasteryRows.Any(s)) { var marks = new MasteryRows(s); Explain(marks, () => MasteryRows.About); Words.AddChild(marks); } Armies(s);
     }
 
     /// <summary>What wins it, in one sentence.</summary>
