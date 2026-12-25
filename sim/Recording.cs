@@ -42,20 +42,21 @@ public sealed class Recording
     public void Add(World w) => Frames.Add(Frame.Of(w));
 
     /// <summary>
-    /// The frame where the fight turned: after it, our share of the strength on the field never again recovers to what it was.
-    /// Found as the start of the steepest two-second slide that ends in the losing side staying behind.
+    /// The frame where the fight turned: the start of the two seconds in which the losing side fell furthest behind,
+    /// counting each side's losses as a share of everything it ever had on the field.
     /// </summary>
     public int TurningPoint(int loser = 0)
     {
         if (Frames.Count < 10) return 0;
-        float Share(Frame f) { float t = f.Strength0 + f.Strength1; if (t <= 0) return .5f; float s = f.Strength0 / t; return loser == 0 ? s : 1 - s; }
+        float top0 = 1, top1 = 1; foreach (var f in Frames) { top0 = MathF.Max(top0, f.Strength0); top1 = MathF.Max(top1, f.Strength1); }
+        // Reinforcements arriving are not a swing, so only count strength going down.
+        var lead = new float[Frames.Count];
+        for (int i = 1; i < lead.Length; i++) lead[i] = lead[i - 1] - MathF.Max(0, Frames[i - 1].Strength0 - Frames[i].Strength0) / top0 + MathF.Max(0, Frames[i - 1].Strength1 - Frames[i].Strength1) / top1;
         int span = 2 * World.Rate, best = 0; float worst = 0;
-        for (int i = 0; i + 5 < Frames.Count; i++)
+        for (int i = 0; i < lead.Length; i++)
         {
-            float drop = Share(Frames[i]) - Share(Frames[Math.Min(Frames.Count - 1, i + span)]);
-            // Early slides matter more than the final rout.
-            drop *= 0.35f + Share(Frames[i]);
-            if (drop > worst + 0.004f) { worst = drop; best = i; }
+            float drop = lead[i] - lead[Math.Min(lead.Length - 1, i + span)]; if (loser == 1) drop = -drop;
+            if (drop > worst + 0.01f) { worst = drop; best = i; }
         }
         return best;
     }

@@ -11,21 +11,21 @@ public static class Campaign
     static Scenario Overrun() => new()
     {
         Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 44, Height = 30,
-        Brief = "Six brawlers are coming for your eight rifles. A rifle that stands still reloads slowly, so move between shots.",
+        Brief = "Seven brawlers are coming for your eight rifles. A rifle that stands still reloads slowly, so move between shots.",
         Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
         Lesson = "Shoot, step back while reloading, shoot again. That's a lot of clicking, so here is a package that does it: Kite. Press Q to give it to your squad, then attack.",
         Given = { Packages.Kite() },
-        Squads = { new(0, UnitKind.Rifle, 8, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 6, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() } },
+        Squads = { new(0, UnitKind.Rifle, 8, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 7, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() } },
     };
 
     static Scenario Ring() => new()
     {
         Id = "ring", HandsFirst = true, Title = "All sides", Width = 44, Height = 30,
-        Brief = "Five shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
+        Brief = "Six shieldbearers hold the road. Hitting one from a single side barely hurts. Every extra side you attack from adds damage.",
         Hint = "Shields only cover the front, and they turn slowly. Try to get round them by hand.",
         Lesson = "Your brawlers bunch up on the nearest side. Encircle sends each one to its own side of the same target. Press Q, then attack.",
         Given = { Packages.Encircle() },
-        Squads = { new(0, UnitKind.Brawler, 7, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 5, 31, 15) { Attack = new(11, 15), Delay = 3, Package = Packages.Wall(), PerRow = 5 } },
+        Squads = { new(0, UnitKind.Brawler, 8, 11, 15) { Group = 1 }, new(1, UnitKind.Shieldbearer, 6, 31, 15) { Attack = new(11, 15), Delay = 3, Package = Packages.Wall(), PerRow = 5 } },
     };
 
     static Scenario TwoFronts() => new()
@@ -38,7 +38,7 @@ public static class Campaign
         Squads =
         {
             new(0, UnitKind.Rifle, 6, 13, 14) { Group = 1 }, new(0, UnitKind.Rifle, 6, 13, 48) { Group = 2 },
-            new(1, UnitKind.Brawler, 4, 38, 14) { Attack = new(12, 14), Delay = 2.5f, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 4, 38, 48) { Attack = new(12, 48), Delay = 2.5f, Package = Packages.Chaser() },
+            new(1, UnitKind.Brawler, 5, 38, 14) { Attack = new(12, 14), Delay = 2.5f, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 5, 38, 48) { Attack = new(12, 48), Delay = 2.5f, Package = Packages.Chaser() },
         },
     };
 
@@ -67,7 +67,7 @@ public static class Campaign
         Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
         Lesson = "Raise the distance in \"back away until\". Too short and they catch you. Too long and you stop shooting.",
         Given = { Packages.TimidKite() },
-        Squads = { new(0, UnitKind.Rifle, 9, 14, 16) { Group = 1 }, new(1, UnitKind.Brawler, 7, 40, 16) { Attack = new(12, 16), Delay = 2, Package = Packages.Chaser() } },
+        Squads = { new(0, UnitKind.Rifle, 9, 14, 16) { Group = 1 }, new(1, UnitKind.Brawler, 8, 40, 16) { Attack = new(12, 16), Delay = 2, Package = Packages.Chaser() } },
     };
 
     static Scenario PickYourTarget() => new()
@@ -94,7 +94,7 @@ public static class Campaign
         Squads =
         {
             new(0, UnitKind.Rifle, 12, 12, 17) { Group = 1, PerRow = 6 },
-            new(1, UnitKind.Lobber, 3, 28, 17) { Package = Packages.Straight(), PerRow = 3 }, new(1, UnitKind.Lobber, 4, 47, 17) { Package = Packages.Guesser() },
+            new(1, UnitKind.Lobber, 4, 28, 17) { Package = Packages.Straight() }, new(1, UnitKind.Lobber, 4, 47, 17) { Package = Packages.Guesser() },
         },
     };
 
@@ -107,7 +107,7 @@ public static class Campaign
         Given = { Packages.Kite() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 10, 10) { Group = 1, PerRow = 5 },
+            new(0, UnitKind.Rifle, 11, 10, 10) { Group = 1, PerRow = 5 },
             new(1, UnitKind.Runner, 12, 30, 10) { Attack = new(8, 10), Delay = 1, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 3, 31, 10) { At = 14, Attack = new(8, 10), Package = Packages.Chaser() },
         },
     };
@@ -116,15 +116,16 @@ public static class Campaign
 
     static Scenario FalseFace() => new()
     {
-        Id = "false-face", Title = "False face", Width = 52, Height = 34, CanEdit = true,
-        Brief = "Those lobbers look half dead and easy to finish. Look again. Some of them are canvas on a cart.",
-        Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. What does it never do?",
-        Lesson = "Anything that aims at the weakest or most dangerous will chase the decoys. Aim at the nearest, or at a kind they don't pretend to be.",
+        Id = "false-face", Title = "False face", Width = 50, Height = 58, CanEdit = true, Walls = [new(6, 28, 34, 2)],
+        Brief = "Two roads again, and lobbers on both that look half dead and easy to finish. Look closer. They're canvas on a cart, with rifles behind them.",
+        Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. Your squad can't, and you can only watch one road.",
+        Lesson = "Anything that aims at the weakest or the most dangerous will waste its shots on decoys. Aim at rifles first, or at the nearest.",
         Given = { Packages.Headhunter(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 11, 17) { Group = 1, PerRow = 5 },
-            new(1, UnitKind.Decoy, 3, 33, 17) { Attack = new(14, 17), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 8, 39, 17) { Attack = new(12, 17), Delay = 3, Package = Packages.Behind() },
+            new(0, UnitKind.Rifle, 7, 11, 14) { Group = 1 }, new(0, UnitKind.Rifle, 7, 11, 44) { Group = 2 },
+            new(1, UnitKind.Decoy, 2, 32, 14) { Attack = new(14, 14), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 7, 38, 14) { Attack = new(12, 14), Delay = 3, Package = Packages.Behind() },
+            new(1, UnitKind.Decoy, 2, 32, 44) { Attack = new(14, 44), Delay = 2, Package = Packages.Bait() }, new(1, UnitKind.Rifle, 7, 38, 44) { Attack = new(12, 44), Delay = 3, Package = Packages.Behind() },
         },
     };
 
@@ -134,10 +135,10 @@ public static class Campaign
         Brief = "These gunners learn. Dodge twice and they start leading you. So let them learn something that isn't true.",
         Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
         Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.",
-        Given = { Packages.Sidestep(), Packages.Bombard() },
+        Given = { Packages.Sidestep(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 9, 9, 17) { Group = 1, PerRow = 5 }, new(0, UnitKind.Lobber, 2, 6, 17) { Group = 2 },
+            new(0, UnitKind.Rifle, 12, 9, 17) { Group = 1, PerRow = 6 },
             new(1, UnitKind.Lobber, 4, 44, 17) { Package = Packages.Gunner(), PerRow = 5, Attack = new(10, 17), Delay = 5 }, new(1, UnitKind.Rifle, 4, 38, 17) { Package = Packages.Behind(), PerRow = 5, Attack = new(10, 17), Delay = 7 },
         },
     };

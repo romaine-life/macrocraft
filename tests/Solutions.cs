@@ -12,6 +12,7 @@ public static class Solutions
     static readonly Package Flankers = P(T(Act.AimType, UnitKind.Rifle), R(Act.Shoot));
     static readonly Package AntiShield = P(R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Forward = P(R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
+    static readonly Package RiflesFirst = P(T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Lobbed = P(T(Act.AimType, UnitKind.Lobber), V(Act.Chase, 1f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Rule DodgeStraight = R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1));
     static readonly Package StandForRunners = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 5, UnitKind.Runner)), R(Act.AimNearest), V(Act.Chase, 0.1f, C(Cond.Reloading), C(Cond.EnemyWithin, 5, UnitKind.Runner)), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.NoEnemyWithin, 5, UnitKind.Runner)), R(Act.Shoot));
@@ -27,8 +28,8 @@ public static class Solutions
         ["pick-your-target"] = [new(0, 1, AntiShield, new(18, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(6.5f, 2, Flankers, new(41, 18))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
         ["stop-running"] = [new(0, 1, StandForRunners)],
-        ["false-face"] = [new(0, 1, Forward)],
-        ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight)), new(0, 2, Packages.Bombard())],
+        ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, RiflesFirst)],
+        ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
         ["three-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(Packages.Press(), DodgeStraight))],
         ["home-fire"] = [new(0, 4, StandForRunners), new(0, 1, StandForRunners)],
     };

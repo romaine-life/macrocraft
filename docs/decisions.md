@@ -20,3 +20,5 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 16. **Production uses standing orders, one sentence each:** "Train a rifle whenever we have 100 minerals, until we have 12." Same idea as packages, applied to the base.
 17. **New units inherit the package of the barracks that made them**, so reinforcements can fight on arrival while you look elsewhere.
 18. **Each worker keeps to its own mineral patch, and workers pass through one another.** The base should cost attention through decisions, not traffic.
+- **Fights are tuned against a simulated player, not by feel.** In fights 1 to 4, a well-practised player must win under 35% by hand and over 65% with the package.
+- **"False face" can be mastered by hand.** Decoys fool rules, not eyes, so hands are meant to do well there; most players still need a package to hold both roads.

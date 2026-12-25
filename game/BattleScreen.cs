@@ -194,7 +194,7 @@ public partial class Overlay : Control
     readonly BattleScreen _b; public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     public override void _Draw()
     {
-        var f = _b.Now; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; bool all = _b.Replaying || _b.Over;
+        var taken = new List<Rect2>(); bool any = _b.Sel.Any(id => _b.World.GetAny(id) != null) && !_b.ShowRules; var f = _b.Now; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; bool all = _b.Replaying || _b.Over;
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = f.Units[i]; if (!all && !f.Seen[i]) continue; if (_b.View.At(u.Id) is not { } at) continue;
@@ -204,10 +204,12 @@ public partial class Overlay : Control
                 DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs);
             }
             if (sel && u.Team == 0 && !_b.Replaying && u.Order is OrderKind.Move or OrderKind.Attack) DrawLine(_b.View.Cam.UnprojectPosition(at), _b.View.Screen(u.OrderPoint), (u.Order == OrderKind.Move ? Ui.Good : Ui.Bad) with { A = .22f }, 1.5f, true);
-            if ((_b.ShowRules || _b.Replaying) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
+            if ((_b.ShowRules || _b.Replaying) && (!any || sel) && u.Package != null && u.Rule >= 0 && u.Rule < u.Package[u.Part].Count)
             {
                 string s = RuleText.DescribeAct(u.Package[u.Part][u.Rule]); var size = font.GetStringSize(s, HorizontalAlignment.Left, -1, 13); var q = p + new Vector2(-size.X / 2, -8);
-                DrawRect(new(q.X - 4, q.Y - 12, size.X + 8, 16), new(0, 0, 0, .62f)); DrawString(font, q, s, HorizontalAlignment.Left, -1, 13, u.Team == 0 ? new("bfe0ff") : new("ffc7b3"));
+                // In a crowd, leave out labels that would cover one another. Clicking a unit shows only its own.
+                var box = new Rect2(q.X - 4, q.Y - 12, size.X + 8, 16); if (taken.Any(r => r.Intersects(box))) continue; taken.Add(box);
+                DrawRect(box, new(0, 0, 0, .62f)); DrawString(font, q, s, HorizontalAlignment.Left, -1, 13, u.Team == 0 ? new("bfe0ff") : new("ffc7b3"));
             }
             if (u.ShellComing && u.Team == 0) DrawString(font, p + new Vector2(-4, -8), "!", HorizontalAlignment.Left, -1, 26, Ui.Accent);
         }
