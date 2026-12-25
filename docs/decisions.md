@@ -47,10 +47,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 43. **A hook shows its whole path while it is being aimed, and any order calls it off.** The path gives a defender (or a rule) time to step aside, and calling it off turns that same reflex against them.
 44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved to B.
 45. **A side left with only medics, jammers or decoys has lost.** They cannot win, and hunting down a fleeing medic is no fun.
-<<<<<<< HEAD
 46. **Units wear dark metal and leather; team colour is kept for shoulders, crests, bases and lights.** All-over team paint read as toys, and in a crowd each side became one blob of colour.
 47. **Every miniature has a thin dark outline, green when selected, and a hurt unit's base ring empties.** In a 60-unit melee, kinds, selection and damage could not be told apart by colour alone.
-=======
-46. **"Why?" replays the fight up to that moment and asks the unit again.** Fights are exact, so nothing extra has to be recorded, and the answer comes from the same code that made the choice. A test compares every explanation with what the unit really did.
-47. **"What if" changes only your packages, and only from the chosen moment on.** Everything before it is what really happened, so any difference between the two views comes from the change.
->>>>>>> f159737 (Why panel fits its words and stands in for the plain rule list; explains the four new units too)
+48. **"Why?" replays the fight up to that moment and asks the unit again.** Fights are exact, so nothing extra has to be recorded, and the answer comes from the same code that made the choice. A test compares every explanation with what the unit really did.
+49. **"What if" changes only your packages, and only from the chosen moment on.** Everything before it is what really happened, so any difference between the two views comes from the change.
