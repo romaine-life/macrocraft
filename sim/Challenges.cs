@@ -9,7 +9,7 @@ public static class Challenges
 {
     static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), TheSlowWalk(), NobodyGetsPast(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheWayOut(), FourGates(), TheBigOne() });
     public static IReadOnlyList<Scenario> All => _all.Value;
-    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome(), ChaseMe() });
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome(), ChaseMe(), OwnMedicine() });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
     public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
@@ -212,14 +212,30 @@ public static class Challenges
     static Scenario ChaseMe() => new()
     {
         Id = "chase-me", Title = "Chase me", About = "They only want your medics", Width = 62, Height = 40, CanEdit = true, Walls = [new(14, 17, 4, 6), new(44, 17, 4, 6)],
-        Brief = "Fourteen brawlers, far too many for eight rifles. But they only want your medics, and they'll walk past everyone else to get them.",
-        Hint = "Medics walk a little faster than brawlers. Nobody can be hit by someone who is busy chasing.",
+        Brief = "Eighteen brawlers, far too many for eight rifles. But they only want your medics, and they'll walk past everyone else to get them.",
+        Hint = "Medics are a little faster than brawlers. And whoever is busy chasing isn't hitting your rifles.",
         Lesson = "Lead them a dance. Walk the medics round and round your rifles by hand, never straight into a corner, and let the rifles stand and shoot. The moment the last medic falls, they turn on the rifles.",
         Given = { Packages.Press(), Packages.PatchUp(), Packages.Kite() },
         Squads =
         {
             new(0, UnitKind.Rifle, 8, 31, 20) { Group = 1, PerRow = 4 }, new(0, UnitKind.Medic, 3, 31, 26) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Brawler, 14, 56, 20) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 9, 57, 12) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 }, new(1, UnitKind.Brawler, 9, 57, 28) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 },
+        },
+    };
+
+    /// <summary>The player's own first trick, used against them. Nothing on foot will ever catch these rifles; a hook will.</summary>
+    static Scenario OwnMedicine() => new()
+    {
+        Id = "own-medicine", Title = "Your own medicine", About = "They shoot and step back", Width = 64, Height = 40, CanEdit = true, Walls = [new(28, 8, 3, 8), new(28, 24, 3, 8)],
+        Brief = "Rifles that shoot, step back and shoot again. You know how well that works on brawlers, and brawlers are what you have. You also have four harpooners.",
+        Hint = "F throws a hook at the mouse, and it catches the first one in its way. Two of them are only canvas.",
+        Lesson = "Don't chase what you can't catch. Pull them over one at a time and have the brawlers waiting for them. A package goes for whoever looks most dangerous, and here that's a painted board.",
+        Given = { Packages.HookAndHaul(), Packages.Encircle(), Packages.Press() },
+        Squads =
+        {
+            new(0, UnitKind.Brawler, 5, 15, 20) { Group = 1, PerRow = 5 }, new(0, UnitKind.Harpooner, 4, 11, 20) { Group = 2, PerRow = 4 },
+            new(1, UnitKind.Decoy, 2, 38, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Bait(), PerRow = 2 },
+            new(1, UnitKind.Rifle, 4, 44, 15) { Attack = new(13, 20), Delay = 1.5f, Package = Packages.Kite(), PerRow = 5 }, new(1, UnitKind.Rifle, 5, 44, 25) { Attack = new(13, 20), Delay = 1.5f, Package = Packages.Kite(), PerRow = 5 },
         },
     };
 
