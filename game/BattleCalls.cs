@@ -13,10 +13,13 @@ public partial class BattleScreen
             return was = Math.Clamp((x / n - View.Focus.X) * View.PixelsPerUnit * 2 / GetViewport().GetVisibleRect().Size.X, -1, 1);
         };
     }
-    /// <summary>Blows the call of the package these units have just been given, and the first time that a sort of call is heard, one line says what it means. That waits for a moment when nothing else is being said.</summary>
-    void Call(Package? p, int[] ids, string? key)
+    /// <summary>Blows the call of the package these units have just been given. What it means may be told a moment later.</summary>
+    void Call(Package? p, int[] ids, string? key) { _calledAt = Clock; _toTell = Calls.Heard && Started ? Meaning(p) : null; Calls.Blow(p, SideOf(ids), key); }
+    (string Sort, string Says)? _toTell; double _calledAt = -9;
+    /// <summary>The first time that a sort of call is heard, one line says what it means. It comes when the call has been heard out, so it is always about the last one: with fast keys it would talk about one that was cut off. If something else is being said by then, it waits for the next time.</summary>
+    void TellCall(double now)
     {
-        if (Calls.Heard && Started && _hud.Quiet && Meaning(p) is { } m && Profile.I.KeysKnown.Add("call " + m.Sort)) _hud.Hint(m.Says); Calls.Blow(p, SideOf(ids), key);
+        if (_toTell is not { } m || now - _calledAt < PackageCall.Ends) return; _toTell = null; if (now - _calledAt < 2 && _hud.Quiet && Profile.I.KeysKnown.Add("call " + m.Sort)) _hud.Hint(m.Says);
     }
     static (string Sort, string Says)? Meaning(Package? p)
     {
@@ -27,10 +30,16 @@ public partial class BattleScreen
             Sign.Stands => ("stands", $"One steady note: {name} stands its ground."), _ => null,
         };
     }
-    /// <summary>A change of package that was waiting its turn is heard when it happens. The squad's own colours show where.</summary>
+    /// <summary>A change of package that was waiting its turn is heard when it happens. A squad arrives one after the other and each changes when it is there, so the first one is heard for all of them. A call for each would be a stutter.</summary>
     void HearSwaps(double now)
     {
-        static bool Mine(World w, Ev e) => e.Kind == EvKind.PackageSet && e.Value > 0 && w.GetAny(e.Unit) is { Team: 0 }; if (now - _switchedAt <= .4 || !Now.Events.Any(e => Mine(World, e))) return;
-        _switchedAt = now; var who = Now.Events.Where(e => Mine(World, e)).Select(e => e.Unit).ToArray(); Calls.Blow(World.GetAny(who[0])!.Package, SideOf(who), gain: .8f);
+        TellCall(now); foreach (var e in Now.Events)
+        {
+            if (e.Kind != EvKind.PackageSet || e.Value <= 0 || World.GetAny(e.Unit) is not { Team: 0 } u) continue; int squad = Groups.Keys.FirstOrDefault(g => Groups[g].Contains(u.Id), -1); var k = (squad, u.Package?.Name ?? "");
+            if (_swaps.TryGetValue(k, out double at) && now - at < 3) { _swaps[k] = now; continue; }
+            // Never into the middle of another one. Whoever comes next is heard instead.
+            if (now - Math.Max(_switchedAt, _calledAt) <= PackageCall.Ends) continue; _swaps[k] = _switchedAt = now; Calls.Blow(u.Package, SideOf(squad < 0 ? (IEnumerable<int>)[u.Id] : Groups[squad]), gain: .8f);
+        }
     }
+    readonly Dictionary<(int Squad, string Package), double> _swaps = new();
 }

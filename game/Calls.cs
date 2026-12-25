@@ -23,7 +23,7 @@ public partial class Calls : Node
         public string? Key;
         public float T, Gain = 1, Left = 1, Pan, Cut = -1; public bool Going, Falling;
     }
-    static Calls? _it; readonly Voice[] _all = new Voice[Voices]; int _next, _strokes, _look; ulong _strokeAt; readonly Dictionary<string, AudioStreamWav> _ready = new(); readonly List<AudioStreamWav> _drum = new(), _loose = new(); readonly Package?[] _seen = new Package?[4];
+    static Calls? _it; readonly Voice[] _all = new Voice[Voices]; int _next, _strokes, _look; ulong _strokeAt; readonly Dictionary<string, AudioStreamWav> _ready = new(); readonly List<AudioStreamWav> _drum = new(), _loose = new(); readonly Package?[] _seen = new Package?[5]; bool _manual;
 
     public override void _Ready()
     {
@@ -105,7 +105,7 @@ public partial class Calls : Node
             float live = Math.Clamp((v.T - PackageCall.Ends) / .5f, 0, 1); v.Horn.PitchScale = 1 + .0026f * live * MathF.Sin(v.T * MathF.Tau * 5.1f); v.Horn.VolumeDb = Db(v);
         }
         // The calls of the packages on the keys are written before anybody needs them, one in a frame.
-        if (b != null && Loud > 0) { int i = _look++ % 5; if (i == 4) { if (_ready.Count == 0) Ready(PackageCall.Of(null)); } else if (b.Slots[i] is { } p && !ReferenceEquals(_seen[i], p)) { _seen[i] = p; Ready(PackageCall.Of(p)); } }
+        if (b != null && Loud > 0) { int i = _look++ % 6; if (i == 5) { if (!_manual) { _manual = true; Ready(PackageCall.Of(null)); } } else if ((i < 4 ? b.Slots[i] : b.Spare.FirstOrDefault()) is { } p && !ReferenceEquals(_seen[i], p)) { _seen[i] = p; Ready(PackageCall.Of(p)); } }
     }
 
     AudioStreamWav Ready(PackageCall c)
