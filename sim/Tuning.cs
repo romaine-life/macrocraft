@@ -132,8 +132,9 @@ public sealed partial class Tuning
         for (int i = 0; i < Units.Length; i++)
         {
             var s = Units[i]; var d = Defaults.Units[i];
+            // A building takes far more than any soldier, so its slider for health goes on for longer.
             foreach (var u in UnitFields)
-                list.Add(new(s.Name, u.Label, u.Min, u.Max, u.Step, () => (float)u.F.GetValue(s)!, v => u.F.SetValue(s, v), (float)u.F.GetValue(d)!));
+                list.Add(new(s.Name, u.Label, u.Min, d.Building && u.F.Name == "Hp" ? 1500 : u.Max, u.Step, () => (float)u.F.GetValue(s)!, v => u.F.SetValue(s, v), (float)u.F.GetValue(d)!));
         }
         AddAbilityEntries(list);
         AddRivalEntries(list);
