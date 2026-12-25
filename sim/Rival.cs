@@ -174,13 +174,18 @@ public static class RivalFight
     /// <summary>Who took the round: 0 for you, 1 for them, -1 if time ran out with both about as strong. As in every other fight, a side with nothing but a medic left has lost.</summary>
     public static int Judge(World w) => Judge(w, out _);
     /// <param name="ended">Judge it as it stands now, as if time had run out.</param>
-    public static int Judge(World w, out float margin, float tough = 1, bool ended = false)
+    public static int Judge(World w, out float margin, bool ended = false)
     {
-        float a = 0, b = 0; bool mine = false, theirs = false; foreach (var u in w.Units) { if (World.CannotWin(u.Kind)) continue; float s = u.S.Cost * u.HpShare; if (u.Team == 0) { a += s / tough; mine = true; } else { b += s; theirs = true; } }
+        float a = 0, b = 0; bool mine = false, theirs = false; foreach (var u in w.Units) { if (World.CannotWin(u.Kind)) continue; float s = u.S.Cost * u.HpShare; if (u.Team == 0) { a += s; mine = true; } else { b += s; theirs = true; } }
         margin = a + b <= 0 ? 0 : (b - a) / (a + b); if (!mine && !theirs) return -1; if (!theirs) return 0; if (!mine) return 1; if (w.Winner < 0 && !ended) return -1; return a > b * 1.05f ? 0 : b > a * 1.05f ? 1 : -1;
     }
     /// <summary>Both sides still have somebody who could win it, so only the clock can end this round.</summary>
     public static bool BothStand(World w) => Left(w) is { You: > 0, Them: > 0 };
+    /// <summary>Gives a side more or less health. What counts as full moves along with it, so a rule that asks how hurt or how strong somebody is gets the same answer as before.</summary>
+    public static void Toughen(World w, int team, float by)
+    {
+        var made = new Dictionary<UnitKind, UnitStats>(); foreach (var u in w.Units) if (u.Team == team) { if (!made.TryGetValue(u.Kind, out var s)) { made[u.Kind] = s = u.S.Clone(); s.Hp *= by; } u.S = s; u.Hp = s.Hp; }
+    }
 
     /// <summary>
     /// Plays a round with nobody at the keyboard. Returns how it went for them: 1 for a win, half for level, plus a little for how clear it was.
@@ -188,16 +193,16 @@ public static class RivalFight
     /// </summary>
     public static (float Win, float Score) Play(Scenario s, Tuning t, Func<UnitKind, Package?> yours, Func<UnitKind, Package?> theirs, ulong seed, bool youWait = false, float tough = 1, Recording? rec = null, CancellationToken stop = default, Spectator? eyes = null)
     {
-        var w = s.Build(t, seed + 1, seed == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? yours(q.Kind) : theirs(q.Kind)); if (tough != 1) foreach (var u in w.Units) if (u.Team == 0) u.Hp *= tough;
+        var w = s.Build(t, seed + 1, seed == 0 ? 0 : LabFight.Shift, q => q.Team == 0 ? yours(q.Kind) : theirs(q.Kind)); if (tough != 1) Toughen(w, 0, tough);
         // With nobody telling them otherwise, both sides are sent in at the start.
         var a = new RivalLeader(0, s, youWait); var b = new RivalLeader(1, s); rec?.Add(w); eyes?.See(Glimpse.Of(w));
         float before = -1; int calm = 0; bool cut = false;
         while (w.Winner < 0 && !cut)
         {
-            if (w.Tick % World.Rate == 0) { stop.ThrowIfCancellationRequested(); if (rec == null) { Judge(w, out float m, tough); float hp = w.Units.Sum(u => u.Hp); calm = hp == before ? calm + 1 : 0; before = hp; cut = MathF.Abs(m) > .86f || calm > 30; if (cut) break; } }
+            if (w.Tick % World.Rate == 0) { stop.ThrowIfCancellationRequested(); if (rec == null) { Judge(w, out float m); float hp = w.Units.Sum(u => u.Hp); calm = hp == before ? calm + 1 : 0; before = hp; cut = MathF.Abs(m) > .86f || calm > 30; if (cut) break; } }
             a.Act(w); b.Act(w); w.Step(); rec?.Add(w); eyes?.See(Glimpse.Of(w));
         }
-        int won = Judge(w, out float margin, tough, cut); float win = won == 1 ? 1 : won == 0 ? 0 : .5f; return (win, win + margin * .25f);
+        int won = Judge(w, out float margin, cut); float win = won == 1 ? 1 : won == 0 ? 0 : .5f; return (win, win + margin * .25f);
     }
 }
 

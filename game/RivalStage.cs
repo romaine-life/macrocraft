@@ -17,7 +17,7 @@ public partial class RivalStage : MenuStage
 
     protected override World Make(Scenario s, int run, Tuning t)
     {
-        var w = s.Build(t, (ulong)(RivalMind.CheckedFrom + run) + 1, LabFight.Shift, q => (q.Team == 0 ? _you : _them).GetValueOrDefault(q.Kind)); if (_tough != 1) foreach (var u in w.Units) if (u.Team == 0) u.Hp *= _tough; _leaders.Add(w, [new(0, s, _waits), new(1, s)]); return w;
+        var w = s.Build(t, (ulong)(RivalMind.CheckedFrom + run) + 1, LabFight.Shift, q => (q.Team == 0 ? _you : _them).GetValueOrDefault(q.Kind)); if (_tough != 1) RivalFight.Toughen(w, 0, _tough); _leaders.Add(w, [new(0, s, _waits), new(1, s)]); return w;
     }
     protected override void Lead(World w, Scenario s, bool due) { if (_leaders.TryGetValue(w, out var both)) foreach (var l in both) l.Act(w); }
     protected override (string, string) Words(Scenario s) => _words;

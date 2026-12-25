@@ -343,7 +343,7 @@ public partial class RivalBattle : BattleScreen
     public override bool Remembers => false; // the army and its packages are picked for each round
     public override void _Process(double dt)
     {
-        base._Process(dt); RivalScreen.Collect(); float left = Sc.TimeLimit - World.Time; _left.Text = Over || Replaying || left > 20 ? "" : $"{left:0} seconds left. {RivalFight.Judge(World, out _, 1, true) switch { 0 => "As it stands, the round is yours.", 1 => $"As it stands, {Them} takes the round.", _ => "As it stands, nobody takes the round." }}"; if (_end != null) _end.Visible = !Replaying && Over;
+        base._Process(dt); RivalScreen.Collect(); float left = Sc.TimeLimit - World.Time; _left.Text = Over || Replaying || left > 20 ? "" : $"{left:0} seconds left. {RivalFight.Judge(World, out _, true) switch { 0 => "As it stands, the round is yours.", 1 => $"As it stands, {Them} takes the round.", _ => "As it stands, nobody takes the round." }}"; if (_end != null) _end.Visible = !Replaying && Over;
     }
 
     // ---- a round that has started counts: trying it again until it is won would be no match

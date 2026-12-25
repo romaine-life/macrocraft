@@ -26,4 +26,15 @@ public class RivalPromiseTests(ITestOutputHelper log)
         }
         Assert.True(RivalFight.BothStand(At("fen", 2).Scenario().Build(T)));
     }
+
+    /// <summary>The stand-in for a strong player gets more health. That must not look like a stronger army to a rule that asks who is stronger, because in a real round it won't.</summary>
+    [Fact] public void ExtraHealthInPracticeSetsOffNoRuleAboutStrength()
+    {
+        var m = At("rusk", 0); var careful = new Package { Name = "Careful", Attack = [new Rule(Act.BackAway, new Condition(Cond.TheyOutnumber, 1.5f)) { Value = 9 }, R(Act.AimNearest), R(Act.Shoot)] }; careful.LeftAlone = careful.Attack.Select(r => r.Clone()).ToList();
+        foreach (float tough in new[] { .6f, 1, 1.6f, 2.4f })
+        {
+            var rec = new Recording(); RivalFight.Play(m.Scenario(), T, RivalMatch.First, _ => careful, 3, tough: tough, rec: rec); int hurt = rec.Frames.FindIndex(f => f.Units.Any(u => u.Hp < u.MaxHp)); Assert.True(hurt > 0); var you = rec.Frames[0].Units.First(u => u.Team == 0);
+            Assert.Equal(T[UnitKind.Rifle].Hp * tough, you.Hp, .01f); Assert.Equal(you.Hp, you.MaxHp, .01f); Assert.DoesNotContain(rec.Frames.Take(hurt), f => f.Units.Any(u => u.Team == 1 && u.Rule == 0));
+        }
+    }
 }
