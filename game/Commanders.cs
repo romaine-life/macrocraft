@@ -280,7 +280,7 @@ public static partial class RivalPicture
     public const int Wide = 1280, High = 760; static readonly Dictionary<string, ImageTexture> All = new(); static readonly Dictionary<string, AtlasTexture> Heads = new(); static readonly HashSet<string> Taken = new();
     public static Color Tint(string who) => who switch { "rusk" => new("e8774a"), "fen" => new("7fb38a"), "burr" => new("8fa3b5"), "tarn" => new("7fd0dc"), "wick" => new("f2c14e"), "vane" => new("d5dde6"), _ => new("b08be0") };
     /// <summary>Where the head is in each picture, for the small version.</summary>
-    static Rect2 Face(string who) => who switch { "rusk" => new(360, 92, 560, 560), "fen" => new(400, 130, 440, 440), "burr" => new(350, 95, 580, 580), "tarn" => new(390, 110, 480, 480), "wick" => new(424, 118, 440, 440), "vane" => new(330, 70, 540, 540), _ => new(376, 110, 480, 480) };
+    static Rect2 Face(string who) => who switch { "rusk" => new(360, 92, 560, 560), "fen" => new(400, 130, 440, 440), "burr" => new(370, 95, 580, 580), "tarn" => new(390, 110, 480, 480), "wick" => new(424, 118, 440, 440), "vane" => new(330, 70, 540, 540), _ => new(376, 110, 480, 480) };
 
     /// <summary>The whole picture. The first time it is asked for it stays dark for a moment, then fills in by itself.</summary>
     public static Texture2D Of(string who)
