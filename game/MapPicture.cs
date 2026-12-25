@@ -63,8 +63,8 @@ public partial class MapPicture : Control
     public static void Strip(CanvasItem c, Rect2 r, bool named = false)
     {
         if (r.Size.X < 5) r.Size = new(5, r.Size.Y); if (r.Size.Y < 5) r.Size = new(r.Size.X, 5); c.DrawRect(r, Ui.Bad with { A = .35f }); c.DrawRect(r, Ui.Bad, false, 2); if (!named) return;
-        // The word goes beside it, on whichever side has room.
-        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; var z = font.GetStringSize("gate", HorizontalAlignment.Left, -1, 15); c.DrawString(font, new(r.Position.X + r.Size.X + 5, r.Position.Y + r.Size.Y / 2 + 5), "gate", HorizontalAlignment.Left, -1, 15, Ui.Bad);
+        // The word goes above it, or below when there is no room, so the number of the squad in front of it does not cover it.
+        var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; c.DrawString(font, new(r.Position.X + 3, r.Position.Y > 22 ? r.Position.Y - 5 : r.End.Y + 15), "gate", HorizontalAlignment.Left, -1, 15, Ui.Bad);
     }
 
     /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>

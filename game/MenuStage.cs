@@ -45,7 +45,7 @@ public partial class MenuStage : Node3D
     {
         if (q.Kind == UnitKind.Worker || q.Kind == UnitKind.Depot || s.Given.Count == 0) return q.Package; Package? G(string name) => s.Given.Find(p => p.Name == name);
         bool shelled = s.Squads.Any(e => e.Team == 1 && e.Kind == UnitKind.Lobber && MathF.Abs(e.Y - q.Y) < 9 && !s.Economy);
-        return q.Kind switch { UnitKind.Brawler => G("Encircle"), UnitKind.Runner => G("Headhunter"), UnitKind.Rifle when shelled => G("Sidestep"), UnitKind.Rifle or UnitKind.Barracks => s.Given[0], _ => null } ?? Packages.Usual(q.Kind, false);
+        return q.Kind switch { UnitKind.Brawler => G("Encircle"), UnitKind.Runner => G("Headhunter"), UnitKind.Rifle when shelled => G("Sidestep"), UnitKind.Rifle when s.HasPost(new(q.X, q.Y)) => G("Guard") ?? s.Given[0], UnitKind.Rifle or UnitKind.Barracks => s.Given[0], _ => null } ?? Packages.Usual(q.Kind, false);
     }
 
     // ------------------------------------------------------------------ playing it
@@ -59,7 +59,7 @@ public partial class MenuStage : Node3D
     {
         foreach (var g in Army(w).GroupBy(u => u.Tag))
         {
-            var us = g.ToList(); if (us.Any(u => u.Order.Kind != OrderKind.Idle)) continue; var c = Mean(us); var foe = w.Units.Where(u => u.Team == 1).MinBy(u => V2.DistanceSquared(u.Pos, c));
+            var us = g.ToList(); if (us.Any(u => u.Order.Kind != OrderKind.Idle)) continue; var c = Mean(us); var foes = w.Units.Where(u => u.Team == 1).ToList(); if (w.MindPost(s, us, foes)) continue; var foe = foes.MinBy(u => V2.DistanceSquared(u.Pos, c));
             var to = s.Economy ? (s.Rally ?? c) + new V2(4, 0) : foe?.Pos ?? new(s.Width * .7f, c.Y); if (V2.Distance(to, c) > 2) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), to));
         }
     }

@@ -39,6 +39,14 @@ public sealed partial class HumanBot
         return off * 3 < q.Us.Count ? null : Go(q, 3.7f, at, n => q.NextAt = n + Around(.7f));
     }
 
+    /// <summary>A squad that runs a package and has a gate behind it is left to its rules. It is only sent back to its place once it has wandered off.</summary>
+    bool Minds(Squad q, out Want? want)
+    {
+        want = null; if (!_p.Goal || q.Pkg < 0 || !_s.HasPost(q.Home)) return false;
+        if (Vector2.Distance(q.Mid, q.Home) > 6) want = new(3.2f, new(0, OrderKind.Attack, Ids(q), q.Home), n => { q.Attacking = true; q.NextAt = n + Around(2); });
+        return true;
+    }
+
     readonly HashSet<int> _round = new();
     /// <summary>Walks a squad round the edge of the map to the building, ignoring everyone on the way.</summary>
     Want? Detour(Squad q)

@@ -6,14 +6,15 @@ public static partial class Packages
     // ---- given to the player
 
     /// <summary>Holds a place: shoots whoever comes near, stepping to and fro, and never strays from where it was sent.</summary>
-    public static Package Guard(float leash = 5) => new()
+    /// <param name="wakes">Left alone, how near an enemy has to come before it is worth a shot.</param>
+    public static Package Guard(float leash = 5, float wakes = 6) => new()
     {
         Name = "Guard", Note = "Fights near the spot you left it on, and won't be led away.",
         Attack = { R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot) },
-        LeftAlone = { R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot, C(Cond.EnemyWithin, 6)) },
+        LeftAlone = { R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot, C(Cond.EnemyWithin, wakes)) },
     };
     /// <summary>A Guard on far too long a leash, for the player to fix.</summary>
-    public static Package LongLeash() { var p = Guard(16); p.Name = "Long leash"; p.Note = "Guards a spot, but strays too far from it. Try a shorter distance."; return p; }
+    public static Package LongLeash() { var p = Guard(16, 12); p.Name = "Long leash"; p.Note = "Guards a spot, but strays too far from it. Try a shorter distance."; return p; }
 
     // ---- the enemy's
 

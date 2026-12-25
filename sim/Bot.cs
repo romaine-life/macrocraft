@@ -288,6 +288,7 @@ public sealed partial class HumanBot
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
             return near < 6 && s.Speed > 0 ? Go(q, 4, Away(q, 5), n => q.NextAt = n + Around(.6f)) : null;
 
+        if (Minds(q, out var mind)) return mind;
         if (Detour(q) is { } round) return round;
         if (Steer(q) is { } steer) return steer;
         if (!contact) return Travel(q);

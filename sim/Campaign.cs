@@ -84,7 +84,7 @@ public static class Campaign
         Given = { Packages.Kite(), Packages.Headhunter() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 8, 12, 17) { Group = 1 }, new(0, UnitKind.Runner, 7, 10, 27) { Group = 2 },
+            new(0, UnitKind.Rifle, 9, 12, 17) { Group = 1 }, new(0, UnitKind.Runner, 7, 10, 27) { Group = 2 },
             new(1, UnitKind.Shieldbearer, 4, 36, 17) { Package = Packages.Wall() }, new(1, UnitKind.Rifle, 6, 40, 17) { Package = Packages.Behind(), PerRow = 6 },
         },
     };

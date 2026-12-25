@@ -6,7 +6,8 @@ public readonly record struct Outcome(bool Win, float Margin, float Secs)
 {
     public static Outcome Of(World w, float start0, float start1)
     {
-        float a = 0, b = 0; foreach (var u in w.Units) if (u.Fights) { if (u.Team == 0) a += u.S.Cost * u.HpShare; else b += u.S.Cost * u.HpShare; }
+        // Whoever got through a gate has not been beaten, so they count as still standing.
+        float a = 0, b = w.AwayStrength[1]; foreach (var u in w.Units) if (u.Fights) { if (u.Team == 0) a += u.S.Cost * u.HpShare; else b += u.S.Cost * u.HpShare; }
         bool win = w.Winner == 0;
         return new(win, win ? .5f + .5f * Math.Clamp(a / start0, 0, 1) : .5f * Math.Clamp(1 - b / start1, 0, 1) * (w.Time >= w.TimeLimit ? .5f : 1), w.Time);
     }
@@ -84,7 +85,7 @@ public static class Runner
     }
 
     /// <summary>Nobody touches anything: no orders and no packages. This must never win a fight.</summary>
-    public static Outcome Untouched(Scenario s, Tuning t, ulong seed = 1, float jitter = 0) { Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? null : q.Package); var (a, b) = Strengths(s, t); while (w.Winner < 0) w.Step(); return Outcome.Of(w, a, b); }
+    public static Outcome Untouched(Scenario s, Tuning t, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null) { Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick?.Invoke(q) : q.Package); var (a, b) = Strengths(s, t); while (w.Winner < 0) w.Step(); return Outcome.Of(w, a, b); }
 
     public static List<int> Keys(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).SelectMany(q => new[] { HumanBot.KeyOf(q.Group, q.Kind, false), HumanBot.KeyOf(q.Group, q.Kind, true) }).Concat(s.Economy ? s.Squads.Where(q => q.Kind == UnitKind.Barracks).SelectMany(q => World.FromBarracks.SelectMany(k => new[] { HumanBot.KeyOf(q.Group, k, false), HumanBot.KeyOf(q.Group, k, true) })) : []).Distinct().ToList();
 

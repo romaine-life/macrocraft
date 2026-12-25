@@ -243,6 +243,12 @@ sealed class Check(Game g)
             var w = Subject(G("who")); var ward = _e.All.Values.Where(u => u.Team == 0 && u.Squad >= 0 && g.S.Squads[u.Squad].March != null).Select(u => u.Id).ToHashSet();
             var off = _e.Blows.Where(b => ward.Contains(b.On)).Select(b => (Us: _f[b.At].Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag)).ToList(), It: _e.See(b.At, b.On)!.Value)).Where(x => x.Us.Count > 0).Select(x => x.Us.Min(u => Eyes.Gap(u, x.It))).ToList(); Near("distance", N("d"), off.Average(), .8f); return true;
         }
+        if (Is(@"(?<who>.+?) had gone (?<d>\d+) away from the gate(?:, after (?:a )?(?<kind>\w+))?\."))
+        {
+            var w = Subject(G("who")); int first = _f.FindIndex(f => f.Units.Length > 0 && f.Events.Any(e => e.Kind == EvKind.Through)); if (first < 0) { Bad("nobody got through"); return true; } bool Its(UnitFrame u) => u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag);
+            float Off(int i) => _f[i].Units.Where(Its).Average(u => g.S.Gates.Min(x => { float dx = MathF.Max(0, MathF.Max(x.X - u.Pos.X, u.Pos.X - x.X - x.W)), dy = MathF.Max(0, MathF.Max(x.Y - u.Pos.Y, u.Pos.Y - x.Y - x.H)); return MathF.Sqrt(dx * dx + dy * dy); })); Near("away from the gate", N("d"), Off(first), g.S.Gates.Length > 1 ? 99 : .6f); if (Off(first) < Off(0) + 3) Bad("it was still about where it started");
+            if (Has("kind") && !_f.Take(first + 1).Any(f => f.Units.Any(u => Its(u) && f.Units.Any(x => x.Id == u.Target && x.Team == 1 && (RuleText.TypeNoun(x.Kind) == G("kind") || RuleText.TypeNames(x.Kind) == G("kind")))))) Bad($"it never went after a {G("kind")}"); return true;
+        }
         if (Is(@"(?<who>.+?) (?:was|were) outside the ring for (?<p>\d+)% of the time\."))
         {
             var w = Subject(G("who")); int n = 0, outside = 0; for (int i = 1; i < _f.Count; i++) foreach (var u in _f[i].Units) if (u.Team == 0 && u.Kind.IsSoldier() && w.Tags.Contains(u.Tag)) { n++; if (Vector2.Distance(u.Pos, g.S.SpotAt((i - 1) * World.Dt)) > g.S.SpotSize) outside++; }
@@ -450,7 +456,9 @@ sealed class Trial(Game g, Eyes e)
                     if (g.S.Holds) { var spot = g.S.SpotAt(w.Time); Do(OrderKind.Move, us.Where(u => Vector2.Distance(u.Pos, spot) > .7f * g.S.SpotSize).ToList(), spot); Do(OrderKind.Attack, us.Where(u => u.Order.Kind == OrderKind.Move && Vector2.Distance(u.Pos, spot) <= .7f * g.S.SpotSize).ToList(), spot); return; }
                     var goals = w.Units.Where(u => u.Team == 1 && (w.IsMarching(u.Id) || w.IsTarget(u.Id))).ToList(); if (goals.Count > 0) { foreach (var x in us.GroupBy(u => goals.MinBy(e => Vector2.Distance(e.Pos, u.Pos))!)) Do(OrderKind.AttackUnit, x.Where(u => u.Order.Target != x.Key.Id).ToList(), default, x.Key.Id); return; }
                     if (w.Units.Find(u => u.Team == 0 && w.IsMarching(u.Id)) is { } ward) Do(OrderKind.Attack, us, w.Units.Where(e => e.Team == 1 && Vector2.Distance(e.Pos, ward.Pos) < 9).OrderBy(e => Vector2.Distance(e.Pos, ward.Pos)).Select(e => (Vector2?)e.Pos).FirstOrDefault() ?? ward.Pos);
-                }; yield return new(Hands: mind); yield return new(_ => null, Hands: mind); break;
+                    // Nobody to go after or to look after, so it is about the gate behind them.
+                    else { Do(OrderKind.Attack, us.Where(u => u.Order.Kind == OrderKind.Move && Vector2.Distance(u.Pos, u.Start) <= 3).ToList(), us.Aggregate(Vector2.Zero, (a, u) => a + u.Start) / us.Count); foreach (var u in us) if (Vector2.Distance(u.Pos, u.Start) > 5) Do(OrderKind.Move, [u], u.Start); }
+                }; yield return new(Hands: mind); yield return new(_ => null, Hands: mind); if (text.Contains(" from the gate")) foreach (var o in g.Offer.Concat(g.S.Given)) yield return new(_ => o.Clone()); break;
             default: throw new InvalidOperationException("No way to try out " + c.Kind);
         }
         static Package Edit(Package? p, Action<Package> f) { var x = p?.Clone() ?? new Package(); f(x); return x; } static void Shoots(List<Rule> l) { if (!l.Any(r => r.On && r.Do is Act.Shoot or Act.ShootStraight or Act.ShootAhead)) l.Add(new(Act.Shoot, new Condition(Cond.EnemyWithin, 8))); }

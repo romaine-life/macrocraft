@@ -14,18 +14,24 @@ switch (args.FirstOrDefault())
     case "endless": EndlessReport.Run(rest); return 0;
     case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
     case "hunt": Search.Run(Num(0, 40), false, rest.Contains("harder")); return 0;
+    case "vary": return Vary.Run(rest.FirstOrDefault() ?? "", rest.Skip(1).ToArray());
+    case "deep": Deep.Hunt(Num(0, 45), Num(1, 0)); return 0;
+    case "mixes": foreach (var id in rest) Deep.Mixes(id); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
     case "captains": CaptainProbe.Run(rest); return 0;
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1), rest.ElementAtOrDefault(2) ?? "", (int)Num(3, -1)); return 0;
     default: 
         Console.WriteLine("lastchance <fight> \"<steps>\" [packages]   after a loss, the last moment one package key would still have won it");
         Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
-        Console.WriteLine("ship [fight ids...]                 simple, shipped and past-champion packages against each fight, unattended");
+        Console.WriteLine("ship [quick] [fight ids...]         simple, shipped and past-champion packages against each fight, unattended; quick: only what the fights hand out");
         Console.WriteLine("solve [seconds] [fight ids...]      different answers to each fight");
         Console.WriteLine("challenges [attempts] [fight ids...] the later fights: quick check, or with attempts the simulated player too");
         Console.WriteLine("plan [seconds] [fight ids...]       looks for a better worked answer to a later fight");
         Console.WriteLine("trace fight [seconds] [plain]       tells one later fight every few seconds");
         Console.WriteLine("hunt [seconds] [harder]             one package that wins every fight, of the campaign or of the harder ones");
+        Console.WriteLine("deep [seconds] [copies]             a faster hunt over the campaign alone; with copies, each fight has to be won when shifted too");
+        Console.WriteLine("vary <fight> \"<changes>\" ...        other numbers for a fight: what should win it and what should not (vary alone explains)");
+        Console.WriteLine("mixes <fight ids...>                a package of its own for each squad: which ones work on which road");
         Console.WriteLine("search [seconds]                    solve, then hunt");
         Console.WriteLine("captains [us=11] [them=6] [react] [Name=value...]   the same two armies under each flag");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;

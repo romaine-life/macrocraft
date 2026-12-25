@@ -57,7 +57,7 @@ public sealed partial class Inquest
         }
         else if (_s.BringHome > 0 && tag >= 0 && f.Off.GetValueOrDefault(tag) is { Count: > 0 } o && o.Sum / o.Count > 6) say = () => $"{Who(f, tag)} was {o.Sum / o.Count:0} away, on average, whenever the {_s.One} was hit.";
         else if (_s.Holds && tags.Sum(t => f.Ring.GetValueOrDefault(t).In) is var there && tags.Sum(t => f.Ring.GetValueOrDefault(t).All) is > 0 and var all && there < .6f * all) say = () => $"{Who(f, tag)} {(tag < 0 ? "were" : "was")} outside the ring for {Story.Pct(1 - there / (float)all)} of the time.";
-        else return null;
+        else return OffPost(f, tag);
         return new() { Kind = Fault.Goal, Tag = tag, Band = -1, Ways = [new(tag, -1, null, Hand.Goal)], Say = say };
     }
 

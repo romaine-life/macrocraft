@@ -103,6 +103,8 @@ public class StoryTests(ITestOutputHelper log)
         {
             var (s, r, w) = Play(x.sc, w => { Give(w, x.p); w.Issue(new(0, OrderKind.Attack, Mine(w), new(x.sc.Width * .7f, x.sc.Height / 2))); });
             foreach (var l in s.Lines) { Assert.DoesNotContain(" 1 seconds", l); Assert.DoesNotContain("  ", l); Assert.EndsWith(".", l); }
+            // A fight lost at the gate turned when the first of them was about to go through, whoever was winning elsewhere.
+            if (w.Through.Count > x.sc.LetPast) { Assert.InRange(s.TurnedAt, 0, w.Through[0].Tick); Assert.Contains("through the gate", s.Lines[0]); return; }
             // What each side lost from there on, as a share of the most it ever had. Where the card is about one squad or one attack, HonestCardTests looks at just that.
             float Lost(Func<Frame, float> of) { float sum = 0; for (int i = s.TurnedAt + 1; i < r.Frames.Count; i++) sum += MathF.Max(0, of(r.Frames[i - 1]) - of(r.Frames[i])); return sum / r.Frames.Max(of); }
             float us = Lost(f => f.Strength0), them = Lost(f => f.Strength1); if (s.Cause is not { Band: >= 0 } and not { Squad: > 0 } && !s.Lines.Any(l => l.Contains("did the most harm"))) Assert.True(s.Won ? them > us : us > them, $"{x.sc.Id} with {x.p?.Name ?? "nothing"} turned at {s.TurnedAt / World.Rate}: we lost {us:0%} from there on, they lost {them:0%}. {string.Join(" / ", s.Lines)}");
