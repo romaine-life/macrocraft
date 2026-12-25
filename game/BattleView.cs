@@ -176,8 +176,8 @@ public partial class BattleView : Node3D
 
     void Explode(V2 where, float r)
     {
-        var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .4f); _fx.Light(at + new Vector3(0, 1.3f, 0), 5); _fx.Scorch(W(where, .02f), r * .85f, 7);
-        _fx.Ring(W(where, .06f), new("ffe2b0"), r * .3f, r, .17f, .07f, 1.5f); _fx.Glow(at + new Vector3(0, .5f, 0), new("fff0c8"), r * 1.15f, .09f, 2.4f);
+        var at = W(where, .1f); if (OnScreen(where, out _)) _shake = Math.Min(1, _shake + .4f); _fx.Light(at + new Vector3(0, 1.5f, 0), 3); _fx.Scorch(W(where, .02f), r * .85f, 7);
+        _fx.Ring(W(where, .06f), new("ffe2b0"), r * .3f, r, .17f, .07f, 1.5f); _fx.Glow(at + new Vector3(0, .5f, 0), new("ffdca0"), r * .95f, .08f, 1.5f);
         for (int i = 0; i < 8; i++)
         {
             float an = i * MathF.Tau / 8 + _fx.R(-.3f, .3f); var d = new Vector3(MathF.Cos(an), 0, MathF.Sin(an));

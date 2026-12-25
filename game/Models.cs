@@ -95,9 +95,9 @@ public static class Models
 
             case UnitKind.Lobber: Gunner(b, a, T, Deep, Iron, Gun, Metal, Black, false); b.Ball(new(.21f, .23f, .21f), new(-.44f, .86f, .02f), Skin).Box(new(.22f, .3f, .28f), new(-.46f, .62f, .02f), T).Ball(new(.26f, .17f, .26f), new(-.45f, .95f, .02f), T); arm = new(-.02f, .5f, 0); break;
 
-            // A lobber at a glance. Up close: pale planks, wooden wheels, a cork in the barrel and a straw gunner.
+            // A lobber at a glance. Up close: bare planks, crooked wooden wheels, a plugged barrel and a straw gunner with his arms out.
             case UnitKind.Decoy:
-                Gunner(b, a, T, PaleWood, PaleWood, new(C("3d352e"), .9f), new(C("99917f"), .9f), new(C("54432f"), .95f), true); b.Ball(new(.21f, .24f, .21f), new(-.44f, .86f, .02f), Canvas).Box(new(.14f, .3f, .22f), new(-.46f, .62f, .02f), Straw).Cyl(.02f, .19f, .16f, new(-.45f, 1.0f, .02f), Straw, new(0, 0, 8), 9).Bar(new(-.46f, .7f, -.24f), new(-.46f, .7f, .28f), .025f, .025f, Wood, 6);
+                Gunner(b, a, T, new(C("6e5436"), .85f), new(C("8a6a44"), .85f), new(C("39322c"), .9f), new(C("99917f"), .9f), new(C("54432f"), .95f), true); b.Ball(new(.21f, .24f, .21f), new(-.44f, .86f, .02f), Canvas).Box(new(.14f, .3f, .22f), new(-.46f, .62f, .02f), Straw).Ball(new(.27f, .16f, .27f), new(-.45f, .96f, .02f), Deep).Bar(new(-.46f, .7f, -.24f), new(-.46f, .7f, .28f), .025f, .025f, Wood, 6);
                 arm = new(-.02f, .5f, 0); break;
 
             case UnitKind.Runner:
@@ -115,8 +115,8 @@ public static class Models
                 // The wall of shield is the whole silhouette: three angled plates, tallest in the middle.
                 // They lean back so their painted faces show from above.
                 var keep = b.At; b.At = new(new Basis(Vector3.Back, .3f), new(.5f, .1f, 0));
-                b.Box(new(.09f, 1.12f, .52f), new(0, .58f, 0), T, default, .03f).Box(new(.09f, 1f, .38f), new(-.08f, .56f, .42f), T, new(0, 24, 0), .03f).Box(new(.09f, 1f, .38f), new(-.08f, .56f, -.42f), T, new(0, -24, 0), .03f);
-                b.Box(new(.13f, .09f, .56f), new(0, 1.15f, 0), Metal).Box(new(.13f, .09f, .41f), new(-.08f, 1.07f, .42f), Metal, new(0, 24, 0)).Box(new(.13f, .09f, .41f), new(-.08f, 1.07f, -.42f), Metal, new(0, -24, 0));
+                b.Box(new(.09f, 1.12f, .52f), new(0, .58f, 0), T, default, .03f).Box(new(.09f, 1f, .42f), new(-.08f, .56f, .43f), T, new(0, 24, 0), .03f).Box(new(.09f, 1f, .42f), new(-.08f, .56f, -.43f), T, new(0, -24, 0), .03f);
+                b.Box(new(.11f, .06f, .54f), new(0, 1.15f, 0), Iron).Box(new(.11f, .06f, .4f), new(-.08f, 1.07f, .42f), Iron, new(0, 24, 0)).Box(new(.11f, .06f, .4f), new(-.08f, 1.07f, -.42f), Iron, new(0, -24, 0));
                 b.Box(new(.04f, .86f, .1f), new(.055f, .56f, 0), Trim).Box(new(.04f, .1f, .44f), new(.055f, .66f, 0), Trim).Ball(new(.16f, .26f, .26f), new(.05f, .66f, 0), Metal); b.At = keep;
                 arm = new(-.1f, .92f, .5f); a.Bar(new(-.6f, .1f, 0), new(.72f, .1f, 0), .03f, .03f, Wood, 8).Bar(new(.68f, .1f, 0), new(.98f, .1f, 0), .08f, .002f, Steel, 6).Ball(new(.17f, .17f, .17f), new(.05f, .1f, 0), Leather); break;
 

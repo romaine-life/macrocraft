@@ -8,8 +8,8 @@ public static class Terrain
     static ImageTexture? _soft, _grit;
     static ImageTexture Noise(FastNoiseLite.NoiseTypeEnum type, float freq, int octaves, int seed)
     {
-        var n = new FastNoiseLite { NoiseType = type, Frequency = freq, FractalOctaves = octaves, Seed = seed, CellularReturnType = FastNoiseLite.CellularReturnTypeEnum.Distance };
-        var i = n.GetSeamlessImage(512, 512); i.GenerateMipmaps(); return ImageTexture.CreateFromImage(i);
+        using var n = new FastNoiseLite { NoiseType = type, Frequency = freq, FractalOctaves = octaves, Seed = seed, CellularReturnType = FastNoiseLite.CellularReturnTypeEnum.Distance };
+        using var i = n.GetSeamlessImage(512, 512); i.GenerateMipmaps(); return ImageTexture.CreateFromImage(i);
     }
     public static ImageTexture Soft => _soft ??= Noise(FastNoiseLite.NoiseTypeEnum.SimplexSmooth, .01f, 5, 11);
     public static ImageTexture Grit => _grit ??= Noise(FastNoiseLite.NoiseTypeEnum.Simplex, .07f, 4, 23);
@@ -24,7 +24,7 @@ public static class Terrain
     public static void Build(Node3D into, float w, float h, Wall[] walls)
     {
         int seed = (int)(w * 31 + h * 57) + walls.Length * 101; foreach (var q in walls) seed = seed * 17 + (int)(q.X * 3 + q.Y * 5 + q.W * 7 + q.H * 11);
-        var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
+        using var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
         var paths = Paths(w, h, walls, n, seed);
 
         const int res = 6; int iw = (int)(w * res), ih = (int)(h * res); var px = new byte[iw * ih * 4];
@@ -35,7 +35,7 @@ public static class Terrain
         }
         static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255);
         var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
-        ground.SetShaderParameter("control", ImageTexture.CreateFromImage(Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, px))); ground.SetShaderParameter("soft", Soft); ground.SetShaderParameter("grit", Grit); ground.SetShaderParameter("size", new Vector2(w, h));
+        using var control = Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, px); ground.SetShaderParameter("control", ImageTexture.CreateFromImage(control)); ground.SetShaderParameter("soft", Soft); ground.SetShaderParameter("grit", Grit); ground.SetShaderParameter("size", new Vector2(w, h));
         into.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(w, h) }, Position = new(w / 2, 0, h / 2), MaterialOverride = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         Scatter(into, w, h, walls, paths, n, seed); if (walls.Length > 0) into.AddChild(new MeshInstance3D { Mesh = Ruins(walls, seed) }); Table(into, w, h);
@@ -128,7 +128,7 @@ public static class Terrain
             float iw = w.W - depth * 2, ih = w.H - depth * 2; if (iw < .2f || ih < .2f) continue;
             // Rubble and earth fill the middle, higher toward the centre.
             s.Box(new(iw + .1f, .5f, ih + .1f), new(cx, .4f, cz), earth, default, .02f); int count = (int)Math.Clamp(iw * ih * 2.6f, 2, 90);
-            for (int i = 0; i < count; i++) { float x = (R() - .5f) * iw * .9f, z = (R() - .5f) * ih * .9f, mid = 1 - MathF.Max(MathF.Abs(x) / iw, MathF.Abs(z) / ih) * 2, sz = MathF.Min(MathF.Min(iw, ih), .55f + R() * .7f); s.Rock(new(sz, sz * .75f, sz * .9f), new(cx + x, .6f + mid * .55f, cz + z), R() < .2f ? moss : Shade("6b675f", R()), rng, R() * 360); }
+            for (int i = 0; i < count; i++) { float x = (R() - .5f) * iw * .9f, z = (R() - .5f) * ih * .9f, mid = 1 - MathF.Max(MathF.Abs(x) / iw, MathF.Abs(z) / ih) * 2, sz = MathF.Min(MathF.Min(iw, ih), .55f + R() * .7f); s.Rock(new(sz, sz * .75f, sz * .9f), new(cx + x, .6f + mid * .55f, cz + z), R() < .2f ? moss : Shade("5a564e", R()), rng, R() * 360); }
         }
         return s.Mesh(Models.Paint);
     }

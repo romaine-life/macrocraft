@@ -22,7 +22,7 @@ public static class Sfx
             int f = Bus("Fight", "Master"); AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -16, Ratio = 4, AttackUs = 2000, ReleaseMs = 140 });
             for (int i = 0; i < Sides; i++) AudioServer.AddBusEffect(Bus("Side" + i, "Fight"), new AudioEffectPanner { Pan = (i - Sides / 2) / (Sides / 2f) * .6f });
         }
-        Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); }
+        host.AddChild(new Tidy()); Fight.Clear(); Desk.Clear(); for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); host.AddChild(p); (i < 22 ? Fight : Desk).Add(p); }
     }
     static int Bus(string name, string to) { AudioServer.AddBus(); int i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, name); AudioServer.SetBusSend(i, to); return i; }
 
@@ -37,4 +37,13 @@ public static class Sfx
     }
     // Take a silent voice if there is one, so gunfire does not cut an explosion short.
     static AudioStreamPlayer Free() { foreach (var p in Fight) if (!p.Playing) return p; return Fight[_fight++ % Fight.Count]; }
+}
+
+/// <summary>
+/// Lets go of everything at shutdown while the engine is still whole. Left to chance, the garbage collector
+/// sometimes frees an engine object after C# has been taken down, and the game aborts on exit.
+/// </summary>
+public partial class Tidy : Node
+{
+    public override void _ExitTree() { for (int i = 0; i < 2; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); } }
 }
