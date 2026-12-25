@@ -207,3 +207,15 @@ public class QueuedSwapTests
         w.Get(foe)!.Hp = 1; for (int i = 0; i < 200 && u.Hp > 0 && !ReferenceEquals(u.Package, kite); i++) w.Step(); Assert.True(asked); Assert.Same(kite, u.Package);
     }
 }
+
+public class WaypointTests
+{
+    [Theory, InlineData(6), InlineData(16)] public void ASquadFlowsPastAWaypointInsteadOfQueueingForIt(int n)
+    {
+        var s = new Scenario { Squads = { new(0, UnitKind.Rifle, n, 10, 14), new(1, UnitKind.Depot, 1, 44, 28) } }; var w = s.Build(new Tuning()); var ids = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray();
+        w.Issue(new(0, OrderKind.Move, ids, new(12, 14))); w.Issue(new(0, OrderKind.Move, ids, new(22, 14), Queue: true)); w.Issue(new(0, OrderKind.Move, ids, new(22, 22), Queue: true));
+        // The way is about 19 long: allow a second and a half more than one unit alone needs.
+        float alone = 20 / w.Units[0].S.Speed; for (int i = 0; i < (alone + 1.5f) * 30; i++) w.Step();
+        Assert.All(w.Units.Where(u => u.Team == 0), u => { Assert.Equal(OrderKind.Idle, u.Order.Kind); Assert.InRange(System.Numerics.Vector2.Distance(u.Pos, new(22, 22)), 0, 3.5f); });
+    }
+}

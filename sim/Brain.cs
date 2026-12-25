@@ -64,6 +64,8 @@ public sealed partial class World
     {
         float d = Vector2.Distance(u.Pos, u.Order.Point);
         if (d < 0.12f) { Finish(u); return; }
+        // On the way to somewhere else a squad flows past a waypoint: near enough for the crowd that shares it counts as there.
+        if (d < 3 && u.Queue.Exists(o => o.Kind != OrderKind.Swap)) { int with = 0; foreach (var o in Units) if (o.Team == u.Team && o.Order.Group == u.Order.Group && o.Order.Kind == u.Order.Kind) with++; if (d < u.S.Radius * 1.2f * MathF.Sqrt(with)) { Finish(u); return; } }
         // Close enough, and leaning on a squadmate who already stopped: call it arrived.
         if (d < 2.6f)
             foreach (int k in Around(u, 0.08f))

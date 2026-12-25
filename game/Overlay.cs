@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 /// <summary>Everything drawn flat over the table: health, orders, rule labels, and pointers to squads in trouble off screen.</summary>
 public partial class Overlay : Control
 {
-    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<(int Group, int Leg), (Vector2 From, Vector2 To, int N, OrderKind Kind, bool Loop)> _legs = new(); readonly Dictionary<(int Group, int Leg), (Vector2 At, int N, Package? P)> _swaps = new();
+    readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<int, (Vector2 From, int Froms, Vector2 To, int N, OrderKind Kind, bool Loop, int Leg, bool More)> _legs = new(); readonly Dictionary<int, (Vector2 At, int N, Package? P)> _swaps = new();
     public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
 
@@ -71,18 +71,20 @@ public partial class Overlay : Control
         foreach (int id in _b.Sel)
         {
             if (_b.World.Get(id) is not { Team: 0 } u || u.S.Building || _b.View.At(id) is not { } at) continue;
-            var from = _b.View.Cam.UnprojectPosition(at); int leg = 0; int group = u.Order.Group; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
+            var from = _b.View.Cam.UnprojectPosition(at); int leg = 0, spot = 0; Leg(u.Order); foreach (var o in u.Queue) Leg(o);
             void Leg(Order o)
             {
-                if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault((group, leg)); _swaps[(group, leg)] = (sw.At + from, sw.N + 1, o.Package); return; }
+                if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault(spot); _swaps[spot] = (sw.At + from, sw.N + 1, o.Package); return; }
                 if (o.Kind is OrderKind.Idle or OrderKind.Hold) return; var goal = o.Kind == OrderKind.AttackUnit && _b.World.Get(o.Target) is { } t ? t.Pos : o.Point; var to = _b.View.Screen(goal);
-                var was = _legs.GetValueOrDefault((group, leg)); _legs[(group, leg)] = (was.From + from, was.To + to, was.N + 1, o.Kind, o.Loop); from = to; leg++;
+                // Each order is drawn once, however far along the way each unit is. A patrol's way back has the same number, so it goes by its place in the list.
+                spot = o.Loop && leg > 0 ? -o.Group * 8 - leg : o.Group; var was = _legs.GetValueOrDefault(spot); bool first = leg > was.Leg || was.N == 0; if (first) (was.From, was.Froms) = (default, 0); if (leg >= was.Leg) { was.From += from; was.Froms++; }
+                _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
             }
         }
-        foreach (var ((g, leg), (from, to, n, kind, loop)) in _legs)
+        foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
-            var c = (kind == OrderKind.Move ? Ui.Good : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / n; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
-            if (leg > 0 || _legs.ContainsKey((g, 1))) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
+            var c = (kind == OrderKind.Move ? Ui.Good : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
+            if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
         // Where a package will change: its key, in its colour, above the spot.
         foreach (var (at, n, p) in _swaps.Values)

@@ -146,7 +146,9 @@ public sealed partial class World
         Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
         float spread = 0; foreach (var u in us) spread = MathF.Max(spread, Vector2.Distance(u.Pos, mid));
         // A tight squad keeps its shape on the way; a scattered one gathers at the point.
-        bool shape = us.Count > 1 && spread < 1.2f + 0.75f * MathF.Sqrt(us.Count) && Vector2.Distance(mid, c.Point) > spread;
+        // An order that waits its turn sets out from the last waypoint, not from where the squad is now.
+        var last = us.Find(u => c.Queue && !u.S.Building && u.Order.Kind != OrderKind.Idle); var start = last == null ? mid : last.Queue.FindLast(o => o.Kind is OrderKind.Move or OrderKind.Attack) is { Group: > 0 } w ? w.Point : last.Order.Point;
+        bool shape = us.Count > 1 && spread < 1.2f + 0.75f * MathF.Sqrt(us.Count) && Vector2.Distance(start, c.Point) > spread;
         foreach (var u in us)
         {
             if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
