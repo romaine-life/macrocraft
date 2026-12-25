@@ -8,7 +8,7 @@
 #   SHOW=1     use a normal window with sound
 #   WINDOW=1920x1008  how big the game's window is, instead of 1600x900
 #   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
-#   AT_ONCE=4  how many scripted games may run at the same time on this PC (6 with LOW=1); the rest wait their turn
+#   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics memory is nearly full
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
 set -uo pipefail
@@ -23,7 +23,9 @@ if [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
 else
   t0=$SECONDS
-  until for i in $(seq 1 "${AT_ONCE:-${LOW:+6}}" 2>/dev/null || seq 1 4); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
+  until for i in $(seq 1 "${AT_ONCE:-${LOW:+9}}" 2>/dev/null || seq 1 7); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
+  # The player's own programs need graphics memory too, so leave them some.
+  for i in $(seq 1 90); do free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1); [[ $free =~ ^[0-9]+$ ]] && (( free < 1100 )) || break; sleep 2; done
   (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
   game+=(--audio-driver Dummy)
   if command -v kwin_wayland >/dev/null && command -v dbus-run-session >/dev/null; then
