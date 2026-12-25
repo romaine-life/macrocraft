@@ -40,7 +40,7 @@ public sealed partial class Profile
 
     /// <summary>All fights the player draws go by one name, so what they put on the fourth key in the last one is forgotten.</summary>
     public static void FreshKeys(Scenario s) { Hand.There.Remove(HomeKeys.Place(s)); I.Slots.Remove(s.Id); }
-    /// <summary>The key that a package handed out by a fight is on, or -1 if it is a click away. The player's own version of it counts.</summary>
+    /// <summary>The key that a package handed out by a fight is on, or -1 if it shares the fourth one. The player's own version of it counts.</summary>
     public static int KeyOf(Scenario s, Package given)
     {
         // A page may ask for every unit in every picture, so the answer is kept until something changes.
@@ -70,7 +70,11 @@ public sealed partial class Profile
     public static string Seated(Package p)
     {
         int k = Array.FindIndex(SlotsFor(Anywhere), x => x?.Name == p.Name); if (k >= 0) return $" It's on {Cap(k)} from now on, wherever {(k == HomeKeys.Lent ? "a fight lends you nothing" : "you can bring your own")}.";
-        return Hand.Own.ContainsValue(p.Name) ? $" It's on {Cap(Home(p))} from now on, wherever a fight lends you {HomeKeys.MadeFrom(p)}." : "";
+        if (!Hand.Own.ContainsValue(p.Name)) return ""; bool Is(Package? x) => x?.Name == p.Name; string shared = $" It's on {Cap(HomeKeys.Lent)}, second press";
+        // Where a fight lends two packages they share a key, so in one fight it can be the first press and in another the second.
+        if (Main.I.Current is BattleScreen b) { var d = Keyed(b.Sc); if (d.Spare.Exists(Is)) return shared + "."; if (Array.FindIndex(d.Keys, Is) is var at and >= 0) return $" It's on {Cap(at)}."; }
+        string from = HomeKeys.MadeFrom(p) ?? p.Name, there = $"wherever a fight lends you {from}."; var lends = Campaign.All.Concat(Challenges.All).Where(s => s.CanEdit && s.Given.Exists(g => g.Name == from)).Select(Keyed).ToList(); bool second = lends.Exists(d => d.Spare.Exists(Is)), first = lends.Exists(d => d.Keys.Any(Is));
+        return second && !first ? $"{shared}, {there}" : $" It's on {Cap(lends.Select(d => Array.FindIndex(d.Keys, Is)).FirstOrDefault(k => k >= 0, Home(p)))} from now on, {there}{(second ? $" If {Cap(HomeKeys.Lent)} has two packages, press it again." : "")}";
     }
     /// <summary>How long a package stays on a key once it is put there.</summary>
     public static string Stays(Scenario s, int key) => s.Id == OwnMatchup ? "Only for this matchup." : key != HomeKeys.Lent ? "It stays there until you change it, in every fight where you can bring your own." : Hand.Lends(s, Known(s)) ? "Only in this fight. This key belongs to the fight." : "It stays there in every fight that lends you nothing.";

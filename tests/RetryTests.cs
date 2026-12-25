@@ -193,6 +193,18 @@ public class HeldKeyTests
         w.Issue(new(0, OrderKind.Move, [a.Id], new(30, 10))); w.Step(); Give(Kite, true, a, b); Assert.Same(Hold, w.PackageToBe(a)); Assert.Same(Kite, w.PackageToBe(b));
     }
 
+    [Fact] public void TwoPackagesOnOneKeyTakeTurns()
+    {
+        var guard = Packages.Guard(); var hunt = Packages.Headhunter(); var on = new Dictionary<int, Package?> { [1] = null, [2] = null, [3] = Kite }; var key = new SharedKey(); double at = 0; string Press(double wait, params int[] who) { at += wait; var p = key.Press(at, who, guard, hunt, u => on[u]); foreach (int u in who) on[u] = p; return p!.Name; }
+        Assert.Equal("Guard", Press(1, 1, 2)); Assert.Equal("Headhunter", Press(1, 1, 2)); Assert.Equal("Guard", Press(.3, 1, 2)); Assert.Equal("Headhunter", Press(9, 1, 2));
+        // Whoever hammers the key has pressed it once, however long they go on.
+        for (int i = 0; i < 9; i++) Assert.Equal("Headhunter", Press(.12, 1, 2)); Assert.Equal("Guard", Press(.26, 1, 2)); Assert.Equal("Guard", Press(.1, 1, 2));
+        // Somebody in the selection has something else: first everybody gets the upper one. Another squad right after the first is a press of its own.
+        Assert.Equal("Guard", Press(1, 1, 2, 3)); Assert.Equal("Headhunter", Press(.1, 1)); Assert.Equal("Headhunter", Press(.1, 2)); Assert.Equal("Guard", Press(.1, 1, 2)); Assert.Equal("Headhunter", Press(1, 3));
+        // With nothing on the upper half every press gives the lower one.
+        Assert.Same(hunt, SharedKey.Next([1], null, hunt, u => on[u])); Assert.Same(guard, SharedKey.Next([], guard, hunt, u => on[u]));
+    }
+
     /// <summary>A hand on the numbers of three squads. Squad 1 is selected to begin with, and the last thing that happened is told in numbers of squads.</summary>
     sealed class Numbers
     {

@@ -45,7 +45,7 @@ public static class HomeKeys
         if (keys[Lent] == null && left.Count > 0) { keys[Lent] = left[0]; left.RemoveAt(0); } return new(keys, left, given.ToList());
     }
 
-    /// <summary>Makes sure that packages which are about to be used are on keys: each on its own key, or else the fourth, or else any key that holds none of them. What finds no key is a click away.</summary>
+    /// <summary>Makes sure that packages which are about to be used are on keys: each on its own key, or else the fourth, or else any key that holds none of them. What finds no key shares the fourth.</summary>
     public static Dealt Seat(Dealt d, IEnumerable<Package> wanted, Func<Package, int> home)
     {
         var keys = d.Keys.ToArray(); var spare = d.Spare.ToList(); var all = wanted.DistinctBy(p => p.Name).ToList(); bool Free(int k) => keys[k] is not { } on || all.TrueForAll(p => p.Name != on.Name);
@@ -78,19 +78,19 @@ public static class HomeKeys
     static readonly ConcurrentDictionary<string, string> _written = new();
     static string Kept(string text, Scenario s) { string said = Spell(text, s); if (said != text) _written[said] = text; return said; }
     /// <summary>
-    /// The same text for somebody who has put other things on their keys. It names the key that holds the package now, or the player's own version of it. One that is only a click away is on the small tile,
+    /// The same text for somebody who has put other things on their keys. It names the key that holds the package now, or the player's own version of it. One that shares the fourth key takes a second press,
     /// and for one that is nowhere the text asks for a key.
     /// </summary>
     public static string Spell(string text, Dealt now) => !_written.TryGetValue(text, out var was) ? text : Named.Replace(was, m =>
     {
         string name = m.Groups[1].Value; bool It(Package? p) => p != null && (p.Name == name || MadeFrom(p) == name); int k = Array.FindIndex(now.Keys, p => p?.Name == name); if (k < 0) k = Array.FindIndex(now.Keys, It); if (k >= 0) return Cap(k);
-        string said = now.Spare.Exists(It) ? $"the small tile under {Cap(Lent)}" : $"the key you give {name}"; return m.Index == 0 || was[..m.Index].TrimEnd() is [.., '.' or '!' or '?'] ? char.ToUpperInvariant(said[0]) + said[1..] : said;
+        string said = !now.Spare.Exists(It) ? $"the key you give {name}" : was[..m.Index].TrimEnd().EndsWith(" on") ? $"the second press of {Cap(Lent)}" : $"{Cap(Lent)} twice"; return m.Index == 0 || was[..m.Index].TrimEnd() is [.., '.' or '!' or '?'] ? char.ToUpperInvariant(said[0]) + said[1..] : said;
     });
 }
 
 /// <summary>What the player can give in a fight.</summary>
 /// <param name="Keys">What is on the four keys.</param>
-/// <param name="Spare">What the fight lends that is on no key. It is a click away.</param>
+/// <param name="Spare">What the fight lends that has no key of its own. It shares the fourth: another press gives it.</param>
 /// <param name="InOrder">All of it, with what the fight is about first.</param>
 public sealed record Dealt(Package?[] Keys, List<Package> Spare, List<Package> InOrder);
 

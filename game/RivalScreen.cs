@@ -85,7 +85,7 @@ public partial class RivalScreen : Control
     static void Choose(UnitKind k, Package? p) => _m!.Yours[k] = p?.Name ?? "";
     /// <summary>What these rounds are called wherever something is kept for a fight.</summary>
     public const string Place = "rival";
-    /// <summary>What the squads start the round with, so that all of it can be on a key or a click away. It changes the player's keys for these rounds only.</summary>
+    /// <summary>What the squads start the round with, so that all of it can be on a key. It changes the player's keys for these rounds only.</summary>
     public static IEnumerable<Package> Starting() => _m == null ? [] : _m.StageAt(_m.Played).Army.Select(a => Chosen(a.Kind)).OfType<Package>().ToList();
     /// <summary>The player changed one of the game's packages and their own copy takes its place, or a package goes by another name now. Whoever was to start with it still does, also in a match that has not been opened yet.</summary>
     public static void Replaced(string old, string now)

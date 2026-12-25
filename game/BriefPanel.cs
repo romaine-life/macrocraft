@@ -33,6 +33,8 @@ public partial class BriefPanel : MarginContainer
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 14); return row.With(new ColorRect { Color = Ui.Accent, CustomMinimumSize = new(4, 0), MouseFilter = MouseFilterEnum.Ignore }, Ui.Label(_tip, size, Ui.Accent, true).Fill());
     }
+    /// <summary>Where the words that come back in a pause begin, or the far edge of the screen without any.</summary>
+    public float HeldFrom => _held.Visible ? _held.GlobalPosition.X : Size.X;
     /// <summary>Leaves the tip up beside the running fight. Slow readers get about twelve letters a second, and time to look up first. Whoever has just won this fight knows how.</summary>
     void Read() => _left = _tip == "" || Profile.Beaten(_b.Sc) ? 0 : 5 + _tip.Length / 12f;
 

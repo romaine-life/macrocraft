@@ -13,8 +13,8 @@ public partial class BattleScreen : Node3D
     public bool Planning => _paused && _planning;
     /// <summary>A pause stops the player too. There is all the time in the world to look, so none of it can be spent on orders.</summary>
     public bool Frozen => _paused && !_planning && Started && !Over && !Replaying;
-    /// <summary>Whether an order has to wait for the clock. The player is told, so a key never seems dead.</summary>
-    public bool Waits() { if (!Frozen) return false; _hud.OrdersWait(); return true; }
+    /// <summary>Whether the pause refuses an order. The player sees and hears it, so that nobody thinks the order was kept.</summary>
+    public bool Waits() { if (!Frozen) return false; _hud.NotInAPause(); return true; }
     public Package?[] Slots = new Package?[4]; public Frame Now = null!; Frame _prev = null!, _older = null!;
     double _acc; bool _ended, _rush; float _speed = 1;
     /// <summary>This fight just gave the player a package.</summary>
@@ -63,7 +63,7 @@ public partial class BattleScreen : Node3D
     public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{Hands()}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
 
     /// <summary>For scripted runs: what the hands are in the middle of, what whoever is selected was told to do, and the money.</summary>
-    string Hands() => (Started ? "" : " briefing") + (Replaying ? $" showing={Now.Tick * World.Dt:0.0}" : "") + (Aim == Cursor.None ? "" : $" aim={Aim}") + (_base?.Placing is { } k ? $" placing={k}" : "") + (Sc.Economy ? $" minerals={World.Minerals[0]:0}" : "") + $" orders={string.Join(",", World.Units.Where(u => Sel.Contains(u.Id)).Select(u => u.Order.Kind).Distinct())} given={World.Log.Count}";
+    string Hands() => (Started ? "" : " briefing") + (Frozen ? " paused" : Planning ? " your move" : "") + (Replaying ? $" showing={Now.Tick * World.Dt:0.0}" : "") + (Aim == Cursor.None ? "" : $" aim={Aim}") + (_base?.Placing is { } k ? $" placing={k}" : "") + (Sc.Economy ? $" minerals={World.Minerals[0]:0}" : "") + $" orders={string.Join(",", World.Units.Where(u => Sel.Contains(u.Id)).Select(u => u.Order.Kind).Distinct())} on={string.Join(",", World.Units.Where(u => Sel.Contains(u.Id) && u.Kind.IsSoldier()).Select(u => u.Package?.Name ?? "Manual").Distinct())} given={World.Log.Count}{OutOfSight}";
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     /// <summary>Another go from the start. A whole game is too much to lose to one key, so there it asks first.</summary>
@@ -104,7 +104,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); if (Groups.Show(ReplayAt)) LookBack(ReplayAt); else Look(); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (!_ended) Deeds.See(World); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World, kept: true); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (!_ended) Deeds.See(World); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World, kept: true); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); CountUnseen(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); Rec.Names = Numbers.Names(World, Groups); End(); Profile.Ended(this); if (!Sc.FullBase) ThisFightCard.Last = new(Sc, World.Log.ToArray(), EndTick, World.T.Clone(), World.Winner == 0); }
             }
@@ -115,7 +115,7 @@ public partial class BattleScreen : Node3D
     /// <summary>Hands an order to the battle. While the clock waits for a plan it is carried out at once, so the plan can be seen. A replay takes none, and neither does a fight that is over.</summary>
     public void Give(Command c)
     {
-        if (Replaying || Over) return; Took(c); World.Issue(c); if (Running) { _rush = true; return; }
+        if (Replaying || Over) return; if (Planning && Trying) Paused = false; /* The clock has waited for exactly this. */ Took(c); World.Issue(c); if (Running) { _rush = true; return; }
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
     }
 
@@ -204,11 +204,11 @@ public partial class BattleScreen : Node3D
         bool early = World.Log.Exists(c => c.Tick == at); if (!early && w.Units.Count != was.Units.Length || was.Units.Any(f => w.Get(f.Id) is { } u ? u.Pos != f.Pos : !early)) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was, World.Log); // The last chance gives the orders of that moment itself.
         World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
-        if (_going && Lost is { } lost) Groups.Tell(lost.Search.Book.Squads, at); else Groups.Back(at); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
+        if (_going && Lost is { } lost) Groups.Tell(lost.Search.Book.Squads, at); else Groups.Back(at); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = _ownView = false; _along = null; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         LookBack(at);
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
         DealKeys();
-        _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");
+        _hud.Refresh(); _hud.Say("", 0); Sfx.Play("package"); // The amber plate says whose move it is.
     }
 
     // ------------------------------------------------------------------ camera
@@ -219,10 +219,10 @@ public partial class BattleScreen : Node3D
         var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
         var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Shelf - Grid.TabTall - 30);
         // A base to defend belongs in the picture too, when it fits. A long gate only does from a little farther away.
-        var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : []; float near = Sc.Gates.Any(g => g.Long) ? 31 : 27;
+        var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : []; float near = Sc.Gates.Where(g => g.Long).Select(FarEnough).DefaultIfEmpty(27).Max();
         // On a clear day the enemy is in sight as well, so the view starts with both sides in it.
         var both = Sc.ClearDay ? World.Units.Where(u => u.Kind.IsSoldier()).ToList() : [];
-        foreach (var us in new[] { both, home, all, first }) for (float zoom = us == home ? MathF.Max(29, near) : near; zoom <= 31; zoom += 1)
+        foreach (var us in new[] { both, home, all, first }) for (float zoom = us == home ? MathF.Max(29, near) : near; zoom <= MathF.Max(31, near); zoom += 1)
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
@@ -279,10 +279,11 @@ public partial class BattleScreen : Node3D
         if (Replaying && Watching && (_sinceLook += dt) > .25f) { _sinceLook = 0; LookAtAction(false); }
         if (_clash is { } c) LastLook(c, dt);
         else if (_glide is { } g) { View.Focus = View.Focus.Lerp(new(g.X, g.Y), 1 - MathF.Exp(-dt * (Replaying ? 2.2f : 5))); if (!Replaying && View.Focus.DistanceTo(new(g.X, g.Y)) < .05f) _glide = null; }
+        else GoAlong(dt);
         View.Zoom = Mathf.Lerp(View.Zoom, View.ZoomTo, 1 - MathF.Exp(-dt * 22));
     }
     /// <summary>The player moved the camera, so it is theirs.</summary>
-    public void Moved() { Watching = false; Follow = 0; _glide = _clash = null; }
+    public void Moved() { Watching = false; Follow = 0; _glide = _clash = null; _ownView = true; }
     public void LookAt(V2 p) { Moved(); View.Focus = new(p.X, p.Y); }
     void CenterOn(IReadOnlySet<int> ids)
     {
@@ -290,7 +291,7 @@ public partial class BattleScreen : Node3D
         var us = Now.Units.Where(u => ids.Contains(u.Id)).Select(u => u.Pos).ToList(); if (us.Count == 0) return;
         var m = SquadWatch.Thick(us)[0];
         // Whoever looks after a gate too long for one spot wants to see both its ends, clear of the panels.
-        if (Sc.HasPost(m) && Sc.GateNear(m) is { Long: true } g && g.H > g.W) LookAt(new(m.X, g.Middle.Y + View.Zoom * .08f)); else LookOver(m);
+        if (Sc.HasPost(m) && Sc.GateNear(m) is { Long: true } g && g.H > g.W) LookAlong(g, m.X); else LookOver(m); _ownView = false; _along = null;
     }
     /// <summary>Puts a place in the middle of what the panels leave free.</summary>
     void LookOver(V2 p) => LookAt(p + new V2(0, View.Zoom * .06f));
@@ -300,7 +301,7 @@ public partial class BattleScreen : Node3D
     /// <summary>Puts another package on a key, from the list. Only before the fight begins; after that an empty key says why nothing happened.</summary>
     public void ChooseFor(int slot)
     {
-        string cap = Keys.Map.Cap("package" + (slot + 1)); if (!Sc.CanEdit) { _hud.Say($"There's nothing on {cap} in this fight. It's for {HomeKeys.For[slot]}.", 3.5f); return; } if (Started) { _hud.Say($"There's nothing on {cap}. You can fill it before a fight starts."); return; }
+        string cap = Keys.Map.Cap("package" + (slot + 1)); if (!Sc.CanEdit) { No($"There's nothing on {cap} in this fight. It's for {HomeKeys.For[slot]}.", 3.5f); return; } if (Started) { No($"There's nothing on {cap}. You can fill it before a fight starts."); return; }
         PackagePicker.Open(this, $"Package on {cap}", Profile.Stays(Sc, slot), Slots[slot], p => PutOn(slot, p), Sc.Given, extra: ("Change the rules", "Opens your packages, where every rule can be edited.", PackagesScreen.Toggle));
     }
     void PutOn(int slot, Package? p)
@@ -311,8 +312,8 @@ public partial class BattleScreen : Node3D
     }
 
     readonly Dictionary<string, ulong> _touched = new();
-    /// <summary>A key or tile was pressed: its tile lights up at once, whatever comes of it.</summary>
-    public void Touch(string id) => _touched[id] = Time.GetTicksMsec();
+    /// <summary>A key or tile was pressed: its tile lights up at once. In a pause nothing that gives an order does, or it would look as if the order had been taken.</summary>
+    public void Touch(string id) { if (!Frozen || !(id is "manual" or "spare" or "attack" or "move" or "patrol" or "stop" or "hold" or "ability" || id.StartsWith("package") || id.StartsWith("train"))) _touched[id] = Time.GetTicksMsec(); }
     public float Glow(string id) => _touched.TryGetValue(id, out ulong t) ? Math.Max(0, 1 - (Time.GetTicksMsec() - t) / 220f) : 0;
 
     /// <summary>Distances to draw on the ground this frame, because the player is reading about them.</summary>

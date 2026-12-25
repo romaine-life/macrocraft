@@ -110,9 +110,27 @@ public sealed class HeldPackages
     }
     /// <summary>Lets go of every key at once, for when their releases will never arrive.</summary>
     public Dictionary<int, Package?> UpAll(double now, Func<int, Package?> runs) { var back = new Dictionary<int, Package?>(); while (_down.Count > 0) foreach (var (unit, p) in Up(_down[0].Key, now, runs)) back[unit] = p; return back; }
-    public bool Held(string key, double now) => _down.Exists(l => l.Key == key && l.Long(now));
+    public bool Held(string key, double now, Package? lent) => _down.Exists(l => l.Key == key && l.Long(now) && ReferenceEquals(l.Lent, lent));
     /// <summary>Whether the package this unit is on goes back when a key comes up.</summary>
     public bool Borrowed(int unit, Package? runs, double now) => _down.Exists(l => l.Long(now) && l.Before.ContainsKey(unit) && ReferenceEquals(runs, l.Lent));
+}
+
+/// <summary>
+/// The fourth key when a fight lends two packages. A press gives the upper one, and a press while everybody selected has that one already gives the lower, so the key goes back and forth between the two.
+/// Many hands hammer a key, and that must not leave anybody on the wrong package: presses that follow each other within a quarter of a second are one press.
+/// </summary>
+public sealed class SharedKey
+{
+    public const float OnePress = .25f; double _at = double.NegativeInfinity; Package? _gave; HashSet<int> _to = new();
+
+    /// <param name="who">Everybody the package will go to.</param>
+    /// <param name="has">What a unit is on once the orders given so far are done.</param>
+    public Package? Press(double now, IReadOnlyCollection<int> who, Package? upper, Package lower, Func<int, Package?> has)
+    {
+        bool again = now - _at < OnePress && _to.SetEquals(who); _at = now; if (again) return _gave; _to = who.ToHashSet(); return _gave = Next(who, upper, lower, has);
+    }
+    /// <summary>What the next press would give.</summary>
+    public static Package? Next(IReadOnlyCollection<int> who, Package? upper, Package lower, Func<int, Package?> has) => upper == null || who.Count > 0 && who.All(u => has(u)?.Name == upper.Name) ? lower : upper;
 }
 
 /// <summary>Hold a squad's number while it gets an order, and letting go selects again whoever was selected before. After a tap, or without an order, the squad stays selected.</summary>

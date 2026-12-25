@@ -71,7 +71,7 @@ public class HomeKeyTests(ITestOutputHelper log)
     [Fact] public void TheFourthKeyBelongsToTheFight()
     {
         var find = Knowing(); var four = new FourKeys(); four.Put(Run, 3, Packages.Guard(), find); Assert.Equal("Guard", four.On(Run, find).Keys[3]!.Name); Assert.Equal("Guard", four.On(Air, find).Keys[3]!.Name); Assert.Equal("Sidestep", four.On(Bet, find).Keys[3]!.Name);
-        // Something else in place of what is lent stays in that fight, and what is lent is still a click away.
+        // Something else in place of what is lent stays in that fight, and what is lent takes a second press.
         four.Put(Bet, 3, Packages.Guard(), find); var d = four.On(Bet, find); Assert.Equal("Guard", d.Keys[3]!.Name); Assert.Equal("Sidestep", Assert.Single(d.Spare).Name); Assert.Equal("Sidestep", four.On(Habit, find).Keys[3]!.Name);
         // Two lent: the second one waits beside the first, and can change places with it.
         var s = Two; string[] given = ["Guard", "Headhunter"]; d = four.On(s, find); Assert.Equal(given[0], d.Keys[3]!.Name); Assert.Equal(given[1], d.Spare[0].Name);
@@ -126,12 +126,12 @@ public class HomeKeyTests(ITestOutputHelper log)
     static string? Wrong(Scenario s, string text, Dealt? d = null)
     {
         if (text.Contains('{') || text.Contains('}')) return "names a package that is on no key there";
-        var k = new KeyMap(); for (int i = 0; i < 4; i++) k.Put("package" + (i + 1), $"[{i}]"); d ??= HomeKeys.OutOfTheBox(s); string said = k.InWords(Regex.Replace(text, "[Tt]he small tile under R", "[4]"));
+        var k = new KeyMap(); for (int i = 0; i < 4; i++) k.Put("package" + (i + 1), $"[{i}]"); d ??= HomeKeys.OutOfTheBox(s); string said = k.InWords(Regex.Replace(text, "[Tt]he second press of R|R twice", "[4]"));
         // "Press" is also a word. Before a key, a number or a thing to press it is not the package.
         var names = Shipped.Concat(s.Given).Select(p => p.Name).Distinct().SelectMany(n => Regex.Matches(said, $@"\b{Regex.Escape(n)}\b{(n == "Press" ? @"(?! (\[|\w\b|F\d|the\b|it\b|any\b))" : "")}").Select(m => (n, m.Index))).ToList();
         foreach (Match m in Regex.Matches(said, @"\[(\d)\]( is )?"))
         {
-            int at = int.Parse(m.Groups[1].Value); string cap = at < 4 ? HomeKeys.Cap(at) : "the small tile"; var on = at < 4 ? [d.Keys[at]] : d.Spare.ToArray<Package?>(); if (on.All(p => p == null)) return $"names {cap}, and there is nothing on it";
+            int at = int.Parse(m.Groups[1].Value); string cap = at < 4 ? HomeKeys.Cap(at) : "R twice"; var on = at < 4 ? [d.Keys[at]] : d.Spare.ToArray<Package?>(); if (on.All(p => p == null)) return $"names {cap}, and there is nothing on it";
             var after = names.Where(n => n.Index > m.Index).OrderBy(n => n.Index).ToList(); var before = names.Where(n => n.Index < m.Index).OrderBy(n => -n.Index).ToList(); string? meant = m.Groups[2].Success || before.Count == 0 ? after.Select(n => n.n).FirstOrDefault() : before[0].n;
             if (meant == null || !on.Any(p => p != null && (p.Name == meant || HomeKeys.MadeFrom(p) == meant))) return $"says {cap} for {meant ?? "no package at all"}, and {string.Join(" and ", on.Select(p => p?.Name))} is on it";
         }
@@ -144,14 +144,14 @@ public class HomeKeyTests(ITestOutputHelper log)
         var ring = Early; var plan = Plan; Assert.Null(Wrong(ring, "Encircle does it. Press E, then attack.")); Assert.NotNull(Wrong(ring, "Encircle does it. Press Q, then attack.")); Assert.NotNull(Wrong(plan, "Q is Press, W is Kite.")); Assert.Null(Wrong(plan, "Q is Kite, W is Press. Press A, then click."));
         Assert.NotNull(Wrong(plan, "Kite is good. Press W to have it.")); Assert.Null(Wrong(plan, "Switch to Press for the rifles. Press W for that.")); Assert.NotNull(Wrong(plan, "Press E for Encircle.")); Assert.NotNull(Wrong(plan, "Press Q now.") is { } why && why.Contains("no package") ? why : null); Assert.NotNull(Wrong(plan, "Press {Guard}."));
     }
-    /// <summary>Whoever changes Press keeps their own version on its key, so the package a fight lends for that key is only a click away. The text then has to say so.</summary>
+    /// <summary>Whoever changes Press keeps their own version on its key, so the package a fight lends for that key shares the fourth. The text then has to say so.</summary>
     [Fact] public void ATextNamesTheKeyThatIsReallyThere()
     {
         var press = Copy(Packages.Press()); var find = Knowing(press); var four = new FourKeys(); four.Replace("Press", press.Name, find); var run = Fight("stop-running"); string Hint() => HomeKeys.Spell(run.Hint, four.On(run, find)); string Lesson() => HomeKeys.Spell(run.Lesson, four.On(run, find));
         Assert.Equal(run.Hint, HomeKeys.Spell(run.Hint, HomeKeys.OutOfTheBox(run))); Assert.StartsWith("R is Keep moving: walk on between shots. W is Hold the line", run.Hint);
-        Assert.Equal("Q Kite, W My press, E Encircle, R Keep moving and Hold the line", Says(four.On(run, find))); Assert.StartsWith("R is Keep moving: walk on between shots. The small tile under R is Hold the line", Hint()); Assert.Contains("with Hold the line on the small tile under R until", Lesson());
+        Assert.Equal("Q Kite, W My press, E Encircle, R Keep moving and Hold the line", Says(four.On(run, find))); Assert.StartsWith("R is Keep moving: walk on between shots. R twice is Hold the line", Hint()); Assert.Contains("with Hold the line on the second press of R until", Lesson());
         // A right-click lets the two change places.
-        four.Put(run, HomeKeys.Lent, Packages.HoldTheLine(), find); Assert.StartsWith("The small tile under R is Keep moving: walk on between shots. R is Hold the line", Hint()); Assert.Contains("with Keep moving on the small tile under R. When", Lesson());
+        four.Put(run, HomeKeys.Lent, Packages.HoldTheLine(), find); Assert.StartsWith("R twice is Keep moving: walk on between shots. R is Hold the line", Hint()); Assert.Contains("with Keep moving on the second press of R. When", Lesson());
         // Their own version of it counts, whatever it is called, and so does one they have taken off its key.
         var early = HomeKeys.Spell([new() { Id = "early2", CanEdit = true, Given = { Packages.Encircle() }, Lesson = "Go round them. Press {Encircle}, then attack." }])[0]; var round = Copy(Packages.Encircle(), "Spider"); four.Replace("Encircle", round.Name, Knowing(round)); Assert.Equal("Go round them. Press E, then attack.", HomeKeys.Spell(early.Lesson, four.On(early, Knowing(round))));
         four.Put(early, HomeKeys.Round, null, Knowing(round)); Assert.Equal("Go round them. Press the key you give Encircle, then attack.", HomeKeys.Spell(early.Lesson, four.On(early, Knowing(round))));

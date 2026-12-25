@@ -50,7 +50,7 @@ public partial class BriefSquads : Drawn
         {
             var q = all[i]; var r = Lane(i); bool on = B.Groups[q.Id].All(B.Sel.Contains), hot = Over(r); var tint = q.None ? Ui.Accent : q.P == null ? Ui.Dim : B.Tint(q.P); float y = r.Position.Y + 23.5f, right = w - 14;
             DrawRect(r, hot || on ? Ui.Hover : Ui.Raised with { A = .55f }); DrawRect(r, on ? Ui.Text with { A = .75f } : hot ? new("8499a8") : Ui.Line, false, 1); DrawRect(new(r.Position, new(3, Row)), tint);
-            float x = 16 + Text(new(16, y + 1), Cap(q.Id), 22, on ? Colors.White : Ui.Text) + 12; if (B.SlotOf(q.P) is var slot and >= 0) { MenuParts.Cap(this, new(right, r.Position.Y + Row / 2), Key(slot), tint, 15); right -= MenuParts.Width(ThemeDB.FallbackFont, Key(slot), 15) + 14 + 9; }
+            float x = 16 + Text(new(16, y + 1), Cap(q.Id), 22, on ? Colors.White : Ui.Text) + 12; if (q.P != null && B.KeyFor(q.P) is { Length: > 0 } key) { MenuParts.Cap(this, new(right, r.Position.Y + Row / 2), key, tint, 15); right -= MenuParts.Width(ThemeDB.FallbackFont, key, 15) + 14 + 9; }
             string what = q.None ? "no package yet" : q.P == null ? "on Manual, they wait for you" : q.Rest.N > 0 ? $"{q.P!.Name}, {q.Rest.N} on {q.Rest.P?.Name ?? "Manual"}" : q.P!.Name; float wide = Text(new(right, y), what, 18, tint, -1, HorizontalAlignment.Right); if (!q.None) wide += 9 + Flag(q.Id, q.P, right - wide - 9, r.Position.Y + 4.5f, tint); Text(new(x, y), q.Who, 18, Ui.Text, right - wide - 14 - x);
             Glow(r, "squad" + q.Id); Spots.Add((r, b => { B.Touch("squad" + q.Id); Next(q, b.ButtonIndex == MouseButton.Right ? -1 : 1); }, null));
         }

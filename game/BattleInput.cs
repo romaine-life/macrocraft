@@ -14,8 +14,8 @@ public partial class BattleScreen
     Vector2? _dragFrom; readonly EdgePush _edge = new(); Vector2 _mouse => new(_edge.At.X, _edge.At.Y); V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
     readonly HeldPackages _borrow = new(); readonly HeldSquads _visit = new(); void Acted() { _visit.Ordered(); _hints.Ordered(); } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
     static double Clock => Time.GetTicksMsec() / 1000.0;
-    /// <summary>This package key has been held long enough that letting go undoes it.</summary>
-    public bool Lent(string key) => _borrow.Held(key, Clock);
+    /// <summary>This package key has been held long enough that letting go undoes it, and this is what it lends.</summary>
+    public bool Lent(string key, Package? p) => _borrow.Held(key, Clock, p);
     /// <summary>This soldier runs a package only for as long as a key is held.</summary>
     public bool Borrowing(int unit) => _borrow.Borrowed(unit, Runs(unit), Clock);
     /// <summary>What a unit runs, orders that wait for the next step included.</summary>
@@ -44,9 +44,13 @@ public partial class BattleScreen
     public override void _UnhandledInput(InputEvent ev)
     {
         if (Covered) return;
-        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _edge.Found(new(b.Position.X, b.Position.Y)); if (_base?.Click(b) != true) Button(b); }
+        if (ev is InputEventMouseButton { Pressed: true } b) OnTheGround(b);
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
+    /// <summary>A mouse button on the battlefield, or on something small that lies over it and has no use for this button.</summary>
+    public void OnTheGround(InputEventMouseButton b) { if (_clash != null && !StillFighting) Moved(); _edge.Found(new(b.Position.X, b.Position.Y)); if (_base?.Click(b) != true) Button(b); }
+    /// <summary>The next click is for a place on the ground: after A, M or D, or with a building in the hand.</summary>
+    public bool Aims => Aim != Cursor.None || _base?.Placing != null;
     public override void _Notification(int what)
     {
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
@@ -176,7 +180,8 @@ public partial class BattleScreen
         if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); Acted();
         Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, loop ? Overlay.Patrol : k == OrderKind.Move ? Ui.Good : Ui.Bad); Answer(true);
     }
-    void Nobody() { _hud.Say("Nobody is selected."); }
+    void Nobody() => No("Nobody is selected.");
+    void No(string why, float secs = 2.2f) => _hud.No(why, secs);
     /// <summary>An order that needs no place: stop or hold.</summary>
     public void OrderNow(OrderKind k) => Order(k, default, 0, false);
     /// <summary>Pressing the key again changes nothing, as many hands press A twice. Clicking the lit tile puts the cursor away.</summary>
@@ -186,9 +191,10 @@ public partial class BattleScreen
 
     /// <summary>Queued, the change waits until the orders already given are done: fall back there, then switch.</summary>
     /// <param name="key">The key a finger is on: its call then sounds for as long as it is held.</param>
-    public void UsePackage(int slot, bool queue = false, string? key = null)
+    /// <param name="other">The other package on that key, if it is the one meant.</param>
+    public void UsePackage(int slot, bool queue = false, string? key = null, Package? other = null)
     {
-        if (Replaying || Over || Waits()) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
+        if (Replaying || Over || Waits()) return; var p = slot < 0 ? null : other ?? Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else No("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
         Acted(); bool waits = queue && ids.Any(id => World.MustWait(World.Get(id)!)); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, key); }
     }
@@ -210,9 +216,9 @@ public partial class BattleScreen
         if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.PutAway() != true) _hud.OpenMenu(); return; }
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
-        if (Means(k) is not { } id || !Replaying && _base?.Press(id, k.ShiftPressed) == true) return; Touch(id);
+        if (Means(k) is not { } id || !Replaying && _base?.Press(id, k.ShiftPressed) == true) return; if (!Frozen || !id.StartsWith("squad") || !(k.CtrlPressed || k.AltPressed || k.ShiftPressed)) Touch(id); // a pause makes no squads either
         if (id.StartsWith("squad")) { Squad(id[^1] - '0', k); return; }
-        if (id == "manual" || id.StartsWith("package")) { int slot = id == "manual" ? -1 : id[^1] - '1'; if (k.ShiftPressed) UsePackage(slot, true); else Lend(id, slot); return; }
+        if (id == "manual" || id.StartsWith("package")) { int slot = id == "manual" ? -1 : id[^1] - '1'; var other = OtherOn(slot, k.ShiftPressed); if (other != null) TouchSpare(id); if (k.ShiftPressed) UsePackage(slot, true, null, other); else Lend(id, slot, other); return; }
         if (id.StartsWith("spot")) { Spot(id[^1] - '0', k.CtrlPressed); return; }
         switch (id)
         {
@@ -225,7 +231,7 @@ public partial class BattleScreen
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
             case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;
-            case "restart": if (Started) Retry(); else _hud.Say("Press Space to start."); break; case "menu2": _hud.OpenMenu(); break;
+            case "restart": if (Started) Retry(); else No("Press Space to start."); break; case "menu2": _hud.OpenMenu(); break;
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
         }
@@ -245,9 +251,9 @@ public partial class BattleScreen
     }
 
     /// <summary>A tap switches package for good. A hold lends it until the key comes up. While the clock stands still nobody could have used it meanwhile, so there a slow press is a tap as well.</summary>
-    void Lend(string id, int slot)
+    void Lend(string id, int slot, Package? other)
     {
-        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Running && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, slot < 0 ? null : Slots[slot], ids.ToDictionary(x => x, Runs)); UsePackage(slot, key: id);
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); var p = slot < 0 ? null : other ?? Slots[slot]; if (Running && ids.Length > 0 && (slot < 0 || p != null)) _borrow.Down(id, Clock, p, ids.ToDictionary(x => x, Runs)); UsePackage(slot, key: id, other: other);
     }
 
     void Squad(int g, InputEventKey k)
@@ -258,15 +264,16 @@ public partial class BattleScreen
             _echo?.Numbered(); foreach (var (n, ids) in Groups.Since(was)) World.Issue(SquadNumbers.Order(n, ids)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }
-        Muster(); if (Groups[g].Count == 0) return;
-        ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
-        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down(g, Clock, Sel); } } PickSquad(g, twice);
+        Muster(); if (Groups[g].Count == 0) { if (!Replaying) No(Groups.Ever(g).Count > 0 ? $"Nobody is left in squad {Keys.Map.Cap("squad" + g)}." : $"There is no squad {Keys.Map.Cap("squad" + g)}."); return; }
+        // The number of whoever is selected already brings the view to them, however slowly it was pressed again. If they stand in the middle of the picture as it is, only a quick second press moves it.
+        ulong now = Time.GetTicksMsec(); bool twice = Picked(g), quick = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
+        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down(g, Clock, Sel); } } else if (!Replaying) WentTo(Groups[g]); PickSquad(g, twice && (quick || !InTheMiddle(Groups[g])));
     }
 
     void Spot(int i, bool save)
     {
         if (save) { _spots[i] = (new(View.Focus.X, View.Focus.Y), View.ZoomTo); _hud.Say($"View saved. {Keys.Map.Cap("spot" + i)} comes back here."); }
-        else if (_spots[i] is { } s) { LookAt(s.At); View.ZoomTo = s.Zoom; } else _hud.Say($"Nothing saved there yet. Ctrl+{Keys.Map.Cap("spot" + i)} saves this view.");
+        else if (_spots[i] is { } s) { LookAt(s.At); View.ZoomTo = s.Zoom; } else No($"Nothing saved there yet. Ctrl+{Keys.Map.Cap("spot" + i)} saves this view.");
     }
 
     void GoToTrouble()

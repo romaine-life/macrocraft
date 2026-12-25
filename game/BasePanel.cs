@@ -54,7 +54,7 @@ public partial class BasePanel : Control
     public void Use(int i)
     {
         if (!Live || _b.Waits()) return; var (runs, what) = PlanKeys.Press(Using == null ? -1 : _using, i, i >= 0 && _plans[i] != null); string name = runs < 0 ? "" : _plans[runs]!.Name;
-        if (what == PlanPress.NothingThere) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
+        if (what == PlanPress.NothingThere) { No($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
         if (what is PlanPress.AlreadyRuns or PlanPress.NoneRuns) { Say(what == PlanPress.AlreadyRuns ? $"{name} is already running. {Cap("byhand")} stops it." : "No plan is running. The base is yours."); Sfx.Play("click"); return; }
         // What is stopped or swapped in the middle of a game is for that game only. The next one starts as it was set up.
         if (!_b.Started || (runs >= 0 && !Full)) Profile.SetPlanOn(_b.Sc, runs); _last = Math.Max(runs, _using); _using = runs; Send(); Sfx.Play(runs < 0 ? "manual" : "package"); Say(runs < 0 ? "Plan stopped. The base is yours." : $"The plan \"{name}\" runs your base now.");
@@ -144,7 +144,7 @@ public partial class BasePanel : Control
         }
         int idle = Idle().Count; if (idle > 0) Extras.Add(new("idle", $"{idle} idle", "Go to the next worker with nothing to do.", () => null, NextIdle));
     }
-    void No(string why) { Say(why); Sfx.Play("manual", .6f); }
+    void No(string why, float secs = 2.6f) => _b.Refuse(why, secs);
     /// <summary>Presses one of the card's buttons, or says why it can't be done.</summary>
     public void Do(BaseButton c) { if (c.Key != "idle" && _b.Waits()) return; if (c.Why() is { } no) { No(no); return; } c.Do(); Sfx.Play("click"); }
     /// <summary>An order to the base starts the fight, as any other does. Turning to another page of the card is none.</summary>
@@ -188,10 +188,10 @@ public partial class BasePanel : Control
     public bool Click(InputEventMouseButton b)
     {
         if (_placing is not { } k || b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return false; if (b.ButtonIndex == MouseButton.Right) { Stop(); return true; } Aim();
-        if (!_fits) { Say(W.AtTheirDepot(k, 0, _at) ? "Towers can't go up this close to an enemy's depot." : k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
+        if (!_fits) { No(W.AtTheirDepot(k, 0, _at) ? "Towers can't go up this close to an enemy's depot." : k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); return true; }
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
-        if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
-        if (!W.Units.Any(u => u.Team == 0 && u.Kind == UnitKind.Worker)) { Say("You have no worker left to build it."); Sfx.Play("manual", .6f); return true; }
+        if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { No(no); return true; }
+        if (!W.Units.Any(u => u.Team == 0 && u.Kind == UnitKind.Worker)) { No("You have no worker left to build it."); return true; }
         Give(new(0, OrderKind.Idle, _b.Sel.ToArray(), _at, Queue: b.ShiftPressed, Build: k)); Sfx.Play("order", .6f); if (!b.ShiftPressed) Stop(); return true;
     }
 
@@ -212,7 +212,7 @@ public partial class BasePanel : Control
 
     int _idle; void NextIdle()
     {
-        var idle = Idle(); if (idle.Count == 0) { Say("Every worker is busy."); return; } var u = idle[_idle++ % idle.Count]; _b.Sel.Clear(); _b.Sel.Add(u.Id); _b.Kind = null; _b.LookAt(u.Pos);
+        var idle = Idle(); if (idle.Count == 0) { No("Every worker is busy."); return; } var u = idle[_idle++ % idle.Count]; _b.Sel.Clear(); _b.Sel.Add(u.Id); _b.Kind = null; _b.LookAt(u.Pos);
     }
     List<Unit> Idle() => W.Units.Where(u => u.Team == 0 && u.IsIdleWorker).ToList();
 
@@ -349,4 +349,6 @@ public partial class BattleScreen
 {
     /// <summary>A short line over the squads, for the rest of the battle display to use.</summary>
     public void Say(string s, float secs = 2.2f) => _hud.Say(s, secs);
+    /// <summary>The same for something that can't be done. It is heard as well.</summary>
+    public void Refuse(string why, float secs = 2.2f) => _hud.No(why, secs);
 }

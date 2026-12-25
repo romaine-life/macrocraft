@@ -71,7 +71,7 @@ public static class PackageFlag
     /// <summary>A flag standing on a spot of the table where a squad will switch to its package, with the key it is on.</summary>
     public static void Planted(CanvasItem on, BattleScreen b, Vector2 foot, Package? p)
     {
-        const float high = 32; int slot = b.SlotOf(p); var tint = b.Tint(p); string key = p == null ? Keys.Map.Cap("manual") : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : ""; var top = foot + new Vector2(-1.4f, -high - 3); Draw(on, top, Sign(p), high, tint); if (key == "") return;
+        const float high = 32; var tint = b.Tint(p); string key = b.KeyFor(p); var top = foot + new Vector2(-1.4f, -high - 3); Draw(on, top, Sign(p), high, tint); if (key == "") return;
         var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; float w = Math.Max(22, font.GetStringSize(key, HorizontalAlignment.Left, -1, 17).X + 10); var box = new Rect2(top + new Vector2(-w - 4, 2), new(w, 23)); on.DrawRect(box, Ui.Panel with { A = .94f }); on.DrawRect(box, tint, false, 1.5f); on.DrawString(font, box.Position + new Vector2(0, 17), key, HorizontalAlignment.Center, w, 17, tint);
     }
     /// <summary>The package of that name that somebody of ours ran in this fight.</summary>
@@ -103,8 +103,8 @@ public partial class CommandCard
     /// <summary>The flag of the package on a key, how many units run it, and whether it is only borrowed: then the flag is held out, until the key comes up.</summary>
     void Flag(Rect2 r, Package? p, Color tint, int all, bool held)
     {
-        bool low = r.Size.Y < 90; float high = low ? 27 : 42; PackageFlag.Draw(this, r.Position + new Vector2(low ? 37 : held ? 45 : 39, low ? 6 : 8), PackageFlag.Sign(p), high, tint, FlagLook.Ours, 1, held ? -.14f : 0);
-        if (low) { if (held) Text(r.Position + new Vector2(Grid.Cell - 5, 26), "held", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right); else if (all > 0) Text(r.Position + new Vector2(Grid.Cell - 9, 26), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right); }
+        bool low = r.Size.Y < 90; float high = low ? 20 : 42; PackageFlag.Draw(this, r.Position + new Vector2(low ? 34 : held ? 45 : 39, low ? 5 : 8), PackageFlag.Sign(p), high, tint, FlagLook.Ours, 1, held ? -.14f : 0);
+        if (low) { if (held) Text(r.Position + new Vector2(Grid.Cell - 5, 20), "held", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right); else if (all > 0) Text(r.Position + new Vector2(Grid.Cell - 9, 21), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right); }
         else if (held) Text(r.Position + new Vector2(5, 50), "held", Grid.Small, Ui.Accent); else if (all > 0) Text(r.Position + new Vector2(10, 50), all.ToString(), 18, Grid.Soft);
     }
 }

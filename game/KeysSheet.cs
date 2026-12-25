@@ -21,7 +21,7 @@ public partial class KeysSheet : VBoxContainer
                 {
                     var b = Ui.Btn("", () => { _waiting = a.Id; Show_(); }, 16, a.Fixed ? "This one can't be changed." : ""); b.CustomMinimumSize = new(84, 0); b.Disabled = a.Fixed; _keys[a.Id] = b; v.AddChild(new HBoxContainer().With(Ui.Label(a.Label, 16).Fill(), b));
                 }
-                if (name is "Squads" or "Packages") v.AddChild(Ui.Label(name == "Squads" ? "Ctrl and the key makes the selection that squad. Shift adds to it. Alt also takes the units out of their old squad." : "Hold a key to borrow the package. Shift and the key switches once the orders you gave are done.", 16, Grid.Soft, true)); v.AddChild(new Control { CustomMinimumSize = new(0, 8) });
+                if (name is "Squads" or "Packages") v.AddChild(Ui.Label(name == "Squads" ? "Ctrl and the key makes the selection that squad. Shift adds to it. Alt also takes the units out of their old squad." : "Hold a key to borrow the package. Shift and the key switches once the orders you gave are done. Where a fight lends you two, the fourth key has both: press it again for the second.", 16, Grid.Soft, true)); v.AddChild(new Control { CustomMinimumSize = new(0, 8) });
             }
         }
         Show_();

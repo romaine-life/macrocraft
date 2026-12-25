@@ -62,7 +62,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Queued switch**: Shift and a package key. The units change package once the orders they already have are done; the key is shown at that waypoint.
 - **Squad tab**: the tile above the selection for one numbered squad: how many are left, their health, their package, and whether they are being hit or losing.
 - **Losing** (of a squad): in the last four seconds it has lost a good part of its strength, and clearly more than it has dealt.
-- **Take over**: playing on from a moment in a replay. It is practice, so a win does not count. At the last chance your other orders come by themselves; anywhere else you give them all.
+- **Take over**: playing on from a moment in a replay. It is practice, so a win does not count. At the last chance your other orders come by themselves; anywhere else you give them all. The clock waits for your move, under an amber plate, and the first order starts it.
 - **Last chance**: the last moment in a lost fight when one press of a package key, for one squad or for everybody, would still have won it, with everything else you did staying the same. Luck does not count.
 - **Hands off**: leaving the units that got the key to their package from then on. The last chance says so when your own later keys and moves would have undone the press.
 - **Echo**: your old orders coming again by themselves while the fight goes another way (`sim/Echo.cs`). Never called that on screen.
@@ -158,7 +158,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Leave**: out of a fight, back to the page it was chosen on. **Main menu**: from any page to the first one.
 - **Carry on**: go on with whatever was interrupted: a paused fight, a match, a run.
 - **Amber button**: the one filled button on a page or card, for what most people want next. Enter presses it.
-- **Pause**: the clock and the player's hands stop together. Looking round, picking units and "Why?" go on working, and orders wait. The clock also stands still for **planning**, before the start and after taking over until it first runs, and there orders count.
+- **Pause**: the clock and the player's hands stop together. Looking round, picking units and "Why?" go on working, and no order is taken: a grey plate says so for as long as it lasts. The clock also stands still for **planning**, before the start and after taking over until it first runs, and there orders count.
 - **Mark** (lab; code: `OrderMark`): one of the orders you gave in the fight, on its squad's row under the timeline. Drag it to another moment, or leave it out with its cross. Several quick clicks that meant the same are one mark. With the mouse on it, rings on the ground show the squad and the place.
 - **Without your orders** (lab): how the same 100 starts go without the player's hands: each squad keeps the first package it was given and is sent at whoever is nearest, again whenever it has nothing left to do. In a fight for time it stays where it starts, and at a gate it guards.
 - **From the lab** (in a fight; code: `LabNote`): the short list under the clock with the orders you moved in the lab and their new moments.
@@ -168,6 +168,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Home key**: the key a package belongs on because of what it does: giving ground, standing, or going round. Everything else belongs on the fourth. In the code: `HomeKeys`. On screen a key only says what it is for.
 - **To lend**: what a fight does with a package it hands out for the fourth key, such as Guard or Bombard. It is yours for that fight. (In the code a **lent** key is something else: one that is held to borrow a package.)
 - **A click away**: a second package a fight lends, or one that came along from the lab and is on no key. It is on a small tile under the fourth key and has no key of its own. Texts call it "the small tile under R". In the code: `Spare`.
+- **Second press** (was: a click away): how to get the second package a fight lends. It shares the fourth key, on the lower half of its tile, and another press of the key gives it. Texts say "R twice", tiles "R again". In the code: `Spare`, `SharedKey`.
 - **You weren't looking**: the small moving picture on the result of a win with two or more squads. It shows eight seconds of the squad that was on screen least, and one line about the rule that did the work.
 - **Missed moment** (code: `Away`, found by `WhileAway`): those eight seconds.
 - **Looks** (code: `Looks`): which ground was on screen during a fight, noted three times a second.
@@ -254,3 +255,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Yet to start the fight** (in rules, of my squads): another of your squads could fight, and none of them has met the enemy yet, this one included.
 - **Coin** (of a rule, code: `Flip`): what "a 50% coin flip comes up" asks. Every rule in a list has a coin of its own, thrown again after each shot.
 - **Rhythm** (code: `BotPlan.Stride`): how somebody marches while he fights by hand: walk a moment, then click attack again before the weapons are loaded. Something the simulated player may try in any fight.
+- **Going along** (of the view, code: `GoAlong`): with a single squad the view follows the fight by itself, until the player moves it. Pressing the squad's number hands it back.

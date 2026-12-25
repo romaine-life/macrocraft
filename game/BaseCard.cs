@@ -30,6 +30,7 @@ public partial class BaseCard : Drawn
             float w = Text(r.Position + new Vector2(8, 32), key, Wide(key, 19) > 34 ? 15 : 19, can ? Ui.Text : Ui.Quiet); if (Wide(key, 19) > 34) w = Wide(key, 15); Text(r.Position + new Vector2(14 + w, 32), c.Name, Wide(c.Name, 17) > Grid.Cell - 18 - w ? 15 : 17, can ? Grid.Soft : Ui.Quiet, Grid.Cell - 16 - w);
             if (c.Share >= 0) Bar(new(r.Position + new Vector2(1, r.Size.Y - 5), new(Grid.Cell - 2, 4)), c.Share, Ui.Good); Glow(r, c.Key); Spots.Add((r, _ => { B.Touch(c.Key); _p.Do(c); }, new(c.Name.TrimEnd('!'), c.Tip + (why != null && !c.On ? "\n" + why : ""), cap)));
         }
+        Asleep();
     }
     static string Short(string cap) => cap switch { "Backspace" => "Bksp", "Delete" => "Del", _ => cap };
 }

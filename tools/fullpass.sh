@@ -53,7 +53,17 @@ later=(
   # A package that changed since the fight stands beside the version that was played, and Ctrl+Z takes back whatever was done last, also a moved order.
   "speed 4;fight short-leash;key Space;wait .2;key 1;key Q;attackall;until;wait 1.5;key F4;wait .8;press My kite;wait .3;slide 1 .5;wait .4;key F4;wait .6;press Open in lab;wait 5;expect since this fight;expect versions=2;mark 0 5;wait 2.5;expect versions=3;expect now=3;key Ctrl+Z;wait 2.5;expect My kite, 1.;expect now=2;speed 1"
 )
-part once "$(printf '%s;' "${once[@]}")"; part later "$(printf '%s;' "${later[@]}")" # Two games, because together they take longer than any four fights.
+hands=(
+  # A pause takes no orders, whatever is pressed, and the fight goes on as it was.
+  "won 11;fight three-fronts;key Space;wait .3;key 3;key P;wait .2;expect given=;expect  paused;key Q;rclick 900,500;wait .2;expect orders=Idle;expect not on=Kite;key P;wait .2;expect not  paused"
+  # The mouse reaches the ground through the squads that lie over it: a right-click, one more with Shift, and a click after A. A plain click still picks the squad.
+  "rclick 700,840;wait .3;expect selected=10;expect orders=Move;keydown Shift;rclick 640,850;keyup Shift;wait .2;expect selected=10;key A;click 520,840;wait .3;expect selected=10;expect orders=Attack;click 700,840;wait .2;expect selected=12;key 3;wait .2;expect selected=10"
+  # Two packages on one key: another press gives the other one, a held key lends it, and whoever hammers the key has pressed it once.
+  "key T;wait .4;key R;wait .5;expect on=Guard;key R;wait .5;expect on=Headhunter;key R;key R;key R;wait .5;expect on=Guard;keydown R;wait .8;expect on=Headhunter;keyup R;wait .3;expect on=Guard"
+  # With one squad the view stays with the fight, and with a number pressed slowly it comes back to it.
+  "fight overrun;key Space;key Q;attack 40,14;speed 2;until;speed 1;expect out of sight=0.;fight stop-running;key Space;key Q;attack 50,18;speed 2;until;speed 1;expect out of sight=0."
+)
+part once "$(printf '%s;' "${once[@]}")"; part hands "$(printf '%s;' "${hands[@]}")"; part later "$(printf '%s;' "${later[@]}")" # Three games, because together they take longer than any four fights.
 # The names come from the lists themselves, so a new fight is in the pass from the day it is made.
 mapfile -t fights < <(grep -ohP '\bId = "\K[a-z0-9-]+' sim/Campaign.cs sim/Challenges.cs)
 # Four in a row, because on a busy PC the wait for a place takes longer than the fights.

@@ -13,22 +13,32 @@ public sealed class LostFight(LastChance search, Package?[] slots, CancellationT
     public Chance? Found => _looking.IsCompletedSuccessfully ? _looking.Result : null; public bool None => _looking.IsCompletedSuccessfully && _looking.Result == null; public Exception? Wrong => _looking.Exception?.GetBaseException();
     /// <summary>How often the player has gone back to it, and whether the answer has been given away.</summary>
     public int Tries; public bool Shown;
+    /// <summary>What was pressed in tries that did not win, in the words of <see cref="BattleScreen.TriedWith"/>. Only the tries with one key in time and nothing else: those have shown that it is not this one.</summary>
+    public readonly List<string> Tried = new();
 }
 
 // After a loss the game looks for the last moment that a single press of a package key would still have won. The result says when that was,
 // and the player can go back to just before it and look for the press. The orders they gave after that come again by themselves; see sim/Echo.cs.
 public partial class BattleScreen
 {
-    public LostFight? Lost; Echo? _echo; CancellationTokenSource? _stopLooking; readonly List<(Command Cmd, string Words)> _mine = new(); double _held;
+    public LostFight? Lost; Echo? _echo; CancellationTokenSource? _stopLooking; readonly List<(Command Cmd, string Words, int Tick)> _mine = new(); double _held;
     /// <summary>This is a try at the last chance of a fight that was lost.</summary>
     public bool Trying => _echo != null; /// <summary>The game is showing the press itself.</summary>
     public bool Showing { get; private set; }
     /// <summary>What has been ordered in this try, in words that fit the moment it was ordered.</summary>
-    public IReadOnlyList<(Command Cmd, string Words)> TriedWith => _mine; void Took(Command c)
+    public IReadOnlyList<(Command Cmd, string Words, int Tick)> TriedWith => _mine; void Took(Command c)
     {
         if (_echo == null) return; if (!_showing) Showing = false; // The player steps in, so from here on it is their try.
-        _echo.Took(c); Groups.Back(World.Tick); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind switch { OrderKind.Move => "Move", OrderKind.Hold => "Hold", OrderKind.Idle => "Stop", OrderKind.Ability => "Ability", _ => "Attack" }));
+        _echo.Took(c); Groups.Back(World.Tick); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind switch { OrderKind.Move => "Move", OrderKind.Hold => "Hold", OrderKind.Idle => "Stop", OrderKind.Ability => "Ability", _ => "Attack" }, World.Tick));
     }
+    /// <summary>The game waits for the one key: it is a try, there is still time, and nothing has been pressed.</summary>
+    public bool Asks => Trying && !Over && !Replaying && !Showing && _mine.Count == 0 && Lost?.Found is { } c && World.Tick <= c.Last;
+    /// <summary>What is asked, and what everybody else does meanwhile. The squad that gets the key gets none of its old moves and keys any more if that would spoil it, so nothing is promised about that one.</summary>
+    public string WhatIsAsked { get { bool off = Lost?.Found is { HandsOff: true }; int squads = Groups.Keys.Count(g => Groups[g].Count > 0); return $"One key press here{(off ? ", then hands off," : "")} wins it. " + (squads > 1 ? "Your other squads do what they did." : off ? "Which one?" : "After it, your old orders come as they did."); } }
+    /// <summary>The presses that are out of the running, in one line, or null.</summary>
+    public string? TriedSoFar => Lost is { Tried: { Count: > 0 } all } ? "Tried: " + string.Join(", ", all.Count > 4 ? all.TakeLast(3).Append($"and {all.Count - 3} more") : all) : null;
+    /// <summary>Whether this package has been tried for exactly those who are selected.</summary>
+    public bool HasTried(Package? p) => Asks && Lost!.Tried.Count > 0 && OwnKind() is { Length: > 0 } ids && Lost.Tried.Contains(InWords(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)));
     bool _showing;
     /// <summary>On the result of a try, Enter goes back for another one.</summary>
     public bool EnterTries => Trying && Over && (World.Winner != 0 || Showing);
@@ -38,7 +48,7 @@ public partial class BattleScreen
     /// <summary>Called when a fight ends. Not after a win, not when there was no key to press, and not where there is a base to run: what was built decides as much there as which package ran, so "change a rule" could be the wrong advice, and there are minutes of fighting to search.</summary>
     void LookForChance()
     {
-        if (Trying) return; StopLooking(); Lost = null; LookWhatWon(); if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
+        if (Trying) { if (World.Winner != 0 && !Showing && Lost is { Found: { } c } x && _mine is [{ Cmd.SetsPackage: true } one] && one.Tick <= c.Last && !x.Tried.Contains(one.Words)) x.Tried.Add(one.Words); return; } StopLooking(); Lost = null; LookWhatWon(); if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
         var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Past); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
     }
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
@@ -88,7 +98,7 @@ public partial class BattleScreen
     /// <summary>"E (Press) for squad 1": a key press in words.</summary>
     string InWords(Command press)
     {
-        int slot = SlotOf(press.Package); string key = press.Package == null ? Keys.Map.Cap("manual") : slot < 0 ? "" : Keys.Map.Cap("package" + (slot + 1)); var ids = press.Units.Where(id => World.GetAny(id)?.Kind.IsSoldier() == true).ToHashSet();
+        string key = KeyFor(press.Package); var ids = press.Units.Where(id => World.GetAny(id)?.Kind.IsSoldier() == true).ToHashSet();
         var squads = Groups.Keys.Where(g => Groups.Ever(g).Any(ids.Contains)).ToList(); bool all = Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).All(u => ids.Contains(u.Id));
         string who = squads.Count == 1 && !(all && Groups.Keys.Count() > 1) ? Groups.Keys.Count() > 1 ? $" for squad {squads[0]}" : "" : all ? " for everyone" : squads.Count > 1 ? $" for squads {string.Join(" and ", squads)}" : ""; string name = press.Package?.Name ?? "Manual"; return (key == "" ? name : $"{key} ({name})") + who;
     }
@@ -97,16 +107,16 @@ public partial class BattleScreen
 /// <summary>During a try at the last chance: how long there is left to find the press.</summary>
 public partial class ChanceBar : Drawn
 {
-    public ChanceBar(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetTop = 118; OffsetBottom = 200; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; }
-    public override void _Process(double d) { base._Process(d); B.HoldStill(d); }
+    public ChanceBar(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetTop = PausePlate.Top; OffsetBottom = PausePlate.Top + 82; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; }
+    public override void _Process(double d) { base._Process(d); B.HoldStill(d); /* The plate of a pause stands in the same place. */ float top = PausePlate.Top + (B.Frozen ? PausePlate.Tall + 8 : 0); if (OffsetTop != top) (OffsetTop, OffsetBottom) = (top, top + 82); }
     /// <summary>Enter goes straight back to the beginning of the try.</summary>
     public override void _UnhandledKeyInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter } && Modal.Top == null && B.Trying && !B.Over && !B.Replaying) { B.TryChance(); GetViewport().SetInputAsHandled(); } }
     public override void _Draw()
     {
-        if (!B.Trying || B.Over || B.Replaying || B.Lost?.Found is not { } c) return; int now = B.World.Tick; float left = (c.Last - now) * World.Dt; var did = B.TriedWith; bool open = did.Count == 0 && left >= 0;
+        if (!B.Trying || B.Over || B.Replaying || B.Planning || B.Lost?.Found is not { } c) return; int now = B.World.Tick; float left = (c.Last - now) * World.Dt; var did = B.TriedWith; bool open = did.Count == 0 && left >= 0;
         // Going back is always one key away, so a guess costs a few seconds and no more.
         string line = did.Count > 0 ? did.Count == 1 ? did[0].Words : $"{did.Count} orders" : B.Showing ? "Watch this" : open ? $"One key press here{(c.HandsOff ? ", then hands off," : "")} wins it. Which one?" : "Too late now";
-        string? more = B.Showing ? null : open ? B.Paused && now == c.From ? $"Your other orders come by themselves. {Keys.Map.Cap("pause")} to go on." : null : "Enter goes back";
+        string? more = B.Showing ? null : open ? B.TriedSoFar : "Enter goes back";
         float w = Math.Max(Wide(line, 22), more == null ? 0 : Wide(more, 16)) + 44, x = Size.X / 2 - w / 2, h = more == null ? 42 : 66; Back(new(x, 0, w, h)); Text(new(Size.X / 2, 29), line, 22, open || B.Showing && did.Count > 0 ? Ui.Accent : Ui.Text, -1, HorizontalAlignment.Center); if (more != null) Text(new(Size.X / 2, 53), more, 16, Ui.Dim, -1, HorizontalAlignment.Center);
         if (open) { float k = Math.Clamp(left / Math.Max(World.Dt, (c.Last - c.From) * World.Dt), 0, 1); DrawRect(new(x + 1, h - 4, (w - 2) * k, 3), Ui.Accent); }
     }
@@ -133,7 +143,9 @@ public partial class ChanceLine : VBoxContainer
             string first = _b.TriedWith is [var f, ..] ? f.Words : ""; if (_b.Showing) { Say($"{first} at {at}.", Ui.Good, "Now it's your turn."); Do("Try it (Enter)", () => _b.TryChance()); return; }
             Say(_b.TriedWith is [{ Cmd.SetsPackage: true }] ? $"{(x.Shown ? "That's it" : "You found it")}: {first}." : "You turned it around.", Ui.Good, "Now win it from the start."); return;
         }
-        Say("Not yet.", Ui.Accent, _b.ChanceStill); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
+        // It names what was pressed, so that nobody has to keep a list in the head.
+        string did = _b.TriedWith switch { [{ Cmd.SetsPackage: true } one] => $"You pressed {one.Words}{(one.Tick > c.Last ? ", but too late" : "")}.", var all when all.All(o => !o.Cmd.SetsPackage) => "You pressed no package key.", var all => $"You gave {all.Count} orders. It takes one." };
+        Say("Not yet.", Ui.Accent, $"{did} {_b.ChanceStill}"); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
     }
     /// <summary>What matters most in colour, and the rest of the sentence under it.</summary>
     void Say(string lead, Color c, string rest, int size = 22)

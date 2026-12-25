@@ -28,7 +28,6 @@ public partial class BattleScreen
     }
     /// <summary>Presses of the ability key that the battle has not carried out yet. A quick hand fits two of them between two steps.</summary>
     (int Tick, int N) _asked;
-    void No(string why) { _hud.Say(why); Sfx.Play("manual", .6f); }
 
     /// <summary>Pointing at somebody's chest means the spot they stand on, not the ground behind them. Pointing just ahead of them still counts as ahead.</summary>
     V2 AimedAt()
