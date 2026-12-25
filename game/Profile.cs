@@ -67,6 +67,8 @@ public sealed partial class Profile
 
     /// <summary>What the player has been handed so far. Lists show this. A fight that is to be tried by hand first keeps its package until then.</summary>
     public static Shelf Shelf => new(s => MenuScreen.Open(Campaign.All.TakeWhile(x => x != s).Count()) && !ByHand(s), Knows, I.Won, I.DrillsDone, I.PackagesSeen, I.UnlockAll);
+    /// <summary>The packages that the game's own plans hand out. Whoever changes a plan may choose from these too.</summary>
+    public static IEnumerable<Package> InPlans() => ShippedPlans.Concat(Plans).SelectMany(p => p.Lines).Select(l => l.Package).Where(n => n != "").Distinct().Select(n => PackagePicker.Shipped().Find(p => p.Name == n)).OfType<Package>();
     /// <summary>The player has looked at a package, so it is not new any more.</summary>
     public static void Seen(Package p) => I.PackagesSeen.Add(p.Name);
 
