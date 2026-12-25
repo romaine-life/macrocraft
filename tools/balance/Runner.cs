@@ -131,16 +131,22 @@ public static class Runner
             for (int i = 0; i < jobs.Count; i++) { var (w, m, c) = seen.GetValueOrDefault(jobs[i].p); seen[jobs[i].p] = (w + (got[i].Win ? 1 : 0), m + got[i].Margin, c + 1); }
         }
         float Worth(BotPlan p) { var (w, m, c) = seen[p]; return (w + m * .5f) / c; }
-        List<BotPlan> Best(int k) => seen.Keys.OrderByDescending(Worth).Take(k).ToList();
+        List<BotPlan> Best(int k) => seen.Keys.OrderByDescending(Worth).Take(k).ToList(); BotPlan Winner() => seen.Where(x => x.Value.N >= 12).OrderByDescending(x => Worth(x.Key)).First().Key;
         // A second player can start from what the first one learned, which saves most of the search.
-        if (from != null) { start.AddRange(from); effort = start.Count; }
+        if (from != null) { start.AddRange(from.Where(p => p.Feints == 0)); effort = start.Count; }
         if (s.HasObjective) foreach (var p in start.ToList()) { start.Add(p with { Goal = true }); if (s.Squads.Any(q => q.Target)) start.Add(p with { Goal = true, Wait = false, Side = start.Count % 2 * 2 - 1, SideOf = start.Count / 2 % 3 }); }
         while (start.Count < effort) start.Add(start[r.Next(Math.Min(start.Count, 12))].Mutate(r, keys, n, s.Economy));
         Try(start, 3);
         for (int round = 0; round < (from == null ? 3 : 1); round++) { var top = Best(6); Try(top, 4); Try(Enumerable.Range(0, effort / 3).Select(i => Best(6)[i % Math.Min(6, seen.Count)].Mutate(r, keys, n, s.Economy)).ToList(), 4); }
-        Try(Best(8), 12); var best = seen.Where(x => x.Value.N >= 12).OrderByDescending(x => Worth(x.Key)).First().Key;
+        Try(Best(8), 12); var best = Winner(); var liked = Best(10);
+
+        // One more idea, in every fight alike: what works so far, but first turn back a few times on purpose. It has tries and dice of its own, so nobody forgets a plan because of it.
+        seen.Clear(); var dice = new Random(salt * 104729 + s.Id.Length * 31 + (packages ? 5 : 0));
+        Try((from ?? []).Where(p => p.Feints > 0).Concat(Enumerable.Range(0, from == null ? effort / 2 : 8).Select(i => liked[i % liked.Count].Feigning(dice))).ToList(), 3);
+        for (int round = 0; round < (from == null ? 3 : 1); round++) { Try(Best(4), 4); var top = Best(4); Try(Enumerable.Range(0, 10).Select(i => top[i % top.Count].Mutate(dice, keys, n, s.Economy)).ToList(), 4); }
+        Try(Best(4), 12); var feint = Winner(); liked.AddRange(Best(4)); seen.Clear(); Try([best, feint], 24); if (Worth(feint) > Worth(best)) best = feint;
         var fresh = Map(Enumerable.Range(100000, score).ToList(), x => Bot(s, t, skill, best, x));
-        return new(best, fresh.Count(o => o.Win) / (float)score, fresh.Average(o => o.Margin), Best(10));
+        return new(best, fresh.Count(o => o.Win) / (float)score, fresh.Average(o => o.Margin), liked);
     }
 
     /// <summary>
@@ -154,7 +160,8 @@ public static class Runner
         {
             var r = new Random(who * 101 + 17); int seed = 500000 + who * 100; var tried = new List<(BotPlan P, float M)>();
             float Go(BotPlan p) { var o = Bot(s, t, skill, p, seed++); return (o.Win ? 1 : 0) + o.Margin; }
-            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1, HornCount = OwnCaptain(s) ? 1 + i % 3 * 3 : 0 }; if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0, s.Economy); tried.Add((p, Go(p))); }
+            // The last of the eight is the best so far, but with a few turns back on purpose first.
+            for (int i = 0; i < 8; i++) { var p = new BotPlan { Wait = i % 2 == 1, HornCount = OwnCaptain(s) ? 1 + i % 3 * 3 : 0 }; if (i == 7) p = tried.MaxBy(x => x.M).P.Feigning(r); else if (i > 1) p = (i < 5 ? p : tried.MaxBy(x => x.M).P).Mutate(r, keys, 0, s.Economy); tried.Add((p, Go(p))); }
             var best = tried.OrderByDescending(x => x.M).Take(2).Select(x => (x.P, M: (x.M + Go(x.P) + Go(x.P)) / 3)).MaxBy(x => x.M).P;
             return Bot(s, t, skill, best, seed).Win ? 1f : 0f;
         }).Average();

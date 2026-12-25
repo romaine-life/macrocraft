@@ -225,3 +225,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Canvas** (package of the enemy): a decoy that stands in a row of guns and does nothing. Every rule takes it for a badly hurt lobber that is shooting.
 - **Keep moving**: a package that shoots and walks on between shots, to wherever you sent it. A Kite does the same, but goes straight back.
 - **Caught out** (`Scenario.CaughtOut`): a squad that starts far from the gate it has to look after. It belongs at the fight's rally point.
+- **Turning back on purpose** (code: `BotPlan.Feints`): up to the edge of their reach, round, and again, before going in for good. Gunners who watch stop believing it; a crowd that runs after you gets strung out. Also something the simulated player may try in any fight.
