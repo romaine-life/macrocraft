@@ -40,7 +40,7 @@ Orders and packages share a squad like this:
 - A package key means the same in every fight, so that fingers can learn it: give ground, stand, go round, and whatever the fight lends. ("A package key means the same thing in every fight.")
 - Each squad can have its own package. It can use the squad's ability too, but a good hand does it better.
 
-Enemies run the same kind of packages, so they can be read and fooled.
+Every package has a small flag, drawn from its rules, and one soldier of the squad carries it, so that a switch can be seen. Enemies run the same kind of packages and can be read and fooled.
 
 Packages cost nothing and may be as long as you like. Their limit is what a rule can ask about: distances, health, who aims at whom, what the enemy did the last few times, where the unit was sent.
 
@@ -85,11 +85,11 @@ A drill gives one order at the start and none after it, so the result is the pac
 
 The menu starts with the campaign alone. The lab and the rival open with the fifth fight, endless with the ninth, skirmish and the harder fights after the last. Any of them can be opened early. ("The main menu begins with one way to play, and the campaign opens the others.")
 
-- **Skirmish**: a whole game with bases. A build plan is a package for the base: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
 - **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their package to beat you. See [rival.md](rival.md).
-- **Harder fights**: seventeen, each about something different.
-- **Your own fights**: drag squads, walls, gates and rings onto a table and play it. The game says whether it is fair and what would mend it. A fight can be sent to somebody as one line of text.
 - **Endless**: one army, round after round. The dead stay dead.
+- **Harder fights**: for after the campaign. Each is about something different, and has a catch.
+- **Skirmish**: a whole game with bases. A build plan is a package for the base: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
+- **Your own fights**: drag squads, walls, gates and rings onto a table and play it. The game says whether it is fair and what would mend it. A fight can be sent to somebody as one line of text.
 
 ## Left out on purpose
 
