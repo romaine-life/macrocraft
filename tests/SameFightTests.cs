@@ -1,6 +1,6 @@
-using System.Numerics; using Macrocraft.Sim; using Xunit;
+using System.Numerics; using System.Runtime.CompilerServices; using System.Text.RegularExpressions; using Macrocraft.Sim; using Xunit;
 
-/// <summary>A fight comes out the same however it is worked out: with quick measuring or a plain sum, played on or copied half way.</summary>
+/// <summary>A fight comes out the same however it is worked out: with quick measuring or a plain sum, played on or copied half way, on this PC or another.</summary>
 public class SameFightTests
 {
     static int Bits(float f) => BitConverter.SingleToInt32Bits(f);
@@ -30,5 +30,13 @@ public class SameFightTests
             for (int i = 0; i < 45; i++) { on.Step(); one.Step(); if (i < 15) { w.Step(); Assert.Equal(State(w), State(on)); } Assert.Equal(State(on), State(one)); }
         }
         Assert.True(copies > 4);
+    }
+
+    /// <summary>Ready-made sums that round once or twice, whichever the processor likes. See sim/Exact.cs, which has one that does not.</summary>
+    [Fact] public void NoRuleUsesASumThatGoesByTheProcessor() => Look();
+    static void Look([CallerFilePath] string here = "")
+    {
+        var sim = Path.Combine(Path.GetDirectoryName(here)!, "..", "sim"); var bad = Directory.GetFiles(sim, "*.cs").Where(f => Path.GetFileName(f) != "Exact.cs").SelectMany(f => File.ReadLines(f).Select((l, i) => (l, At: $"{Path.GetFileName(f)}:{i + 1}")))
+            .Where(x => Regex.IsMatch(x.l, @"\b(Vector\w*(<\w+>)?|float|double|MathF?|Matrix\w+|Quaternion)\.(Lerp|Transform|\w*Estimate)\(")).Select(x => x.At).ToList(); Assert.Empty(bad);
     }
 }

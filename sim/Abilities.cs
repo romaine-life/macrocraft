@@ -201,7 +201,7 @@ public sealed partial class World
         var f = Get(u.MendId); bool told = f != null && u.Order.Kind == OrderKind.Ability && u.Order.Target == f.Id && f.Kind != UnitKind.Keg;
         u.Mending = !u.Helpless && (told || CanMend(u, f)) && Gap(u, f!) <= u.S.Reach + 0.2f; if (!u.Mending) { u.MendFor = 0; return; }
         if (u.MendFor <= 0) Events.Add(new(EvKind.MendStart, u.Pos, f!.Pos, u.Id, f.Id, 0));
-        u.MendFor += Dt; f!.Hp = MathF.Min(f.S.Hp, f.Hp + Dt * float.Lerp(T.MendSlow, T.MendFast, MathF.Min(1, u.MendFor / MathF.Max(.01f, T.MendWarmUp))));
+        u.MendFor += Dt; f!.Hp = MathF.Min(f.S.Hp, f.Hp + Dt * Exact.Between(T.MendSlow, T.MendFast, MathF.Min(1, u.MendFor / MathF.Max(.01f, T.MendWarmUp))));
         if (u.MoveTo == null) Face(u, f.Pos);
     }
     /// <summary>Points the beam at a friend, walking over if it is out of reach. The beam starts weak on each new friend.</summary>

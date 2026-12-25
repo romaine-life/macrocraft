@@ -56,7 +56,7 @@ public sealed partial class World
         float trip = Vector2.Distance(mid, spot), round = MathF.Sqrt(area / .8f), gather = trip < wide + .6f ? 1 : Math.Clamp((trip - wide) / (6 + wide), 0, 1);
         // Those nearest the middle now get the innermost places. A little disorder keeps parade-ground rows from surviving the march.
         Array.Sort(order, (a, b) => from[a] != from[b] ? from[a].CompareTo(from[b]) : us[a].Id.CompareTo(us[b].Id));
-        for (int k = 0; k < n; k++) { int i = order[k]; var o = at[i] - mid; float odd = us[i].Id * .618034f % 1 - .5f; to[i] = Vector2.Lerp(o, Rotate(Dir(o), odd * .5f) * (round * MathF.Sqrt((k + .5f + odd) / n)), gather); }
+        for (int k = 0; k < n; k++) { int i = order[k]; var o = at[i] - mid; float odd = us[i].Id * .618034f % 1 - .5f; to[i] = Exact.Between(o, Rotate(Dir(o), odd * .5f) * (round * MathF.Sqrt((k + .5f + odd) / n)), gather); }
         // Friends already standing there keep their places, and so do buildings.
         var there = new List<Unit>(); foreach (var o in Units) if (o.Alive && (o.S.Building || (o.Team == us[0].Team && o.MoveTo == null && o.Order.Kind is OrderKind.Idle or OrderKind.Hold)) && Vector2.Distance(o.Pos, spot) < round + o.S.Radius + 1.5f && !us.Contains(o)) there.Add(o);
         for (int pass = 0; pass < 14; pass++)
@@ -69,7 +69,7 @@ public sealed partial class World
                 float l = MathF.Sqrt(l2); var push = (l < 1e-4f ? Rotate(new(1, 0), us[i].Id) : d / l) * ((min - l) * .5f); to[i] -= push; to[j] += push;
             }
             foreach (var o in there) for (int i = 0; i < n; i++) { var d = spot + to[i] - o.Pos; float min = us[i].S.Radius + o.S.Radius + Loose, l = d.Length(); if (l < min) to[i] += (l < 1e-4f ? Rotate(new(1, 0), us[i].Id) : d / l) * (min - l); }
-            if (Map.Walls.Length > 0 || pass == 13) for (int i = 0; i < n; i++) { var p = Map.PushOut(spot + to[i], us[i].S.Radius); if (Map.Walls.Length > 0 && !Map.Clear(spot, p, .1f)) p = Vector2.Lerp(p, spot, .35f); to[i] = p - spot; }
+            if (Map.Walls.Length > 0 || pass == 13) for (int i = 0; i < n; i++) { var p = Map.PushOut(spot + to[i], us[i].S.Radius); if (Map.Walls.Length > 0 && !Map.Clear(spot, p, .1f)) p = Exact.Between(p, spot, .35f); to[i] = p - spot; }
         }
         for (int i = 0; i < n; i++) to[i] = Map.PushOut(spot + to[i], us[i].S.Radius);
         return to;

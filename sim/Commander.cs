@@ -196,7 +196,7 @@ public sealed partial class World
     Vector2 RaidSpot(int team, Vector2 from)
     {
         var bases = Units.Where(b => b.Team != team && b.Kind == UnitKind.Depot && Knows(team, b)).Select(b => b.Pos).ToList(); if (bases.Count == 0) bases.Add(Bases[1 - team].Home);
-        Vector2 Ore(Vector2 b) { Vector2 m = default; int n = 0; foreach (var p in MineralNodes) if (Vector2.Distance(p, b) < 10) { m += p; n++; } return n == 0 ? b : Vector2.Lerp(b, m / n, .7f); }
+        Vector2 Ore(Vector2 b) { Vector2 m = default; int n = 0; foreach (var p in MineralNodes) if (Vector2.Distance(p, b) < 10) { m += p; n++; } return n == 0 ? b : Exact.Between(b, m / n, .7f); }
         float Guard(Vector2 b) { int n = 0; foreach (var e in Units) if (e.Team != team && (e.Kind.IsSoldier() || e.Kind == UnitKind.Tower) && Bases[team].Met.TryGetValue(e.Id, out int t) && Tick - t < 20 * Rate && Vector2.Distance(Bases[team].MetAt[e.Id], b) < 14) n++; return n * 6 + Vector2.Distance(from, b) * .3f; }
         return Map.PushOut(Ore(bases.OrderBy(Guard).First()), .6f);
     }
