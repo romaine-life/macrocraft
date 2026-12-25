@@ -15,7 +15,13 @@ public class CastTests
 
     [Fact] public void TheyMeetYouFirstAndTheLastFightHasItsOwnLine()
     {
-        foreach (var p in Cast.Parts) { var said = Enumerable.Range(0, 4).Select(i => Cast.Before(p, i, 4)).ToList(); Assert.Equal(p.Meet, said[0]); Assert.Equal(p.Final, said[3]); Assert.Equal(4, said.Distinct().Count()); Assert.Contains(p.Person.Name, p.Meet); }
+        foreach (var p in Cast.Parts) { var said = Enumerable.Range(0, 4).Select(i => Cast.Before(p, i, 4)).ToList(); Assert.Equal(p.Meet, said[0]); Assert.Equal(p.Final, said[3]); Assert.Equal(4, said.Distinct().Count()); Assert.Contains(p.Person.Name, p.Meet); Assert.Equal(p.Back, Cast.Before(p, 0, 4, true)); }
+    }
+
+    [Fact] public void WhoeverYouBeatInTheCampaignKnowsYouInAMatch()
+    {
+        foreach (var p in Cast.Parts) { var won = Cast.Fights(p).Select(s => s.Id).ToHashSet(); Assert.Equal(p.Hello, Cast.Hello(p.Person, won)); won.Remove(won.First()); Assert.Equal(p.Person.Hello[0], Cast.Hello(p.Person, won)); }
+        Assert.Equal(Campaign.All, Cast.Parts.SelectMany(Cast.Fights));
     }
 
     [Fact] public void TheySpeakLikeGrownUps()
@@ -24,7 +30,7 @@ public class CastTests
         foreach (var s in all)
         {
             Assert.True(s.Length > 0 && Regex.IsMatch(s, @"^[A-Z].*[.?]$"), $"Not a sentence: {s}"); Assert.DoesNotMatch("[!\";—–]|\\.\\.\\.", s); Assert.DoesNotContain(s, rival); // Their lines in a match stay special.
-            Assert.True(s.Length <= (Cast.Parts.Any(p => p.Beaten == s) ? 125 : 78), $"Too long for its plate: {s}");
+            Assert.True(s.Length <= (Cast.Parts.Any(p => p.Beaten == s) ? 125 : Cast.Parts.Any(p => p.Hello == s) ? 95 : 78), $"Too long for its plate: {s}");
         }
         Assert.All(Cast.Parts, p => { Assert.InRange(p.Lost.Length, 2, 3); Assert.InRange(p.Won.Length, 2, 3); Assert.NotEmpty(p.Between); });
     }
@@ -51,7 +57,7 @@ public class CastTests
                 Assert.True(p.Won.Contains(s) ? f.Won : p.Lost.Contains(s) ? !f.Won : s == p.Clock ? !f.Won && f.OutOfTime : s == p.Gate ? !f.Won && f.ThroughGate : s == p.Close ? !f.Won && f.Close : f.Won && (s == p.Stubborn ? f.LostBefore > Cast.Patience : s == p.FirstTry ? f.FirstTry : s == p.OneLeft ? f.OneLeft : s == p.Flawless ? f.Flawless : s == p.Faster ? f.Again && f.Faster : s == p.Beaten && last && !f.Again), s);
                 said.Remove(s); said.Add(s);
             }
-            Assert.Equal(p.Everything.Except([p.Meet, p.Final, .. p.Between]).Order(), said.Order()); // Everything they could say was heard.
+            Assert.Equal(p.Everything.Except([p.Meet, p.Final, p.Back, p.Hello, .. p.Between]).Order(), said.Order()); // Everything they could say was heard.
         }
     }
 

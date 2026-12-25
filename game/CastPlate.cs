@@ -43,7 +43,7 @@ public partial class CastPlate : Control
     void Brief(double dt)
     {
         if (GetParent() is not Hud hud || hud.GetChildren().OfType<BriefPanel>().FirstOrDefault()?.GetChild(0) is not Control brief) return;
-        var (part, at, of) = _in!.Value; if (_plate == null) AddChild(_plate = Small(part, Cast.Before(part, at, of), brief.Size.X, "commands the enemy"));
+        var (part, at, of) = _in!.Value; if (_plate == null) AddChild(_plate = Small(part, Cast.Before(part, at, of, _won), brief.Size.X, "commands the enemy"));
         // Out of sight it still has to be laid out, or nobody could tell whether there is room for it.
         var r = brief.GetGlobalRect(); _plate.Position = new(r.Position.X, r.End.Y + Grid.Gap); _plate.Size = new(r.Size.X, 0); _shown += dt; _plate.Modulate = new(1, 1, 1, brief.Visible && _plate.Position.Y + _plate.Size.Y <= hud.CardTop - Grid.Gap ? Math.Clamp((float)(_shown - .15) / .3f, 0, 1) : 0);
     }
@@ -54,9 +54,9 @@ public partial class CastPlate : Control
     void Judge()
     {
         _judged = true; _line = null; _big = false; if (_b.TookOverAt != null || _b.Trying) return; // practice
-        var (part, at, of) = _in!.Value; string id = _b.Sc.Id; var p = Profile.I; int lost = p.CastLosses.GetValueOrDefault(id);
+        var part = _in!.Value.Part; string id = _b.Sc.Id; var p = Profile.I; int lost = p.CastLosses.GetValueOrDefault(id);
         var f = CastFacts.Of(_b.World, _b.Sc) with { LostBefore = lost, Again = _won, FirstTry = !_known && p.CastStarts.GetValueOrDefault(id) == 1, Faster = _won && p.Best.GetValueOrDefault(id, 0) < _best - .5f };
-        p.CastLosses[id] = f.Won ? 0 : lost + 1; bool last = at == of - 1; _big = f.Won && last && !f.Again; _line = Cast.After(part, f, last, p.CastSaid);
+        p.CastLosses[id] = f.Won ? 0 : lost + 1; bool last = Cast.Fights(part).All(s => p.Won.Contains(s.Id)); _big = f.Won && last && !f.Again; _line = Cast.After(part, f, last, p.CastSaid);
     }
 
     void Beside(float light)
@@ -90,7 +90,7 @@ public partial class CastPlate : Control
         return new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }.With(row.With(face, words));
     }
 
-    /// <summary>The last fight of their part has been won: the whole picture, their last word, and a match if you want one.</summary>
+    /// <summary>All of their part has been won: the whole picture, their last word, and a match if you want one.</summary>
     static Control Large(CastPart part, string line, float wide)
     {
         var who = part.Person; var over = Col(-4); over.Alignment = BoxContainer.AlignmentMode.End; over.With(Ui.Label(who.Name, 40), Ui.Label(who.Title, 18, Ink(who.Id))); var photo = RivalPicture.Framed(who.Id, new(0, 200), false, .6f).With(Pad(over, 14, 0, 10)); photo.SizeFlagsVertical = SizeFlags.ExpandFill;

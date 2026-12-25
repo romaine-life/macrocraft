@@ -208,7 +208,7 @@ public partial class RivalScreen : Control
         var m = _m!; var who = m.Person; var v = Inside(_left);
         if (m.Played == 0)
         {
-            _face = Captioned(who.Id, Col(0).With(Ui.Label($"\"{who.Hello[0]}\"", 24, null, true))); _face.SizeFlagsVertical = SizeFlags.ExpandFill; v.With(_face, Ui.Label(who.Title, 28, RivalPicture.Tint(who.Id).Lightened(.2f)), Ui.Label(who.About, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("How this works", Ui.Accent));
+            _face = Captioned(who.Id, Col(0).With(Ui.Label($"\"{CastBadge.Hello(who)}\"", 24, null, true))); _face.SizeFlagsVertical = SizeFlags.ExpandFill; v.With(_face, Ui.Label(who.Title, 28, RivalPicture.Tint(who.Id).Lightened(.2f)), Ui.Label(who.About, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("How this works", Ui.Accent));
             foreach (var s in new[] { "Whoever loses a round changes something. Leaving a round hands it to them.", "They learn only from what your units did where they could be seen. They never read your packages.", "You are told what they changed before you have to fight it.", "They can be wrong about you. Making them wrong is a fine way to win." }) v.AddChild(Ui.Label(s, 18, Soft, true)); return;
         }
         v.AddChild(Row(16).With(_face = RivalPicture.Framed(who.Id, new(128, 128), true), Middle(Ui.Label(_line == "" ? "" : $"\"{_line}\"", 23, null, true)).Fill())); var t = m.Thought; string head = "Nothing has changed", says, more = "";
