@@ -40,7 +40,7 @@ public static class MenuText
     /// <summary>Everyone one side brings, front rank first. Later waves count too.</summary>
     public static List<(UnitKind Kind, int N)> Forces(Scenario s, int team) => s.Squads.Where(q => q.Team == team).GroupBy(q => q.Kind).Select(g => (g.Key, g.Sum(q => q.Count))).OrderBy(g => Rank(g.Key)).ToList();
     /// <summary>"8 rifles, 7 runners and a base".</summary>
-    public static string Everyone(Scenario s, int team) { var all = Forces(s, team); var men = all.Where(x => x.Kind.IsSoldier()).ToList(); return string.Join(", ", men.Select(x => $"{x.N} {(x.N == 1 ? RuleText.TypeNoun(x.Kind) : RuleText.TypeNames(x.Kind))}")) + (men.Count < all.Count ? " and a base" : ""); }
+    public static string Everyone(Scenario s, int team) { var all = Forces(s, team); var men = all.Where(x => x.Kind.IsSoldier()).ToList(); return string.Join(", ", men.Select(x => $"{x.N} {(x.N == 1 ? RuleText.TypeNoun(x.Kind) : RuleText.TypeNames(x.Kind))}")) + (men.Count == all.Count ? "" : s.Squads.Any(q => q.Team == team && q.Porter) ? $" and the {s.One}" : " and a base"); }
     /// <summary>The same in a few words, for when the whole list is too long.</summary>
     public static string InShort(Scenario s, int team) => $"{Forces(s, team).Where(x => x.Kind.IsSoldier()).Sum(x => x.N)} units{(s.Squads.Any(q => q.Team == team && q.At > 0) ? ", in waves" : "")}";
 }

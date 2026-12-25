@@ -1,43 +1,60 @@
 using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
-/// <summary>The fights for after the campaign: the list on the left, the chosen one with its map on the right.</summary>
-public partial class ChallengesScreen : Control
+/// <summary>The fights for after the campaign: the chosen one plays itself in the big picture, and all of them stand along the bottom.</summary>
+public partial class ChallengesScreen : FightRoom
 {
-    static string? _last; Scenario _pick = null!; readonly List<(Button B, Scenario S)> _rows = new(); MapPicture _map = null!; readonly HBoxContainer _faces = new(); Label _title = null!, _text = null!, _army = null!, _record = null!;
+    static string? _last; Scenario _pick = null!; readonly List<(Button B, Control Face, Scenario S)> _tiles = new(); static int Columns => (Challenges.All.Count + 1) / 2;
     public static bool Has(Scenario? s) => s != null && Challenges.All.Any(x => x.Id == s.Id);
-    /// <summary>The list as it should look on the way out of a fight: that fight picked, or the next one to win if it is beaten. Nothing for fights from elsewhere.</summary>
-    public static ChallengesScreen? After(Scenario? s) { if (!Has(s)) return null; _last = Profile.I.Won.Contains(s!.Id) ? null : s.Id; return new(); }
+    /// <summary>The page as it should look on the way out of a fight: that fight picked, or the next one to win if it is beaten. Nothing for fights from elsewhere.</summary>
+    public static ChallengesScreen? After(Scenario? s) { if (!Has(s)) return null; _last = Won(s!) ? null : s!.Id; return new(); }
+    static bool Won(Scenario s) => Profile.I.Won.Contains(s.Id);
+    static int Index(Scenario s) { for (int i = 0; i < Challenges.All.Count; i++) if (Challenges.All[i] == s) return i; return 0; }
+    static bool Lost(Scenario s) => Profile.I.LostTo.Contains(s.Id);
 
-    public override void _Ready()
+    protected override Rect2 Picture => new(X(0), Top, Across(9), BodyTall);
+    protected override (string, string, string) Heading => ("Harder fights", "Every one has a catch, and no single package gets you through them all.", $"For after the campaign, in any order. {Challenges.All.Count(Won)} of {Challenges.All.Count} won.");
+    protected override string Keys => "Arrow keys choose   ·   Enter starts   ·   Esc goes back to the main menu";
+    protected override string Verb => Won(_pick) ? "Fight again" : "Fight";
+    protected override void Enter() => Main.I.Fight(_pick);
+
+    protected override void Build()
     {
-        this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); foreach (var s in new[] { "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 40); AddChild(pad.Full());
-        var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 26); pad.AddChild(page); int won = Challenges.All.Count(s => Profile.I.Won.Contains(s.Id));
-        page.AddChild(new HBoxContainer().With(Head("Harder fights", $"For after the campaign. Every one has a catch, and no single package gets you through them all. {won} of {Challenges.All.Count} won."), Top("Packages (F4)", PackagesScreen.Toggle), Top("Main menu", Main.I.ShowMenu)));
-        var cols = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 40); page.AddChild(cols);
-        var list = new VBoxContainer { CustomMinimumSize = new(630, 0) }; list.AddThemeConstantOverride("separation", 5); cols.AddChild(list); var abouts = new List<Label>();
-        for (int i = 0; i < Challenges.All.Count; i++)
+        var all = Challenges.All; float w = (Across(12) - (Columns - 1) * Gap) / Columns; const float h = 88, map = 82; var f = ThemeDB.FallbackFont; _tiles.Clear();
+        for (int i = 0; i < all.Count; i++)
         {
-            var s = Challenges.All[i]; var b = Ui.Btn($"{i + 1}   {s.Title}", () => Pick(s), 21); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new(0, 44); b.SizeFlagsVertical = SizeFlags.ExpandFill; list.AddChild(b); _rows.Add((b, s));
-            // Every fight says what it is about, so the list reads as so many different things to do.
-            var about = Ui.Label(s.GoalName, 16, Ui.Dim); b.AddChild(about); about.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterLeft); about.GrowHorizontal = GrowDirection.End; abouts.Add(about);
-            bool done = Profile.I.Won.Contains(s.Id); if (!done && !Profile.I.LostTo.Contains(s.Id)) continue; var tick = Ui.Label(done ? "Won" : "Lost so far", 16, done ? Ui.Good : Ui.Dim); b.AddChild(tick); tick.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); tick.GrowHorizontal = GrowDirection.Begin; tick.OffsetRight = tick.OffsetLeft = -16;
+            int n = i + 1; var s = all[i]; var (b, face) = MenuParts.Plate(s.Title, () => Choose(s), w, h); Place(Strip, b, Edge + i % Columns * (w + Gap), Base + 14 + i / Columns * (h + 12)); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _pick == s) Enter(); };
+            Explain(b, () => $"{s.Title}. {s.GoalName}."); var title = Ui.Label(s.Title, 17, null, true); title.AddThemeConstantOverride("line_spacing", -2); face.With(title.At(map + 20, 34, w - map - 26, 48), Ui.Label($"{n}", 20).At(map + 20, 5)); _tiles.Add((b, face, s));
+            face.Draw += () =>
+            {
+                MenuParts.Plan(face, new(10, 11, map, h - 22), s, 1); var r = new Vector2(w - 12, 20);
+                if (Won(s)) { string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 25), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 19), 5.5f, Ui.Good); }
+                else if (Lost(s)) face.DrawString(f, new(r.X - MenuParts.Width(f, "Lost", 16), 25), "Lost", HorizontalAlignment.Left, -1, 16, Ui.Bad);
+                if (_pick == s) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
+            };
         }
-        // They all start in one column, just past the longest title.
-        float past = _rows.Max(r => r.B.GetCombinedMinimumSize().X) + 10; foreach (var a in abouts) a.OffsetLeft = a.OffsetRight = past;
-        var card = new PanelContainer().Fill(); card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 28, 2, Ui.Line)); cols.AddChild(card); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 16); card.AddChild(v);
-        var go = Ui.Btn("Fight", () => Main.I.Fight(_pick), 28); go.CustomMinimumSize = new(240, 62); go.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        v.With(_title = Ui.Label("", 40), _text = Ui.Label("", 22, null, true), _army = Ui.Label("", 19, Ui.Dim, true), _faces, _map = new MapPicture(Challenges.All[0]) { SizeFlagsVertical = SizeFlags.ExpandFill }, new HBoxContainer().With(go, new Control { CustomMinimumSize = new(12, 0) }, _record = Ui.Label("", 19, Ui.Dim, true).Fill())); _record.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        Pick(Challenges.All.FirstOrDefault(s => s.Id == _last) ?? Challenges.All.FirstOrDefault(s => !Profile.I.Won.Contains(s.Id)) ?? Challenges.All[0]);
+        Choose(all.FirstOrDefault(s => s.Id == _last) ?? all.FirstOrDefault(s => !Won(s)) ?? all[0]);
     }
-    public static Control Head(string t, string sub) { var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 0); return v.With(Ui.Label(t, 46), Ui.Label(sub, 20, Ui.Dim, true)); }
-    public static Button Top(string s, Action a) { var b = Ui.Btn(s, a, 18); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; return b; }
 
-    void Pick(Scenario s)
+    void Choose(Scenario s)
     {
-        _pick = s; _last = s.Id; _title.Text = s.Title; _text.Text = s.Brief; _map.Show(s); _faces.Clear(); _faces.AddChild(Ui.Army(s.Squads.Where(q => q.Team == 0 && (q.Kind.IsSoldier() || q.Porter)).GroupBy(q => q.Kind).Select(g => (g.Key, g.Sum(q => q.Count))), 0, 56)); _army.Text = "You have " + MapPicture.Army(s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier() || q.Porter)) + ".";
-        _record.Text = Profile.I.Best.TryGetValue(s.Id, out var t) ? $"Won. Fastest: {t:0} seconds." : Profile.I.LostTo.Contains(s.Id) ? "Lost so far. The enemy will do exactly the same again." : "You can bring any package you like.";
-        foreach (var (b, x) in _rows) if (x == s) b.AddThemeColorOverride("font_color", Ui.Accent); else b.RemoveThemeColorOverride("font_color");
+        if (_pick == s) return; _pick = s; _last = s.Id; Show(s); foreach (var (b, face, x) in _tiles) { MenuParts.Stand(b, x == s, false); face.QueueRedraw(); }
+        Words.Clear(); var (state, tint) = Won(s) ? ("Won", Ui.Good) : Lost(s) ? ("Not won yet", Ui.Bad) : ("Not tried yet", Ui.Dim); Title(state, tint, $"Fight {Index(s) + 1} of {Challenges.All.Count}", s.Title, s.GoalName + "."); Tell(s.Brief); Rule();
+        Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); Armies(s);
     }
-    public override void _UnhandledKeyInput(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && k.Keycode is Key.Enter or Key.Escape) { GetViewport().SetInputAsHandled(); if (k.Keycode == Key.Enter) Main.I.Fight(_pick); else Main.I.ShowMenu(); } }
+
+    /// <summary>What wins it, in one sentence.</summary>
+    static string ToWin(Scenario s) =>
+        s.Holds ? $"Hold the ring for {s.HoldFor:0} seconds in all{(s.Spots.Length > 1 ? ". It keeps moving" : "")}."
+        : s.BringHome > 0 ? $"Get the {s.One} to the green ring alive."
+        : s.Gate != null ? $"Let {Past(s)} into the red ring{(s.SurviveFor > 0 ? $" for {Hud.Clock(s.SurviveFor)}" : "")}."
+        : s.Routes.Any(r => r.Team == 1) ? $"Let {Past(s)} of the {s.Many} get away."
+        : s.Squads.Any(q => q.Target) ? $"Destroy the {s.One} within {Hud.Clock(s.TimeLimit)}." : MenuText.Goal(s);
+    static string Past(Scenario s) => s.LetPast == 0 ? "none" : $"no more than {MenuText.Number(s.LetPast)}";
+
+    protected override bool Pressed(Key k)
+    {
+        int at = Index(_pick), to = k switch { Key.Left => at - 1, Key.Right => at + 1, Key.Up => at - Columns, Key.Down => at + Columns, _ => -99 }; if (to == -99) return false;
+        if (k is Key.Left or Key.Right) to = Math.Clamp(to, 0, Challenges.All.Count - 1); if (k == Key.Down && at < Columns) to = Math.Min(to, Challenges.All.Count - 1); if (to < 0 || to >= Challenges.All.Count || to == at) return true; Sfx.Play("hover"); Choose(Challenges.All[to]); return true;
+    }
 }

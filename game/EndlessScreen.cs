@@ -7,81 +7,122 @@ public sealed partial class Profile
     public EndlessRun? Endless { get; set; } public int EndlessBest { get; set; }
 }
 
-/// <summary>Between the rounds of an endless run: your army on the left, who comes next on the right, and who may join you.</summary>
-public partial class EndlessScreen : Control
+/// <summary>
+/// The pages round the fights of an endless run, laid out like the main menu: picking an army, the camp between two rounds, and the end of a run.
+/// The picture shows the round to come with your own army in it, and the strip along the bottom how far the run has got.
+/// </summary>
+public partial class EndlessScreen : FightRoom
 {
-    readonly Portraits _faces = new(); readonly List<Action> _pick = new(); Action? _enter; VBoxContainer _page = null!;
     static EndlessRun? Run => Profile.I.Endless;
+    int _choice; readonly List<(Button B, Control Face)> _plates = new(); readonly Dictionary<int, Scenario> _ahead = new(); Scenario _fight = null!;
 
     public static Node Battle(bool again) => Run is { Over: false, Owed: false } r ? new EndlessBattle(r.Fight(Profile.Tuning)) { Again = again } : new EndlessScreen();
     /// <summary>For scripted runs: a run that lost nobody up to this round and let each kind of help join in turn.</summary>
-    public static Node At(int round, int start = 0)
+    /// <param name="owed">Stop where somebody still has to be picked.</param>
+    public static Node At(int round, int start = 0, bool owed = false)
     {
-        var r = Profile.I.Endless = EndlessRun.New(start); while (r.Round < round) { r.Round++; r.Owed = true; r.Take(r.Round % 3, Profile.Tuning); } return new EndlessScreen();
-    }
-    public override void _Ready()
-    {
-        this.Full(); Theme = Ui.Theme; AddChild(_faces); AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); foreach (var s in new[] { "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + s, 40); AddChild(pad.Full());
-        pad.AddChild(_page = Col(24)); Build();
-    }
-
-    void Build()
-    {
-        _page.Clear(); _pick.Clear(); _enter = null; int best = Profile.I.EndlessBest;
-        _page.AddChild(new HBoxContainer().With(ChallengesScreen.Head("Endless", "One army against round after round, each bigger than the last. The dead stay dead, and a few join you after every win."), ChallengesScreen.Top("Packages (F4)", PackagesScreen.Toggle), ChallengesScreen.Top("Main menu", Main.I.ShowMenu)));
-        if (Run is not { Over: false } r) { Choose(Run is { Over: true } was ? was : null, best); return; }
-        var cols = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 40); _page.AddChild(cols);
-
-        var left = Col(14); left.CustomMinimumSize = new(430, 0); cols.AddChild(Plate(left)); left.With(Ui.Label("Your army", 28)); int face = Math.Clamp(420 / Math.Max(1, r.Army.Count) - 14, 34, 60); foreach (var a in r.Army) left.AddChild(Row(a, face)); if (r.Army.Count == 0) left.AddChild(Ui.Label("Nobody left.", 20, Ui.Dim));
-        left.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, new HBoxContainer().With(Ui.Label("Tries left", 20).Fill(), new TryMarks(r.Tries)), Ui.Label($"Losing a round costs one, and so does walking out. Every {EndlessRun.Relief}th round you beat gives one back.", 17, Ui.Dim, true), new HSeparator(), Ui.Label($"Rounds beaten: {r.Beaten}. Best so far: {best}.", 19), Ui.Btn("Give up this run", GiveUp, 17));
-
-        var s = r.Fight(Profile.Tuning); var right = Col(12); cols.AddChild(Plate(right).Fill()); right.With(Ui.Label(s.Title, 38), Ui.Label(s.Brief, 22, null, true), Ui.Label(s.Hint, 19, Ui.Dim, true));
-        // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
-        if (s.Squads.Any(q => q.Captain != Flag.None)) right.AddChild(Ui.Label($"Their captains carry flags, and you'll only see which when they come. {Flags.Says(Flag.Hound)} {Flags.Says(Flag.Ram)}", 19, null, true));
-        var them = new HBoxContainer(); them.AddThemeConstantOverride("separation", 26); them.AddChild(Middle(Ui.Label("They bring", 20, Ui.Dim))); foreach (var t in EndlessRounds.Enemies(s)) them.AddChild(Face(t, 1, 60)); right.AddChild(them);
-        right.AddChild(new MapPicture(s) { SizeFlagsVertical = SizeFlags.ExpandFill, Them = true });
-        if (r.Owed)
-        {
-            right.AddChild(Ui.Label("Round won, and your wounded are patched up. Pick who joins you.", 22, Ui.Accent)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); right.AddChild(row); var offers = r.Offers(Profile.Tuning);
-            for (int i = 0; i < offers.Count; i++) { int n = i; void Take() { r.Take(n, Profile.Tuning); Profile.Save(); Build(); } _pick.Add(Take); row.AddChild(Card($"{i + 1}", offers[i], Take, 104)); }
-            return;
-        }
-        var go = Ui.Btn("Fight", _enter = () => Main.I.Fight(s), 28); go.CustomMinimumSize = new(240, 62); right.AddChild(new HBoxContainer().With(go, new Control { CustomMinimumSize = new(12, 0) }, Middle(Ui.Label("Change packages and keys as much as you like first. The army stays as it is.", 19, Ui.Dim, true)).Fill()));
-    }
-
-    void Choose(EndlessRun? was, int best)
-    {
-        if (was != null) _page.AddChild(Plate(Col(6).With(Ui.Label($"The run is over. You beat {Rounds(was.Beaten)}.", 34), Ui.Label(was.Beaten >= best && was.Beaten > 0 ? "That's your best yet. The same rounds come every time, but not under the same flags." : $"Your best is {Rounds(best)}. The same rounds come every time, but not under the same flags.", 20, Ui.Dim, true)))); else if (best > 0) _page.AddChild(Ui.Label($"Your best is {Rounds(best)}.", 22));
-        _page.AddChild(Ui.Label("Pick an army to start with", 26)); var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; row.AddThemeConstantOverride("separation", 26); _page.AddChild(row);
-        for (int i = 0; i < EndlessRun.Starts.Length; i++)
-        {
-            var (name, help, army) = EndlessRun.Starts[i]; int n = i; void Go() { Profile.I.Endless = EndlessRun.New(n, (int)(GD.Randi() >> 1)); Profile.Save(); Build(); } _pick.Add(Go); var v = Col(14); v.With(Ui.Label(name, 34), Ui.Label(help, 20, Ui.Dim, true)); foreach (var a in army) v.AddChild(Row(a, 84));
-            var go = Ui.Btn($"Start with {name.ToLowerInvariant()} ({i + 1})", Go, 22); go.CustomMinimumSize = new(0, 58); v.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, go); row.AddChild(Plate(v).Fill());
-        }
+        var r = Profile.I.Endless = EndlessRun.New(start); while (r.Round < round) { r.Round++; r.Owed = true; if (!owed || r.Round < round) r.Take(r.Round % 3, Profile.Tuning); } return new EndlessScreen();
     }
     public static string Rounds(int n) => n == 0 ? "no rounds" : n == 1 ? "1 round" : $"{n} rounds";
 
+    protected override Rect2 Picture => new(X(3), Top, Across(6), BodyTall);
+    protected override (string, string, string) Heading => ("Endless", "One army against round after round, each bigger than the last.", "The dead stay dead, and a few join you after every win.");
+    bool Going => Run is { Over: false }; bool Picking => Going && Run!.Owed;
+    protected override string Keys => Picking || !Going ? "1, 2 or 3 chooses   ·   Enter goes on   ·   Esc goes back to the main menu" : "Enter starts   ·   F4 opens your packages   ·   Esc goes back to the main menu, and your run waits here";
+    protected override string Verb => !Going ? "Start" : Picking ? "Take them" : "Fight";
+    protected override void Enter()
+    {
+        if (Going && !Picking) { Main.I.Fight(_fight); return; }
+        if (Picking) Run!.Take(_choice, Profile.Tuning); else Profile.I.Endless = EndlessRun.New(_choice, (int)(GD.Randi() >> 1)); _choice = 0; Profile.Save(); Again();
+    }
+    protected override bool Pressed(Key k)
+    {
+        if (_plates.Count == 0) return false; int n = (int)k - (int)Key.Key1; if (k is Key.Up or Key.Left) n = _choice - 1; if (k is Key.Down or Key.Right) n = _choice + 1; if (n < 0 || n >= _plates.Count) return k is Key.Up or Key.Down or Key.Left or Key.Right; if (n != _choice) { Sfx.Play("hover"); Pick(n); } return true;
+    }
+
+    protected override void Build() { _plates.Clear(); _ahead.Clear(); _choice = Math.Clamp(_choice, 0, 2); if (Picking) Offers(Run!); else if (Going) Camp(Run!); else Muster(); }
+
+    /// <summary>A round as it looks from here. Nobody carries a flag in it: which ones come is for the player to find out in the fight.</summary>
+    static Scenario Ahead(List<Troop> army, int round) { var s = new EndlessRun { Army = army, Round = round }.Fight(Profile.Tuning); for (int i = 0; i < s.Squads.Count; i++) s.Squads[i] = s.Squads[i] with { Captain = Flag.None, Band = 0 }; return s; }
+    static string Name(Scenario s) => s.Title[(s.Title.IndexOf(':') + 2)..];
+    static string Tries(int n) => n == 1 ? "1 try left" : $"{n} tries left";
+    static string Record(int beaten) => Profile.I.EndlessBest is var best && best > beaten ? $"Your best is {Rounds(best)}" : beaten > 0 ? "Your best yet" : "";
+
+    // ------------------------------------------------------------------ three to choose from, always on the left
+
+    void Choices(IEnumerable<(string Name, string About, Troop[] Who)> all)
+    {
+        float h = (BodyTall - 16) / 3, w = Across(3); foreach (var (name, about, who) in all)
+        {
+            int n = _plates.Count; var (b, f) = MenuParts.Plate(name, () => Pick(n), w, h); Place(Left, b, X(0), Top + n * (h + 8)); _plates.Add((b, f)); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _choice == n) Enter(); };
+            var l = Ui.Label(about, 18, Ui.Dim.Lightened(.12f), true); l.AddThemeConstantOverride("line_spacing", 0); f.With(Ui.Label(name, MenuParts.Fit(ThemeDB.FallbackFont, name, w - 96, 27)).At(24, 14), l.At(24, 54, w - 48, 52), Ui.Army(who.Select(a => (a.Kind, a.Count)), 0, 88).At(24, h - 108));
+            f.Draw += () => MenuParts.Cap(f, new(f.Size.X - 20, 33), $"{n + 1}", _choice == n ? Ui.Accent : Ui.Quiet);
+        }
+    }
+    void Pick(int n)
+    {
+        _choice = n; for (int i = 0; i < _plates.Count; i++) { MenuParts.Stand(_plates[i].B, i == n, false); _plates[i].Face.QueueRedraw(); }
+        if (!_ahead.TryGetValue(n, out var s)) { var r = Picking ? new EndlessRun { Army = Run!.Army.ToList(), Round = Run.Round, Owed = true } : EndlessRun.New(n); r.Take(n, Profile.Tuning); _ahead[n] = s = Ahead(r.Army, r.Round); }
+        Show(s); Words.Clear(); if (Picking) Won(Run!, s); else Begin(s); Armies(s);
+    }
+
+    // ------------------------------------------------------------------ before a run, and after one
+
+    void Muster() { Choices(EndlessRun.Starts); Track(EndlessRun.Starts[_choice].Army.ToList(), 1); Pick(_choice); }
+    void Begin(Scenario s)
+    {
+        int best = Profile.I.EndlessBest; string name = EndlessRun.Starts[_choice].Name;
+        if (Run is { Over: true } was) { bool top = was.Beaten >= best && was.Beaten > 0; Title("The run is over", top ? Ui.Good : Ui.Bad, Record(was.Beaten), $"You beat {Rounds(was.Beaten)}", ""); Tell($"Go again with {char.ToLowerInvariant(name[0])}{name[1..]}, or pick another army on the left. The same rounds come, but not under the same flags."); }
+        else { Title("New run", Ui.Accent, Record(0), name, "How far can you take them?"); Tell("Pick an army on the left. It has to last you."); }
+        Rule(); Row("1", "Beat a round, and everybody still standing is patched up.", 24, Ui.Accent, 9); Row("2", "Then pick who joins you for the next one.", 24, Ui.Accent, 9); Row("3", $"You have {MenuText.Number(EndlessRun.MaxTries)} tries. A lost round costs one, and every {EndlessRun.Relief}th round you beat gives one back.", 24, Ui.Accent, 9);
+    }
+
+    // ------------------------------------------------------------------ between two rounds
+
+    static readonly string[] Kinds = ["Guns, for hurting them from far off.", "Muscle, to stand in front of the rest.", "Something odd, for a trick or two."];
+    void Offers(EndlessRun r) { var three = r.Offers(Profile.Tuning); Choices(three.Select((who, i) => (Troop.List(who), Kinds[i], who))); Track(r.Army, r.Round); Pick(_choice); }
+    void Won(EndlessRun r, Scenario s) { Title($"Round {r.Beaten} won", Ui.Good, Record(r.Beaten), "Who joins you?", "Your wounded are patched up."); Tell("Pick one group on the left. Whoever you lose from now on stays lost."); Rule(); Row("Next", $"Round {r.Round}. {Name(s)}"); Row("Tries", $"{Tries(r.Tries)}, of {MenuText.Number(EndlessRun.MaxTries)}"); Row("Army", $"{MenuText.Everyone(s, 0)}"); }
+
+    void Camp(EndlessRun r)
+    {
+        var camp = new PanelContainer(); Left.AddChild(camp.At(X(0), Top, Across(3), BodyTall)); var v = Inside(camp, 0); void Room(float h) => v.AddChild(new Control { CustomMinimumSize = new(0, h) }); static Label Middle(Label l) { l.VerticalAlignment = VerticalAlignment.Center; l.SizeFlagsVertical = SizeFlags.ExpandFill; return l; }
+        int all = r.Army.Sum(a => a.Count); v.AddChild(new HBoxContainer().With(MenuParts.Small("Your army", MenuParts.Steel).Fill(), Ui.Label(all == 1 ? "1 unit" : $"{all} units", 17, Ui.Dim))); Room(12); float face = Math.Clamp(440f / Math.Max(1, r.Army.Count) - 8, 38, 68);
+        // Every kind is one squad with the same number in every round, so the number stands first.
+        foreach (var a in r.Army) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); var key = Middle(Ui.Label($"{EndlessRun.Number(a.Kind)}", 20, MenuParts.Shut)); key.CustomMinimumSize = new(14, 0); v.AddChild(row.With(key, UnitPicture.Framed(a.Kind, 0, face), Middle(Ui.Label(a.ToString(), 20)))); Room(8); }
+        v.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); v.AddChild(new Hairline(Ui.Line)); Room(10); v.AddChild(new HBoxContainer().With(Middle(Ui.Label("Tries left", 20)).Fill(), new TryMarks(r.Tries))); Room(4);
+        var rule = Ui.Label($"Losing a round costs one, and so does walking out. Every {EndlessRun.Relief}th round you beat gives one back.", 17, Ui.Dim, true); rule.AddThemeConstantOverride("line_spacing", 0); v.AddChild(rule); Room(14); v.AddChild(Ui.Btn("Give up this run", GiveUp, 18)); Track(r.Army, r.Round);
+
+        var s = _fight = r.Fight(Profile.Tuning); Show(Ahead(r.Army, r.Round)); Title($"Round {r.Round}", Ui.Accent, Record(r.Beaten), Name(s), ""); Tell(s.Brief); Space(6); Tell(s.Hint, 17, Ui.Dim.Lightened(.12f)); Rule();
+        // Which flag it will be is for the player to see in the fight. Here they only learn that there is one, and what each of them means.
+        if (s.Squads.Any(q => q.Captain != Flag.None)) { Tell("Their captains carry flags. You'll see which when they come.", 17); Space(6); foreach (var flag in new[] { Flag.Hound, Flag.Ram }) { string says = Flags.Says(flag); int at = says.IndexOf(':'); Row(says[..at], char.ToUpperInvariant(says[at + 2]) + says[(at + 3)..], 72, Ui.Accent, 2); } }
+        Armies(s);
+    }
+
     void GiveUp()
     {
-        var ask = new Modal("Give up this run?", $"You've beaten {Rounds(Run!.Beaten)}. Your army goes home, and you start over from round 1.", 520); ask.Body.AddChild(new HBoxContainer().With(Ui.Btn("Give up", () => { ask.Close(); Profile.I.Endless!.Tries = 0; Profile.Save(); Build(); }, 20), Ui.Btn("Keep going", ask.Close, 20))); ask.On(this);
+        var ask = new Modal("Give up this run?", $"You've beaten {Rounds(Run!.Beaten)}. Your army goes home, and you start over from round 1.", 520); ask.Body.AddChild(new HBoxContainer().With(Ui.Btn("Give up", () => { ask.Close(); Profile.I.Endless!.Tries = 0; Profile.Save(); Again(); }, 20), Ui.Btn("Keep going", ask.Close, 20))); ask.On(this);
     }
 
-    static VBoxContainer Col(int gap) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", gap); return v; }
-    static PanelContainer Plate(Control v) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 26, 2, Ui.Line)); return p.With(v); }
-    static Label Middle(Label l) { l.VerticalAlignment = VerticalAlignment.Center; l.SizeFlagsVertical = SizeFlags.ExpandFill; return l; }
-    TextureRect Picture(UnitKind k, int team, int size) => new() { Texture = _faces.Of(k, team), CustomMinimumSize = new(size, size), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
-    HBoxContainer Face(Troop t, int team, int size) { var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 6); return h.With(Picture(t.Kind, team, size), Middle(Ui.Label(t.ToString(), 20))); }
-    /// <summary>One kind in your army, with the number its squad always has.</summary>
-    HBoxContainer Row(Troop t, int size) { var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 14); return h.With(Middle(Ui.Label(EndlessRun.Number(t.Kind).ToString(), 24, Ui.Dim)), Picture(t.Kind, 0, size), Middle(Ui.Label(t.ToString(), 22))); }
-    Button Card(string key, Troop[] who, Action take, int size)
+    // ------------------------------------------------------------------ the rounds along the bottom
+
+    /// <summary>Twelve rounds side by side. Those that have been reached in any run show what they are, because the order never changes.</summary>
+    void Track(List<Troop> army, int now)
     {
-        var b = Ui.Btn("", take); b.CustomMinimumSize = new(0, size + 56); b.Fill(); var v = Col(2); v.MouseFilter = MouseFilterEnum.Ignore; v.Alignment = BoxContainer.AlignmentMode.Center; b.AddChild(v.Full()); var faces = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center }; foreach (var t in who) faces.AddChild(Picture(t.Kind, 0, size));
-        var l = Ui.Label($"{Troop.List(who)} ({key})", 21); l.HorizontalAlignment = HorizontalAlignment.Center; v.With(faces, l); return b;
+        int best = Profile.I.EndlessBest, from = Math.Max(1, now - 7); var name = Ui.Label("The rounds come in the same order every time", 17, new("b4bfc7")); Strip.AddChild(name.At(X(0), Base + 14)); float left = name.GetCombinedMinimumSize().X + 14; Strip.AddChild(new Hairline(Ui.Line).At(X(0) + left, Base + 27, Across(12) - left, 2));
+        for (int i = 0; i < 12; i++) { int n = from + i; Strip.AddChild(new RoundTile(n, n <= Math.Max(now, best + 1) ? Ahead(army, n) : null, n.CompareTo(now)).At(X(i), Base + 48, Cell, 152)); }
     }
 
-    public override void _UnhandledKeyInput(InputEvent e)
+    /// <summary>One round: behind the player, the one to come, or still out of reach.</summary>
+    sealed partial class RoundTile : Control
     {
-        if (Modal.Top != null || e is not InputEventKey { Pressed: true, Echo: false } k) return; int n = (int)k.Keycode - (int)Key.Key1; if (k.Keycode == Key.Escape) Main.I.ShowMenu(); else if (k.Keycode is Key.Enter or Key.Space && _enter != null) _enter(); else if (n >= 0 && n < _pick.Count) _pick[n](); else return; GetViewport()?.SetInputAsHandled();
+        readonly int _n, _side; readonly Scenario? _s;
+        public RoundTile(int n, Scenario? s, int side) { _n = n; _s = s; _side = side; MouseFilter = MouseFilterEnum.Ignore; var l = Ui.Label(s == null ? "" : Name(s), 17, side > 0 ? MenuParts.Shut : null, true); l.AddThemeConstantOverride("line_spacing", -2); this.With(l.At(12, 97, Cell - 18, 48), Ui.Label($"{n}", 20, side > 0 ? MenuParts.Shut : null).At(12, 4)); }
+        public override void _Draw()
+        {
+            var f = ThemeDB.FallbackFont; DrawStyleBox(Ui.Theme.GetStylebox(_side == 0 ? "pressed" : _side < 0 ? "normal" : "disabled", "Button"), new(Vector2.Zero, Size)); if (_s != null) MenuParts.Plan(this, new(10, 34, Size.X - 20, 58), _s, _side > 0 ? .55f : 1); else DrawString(f, new(0, 74), "?", HorizontalAlignment.Center, Size.X, 26, Ui.Quiet);
+            if (_side < 0) IconBtn.Paint(this, Glyph.Tick, new(Size.X - 18, 18), 5.5f, Ui.Good); else { bool back = _n % EndlessRun.Relief == 0; string t = _side == 0 ? "Next" : back ? "+1 try" : ""; DrawString(f, new(Size.X - 12 - MenuParts.Width(f, t, 16), 24), t, HorizontalAlignment.Left, -1, 16, _side == 0 ? Ui.Accent : MenuParts.Shut); }
+            if (_side == 0) DrawRect(new(1, -1, Size.X - 2, 4), Ui.Accent);
+        }
     }
 }
 
