@@ -41,6 +41,8 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Belief**: what a rival thinks you do, worked out from what your units were seen doing. It can be wrong.
 - **Copy** (rival): simple packages that behave most like what a rival saw of you. They practise against it, never against your real packages.
 - **Bored**: a rival two rounds ahead who tries something weaker on purpose.
+- **Your way** (rival): what a rival does when nothing of their own helps: they take up what they think your package is, with rules they would never pick themselves.
+- **Turned round** (a habit): a habit of yours played the other way in practice, to see how much of a rival's change depends on it. The page prints the one that costs them most.
 - **As you played**: in the lab, the orders you really gave in the fight you came from, repeated at the same moments.
 - **Goal**: what a fight is about besides killing everyone. One line under the balance of strength says how it stands.
 - **Ring** (to hold): a circle that counts while half of your living units stand in it. It may jump to another place every so many seconds.
