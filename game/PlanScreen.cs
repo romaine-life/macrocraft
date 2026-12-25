@@ -39,7 +39,7 @@ public partial class PlanScreen : CanvasLayer
     void Use()
     {
         if (Ready) { Shut(); return; } var p = Mine(_now!); int k = OnKey(p); if (k < 0) { k = Math.Max(0, Running is { } r ? Array.FindIndex(Profile.PlansFor(_sc!), x => x?.Name == r) : 0); Profile.SetPlanKey(_sc!, k, p); }
-        if (_battle == null) Profile.SetPlanOn(_sc!, k); Shut(); if (_battle != null && BasePanel.Now is { } live) { if (live.Using?.Name == p.Name) live.Say($"{p.Name} runs your base now."); else live.Use(k); }
+        if (_battle == null) Profile.SetPlanOn(_sc!, k); Shut(); if (_battle != null && BasePanel.Now is { } live) { if (live.Using?.Name == p.Name) live.Say($"The plan \"{p.Name}\" runs your base now."); else live.Use(k); }
     }
     /// <summary>An enemy's plan would move the army, so a copy without those lines is what goes on a key.</summary>
     static BuildPlan Mine(BuildPlan p) => PlanText.IsArmyOrder(p.Lines.LastOrDefault()?.Do ?? PlanAct.Train) ? PlanEditor.Copy(p) : p;

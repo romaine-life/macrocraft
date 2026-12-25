@@ -55,11 +55,11 @@ public partial class BasePanel : Control
         if (what == PlanPress.NothingThere) { Say($"No plan on that key. Press {Cap("orders")}, then Change plans."); return; }
         if (what is PlanPress.AlreadyRuns or PlanPress.NoneRuns) { Say(what == PlanPress.AlreadyRuns ? $"{name} is already running. {Cap("byhand")} stops it." : "No plan is running. The base is yours."); Sfx.Play("click"); return; }
         // What is stopped or swapped in the middle of a game is for that game only. The next one starts as it was set up.
-        if (!_b.Started || (runs >= 0 && !Full)) Profile.SetPlanOn(_b.Sc, runs); _last = Math.Max(runs, _using); _using = runs; Send(); Sfx.Play(runs < 0 ? "manual" : "package"); Say(runs < 0 ? "Plan stopped. The base is yours." : $"{name} runs your base now.");
+        if (!_b.Started || (runs >= 0 && !Full)) Profile.SetPlanOn(_b.Sc, runs); _last = Math.Max(runs, _using); _using = runs; Send(); Sfx.Play(runs < 0 ? "manual" : "package"); Say(runs < 0 ? "Plan stopped. The base is yours." : $"The plan \"{name}\" runs your base now.");
     }
     /// <summary>The plan to offer when none is running: the one that ran last, or the first there is.</summary>
     int Offer => _last >= 0 && _last < _plans.Length && _plans[_last] != null ? _last : Array.FindIndex(_plans, p => p != null); int _last = -1;
-    string? StartsPlan => Offer is >= 0 and var i ? $"{Cap("plan" + (i + 1))} starts {_plans[i]!.Name}." : null;
+    string? StartsPlan => Offer is >= 0 and var i ? $"{Cap("plan" + (i + 1))} starts the plan \"{_plans[i]!.Name}\"." : null;
     /// <summary>What the running plan is holding its money for, or nothing.</summary>
     string? SavingFor
     {
