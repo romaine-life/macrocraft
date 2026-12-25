@@ -11,14 +11,13 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Stutter-step / flicker-shot**: moving between shots and stopping only for the instant the weapon is ready, so you lose as little movement as possible.
 - **Package**: a unit's program, in three parts: *Attack* (what the attack command means), *Left alone* (what it does with no orders) and *Reflexes* (what may interrupt anything, even a move).
 - **Rule**: one line of a package: conditions, then an action. The first rule that can act wins.
-- **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a do rule acts.
+- **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
 - **Standing order**: the simplest line of a build plan: what to train, at how many minerals, up to how many.
 - **Recoil**: a rifle that has not moved since its last shot reloads slowly.
 - **Lab**: where packages are tried out: drills, campaign fights and your own matchups, with no orders given after the start.
 - **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
 - **Varied run**: the same fight with everyone starting slightly out of place. The lab plays 100 of them to see whether a package is dependable or lucky.
-- **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Where it turned**: the last moment the losing side was still nearly as far ahead as it ever was, in the clash that decided the fight. From there it only slid. The replay marks it when there was no last chance.
 - **Cause**: the one thing that, taken away, would have clearly changed a fight. Only the most exact of the causes that mattered is named.
 - **Inquest**: finding the cause of a loss by playing the fight again with one thing taken away at a time (`sim/Inquest.cs`). Never called that on screen.
@@ -48,7 +47,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Goal**: what a fight is about besides killing everyone. One line under the balance of strength says how it stands.
 - **Ring** (to hold): a circle that counts while half of your living units stand in it. It may jump to another place every so many seconds.
 - **To spare**: seconds you can still spend outside the ring and win.
-- **Gate**: a red ring. Enemies who reach it are through and gone, and only so many may be.
+- **Gate**: a red strip of ground to keep the enemy off, often right across a road. Whoever sets foot on it is through and gone, and only so many may be.
 - **Porter**: a slow, loaded walker that takes no orders and has to get to the green ring alive.
 - **Harder fights**: the fights for after the campaign, each about something different.
 - **Endless**: one army against round after round of enemies, until its tries run out. A **run** is one such army from start to end.

@@ -26,7 +26,7 @@
 | Holding a ring, which may move | `Spots` (one place, or several it visits in turn every `SpotEvery` seconds), `SpotSize`, `HoldFor` seconds in all, `TimeLimit`. It counts while `SpotShare` (half) of the units still alive stand in it |
 | Walking somebody home | on the squad: `March` (the route) and `Porter = true`; on the fight: `BringHome = 1`. `One` and `Many` name them |
 | Catching whoever runs | on enemy squads: `March`; on the fight: `LetPast`, `One`, `Many` |
-| Keeping a gate shut | `Gate`, `GateSize`, `LetPast`, and `SurviveFor` for how long. Enemies who reach it are through |
+| Keeping a gate shut | `Gates` (one or more strips of ground, each with its corner and size), `LetPast`, and `SurviveFor` if it only has to hold for a while. Enemies who set foot on one are through. See `sim/Gates.cs` |
 | Burning one thing in time | on an enemy squad: `Target = true`; on the fight: `TimeLimit`, `One` |
 | Keeping one thing standing | on the squad: `Protect = true`; on the fight: `SurviveFor` |
 
