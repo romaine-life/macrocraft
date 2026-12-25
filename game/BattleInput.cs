@@ -50,7 +50,7 @@ public partial class BattleScreen
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
         if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
-        if (World != null && what is (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
+        if (World != null && what is (int)NotificationReady or (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
         if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
     /// <summary>Asks the window where the mouse is. Until it moves, or when it moved behind a panel, nobody has told the fight.</summary>
@@ -247,7 +247,7 @@ public partial class BattleScreen
         }
         Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
         ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
-        if (!twice) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, Groups.Keys.Where(x => Groups[x].Count > 0 && Sel.SetEquals(Groups[x])).Select(x => (int?)x).FirstOrDefault())); _visit.Down("squad" + g, Clock, new(Sel)); _acted = false; } PickSquad(g, twice);
+        if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down("squad" + g, Clock, new(Sel)); } _acted = false; } PickSquad(g, twice);
     }
 
     void Spot(int i, bool save)
