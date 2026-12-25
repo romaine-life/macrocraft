@@ -75,7 +75,7 @@ public partial class Overlay : Control
             void Leg(Order o)
             {
                 if (o.Kind == OrderKind.Swap) { var sw = _swaps.GetValueOrDefault(spot); _swaps[spot] = (sw.At + from, sw.N + 1, o.Package); return; }
-                if (o.Kind is OrderKind.Idle or OrderKind.Hold) return; var goal = o.Kind == OrderKind.AttackUnit && _b.World.Get(o.Target) is { } t ? t.Pos : o.Point; var to = _b.View.Screen(goal);
+                if (o.Kind is OrderKind.Idle or OrderKind.Hold) return; var goal = o.Kind is OrderKind.AttackUnit or OrderKind.Ability && _b.World.Get(o.Target) is { } t ? t.Pos : o.Point; var to = _b.View.Screen(goal);
                 // Each order is drawn once, however far along the way each unit is. A patrol's way back has the same number, so it goes by its place in the list.
                 spot = o.Loop && leg > 0 ? -o.Group * 8 - leg : o.Group; var was = _legs.GetValueOrDefault(spot); bool first = leg > was.Leg || was.N == 0; if (first) (was.From, was.Froms) = (default, 0); if (leg >= was.Leg) { was.From += from; was.Froms++; }
                 _legs[spot] = (was.From, was.Froms, was.To + to, was.N + 1, o.Kind, o.Loop, Math.Max(was.Leg, leg), was.More || u.Queue.Exists(q => q.Kind != OrderKind.Swap)); from = to; leg++;
@@ -83,7 +83,7 @@ public partial class Overlay : Control
         }
         foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
-            var c = (kind == OrderKind.Move ? Ui.Good : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
+            var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
         // Where a package will change: its key, in its colour, above the spot.

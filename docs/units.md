@@ -21,7 +21,7 @@ What each one is for, the question it asks of the player, and what beats it. Num
 - **A throw can be called off** with any other order while the harpooner is still aiming. A package told to step out of a hook's path will already have jumped. This is the cheapest way to make an enemy package waste its time.
 - **A jammer's own package keeps working.** Everything else in the circle falls back to what it does by itself: shoot whatever is close. Brawlers and shieldbearers hardly notice. Rifles that kite notice a lot.
 - **A medic that is chased runs behind its squad**, so the chaser is hit on the way. Running straight away instead let one brawler lead two medics around until time ran out.
-- **Medics follow the friend under the mouse** when you press F, until told otherwise, and warm their beam on that friend even before anybody is hurt. A package only ever helps somebody who is already hurt, so it always starts cold. That head start is what a person adds: you can see who the enemy is about to hit.
+- **Medics follow the friend nearest the mouse** when you press F, until told otherwise, and warm their beam on that friend even before anybody is hurt. A package only ever helps somebody who is already hurt, so it always starts cold. That head start is what a person adds: you can see who the enemy is about to hit.
 - **When your squad is jammed**, its card and the rule panel say so in violet. Click the jammer: jammed units still obey orders, and it has only 55 health.
 - **Kegs hurt their own side**, so shooting one in the middle of its friends is worth more than shooting it on its way to you. The rule "2 or more enemies are within 2 of my target" finds that moment.
 

@@ -172,7 +172,8 @@ public sealed partial class World
     // ---- medic
 
     static bool Hurting(Unit f) => f.Alive && f.Hp < f.S.Hp - 0.01f;
-    bool CanMend(Unit u, Unit? f) => f != null && f != u && f.Team == u.Team && !f.S.Building && f.Kind != UnitKind.Keg && Hurting(f);
+    public static bool CanBeMended(UnitKind k) => k != UnitKind.Keg && !k.IsBuilding();
+    bool CanMend(Unit u, Unit? f) => f != null && f != u && f.Team == u.Team && CanBeMended(f.Kind) && Hurting(f);
 
     void StepMend(Unit u)
     {

@@ -7,11 +7,29 @@ public partial class BattleScreen
     /// <summary>One key press, aimed at the mouse: no second click, because the timing is the hard part.</summary>
     public void UseAbility()
     {
-        if (Replaying || Over) return; var own = OwnKind(); var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) return;
-        var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); if (!Started) Begin();
-        // A medic needs a friend under the mouse; the others only need a place.
-        int friend = kind == UnitKind.Medic ? Under(_mouse, 0) ?? 0 : 0; var at = View.Ground(_mouse);
+        if (Replaying || Over) return; var own = OwnKind(); if (own.Length == 0) { Nobody(); return; }
+        var kind = AbilityBar.Active(own.Select(id => World.Get(id)!.Kind)); if (kind == null) { No("Nobody you selected has an ability."); return; }
+        var ids = own.Where(id => World.Get(id)!.Kind == kind).ToArray(); var at = AimedAt(); int friend = 0;
+        // A press that cannot do anything says so, instead of sounding like an order that was taken.
+        if (kind == UnitKind.Medic && (friend = Patient(ids, at)) == 0) { No("Point at the friend they should stay with."); return; }
+        if (kind == UnitKind.Harpooner && ids.All(id => World.Get(id)!.AbilityLeft > 0)) { No("No hook is ready yet."); return; }
+        if (!Started) Begin();
         _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
+    }
+    void No(string why) { _hud.Say(why); Sfx.Play("manual", .6f); }
+
+    /// <summary>Pointing at somebody's chest means the spot they stand on, not the ground behind them. Pointing just ahead of them still counts as ahead.</summary>
+    V2 AimedAt()
+    {
+        if (Under(_mouse, 1) is not { } id || View.At(id) is not { } at) return View.Ground(_mouse);
+        var foot = View.Cam.UnprojectPosition(at); var head = foot - new Vector2(0, .6f * View.PixelsPerUnit); return View.Ground(_mouse - (Geometry2D.GetClosestPointToSegment(_mouse, foot, head) - foot));
+    }
+
+    /// <summary>The friend under the mouse, or else the nearest within a few steps: in a brawl nobody can point exactly.</summary>
+    int Patient(int[] medics, V2 at)
+    {
+        if (Under(_mouse, 0) is { } id && !medics.Contains(id) && World.Get(id) is { } on && World.CanBeMended(on.Kind)) return id;
+        int best = 0; float near = 3 * 3; foreach (var f in World.Units) if (f.Team == 0 && World.CanBeMended(f.Kind) && !medics.Contains(f.Id) && V2.DistanceSquared(f.Pos, at) is var d && d < near) { near = d; best = f.Id; } return best;
     }
 }
 
@@ -37,7 +55,7 @@ public static class AbilityBar
         {
             UnitKind.Keg => us.Count == 1 ? "Light the fuse" : $"Light all {us.Count} fuses",
             UnitKind.Harpooner => us.Any(u => u.HookAim > 0) ? "Throwing. Move to call it off" : ready == 0 ? $"Hook ready in {MathF.Ceiling(us.Min(u => u.AbilityLeft) * us[0].Rest):0} s" : us.Count == 1 ? "Throw a hook at the mouse" : $"Throw a hook at the mouse ({ready} ready)",
-            UnitKind.Medic => "Stay with the friend under the mouse",
+            UnitKind.Medic => "Stay with the friend nearest the mouse",
             _ => us.Any(u => u.Field > 0) ? "Lower the field" : "Raise the field",
         };
     }

@@ -72,7 +72,7 @@ public partial class SquadTabs : Drawn
         if (loose.Count > 0) Tab(new(x, 0, w, Size.Y), "+", loose, new() { Alive = loose.Count, Size = loose.Count, Health = loose.Sum(u => u.Hp) / loose.Sum(u => u.MaxHp) }, loose.All(u => B.Sel.Contains(u.Id)), -1, blink);
     }
 
-    static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", _ => "no orders" };
+    static string Doing(List<UnitFrame> us) => us.GroupBy(u => u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order).MaxBy(g => g.Count())!.Key switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => "with a friend", _ => "no orders" };
     /// <summary>The package this squad will change to once it gets where it is going.</summary>
     string? Then(List<UnitFrame> us)
     {
