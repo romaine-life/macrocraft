@@ -49,7 +49,7 @@ public static class Campaign
         Brief = "Two attacks at once, and you can only watch one. In the north, brawlers come for your rifles. In the south, quick runners make for the gate behind your brawlers. It's a long gate, and they know it has two ends.",
         Hint = "Press 1 or 2 to pick a squad, and press the number twice to look at it. Runners stop for whoever stands in their way. Your tower sees them coming.",
         Nudge = "One of these two fights can run without you. Which one?",
-        Lesson = "Send squad 1 to attack with Kite and stop watching it. Your eyes belong at the gate: send squad 2 to the end they run for, then back to the middle. When they come at both ends, the rifles are free to help.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
+        Lesson = "Send squad 1 to attack with Kite and stop watching it. Your eyes belong at the gate: send squad 2 to the end they run for, then back to the middle. Once the north is quiet, bring the rifles to the gate as well: the last ones come at both ends.", Answers = [Fault.Package, Fault.Planted, Fault.Alone, Fault.Still, Fault.Unused, Fault.Late, Fault.Chaser, Fault.Goal],
         Given = { Packages.Kite(), Packages.Encircle() },
         Squads =
         {
