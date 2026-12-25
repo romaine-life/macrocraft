@@ -19,11 +19,6 @@ public static class Challenges
     static Rule T(Act a, UnitKind k, params Condition[] w) => new(a, w) { Type = k };
     static Package Same(string name, string note, params Rule[] r) => new() { Name = name, Note = note, Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
 
-    // ---- packages handed out here
-
-    /// <summary>Lets a player steer and shoot at once: an order to move no longer stops the guns.</summary>
-    public static Package FireAsYouGo() { var p = Packages.Kite(); p.Name = "Fire as you go"; p.Note = "Keeps shooting at whoever is in reach, even while you walk it somewhere. Backs away between shots when you let it."; p.Reflexes = [R(Act.AimNearest), R(Act.Shoot, C(Cond.WeaponReady), C(Cond.TargetWithin, 4.9f))]; return p; }
-
     // ---- packages only these enemies carry
 
     public static Package Nest() => new() { Name = "Nest", Note = "Sits still and shells anything that comes into range.", Attack = { R(Act.AimNearest), R(Act.ShootStraight) }, LeftAlone = { R(Act.AimNearest), R(Act.ShootStraight, C(Cond.TargetWithin, 9.5f)), R(Act.HoldStill) } };
@@ -45,7 +40,7 @@ public static class Challenges
         Brief = "Hold the ring with at least half your squad in it. Every 20 seconds it jumps to the other side, and they know where it's going.",
         Hint = "Winning the fight outside the ring counts for nothing. Your packages don't know where the ring is, so you'll have to drive.",
         Lesson = "A package that backs away backs out of the ring. Walk your squad to where it has to be, and give it a package that keeps shooting while it walks.",
-        Given = { FireAsYouGo(), Packages.Press(), Packages.Kite() }, Spots = [new(15, 8), new(15, 28)], SpotEvery = 20, SpotSize = 5, HoldFor = 40, TimeLimit = 80,
+        Given = { Packages.FireAsYouGo(), Packages.Press(), Packages.Kite() }, Spots = [new(15, 8), new(15, 28)], SpotEvery = 20, SpotSize = 5, HoldFor = 40, TimeLimit = 80,
         Squads =
         {
             new(0, UnitKind.Rifle, 12, 15, 8) { Group = 1, PerRow = 4 },

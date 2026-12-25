@@ -12,10 +12,10 @@ public static class Words
     /// <summary>One or two words, because dozens of these can be on screen in one fight.</summary>
     public static string Short(Act a, bool close = false) => a switch
     {
-        Act.Shoot => close ? "hit" : "shoot", Act.ShootAhead => "shoot ahead", Act.ShootStraight => "shoot straight", Act.Chase => "close in", Act.BackAway => "back away", Act.BackToSquad => "back to squad", Act.BackToStart => "run home",
+        Act.Shoot or Act.ShootInRange => close ? "hit" : "shoot", Act.BackToSpot => "go back", Act.ShootAhead => "shoot ahead", Act.ShootStraight => "shoot straight", Act.Chase => "close in", Act.BackAway => "back away", Act.BackToSquad => "back to squad", Act.BackToStart => "run home",
         Act.HoldStill => "hold still", Act.Dodge => "dodge", Act.Surround => "surround", Act.Regroup => "wait for squad", Act.Spread => "spread out", Act.Flank => "circle behind", Act.Continue => "keep going",
         Act.ThrowHook => "throw hook", Act.ThrowHookAhead => "hook ahead", Act.Sidestep => "step aside", Act.LightFuse => "light fuse", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => "mend", Act.RaiseField => "raise field", Act.LowerField => "lower field",
-        Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous or Act.AimType or Act.AimWithSquad or Act.AimFarthest or Act.AimFinishable or Act.AimCrowd => "aim", _ => a.ToString().ToLowerInvariant()
+        Act.AimNearest or Act.AimWeakest or Act.AimMostDangerous or Act.AimType or Act.AimWithSquad or Act.AimFarthest or Act.AimFinishable or Act.AimCrowd or Act.AimAttackers or Act.AimShared or Act.AimNearSpot or Act.AimNearBase => "aim", _ => a.ToString().ToLowerInvariant()
     };
 
     /// <summary>What this unit is up to: the rule it is following, or what it was told if no rule is in charge. Empty when there is nothing worth saying.</summary>
@@ -31,10 +31,13 @@ public static class Words
         return u.Order switch { OrderKind.Move => "go where told", OrderKind.Hold => "hold", OrderKind.Idle => u.Package == null ? "no orders" : "", _ => u.Package == null ? "attack" : "" };
     }
 
-    /// <summary>The distances to an enemy that a rule talks about, so they can be drawn on the ground.</summary>
+    /// <summary>The distances in a rule that are measured from where the unit was sent.</summary>
+    public static IEnumerable<float> SpotDistances(Rule r) { foreach (var c in r.When) if (c.Kind is Cond.EnemyNearSpot or Cond.FarFromSpot) yield return c.Value; }
+
+    /// <summary>The distances from the unit to somebody that a rule talks about, so they can be drawn on the ground.</summary>
     public static IEnumerable<float> Distances(Rule r)
     {
         if (r.Do is Act.BackAway or Act.Chase && r.Value > 0) yield return r.Value;
-        foreach (var c in r.When) if (c.Kind is Cond.EnemyWithin or Cond.NoEnemyWithin or Cond.TargetWithin or Cond.TargetBeyond) yield return c.Value;
+        foreach (var c in r.When) if (c.Kind is Cond.EnemyWithin or Cond.NoEnemyWithin or Cond.TargetWithin or Cond.TargetBeyond or Cond.FriendWithin or Cond.FriendAttacked) yield return c.Value;
     }
 }

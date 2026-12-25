@@ -57,3 +57,11 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Table**: the painted ground a fight is played on, with its light: meadow, snow, desert or dusk. Looks only.
 - **Wave**: enemies who turn up together, at most three seconds apart. The bar at the top counts the ones still to come as stripes, and the line under it says which wave this is.
 - **Advice**: what the result card says to try next. The next try repeats it in amber beside the fight.
+- **Where I was sent**: the place its player last sent a unit to, the same for the whole squad. Told to stop or hold, it is where the unit stands. Before any order, it is where the unit started.
+- **Strayed**: farther from its own place there than a rule allows, after having been there.
+- **Keep at it**: a Do rule that goes on for some seconds once it has been followed, whatever its conditions say by then. A reflex, a new order or a new package goes first.
+- **Under attack** (of a friend): hit within the last two seconds, being aimed at, or with a shell on its way.
+- **In a row** (habits): how often enemies have backed away, or chased, without doing something else in between, as your side has seen it.
+- **Another squad** (in rules): your units with another number than this one.
+- **Fire as you go**: a package that shoots while you steer: walk, stop for the shot, walk on.
+- **Usual pieces**: the conditions and actions the list shows at first. The rest are behind "Show everything".

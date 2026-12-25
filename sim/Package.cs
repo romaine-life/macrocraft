@@ -8,7 +8,9 @@ public enum Cond
     EnemyWithin, NoEnemyWithin, TargetWithin, TargetBeyond, TargetIs, TargetHealthBelow, TargetComingAtMe,
     EnemiesSeen, FewerEnemiesThan, AlliesNear, FewerAlliesThan, WeOutnumber, TheyOutnumber, SurroundedOn,
     ShellComing, EnemyDodgedInARow, EnemyHeldInARow, EnemyLedInARow, EnemyAimedStraightInARow, Chance, FightingFor, NearWall,
-    AbilityReady, TargetClear, HookComing, HooksSpent, TargetCrowd, FriendHurt, MendingAbove
+    AbilityReady, TargetClear, HookComing, HooksSpent, TargetCrowd, FriendHurt, MendingAbove,
+    // Places, friends, habits and squads. What they mean is in Words.cs.
+    EnemyNearSpot, FarFromSpot, EnemyNearBase, FriendWithin, FriendAttacked, FewerOnTarget, TheyBackedOff, TheyChased, SquadFighting, NoSquadFighting
 }
 
 public enum Act
@@ -18,7 +20,9 @@ public enum Act
     // Do rules decide what the unit does this instant.
     Shoot, ShootAhead, ShootStraight, Chase, BackAway, BackToSquad, BackToStart, HoldStill, Dodge, Surround, Regroup, Spread, Flank, Continue,
     // For kegs, harpooners, medics and jammers. AimCrowd is an Aim rule in spite of its place.
-    AimCrowd, ThrowHook, ThrowHookAhead, Sidestep, LightFuse, MendWorst, MendNearest, MendType, MendSame, RaiseField, LowerField
+    AimCrowd, ThrowHook, ThrowHookAhead, Sidestep, LightFuse, MendWorst, MendNearest, MendType, MendSame, RaiseField, LowerField,
+    // The last four are Aim rules too.
+    ShootInRange, BackToSpot, AimAttackers, AimShared, AimNearSpot, AimNearBase
 }
 
 public sealed class Condition
@@ -40,11 +44,13 @@ public sealed class Rule
     public Act Do { get; set; }
     public float Value { get; set; }
     public UnitKind? Type { get; set; }
+    /// <summary>Once followed, a Do rule is kept up for this many seconds. Zero means it is weighed again every instant, like any other.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float For { get; set; }
     public bool On { get; set; } = true;
     public Rule() { }
     public Rule(Act a, params Condition[] when) { Do = a; When = when.ToList(); }
-    [JsonIgnore] public bool IsAim => Do <= Act.AimFinishable || Do == Act.AimCrowd;
-    public Rule Clone() => new() { Do = Do, Value = Value, Type = Type, On = On, When = When.Select(c => c.Clone()).ToList() };
+    [JsonIgnore] public bool IsAim => Do is <= Act.AimFinishable or Act.AimCrowd or >= Act.AimAttackers and <= Act.AimNearBase;
+    public Rule Clone() => new() { Do = Do, Value = Value, Type = Type, For = For, On = On, When = When.Select(c => c.Clone()).ToList() };
 }
 
 public enum Part { Attack, LeftAlone, Reflexes }
@@ -74,7 +80,7 @@ public sealed class Package
 /// <summary>Words and slider limits for each rule piece. The editor and the inspector both read from here.</summary>
 public static class RuleText
 {
-    /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {n} the bare noun, {w} the distance counted within.</summary>
+    /// <summary>{v} is the value, {t} the unit type, {ts} its plural, {n} the bare noun, {w} the distance counted within. For our own side, {f} is "a friendly lobber", {fs} "friendly lobbers" and {ks} just "lobbers".</summary>
     public sealed record Info(string Text, float Min = 0, float Max = 0, float Step = 0, float Default = 0, float WithinDefault = 0);
 
     public static readonly Dictionary<Cond, Info> Conds = new()
@@ -95,8 +101,8 @@ public static class RuleText
         [Cond.TargetComingAtMe] = new("my target is coming at me"),
         [Cond.EnemiesSeen] = new("{v} or more {ts} are within {w}", 1, 30, 1, 3, 10),
         [Cond.FewerEnemiesThan] = new("fewer than {v} {ts} are within {w}", 1, 30, 1, 3, 10),
-        [Cond.AlliesNear] = new("{v} or more friends are within {w}", 1, 30, 1, 3, 4),
-        [Cond.FewerAlliesThan] = new("fewer than {v} friends are within {w}", 1, 30, 1, 3, 4),
+        [Cond.AlliesNear] = new("{v} or more {fs} are within {w}", 1, 30, 1, 3, 4),
+        [Cond.FewerAlliesThan] = new("fewer than {v} {fs} are within {w}", 1, 30, 1, 3, 4),
         [Cond.WeOutnumber] = new("we are at least {v} times as strong within {w}", 0.5f, 4, 0.1f, 1.5f, 9),
         [Cond.TheyOutnumber] = new("they are at least {v} times as strong within {w}", 0.5f, 4, 0.1f, 1.5f, 9),
         [Cond.SurroundedOn] = new("my target is attacked from {v} or more sides", 1, 6, 1, 3),
@@ -115,6 +121,16 @@ public static class RuleText
         [Cond.TargetCrowd] = new("{v} or more enemies are within {w} of my target", 1, 12, 1, 2, 2),
         [Cond.FriendHurt] = new("a friend within {w} is below {v}% health", 5, 100, 5, 60, 6),
         [Cond.MendingAbove] = new("the friend I am mending is above {v}% health", 5, 95, 5, 80),
+        [Cond.EnemyNearSpot] = new("{t} is within {v} of where I was sent", 1, 20, 0.5f, 8),
+        [Cond.FarFromSpot] = new("I have strayed more than {v} from where I was sent", 1, 20, 0.5f, 6),
+        [Cond.EnemyNearBase] = new("{t} is within {v} of my base", 1, 20, 0.5f, 10),
+        [Cond.FriendWithin] = new("{f} is within {v}", 0.5f, 14, 0.25f, 5),
+        [Cond.FriendAttacked] = new("{f} within {v} is under attack", 1, 14, 0.5f, 8),
+        [Cond.FewerOnTarget] = new("fewer than {v} of us are aiming at my target", 1, 12, 1, 4),
+        [Cond.TheyBackedOff] = new("they have backed away {v} times in a row", 1, 6, 1, 3),
+        [Cond.TheyChased] = new("they have chased us {v} times in a row", 1, 6, 1, 3),
+        [Cond.SquadFighting] = new("another of my squads has been fighting for {v} seconds", 0.5f, 20, 0.5f, 2),
+        [Cond.NoSquadFighting] = new("no other squad of mine is fighting"),
     };
 
     public static readonly Dictionary<Act, Info> Acts = new()
@@ -151,15 +167,39 @@ public static class RuleText
         [Act.MendSame] = new("keep mending the same friend"),
         [Act.RaiseField] = new("raise my jamming field"),
         [Act.LowerField] = new("lower my jamming field"),
+        [Act.ShootInRange] = new("shoot whoever is in range"),
+        [Act.BackToSpot] = new("go back to where I was sent"),
+        [Act.AimAttackers] = new("aim at whoever is attacking my {ks}"),
+        [Act.AimShared] = new("aim at the nearest that fewer than {v} of us are aiming at", 1, 12, 1, 4),
+        [Act.AimNearSpot] = new("aim at whoever is closest to where I was sent"),
+        [Act.AimNearBase] = new("aim at whoever is closest to my base"),
     };
+
+    /// <summary>How a Do rule says that it is kept up, and the slider for how long.</summary>
+    public static readonly Info Keep = new("and keep at it for {v} seconds", 0.5f, 10, 0.5f, 3);
+    /// <summary>Whether keeping at it means anything for an action. Things done in an instant have nothing to keep up.</summary>
+    public static bool CanKeep(Act a) => a is >= Act.Shoot and <= Act.Continue and not Act.Dodge or Act.ShootInRange or Act.BackToSpot;
 
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();
     public static string TypeNoun(UnitKind? t) => t is null ? "enemy" : t.ToString()!.ToLowerInvariant();
     public static string TypeNames(UnitKind? t) => t switch { null => "enemies", UnitKind.Barracks => "barracks", _ => t.ToString()!.ToLowerInvariant() + "s" };
     static string Num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-    static string Fill(string s, float v, float w, UnitKind? t) => s.Replace("{v}", Num(v)).Replace("{w}", Num(w)).Replace("{ts}", TypeNames(t)).Replace("{n}", TypeNoun(t)).Replace("{t}", TypeName(t));
+    static string Fill(string s, float v, float w, UnitKind? t) => Kinds(s.Replace("{v}", Num(v)).Replace("{w}", Num(w)), t);
+    /// <summary>Puts a kind of unit into a phrase wherever it has room for one.</summary>
+    public static string Kinds(string s, UnitKind? t)
+    {
+        foreach (string tag in KindTags) if (s.Contains(tag)) s = s.Replace(tag, KindWord(tag[1..^1], t)); return s;
+    }
+    static readonly string[] KindTags = ["{ts}", "{t}", "{n}", "{fs}", "{f}", "{ks}"];
+    public static bool HasKind(Info i) => KindTags.Any(i.Text.Contains);
+    /// <summary>Whether a phrase is about our own side, so that "any" means any friend and not any enemy.</summary>
+    public static bool AboutFriends(Info i) => i.Text.Contains("{f}") || i.Text.Contains("{fs}") || i.Text.Contains("{ks}");
+    public static string KindWord(string tag, UnitKind? t) => tag switch
+    {
+        "ts" => TypeNames(t), "n" => TypeNoun(t), "f" => t is null ? "a friend" : "a friendly " + TypeNoun(t), "fs" => t is null ? "friends" : "friendly " + TypeNames(t), "ks" => t is null ? "friends" : TypeNames(t), _ => TypeName(t),
+    };
     public static string Describe(Condition c) => Fill(Conds[c.Kind].Text, c.Value, c.Within, c.Type);
-    public static string DescribeAct(Rule r) => Fill(Acts[r.Do].Text, r.Value, 0, r.Type);
+    public static string DescribeAct(Rule r) => Fill(Acts[r.Do].Text, r.Value, 0, r.Type) + (r.For > 0 ? ", " + Fill(Keep.Text, r.For, 0, null) : "");
     public static string Describe(Rule r)
     {
         var w = r.When.Where(c => c.Kind != Cond.Always).Select(Describe).ToList();

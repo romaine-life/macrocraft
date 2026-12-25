@@ -102,6 +102,7 @@ public sealed partial class Tuning
         G("Turn speed", 90, 1440, 30, "TurnRate");
         G("Shieldbearer turn speed", 30, 720, 10, "ShieldTurnRate");
         G("Idle units notice enemies within", 0, 14, 0.5f, "AutoAcquire");
+        AddRuleEntries(G);
         G("Lobber dodge guess distance", 0, 5, 0.1f, "DodgeGuess");
         G("Porter health", 50, 1000, 10, "PorterHp");
         G("Porter speed", 0.3f, 4, 0.05f, "PorterSpeed");

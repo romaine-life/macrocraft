@@ -1,0 +1,272 @@
+using System.Numerics;
+namespace Macrocraft.Sim;
+
+// Rule pieces about places, friends, shared targets, habits and squads, and rules that are kept up for a while.
+// Everything here goes by what the unit's side can see, or by what its player told it.
+
+public sealed partial class Tuning
+{
+    /// <summary>How far somebody moves, without a pause, before it counts as backing away or as chasing.</summary>
+    public float HabitStep = 1.1f;
+    /// <summary>Only what happens this close to one of us says anything about how they fight. A longer reach than this adds to it.</summary>
+    public float HabitNear = 7f;
+    /// <summary>In one long go, every further stretch of this length counts as one more time.</summary>
+    public float HabitAgain = 3f;
+    /// <summary>Standing in a fight this long breaks a row of backing away.</summary>
+    public float HabitStay = 2f;
+    /// <summary>With nothing new for this long, a habit is forgotten.</summary>
+    public float HabitForget = 12f;
+    /// <summary>A squad still counts as fighting this long after the last hit, and so does a friend who was hit.</summary>
+    public float FightLull = 2f;
+    void AddRuleEntries(Action<string, float, float, float, string> add)
+    {
+        add("Moving this far counts as backing off or chasing", 0.4f, 4, 0.1f, "HabitStep"); add("It only counts with somebody this near", 2, 16, 0.5f, "HabitNear"); add("In one go, it counts again after every", 1, 10, 0.5f, "HabitAgain"); add("Standing this long breaks a row of back-offs", 0.5f, 8, 0.5f, "HabitStay");
+        add("Habits are forgotten after (seconds)", 2, 60, 1, "HabitForget"); add("A fight is over this long after the last hit", 0.5f, 8, 0.5f, "FightLull");
+    }
+}
+
+public sealed partial class Unit
+{
+    /// <summary>Where its player last sent it: the spot that was clicked, the same for its whole squad, and its own place there. Before any order, where it started.</summary>
+    public Vector2 Spot, Place; internal bool Sent;
+    /// <summary>The nearest it has been to its place since it was sent there. Until it has been there it cannot have strayed from it.</summary>
+    public float SpotNearest;
+
+    /// <summary>The rule it is keeping up, where that rule stands, the seconds left, and whom it was about.</summary>
+    public Rule? Keeping; public Part KeepPart; public int KeepIndex, KeepTarget; public float KeepLeft;
+
+    /// <summary>When it was last hit and by whom, and whom it last hit and when.</summary>
+    public int HitAt = -9999, HitBy, Struck, StruckAt = -9999;
+
+    /// <summary>The block it arrived with, and the control group its player put it in since.</summary>
+    public int Arrived, Regrouped;
+    /// <summary>Which squad it belongs to: the group its player chose, else its build plan's squad, else the group it started in, else whoever arrived with it.</summary>
+    public int SquadKey => Regrouped > 0 ? Regrouped : Squad > 0 ? 100 + Squad : Tag > 0 ? Tag : 1000 + Arrived;
+
+    /// <summary>How many times in a row it has backed away, or come after somebody who backed away, as the other side has seen it.</summary>
+    public int Backed, Chased;
+    internal int NearId, SeenAt = -9999, HabitAt; internal Vector2 LookPos; internal float Run, RunLull, Stood, Fled, Followed, FledLull; internal int RunCount, ChaseCount;
+}
+
+public sealed partial class World
+{
+    // ---------------------------------------------------------------- what every unit keeps track of
+
+    /// <summary>Before a unit makes up its mind: where it was sent, who is near, and how long it still keeps at something.</summary>
+    void Notice(Unit u, Unit? near)
+    {
+        u.NearId = near?.Id ?? 0;
+        if (u.Order.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit)
+        {
+            var spot = u.Order.Spot != default ? u.Order.Spot : u.Order.Point; var place = u.Order.Kind == OrderKind.AttackUnit ? spot : u.Order.Point;
+            if (!u.Sent || spot != u.Spot || place != u.Place) { u.Sent = true; u.Spot = spot; u.Place = place; u.SpotNearest = 999; }
+        }
+        // Once it has come to rest, its place is where it ended up standing among the others.
+        else if (u.Sent) { u.Sent = false; if (Vector2.Distance(u.Pos, u.Place) < 4) { u.Place = u.Pos; u.SpotNearest = 0; } }
+        if (u.SpotNearest > 0.5f) u.SpotNearest = MathF.Min(u.SpotNearest, Vector2.Distance(u.Pos, u.Place));
+        if (u.Keeping is { } k) { u.KeepLeft -= Dt; if (u.KeepLeft <= 0 || u.Jammed || u.Package is not { } p || u.KeepIndex >= p[u.KeepPart].Count || !ReferenceEquals(p[u.KeepPart][u.KeepIndex], k)) u.Keeping = null; }
+        // A rule about an enemy is about that one enemy, and it is over when they are gone.
+        if (u.Keeping is { } kept && AboutTarget(kept.Do)) { if (Seen(u, u.KeepTarget) is { } prey) u.Target = prey.Id; else u.Keeping = null; }
+    }
+
+    /// <summary>A new order ends whatever a unit was keeping up. Told to stop or hold, it has been sent to where it stands.</summary>
+    static void Ordered(Unit u, OrderKind k) { u.Keeping = null; if (k is OrderKind.Idle or OrderKind.Hold) { u.Sent = false; u.Spot = u.Place = u.Pos; u.SpotNearest = 0; } }
+    /// <summary>For an order to attack somebody, the spot is where that enemy stood when it was given.</summary>
+    Vector2 SpotOf(Command c) => c.Kind == OrderKind.AttackUnit && Get(c.Target) is { } prey ? prey.Pos : c.Point;
+
+    void Struck(Unit t, Unit? by)
+    {
+        t.HitAt = Tick; Fought(t); if (by == null || by.Team == t.Team) return;
+        t.HitBy = by.Id; by.Struck = t.Id; by.StruckAt = Tick; Fought(by);
+    }
+
+    // ---------------------------------------------------------------- squads
+
+    readonly Dictionary<(int Team, int Squad), (int Since, int Last)> _fights = new(); int _arrivals;
+    void Fought(Unit u)
+    {
+        if (u.S.Building || u.Kind == UnitKind.Worker) return; var k = (u.Team, u.SquadKey);
+        _fights[k] = (_fights.TryGetValue(k, out var f) && Tick - f.Last <= T.FightLull * Rate ? f.Since : Tick, Tick);
+    }
+    /// <summary>How long another squad of the same side has been fighting, the longest if there are several. Below zero when none is.</summary>
+    float OthersFight(Unit u)
+    {
+        float best = -1; foreach (var (k, f) in _fights) if (k.Team == u.Team && k.Squad != u.SquadKey && Tick - f.Last <= T.FightLull * Rate) best = MathF.Max(best, (Tick - f.Since) * Dt); return best;
+    }
+
+    // ---------------------------------------------------------------- habits
+
+    /// <summary>
+    /// Counts how each enemy in sight behaves, every time a side looks around. Backing away: it moves off, away from the nearest of us. Chasing: one of
+    /// us moves off and it comes along. A pause starts the next time, and so does every few steps of one long go. Standing in a fight for a while breaks
+    /// the first row, and letting us go breaks the second.
+    /// </summary>
+    void Habits()
+    {
+        for (int side = 0; side < 2; side++) foreach (var e in _seen[side])
+        {
+            if (!e.Alive || e.S.Building || e.S.Threat < 0.3f) continue; bool before = Tick - e.SeenAt <= 3; e.SeenAt = Tick;
+            if (Tick - e.HabitAt > T.HabitForget * Rate) e.Backed = e.Chased = 0;
+            if (!before || Get(e.NearId) is not { } n || n.Team == e.Team) { e.Run = e.Fled = e.Followed = e.Stood = 0; e.RunCount = e.ChaseCount = 0; continue; }
+            var off = Dir(e.Pos - n.Pos); var step = e.Pos - e.LookPos; float back = Vector2.Dot(step, off), ours = -Vector2.Dot(n.Pos - n.LookPos, off); const float look = 3 * Dt;
+            bool close = Gap(e, n) <= MathF.Max(T.HabitNear, MathF.Max(e.S.Range, n.S.Range) + 2.5f);
+            if (back > 0.05f && back > step.Length() * 0.5f && (close || e.Run > 0))
+            {
+                e.Run += back; e.RunLull = 0; if (e.Run >= T.HabitStep + e.RunCount * T.HabitAgain) { e.RunCount++; e.Backed++; e.Chased = 0; e.Stood = 0; e.HabitAt = Tick; }
+            }
+            else { e.RunLull += look; if (e.RunLull > 0.15f) { e.Run = 0; e.RunCount = 0; } if (close && e.Backed > 0) { e.Stood += look; if (e.Stood >= T.HabitStay) { e.Backed = 0; e.Stood = 0; } } }
+            if (ours > 0.05f && (close || e.Fled > 0))
+            {
+                e.Fled += ours; e.Followed += MathF.Max(0, -back); e.FledLull = 0;
+                if (e.Fled >= T.HabitStep + e.ChaseCount * T.HabitAgain && e.Followed >= e.Fled * 0.5f) { e.ChaseCount++; e.Chased++; e.Backed = 0; e.HabitAt = Tick; }
+                else if (e.ChaseCount == 0 && e.Fled >= T.HabitStep * 2 && e.Followed < e.Fled * 0.25f) e.Chased = 0;
+            }
+            else { e.FledLull += look; if (e.FledLull > 0.15f) { e.Fled = e.Followed = 0; e.ChaseCount = 0; } }
+        }
+        foreach (var u in Units) u.LookPos = u.Pos;
+    }
+
+    /// <summary>How many times in a row "they" have done it: at least half of the enemy fighters around a unit have done it that often.</summary>
+    int Habit(Unit u, bool chased)
+    {
+        Span<int> n = stackalloc int[7]; int all = 0;
+        foreach (var e in _seen[u.Team]) if (e.Alive && !e.S.Building && e.S.Threat >= 0.3f && Gap(u, e) <= 12) { all++; n[Math.Min(6, chased ? e.Chased : e.Backed)]++; }
+        int had = 0; for (int k = 6; k > 0; k--) { had += n[k]; if (had * 2 >= all && had > 0) return k; } return 0;
+    }
+
+    // ---------------------------------------------------------------- places and friends
+
+    float NearSpot(Unit u, Unit e) => Vector2.Distance(e.Pos, u.Spot) - e.S.Radius;
+    /// <summary>How close an enemy is to the nearest building of ours, or far beyond everything when there is none.</summary>
+    float NearBase(int team, Unit e) { float d = 999; foreach (var b in Units) if (b.Team == team && b.S.Building && b.Alive) d = MathF.Min(d, Gap(e, b)); return d; }
+    bool HasBase(int team) { foreach (var b in Units) if (b.Team == team && b.S.Building) return true; return false; }
+
+    Unit? Closest(Unit u, UnitKind? type, bool home)
+    {
+        if (home && !HasBase(u.Team)) return null; Unit? best = null; float bd = float.MaxValue;
+        foreach (var e in _seen[u.Team]) { if (!e.Alive || (type != null && e.Looks != type) || (e.S.Building && !e.Fights && type != e.Kind)) continue; float d = home ? NearBase(u.Team, e) : NearSpot(u, e); if (d < bd) { bd = d; best = e; } }
+        return best;
+    }
+
+    static bool Mine(Unit u, Unit o, UnitKind? type) => o != u && o.Team == u.Team && !o.S.Building && (type == null || o.Kind == type);
+    Unit? NearestFriend(Unit u, UnitKind? type) { Unit? best = null; float bd = float.MaxValue; foreach (var o in Units) if (Mine(u, o, type)) { float d = Gap(u, o); if (d < bd) { bd = d; best = o; } } return best; }
+    /// <summary>Hit a moment ago, being aimed at, or with a shell on its way.</summary>
+    bool UnderAttack(Unit f) => Tick - f.HitAt <= T.FightLull * Rate || f.AttackersNow > 0 || f.Incoming.Count > 0;
+    Unit? FriendInTrouble(Unit u, float within, UnitKind? type) { Unit? best = null; float bd = within; foreach (var o in Units) if (Mine(u, o, type)) { float d = Gap(u, o); if (d <= bd && UnderAttack(o)) { bd = d; best = o; } } return best; }
+    bool Attacks(Unit e, Unit f) => (e.Struck == f.Id && Tick - e.StruckAt <= T.FightLull * Rate) || (f.HitBy == e.Id && Tick - f.HitAt <= T.FightLull * Rate) || (e.Target == f.Id && (e.Phase == Phase.Windup || e.Fire != null)) || f.Incoming.Exists(s => s.From == e.Id);
+    /// <summary>How many others on its side are aiming at an enemy.</summary>
+    int AimingAt(Unit u, Unit e) { int n = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && o.Target == e.Id && o.Fights && Gap(o, e) <= o.S.Range + 4) n++; return n; }
+
+    /// <summary>Somebody it can hit from where it stands: its target if that will do, or else the nearest.</summary>
+    Unit? InReach(Unit u, Unit? t)
+    {
+        if (!u.Fights) return null; if (t != null && t.Alive && Sees(u, t) && CanHit(u, t)) return t; Unit? best = null; float bd = float.MaxValue; var seen = _seen[u.Team]; var gaps = Gaps(u);
+        for (int i = 0; i < gaps.Length; i++) { if (!(gaps[i] < bd)) continue; var e = seen[i]; if (e.Alive && (!e.S.Building || e.Fights) && CanHit(u, e)) { bd = gaps[i]; best = e; } } return best;
+    }
+
+    // ---------------------------------------------------------------- the pieces
+
+    bool HoldsWords(Unit u, Condition c, Unit? t)
+    {
+        float v = c.Value;
+        switch (c.Kind)
+        {
+            case Cond.EnemyNearSpot: foreach (var e in _seen[u.Team]) if (e.Alive && (c.Type == null || e.Looks == c.Type) && NearSpot(u, e) <= v) return true; return false;
+            case Cond.FarFromSpot: return u.SpotNearest <= v && Vector2.Distance(u.Pos, u.Place) > v;
+            case Cond.EnemyNearBase: if (!HasBase(u.Team)) return false; foreach (var e in _seen[u.Team]) if (e.Alive && (c.Type == null || e.Looks == c.Type) && NearBase(u.Team, e) <= v) return true; return false;
+            case Cond.FriendWithin: foreach (var o in Units) if (Mine(u, o, c.Type) && Gap(u, o) <= v) return true; return false;
+            case Cond.FriendAttacked: return FriendInTrouble(u, v, c.Type) != null;
+            case Cond.FewerOnTarget: return t != null && AimingAt(u, t) < v;
+            case Cond.TheyBackedOff: return Habit(u, false) >= v;
+            case Cond.TheyChased: return Habit(u, true) >= v;
+            case Cond.SquadFighting: return OthersFight(u) >= v;
+            case Cond.NoSquadFighting: return OthersFight(u) < 0;
+        }
+        return false;
+    }
+
+    /// <summary>The live value behind one of these conditions, in words.</summary>
+    string NowWords(Unit u, Condition c, Unit? t)
+    {
+        string Row(int n) => n == 0 ? "none so far" : n == 6 ? "6 or more in a row" : $"{n} in a row so far";
+        switch (c.Kind)
+        {
+            case Cond.EnemyNearSpot: return Closest(u, c.Type, false) is { } e ? $"the closest is {D(NearSpot(u, e))} from there" : "none in sight";
+            case Cond.FarFromSpot: { float d = Vector2.Distance(u.Pos, u.Place); return u.SpotNearest > c.Value ? $"it's {D(d)} away, but it hasn't been there yet" : $"it's {D(d)} from there"; }
+            case Cond.EnemyNearBase: return !HasBase(u.Team) ? "there is no base here" : Closest(u, c.Type, true) is { } b ? $"the closest is {D(NearBase(u.Team, b))} from it" : "none in sight";
+            case Cond.FriendWithin: return NearestFriend(u, c.Type) is { } f ? $"the nearest is {D(Gap(u, f))} away" : "there are none";
+            case Cond.FriendAttacked: return FriendInTrouble(u, c.Value, c.Type) is { } h ? $"one {D(Gap(u, h))} away is" : NearestFriend(u, c.Type) == null ? "there are none" : "nobody that near is";
+            case Cond.FewerOnTarget: return t == null ? "it has no target" : AimingAt(u, t) switch { 0 => "nobody else is", var n => $"{n} of the others" };
+            case Cond.TheyBackedOff: return Row(Habit(u, false));
+            case Cond.TheyChased: return Row(Habit(u, true));
+            case Cond.SquadFighting: { float s = OthersFight(u); return s < 0 ? "none is" : $"for {s:0.0} seconds so far"; }
+            case Cond.NoSquadFighting: return OthersFight(u) < 0 ? "none is" : "one is";
+        }
+        return "";
+    }
+
+    Unit? PickMore(Unit u, Rule r)
+    {
+        if (r.Do is Act.AimNearSpot or Act.AimNearBase) return Closest(u, null, r.Do == Act.AimNearBase);
+        Unit? best = null; float bs = float.MaxValue;
+        foreach (var e in _seen[u.Team])
+        {
+            if (!e.Alive || (e.S.Building && !e.Fights)) continue; float s = Gap(u, e) - (e.Id == u.Target ? 0.35f : 0); if (s >= bs) continue;
+            if (r.Do == Act.AimShared ? AimingAt(u, e) >= r.Value : !AttacksMy(u, e, r.Type)) continue;
+            bs = s; best = e;
+        }
+        return best;
+    }
+    /// <summary>Whether an enemy is attacking a friend nearby. Asked about its own kind, a unit counts itself as one of them.</summary>
+    bool AttacksMy(Unit u, Unit e, UnitKind? type) { foreach (var o in Units) if ((Mine(u, o, type) || (o == u && type == u.Kind)) && Gap(u, o) <= 14 && Attacks(e, o)) return true; return false; }
+
+    bool DoWords(Unit u, Rule r, Unit? t)
+    {
+        switch (r.Do)
+        {
+            // It never walks to anybody and never waits for the weapon, so whatever comes next goes on between shots.
+            case Act.ShootInRange: { if (u.Reload > 0 || InReach(u, t) is not { } e) return false; u.Target = e.Id; u.Fire = e; u.Aim = ShotAim.Straight; return true; }
+            case Act.BackToSpot:
+            {
+                float d = Vector2.Distance(u.Pos, u.Place); if (d < 0.7f) return false;
+                // Near enough, and a friend who has stopped is standing in the way.
+                if (d < 2.6f) foreach (var o in Units) if (o != u && o.Team == u.Team && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Place) < d) return false;
+                u.MoveTo = u.Place; return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- looking farther than the unit itself
+
+    /// <summary>Whether a rule is about more than the enemies around the unit, so that it counts even with nobody in sight. A guard whose work is done goes back.</summary>
+    public static bool SeesFar(Rule r) { if (r.Do == Act.BackToSpot) return true; foreach (var c in r.When) if (c.Kind is Cond.EnemyNearSpot or Cond.FarFromSpot or Cond.EnemyNearBase or Cond.FriendAttacked or Cond.SquadFighting or Cond.NoSquadFighting) return true; return false; }
+
+    static bool SeesFar(List<Rule> rules) { foreach (var r in rules) if (r.On && SeesFar(r)) return true; return false; }
+
+    // ---------------------------------------------------------------- keeping at it
+
+    Unit? Seen(Unit u, int id) => Get(id) is { } t && Sees(u, t) ? t : null;
+    static bool AboutTarget(Act a) => a is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank;
+    static void KeepAt(Unit u, Rule r, Part part, int i) { u.Keeping = r; u.KeepPart = part; u.KeepIndex = i; u.KeepLeft = r.For; u.KeepTarget = u.Target; }
+    /// <summary>
+    /// Carries on with the rule a unit is keeping up, whatever its conditions say by now. With nothing to do for a moment it stands its ground and
+    /// shoots whoever is in range, instead of going back to what the rule took it away from. False when a reflex it keeps up has nothing to do and there is an order to move.
+    /// </summary>
+    bool StillAt(Unit u)
+    {
+        var r = u.Keeping!; var t = Seen(u, u.KeepTarget);
+        if (u.KeepPart == Part.Reflexes) { if (u.Order.Kind is OrderKind.Move or OrderKind.Hold) return false; } // the reflexes were just read, and there was nothing to do
+        else if (Do(u, r, t)) { u.RulePart = u.KeepPart; u.RuleIndex = u.KeepIndex; return true; }
+        if (r.Do != Act.HoldStill && InReach(u, t) is { } e) { u.Target = e.Id; u.Fire = e; u.Aim = ShotAim.Straight; }
+        u.RulePart = u.KeepPart; u.RuleIndex = u.KeepIndex; return true;
+    }
+}
+
+public partial struct UnitFrame
+{
+    /// <summary>Seconds left of the rule it is keeping up, or zero.</summary>
+    public float Kept;
+    /// <summary>Where its player last sent it.</summary>
+    public Vector2 Spot;
+}

@@ -29,7 +29,7 @@ public static class ChallengeSolutions
 
     public static readonly Dictionary<string, Step[]> For = new()
     {
-        ["follow-the-ring"] = [new(0, 1, Challenges.FireAsYouGo(), Ring: true)],
+        ["follow-the-ring"] = [new(0, 1, Packages.FireAsYouGo(), Ring: true)],
         ["you-know-this-one"] = [new(0, 1, Packages.Kite(), Move: new(30, 24)), new(24, 1, LobberKiller)],
         ["nobody-gets-past"] = [new(0, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(0, 2, Gatekeeper, Move: new(9, 22), Stay: true), new(0, 3, Gatekeeper, Move: new(6.5f, 20), Stay: true), .. new[] { 15, 24, 34 }.SelectMany(t => new Step[] { new(t, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(t, 2, Gatekeeper, Move: new(9, 22), Stay: true) })],
         ["stop-thief"] = [new(0, 1, Packages.Kite()), new(0, 2, ThiefCatcher, Move: new(47, 22))],

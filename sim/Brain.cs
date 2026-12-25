@@ -8,6 +8,7 @@ public sealed partial class World
     {
         var near = NearestSeen(u, u.S.Sight + 2);
         if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
+        Notice(u, near);
         Watching?.Invoke(u, near);
         if (u.Helpless) { u.RuleIndex = u.AimIndex = -1; return; }
         // Never break off a shot already being aimed, except for a dodge reflex.
@@ -19,6 +20,7 @@ public sealed partial class World
         {
             if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
             if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); return; }
+            if (u.Keeping != null && StillAt(u)) return;
             if (near != null)
             {
                 if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
@@ -29,6 +31,8 @@ public sealed partial class World
                 }
                 else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && p.LeftAlone.Count > 0 && Run(u, p.LeftAlone, Part.LeftAlone, false)) return;
             }
+            // With nobody in sight, only the rules that look elsewhere count: at its spot, its base, its friends and the other squads.
+            else if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit ? SeesFar(p.Attack) && Run(u, p.Attack, Part.Attack, false, true) : u.Order.Kind == OrderKind.Idle && u.Job == 0 && SeesFar(p.LeftAlone) && Run(u, p.LeftAlone, Part.LeftAlone, false, true)) return;
         }
         else if (aiming) return;
         if (OwnTrade(u)) return;
@@ -101,24 +105,26 @@ public sealed partial class World
     // ---------------------------------------------------------------- packages
 
     /// <summary>Runs a rule list top to bottom. Aim rules set the target; the first Do rule that can act wins.</summary>
-    bool Run(Unit u, List<Rule> rules, Part part, bool aiming)
+    /// <param name="far">Nobody is in sight: skip rules that do not look elsewhere, until one that does has picked a target.</param>
+    bool Run(Unit u, List<Rule> rules, Part part, bool aiming, bool far = false)
     {
         Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null;
         bool aimed = target != null;
         target ??= Get(u.Target) is { } k && k.Team != u.Team && Sees(u, k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
         for (int i = 0; i < rules.Count; i++)
         {
-            var r = rules[i]; if (!r.On) continue;
+            var r = rules[i]; if (!r.On || (far && !SeesFar(r))) continue;
             if (r.IsAim && (aimed || aiming)) continue;
             if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) continue;
-            bool ok = true; foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
+            // A reflex it is keeping up goes on, whatever its conditions say by now.
+            bool ok = true; if (!ReferenceEquals(r, u.Keeping)) foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
             if (!ok) continue;
-            if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; u.AimIndex = i; } continue; }
+            if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; far = false; u.AimIndex = i; } continue; }
             if (target != null) u.Target = target.Id;
             if (Do(u, r, target))
             {
                 if (aiming) { u.Phase = Phase.Ready; u.Reload = 0; }
-                u.RulePart = part; u.RuleIndex = i; return true;
+                u.RulePart = part; u.RuleIndex = i; if (r.For > 0 && !ReferenceEquals(r, u.Keeping)) KeepAt(u, r, part, i); return true;
             }
         }
         // No Do rule applied, but the choice of target still holds for whatever the unit does by itself.
@@ -129,7 +135,7 @@ public sealed partial class World
     int Count(Unit u, float within, UnitKind? type, bool friends)
     {
         int n = 0;
-        if (friends) { foreach (int k in Around(u, within)) if (Units[k] is var o && o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) <= within) n++; return n; }
+        if (friends) { foreach (int k in Around(u, within)) if (Units[k] is var o && o != u && o.Team == u.Team && !o.S.Building && (type == null || o.Kind == type) && Gap(u, o) <= within) n++; return n; }
         var seen = _seen[u.Team]; var gaps = Gaps(u); for (int i = 0; i < gaps.Length; i++) if (gaps[i] <= within && seen[i] is var o && o.Alive && (type == null || o.Looks == type)) n++;
         return n;
     }
@@ -163,8 +169,8 @@ public sealed partial class World
             case Cond.TargetComingAtMe: return t != null && t.Vel != default && Vector2.Dot(Dir(t.Vel), Dir(u.Pos - t.Pos)) > 0.7f;
             case Cond.EnemiesSeen: return Count(u, c.Within, c.Type, false) >= v;
             case Cond.FewerEnemiesThan: return Count(u, c.Within, c.Type, false) < v;
-            case Cond.AlliesNear: return Count(u, c.Within, null, true) >= v;
-            case Cond.FewerAlliesThan: return Count(u, c.Within, null, true) < v;
+            case Cond.AlliesNear: return Count(u, c.Within, c.Type, true) >= v;
+            case Cond.FewerAlliesThan: return Count(u, c.Within, c.Type, true) < v;
             case Cond.WeOutnumber: return Ratio(u, c.Within) >= v;
             case Cond.TheyOutnumber: return Ratio(u, c.Within) <= 1 / MathF.Max(0.01f, v);
             case Cond.SurroundedOn: return t != null && Sides(t) >= v;
@@ -177,12 +183,12 @@ public sealed partial class World
             case Cond.FightingFor: return u.EngagedFor >= v;
             case Cond.NearWall: { var e = NearestSeen(u, 14); if (e == null) return false; var p = u.Pos + Dir(u.Pos - e.Pos) * v; return Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f); }
         }
-        return HoldsMore(u, c, t);
+        return HoldsMore(u, c, t) || HoldsWords(u, c, t);
     }
 
     Unit? PickAim(Unit u, Rule r)
     {
-        if (r.Do == Act.AimCrowd) return PickCrowd(u);
+        if (r.Do == Act.AimCrowd) return PickCrowd(u); if (r.Do >= Act.AimAttackers) return PickMore(u, r);
         if (r.Do == Act.AimWithSquad)
         {
             Unit? top = null; int tn = 0; var those = _seen[u.Team]; var gap = Gaps(u); var hunters = Hunters(u, 10);
@@ -281,7 +287,7 @@ public sealed partial class World
             }
             case Act.Continue: if (u.Order.Kind is OrderKind.Idle or OrderKind.Hold) return false; if (u.Order.Kind == OrderKind.AttackUnit) u.MoveTo = Get(u.Order.Target)?.Pos; else Walk(u); return true;
         }
-        return DoMore(u, r, t);
+        return DoMore(u, r, t) || DoWords(u, r, t);
     }
 
     /// <summary>Whether another shell than this one is about to land there.</summary>

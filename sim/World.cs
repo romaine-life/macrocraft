@@ -5,10 +5,10 @@ public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only e
 public enum Phase { Ready, Windup, Backswing }
 public enum ShotAim { Normal, Straight, Ahead }
 
-public struct Order { public OrderKind Kind; public Vector2 Point; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; public Package? Package; }
+public struct Order { public OrderKind Kind; public Vector2 Point; /* What was clicked, the same for the whole squad, while Point is this unit's own place. */ public Vector2 Spot; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; public Package? Package; }
 
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
-public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Overtime = false, Doctrine? Learn = null);
+public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Overtime = false, Doctrine? Learn = null, int Group = 0);
 
 public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
@@ -80,7 +80,7 @@ public sealed partial class World
     public Unit Spawn(UnitKind kind, int team, Vector2 pos, Package? pkg = null, float facing = 0)
     {
         var u = new Unit { Id = _nextId++, Team = team, Kind = kind, S = StatsFor(kind, team), Pos = Map.PushOut(pos, T[kind].Radius), Facing = facing, Hp = StatsFor(kind, team).Hp, Package = pkg, Coin = Rand() };
-        u.Prev = u.Start = u.Rally = u.Pos; Units.Add(u); _byId.Add(u); return u;
+        u.Prev = u.Start = u.Rally = u.Spot = u.Place = u.LookPos = u.Pos; Units.Add(u); _byId.Add(u); return u;
     }
     public Unit? Get(int id) => GetAny(id) is { Alive: true } u ? u : null;
     public Unit? GetAny(int id) => (uint)(id - 1) < (uint)_byId.Count ? _byId[id - 1] : null;
@@ -95,7 +95,7 @@ public sealed partial class World
         StepWaves();
         foreach (var c in _pending) { Log.Add((Tick, c)); Apply(c); }
         _pending.Clear();
-        if (Tick % 3 == 0) Look();
+        if (Tick % 3 == 0) { Look(); Habits(); }
         foreach (var u in Units) u.AttackersNow = 0;
         foreach (var u in Units) if (u.Phase == Phase.Windup || u.Fire != null) { var t = Get(u.Target); if (t != null && Gap(u, t) <= u.S.Range + 0.5f) t.AttackersNow++; }
         Deciding(true); foreach (var u in Units) { u.MoveTo = null; u.Fire = null; if (!u.S.Building) Decide(u); } Deciding(false);
@@ -141,6 +141,7 @@ public sealed partial class World
             foreach (var u in us) if (c.Queue && u.Order.Kind != OrderKind.Idle) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
             int now = c.Queue ? us.Count(u => u.Order.Kind == OrderKind.Idle) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
         }
+        if (c.Group > 0) { foreach (var u in us) u.Regrouped = c.Group; return; }
         if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
         int group = _nextGroup++;
         Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
@@ -152,8 +153,8 @@ public sealed partial class World
         foreach (var u in us)
         {
             if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
-            var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
-            var back = o; if (c.Loop) back.Point = !c.Queue || u.Order.Kind == OrderKind.Idle ? u.Pos : u.Queue.Count > 0 ? u.Queue[^1].Point : u.Order.Point;
+            var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
+            var back = o; if (c.Loop) back.Point = !c.Queue || u.Order.Kind == OrderKind.Idle ? u.Pos : u.Queue.Count > 0 ? u.Queue[^1].Point : u.Order.Point; back.Spot = back.Point;
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
             u.Queue.Clear(); u.Order = o; u.Job = 0; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
@@ -161,10 +162,11 @@ public sealed partial class World
             // A direct order always wins at once, even over a shot being aimed.
             if (u.Phase == Phase.Windup && c.Kind is OrderKind.Move or OrderKind.Idle) { u.Phase = Phase.Ready; u.Reload = 0; }
             if (c.Kind == OrderKind.AttackUnit) u.Target = c.Target;
+            Ordered(u, c.Kind);
         }
     }
 
-    static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; }
+    static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; u.Keeping = null; }
     void Finish(Unit u)
     {
         if (u.Order.Loop) u.Queue.Add(u.Order);
@@ -317,7 +319,7 @@ public sealed partial class World
     void Hurt(Unit t, Unit? by, float dmg, bool blocked)
     {
         if (!t.Alive) return;
-        t.Hp -= dmg; DamageBy[by?.Team ?? 1 - t.Team] += dmg;
+        t.Hp -= dmg; DamageBy[by?.Team ?? 1 - t.Team] += dmg; Struck(t, by);
         Events.Add(new(blocked ? EvKind.Blocked : EvKind.Hit, t.Pos, by?.Pos ?? t.Pos, t.Id, by?.Id ?? 0, dmg));
     }
     public readonly float[] DamageBy = new float[2];

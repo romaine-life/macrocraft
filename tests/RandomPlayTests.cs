@@ -13,7 +13,7 @@ public class RandomPlayTests
         var p = new Package { Name = $"Odd {r.Next(1000)}" }; UnitKind Kind() => Any(r, Enum.GetValues<UnitKind>());
         foreach (var part in Enum.GetValues<Part>()) for (int n = r.Next(5); n > 0; n--)
         {
-            var a = Any(r, Enum.GetValues<Act>()); var rule = RuleGuide.New(a); rule.Value = Value(r, RuleText.Acts[a]); rule.On = r.Next(8) > 0; if (r.Next(3) == 0) rule.Type = Kind();
+            var a = Any(r, Enum.GetValues<Act>()); var rule = RuleGuide.New(a); rule.Value = Value(r, RuleText.Acts[a]); rule.On = r.Next(8) > 0; if (r.Next(3) == 0) rule.Type = Kind(); if (RuleText.CanKeep(a) && r.Next(3) == 0) rule.For = Value(r, RuleText.Keep);
             for (int c = r.Next(3); c > 0; c--) { var k = Any(r, Enum.GetValues<Cond>()); var fresh = RuleGuide.New(k); fresh.Value = Value(r, RuleText.Conds[k]); fresh.Within = 1 + r.NextSingle() * 13; if (r.Next(3) == 0) fresh.Type = Kind(); rule.When.Add(fresh); } p[part].Add(rule);
         }
         return p;
@@ -22,7 +22,7 @@ public class RandomPlayTests
     static Command Order(Random r, World w, Package?[] packs)
     {
         var ours = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToList(); var ids = ours.Where(_ => r.Next(3) == 0).Append(r.Next(1, 90)).Where(id => w.GetAny(id) is not { Team: 1 }).ToArray(); var at = new Vector2(r.NextSingle() * 70 - 5, r.NextSingle() * 50 - 5);
-        if (r.Next(4) == 0) return new(0, OrderKind.Idle, ids, Queue: r.Next(3) == 0, SetsPackage: true, Package: Any(r, packs)); int target = r.Next(3) == 0 ? r.Next(1, 90) : w.Units.Count == 0 ? 0 : Any(r, w.Units).Id;
+        if (r.Next(4) == 0) return new(0, OrderKind.Idle, ids, Queue: r.Next(3) == 0, SetsPackage: true, Package: Any(r, packs)); if (r.Next(12) == 0) return new(0, OrderKind.Idle, ids, Group: r.Next(1, 9)); int target = r.Next(3) == 0 ? r.Next(1, 90) : w.Units.Count == 0 ? 0 : Any(r, w.Units).Id;
         return new(0, Any(r, Enum.GetValues<OrderKind>()), ids, at, target, r.Next(3) == 0, Loop: r.Next(6) == 0);
     }
 

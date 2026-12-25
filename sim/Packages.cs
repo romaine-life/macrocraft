@@ -56,7 +56,7 @@ public static partial class Packages
     };
 
     /// <summary>Everything the player owns once editing is unlocked.</summary>
-    public static List<Package> Starter() => new() { Kite(), Press(), Encircle(), Sidestep(), Bombard(), Headhunter(), Bulwark(), LooseOrder(), RollIn(), HookAndHaul(), PatchUp(), Blackout() };
+    public static List<Package> Starter() => [Kite(), Press(), FireAsYouGo(), Encircle(), Sidestep(), Bombard(), Headhunter(), Bulwark(), LooseOrder(), RollIn(), HookAndHaul(), PatchUp(), Blackout(), .. IdeasShipped()];
 
     // ---- the enemy's
 

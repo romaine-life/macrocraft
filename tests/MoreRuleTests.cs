@@ -1,0 +1,247 @@
+using System.Numerics; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions;
+
+/// <summary>Rule pieces about places, friends, shared targets, habits and squads, and rules that are kept up for a while.</summary>
+public class MoreRuleTests(ITestOutputHelper log)
+{
+    static readonly Package Statue = new() { Name = "Statue", Reflexes = { new(Act.HoldStill) } };
+    static World Field(float w = 60, float h = 40) => new(new Map(w, h, []), new Tuning()) { TimeLimit = 9999 };
+    static Unit Us(World w, float x, float y, UnitKind k = UnitKind.Rifle, Package? p = null) => w.Spawn(k, 0, new(x, y), p);
+    static Unit Foe(World w, float x, float y, UnitKind k = UnitKind.Rifle, Package? p = null) => w.Spawn(k, 1, new(x, y), p ?? Statue, MathF.PI);
+    static void Run(World w, float seconds) { for (int i = 0; i < seconds * World.Rate; i++) w.Step(); }
+    static Rule R(Act a, float v = 0, params Condition[] c) => new(a, c) { Value = v };
+    static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
+    static Package Do(params Rule[] r) => new() { Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
+    static void Send(World w, Unit u, OrderKind k, Vector2 at, int target = 0) => w.Issue(new(u.Team, k, [u.Id], at, target));
+    static bool Fits(World w, Unit u, Cond k, float v = 0, UnitKind? t = null, float within = 0)
+    {
+        u.Package = new() { Reflexes = { R(Act.HoldStill, 0, new Condition(k, v, t, within)) } }; u.Phase = Phase.Ready; w.Step(); return u.RulePart == Part.Reflexes && u.RuleIndex == 0;
+    }
+    static float From(Unit u, float x, float y) => Vector2.Distance(u.Pos, new(x, y));
+
+    // ---------------------------------------------------------------- places
+
+    [Fact] public void AnEnemyNearWhereItWasSent()
+    {
+        var w = Field(); var u = Us(w, 5, 20); var f = Foe(w, 30, 20); w.NoFog = true;
+        Assert.False(Fits(w, u, Cond.EnemyNearSpot, 8)); // never sent anywhere: the spot is where it started
+        Send(w, u, OrderKind.Move, new(25, 20)); Assert.True(Fits(w, u, Cond.EnemyNearSpot, 8)); Assert.False(Fits(w, u, Cond.EnemyNearSpot, 4)); Assert.True(Fits(w, u, Cond.EnemyNearSpot, 8, UnitKind.Rifle)); Assert.False(Fits(w, u, Cond.EnemyNearSpot, 8, UnitKind.Lobber));
+        // Told to stop, it has been sent to where it stands.
+        Send(w, u, OrderKind.Idle, default); Assert.False(Fits(w, u, Cond.EnemyNearSpot, 8));
+        // Told to attack somebody, the spot is where that enemy stood.
+        Send(w, u, OrderKind.AttackUnit, default, f.Id); Assert.True(Fits(w, u, Cond.EnemyNearSpot, 1));
+    }
+
+    [Fact] public void AWholeSquadSharesOneSpotButEachHasItsOwnPlace()
+    {
+        var w = Field(); var us = Enumerable.Range(0, 9).Select(i => Us(w, 5 + i % 3, 20 + i / 3)).ToList(); w.Issue(new(0, OrderKind.Move, us.Select(u => u.Id).ToArray(), new(20, 20))); w.Step();
+        Assert.All(us, u => Assert.Equal(new Vector2(20, 20), u.Spot)); Assert.Equal(9, us.Select(u => u.Place).Distinct().Count()); Run(w, 9); Assert.All(us, u => Assert.True(Vector2.Distance(u.Pos, u.Place) < .5f));
+    }
+
+    [Fact] public void StrayingOnlyCountsOnceItHasBeenThere()
+    {
+        var w = Field(); var u = Us(w, 5, 20); Send(w, u, OrderKind.Attack, new(20, 20)); w.Step(); Assert.False(Fits(w, u, Cond.FarFromSpot, 6));
+        u.Package = null; Run(w, 6); Assert.True(From(u, 20, 20) < 1); Assert.False(Fits(w, u, Cond.FarFromSpot, 6)); u.Package = null; u.Pos = new(28, 20); Assert.True(Fits(w, u, Cond.FarFromSpot, 6)); Assert.False(Fits(w, u, Cond.FarFromSpot, 9));
+    }
+
+    [Fact] public void ALeash()
+    {
+        // The runner never fights back and keeps running. Without the leash the brawler follows it across the map.
+        float Chases(bool leash)
+        {
+            var w = Field(90); w.NoFog = true; var p = leash ? Do(R(Act.BackToSpot, 0, C(Cond.FarFromSpot, 8)), R(Act.Shoot)) : Do(R(Act.Shoot)); p.Attack[0].For = leash ? 3 : 0; var u = Us(w, 20, 20, UnitKind.Brawler, p); var f = w.Spawn(UnitKind.Runner, 1, new(23, 20));
+            Send(w, u, OrderKind.Attack, new(20.5f, 20)); float far = 0; for (int i = 0; i < 400; i++) { if (i % 10 == 0) Send(w, f, OrderKind.Move, new(MathF.Min(85, u.Pos.X + 4), 20)); w.Step(); far = MathF.Max(far, From(u, 20, 20)); } return far;
+        }
+        Assert.True(Chases(false) > 25); Assert.InRange(Chases(true), 7, 12);
+    }
+
+    [Fact] public void BackToWhereItWasSent()
+    {
+        var w = Field(); var u = Us(w, 5, 20, p: Do(R(Act.BackToSpot))); Foe(w, 30, 32); w.NoFog = true; Send(w, u, OrderKind.Move, new(15, 20)); Run(w, 5); Assert.Equal(OrderKind.Idle, u.Order.Kind);
+        u.Pos = new(22, 20); Assert.True(From(u, 30, 32) > 14); Run(w, 4); Assert.True(From(u, 15, 20) < .8f); Assert.Equal(-1, u.RuleIndex); // it goes back with nobody in sight, and once there the rule has nothing to do
+    }
+
+    [Fact] public void TheBase()
+    {
+        var w = Field(); w.NoFog = true; var u = Us(w, 50, 20); var f = Foe(w, 12, 20); Assert.False(Fits(w, u, Cond.EnemyNearBase, 20)); // no base here
+        w.Spawn(UnitKind.Depot, 0, new(5, 20)); float gap = 7 - w.T[UnitKind.Depot].Radius - f.S.Radius; Assert.True(Fits(w, u, Cond.EnemyNearBase, gap + .1f)); Assert.False(Fits(w, u, Cond.EnemyNearBase, gap - .1f)); Assert.False(Fits(w, u, Cond.EnemyNearBase, 20, UnitKind.Lobber));
+    }
+
+    [Fact] public void GuardsComeHomeFromFarAway()
+    {
+        // Nobody is in sight of the guard itself, so an ordinary rule would not even be read.
+        var w = Field(); w.Spawn(UnitKind.Depot, 0, new(5, 20)); Us(w, 8, 24, UnitKind.Rifle, Statue); var p = Do(R(Act.AimNearBase, 0, C(Cond.EnemyNearBase, 10)), R(Act.Shoot, 0, C(Cond.EnemyNearBase, 10))); var u = Us(w, 40, 20, UnitKind.Rifle, p); Run(w, 1); Assert.Equal(40, u.Pos.X, .1f);
+        var f = Foe(w, 12, 20); f.Hp = 30; Run(w, 1); Assert.True(u.Pos.X < 39); Assert.Equal(1, u.RuleIndex); Run(w, 15); Assert.False(f.Alive); Assert.Equal(-1, u.RuleIndex);
+    }
+
+    // ---------------------------------------------------------------- friends and shared targets
+
+    [Fact] public void FriendsByKind()
+    {
+        var w = Field(); var u = Us(w, 10, 20); var l = Us(w, 14, 20, UnitKind.Lobber); Us(w, 10, 22); float gap = World.Gap(u, l);
+        Assert.True(Fits(w, u, Cond.FriendWithin, gap + .1f, UnitKind.Lobber)); Assert.False(Fits(w, u, Cond.FriendWithin, gap - .1f, UnitKind.Lobber)); Assert.True(Fits(w, u, Cond.FriendWithin, gap - .1f)); Assert.False(Fits(w, u, Cond.FriendWithin, 14, UnitKind.Medic));
+        Assert.True(Fits(w, u, Cond.AlliesNear, 2, null, 9)); Assert.False(Fits(w, u, Cond.AlliesNear, 2, UnitKind.Lobber, 9)); Assert.True(Fits(w, u, Cond.FewerAlliesThan, 2, UnitKind.Lobber, 9)); Assert.False(Fits(w, l, Cond.FriendWithin, 14, UnitKind.Lobber)); // it is not its own friend
+    }
+
+    [Fact] public void AFriendUnderAttack()
+    {
+        var w = Field(); var u = Us(w, 10, 20); var l = Us(w, 14, 20, UnitKind.Lobber); l.Hp = 9999; Send(w, u, OrderKind.Hold, default); Send(w, l, OrderKind.Hold, default); Assert.False(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber)); var b = w.Spawn(UnitKind.Brawler, 1, new(16, 20)); Run(w, 1.5f);
+        Assert.True(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber)); Assert.True(Fits(w, u, Cond.FriendAttacked, 8)); Assert.False(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Medic)); Assert.False(Fits(w, u, Cond.FriendAttacked, 2, UnitKind.Lobber));
+        b.Hp = 0; Run(w, 1); Assert.True(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber)); Run(w, 2); Assert.False(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber));
+    }
+
+    [Fact] public void AimsAtWhoeverAttacksTheLobbers()
+    {
+        var w = Field(); var l = Us(w, 14, 24, UnitKind.Lobber, Statue); l.Hp = 9999; var u = Us(w, 10, 20, p: Do(R(Act.AimAttackers) is var r ? new Rule(r.Do) { Type = UnitKind.Lobber } : r, R(Act.AimNearest), R(Act.HoldStill)));
+        var near = Foe(w, 13, 18); w.Step(); w.Step(); Assert.Equal(near.Id, u.Target); Assert.Equal(1, u.AimIndex); // nobody is hurting the lobber yet
+        var b = w.Spawn(UnitKind.Brawler, 1, new(15, 25)); Run(w, 1); Assert.Equal(b.Id, u.Target); Assert.Equal(0, u.AimIndex);
+    }
+
+    [Fact] public void NoMoreThanFourOnOne()
+    {
+        var w = Field(); var us = Enumerable.Range(0, 12).Select(i => Us(w, 10 + i % 2, 14 + i, p: Do(R(Act.AimShared, 4), R(Act.HoldStill)))).ToList(); foreach (var u in us) Send(w, u, OrderKind.Attack, new(30, 20)); for (int i = 0; i < 3; i++) Foe(w, 15, 17 + i * 3); Run(w, 1);
+        Assert.Equal([4, 4, 4], us.GroupBy(u => u.Target).Select(g => g.Count()).Order()); Assert.All(us, u => Assert.True(Fits(w, u, Cond.FewerOnTarget, 4))); Assert.False(Fits(w, us[0], Cond.FewerOnTarget, 3));
+    }
+
+    // ---------------------------------------------------------------- shooting on the way
+
+    [Fact] public void FiresOnTheWay()
+    {
+        (float X, float Dealt) Walk(Package? p) { var w = Field(); var u = Us(w, 5, 20, p: p); var f = Foe(w, 14, 23); f.Hp = 9999; Send(w, u, OrderKind.Move, new(40, 20)); Run(w, 5); return (u.Pos.X, w.DamageBy[0]); }
+        var plain = Walk(null); var fire = Walk(new() { Reflexes = { R(Act.ShootInRange, 0, C(Cond.WeaponReady)) } }); var bare = Walk(new() { Reflexes = { R(Act.ShootInRange) } });
+        Assert.Equal(0, plain.Dealt); Assert.True(fire.Dealt >= 30); Assert.InRange(fire.X, plain.X * .7f, plain.X * .97f);
+        Assert.Equal(fire, bare); // it never waits for the weapon, so forgetting the condition does no harm
+    }
+
+    [Fact] public void ShootingInRangeNeverWalksUpToAnybody()
+    {
+        var w = Field(); var u = Us(w, 5, 20, p: Do(R(Act.ShootInRange), R(Act.HoldStill))); var f = Foe(w, 13, 20); Send(w, u, OrderKind.Attack, new(40, 20)); Run(w, 2); Assert.Equal(5, u.Pos.X, .1f); Assert.Equal(1, u.RuleIndex);
+        f.Pos = new(9.5f, 20); Run(w, 2); Assert.True(f.Hp < f.S.Hp); Assert.Equal(5, u.Pos.X, .1f);
+    }
+
+    // ---------------------------------------------------------------- keeping at it
+
+    static (World W, Unit U, Unit F) Retreat(float keep)
+    {
+        var w = Field(); var rule = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); rule.For = keep; var u = Us(w, 25, 20, p: Do(rule, R(Act.Shoot))); u.Hp = 9999; var f = Foe(w, 27, 20, UnitKind.Brawler); f.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); return (w, u, f);
+    }
+
+    [Fact] public void AUnitThatLeavesStaysAway()
+    {
+        var (w, u, f) = Retreat(0); Run(w, 2); Assert.True(World.Gap(u, f) < 5.2f); // without it, it turns round as soon as it is clear
+        (w, u, f) = Retreat(3); float far = 0; for (int i = 0; i < 2.8f * World.Rate; i++) { w.Step(); Assert.Equal(0, u.RuleIndex); Assert.NotNull(u.Keeping); far = MathF.Max(far, World.Gap(u, f)); } Assert.True(far > 7.5f); Run(w, .4f); Assert.Null(u.Keeping); Run(w, 1.5f); Assert.Equal(1, u.RuleIndex); Assert.True(World.Gap(u, f) < 6);
+    }
+
+    [Fact] public void KeepsItsTimeEvenOutOfSight()
+    {
+        var (w, u, f) = Retreat(6); Run(w, 1); f.Pos = new(55, 35); Run(w, 1); Assert.Null(w.SeenBy(0).FirstOrDefault()); Assert.NotNull(u.Keeping); Assert.Equal(0, u.RuleIndex); float x = u.Pos.X; Run(w, 1); Assert.Equal(x, u.Pos.X, .01f); // it waits there instead of walking back
+        Run(w, 4); Assert.Null(u.Keeping); Assert.True(u.Pos.X > x);
+    }
+
+    [Fact] public void WhatBreaksIt()
+    {
+        var (w, u, _) = Retreat(8); Assert.NotNull(u.Keeping); Send(w, u, OrderKind.Move, new(10, 30)); w.Step(); Assert.Null(u.Keeping); // a new order
+        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Idle, [u.Id], SetsPackage: true, Package: Packages.Press())); w.Step(); Assert.Null(u.Keeping); // a new package
+        (w, u, _) = Retreat(8); w.Issue(new(0, OrderKind.Attack, [u.Id], new(5, 5), Queue: true)); w.Step(); Assert.NotNull(u.Keeping); // an order for later does not
+        (w, u, _) = Retreat(8); var j = w.Spawn(UnitKind.Jammer, 1, u.Pos + new Vector2(0, 2)); w.Issue(new(1, OrderKind.Ability, [j.Id])); Run(w, 1.5f); if (u.Jammed) Assert.Null(u.Keeping); // a jammer
+    }
+
+    [Fact] public void AChargeIsACommitmentToOneTarget()
+    {
+        var w = Field(); var charge = R(Act.Shoot, 0, C(Cond.TargetWithin, 5)); charge.For = 6; var u = Us(w, 20, 20, UnitKind.Brawler, Do(R(Act.AimNearest), charge, R(Act.HoldStill))); u.Hp = 9999; var a = Foe(w, 24, 20); a.Hp = 9999; Send(w, u, OrderKind.Attack, new(50, 20)); w.Step(); Assert.Equal(a.Id, u.Target); Assert.NotNull(u.Keeping);
+        var b = Foe(w, 22, 21.5f); a.Pos = new(29, 20); Run(w, 1); Assert.Equal(a.Id, u.Target); Assert.Equal(1, u.RuleIndex); // someone nearer turned up and the target got away, and it still goes for the first
+        a.Hp = 0; w.Step(); w.Step(); Assert.Equal(b.Id, u.Target); // it is over when the target dies
+    }
+
+    [Fact] public void AReflexInterruptsOnlyForAMoment()
+    {
+        var w = Field(); var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 4; var p = Do(back, R(Act.Shoot)); p.Reflexes.Add(R(Act.HoldStill, 0, C(Cond.HealthBelow, 50))); var u = Us(w, 25, 20, p: p); var f = Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Attack, new(50, 20)); Run(w, .5f); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex));
+        float left = u.KeepLeft; u.Hp = u.S.Hp * .3f; Run(w, .5f); Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex)); Assert.Equal(left - .5f, u.KeepLeft, .05f); u.Hp = u.S.Hp; w.Step(); w.Step(); Assert.Equal((Part.Attack, 0), (u.RulePart, u.RuleIndex));
+    }
+
+    [Fact] public void AKeptReflexGoesOnWhileMoving()
+    {
+        var back = R(Act.BackAway, 9, C(Cond.EnemyWithin, 2)); back.For = 3; var w = Field(); var u = Us(w, 25, 20, p: new() { Reflexes = { back } }); u.Hp = 9999; var f = Foe(w, 27, 20, UnitKind.Brawler); Send(w, u, OrderKind.Move, new(50, 20)); Run(w, 2.5f); Assert.True(u.Pos.X < 21); Assert.Equal((Part.Reflexes, 0), (u.RulePart, u.RuleIndex));
+        f.Hp = 0; Run(w, .3f); Assert.True(u.Vel.X > 0); // with nobody left to back away from, the order goes on at once
+    }
+
+    // ---------------------------------------------------------------- squads
+
+    [Fact] public void OneSquadWaitsForTheOther()
+    {
+        var w = Field(); w.NoFog = true; var a = Us(w, 20, 10); var b = Us(w, 20, 30); a.Tag = 1; b.Tag = 2; a.Hp = 9999; var f = Foe(w, 23, 10, UnitKind.Brawler, Packages.Chaser()); f.Hp = 9999;
+        Assert.True(Fits(w, b, Cond.NoSquadFighting)); Assert.False(Fits(w, b, Cond.SquadFighting, .5f)); Run(w, 2);
+        Assert.False(Fits(w, b, Cond.NoSquadFighting)); Assert.True(Fits(w, b, Cond.SquadFighting, 1)); Assert.False(Fits(w, b, Cond.SquadFighting, 5)); Assert.True(Fits(w, a, Cond.NoSquadFighting)); // its own fight does not count
+        Run(w, 4); Assert.True(Fits(w, b, Cond.SquadFighting, 5)); f.Hp = 0; Run(w, 1); Assert.False(Fits(w, b, Cond.NoSquadFighting)); Run(w, 2); Assert.True(Fits(w, b, Cond.NoSquadFighting));
+    }
+
+    [Fact] public void SquadsAreTheGroupsThePlayerMade()
+    {
+        var w = Field(); var us = Enumerable.Range(0, 4).Select(i => Us(w, 20 + i, 10)).ToList(); Assert.Single(us.Select(u => u.SquadKey).Distinct()); w.Issue(new(0, OrderKind.Idle, [us[0].Id, us[1].Id], Group: 3)); var order = us[0].Order; w.Step(); Assert.Equal([3, 3], us.Take(2).Select(u => u.SquadKey)); Assert.NotEqual(3, us[2].SquadKey); Assert.Equal(order, us[0].Order);
+        // Blocks of enemies that arrive separately are separate squads.
+        var s = new Scenario { Squads = { new(1, UnitKind.Rifle, 3, 10, 10), new(1, UnitKind.Rifle, 3, 10, 20), new(0, UnitKind.Rifle, 3, 30, 10) { Group = 1 }, new(0, UnitKind.Lobber, 3, 30, 14) { Group = 1 } } }.Build(new Tuning()); Assert.Equal(2, s.Units.Where(u => u.Team == 1).Select(u => u.SquadKey).Distinct().Count()); Assert.Single(s.Units.Where(u => u.Team == 0).Select(u => u.SquadKey).Distinct());
+    }
+
+    // ---------------------------------------------------------------- habits
+
+    /// <summary>A person who steps up to the brawlers, steps back, and does that as often as asked.</summary>
+    static void StepBack(World w, Unit[] mine, Unit foe, int times)
+    {
+        for (int k = 0; k < times; k++) { foreach (var u in mine) Send(w, u, OrderKind.Move, new(foe.Pos.X - 4.5f, u.Pos.Y)); Run(w, .9f); foreach (var u in mine) Send(w, u, OrderKind.Move, new(foe.Pos.X - 12, u.Pos.Y)); Run(w, .9f); }
+    }
+
+    [Fact] public void BackingAwayInARow()
+    {
+        var w = Field(); var mine = Enumerable.Range(0, 4).Select(i => Us(w, 20, 18 + i)).ToArray(); var foe = Foe(w, 30, 20); foe.Hp = 9999; int Row() => mine.Max(u => u.Backed);
+        StepBack(w, mine, foe, 1); Assert.Equal(1, Row()); StepBack(w, mine, foe, 1); Assert.Equal(2, Row()); Assert.False(Fits(w, foe, Cond.TheyBackedOff, 3)); StepBack(w, mine, foe, 1); Assert.Equal(3, Row());
+        foreach (var u in mine) Send(w, u, OrderKind.Move, new(foe.Pos.X - 4, u.Pos.Y)); Run(w, 1.5f); Assert.True(Fits(w, foe, Cond.TheyBackedOff, 3)); foe.Package = Statue; Run(w, 2.5f); Assert.Equal(0, Row()); Assert.False(Fits(w, foe, Cond.TheyBackedOff, 1)); // this time they stayed
+    }
+
+    [Fact] public void ChasingInARow()
+    {
+        // We step back again and again. The brawler comes along each time, until it is told to stay.
+        var w = Field(80); var u = Us(w, 50, 20); u.Hp = 9999; var f = w.Spawn(UnitKind.Brawler, 1, new(53, 20), Packages.Chaser()); f.Hp = 9999; Send(w, f, OrderKind.Attack, new(5, 20));
+        for (int k = 1; k <= 3; k++) { Send(w, u, OrderKind.Move, u.Pos - new Vector2(2.5f, 0)); Run(w, 1); Assert.Equal(k, f.Chased); Send(w, u, OrderKind.Idle, default); Run(w, .5f); } Assert.True(Fits(w, u, Cond.TheyChased, 3)); Assert.False(Fits(w, u, Cond.TheyChased, 4));
+        u.Package = null; Send(w, f, OrderKind.Hold, default); Send(w, u, OrderKind.Move, u.Pos - new Vector2(6, 0)); Run(w, 1.5f); Assert.Equal(0, f.Chased);
+    }
+
+    [Fact] public void OnlyWhatWasSeenCounts()
+    {
+        var w = Field(); var foe = Foe(w, 45, 20); var u = Us(w, 5, 20); for (int k = 0; k < 4; k++) { Send(w, u, OrderKind.Move, new(9, 20)); Run(w, 1); Send(w, u, OrderKind.Move, new(5, 20)); Run(w, 1); } Assert.Equal(0, u.Backed); // it danced, but nobody was near enough to see
+    }
+
+    [Fact] public void HabitsAreForgotten() { var w = Field(); var mine = new[] { Us(w, 20, 20) }; var foe = Foe(w, 30, 20); StepBack(w, mine, foe, 3); Assert.Equal(3, mine[0].Backed); Send(w, mine[0], OrderKind.Move, new(18, 20)); Run(w, w.T.HabitForget + 1); Assert.False(Fits(w, foe, Cond.TheyBackedOff, 1)); }
+
+    /// <summary>
+    /// The bait, done by hand. These brawlers stop chasing and walk home for four seconds once the other side has backed away three times in a row. A
+    /// person with rifles steps back that often on purpose, goes after them the moment they turn round, and does it all again when they come back.
+    /// </summary>
+    (int Left, float Free, float Taken) Bait(int steps, bool habit)
+    {
+        var w = Field(80); w.TimeLimit = 60; var home = R(Act.BackToSpot, 0, C(Cond.TheyBackedOff, 3)); home.For = 4; var p = habit ? Do(R(Act.AimNearest), home, R(Act.Shoot)) : Do(R(Act.AimNearest), R(Act.Shoot));
+        var mine = Enumerable.Range(0, 7).Select(i => Us(w, 34, 17 + i)).ToList(); var foes = Enumerable.Range(0, 5).Select(i => w.Spawn(UnitKind.Brawler, 1, new(46, 17 + i), p, MathF.PI)).ToList(); w.Issue(new(1, OrderKind.Attack, foes.Select(f => f.Id).ToArray(), new(44, 20)));
+        void All(OrderKind k, Vector2 at) => w.Issue(new(0, k, mine.Where(u => u.Alive).Select(u => u.Id).ToArray(), at)); int done = 0, next = 0, leaving = 0; float free = 0, taken = 0; bool after = false;
+        while (w.Winner < 0)
+        {
+            var us = mine.Where(u => u.Alive).ToList(); var them = foes.Where(f => f.Alive).ToList(); float gap = them.SelectMany(f => us.Select(u => World.Gap(u, f))).DefaultIfEmpty(99).Min(); var at = us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / Math.Max(1, us.Count); leaving = them.Count > 0 && them.Average(f => f.Vel.X) > 1 ? leaving + 1 : 0;
+            if (w.Tick >= next && done < steps && gap < 5) { All(OrderKind.Move, at - new Vector2(2.4f, 0)); done++; next = w.Tick + 33; } // one step back takes a second, with a breath in between
+            else if (!after && done >= steps && (leaving > 8 || w.Tick >= next)) { All(OrderKind.Attack, new(44, 20)); after = true; } // it takes a person a moment to see them turn
+            else if (after && steps > 0 && leaving == 0 && gap < 3.5f && w.Tick > next + 90) { done = 0; after = false; next = w.Tick; }
+            float ours = w.DamageBy[0], theirs = w.DamageBy[1]; w.Step(); if (them.Any(f => f.Alive) && them.Where(f => f.Alive).All(f => f.Keeping != null)) { free += w.DamageBy[0] - ours; taken += w.DamageBy[1] - theirs; }
+        }
+        log.WriteLine($"{steps} steps back, brawlers {(habit ? "with" : "without")} the rule: {mine.Count(u => u.Alive)} of 7 rifles and {foes.Count(f => f.Alive)} of 5 brawlers left, {free:0} damage dealt and {taken:0} taken while they walked home"); return (mine.Count(u => u.Alive), free, taken);
+    }
+
+    [Fact] public void APatternCanBeFedOnPurposeAndThenBroken()
+    {
+        var baited = Bait(3, true); Assert.True(baited.Free > 80); Assert.Equal(0, baited.Taken); Assert.True(baited.Left >= 5); // they turn their backs, and pay for it
+        Assert.True(Bait(2, true).Left <= 2); Assert.True(Bait(0, true).Left <= 2); Assert.True(Bait(3, false).Left <= 2); // too few steps, a plain fight, or brawlers who don't care, and the rifles lose
+    }
+
+    [Fact] public void ThePiecesSurviveSharingAndSaving()
+    {
+        var p = new Package { Name = "All of them" }; foreach (var c in Enum.GetValues<Cond>().Where(c => c != Cond.Always)) { var r = R(Act.BackAway, 6, RuleGuide.New(c)); r.For = 2.5f; p.Attack.Add(r); if (p.Attack.Count == 38) break; }
+        foreach (var a in Enum.GetValues<Act>()) { var r = RuleGuide.New(a); if (RuleText.CanKeep(a)) r.For = 4; p.LeftAlone.Add(r); } var (q, problem) = ShareText.Read(ShareText.Write(p)); Assert.True(q != null, problem); Assert.Equal(p.ToJson(), q!.ToJson()); Assert.Equal(p.ToJson(), Package.FromJson(p.ToJson()).ToJson()); Assert.Equal(p.ToJson(), p.Clone().ToJson());
+        // An action with nothing to keep up never gets a time, whatever the text says.
+        var odd = new Package { Attack = { new Rule(Act.Dodge) { For = 5 }, new Rule(Act.AimNearest) { For = 5 } } }; Assert.All(ShareText.Read(ShareText.Write(odd)).Package!.Attack, r => Assert.Equal(0, r.For));
+    }
+}

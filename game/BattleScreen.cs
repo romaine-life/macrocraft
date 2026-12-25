@@ -226,7 +226,7 @@ public partial class BattleScreen : Node3D
     public float Glow(string id) => _touched.TryGetValue(id, out ulong t) ? Math.Max(0, 1 - (Time.GetTicksMsec() - t) / 220f) : 0;
 
     /// <summary>Distances to draw on the ground this frame, because the player is reading about them.</summary>
-    public readonly List<(float Far, Color Tint)> Rulers = new();
+    public readonly List<(float Far, Color Tint)> Rulers = new(), SpotRulers = new();
 
     // Never amber, blue or orange: those mean "look here", ours and theirs.
     static readonly Color[] Tints = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")]; public static readonly Color NoPackage = new("93a1ac");

@@ -69,9 +69,10 @@ public sealed partial class World
             var p = new Vector2(s.X + (row - (rows - 1) / 2f) * gap * (s.Team == 0 ? -1 : 1), s.Y + (col - (inRow - 1) / 2f) * gap);
             if (_jitter > 0) p += new Vector2(Rand() - .5f, Rand() - .5f) * 2 * _jitter;
             var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI);
-            u.Tag = s.Group; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
+            u.Tag = s.Group; u.Arrived = _arrivals; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
             Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
         }
+        _arrivals++;
         if (s.Group > 0) { if (!StartGroups.TryGetValue(s.Group, out var g)) StartGroups[s.Group] = g = new(); g.AddRange(ids); }
         if (s.Attack != null) _waves.Add((Tick + (int)((s.Delay + (_jitter > 0 ? Rand() * _jitter : 0)) * Rate), s, ids.ToArray()));
     }

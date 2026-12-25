@@ -23,7 +23,7 @@ public partial class Overlay : Control
             if (rules && (!any || sel) && Words.Doing(u, _b.World.T) is { Length: > 0 } does) Says(p, does, u.Team);
         }
         foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, team == 0 ? new("cfe4fa") : new("ffd0be"));
-        Rings(); if (!_b.Over || _b.Replaying) Trouble(blink);
+        Rings(); SpotRings(); if (!_b.Over || _b.Replaying) Trouble(blink);
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .09f }); DrawRect(r, Ui.Good with { A = .9f }, false, 1.5f); }
         if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : Ui.Good);
     }

@@ -12,7 +12,7 @@ public static class Genes
     static readonly Cond[] Conds = Enum.GetValues<Cond>().Where(c => c != Cond.Always).ToArray();
     // The pieces that matter most often come up more often; nothing is left out.
     static readonly Cond[] Common = [Cond.Reloading, Cond.WeaponReady, Cond.EnemyWithin, Cond.NoEnemyWithin, Cond.TargetIs, Cond.TargetWithin, Cond.HealthBelow, Cond.EnemiesSeen];
-    static readonly Act[] Aims = Enum.GetValues<Act>().Where(a => a <= Act.AimFinishable).ToArray(), Dos = Enum.GetValues<Act>().Where(a => a > Act.AimFinishable).ToArray();
+    static readonly Act[] Aims = Enum.GetValues<Act>().Where(a => new Rule(a).IsAim).ToArray(), Dos = Enum.GetValues<Act>().Where(a => !new Rule(a).IsAim).ToArray();
     static readonly Act[] CommonDos = [Act.Shoot, Act.BackAway, Act.Chase, Act.Surround, Act.Spread, Act.HoldStill, Act.ShootAhead];
 
     static T Pick<T>(Random r, IReadOnlyList<T> l) => l[r.Next(l.Count)];
@@ -21,13 +21,15 @@ public static class Genes
 
     static Condition Condition(Random r)
     {
-        var k = r.Next(3) > 0 ? Pick(r, Common) : Pick(r, Conds); var i = RuleText.Conds[k]; bool typed = i.Text.Contains("{t}") || i.Text.Contains("{ts}");
+        var k = r.Next(3) > 0 ? Pick(r, Common) : Pick(r, Conds); var i = RuleText.Conds[k]; bool typed = RuleText.HasKind(i);
         return new(k, Num(r, i), typed && (k == Cond.TargetIs || r.Next(3) > 0) ? Pick(r, Kinds) : null, i.WithinDefault > 0 ? 3 + r.Next(10) : 0);
     }
     static Rule Rule(Random r, bool reflex = false)
     {
         var a = reflex && r.Next(3) > 0 ? Act.Dodge : r.Next(3) == 0 ? Pick(r, Aims) : r.Next(3) > 0 ? Pick(r, CommonDos) : Pick(r, Dos); int n = r.Next(0, 3);
-        var rule = new Rule(a, Enumerable.Range(0, n).Select(_ => Condition(r)).ToArray()) { Value = Num(r, RuleText.Acts[a]), Type = a == Act.AimType ? Pick(r, Kinds) : null };
+        var rule = new Rule(a, Enumerable.Range(0, n).Select(_ => Condition(r)).ToArray()) { Value = Num(r, RuleText.Acts[a]), Type = RuleText.HasKind(RuleText.Acts[a]) ? Pick(r, Kinds) : null };
+        // A few rules are kept up for a while, once their condition has been met.
+        if (n > 0 && RuleText.CanKeep(a) && r.Next(8) == 0) rule.For = Num(r, RuleText.Keep);
         if (reflex && !rule.When.Any(c => c.Kind == Cond.ShellComing)) rule.When.Insert(0, new(Cond.ShellComing)); return rule;
     }
     public static Package Fresh(Random r)
@@ -50,6 +52,7 @@ public static class Genes
                 case 2: int to = r.Next(l.Count); l.RemoveAt(at); l.Insert(to, rule); break;
                 case 3: rule.When.Add(Condition(r)); break;
                 case 4: if (rule.When.Count > 0) rule.When.RemoveAt(r.Next(rule.When.Count)); break;
+                case 5 when rule.For > 0: rule.For = r.Next(4) == 0 ? 0 : Nudge(r, RuleText.Keep, rule.For); break;
                 case 5: case 6: rule.Value = Nudge(r, RuleText.Acts[rule.Do], rule.Value); break;
                 case 7: case 8:
                     if (rule.When.Count == 0) { rule.Value = Nudge(r, RuleText.Acts[rule.Do], rule.Value); break; }

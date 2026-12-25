@@ -17,15 +17,15 @@ public static class ShareText
             b.Add((byte)p[part].Count);
             foreach (var r in p[part])
             {
-                Piece((byte)r.Do, r.Value, 0, r.Type, r.On); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece((byte)c.Kind, c.Value, c.Within, c.Type, true);
+                Piece((byte)r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece((byte)c.Kind, c.Value, c.Within, c.Type, true);
             }
         }
         ushort sum = Sum(b); b.Add((byte)(sum >> 8)); b.Add((byte)sum);
         return $"{Clean(p.Name)} {Mark}{Convert.ToBase64String(b.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')}]";
         // One byte says which of the numbers follow, so plain rules stay short.
-        void Piece(byte kind, float value, float within, UnitKind? type, bool on)
+        void Piece(byte kind, float value, float within, UnitKind? type, bool on, float keep = 0)
         {
-            b.Add(kind); b.Add((byte)((on ? 1 : 0) | (value != 0 ? 2 : 0) | (within != 0 ? 4 : 0) | (type != null ? 8 : 0))); if (value != 0) Number(value); if (within != 0) Number(within); if (type is { } t) b.Add((byte)t);
+            b.Add(kind); b.Add((byte)((on ? 1 : 0) | (value != 0 ? 2 : 0) | (within != 0 ? 4 : 0) | (type != null ? 8 : 0) | (keep > 0 ? 16 : 0))); if (value != 0) Number(value); if (within != 0) Number(within); if (type is { } t) b.Add((byte)t); if (keep > 0) Number(keep);
         }
         void Number(float v) { int n = Math.Clamp((int)MathF.Round(v * 100), 0, ushort.MaxValue); b.Add((byte)(n >> 8)); b.Add((byte)n); }
     }
@@ -48,8 +48,8 @@ public static class ShareText
                 int rules = Next(); if (rules > MostRules) return (null, cut);
                 for (int r = 0; r < rules; r++)
                 {
-                    var (kind, value, _, type, on) = Piece(); if (!Enum.IsDefined((Act)kind) || !Fine(type)) return (null, Newer); var a = (Act)kind; var rule = new Rule(a) { On = on, Value = Fit(value, RuleText.Acts[a]), Type = type }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; int conds = Next(); if (conds > MostConditions) return (null, cut);
-                    for (int c = 0; c < conds; c++) { var (ck, v, w, t, _) = Piece(); if (!Enum.IsDefined((Cond)ck) || !Fine(t)) return (null, Newer); var info = RuleText.Conds[(Cond)ck]; rule.When.Add(new((Cond)ck, Fit(v, info), t, info.WithinDefault > 0 ? Math.Clamp(w, 1, 14) : 0)); }
+                    var (kind, value, _, type, on, keep) = Piece(); if (!Enum.IsDefined((Act)kind) || !Fine(type)) return (null, Newer); var a = (Act)kind; var rule = new Rule(a) { On = on, Value = Fit(value, RuleText.Acts[a]), Type = type }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; if (keep > 0 && RuleText.CanKeep(a)) rule.For = Fit(keep, RuleText.Keep); int conds = Next(); if (conds > MostConditions) return (null, cut);
+                    for (int c = 0; c < conds; c++) { var (ck, v, w, t, _, _) = Piece(); if (!Enum.IsDefined((Cond)ck) || !Fine(t)) return (null, Newer); var info = RuleText.Conds[(Cond)ck]; rule.When.Add(new((Cond)ck, Fit(v, info), t, info.WithinDefault > 0 ? Math.Clamp(w, 1, 14) : 0)); }
                     if (part != Part.Reflexes || !rule.IsAim) p[part].Add(rule);
                 }
             }
@@ -57,7 +57,7 @@ public static class ShareText
         }
         catch (FormatException) { return (null, cut); }
 
-        (byte Kind, float Value, float Within, UnitKind? Type, bool On) Piece() { byte k = Next(), f = Next(); float v = (f & 2) != 0 ? Number() : 0, w = (f & 4) != 0 ? Number() : 0; UnitKind? t = (f & 8) != 0 ? (UnitKind)Next() : null; return (k, v, w, t, (f & 1) != 0); }
+        (byte Kind, float Value, float Within, UnitKind? Type, bool On, float Keep) Piece() { byte k = Next(), f = Next(); float v = (f & 2) != 0 ? Number() : 0, w = (f & 4) != 0 ? Number() : 0; UnitKind? t = (f & 8) != 0 ? (UnitKind)Next() : null; return (k, v, w, t, (f & 1) != 0, (f & 16) != 0 ? Number() : 0); }
         float Number() => (Next() << 8 | Next()) / 100f;
         static bool Fine(UnitKind? t) => t is not { } k || Enum.IsDefined(k);
         static float Fit(float v, RuleText.Info i) => i.Max <= i.Min ? 0 : Math.Clamp(v, i.Min, i.Max);
