@@ -18,7 +18,7 @@ public static partial class Strengths
         pair Rifle Brawler 100 87 100 88
         pair Rifle Lobber 100 84 100 88
         pair Rifle Runner 15 -31 0 -42
-        pair Rifle Shieldbearer 58 6 75 12
+        pair Rifle Shieldbearer 55 1 75 4
         pair Rifle Decoy 2 -44 0 -52
         pair Rifle Keg 100 99 100 98
         pair Rifle Harpooner 50 -13 25 -32
@@ -35,7 +35,7 @@ public static partial class Strengths
         pair Lobber Runner 0 -99 0 -100
         pair Lobber Shieldbearer 96 88 100 100
         pair Lobber Decoy 55 33 75 48
-        pair Lobber Keg 66 16 88 30
+        pair Lobber Keg 69 17 100 35
         pair Lobber Harpooner 25 -14 25 -19
         pair Lobber Medic 55 22 75 54
         pair Lobber Jammer 42 3 75 39
@@ -45,14 +45,14 @@ public static partial class Strengths
         pair Runner Harpooner 0 -93 0 -93
         pair Runner Medic 65 19 62 32
         pair Runner Jammer 0 -74 0 -62
-        pair Shieldbearer Decoy 41 11 50 44
+        pair Shieldbearer Decoy 41 11 62 52
         pair Shieldbearer Keg 58 4 62 3
         pair Shieldbearer Harpooner 100 80 100 83
         pair Shieldbearer Medic 2 -97 0 -100
         pair Shieldbearer Jammer 72 62 75 62
         pair Decoy Keg 100 98 100 100
         pair Decoy Harpooner 98 70 100 76
-        pair Decoy Medic 89 54 100 50
+        pair Decoy Medic 88 53 100 50
         pair Decoy Jammer 54 6 75 19
         pair Keg Harpooner 90 15 100 10
         pair Keg Medic 76 11 62 6
