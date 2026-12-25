@@ -41,7 +41,7 @@ public partial class ChallengesScreen : FightRoom
     void Choose(Scenario s)
     {
         if (_pick == s) return; _pick = s; _last = s.Id; Show(s); foreach (var (b, face, x) in _tiles) { MenuParts.Stand(b, x == s, false); face.QueueRedraw(); }
-        Words.Clear(); var (state, tint) = Won(s) ? ("Won", Ui.Good) : Lost(s) ? ("Not won yet", Ui.Bad) : ("Not fought yet", Ui.Dim); Title(state, tint, $"Fight {Index(s) + 1} of {Challenges.All.Count}", s.Title, s.GoalName + "."); Tell(s.Brief); Rule();
+        Words.Clear(); var (state, tint) = Won(s) ? ("Won", Ui.Good) : Lost(s) ? ("Not won yet", Ui.Bad) : ("Not fought yet", Ui.Dim); Title(state, tint, $"Fight {Index(s) + 1} of {Challenges.All.Count}", s.Title, s.GoalName + "."); Tell(Profile.Spelled(s, s.Brief)); Rule();
         Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); Armies(s);
     }
 

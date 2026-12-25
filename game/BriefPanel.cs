@@ -7,7 +7,7 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class BriefPanel : MarginContainer
 {
-    readonly BattleScreen _b; readonly PanelContainer _full = new(), _held = new(), _small = new(); string _tip = ""; bool _advice, _waits; float _left;
+    readonly BattleScreen _b; readonly PanelContainer _full = new(), _held = new(), _small = new(); string _tip = ""; bool _advice, _waits; float _left; Package?[]? _dealt;
     public BriefPanel(BattleScreen b) { _b = b; _waits = LateAdvice.For(b.Sc); }
 
     public override void _Ready()
@@ -19,7 +19,7 @@ public partial class BriefPanel : MarginContainer
 
     void Fill()
     {
-        string lesson = Profile.Advice(_b.Sc); _advice = lesson != ""; _tip = Keys.Map.InWords(_advice ? lesson : _b.Sc.Hint); foreach (var p in new[] { _full, _held, _small }) p.Clear();
+        string lesson = Profile.Advice(_b.Sc); _advice = lesson != ""; _dealt = _b.Slots; _tip = Keys.Map.InWords(Profile.Spelled(_b.Sc, _advice ? lesson : _b.Sc.Hint)); foreach (var p in new[] { _full, _held, _small }) p.Clear();
         var v = Column(12); v.AddChild(Ui.Label(_b.Sc.Title, 34)); Words(v); if (Profile.NewKeys(_b.Sc) is { } keys) v.AddChild(Ui.Label(keys, 19, null, true));
         // What the fight is about may lie outside the picture, so the whole ground is shown small. Once you have been here you know where they come from. Below a word about the keys it is smaller still, or whoever commands the enemy would have no room to introduce themselves.
         if (_b.Sc.HasObjective) v.AddChild(new MapPicture(_b.Sc) { CustomMinimumSize = new(0, Profile.NewKeys(_b.Sc) == null ? 190 : 120), Them = Profile.Knows(_b.Sc) });
@@ -27,7 +27,7 @@ public partial class BriefPanel : MarginContainer
         if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(squads != null ? new BriefStart(squads, _b.Begin) : MenuParts.GoSmall("Start", _b.Begin, "Space", null, 50)); _full.AddChild(v);
         var h = Column(12); Words(h); _held.AddChild(h); var s = Column(4); s.AddChild(_advice ? Advice(21) : Ui.Label(_tip, 19, null, true)); _small.AddChild(s); h.MouseFilter = s.MouseFilter = MouseFilterEnum.Ignore;
         static VBoxContainer Column(int gap) { var c = new VBoxContainer { CustomMinimumSize = new(560, 0) }; c.AddThemeConstantOverride("separation", gap); return c; }
-        void Words(VBoxContainer v) { if (_b.Sc.Brief != "") v.AddChild(Ui.Label(Keys.Map.InWords(_b.Sc.Brief), 19, null, true)); if (_advice) v.AddChild(Advice(19)); else if (_tip != "") v.AddChild(Ui.Label(_tip, 17, Ui.Dim, true)); }
+        void Words(VBoxContainer v) { if (_b.Sc.Brief != "") v.AddChild(Ui.Label(Keys.Map.InWords(Profile.Spelled(_b.Sc, _b.Sc.Brief)), 19, null, true)); if (_advice) v.AddChild(Advice(19)); else if (_tip != "") v.AddChild(Ui.Label(_tip, 17, Ui.Dim, true)); }
     }
     Control Advice(int size)
     {
@@ -42,6 +42,8 @@ public partial class BriefPanel : MarginContainer
     public void Tick(float dt)
     {
         if (_waits && !LateAdvice.For(_b.Sc)) { _waits = false; Fill(); if (_b.Again) Read(); }
+        // The words name keys, and a right-click on the small tile changes what is on them.
+        if (!ReferenceEquals(_dealt, _b.Slots)) Fill();
         if (_b.Started && !_b.Paused) _left -= dt; bool live = _b.Started && !_b.Over && !_b.Replaying, paused = _b.Paused && _b.TookOverAt == null && !WhyPanel.Showing && _b.Sc.Brief + _tip != "";
         _full.Visible = !_b.Started; _held.Visible = live && paused; _small.Visible = live && !_b.Paused && _left > 0; _small.Modulate = new(1, 1, 1, Math.Clamp(_left / .6f, 0, 1));
     }

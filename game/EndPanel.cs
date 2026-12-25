@@ -27,7 +27,7 @@ public partial class EndPanel : PanelContainer
         // A package that is being handed over is always introduced. Any other advice has to answer something that was proven to matter.
         string? next = _won || _b.Trying ? null : _b.Advice, over = _b.Trying || _b.TookOverAt is not { } t ? null : _won ? $"You took over at {Hud.Clock(t)}, so this one was practice. Now win it from the start." : _b.Lost != null ? null : $"You took over at {Hud.Clock(t)}. The way out may have been earlier.";
         if (over != null) _advice.AddChild(Ui.Label(over, 18, Ui.Text, true));
-        if (next != null) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); _advice.AddChild(row.With(new ColorRect { Color = Ui.Accent, CustomMinimumSize = new(4, 0) }, Ui.Label(Keys.Map.InWords(next), 20, Ui.Accent, true).Fill())); }
+        if (next != null) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); _advice.AddChild(row.With(new ColorRect { Color = Ui.Accent, CustomMinimumSize = new(4, 0) }, Ui.Label(Keys.Map.InWords(Profile.Spelled(_b.Sc, next)), 20, Ui.Accent, true).Fill())); }
         if (_b.Handed) _advice.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}, on {Keys.Map.Cap("package" + (HomeKeys.Of(_b.Sc.Given[0]) + 1))}", 24, Ui.Accent));
     }
 

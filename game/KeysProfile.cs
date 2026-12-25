@@ -39,6 +39,9 @@ public sealed partial class Profile
         var was = Keyed(s); var now = HomeKeys.Seat(was, used, Home).Keys; for (int i = 0; i < now.Length; i++) if (now[i]?.Name != was.Keys[i]?.Name) Hand.Put(s, i, now[i], Known(s)); Save();
     }
 
+    /// <summary>A fight's own text, naming the keys that really hold its packages. Where the player has other letters on them, <see cref="KeyMap.InWords"/> puts those in afterwards.</summary>
+    public static string Spelled(Scenario s, string text) => HomeKeys.Spell(text, ByHand(s) ? Hand.On(s, Known(s)) : Keyed(s));
+
     /// <summary>All fights the player draws go by one name, so what they put on the fourth key in the last one is forgotten.</summary>
     public static void FreshKeys(Scenario s) { Hand.There.Remove(HomeKeys.Place(s)); I.Slots.Remove(s.Id); }
     /// <summary>The key that a package handed out by a fight is on, or -1 if it is a click away. The player's own version of it counts.</summary>

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 namespace Macrocraft.Sim;
 
@@ -71,7 +72,20 @@ public static class HomeKeys
     /// Keys the player has moved are put in later, by <see cref="KeyMap.InWords"/>.
     /// </summary>
     public static string Spell(string text, Scenario s) => !text.Contains('{') ? text : Named.Replace(text, m => Array.FindIndex(OutOfTheBox(s).Keys, p => p?.Name == m.Groups[1].Value) is var k and >= 0 ? Cap(k) : m.Value);
-    public static List<Scenario> Spell(List<Scenario> all) { foreach (var s in all) (s.Brief, s.Hint, s.Lesson) = (Spell(s.Brief, s), Spell(s.Hint, s), Spell(s.Lesson, s)); return all; }
+    public static List<Scenario> Spell(List<Scenario> all) { foreach (var s in all) (s.Brief, s.Hint, s.Lesson) = (Kept(s.Brief, s), Kept(s.Hint, s), Kept(s.Lesson, s)); return all; }
+
+    /// <summary>What was written, by what it says out of the box, so that a text can be looked up again with the player's own keys.</summary>
+    static readonly ConcurrentDictionary<string, string> _written = new();
+    static string Kept(string text, Scenario s) { string said = Spell(text, s); if (said != text) _written[said] = text; return said; }
+    /// <summary>
+    /// The same text for somebody who has put other things on their keys. It names the key that holds the package now, or the player's own version of it. One that is only a click away is on the small tile,
+    /// and for one that is nowhere the text asks for a key.
+    /// </summary>
+    public static string Spell(string text, Dealt now) => !_written.TryGetValue(text, out var was) ? text : Named.Replace(was, m =>
+    {
+        string name = m.Groups[1].Value; bool It(Package? p) => p != null && (p.Name == name || MadeFrom(p) == name); int k = Array.FindIndex(now.Keys, p => p?.Name == name); if (k < 0) k = Array.FindIndex(now.Keys, It); if (k >= 0) return Cap(k);
+        string said = now.Spare.Exists(It) ? $"the small tile under {Cap(Lent)}" : $"the key you give {name}"; return m.Index == 0 || was[..m.Index].TrimEnd() is [.., '.' or '!' or '?'] ? char.ToUpperInvariant(said[0]) + said[1..] : said;
+    });
 }
 
 /// <summary>What the player can give in a fight.</summary>

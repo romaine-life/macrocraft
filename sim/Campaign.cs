@@ -22,7 +22,7 @@ public static class Campaign
             Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 48, Height = 28,
             Brief = "Brawlers! The ones you see are only the start. They have to reach you to hurt you. A rifle that stands still reloads slowly, so move between shots.",
             Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
-            Lesson = "Shoot, step back, shoot again. Hands get tired of that. A package called Kite doesn't. Press Q to give it to your squad, then attack.", Answers = [Fault.Package, Fault.Planted, Fault.Close, Fault.Still, Fault.Walk],
+            Lesson = "Shoot, step back, shoot again. Hands get tired of that. A package called Kite doesn't. Press {Kite} to give it to your squad, then attack.", Answers = [Fault.Package, Fault.Planted, Fault.Close, Fault.Still, Fault.Walk],
             Given = { Packages.Kite() },
             Squads = { new(0, UnitKind.Rifle, 10, 15, 14) { Group = 1, PerRow = 5 }, Rank(2, 25, 2.9f), Rank(4, 35, 4.6f), Rank(3, 37.5f, 4.6f), Rank(4, 41, 4.6f) },
         };
