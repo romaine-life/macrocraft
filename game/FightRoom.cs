@@ -51,8 +51,12 @@ public abstract partial class FightRoom : Control
 
     /// <summary>Puts a fight in the picture.</summary>
     protected void Show(Scenario s) { _cover.Fight = s; _stage.Show(s); }
+    GoalMarks? _marks; Scenario? _marked;
+    /// <summary>What the fight in the picture is about, painted on its table: the ring, the gates, the porter's way. Under the page, so only the picture shows it.</summary>
+    void Mark() { if (_stage.OnShow is not { } s || s == _marked) return; _marked = s; _marks?.QueueFree(); _marks = null; if (s.HasObjective) { AddChild(_marks = new GoalMarks(_stage)); MoveChild(_marks, _page.GetIndex()); } }
     public override void _Process(double d)
     {
+        Mark();
         if (_said != _stage.Caption.Main + _stage.Caption.More) {
             var (main, more) = _stage.Caption; _said = main + more; if (more.StartsWith("This is one of")) more = ""; // Said of the campaign's roads. Here every fight says for itself what is special about it.
             if (MenuParts.Width(ThemeDB.FallbackFont, main, 18) > Picture.Size.X - 48) main = "Nobody is steering. Every squad is following a package of its own."; (_caption.Text, _more.Text) = (main, more); _caption.Position = new(_caption.Position.X, Picture.End.Y - (more == "" ? 45 : 70));

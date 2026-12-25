@@ -67,7 +67,7 @@ public partial class MenuStage : Node3D
         foreach (var g in Army(w).GroupBy(u => u.Tag))
         {
             var us = g.ToList(); if (us.Any(u => u.Order.Kind != OrderKind.Idle)) continue; var c = Mean(us); var foes = w.Units.Where(u => u.Team == 1).ToList(); if (w.MindPost(s, us, foes)) continue; var foe = foes.MinBy(u => V2.DistanceSquared(u.Pos, c));
-            var to = s.Economy ? (s.Rally ?? c) + new V2(4, 0) : foe?.Pos ?? new(s.Width * .7f, c.Y); if (V2.Distance(to, c) > 2) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), to));
+            var to = s.Holds ? s.SpotAt(w.Time) : s.Economy ? (s.Rally ?? c) + new V2(4, 0) : foe?.Pos ?? new(s.Width * .7f, c.Y); if (V2.Distance(to, c) > 2) w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), to));
         }
     }
 
