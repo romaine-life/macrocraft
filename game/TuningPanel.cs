@@ -17,11 +17,12 @@ public partial class TuningPanel : CanvasLayer
     }
     static bool IsChanged(TuningEntry e) => MathF.Abs(e.Get() - e.Default) > e.Step * .01f;
     static string Num(float v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    float _wide; // As wide as the longest name, so that every slider starts at the same place.
     void ResetAll() { int n = Profile.Tuning.Entries().Count(IsChanged); if (n == 0) return; var m = new Modal("Reset every number?", $"{n} {(n == 1 ? "number goes" : "numbers go")} back to normal.", 460); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Reset all", () => { m.Close(); foreach (var e in Profile.Tuning.Entries()) e.Set(e.Default); Fill(); }, 19), Ui.Btn("Cancel", m.Close, 19))); m.On(this); }
 
     void Fill()
     {
-        var all = Profile.Tuning.Entries(); _live.Clear(); _groups.Clear(); _rows.Clear();
+        var all = Profile.Tuning.Entries(); _wide = MathF.Ceiling(all.Max(e => MenuParts.Width(ThemeDB.FallbackFont, e.Label, 18))) + 10; _live.Clear(); _groups.Clear(); _rows.Clear();
         foreach (var g in all.GroupBy(e => e.Group)) { int n = g.Count(IsChanged); bool on = _find == "" && !_onlyChanged && g.Key == _group; var b = Ui.Btn(g.Key + (n > 0 ? $"  ({n})" : ""), () => { _group = g.Key; if (_find != "") { _find = ""; _search.Text = ""; } Fill(); }, 18); b.Alignment = HorizontalAlignment.Left; if (on || n > 0) b.AddThemeColorOverride("font_color", Ui.Accent); if (on) Skin.On(b); _groups.AddChild(b); }
         var words = _find.Split(' ', StringSplitOptions.RemoveEmptyEntries); var show = all.Where(e => (!_onlyChanged || IsChanged(e)) && (words.Length > 0 ? words.All(w => (e.Group + " " + e.Label).Contains(w, StringComparison.OrdinalIgnoreCase)) : _onlyChanged || e.Group == _group)).ToList(); string last = "";
         foreach (var e in show) { if (e.Group != last) { last = e.Group; _rows.AddChild(Ui.Label(e.Group, 23)); } Row(e); } if (show.Count == 0) _rows.AddChild(Ui.Label(_onlyChanged ? "Nothing has been changed." : "Nothing matches that search.", 19, Ui.Dim)); Count();
@@ -30,7 +31,7 @@ public partial class TuningPanel : CanvasLayer
 
     void Row(TuningEntry e)
     {
-        var name = Ui.Label(e.Label, 18); name.CustomMinimumSize = new(470, 36); name.VerticalAlignment = VerticalAlignment.Center; var s = new HSlider { MinValue = e.Min, MaxValue = e.Max, Step = e.Step, Value = e.Get(), FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Scrollable = false }.Fill();
+        var name = Ui.Label(e.Label, 18); name.CustomMinimumSize = new(_wide, 36); name.VerticalAlignment = VerticalAlignment.Center; var s = new HSlider { MinValue = e.Min, MaxValue = e.Max, Step = e.Step, Value = e.Get(), FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Scrollable = false }.Fill();
         var v = Ui.Label("", 19); v.CustomMinimumSize = new(76, 0); v.HorizontalAlignment = HorizontalAlignment.Right; var d = Ui.Label($"normally {Num(e.Default)}", 16, Ui.Dim); d.CustomMinimumSize = new(140, 0); IconBtn r = null!; r = new IconBtn(Glyph.Undo, "Back to normal", () => { e.Set(e.Default); s.SetValueNoSignal(e.Default); Now(); Heads(); }, 34); _rows.AddChild(new HBoxContainer().With(name, s, v, d, r));
         void Now() { bool c = IsChanged(e); v.Text = Num(e.Get()); v.AddThemeColorOverride("font_color", c ? Ui.Accent : Ui.Text); name.AddThemeColorOverride("font_color", c ? Ui.Accent : Ui.Text); d.Modulate = new(1, 1, 1, c ? 1 : 0); r.Disabled = !c; r.Modulate = new(1, 1, 1, c ? 1 : 0); Count(); }
         s.ValueChanged += x => { e.Set((float)x); Now(); }; s.DragEnded += _ => Heads(); Now();
