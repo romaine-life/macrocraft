@@ -27,3 +27,6 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Fuse**: the short wait between lighting a keg and the blast.
 - **Why** (lab, pauses and replays): a picked unit's rules at one moment, each condition marked true or false with the value it looked at.
 - **What if** (lab): holding a run at one moment, changing a rule, and seeing the rest play out next to what really happened.
+- **Unattended**: a fight played with one attack order per squad and no hands after that. Squads that stand idle are sent at the next enemy they can see, or the next place enemies start.
+- **Hunt**: a search for one package that wins every fight when every unit has it, unattended.
+- **Champion**: one of the strongest packages a hunt has found. They are kept in `tools/balance/Champions.cs` and start every new hunt.
