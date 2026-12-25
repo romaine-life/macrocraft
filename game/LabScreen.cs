@@ -89,7 +89,7 @@ public partial class LabScreen : Control
     /// The first three drills: the goal, one rule with one number, a hundred squares right under it, and the fight. Everything else waits behind
     /// "More" until three drills are solved.
     /// </summary>
-    bool _bare; readonly Control _spare = new() { Visible = false }; double _rest; Control _drag = null!; Label? _given;
+    bool _bare; readonly Control _spare = new() { Visible = false }; double _rest; Control _drag = null!; Label? _given; Button? _less;
     bool Early => _drill?.Knob != null && Profile.I.DrillsDone.Count < 3; bool Simple => Early && !Profile.I.LabMore && OnlyNumber(Ourselves);
     /// <summary>Whether a package is the drill's own one with nothing but its number changed.</summary>
     bool OnlyNumber(Package? p) { if (p == null || _drill!.Knob is not var (part, i)) return false; if (p[part].Count <= i) return false; var c = p.Clone(); c[part][i].Value = _drill.Starter[part][i].Value; return RulesOf(c) == RulesOf(_drill.Starter); }
@@ -126,7 +126,7 @@ public partial class LabScreen : Control
         var act = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; row.AddChild(act);
         if (_drill != null)
         {
-            var hint = Ui.Btn("Hint", () => { }); hint.Pressed += () => Hint(hint); var row2 = new HBoxContainer(); if (Early) row2.AddChild(Ui.Btn("Less", () => More(false), 18, "Only the goal, the rule and the squares"));
+            var hint = Ui.Btn("Hint", () => { }); hint.Pressed += () => Hint(hint); var row2 = new HBoxContainer(); if (Early) row2.AddChild(_less = Ui.Btn("Less", () => More(false), 18, "Only the goal, the rule and the squares"));
             act.AddChild(row2.With(hint, ShowIt(), Ui.Btn("Compare with an answer", () => { _other = Other.Chosen; _chosen = _drill.Answer; Compare(true); }), _nextBtn = Ui.Btn("Next drill", NextDrill))); _nextBtn.AddThemeColorOverride("font_color", Ui.Good); _nextBtn.Visible = false;
         }
         else
@@ -338,7 +338,7 @@ public partial class LabScreen : Control
     void Drilled(Test t)
     {
         if (_drill == null || !t.Fixed.Result.Passed || !_drill.Counts(t.B.Fight.Packages)) return;
-        bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (t.Pass >= Drills.Sturdy * 100 && _drill.Used(t.B.Fight.Packages) is var n && (!Profile.I.DrillRules.TryGetValue(_drill.Id, out int was) || n < was)) Profile.I.DrillRules[_drill.Id] = n; if (first) { Sfx.Play("win", .7f); var got = Drills.Rewards.TryGetValue(_drill.Id, out var more) ? new[] { _drill.Answer, more } : [_drill.Answer]; _gift = $"\nNew in your packages: {string.Join(" and ", got.Select(p => p.Name))}."; } Profile.Save(); Seal();
+        var news = _drill.Prizes.Where(p => !Profile.Shelf.Has(p)).ToList(); bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (t.Pass >= Drills.Sturdy * 100 && _drill.Used(t.B.Fight.Packages) is var n && (!Profile.I.DrillRules.TryGetValue(_drill.Id, out int was) || n < was)) Profile.I.DrillRules[_drill.Id] = n; if (first) { Sfx.Play("win", .7f); if (news.Count > 0) _gift = $"\nNew in your packages: {string.Join(" and ", news.Select(p => p.Name))}."; } Profile.Save(); Seal();
     }
 
     static string RulesOf(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
@@ -393,7 +393,7 @@ public partial class LabScreen : Control
         if (Two) { g.AddChild(new Control()); g.AddChild(Ui.Label(_fork >= 0 ? "Changed" : "Now", 17, Ui.Mine.Lightened(.4f))); var o = Ui.Label(_fork >= 0 ? "As it was" : _other == Other.Before ? OtherName() : "Other", 17, Ui.Accent); o.ClipText = true; o.CustomMinimumSize = new(92, 0); g.AddChild(o); }
         Line("Result", x => x.Passed ? _drill != null ? "Goal met" : "Won" : x.Won ? "Won only" : TimeUp(x) ? "Time ran out" : x.GateLost ? "Lost the gate" : "Lost", x => x.Passed ? Ui.Good : x.Won ? Ui.Accent : Ui.Bad); Line("Yours left", x => $"{x.Left} of {x.Started}"); Line("Health left", x => $"{x.Health * 100:0}%"); Line("Theirs left", x => $"{x.EnemyLeft} of {x.EnemyStarted}"); Line("Time", x => $"{x.Seconds:0.0} s");
         if (stale) _score.AddChild(Ui.Label("Changed. Press R to watch.", 17, Ui.Accent, true)); else if (_seed > 0) _score.AddChild(new HBoxContainer().With(Ui.Btn("Back to the usual start", () => Rerun(0), 16)));
-        if (_drill != null) { bool met = _test is { } x && x.Print == Print() && x.Fixed.Result.Passed; _goal.Text = _bare ? char.ToUpperInvariant(GoalText(_drill)[0]) + GoalText(_drill)[1..] : $"{(met ? "Goal met" : "Goal")}: {GoalText(_drill)}"; _goal.AddThemeColorOverride("font_color", met ? Ui.Good : Ui.Accent); _nextBtn.Visible = HasNext && Profile.I.DrillsDone.Contains(_drill.Id); if (_given != null) { _given.Visible = _gift != ""; _given.Text = _gift.Trim(); } }
+        if (_drill != null) { bool met = _test is { } x && x.Print == Print() && x.Fixed.Result.Passed; _goal.Text = _bare ? char.ToUpperInvariant(GoalText(_drill)[0]) + GoalText(_drill)[1..] : $"{(met ? "Goal met" : "Goal")}: {GoalText(_drill)}"; _goal.AddThemeColorOverride("font_color", met ? Ui.Good : Ui.Accent); _nextBtn.Visible = HasNext && Profile.I.DrillsDone.Contains(_drill.Id); if (_less != null) _less.Visible = OnlyNumber(Ourselves); /* The small page has no room for more than the one number. */ if (_given != null) { _given.Visible = _gift != ""; _given.Text = _gift.Trim(); } }
         if (_test is not { } t) { _big.Text = _luck.Text = ""; return; } _luck.Text = t.B.GiveOrTake is > 0 and var give ? $"give or take {give}" : ""; _big.Text = $"{t.Pass}%"; _big.AddThemeColorOverride("font_color", t.Pass >= Drills.Sturdy * 100 ? Ui.Good : t.Pass >= 40 ? Ui.Accent : Ui.Bad);
         string verb = _bare ? "of them meet the goal" : _drill != null ? "met the goal" : "won"; var prev = _side && _testB != null ? _testB : _before?.T is { Ready: true } bt ? bt : null; string vs = _side && _testB != null ? OtherName().Replace("Version", "version") : _bare ? "before" : $"version {_before?.No}"; int d = prev == null ? 0 : t.Pass - prev.Pass;
         _bigSub.Text = verb; _bigSub.AddThemeColorOverride("font_color", Ui.Text); bool sure = prev != null && t.B.Differs(prev.B); _change.Text = prev == null ? "" : d == 0 ? $"The same as {vs}" : $"{Math.Abs(d)} {(d > 0 ? "more" : "fewer")} than {vs}{(sure ? "" : ", could be luck")}"; _change.AddThemeColorOverride("font_color", !sure ? Ui.Dim : d > 0 ? Ui.Good : Ui.Bad);

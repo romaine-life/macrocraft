@@ -61,7 +61,9 @@ public partial class PackagesScreen : CanvasLayer
     }
     string Foes() => AllRound.Foes.FirstOrDefault(f => f.Id == _all?.Shown)?.Name ?? "";
 
-    void Choose(Package? p) { _now = p; Calls.Look(p); _edit.Show(p); List(); Keys(); Again(); }
+    /// <summary>What the page shows at work while no package is chosen: units that only do the obvious. That is also what a new player finds here.</summary>
+    static readonly Package Nothing = new() { Name = "No package" };
+    void Choose(Package? p) { _now = p ?? Nothing; if (p == null) _edit.Empty = Profile.Mine.Count == 0 && Profile.Shelf.Game().Count == 0 ? "You have no packages yet. The first fights of the campaign hand you some, and so does every drill you solve in the lab.\n\nOn the right you see what units do without one: they walk up and fight, and nothing more." : "Choose a package on the left to read or change it."; Calls.Look(p); _edit.Show(p); List(); Keys(); Again(); }
     void Names() { List(); Keys(); }
 
     void List()
