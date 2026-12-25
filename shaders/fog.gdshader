@@ -23,11 +23,11 @@ void fragment() {
 	vec4 m = texture(seen, (at + (vec2(drift, wisp) - 0.5) * 1.3) / pad);
 	float hid = (1.0 - smoothstep(0.12, 0.82, m.r)) * inside * amount;
 	vec3 c = texture(screen, SCREEN_UV).rgb;
-	vec3 grey = dot(c, vec3(0.25, 0.60, 0.15)) * vec3(0.84, 0.96, 1.16);
-	// Ground seen before keeps a little of its colour. Ground never seen is only a shape in the dark.
-	vec3 was = mix(c, grey, 0.62) * (1.0 - 0.86 * dark);
-	vec3 never = grey * (1.0 - 1.18 * dark + 0.27 * dark * dark);
+	// The same ground, only darker. It keeps more than half of its own colour, so that a meadow in the fog is still a meadow. Ground seen before is a little lighter than ground never seen.
+	vec3 grey = vec3(dot(c, vec3(0.25, 0.60, 0.15)));
+	vec3 was = mix(grey, c, 0.72) * (1.0 - 0.86 * dark);
+	vec3 never = mix(grey, c, 0.62) * (1.0 - 1.18 * dark + 0.27 * dark * dark);
 	float thick = smoothstep(0.34, 0.78, drift * 0.65 + wisp * 0.35);
-	vec3 f = mix(max(never, vec3(0.0)), was, m.g) + vec3(0.014, 0.018, 0.024) * thick * mix(1.25, 0.7, m.g) * (0.4 + dark);
+	vec3 f = mix(max(never, vec3(0.0)), was, m.g) + vec3(0.0085, 0.0090, 0.0088) * thick * mix(1.25, 0.7, m.g) * (0.4 + dark);
 	ALBEDO = f; ALPHA = hid;
 }

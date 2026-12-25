@@ -9,7 +9,7 @@ public static partial class Models
     public const float CaptainSize = 1.3f;
     static readonly Dictionary<(UnitKind, int, Flag), Mesh> Helms = new(); static Mesh? _horn;
     /// <summary>Where the middle of the head is, before any scaling.</summary>
-    static Vector3 Head(UnitKind k) => k switch { UnitKind.Brawler => new(.17f, 1.0f, 0), UnitKind.Rifle => new(.04f, 1.05f, 0), UnitKind.Lobber or UnitKind.Decoy => new(-.43f, .9f, .02f), UnitKind.Runner => new(.27f, .93f, 0), UnitKind.Shieldbearer => new(-.07f, 1.13f, 0), _ => new(.04f, 1.05f, 0) };
+    static Vector3 Head(UnitKind k) => k switch { UnitKind.Brawler => new(.13f, 1.13f, 0), UnitKind.Rifle => new(.04f, 1.12f, 0), UnitKind.Lobber or UnitKind.Decoy => new(-.43f, .93f, .02f), UnitKind.Runner => new(.27f, .93f, 0), UnitKind.Shieldbearer => new(-.07f, 1.19f, 0), _ => new(.04f, 1.05f, 0) };
 
     /// <summary>Turns a miniature into a captain. The horn is a separate piece, so he can lift it.</summary>
     public static MeshInstance3D Promote(Mini m, UnitKind k, int team, Flag h)

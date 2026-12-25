@@ -3,10 +3,12 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 varying flat vec4 k;
 varying flat vec4 tint;
+varying vec2 ground;
+uniform vec3 zones[32]; // where something is about to blow up: the middle and how far it reaches
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
-	k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a);
+	k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a); ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION = PROJECTION_MATRIX * at;
 	// A puff of smoke is a flat picture facing the camera. Its lower half dips under the table and would be cut off there in a straight line, so that half counts as nearer than it is.
 	if (int(k.x + 0.5) == 3) { at.z += max(0.0, MODELVIEW_MATRIX[3].y - at.y) * 0.95; vec4 near = PROJECTION_MATRIX * at; POSITION.z = near.z / near.w * POSITION.w; }
@@ -21,10 +23,10 @@ void fragment() {
 	else if (shape == 3) { float n = noise(p * 2.2 + k.y * 37.0) * 0.6 + noise(p * 5.0 + k.y * 11.0) * 0.4; a = smoothstep(1.0, 0.45, r + (n - 0.4) * 0.75); hot = (0.5 - UV.y) * 0.3; }
 	else if (shape == 4) { float y = max(0.0, 1.0 - abs(p.y)); a = y * y * smoothstep(k.y - 0.25, k.y + 0.25, UV.x) * (1.0 - smoothstep(0.96, 1.0, UV.x)); hot = pow(y, 6.0) * 0.8; }
 	else if (shape == 5) {
-		float rim = (1.0 - smoothstep(1.0 - w, 1.0, r)) * smoothstep(0.93 - w, 0.93, r);
-		float inside = 1.0 - smoothstep(1.0 - w, 1.0, r);
-		float edge = smoothstep(0.04, 0.0, abs(r - (1.0 - k.y)));
-		a = max(rim, inside * (0.10 + 0.28 * smoothstep(1.0 - k.y - w, 1.0 - k.y, r) + edge * 0.7));
+		// k.z says how many circles were drawn before this one. Ground that one of them covers already is not filled again.
+		float late = smoothstep(0.45, 1.0, k.y), wide = 0.045 + 0.075 * late, inside = 1.0 - smoothstep(1.0 - w, 1.0, r), once = 1.0;
+		for (int i = 0; i < min(int(k.z + 0.5), 32); i++) if (distance(ground, zones[i].xy) < zones[i].z) once = 0.0;
+		float rim = inside * smoothstep(1.0 - wide - w, 1.0 - wide, r); a = max(rim * (0.80 + 0.20 * late), inside * once * 0.13); hot = rim * late * 0.25; add = 0.25; bright = 1.25;
 	}
 	else if (shape == 6) { float an = atan(p.y, p.x); float n = noise(vec2(an * 5.0, k.y * 91.0)) * 0.35 + noise(p * 6.0 + k.y * 13.0) * 0.25; a = smoothstep(1.0, 0.2, r + n) * 0.8; }
 	else if (shape == 7) { float an = abs(atan(p.y, p.x)) / k.y; a = smoothstep(1.0, 0.3, an) * smoothstep(0.62, 0.9, r) * (1.0 - smoothstep(1.0 - w * 2.0, 1.0, r)); }

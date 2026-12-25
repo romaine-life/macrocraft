@@ -2,8 +2,8 @@ using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>
-/// The paints, light and scatter of one kind of table. Ground stays darker and duller than any unit on it, on every table:
-/// blue, orange, flashes and tracers all have to stand out against it.
+/// The paints, light and scatter of one kind of table. Ground stays darker and duller than any unit on it, so that blue, orange, flashes and tracers all stand out against it.
+/// Snow is the exception, and works the other way round: there the soldiers are the dark things on a light table.
 /// </summary>
 public sealed record TableLook
 {
@@ -25,9 +25,9 @@ public sealed record TableLook
     static readonly TableLook Meadow = new();
     static readonly TableLook Snow = new()
     {
-        Deep = new(.078f, .093f, .116f), Moss = new(.106f, .122f, .144f), Dry = new(.136f, .149f, .165f), Earth = new(.056f, .054f, .054f), Worn = new(.084f, .081f, .079f), Pebble = new(.12f, .12f, .125f), Lip = new(.150f, .164f, .178f), Edge = new(.07f, .075f, .085f),
-        Speckle = .16f, Grain = .22f, Swell = 1.9f, Sparkle = 1, Grass = new("4a4e3d"), Straw = new("6a6756"), Stone = new("5f656d"), Chip = new("4f545b"), Lush = .4f,
-        Wall = new("949ba8"), Cap = new("616b79"), Rubble = new("515a64"), Capped = 1, SunAt = new(-40, -52, 0), Sun = new("fff0dc"), SunPower = 1.95f, Rim = new("a9c6f5"), RimPower = .7f, Air = new("93acd0"), AirPower = .46f, Dust = new("c3cddb"), Map = new("515a66"),
+        Deep = new(.140f, .176f, .240f), Moss = new(.192f, .236f, .312f), Dry = new(.252f, .294f, .362f), Earth = new(.086f, .088f, .096f), Worn = new(.130f, .136f, .148f), Pebble = new(.19f, .20f, .215f), Lip = new(.260f, .296f, .345f), Edge = new(.12f, .14f, .17f),
+        Speckle = .12f, Grain = .16f, Swell = 1.15f, Sparkle = 1, Grass = new("4a4e3d"), Straw = new("6a6756"), Stone = new("5f656d"), Chip = new("4f545b"), Lush = .4f,
+        Wall = new("949ba8"), Cap = new("8b98a9"), Rubble = new("6a7480"), Capped = 1, SunAt = new(-40, -52, 0), Sun = new("fff4e6"), SunPower = 1.95f, Rim = new("a9c6f5"), RimPower = .7f, Air = new("93acd0"), AirPower = .46f, Dust = new("dbe4f0"), Map = new("6f7b8a"),
     };
     static readonly TableLook Desert = new()
     {

@@ -16,7 +16,7 @@ public partial class Effects : Node3D
     const int Cap = 1400, ChipCap = 500, MarkCap = 240, Stride = 20;
     readonly List<Bit> _bits = new(Cap); readonly float[] _flat = new float[Cap * Stride], _chip = new float[ChipCap * Stride], _mark = new float[MarkCap * Stride]; int _n, _c, _m;
     readonly List<(Vector3 A, Vector3 B, Color C, float W, float T, float Life, float Energy)> _beams = new();
-    MultiMesh _flatMesh = null!, _chipMesh = null!, _markMesh = null!; Vector3 _right, _up, _look; readonly Random _rng = new(3);
+    MultiMesh _flatMesh = null!, _chipMesh = null!, _markMesh = null!; ShaderMaterial _paint = null!; Vector3 _right, _up, _look; readonly Random _rng = new(3);
     readonly (OmniLight3D L, float T)[] _lights = new (OmniLight3D, float)[4]; int _light;
     public int Alive => _bits.Count + _beams.Count;
     public float R() => (float)_rng.NextDouble(); public float R(float a, float b) => a + (b - a) * R();
@@ -28,7 +28,7 @@ public partial class Effects : Node3D
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = m, InstanceCount = cap, VisibleInstanceCount = 0, CustomAabb = new(new(-200, -10, -200), new(500, 60, 500)) };
             AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return mm;
         }
-        _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
+        _flatMesh = Make(new QuadMesh { Size = new(2, 2) }, _paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 1 }, Cap);
         // Painted marks come after the fog, which is drawn at 100: a goal is something the player knows, seen or not.
         _markMesh = Make(new QuadMesh { Size = new(2, 2) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx.gdshader"), RenderPriority = 102 }, MarkCap);
         var s = new Sculpt(); s.Rock(new(1, .8f, .9f), Vector3.Zero, new(Colors.White, .9f), new Random(2), 0, 5); _chipMesh = Make(s.Mesh(), Models.Paint, ChipCap);
@@ -80,11 +80,15 @@ public partial class Effects : Node3D
 
     // ---- one-frame drawing, called between Begin and End
 
-    public void Begin(Camera3D cam) { var b = cam.GlobalBasis; _right = b.X; _up = b.Y; _look = -b.Z; _n = _c = 0; }
+    public void Begin(Camera3D cam) { var b = cam.GlobalBasis; _right = b.X; _up = b.Y; _look = -b.Z; _n = _c = _z = 0; }
     public void Flat(Shape s, Vector3 at, float r, Color c, float param = 0, float add = 0, float energy = 1, float yaw = 0)
     {
         float cs = MathF.Cos(yaw) * r, sn = MathF.Sin(yaw) * r; Put(_flat, ref _n, Cap, new(cs, 0, sn), new(-sn, 0, cs), Vector3.Up, at, c, (float)s, param, add, energy);
     }
+    readonly Vector3[] _zones = new Vector3[32]; int _z;
+    /// <summary>A place that is about to blow up. Each has a rim of its own, which gets broader and brighter shortly before, and all of them together are filled only once, so that every circle can be counted and the ground between them seen.</summary>
+    /// <param name="soon">0 when it is first known, 1 at the blast.</param>
+    public void Danger(Vector3 at, float r, Color c, float soon) { Flat(Shape.Danger, at, r, c, soon, _z); if (_z < _zones.Length) _zones[_z++] = new(at.X, at.Z, r); }
     public void Facing(Shape s, Vector3 at, float r, Color c, float param = 0, float add = 1, float energy = 1, float rot = 0)
     {
         float cs = MathF.Cos(rot) * r, sn = MathF.Sin(rot) * r; Put(_flat, ref _n, Cap, _right * cs + _up * sn, _up * cs - _right * sn, -_look, at, c, (float)s, param, add, energy);
@@ -117,7 +121,7 @@ public partial class Effects : Node3D
             b.Vel.Y -= b.Fall * dt; b.Vel *= MathF.Max(0, 1 - b.Drag * dt); b.At += b.Vel * dt; b.Rot += b.Spin * dt; if (b.Chip && b.At.Y < b.From * .3f) { b.At.Y = b.From * .3f; b.Vel = new(b.Vel.X * .45f, MathF.Abs(b.Vel.Y) * .3f, b.Vel.Z * .45f); b.Spin *= .4f; } _bits[i] = b;
         }
         for (int i = 0; i < _lights.Length; i++) { var (l, e) = _lights[i]; if (!l.Visible) continue; e -= dt * 26; l.LightEnergy = MathF.Max(0, e); if (e <= 0) l.Visible = false; _lights[i] = (l, e); }
-        _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
+        if (_z > 1) _paint.SetShaderParameter("zones", _zones); _flatMesh.VisibleInstanceCount = _n; _chipMesh.VisibleInstanceCount = _c; if (_n > 0) _flatMesh.Buffer = _flat; if (_c > 0) _chipMesh.Buffer = _chip;
         _markMesh.VisibleInstanceCount = _m; if (_m > 0) _markMesh.Buffer = _mark; _m = 0;
     }
 }

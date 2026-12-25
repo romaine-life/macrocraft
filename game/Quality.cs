@@ -22,6 +22,6 @@ public partial class Dresser(Godot.Environment air, DirectionalLight3D sun) : No
     {
         var q = Quality.Now; var v = GetViewport(); bool high = q == Detail.High, low = q == Detail.Low;
         v.Msaa3D = high ? Viewport.Msaa.Msaa4X : low ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X; v.ScreenSpaceAA = low ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled; v.Scaling3DScale = low ? .7f : 1;
-        air.SsaoEnabled = high; air.GlowEnabled = !low; sun.ShadowEnabled = !low; sun.DirectionalShadowMode = high ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal; sun.LightAngularDistance = high ? .5f : 0; sun.ShadowBlur = high ? .8f : 1;
+        air.SsaoEnabled = high; air.GlowEnabled = !low; sun.ShadowEnabled = !low; sun.DirectionalShadowMode = high ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
     }
 }

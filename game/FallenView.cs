@@ -15,14 +15,17 @@ public partial class BattleView
         if (f.V.F.Kind.IsBuilding()) { Crumble(f); return; }
         float q = MathF.Min(1, f.T / f.Air), slide = 1 - MathF.Exp(-f.T * 5), push = .35f + f.Force * .5f, r = f.V.F.Radius, away = MathF.Max(0, f.Gone); var root = f.V.M.Root;
         root.Basis = new Basis(f.Axis, q * (2 - q) * 1.52f) * new Basis(Vector3.Up, f.Force * slide * .8f) * f.Start; root.Position = f.From + f.V.Push * push * slide + new Vector3(0, MathF.Sin(q * MathF.PI) * f.Force * .45f + r * .3f * q - away * away * .9f, 0);
-        f.V.Tint(f.T < .06f ? 1 : -MathF.Min(1, f.T * 5));
+        Fade(f, 5);
     }
+
+    /// <summary>First his colours go. Half a second later he turns dark and loses his outline, so that among many bodies the eye goes to whoever still stands.</summary>
+    static void Fade(Fallen f, float quick) { float cold = Math.Clamp((f.T - .5f) / .75f, 0, 1); f.V.Tint(f.T < .06f ? 1 : -MathF.Min(1, f.T * quick) - cold); f.V.Mark(-cold); }
 
     /// <summary>A building does not tip over. It comes down on its own foundations, and the heap stays.</summary>
     static void Crumble(Fallen f)
     {
         float q = MathF.Min(1, f.T / .5f), down = q * q, away = MathF.Max(0, f.Gone), rattle = q < 1 ? MathF.Sin(f.T * 60) * .05f : 0; var root = f.V.M.Root;
-        root.Basis = new Basis(f.Axis, .09f * down) * f.Start * Basis.FromScale(new(1 + .1f * down, 1 - .7f * down, 1 + .1f * down)); root.Position = f.From + new Vector3(rattle, -away * away * .9f, 0); f.V.Tint(f.T < .06f ? 1 : -MathF.Min(1, f.T * 2.5f));
+        root.Basis = new Basis(f.Axis, .09f * down) * f.Start * Basis.FromScale(new(1 + .1f * down, 1 - .7f * down, 1 + .1f * down)); root.Position = f.From + new Vector3(rattle, -away * away * .9f, 0); Fade(f, 2.5f);
     }
 
     void Topple(float dt)

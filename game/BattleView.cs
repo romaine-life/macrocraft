@@ -12,10 +12,15 @@ public partial class BattleView : Node3D
 
     sealed class UnitView
     {
-        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public float Blast; public Vector3 BlastAt; public bool Marked; public Vector3 Push = Vector3.Right; public Command? Lead; public float Rush, Tired, Lung, Gasp, WornFor;
-        public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; M.Body.SetInstanceShaderParameter("flash", f); M.Arm.SetInstanceShaderParameter("flash", f); M.Base.SetInstanceShaderParameter("flash", MathF.Min(f, 0)); }
+        public Models.Mini M = null!; public UnitFrame F; public Vector3 At; public float Yaw, Walk, Kick, Raise, Flash, Shown, Pulse, Puff; public Color PulseC; public float Blast; public Vector3 BlastAt; public float Marked; public Vector3 Push = Vector3.Right; public Command? Lead; public float Rush, Tired, Lung, Gasp, WornFor;
+        public void Tint(float f) { if (MathF.Abs(f - Shown) < .01f && f != 0 || f == Shown) return; Shown = f; Paint(Flashes, f); M.Base.SetInstanceShaderParameter(Flashes, MathF.Min(f, 0)); }
+        /// <summary>His outline: 1 pale because he is selected, 0 the usual dark one, -1 none.</summary>
+        public void Mark(float m) { if (m == Marked || MathF.Abs(m - Marked) < .04f && m is not (0 or 1 or -1)) return; Marked = m; Paint(Outlined, m); }
+        /// <summary>Body and arm, and what a captain wears over them, also after he has fallen.</summary>
+        void Paint(StringName what, float x) { M.Body.SetInstanceShaderParameter(what, x); M.Arm.SetInstanceShaderParameter(what, x); if (Crowned) for (int i = M.Body.GetChildCount() - 1; i >= 0; i--) if (M.Body.GetChild(i) is MeshInstance3D worn && worn != M.Arm) worn.SetInstanceShaderParameter(what, x); } public bool Crowned;
     }
 
+    static readonly StringName Flashes = "flash", Outlined = "mark"; // made once, because every hit in a big fight asks for them
     static readonly Color Fire = new("ffb257"); static Color Danger => Ui.Alarm;
     static bool Shoots(UnitKind k) => k is UnitKind.Rifle or UnitKind.Lobber or UnitKind.Decoy;
     public static Vector3 W(V2 p, float y = 0) => new(p.X, y, p.Y);
@@ -38,7 +43,7 @@ public partial class BattleView : Node3D
             GlowEnabled = true, GlowIntensity = .5f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.2f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         }; AddChild(new WorldEnvironment { Environment = air });
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
-        var sun = new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f }; AddChild(sun);
+        var sun = new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = 1, LightAngularDistance = 0, ShadowOpacity = .95f }; AddChild(sun);
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
         var t = AutoPlay.Clock; Terrain.Build(this, _w, _h, s.Walls, s.Table, Ways(s)); AutoPlay.Cost("  the ground", t); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
@@ -134,11 +139,14 @@ public partial class BattleView : Node3D
             if (!building) { Pose(v, f, moving, dt); PoseHeart(v, f, moving, dt); } else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
             if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash * Options.Flash : v.Tired > 0 ? -.5f * v.Tired : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
-            bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
-            // A thin ring in the package's colour, so squads can be told apart by what they are running.
-            if (f.Team == 0 && f.Package != null && !building && PackageTint != null) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .025f, 0), f.Radius * 1.62f, PackageTint(f.Package) with { A = .55f }, .05f, .2f, .9f);
-            if (picked) { var c = f.Team == 0 ? new Color("d8ffd0") : Ui.TheirsPale.Lightened(.35f); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
-            else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : Ui.TheirsPale with { A = .85f }, .07f, .3f, 1);
+            bool picked = Selected.Contains(f.Id); v.Mark(picked ? 1 : 0);
+            // One ring and never a second one: in the colour of his package, so that squads can be told apart by what they are running. It is thin and quiet, and broad and bright on whoever is selected.
+            bool near = !picked && (Preview.Contains(f.Id) || Hovered == f.Id); Color? runs = f.Team == 0 && !building ? PackageTint?.Invoke(f.Package) : null;
+            if (picked || near || runs != null && f.Package != null)
+            {
+                var c = f.Team == 0 && !(near && HoverHostile) ? f.Package == null ? new Color("dfe7ec") : runs ?? new("dfe7ec") : Ui.TheirsPale; if (picked && f.Package != null) c = c.Lightened(.18f);
+                _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.38f, c with { A = picked ? 1 : near ? .85f : .5f }, picked ? .11f : near ? .08f : .055f, .2f, picked ? 1.15f : 1);
+            }
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         bool jumped = _jumped; _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { var v = _views[id]; Lower(v); if (jumped || !(b.Winner >= 0 && !_ended ? Stay(v) : SlipThrough(v))) v.M.Root.QueueFree(); _views.Remove(id); } _ended = b.Winner >= 0;
@@ -169,7 +177,7 @@ public partial class BattleView : Node3D
             var s = f.Shells[i]; float span = Math.Max(1, s.Lands - s.Fired), t = Math.Clamp((f.Tick - 1 + k - s.Fired) / span, 0, 1), secs = span / World.Rate, high = Math.Clamp(secs * 2.6f, 1.4f, 4.2f);
             // Until it is revealed, the shell appears to head for the unit it was fired at.
             var end = s.Revealed ? s.Impact : s.VictimAt; Vector3 Path(float x) => W(V2.Lerp(s.Src, end, x), .8f * (1 - x) + MathF.Sin(x * MathF.PI) * high);
-            if (s.Revealed && s.Team == 1) _fx.Flat(Shape.Danger, W(s.Impact, .045f), s.Splash, Danger, t, .35f, 1.35f);
+            if (s.Revealed && s.Team == 1) _fx.Danger(W(s.Impact, .045f), s.Splash, Danger, t);
             else if (s.Revealed) _fx.Flat(Shape.Ring, W(s.Impact, .04f), s.Splash, Ui.MinePale with { A = .6f }, .05f, .3f, 1);
             var p = Path(t); _fx.Flat(Shape.Disc, new(p.X, .035f, p.Z), .34f, new(0, 0, 0, .5f)); var trail = s.Team == 0 ? new Color("b8d4ee") : new Color("f0b89a");
             for (int j = 7; j >= 1; j--) { float back = t - j * .045f / secs; if (back <= 0) continue; _fx.Facing(Shape.Glow, Path(back), .2f + j * .025f, trail with { A = .5f * (1 - j / 8f) }, 0, .3f, 1); }
@@ -218,7 +226,7 @@ public partial class BattleView : Node3D
             {
                 if (!_views.Remove(e.Unit, out var v)) break; if (v.Lead != null) { Lower(v); if (sound && v.M.Root.Visible) Say("flagdown", e.A, .8f); } if (!v.M.Root.Visible && !_deciding) { if (LeavesNothing(v.F.Kind)) v.M.Root.QueueFree(); else Hide(v); break; } v.M.Root.Visible = true; var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
                 bool blast = v.Blast > 0; if (blast) { var from = v.At - v.BlastAt; from.Y = 0; if (from.LengthSquared() > .01f) v.Push = from.Normalized(); }
-                if (v.Marked) { v.Marked = false; v.M.Body.SetInstanceShaderParameter("mark", 0f); v.M.Arm.SetInstanceShaderParameter("mark", 0f); }
+                v.Mark(0);
                 _fallen.Add(new() { V = v, From = v.At, Start = v.M.Root.Basis, Axis = Vector3.Up.Cross(v.Push).Normalized(), Force = big ? 0 : blast ? 1.6f : .6f, Goes = LeavesNothing(v.F.Kind), Last = _deciding, Air = _deciding ? .19f : blast ? .38f : .28f }); int n = big ? 46 : 8; var chest = v.At + new Vector3(0, .65f, 0);
                 for (int i = 0; i < n; i++) _fx.Chip(chest, new Vector3(_fx.R(-1.6f, 1.6f), _fx.R(1.5f, 4.2f), _fx.R(-1.6f, 1.6f)) + v.Push * _fx.R(1, 4), i % 3 == 0 ? c : i % 3 == 1 ? new("2a2c2f") : new("5a5d60"), _fx.R(.06f, .13f), _fx.R(.5f, 1f));
                 for (int i = 0; i < (big ? 16 : 3); i++) _fx.Smoke(v.At + new Vector3(0, .2f, 0), v.Push * _fx.R(0, 1.5f) + new Vector3(_fx.R(-1, 1), _fx.R(.2f, .8f), _fx.R(-1, 1)), new(.12f, .11f, .1f, .5f), .2f, big ? 1.6f : .55f, big ? 1.4f : .7f);

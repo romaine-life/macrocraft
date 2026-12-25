@@ -5,6 +5,8 @@ namespace Macrocraft.Game;
 /// <summary>Painted miniatures. Each faces +X, stands on a team-coloured base, and is two meshes: the body and the part that attacks.</summary>
 public static partial class Models
 {
+    /// <summary>How high over the ground a soldier's health bar hangs: clear of his helmet, and still below the head of whoever stands behind him.</summary>
+    public const float Above = 1.75f;
     static readonly Dictionary<(Color, float, float), StandardMaterial3D> Mats = new();
     public static StandardMaterial3D Mat(Color c, float rough = .7f, float metal = 0f)
     {
@@ -68,14 +70,14 @@ public static partial class Models
     static readonly P Steel = new(C("9aa3a8"), .3f, .85f, 0, .5f), Iron = new(C("3b4045"), .42f, .7f, 0, .45f), Gun = new(C("1f2327"), .38f, .6f, 0, .5f), Brass = new(C("a97b34"), .35f, .8f, 0, .4f), Skin = new(C("a97b5a"), .7f),
         Wood = new(C("5d412b"), .8f), PaleWood = new(C("8a6a44"), .85f), Leather = new(C("3a291d"), .7f, 0, 0, .25f), Canvas = new(C("8f846a"), .95f), Rope = new(C("7d6a48"), .95f), Straw = new(C("a08a4c"), .95f), Hazard = new(C("b98a2c"), .6f), Stone = new(C("6f6a60"), .9f), Black = new(C("121315"), .6f);
 
-    /// <summary>What one side wears. Bodies are dark metal and leather; bright team paint is kept for shoulders, crests, bases and lights.</summary>
-    readonly record struct Kitbag(P Team, P Plate, P Under, P Cloth, P Light, P Rim, P Ground);
-    static Kitbag Ours = new(new(C("2463bd"), .5f, .1f, .03f, .26f), new(C("3d4853"), .42f, .65f, 0, .4f), new(C("222a33"), .55f, .3f, 0, .3f), new(C("26364d"), .85f, 0, 0, .25f), new(C("8fd6ff"), .3f, 0, 1), new(C("2b7de6"), .35f, .1f, .3f, .2f), new(C("4d5257"), .95f)),
-        Foe = new(new(C("c2401a"), .5f, .1f, .03f, .24f), new(C("483a33"), .45f, .6f, 0, .36f), new(C("2b2120"), .55f, .3f, 0, .3f), new(C("4c241b"), .85f, 0, 0, .25f), new(C("ff9a48"), .3f, 0, 1), new(C("e04c18"), .35f, .1f, .3f, .2f), new(C("574a42"), .95f));
+    /// <summary>What one side wears. Bodies are dark metal and leather; bright team paint is kept for shoulders, crests, bases and lights, and helmets are pale: cold steel for ours, bone for theirs.</summary>
+    readonly record struct Kitbag(P Team, P Plate, P Under, P Cloth, P Light, P Rim, P Ground, P Hat);
+    static Kitbag Ours = new(new(C("2463bd"), .5f, .1f, .03f, .26f), new(C("3d4853"), .42f, .65f, 0, .4f), new(C("222a33"), .55f, .3f, 0, .3f), new(C("26364d"), .85f, 0, 0, .25f), new(C("8fd6ff"), .3f, 0, 1), new(C("2b7de6"), .35f, .1f, .3f, .2f), new(C("4d5257"), .95f), new(C("9ba7b0"), .42f, .2f, 0, .5f)),
+        Foe = new(new(C("c2401a"), .5f, .1f, .03f, .24f), new(C("483a33"), .45f, .6f, 0, .36f), new(C("2b2120"), .55f, .3f, 0, .3f), new(C("4c241b"), .85f, 0, 0, .25f), new(C("ff9a48"), .3f, 0, 1), new(C("e04c18"), .35f, .1f, .3f, .2f), new(C("574a42"), .95f), new(C("a49779"), .5f, .1f, 0, .45f));
 
     static Kit Make(UnitKind k, int team, float r)
     {
-        bool us = team == 0; var (T, Plate, Under, Cloth, Light, Rim, Ground) = us ? Ours : Foe;
+        bool us = team == 0; var (T, Plate, Under, Cloth, Light, Rim, Ground, Hat) = us ? Ours : Foe;
         var bs = new Sculpt(); var b = new Sculpt(); var a = new Sculpt(); var arm = Vector3.Zero; bool building = k.IsBuilding();
 
         float bh = building ? .16f : .13f; var grass = new P(C("4c5230"), .95f);
@@ -87,8 +89,13 @@ public static partial class Models
         if (!building) b.Box(new(r * .26f, .05f, r * .26f), new(r * .93f, .1f, 0), Light with { Glow = .5f }, new(0, 45, 0), .01f);
 
         void Legs(float w, float hip, float spread, float stride) { foreach (int s in new[] { 1, -1 }) { b.Bar(new(stride * s, .14f, spread * s), new(-.02f, hip, spread * .6f * s), w, w * 1.25f, Under, 8).Box(new(w * 2.6f, .09f, w * 1.9f), new(stride * s + .03f, .17f, spread * s), Plate, default, .02f).Box(new(w * 1.5f, w * 1.7f, w * 1.9f), new(stride * s * .55f + .05f, .36f, spread * .85f * s), Plate, new(0, 0, -12), .02f); } }
-        // A closed helmet with one lit slit.
-        void Helm(Vector3 at, float w, bool crest) { b.Box(new(w, w * 1.05f, w * .92f), at, Plate, new(0, 0, -6), w * .24f, .8f).Box(new(w * .3f, w * .2f, w * .7f), at + new Vector3(w * .4f, w * .02f, 0), Black, default, .01f).Box(new(w * .1f, w * .1f, w * .56f), at + new Vector3(w * .53f, w * .03f, 0), Light, default, .005f); if (crest) { if (us) b.Box(new(w * 1.05f, w * .3f, w * .2f), at + new Vector3(-w * .06f, w * .6f, 0), T, new(0, 0, -6), .015f); else b.Bar(at + new Vector3(0, w * .4f, 0), at + new Vector3(-w * .25f, w * 1.25f, 0), w * .17f, .004f, T, 6); } }
+        // The head is what says "a person" from above, so it stands higher than the shoulders, in a pale paint nothing else on the piece has. Ours have a brim, theirs a spike. The slit in front is lit.
+        void Helm(Vector3 at, float w, bool crest)
+        {
+            b.Box(new(w * .78f, w * .6f, w * .76f), at + new Vector3(0, -w * .2f, 0), Under, default, w * .16f).Box(new(w * .1f, w * .12f, w * .56f), at + new Vector3(w * .4f, -w * .14f, 0), Light, default, .005f);
+            var old = b.At; b.At = new(new Basis(Vector3.Back, -.1f), at); if (us) b.Spin([new(w * .44f, w * .02f), new(w * .62f, -w * .06f), new(w * .62f, 0), new(w * .46f, w * .1f)], default, Hat with { C = Hat.C.Darkened(.3f) }, default, 14).Spin([new(w * .48f, w * .05f), new(w * .46f, w * .26f), new(w * .32f, w * .46f), new(0, w * .54f)], default, Hat, default, 14, false, 1); else b.Spin([new(w * .56f, -w * .12f), new(w * .57f, 0), new(w * .47f, w * .06f)], default, Hat with { C = Hat.C.Darkened(.35f) }, default, 14).Spin([new(w * .49f, w * .02f), new(w * .46f, w * .24f), new(w * .3f, w * .46f), new(0, w * .56f)], default, Hat, default, 14, false, 1);
+            if (us) { if (crest) b.Box(new(w * .86f, w * .22f, w * .15f), new(-w * .04f, w * .46f, 0), T, default, .015f); } else b.Bar(new(0, w * .44f, 0), new(-w * .12f, w * 1.06f, 0), w * .13f, .004f, crest ? T : Steel, 6); b.At = old;
+        }
 
         switch (k)
         {
@@ -96,7 +103,7 @@ public static partial class Models
                 Legs(.065f, .5f, .13f, .07f);
                 b.Box(new(.3f, .3f, .4f), new(-.03f, .48f, 0), Cloth, default, .04f, .78f).Box(new(.27f, .32f, .38f), new(0, .74f, 0), Plate, new(0, 0, -6), .05f, 1.14f).Box(new(.05f, .16f, .2f), new(.15f, .77f, 0), Under, new(0, 0, -6), .015f).Box(new(.31f, .06f, .39f), new(-.01f, .6f, 0), Leather);
                 b.Box(new(.17f, .34f, .3f), new(-.23f, .76f, 0), Under, default, .03f).Box(new(.19f, .07f, .32f), new(-.23f, .86f, 0), T, default, .015f); foreach (int s in new[] { 1, -1 }) b.Bar(new(-.27f, .8f, s * .1f), new(-.31f, 1.06f, s * .11f), .035f, .03f, Iron, 7);
-                b.Box(new(.27f, .13f, .2f), new(-.01f, .93f, .25f), T, new(24, 0, 0), .04f, .8f).Box(new(.27f, .13f, .2f), new(-.01f, .93f, -.25f), T, new(-24, 0, 0), .04f, .8f); Helm(new(.04f, 1.05f, 0), .22f, true);
+                b.Box(new(.27f, .13f, .2f), new(-.01f, .93f, .25f), T, new(24, 0, 0), .04f, .8f).Box(new(.27f, .13f, .2f), new(-.01f, .93f, -.25f), T, new(-24, 0, 0), .04f, .8f); Helm(Head(k), .32f, true);
                 arm = new(.12f, .78f, .13f);
                 a.Bar(new(-.14f, .04f, .1f), new(.1f, -.07f, .04f), .055f, .05f, Under).Bar(new(-.12f, .06f, -.34f), new(.34f, -.05f, -.02f), .055f, .05f, Under);
                 a.Box(new(.28f, .13f, .07f), new(-.02f, -.01f, 0), Gun, new(0, 0, 6)).Box(new(.46f, .13f, .1f), new(.32f, .02f, 0), Gun).Box(new(.2f, .05f, .11f), new(.33f, .09f, 0), T, default, .01f).Box(new(.1f, .17f, .07f), new(.26f, -.1f, 0), Iron, new(0, 0, 12)).Bar(new(.5f, .035f, 0), new(.88f, .035f, 0), .038f, .035f, Iron, 8).Bar(new(.82f, .035f, 0), new(.96f, .035f, 0), .06f, .06f, Steel, 8); break;
@@ -105,14 +112,14 @@ public static partial class Models
                 Legs(.1f, .5f, .2f, .08f);
                 b.Box(new(.42f, .44f, .5f), new(-.03f, .74f, 0), Plate, new(0, 0, -16), .07f, 1.24f).Box(new(.4f, .13f, .5f), new(-.03f, .53f, 0), Leather, new(0, 0, -6)).Box(new(.05f, .26f, .2f), new(.2f, .5f, 0), T, new(0, 0, -6), .01f).Box(new(.26f, .3f, .36f), new(-.24f, .86f, 0), Under, new(0, 0, -16), .05f);
                 // Layered shoulder plates carry the team paint and make the outline wide.
-                foreach (int s in new[] { 1, -1 }) { b.Ball(new(.46f, .32f, .36f), new(-.02f, .99f, s * .37f), T, new(s * 20, 0, 0), 12).Spin([new(.25f, 0), new(.25f, .05f), new(.2f, .06f)], new(-.02f, .93f, s * .38f), Iron, new(s * 24, 0, 0), 12); if (!us) b.Bar(new(-.02f, 1.08f, s * .36f), new(-.04f, 1.32f, s * .46f), .05f, .004f, Steel, 6); else b.Box(new(.4f, .06f, .06f), new(-.02f, 1.14f, s * .33f), Iron, new(s * 14, 0, 0), .012f); }
-                Helm(new(.17f, 1.0f, 0), .23f, false); b.Bar(new(0, .88f, -.44f), new(.24f, .58f, -.4f), .085f, .1f, Under).Box(new(.18f, .17f, .17f), new(.27f, .54f, -.38f), Plate, new(0, 0, 30), .04f);
+                foreach (int s in new[] { 1, -1 }) { b.Ball(new(.33f, .24f, .27f), new(-.03f, .97f, s * .35f), T, new(s * 20, 0, 0), 12).Spin([new(.18f, 0), new(.18f, .04f), new(.14f, .05f)], new(-.03f, .92f, s * .36f), Iron, new(s * 24, 0, 0), 12); if (us) b.Box(new(.29f, .045f, .045f), new(-.03f, 1.08f, s * .32f), Iron, new(s * 14, 0, 0), .012f); }
+                Helm(Head(k), .38f, false); b.Bar(new(0, .88f, -.44f), new(.24f, .58f, -.4f), .085f, .1f, Under).Box(new(.18f, .17f, .17f), new(.27f, .54f, -.38f), Plate, new(0, 0, 30), .04f);
                 arm = new(.02f, .86f, .42f);
                 a.Bar(new(0, 0, 0), new(.24f, -.1f, .02f), .085f, .1f, Under).Box(new(.18f, .17f, .17f), new(.28f, -.09f, .02f), Plate, default, .04f).Bar(new(.17f, -.36f, .02f), new(.44f, .4f, .02f), .035f, .035f, Leather, 8);
                 a.Bar(new(.45f, .43f, -.2f), new(.45f, .43f, .24f), .12f, .12f, Gun, 10).Bar(new(.45f, .43f, .16f), new(.45f, .43f, .25f), .145f, .13f, Iron, 10).Bar(new(.45f, .43f, -.21f), new(.45f, .43f, -.12f), .13f, .145f, Iron, 10); break;
 
             case UnitKind.Lobber:
-                Gunner(b, a, T, Under, Iron, Gun, Plate, Black, false); b.Box(new(.2f, .32f, .28f), new(-.46f, .6f, .02f), Cloth, default, .05f, .85f).Box(new(.24f, .1f, .36f), new(-.46f, .77f, .02f), T, default, .035f, .85f); Helm(new(-.43f, .9f, .02f), .2f, false);
+                Gunner(b, a, T, Under, Iron, Gun, Plate, Black, false); b.Box(new(.2f, .32f, .28f), new(-.46f, .6f, .02f), Cloth, default, .05f, .85f).Box(new(.24f, .1f, .36f), new(-.46f, .77f, .02f), T, default, .035f, .85f); Helm(Head(k), .25f, false);
                 a.Bar(new Vector3(.62f, .78f, 0).Normalized() * .3f, new Vector3(.62f, .78f, 0).Normalized() * .35f, .2f, .2f, Light with { Glow = .8f }, 14); arm = new(-.02f, .5f, 0); break;
 
             // A lobber at a glance. Up close: bare planks, crooked wooden wheels, a plugged barrel, no lights and a straw gunner with his arms out.
@@ -131,7 +138,7 @@ public static partial class Models
 
             case UnitKind.Shieldbearer:
                 Legs(.105f, .5f, .2f, .05f); b.Box(new(.42f, .5f, .52f), new(-.12f, .76f, 0), Plate, default, .08f, 1.08f).Box(new(.44f, .1f, .54f), new(-.12f, .54f, 0), Leather).Box(new(.2f, .34f, .36f), new(-.38f, .8f, 0), Under, default, .05f);
-                foreach (int s in new[] { 1, -1 }) b.Box(new(.36f, .15f, .24f), new(-.12f, 1.03f, s * .34f), T, new(s * 24, 0, 0), .045f, .82f); Helm(new(-.07f, 1.13f, 0), .25f, true);
+                foreach (int s in new[] { 1, -1 }) b.Box(new(.36f, .15f, .24f), new(-.12f, 1.03f, s * .34f), T, new(s * 24, 0, 0), .045f, .82f); Helm(Head(k), .33f, true);
                 // The wall of shield is the whole silhouette: three angled plates, leaning back so their faces show from above.
                 var keep = b.At; b.At = new(new Basis(Vector3.Back, .3f), new(.5f, .1f, 0));
                 b.Box(new(.1f, 1.14f, .52f), new(0, .58f, 0), Plate, default, .035f).Box(new(.09f, 1f, .42f), new(-.08f, .55f, .43f), Plate, new(0, 24, 0), .03f).Box(new(.09f, 1f, .42f), new(-.08f, .55f, -.43f), Plate, new(0, -24, 0), .03f);

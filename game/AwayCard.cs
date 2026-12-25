@@ -76,7 +76,7 @@ public partial class AwayCard : VBoxContainer
                 var all = new Rect2(Vector2.Zero, Size); if (_p._a is not { } a || _p._view is not { } view || _p._now == null) { DrawRect(all, Ui.Ink); return; }
                 int now = 0; foreach (var u in _p._now.Units)
                 {
-                    if (u.Kind.IsBuilding() || view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, 1.35f, 0)); float w = 10 + u.Radius * 18, share = u.Hp / u.MaxHp;
+                    if (u.Kind.IsBuilding() || view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, Models.Above, 0)); float w = 10 + u.Radius * 18, share = u.Hp / u.MaxHp;
                     // Whoever is following the rule in the line right now.
                     if (a.Members.Contains(u.Id) && Follows(u, a)) { now++; DrawColoredPolygon([new(p.X - 5, p.Y - 11), new(p.X + 5, p.Y - 11), new(p.X, p.Y - 4)], Ui.Accent); }
                     if (share >= .999f) continue; DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 5), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 3), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs);

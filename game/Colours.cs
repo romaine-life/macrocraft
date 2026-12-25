@@ -51,7 +51,7 @@ public partial class BattleView
         foreach (var v in _views.Values)
         {
             var was = v.M; var m = v.M = Models.Build(v.F.Kind, v.F.Team, v.F.Radius); AddChild(m.Root); m.Root.Transform = was.Root.Transform; m.Root.Visible = was.Root.Visible; m.Body.Transform = was.Body.Transform; m.Arm.Transform = was.Arm.Transform; m.Arm.Visible = was.Arm.Visible; if (m.Load is { } load && was.Load is { } had) load.Visible = had.Visible;
-            v.Shown = 0; v.Marked = false; was.Root.QueueFree(); if (v.Lead is { } c) c.Horn = Models.Promote(m, v.F.Kind, v.F.Team, v.F.Flag);
+            v.Shown = 0; v.Marked = 0; was.Root.QueueFree(); if (v.Lead is { } c) c.Horn = Models.Promote(m, v.F.Kind, v.F.Team, v.F.Flag);
         }
     }
 }

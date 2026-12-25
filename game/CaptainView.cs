@@ -99,7 +99,7 @@ public partial class BattleView
         }
     }
 
-    Command Promote(UnitView v, in UnitFrame u) { var c = new Command { Horn = Models.Promote(v.M, u.Kind, u.Team, u.Flag), Flag = new Banner(u.Flag, u.Team), Shows = u.Flag }; AddChild(c.Flag); return c; }
+    Command Promote(UnitView v, in UnitFrame u) { var c = new Command { Horn = Models.Promote(v.M, u.Kind, u.Team, u.Flag), Flag = new Banner(u.Flag, u.Team), Shows = u.Flag }; AddChild(c.Flag); v.Crowned = true; return c; }
     /// <summary>The other flag, and the helmet that goes with it. Halfway through the change both are down by his side, so nothing jumps.</summary>
     void Change(UnitView v, Command c, in UnitFrame u)
     {
