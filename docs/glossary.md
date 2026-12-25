@@ -134,7 +134,6 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Squad line** (briefing): one line per squad before the clock starts, with where it stands, who is in it and which package it goes in with.
 - **Warm-up**: the short fight, won already, that the main menu offers after a day or more away. Winning it leads straight on to the fight that is waiting.
 - **Last win**: the last campaign fight the player won, kept with every order so that the menu can play it again. In the code: `LastWin`.
-- **Post** (code): where a squad starts that has a gate behind it. Whoever stands in for the player keeps the squad there.
 - **Raider**: an enemy on the way to a gate, who fights only whoever is in the way. Also the name of its package. Not a **raid**, which is an attack on workers.
 - **Lure**: somebody who shows himself, takes a few hits and backs off, to lead a squad away from its gate: a canvas cart with the package Lure, or a gun with the package Fall back, which also shoots.
 - **Push on**: the package of an enemy squad that stops to shoot at whoever is near and otherwise keeps walking to where it was sent.
@@ -147,7 +146,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Stroke**: what a package key sounds like at once: the old thud, struck on a field drum. The call follows it.
 - **Low horn**: a second, deeper note under a call, for a package that keeps to a place. It comes in late if the squad seldom goes back there.
 - **Broken off** (of a call): begun like any other and cut short. That is manual.
-- **Post**: the spot where a unit stopped when it ran out of orders. Left alone, it guards that spot: it goes after enemies a short way and walks back. Stop, or arriving somewhere, makes a new post.
+- **Post**: the spot where a unit stopped when it ran out of orders. Left alone, it guards that spot: it goes after enemies a short way and walks back. Stop, or arriving somewhere, makes a new post. In the code, a squad also *has a post* (`HasPost`) if it starts with a gate behind it: whoever stands in for the player keeps it there.
 - **Awake** (of a unit left alone): somebody has come close enough for it to act, or has hit it. How close is the one number in "The same as Attack, once an enemy is within 6".
 - **Separate rules**: a Left alone list of its own, for the few packages that do something else when nobody commands them, such as Bulwark.
 - **Come looking**: when nobody on either side has moved or fired for eight seconds, the enemies who came to attack set out for your nearest unit.
