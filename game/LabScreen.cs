@@ -102,8 +102,10 @@ public partial class LabScreen : Control
         _big = Ui.Label("", 56); _luck = Ui.Label("", 16, Ui.Dim); _luck.Visible = false; _bigSub = Ui.Label("", 20); _change = Ui.Label("", 18); _bigMore = Ui.Label("", 16); _bigMore.Visible = false; _bigSub.SizeFlagsVertical = _change.SizeFlagsVertical = SizeFlags.ShrinkCenter; var rate = new HBoxContainer(); rate.AddThemeConstantOverride("separation", 14); v.With(rate.With(_big, _bigSub, _change), _luck, _bigMore);
         _nextBtn = MenuParts.GoSmall("Next drill", NextDrill, "Enter"); _nextBtn.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; _nextBtn.Visible = false; Gap(2); v.With(_given = Ui.Label("", 19, null, true), _nextBtn); _given.Visible = false;
         v.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); _hint = Ui.Label("", 19, Ui.Text, true); _hint.Visible = false; v.AddChild(_hint); var hint = Ui.Btn("Hint", () => { }); hint.Pressed += () => Hint(hint);
-        v.AddChild(new HBoxContainer().With(hint, new Control().Fill(), Ui.Btn("More", () => More(true), 18, "Shows everything the lab can do")));
+        v.AddChild(new HBoxContainer().With(hint, ShowIt(), new Control().Fill(), Ui.Btn("More", () => More(true), 18, "Shows everything the lab can do")));
     }
+    /// <summary>For those who know what they want but not what it is called: they do it, and it is written down for them.</summary>
+    Button ShowIt() => Ui.Btn(ByHand.Offer(_drill!), () => Main.I.Show(new ByHand(_drill!, Ourselves)), 18, ByHand.OfferTip(_drill!));
     /// <summary>Shows or hides the rest of the lab, with the drill as it is now.</summary>
     void More(bool on) { Profile.I.LabMore = on; Keep(); Profile.Save(); bool same = on || OnlyNumber(Ourselves); var next = new LabScreen(_drill!, same ? Ourselves : _drill!.Starter) { Home = Home }; if (same) { (next._cur, next._before) = (_cur, _before); next._versions.AddRange(_versions); } Main.I.Show(next); }
     void Hint(Button b) { _hintAt = Math.Min(_hintAt + 1, _drill!.Hints.Length - 1); _hint.Visible = true; _hint.Text = $"Hint {_hintAt + 1} of {_drill.Hints.Length}: {_drill.Hints[_hintAt]}"; b.Text = _hintAt + 1 < _drill.Hints.Length ? "Another hint" : "No more hints"; b.Disabled = _hintAt + 1 >= _drill.Hints.Length; }
@@ -125,7 +127,7 @@ public partial class LabScreen : Control
         if (_drill != null)
         {
             var hint = Ui.Btn("Hint", () => { }); hint.Pressed += () => Hint(hint); var row2 = new HBoxContainer(); if (Early) row2.AddChild(Ui.Btn("Less", () => More(false), 18, "Only the goal, the rule and the squares"));
-            act.AddChild(row2.With(hint, Ui.Btn("By hand", () => Main.I.Show(new ByHand(_drill, Ourselves)), 18, "Fight this yourself, without a package"), Ui.Btn("Compare with an answer", () => { _other = Other.Chosen; _chosen = _drill.Answer; Compare(true); }), _nextBtn = Ui.Btn("Next drill", NextDrill))); _nextBtn.AddThemeColorOverride("font_color", Ui.Good); _nextBtn.Visible = false;
+            act.AddChild(row2.With(hint, ShowIt(), Ui.Btn("Compare with an answer", () => { _other = Other.Chosen; _chosen = _drill.Answer; Compare(true); }), _nextBtn = Ui.Btn("Next drill", NextDrill))); _nextBtn.AddThemeColorOverride("font_color", Ui.Good); _nextBtn.Visible = false;
         }
         else
         {

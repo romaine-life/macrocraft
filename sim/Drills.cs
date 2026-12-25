@@ -26,7 +26,7 @@ public sealed record Drill(string Id, string Title, string Idea, string[] Hints,
     /// <summary>What to try next once a package is dependable: the same with fewer rules.</summary>
     public string Leaner(int rules) => rules > Par ? $"You used {rules} rules. {Par} are enough." : rules == Par ? $"With {rules} rules, as few as the answer." : $"With only {rules} {(rules == 1 ? "rule" : "rules")}, fewer than the answer.";
     /// <summary>The same fight without the package, for the player to give every order.</summary>
-    public Scenario ByHand() => new() { Id = "hand-" + Id, Title = Title, Brief = $"No package this time, so every order is yours. Goal: {Goal.Words}", Width = Scenario.Width, Height = Scenario.Height, Walls = Scenario.Walls, TimeLimit = Scenario.TimeLimit, Squads = Scenario.Squads.Select((s, i) => s.Team == 0 && s.Group == 0 ? s with { Group = i + 1 } : s).ToList() };
+    public Scenario ByHand() => new() { Id = "hand-" + Id, Title = Title, Brief = (Scenario.Squads.Where((_, i) => Taught(i)).Any(q => MyHands.Sees(q.Kind)) ? "Show me what they should do. It runs at half speed, and clumsy is fine. Afterwards I write down what I saw as a package." : "No package this time, so every order is yours. It runs at half speed.") + $" Goal: {Goal.Words}", Width = Scenario.Width, Height = Scenario.Height, Walls = Scenario.Walls, TimeLimit = Scenario.TimeLimit, Squads = Scenario.Squads.Select((s, i) => s.Team == 0 && s.Group == 0 ? s with { Group = i + 1 } : s).ToList() };
 }
 
 public static partial class Drills

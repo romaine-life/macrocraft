@@ -15,7 +15,7 @@ public partial class EndPanel : PanelContainer
         var facts = Ui.Label($"{_b.Sc.Title}   {Hud.Clock(_b.Now.Tick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
         var why = new WhyLines(_b); why.Known += Advise; v.AddChild(why); _see.Disabled = !_won; if (s.Squads.Count > 0) v.AddChild(new Squads(s) { CustomMinimumSize = new(0, 30 + s.Squads.Count * 30) });
         v.AddChild(_advice);
-        v.AddChild(new ChanceLine(_b));
+        v.AddChild(new ChanceLine(_b)); if (HandsCard.Offer(_b) is { } hands) v.AddChild(hands);
         // Enter does whatever comes first here, and the retry key works in either case.
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.Next is { } next ? $"{Profile.OnwardSays(_b.Sc, next)} (Enter)" : "Leave (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on || _b.EnterTries ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 20));
         row.With(_see, Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20)); if (!_b.WonLast) row.AddChild(Ui.Btn(_b.LeaveSays, Main.I.Leave, 20)); pad.AddChild(v.With(row));

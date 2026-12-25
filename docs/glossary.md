@@ -93,7 +93,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Workshop**: makes lobbers, kegs, harpooners and jammers, and learns doctrines. It needs a barracks first. **Tower**: a building that shoots.
 - **Raid**: an attack on workers instead of soldiers.
 - **Scout** (build plan): a worker sent once to look at the enemy's base.
-- **By hand**: fighting a drill with no package, to compare your own orders with what a package does.
+- **By hand**: fighting with no package, so that every order is yours. In a drill, see **show it by hand**.
 - **Usual start**: the exact starting places a drill or fight has on paper. The run on screen uses it; the 100 varied runs shift everybody a little.
 - **Dependable** (of a package in a drill): it meets the goal in at least 80 of 100 varied runs.
 - **Worth** (of a rule): how the same varied starts go with that one rule turned off, shown on its card as "Without it: 36%".
@@ -191,3 +191,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Best try**: of all the tries at a fight that the player played to the end, the best one: a win before any loss, then more soldiers left, or a better count when it ended. The save keeps who fell when (`RaceTry`).
 - **Ahead, behind**: how many soldiers better or worse this try stands than the best try did in the same second. Theirs down minus yours down, and one less for every enemy through a gate. Stands beside the bar at the top.
 - **Print of a fight**: a few letters that stay the same for as long as the fight, its numbers and the rules do. A best try with another print is forgotten. Part of it is the **plain run**: the fight played once with nobody giving an order.
+- **Show it by hand** (drill): leading the units yourself, at half speed, to show what they should do. The game watches and writes it down as a package. Used to be "By hand".
+- **My hands**: a package the game wrote down from what the player did by hand. A first draft: it copies mistakes too. The next ones are My hands 2 and so on.
+- **Written down**: turned from something the player did into rules, each with what it comes from beside it, such as "you pulled them back 12 times".
+- **Pulled back** (on that card): sent away from an enemy who was near. A few quick clicks in a row count as one.
