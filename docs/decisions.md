@@ -148,3 +148,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 144. **The game's own code is always built at full speed, like the simulation.** Music was ready after 5 seconds instead of 18 on a busy PC, and nobody steps through it in a debugger.
 145. **Pictures of units are photographs of the miniatures, taken once by the game.** They can never go out of date when a model changes, and every screen shows the same picture.
 146. **Every table keeps its ground darker and duller than the units on it.** Snow is painted as snow in shade and the desert as pale sand, so flashes still show; at dusk only the light is warm, because warm ground turned the colour of the enemy.
+147. **Every rule piece has a test that its sentence is true.** Seven of them did something else than they said, such as "back away until 12" stopping at 9. A player who tunes a rule in the lab has to be able to trust its words.
+148. **Fairness is tested by playing each start eight ways round, with colours, sides and listing order swapped.** Comparing separate random fights hid that harpooners listed last won 61% of their duels. The player's units are listed first.
+149. **A saved package this version cannot read stays in the save, and the rest load.** One rule from another version must not cost the player their work, or stop the game from starting.
+150. **A drill is solved only against its own enemy.** The enemy's package can still be changed in the lab to try things out, but beating an easier one teaches nothing.
