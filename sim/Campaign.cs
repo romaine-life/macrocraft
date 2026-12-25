@@ -169,7 +169,7 @@ public static class Campaign
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 48, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 23, ClearDay = true,
+        Id = "habits", Title = "They're watching you", Width = 50, Height = 32, Table = TableTop.Snow, CanEdit = true, TimeLimit = 23, ClearDay = true,
         Brief = "Guns that reach about twice as far as you do. Half of them shell the spot you stand on, the other half the spot you'd run to. And they leave in 23 seconds. But the gunners watch you, and they learn.",
         Hint = "The red line is how far they reach. Watch their eyes when you turn back.",
         Nudge = "Step over the red line, and turn back when they fire. What does that do to their eyes?",

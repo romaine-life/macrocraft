@@ -104,7 +104,7 @@ public static class Cast
         {
             Who = "quill",
             Meet = "I'm Quill. Some of what you're about to see is real.",
-            Between = ["Look closely. Your rules can't.", "If it looks easy, it's one of mine."],
+            Between = ["I never take my eyes off you. Do go on.", "If it looks easy, it's one of mine."],
             Final = "I tossed a coin about this one. I'm not telling you what it said.", Back = "You know the trick already. Act surprised.",
             Lost = ["Almost everything you saw was true.", "Don't look at me. Look at what you do twice.", "You did what I'd have done. That's the trouble with it."],
             Horn = "A flag and a horn. What more do you want, a letter?", Led = "You dodged exactly where I hoped you would.", Cart = "You shot the canvas. I painted that myself.",
