@@ -1,4 +1,4 @@
-using System.Numerics; using System.Text.Json; using Macrocraft.Sim;
+using System.Numerics; using System.Text.Json; using Macrocraft.Sim; using Xunit;
 namespace Macrocraft.Tests;
 
 public class EndlessTests
