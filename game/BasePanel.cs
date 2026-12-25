@@ -225,7 +225,7 @@ public partial class BasePanel : Control
         Slack.TooSlow when Full => $"{Money:0} minerals unspent. {Cap("build")}, then {Cap("train2")}, puts up another barracks.", Slack.TooSlow => $"{Money:0} minerals unspent. {Cap("squad5")} picks your base.", _ => "",
     };
     /// <summary>The colour of trouble with money: amber, and beating red once there is a lot of it.</summary>
-    Color Alarm => W.Minerals[0] < W.T.IdleMoney * 2 ? Ui.Accent : Ui.Bad.Lerp(Colors.White, .45f * (.5f + .5f * MathF.Sin(Godot.Time.GetTicksMsec() * .008f)));
+    Color Alarm => W.Minerals[0] < W.T.IdleMoney * 2 ? Ui.Accent : Ui.Bad.Lerp(Colors.White, .45f * Options.Beat(.008f));
     /// <summary>How the mineral count is drawn: calm, or in the colour of the warning under it.</summary>
     public static Color MoneyTint(BattleScreen b) => Now is { } p && p._b == b && p.Lazy != Slack.None ? p.Alarm : Ui.Accent;
     /// <summary>Whether the warning about money is on screen, so that other warnings keep clear of it.</summary>

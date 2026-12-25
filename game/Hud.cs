@@ -40,7 +40,7 @@ public partial class Hud : Control
     {
         Refresh(); if (_b.Sc.FullBase) { _center.AddChild(_end = SkirmishScreen.End(_b, won)); return; }
         // In place of the squads and orders, so the last clash stays in view above it.
-        var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); AddChild(new Page(m)); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
+        var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); void Clear() { bool tight = Size.X < 1000 + 2 * Grid.MidLeft; m.AddThemeConstantOverride("margin_left", tight ? (int)Grid.MidLeft : 0); m.AddThemeConstantOverride("margin_right", tight ? (int)Grid.Edge : 0); } Clear(); m.Resized += Clear; /* Beside the small map when there is no room in the middle. */ AddChild(new Page(m)); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
     }
 
     /// <summary>Where the result starts, or the squads if there is none.</summary>

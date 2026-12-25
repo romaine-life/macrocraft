@@ -25,3 +25,8 @@ window/stretch/aspect="expand"
 [dotnet]
 
 project/assembly_name="macrocraft"
+
+[rendering]
+
+; What shows before a picture is ready. The usual grey flashed on every page with a picture in it.
+environment/defaults/default_clear_color=Color(0.043, 0.055, 0.067, 1)

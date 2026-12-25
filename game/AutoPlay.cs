@@ -81,6 +81,7 @@ public partial class AutoPlay : Node
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "frames": AddChild(new FrameTimes(F(arg))); break; // Times the frames of the next N seconds while the script goes on.
             case "set": Options.Script(arg); _wait = .3; break; // set NAME VALUE changes one of the settings, as set detail low, or set calm true.
+            case "boot": Options.InScripts = true; Options.Start(Main.I); _wait = 1; break; // Puts the saved settings to work as the game does when a player starts it, window and frame rate included.
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
@@ -136,9 +137,13 @@ public partial class AutoPlay : Node
 
     void Cut()
     {
-        foreach (var l in All<Label>().Where(l => l.Text != "")) { Node? p = l.GetParent(); while (p != null && p is not (Button or PanelContainer)) p = p.GetParent(); var room = (p is Control c ? c.GetGlobalRect() : GetViewport().GetVisibleRect()).Grow(2); if (l.GetVisibleLineCount() < l.GetLineCount() || !room.Encloses(l.GetGlobalRect())) GD.PushError("Cut off: " + l.Text); }
+        foreach (var l in All<Label>().Where(l => l.Text != "")) { Node? p = l.GetParent(); while (p != null && p is not (Button or PanelContainer)) p = p.GetParent(); var room = (p is Control c ? c.GetGlobalRect() : GetViewport().GetVisibleRect()).Grow(2); Node? roll = l.GetParent(); while (roll != null && roll is not ScrollContainer) roll = roll.GetParent(); if (roll is Control s && (l.GetGlobalRect().Position.Y < s.GetGlobalRect().Position.Y || l.GetGlobalRect().End.Y > s.GetGlobalRect().End.Y)) continue; /* Only scrolled away. */ if (l.GetVisibleLineCount() < l.GetLineCount() || !room.Encloses(l.GetGlobalRect())) GD.PushError("Cut off: " + l.Text); }
+        // Words over words, wherever they are: the letters themselves count, not the room a line was given.
+        var ink = All<Label>().Where(l => l.Text.Trim() != "").Select(l => (l, R: Ink(l))).ToList(); foreach (var (a, x) in ink) foreach (var (b, y) in ink) if (a.GetInstanceId() < b.GetInstanceId() && x.Grow(-2).Intersects(y.Grow(-2))) GD.PushError($"Words over words: \"{a.Text}\" and \"{b.Text}\"");
         var keys = All<Control>().Where(x => x is Button or PanelContainer).ToList(); foreach (var a in keys) foreach (var b in keys) if (a.GetInstanceId() < b.GetInstanceId() && !a.IsAncestorOf(b) && !b.IsAncestorOf(a) && a.GetGlobalRect().Grow(-1).Intersects(b.GetGlobalRect().Grow(-1))) GD.PushError($"{(a is Button x ? Says(x) : a.Name)} and {(b is Button y ? Says(y) : b.Name)} cover each other");
     }
+
+    static Rect2 Ink(Label l) { Rect2? all = null; int n = l.GetTotalCharacterCount(); for (int i = 0; i < n; i++) { var c = l.GetCharacterBounds(i); if (c.Size.X > 0) all = all?.Merge(c) ?? c; } var r = all ?? new(); var t = l.GetGlobalTransform(); return new(t * r.Position, t.Scale * r.Size); }
 
     // A card or panel that covers the screen is the only thing a player could click.
     Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;

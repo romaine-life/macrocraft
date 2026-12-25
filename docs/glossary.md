@@ -112,3 +112,8 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Arc**: the bent line that shooters form along the edge of their reach, so that everyone can hit something.
 - **Commander** (campaign): the rival who leads the enemy in one part of the campaign, with a line before and after each fight: Rusk in the first part, Fen in the second, Quill in the third. In the code this is the **cast**. Not the **captain**, who is a unit on the field with a flag, and not `Commander` in the code, which carries out a build plan.
 - **Rematch**: the match a commander asks for once the last fight of their part has been won. Both sides bring the same army, as in every match against a rival.
+- **Picture quality**: low, medium or high: how much the graphics card is asked to do for shadows, light, dust and smooth edges.
+- **Borderless**: the game fills the screen like a window without a frame, so other windows can still come to the front.
+- **Colours (usual, red-green, blue-yellow)**: which set of colours the two sides, health and package keys are shown in. The last two are for players who mix those colours up.
+- **Shaking and flashing (full, less)**: with *less* the view never shakes, blasts are dim and nothing blinks.
+- **Test this PC**: plays a few seconds of the biggest fight at every picture quality and picks the best one that still moves smoothly.

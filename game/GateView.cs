@@ -106,7 +106,7 @@ public partial class BattleView
         float now = Time.GetTicksMsec() * .001f; bool last = b.GotPast >= _most;
         foreach (var g in _gates)
         {
-            g.Step(dt, b.GotPast, _most); float beat = last ? .55f + .45f * MathF.Sin(now * 7) : .9f + .1f * MathF.Sin(now * 9 + g.Door.X); var c = last ? new Color("ff5a34") : new Color("ffcf8a");
+            g.Step(dt, b.GotPast, _most); float beat = last ? .1f + .9f * Options.Beat(.007f) : .9f + .1f * MathF.Sin(now * 9 + g.Door.X); var c = last ? Ui.Alarm : new Color("ffcf8a");
             foreach (var l in g.Lamps) { _fx.Over(Shape.Glow, l, .6f + .5f * g.Alarm, c with { A = .75f * beat }, 1.3f + g.Alarm); _fx.Flat(Shape.Glow, new(l.X + g.Front.X * .7f, .05f, l.Z + g.Front.Z * .7f), 1.7f, c with { A = .34f * beat }, 0, .9f, .8f); }
             if (g.Alarm > 0) { float t = 1 - g.Alarm; for (int i = 0; i < 2; i++) { float q = t * 1.6f - i * .3f; if (q is > 0 and < 1) _fx.Mark(Shape.Ring, g.Door + new Vector3(0, .06f, 0), .8f + 4.6f * q, Alarm with { A = 1 - q * q }, .75f, 0, 2.2f); } }
         }

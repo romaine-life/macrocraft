@@ -15,12 +15,12 @@ public partial class SpeedTest : CanvasLayer
     const float Settle = .5f, Look = 1.4f; const int Long = 120; static readonly Detail[] Order = [Detail.Low, Detail.Medium, Detail.High, Detail.High, Detail.Medium, Detail.Low];
 
     readonly Action _done; readonly SubViewport _port = new() { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Task<(Scenario S, List<Frame> F, V2 At)>? _work; List<Frame> _f = new();
-    readonly List<float>[] _ms = [new(), new(), new()], _card = [new(), new(), new()]; int _at, _step = -1; float _t; double _acc; long _last; readonly Label _says = Ui.Label("Setting up the biggest fight...", 20); readonly ColorRect _bar = new() { Color = Ui.Accent }; Detail _was; bool _had3D;
+    readonly List<float>[] _ms = [new(), new(), new()], _card = [new(), new(), new()]; int _at, _step = -1; float _t; double _acc; long _last; readonly Label _says = Ui.Label("Setting up the biggest fight...", 20); readonly ColorRect _bar = new() { Color = Ui.Accent }; Detail _was; bool _had3D; TextureRect _picture = null!;
     public SpeedTest(Action done) { _done = done; Layer = 90; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Ready()
     {
-        var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full()); AddChild(_port); _port.Size = GetWindow().Size; back.AddChild(new TextureRect { Texture = _port.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore }.Full());
+        var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full()); AddChild(_port); _port.Size = GetWindow().Size; back.AddChild((_picture = new TextureRect { Texture = _port.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }).Full());
         var card = new PanelContainer(); back.AddChild(card); var v = new VBoxContainer { CustomMinimumSize = new(520, 0) }; _says.HorizontalAlignment = HorizontalAlignment.Center; var line = new Control { CustomMinimumSize = new(0, 4) }; line.AddChild(_bar); _bar.Size = new(0, 4); var stop = Ui.Label("Esc stops the test.", 17, Ui.Dim); stop.HorizontalAlignment = HorizontalAlignment.Center; card.AddChild(v.With(_says, line, stop));
         card.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom); card.GrowHorizontal = Control.GrowDirection.Both; card.GrowVertical = Control.GrowDirection.Begin; card.OffsetTop = card.OffsetBottom = -40;
         // What lies behind is not part of the test. Nothing may hold the frames back either.
@@ -44,7 +44,7 @@ public partial class SpeedTest : CanvasLayer
         if (_view == null)
         {
             if (_work is not { IsCompleted: true } done) return; if (done.IsFaulted) { GD.PushError("The speed test could not set up its fight: " + done.Exception); End(); return; }
-            var (s, f, at) = done.Result; _f = f; Fight = s.Title; _port.AddChild(_view = new BattleView()); _view.SetUp(s); _view.Focus = new(at.X, at.Y); _view.Zoom = 27; Next(); return;
+            var (s, f, at) = done.Result; _f = f; Fight = s.Title; _port.AddChild(_view = new BattleView()); _view.SetUp(s); _view.Focus = new(at.X, at.Y); _view.Zoom = 27; _picture.Visible = true; Next(); return;
         }
         long now = Stopwatch.GetTimestamp(); float ms = (float)Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds; _last = now; _t += ms / 1000; _bar.Size = new((_step + Math.Min(1, _t / (Settle + Look))) / Order.Length * (_bar.GetParent<Control>().Size.X), 4);
         if (_t > Settle) { int q = (int)Order[_step]; _ms[q].Add(ms); _card[q].Add((float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(_port.GetViewportRid())); }
