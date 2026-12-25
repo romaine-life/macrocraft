@@ -11,5 +11,5 @@ public static class GuideWords
     /// <summary>How a result reads, and its colour. Close to half is even.</summary>
     public static (string Word, Godot.Color Tint) Verdict(int wins) => wins >= 65 ? ("Wins", Ui.Good) : wins <= 35 ? ("Loses", Ui.Bad) : ("Even", new("c9d2d9"));
     /// <summary>One result in a sentence.</summary>
-    public static string Result(Matchup m, int wins) => wins switch { >= 100 => $"{Cap(Army(m.Ours))} always beat {Army(m.Theirs)}.", <= 0 => $"{Cap(Army(m.Ours))} never beat {Army(m.Theirs)}.", _ => $"{Cap(Army(m.Ours))} beat {Army(m.Theirs)} in {wins} fights of 100." };
+    public static string Result(Matchup m, int wins, bool about = false) => wins switch { >= 100 => $"{Cap(Army(m.Ours))} always beat {Army(m.Theirs)}{(about ? " so far" : "")}.", <= 0 => $"{Cap(Army(m.Ours))} never beat {Army(m.Theirs)}{(about ? " so far" : "")}.", _ => $"{Cap(Army(m.Ours))} beat {Army(m.Theirs)} in {(about ? "about " : "")}{wins} fights of 100." };
 }

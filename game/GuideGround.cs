@@ -49,8 +49,9 @@ public partial class GuideGround : GuidePage
         _pick = i; foreach (var (b, face) in _tiles) { MenuParts.Stand(b, _tiles.IndexOf((b, face)) == i, false); face.QueueRedraw(); } var t = Now; _stage.Show(t.Fight); _side.Clear(); var p = GuideScreen.Picture;
         _side.AddChild(Ui.Label(t.Name, 46).At(p.Position.X + 24, p.Position.Y + 12)); _side.AddChild(Ui.Label(t.Rule, MenuParts.Fit(ThemeDB.FallbackFont, t.Rule, p.Size.X - 48, 20)).At(p.Position.X + 24, p.End.Y - 46, p.Size.X - 48, 28));
         var v = Words(7, 5, _side); Head(v, "How it works"); foreach (var s in t.Works(Profile.Tuning)) { Point(v, s); Space(v, 5); } Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What to do"); foreach (var s in t.Hand) { Point(v, Game.Keys.Map.InWords(s)); Space(v, 5); }
+        Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What the marks mean"); for (int n = 0; n < t.Marks.Length; n++) { var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; line.AddThemeConstantOverride("separation", 12); line.AddChild(new GroundMark(i, n)); var says = Ui.Label(t.Marks[n], 18, new("c9d2d9")); says.SizeFlagsVertical = SizeFlags.ShrinkCenter; line.AddChild(says); v.AddChild(line); Space(v, 4); }
         // Which fights have one is looked up, so this stays true when a fight changes.
-        var met = Campaign.All.Concat(Challenges.All).Where(t.Has).Select(s => s.Title).ToList(); if (met.Count > 0) { Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "Where you meet it"); var l = Ui.Label(MenuText.List(met.Count > 6 ? met.Take(5).Append($"{met.Count - 5} more").ToList() : met) + ".", 18, new("c9d2d9"), true); l.AddThemeConstantOverride("line_spacing", 0); v.AddChild(l); }
+        var all = Campaign.All.Concat(Challenges.All).ToList(); var met = all.Where(t.Has).Select(s => s.Title).ToList(); if (met.Count > 0) { Space(v, 9); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "Where you meet it"); var l = Ui.Label(met.Count > 5 ? $"In {met.Count} of {all.Count} fights, {MenuText.List(met.Take(3).ToList())} among them." : MenuText.List(met) + ".", 18, new("c9d2d9"), true); l.AddThemeConstantOverride("line_spacing", 0); v.AddChild(l); }
         _under.Text = $"{MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 0))} against {MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 1))}"; _cover.QueueRedraw();
     }
     public override void Side(int by) => Choose(Math.Clamp(_pick + by, 0, GroundGuide.All.Length - 1));
@@ -66,6 +67,26 @@ public partial class GuideGround : GuidePage
             case 1: c.DrawCircle(m, 38, L(Ui.Good, .16f), true, -1, true); c.DrawArc(m, 38, 0, MathF.Tau, 48, L(Ui.Good), 2.5f, true); c.DrawArc(m, 45, -MathF.PI / 2, MathF.PI * .75f, 40, L(Colors.White, .7f), 2, true); foreach (var o in new[] { new Vector2(-13, -9), new(9, -15), new(-4, 12), new(17, 9) }) c.DrawCircle(m + o, 5, L(us), true, -1, true); break;
             case 2: { c.DrawRect(new(m.X - 6, r.Position.Y + 30, 12, r.Size.Y - 44), L(new("6d7a85"))); c.DrawRect(new(m.X - 6, r.Position.Y + 30, 12, 3), L(new("a9b6bf"))); Vector2 a = new(m.X - 38, m.Y + 26), b = new(m.X + 38, m.Y + 26); c.DrawCircle(a, 6, L(us), true, -1, true); c.DrawCircle(b, 6, L(them), true, -1, true); var way = new Vector2[15]; for (int i = 0; i < 15; i++) { float t = .1f + .8f * i / 14f; way[i] = a.Lerp(b, t) + new Vector2(0, -78 * 4 * t * (1 - t) * .82f); } for (int i = 0; i < 14; i += 2) c.DrawLine(way[i], way[i + 1], L(new("ffd79a")), 2.5f, true); break; }
             default: for (int i = 12; i > 0; i--) c.DrawCircle(m - new Vector2(16, 0), 16 + i * 2.6f, L(new("5d7f9c"), .055f), true, -1, true); c.DrawCircle(m - new Vector2(16, 0), 6, L(us), true, -1, true); c.DrawArc(m - new Vector2(16, 0), 42, 0, MathF.Tau, 48, L(new("8fb0c9"), .5f), 1.5f, true); foreach (var o in new[] { new Vector2(38, -26), new(42, 4), new(36, 32) }) c.DrawArc(m + o, 5, 0, MathF.Tau, 16, L(them, .45f), 1.5f, true); break;
+        }
+    }
+}
+
+/// <summary>One mark as it looks on the ground, small, for the list that says what they mean.</summary>
+public partial class GroundMark : Control
+{
+    readonly int _table, _mark; public GroundMark(int table, int mark) { (_table, _mark) = (table, mark); CustomMinimumSize = new(34, 28); MouseFilter = MouseFilterEnum.Ignore; }
+    public override void _Process(double d) { if (_table == 0 && _mark == 1) QueueRedraw(); }
+    public override void _Draw()
+    {
+        var m = Size / 2; float beat = Options.Beat(.004f);
+        switch (_table, _mark)
+        {
+            case (0, _): { var r = new Rect2(m.X - 6, m.Y - 13, 12, 26); DrawRect(r, Ui.Bad with { A = _mark == 0 ? .2f : .2f + .3f * beat }); DrawRect(r, Ui.Bad with { A = _mark == 0 ? .8f : .6f + .4f * beat }, false, 2); break; }
+            case (1, 2): for (int i = 0; i < 10; i++) DrawArc(m, 11, i * MathF.Tau / 10, (i + .55f) * MathF.Tau / 10, 6, Colors.White with { A = .8f }, 2, true); break;
+            case (1, _): { var c = _mark == 0 ? Ui.Good : Ui.Accent; DrawCircle(m, 11, c with { A = .16f }, true, -1, true); DrawArc(m, 11, 0, MathF.Tau, 32, c, 2.5f, true); break; }
+            case (2, 0): DrawArc(m, 11, 0, MathF.Tau, 32, Ui.MinePale with { A = .85f }, 2, true); break;
+            case (2, _): DrawCircle(m, 11, Ui.Alarm with { A = .3f }, true, -1, true); DrawCircle(m, 6, Ui.Alarm with { A = .55f }, true, -1, true); DrawArc(m, 11, 0, MathF.Tau, 32, Ui.Alarm, 2, true); break;
+            default: { var r = new Rect2(m.X - 13, m.Y - 11, 26, 22); DrawRect(r, new("5c6a37")); if (_mark == 1) DrawRect(r, new(.1f, .14f, .19f, .72f)); DrawRect(r, new(1, 1, 1, .18f), false); break; }
         }
     }
 }

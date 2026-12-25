@@ -24,11 +24,34 @@ public partial class GuideUnit : GuidePage
     /// <summary>The enemy it does most evenly against, where a better package would tell.</summary>
     UnitKind Closest() => Strengths.Kinds.Where(k => k != _k).MinBy(k => Math.Abs((Strengths.Of(_k, k)?.All.Wins ?? 100) - 50));
 
+    // ------------------------------------------------------------------ how it does with this package
+
+    StrengthRun? _run; int _seen = -1; bool _changed; Action<string> _rowSays = _ => { }; static readonly List<System.Threading.Tasks.Task> Going = new(); static bool _minded;
+    /// <summary>Wins in a hundred: as measured beforehand for the usual package and the game's own numbers, and otherwise as they are being played now.</summary>
+    int? Wins(UnitKind k) => _run != null ? _run.Wins(k) : Strengths.Of(_k, k)?.All.Wins;
+    void Measure()
+    {
+        _run?.Cancel(); _run = null; _seen = -1; _changed = Changed; if (_changed || _pack.Name != Packages.Usual(_k, false)?.Name)
+        {
+            _run = new(_k, _pack, Profile.Tuning); Going.RemoveAll(t => t.IsCompleted); Going.Add(_run.Work);
+            // The game may be closed at any moment. Nothing of ours may still be running while the engine is taken apart.
+            if (!_minded) { _minded = true; GetTree().Root.TreeExiting += () => { try { System.Threading.Tasks.Task.WaitAll(Going.ToArray(), 1000); } catch (AggregateException) { } }; }
+        }
+        SayRow();
+    }
+    void SayRow()
+    {
+        string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(Strengths.Setup(_k, _k, Profile.Tuning).Ours)} together"; int each = _run == null ? 0 : _run.Done / Math.Max(1, _run.Total / StrengthRun.Runs);
+        _rowSays($"Against the others for the same money{with}, on {_pack.Name}{(_changed ? " and with your numbers" : "")}. {(_run == null ? "Wins of 100 measured fights" : _run.Finished ? $"Wins of 100, going by {StrengthRun.Runs} fights played just now" : $"Playing them now, {each} of {StrengthRun.Runs}")}");
+    }
+    public override void _Process(double d) { if (_run == null) return; int now = _run.Done + (_run.Finished ? 1 : 0); if (now == _seen) return; _seen = now; SayRow(); foreach (var (_, face, _) in _tiles) face.QueueRedraw(); }
+    public override void _ExitTree() => _run?.Cancel();
+
     // ------------------------------------------------------------------ packages
 
     void Choose(Package p)
     {
-        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; _rules.Show(p); bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Under();
+        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; _rules.Show(p); bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Measure(); foreach (var (_, face, _) in _tiles) face.QueueRedraw(); Under();
     }
     void Keep() { var c = _pack.Clone(); c.Name = PackageEditor.FreeName(_pack.Name); Profile.Mine.Add(c); Profile.Save(); _keep.Text = $"Kept as “{c.Name}”"; _keep.Disabled = true; Say($"“{c.Name}” is among your own packages now. F4 opens them."); }
 
@@ -36,14 +59,19 @@ public partial class GuideUnit : GuidePage
 
     void Row()
     {
-        var t = Profile.Tuning; var ours = Strengths.Setup(_k, _k, t).Ours; string with = Strengths.Beside(_k) is null ? "" : $", {GuideWords.Army(ours)} together"; RowName($"Against the others for the same money{with}. Wins of 100 measured fights{(Changed ? ", from before you changed the numbers" : "")}", X(0), Across(10)); const float h = 152; var f = ThemeDB.FallbackFont;
+        var t = Profile.Tuning; _rowSays = RowName("", X(0), Across(10)); const float h = 152; var f = ThemeDB.FallbackFont;
         for (int i = 0; i < Strengths.Kinds.Length; i++)
         {
-            var k = Strengths.Kinds[i]; var (b, face) = MenuParts.Plate("v " + GuideWords.Name(k), () => { _picked = k == _k ? null : k; Face(k); }, MenuScreen.Cell, h); AddChild(b.At(X(i % 10), GuideScreen.Base + 48)); _tiles.Add((b, face, k)); face.TextureFilter = TextureFilterEnum.LinearWithMipmaps; var got = k == _k ? null : Strengths.Of(_k, k);
-            Explain(b, () => k == _k ? "The same on both sides. Good for trying one package against another." : got is { } g ? GuideWords.Result(Strengths.Setup(_k, k, t), g.All.Wins) + (Strengths.Beside(_k) is { } a && a.Kind != k && Strengths.Of(a.Kind, k) is { } alone ? $" Without them, for the same money, {RuleText.TypeNames(a.Kind)} win {alone.All.Wins}." : "") : "Not measured yet.");
+            var k = Strengths.Kinds[i]; var (b, face) = MenuParts.Plate("v " + GuideWords.Name(k), () => { _picked = k == _k ? null : k; Face(k); }, MenuScreen.Cell, h); AddChild(b.At(X(i % 10), GuideScreen.Base + 48)); _tiles.Add((b, face, k)); face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+            Explain(b, () => k == _k ? "The same on both sides. Good for trying one package against another." : Wins(k) is { } n ? GuideWords.Result(Strengths.Setup(_k, k, t), n, _run != null) + (_run == null && Strengths.Beside(_k) is { } a && a.Kind != k && Strengths.Of(a.Kind, k) is { } alone ? $" For the same money without them, {RuleText.TypeNames(a.Kind)} win {alone.All.Wins}." : "") : "Not played yet.");
             face.Draw += () =>
             {
-                bool on = _foe == k; float w = face.Size.X; if (got is { } g) { var (word, tint) = GuideWords.Verdict(g.All.Wins); face.DrawString(f, new(12, 25), word, HorizontalAlignment.Left, -1, 17, tint); string n = $"{g.All.Wins}"; face.DrawString(f, new(w - 12 - MenuParts.Width(f, n, 17), 25), n, HorizontalAlignment.Left, -1, 17, Ui.Text); face.DrawRect(new(12, 33, w - 24, 4), new("4a2a22")); face.DrawRect(new(12, 33, (w - 24) * g.All.Wins / 100f, 4), tint); } else face.DrawString(f, new(12, 25), k == _k ? "Itself" : "?", HorizontalAlignment.Left, -1, 17, MenuParts.Shut);
+                bool on = _foe == k; float w = face.Size.X; if (k != _k && Wins(k) is { } got)
+                {
+                    // Still being played: the number is there, but pale.
+                    var (word, tint) = GuideWords.Verdict(got); if (_run is { Finished: false }) tint.A = .5f; face.DrawString(f, new(12, 25), word, HorizontalAlignment.Left, -1, 17, tint); string n = $"{got}"; face.DrawString(f, new(w - 12 - MenuParts.Width(f, n, 17), 25), n, HorizontalAlignment.Left, -1, 17, Ui.Text with { A = tint.A }); face.DrawRect(new(12, 33, w - 24, 4), new("4a2a22")); face.DrawRect(new(12, 33, (w - 24) * got / 100f, 4), tint);
+                }
+                else face.DrawString(f, new(12, 25), k == _k ? "Itself" : "...", HorizontalAlignment.Left, -1, 17, MenuParts.Shut);
                 face.DrawTextureRect(UnitPicture.Whole(k, 1), new(w / 2 - 44, 37, 88, 88), false, new(1, 1, 1, k == _k ? .45f : 1)); face.DrawString(f, new(0, h - 11), GuideWords.Name(k), HorizontalAlignment.Center, w, 17, on ? Colors.White : k == _k ? MenuParts.Shut : new("c9d2d9")); if (on) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
             };
         }

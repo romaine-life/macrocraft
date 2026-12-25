@@ -112,7 +112,11 @@ public abstract partial class GuidePage : Control
         var p = GuideScreen.Picture; AddChild(Ui.Label(main, MenuParts.Fit(ThemeDB.FallbackFont, main, p.Size.X - 48, 20)).At(p.Position.X + 24, p.End.Y - (more == "" ? 46 : 72), p.Size.X - 48, 28)); if (more != "") AddChild(Ui.Label(more, 17, new("b4bfc7")).At(p.Position.X + 24, p.End.Y - 43, p.Size.X - 48, 26));
     }
     /// <summary>The name of a row of choices along the bottom, with a line to its end.</summary>
-    protected void RowName(string s, float x, float wide) { var l = Ui.Label(s, 17, new("b4bfc7")); AddChild(l.At(x, GuideScreen.Base + 14)); float left = l.GetCombinedMinimumSize().X + 14; if (left < wide - 20) AddChild(new Hairline(Ui.Line).At(x + left, GuideScreen.Base + 27, wide - left, 2)); }
+    /// <returns>Changes the name later on.</returns>
+    protected Action<string> RowName(string s, float x, float wide)
+    {
+        var l = Ui.Label(s, 17, new("b4bfc7")); var line = new Hairline(Ui.Line); AddChild(l.At(x, GuideScreen.Base + 14)); AddChild(line); void Set(string t) { l.Text = t; float left = l.GetCombinedMinimumSize().X + 14; line.At(x + left, GuideScreen.Base + 27, MathF.Max(0, wide - left), 2); line.Visible = left < wide - 20; } Set(s); return Set;
+    }
     /// <summary>The one amber button, and under it what it will do.</summary>
     protected (Button Go, Label Under) Go(string says, float x, float wide)
     {

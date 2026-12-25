@@ -36,12 +36,14 @@ public static partial class Strengths
     public static Score Play(Matchup one, Matchup turned, Tuning t, int fights, CancellationToken stop = default)
     {
         var ways = new[] { one.Build().Snapshot(), turned.Build().Snapshot() }; int points = 0; float margin = 0;
-        for (int i = 0; i < fights; i++)
-        {
-            bool swap = i % 2 == 1; var r = ways[swap ? 1 : 0].Run(t, (ulong)(i / 2) + 1, null, stop); bool nobody = !r.Won && r.Left > 0 && r.EnemyLeft > 0 || r.Left + r.EnemyLeft == 0;
-            points += nobody ? 1 : r.Won != swap ? 2 : 0; margin += ((float)r.Left / Math.Max(1, r.Started) - (float)r.EnemyLeft / Math.Max(1, r.EnemyStarted)) * (swap ? -1 : 1);
-        }
+        for (int i = 0; i < fights; i++) { var (p, m) = PlayOne(ways[0], ways[1], t, i, stop); points += p; margin += m; }
         return new((int)MathF.Round(50f * points / fights), (int)MathF.Round(100 * margin / fights));
+    }
+    /// <summary>One of the fights of a pair, every other one from the other side. Two points for a win and one when nobody wins in time.</summary>
+    public static (int Points, float Margin) PlayOne(LabFight one, LabFight turned, Tuning t, int i, CancellationToken stop = default)
+    {
+        bool swap = i % 2 == 1; var r = (swap ? turned : one).Run(t, (ulong)(i / 2) + 1, null, stop); bool nobody = !r.Won && r.Left > 0 && r.EnemyLeft > 0 || r.Left + r.EnemyLeft == 0;
+        return (nobody ? 1 : r.Won != swap ? 2 : 0, ((float)r.Left / Math.Max(1, r.Started) - (float)r.EnemyLeft / Math.Max(1, r.EnemyStarted)) * (swap ? -1 : 1));
     }
 
     // ---------------------------------------------------------------- captains

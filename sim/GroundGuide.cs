@@ -4,14 +4,15 @@ namespace Macrocraft.Sim;
 /// <summary>What the field guide says about the ground, and a small table for each thing on it that a player has to know about. The tables play by themselves in the guide, and can be fought by hand.</summary>
 public static class GroundGuide
 {
-    /// <param name="Short">What it asks of you, in a few words.</param> <param name="Rule">What happens there, in one sentence.</param> <param name="Works">How it works.</param> <param name="Hand">What to do about it.</param> <param name="Has">Whether a fight has one.</param>
-    public sealed record Table(string Name, string Short, string Rule, Func<Tuning, string[]> Works, string[] Hand, Scenario Fight, Func<Scenario, bool> Has);
+    /// <param name="Short">What it asks of you, in a few words.</param> <param name="Rule">What happens there, in one sentence.</param> <param name="Works">How it works.</param> <param name="Hand">What to do about it.</param> <param name="Marks">What its marks on the ground mean, in the order their signs are drawn.</param> <param name="Has">Whether a fight has one.</param>
+    public sealed record Table(string Name, string Short, string Rule, Func<Tuning, string[]> Works, string[] Hand, string[] Marks, Scenario Fight, Func<Scenario, bool> Has);
     static Table[]? _all; public static Table[] All => _all ??= [Gate(), Ring(), Walls(), Fog()];
     static string N(float v) => v.ToString("0.##");
 
     static Table Gate() => new("Gate", "Keep them off the strip", "An enemy who sets foot on the red strip is through, and out of the fight.", _ =>
         ["The line at the top of the screen says how many may still get through.", "Only soldiers count. A decoy that gets there means nothing.", "Rules can't see a gate. A package never knows what it is guarding."],
         ["Leave a few by the gate before you send the rest anywhere.", "They stop to fight whoever is close. Stand in their way, not beside it.", "The package Guard stays near the spot you sent it to."],
+        ["The gate. The small map shows it too.", "It pulses: the next one through loses you the fight."],
         new()
         {
             Id = "guide-gate", Title = "The gate", Width = 28, Height = 23, Gates = [new(0, 8, 2, 9)], LetPast = 1, CanEdit = true, TimeLimit = 90,
@@ -20,8 +21,9 @@ public static class GroundGuide
         }, s => s.Gates.Length > 0);
 
     static Table Ring() => new("Ring", "Stand in it", "The seconds count while at least half of your soldiers stand in the ring.", _ =>
-        ["They add up. You don't have to hold it in one go.", "Some rings move on. A white ring shows where to next, and the edge runs out like a clock.", "The fight is lost as soon as too little time is left."],
+        ["They add up. You don't have to hold it in one go.", "Some rings move on. The white edge runs out like a clock.", "The fight is lost as soon as too little time is left."],
         ["Packages that back away walk out of the ring. Hold the line stays in it.", "Send half ahead when the ring is about to move.", "Beat them outside the ring first if there is time to spare."],
+        ["Enough of yours stand in it. The seconds count.", "Too few of yours. Nothing counts.", "Where it goes next."],
         new()
         {
             Id = "guide-ring", Title = "The ring", Width = 28, Height = 23, Spots = [new(9.5f, 12), new(18.5f, 12)], SpotSize = 4.2f, SpotEvery = 12, HoldFor = 20, TimeLimit = 44, CanEdit = true,
@@ -30,8 +32,9 @@ public static class GroundGuide
         }, s => s.Holds);
 
     static Table Walls() => new("Walls", "Only shells get over", "Rifles and hooks need a clear line. Shells fly over a wall.", t =>
-        ["A wall hides whoever stands behind it. Someone who sees them has to look round the corner.", "What one of yours sees, all of them can shell.", "In a gap only a few can fight at a time."],
+        ["A wall hides whoever stands behind it, until one of yours looks round the corner.", "What one of yours sees, all of them can shell.", "In a gap only a few can fight at a time."],
         ["Keep lobbers behind a wall, and one unit where it can see round it.", "Being shelled from behind a wall? Go round it. Waiting only helps them.", "With few against many, fight in a gap. With many, go round."],
+        ["One of your shells comes down here.", "One of theirs does. Walk out of it."],
         new()
         {
             Id = "guide-walls", Title = "Over the wall", Width = 28, Height = 23, Walls = [new(12.5f, 4, 2, 12)], CanEdit = true, TimeLimit = 120,
@@ -42,6 +45,7 @@ public static class GroundGuide
     static Table Fog() => new("Fog", "You see what they see", "You only see enemies that one of your units can see.", t =>
         [$"A unit sees {N(t[UnitKind.Rifle].Sight)} around it, a lobber {N(t[UnitKind.Lobber].Sight)}, and nothing behind a wall.", "What one of yours sees, all of them know about. So do their packages.", "Buildings stay on the map once you have seen them. The same goes for the enemy."],
         ["Look before you walk in. One runner sees as much as ten rifles.", "Watch the small map. Red dots come out of the fog there first.", "Out of their sight, you can go round them."],
+        ["One of yours sees this ground.", "Nobody does. Whoever is there doesn't show."],
         new()
         {
             Id = "guide-fog", Title = "Into the fog", Width = 28, Height = 23, Walls = [new(13, 3, 2, 8)], CanEdit = true, TimeLimit = 120, Table = TableTop.Dusk,
