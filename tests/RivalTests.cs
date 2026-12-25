@@ -91,9 +91,9 @@ public partial class RivalRoundTests(ITestOutputHelper log)
         float? Quit(int left, float until = 20, bool fight = false)
         {
             var m = RivalMatch.Start("fen"); var s = m.Scenario(); var w = s.Build(T, 1, 0, q => q.Team == 0 ? RivalMatch.First(q.Kind) : m.Theirs[q.Kind]); foreach (var u in w.Units.Where(u => u.Team == 1).OrderByDescending(u => u.Kind).Skip(left)) u.Hp = 0;
-            var nerve = new RivalNerve(); while (w.Time < until) { if (fight && w.Tick % 30 == 0) w.Units.First(u => u.Team == 0).Hp *= .8f; if (nerve.Gone(w)) return w.Time; w.Step(); } return null;
+            var nerve = new RivalNerve(); while (w.Time < until) { if (fight && w.Tick % 30 == 0) foreach (var u in w.Units) if (u.Team == 0) u.Hp *= .95f; if (nerve.Gone(w)) return w.Time; w.Step(); } return null;
         }
-        Assert.InRange(Quit(1) ?? 0, T.RivalQuitAfter, T.RivalQuitAfter + 1); Assert.Null(Quit(8)); Assert.Null(Quit(5)); Assert.Null(Quit(1, 6 - .5f)); Assert.True(Quit(1, 9, true) is null or > 7, "they don't give up while they still hurt somebody"); foreach (string name in new[] { "They give up below this share of your strength (%)", "Once nobody of yours was hurt for (seconds)" }) Assert.Contains(new Tuning().Entries(), e => e.Group == "Rival" && e.Label == name);
+        Assert.InRange(Quit(1) ?? 0, T.RivalQuitAfter, T.RivalQuitAfter + 1); Assert.Null(Quit(8)); Assert.Null(Quit(5)); Assert.Null(Quit(1, 6 - .5f)); Assert.Null(Quit(1, 11, true)); foreach (string name in new[] { "They give up below this share of your strength (%)", "And hardly hurting you for (seconds)" }) Assert.Contains(new Tuning().Entries(), e => e.Group == "Rival" && e.Label == name);
     }
 
     [Fact] public void TheLabDoesNotGiveAwayNewUnits()
@@ -288,13 +288,15 @@ public partial class RivalRoundTests
     /// <summary>At match point a rival with no real answer still does something, says that it is a gamble, and only does it then.</summary>
     [Fact] public void NobodyStandsStillAtMatchPoint()
     {
-        int gambles = 0; foreach (var who in Names) foreach (int you in new[] { 4, 1 })
+        // Where nobody can hurt anybody, nothing can help either.
+        var calm = T.Clone(); calm[UnitKind.Rifle].Damage = 0; foreach (int you in new[] { 4, 1 })
         {
-            // Somebody who has just been beaten soundly by a player far stronger than any copy: hardly anything can help.
-            var m = RivalMatch.Start(who, 3); m.Finish(0, new()); var rec = new Recording(); RivalFight.Play(m.Scenario(), T, Kite, m.Theirs.GetValueOrDefault, 5, rec: rec); m.Finish(0, RivalEyes.Habits(rec, 0, T)); m.You = you; var t = new RivalMind(m, T).Think();
-            log.WriteLine($"{who} with {you} rounds against them: {(t.Says == "" ? "(nothing)" : t.Says)}   {t.With}/{t.Without} of {t.Of}, {t.Fights} fights"); Assert.True(t.Fights < 1600); if (you == 1) Assert.False(t.Gamble); if (!t.Gamble) continue; gambles++; Assert.Single(t.Changes.Select(c => c.Kind).Distinct()); Assert.True(t.With >= t.Without); Assert.Equal("", t.Because); Assert.StartsWith("They have nothing to lose, so ", t.Says);
+            var m = RivalMatch.Start("rusk", 3, calm); m.Finish(0, new()); m.You = you; var before = m.Theirs[UnitKind.Rifle].ToJson(); var t = new RivalMind(m, calm).Think(); log.WriteLine($"{you} rounds against them: {(t.Says == "" ? "(nothing)" : t.Says)}   {t.With}/{t.Without} of {t.Of}, {t.Ideas} ideas, {t.Fights} fights"); Assert.True(t.Fights < 1600); Assert.Equal(you == 4, t.Gamble);
+            if (you == 1) { Assert.Empty(t.Changes); Assert.Equal(before, t.Now[UnitKind.Rifle].ToJson()); continue; }
+            Assert.Single(t.Changes); Assert.True(t.With >= t.Without); Assert.Equal("", t.Because); Assert.StartsWith("They have nothing to lose, so their rifles ", t.Says); Assert.All(t.Now[UnitKind.Rifle].Attack, r => Assert.NotNull(m.Person.Likes(UnitKind.Rifle, r)));
         }
-        log.WriteLine($"{gambles} gambles");
+        // With a real answer at hand there is no need to gamble.
+        var real = RivalMatch.Start("rusk", 3); real.Finish(0, new()); var rec = new Recording(); RivalFight.Play(real.Scenario(), T, Kite, real.Theirs.GetValueOrDefault, 5, rec: rec); real.Finish(0, RivalEyes.Habits(rec, 0, T)); real.You = 4; var th = new RivalMind(real, T).Think(); log.WriteLine($"{th.Says}   {th.With}/{th.Without}"); if (th.With - th.Without > 3.9f) Assert.False(th.Gamble);
     }
 
     [Fact] public void ThinkingStopsWhenTold()

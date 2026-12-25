@@ -295,7 +295,7 @@ public partial class RivalScreen : Control
         return v;
     }
 
-    void Practise() { _practice = _m!.ForLab(Chosen).Build(); Main.I.Show(new LabScreen(_practice) { Home = () => Main.I.Show(new RivalScreen()) }); }
+    void Practise() { _practice = _m!.ForLab(Chosen).Build(); _practice.Scenario.Table = _m.Person.Table; Main.I.Show(new LabScreen(_practice) { Home = () => Main.I.Show(new RivalScreen()) }); }
 
     static string Often(int n, string what) => n == 0 ? $"never changed {what}" : $"changed {what} {(n == 1 ? "once" : n == 2 ? "twice" : $"{n} times")}";
     void Verdict()

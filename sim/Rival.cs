@@ -13,7 +13,7 @@ public sealed partial class Tuning
         void G(string label, float min, float max, float step, string field) { var f = typeof(Tuning).GetField(field)!; list.Add(new("Rival", label, min, max, step, () => (float)f.GetValue(this)!, v => f.SetValue(this, v), (float)f.GetValue(Defaults)!)); }
         G("Rounds to win a match", 1, 9, 1, "RivalGoal"); G("Rounds between new units", 1, 9, 1, "RivalStage"); G("Longest round (seconds)", 30, 240, 10, "RivalTime"); G("Bored when this many rounds ahead", 1, 9, 1, "RivalBored");
         G("How often their change should beat you (%)", 30, 95, 1, "RivalAim"); G("Added for each round you lead by (%)", 0, 20, 1, "RivalAimStep");
-        G("They give up below this share of your strength (%)", 0, 60, 5, "RivalQuit"); G("Once nobody of yours was hurt for (seconds)", 2, 20, 1, "RivalQuitAfter");
+        G("They give up below this share of your strength (%)", 0, 60, 5, "RivalQuit"); G("And hardly hurting you for (seconds)", 2, 20, 1, "RivalQuitAfter");
     }
 }
 
@@ -153,7 +153,7 @@ public sealed class RivalLeader
     }
 }
 
-/// <summary>Knows when a rival is beaten: hardly anything left, and nothing done with it for a while. Then they give up, so nobody has to chase the last two round the table.</summary>
+/// <summary>Knows when a rival is beaten: hardly anything left, and hardly any harm done with it for a while. Then they give up, so nobody has to chase the last two round the table.</summary>
 public sealed class RivalNerve
 {
     float _since = -1, _you;
@@ -161,7 +161,8 @@ public sealed class RivalNerve
     public bool Gone(World w)
     {
         if (w.Tick % 6 != 0 || w.Winner >= 0) return false; var (you, them) = RivalFight.Left(w); if (them <= 0 || them >= you * w.T.RivalQuit / 100) { _since = -1; return false; }
-        if (_since < 0 || you < _you * .98f) { _since = w.Time; _you = you; } return w.Time - _since >= w.T.RivalQuitAfter;
+        // At less than a tenth of your strength in all that time they could not win any more, however long it took.
+        if (_since < 0) { _since = w.Time; _you = you; } if (w.Time - _since < w.T.RivalQuitAfter) return false; if (you > _you * .9f) return true; _since = w.Time; _you = you; return false;
     }
 }
 
