@@ -85,3 +85,18 @@ public class SquadNumbersTests
         Assert.Equal(t.W.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Regrouped, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Regrouped, u.Package)));
     }
 }
+
+public class SquadPackageTests
+{
+    /// <summary>What the result card says a squad ran, when its package changes at moments counted from the first hit.</summary>
+    static SquadStory Told(float foe, params (int After, Package? P)[] changes)
+    {
+        Scenario s = new() { Id = "told", Width = 80, Height = 30, TimeLimit = 40, Squads = { new(0, UnitKind.Rifle, 8, 10, 15) { Group = 1 }, new(1, UnitKind.Brawler, 6, foe, 15) { Attack = foe < 60 ? new(8, 15) : null } } };
+        Recording Run(int met) { var w = s.Build(new Tuning()); var r = new Recording(); r.Add(w); while (w.Winner < 0) { foreach (var (after, p) in changes) if (met >= 0 && w.Tick == Math.Max(0, met + after)) w.Issue(new(0, OrderKind.Idle, w.StartGroups[1].ToArray(), SetsPackage: true, Package: p)); w.Step(); r.Add(w); } return r; }
+        var rec = Run(foe < 60 ? Run(-1).Frames.FindIndex(f => f.Events.Any(e => e.Kind == EvKind.Hit)) : 0); return Assert.Single(Story.Of(rec, new Tuning(), rec.Frames[^1].Winner).Squads);
+    }
+    [Fact] public void ASquadOnManualIsNotSaidToHaveRunAPackage() => Assert.Equal("", Told(40, (-999, Packages.Kite()), (-990, null)).Package);
+    [Fact] public void TheWayThereDoesNotCount() => Assert.Equal("Kite", Told(50, (-10, Packages.Kite())).Package);
+    [Fact] public void ChangingAtTheVeryEndDoesNotEither() => Assert.Equal("Press", Told(40, (-999, Packages.Press()), (200, Packages.Kite())).Package);
+    [Fact] public void ASquadThatMetNobodySaysWhatItHad() { var q = Told(75, (-999, Packages.Kite())); Assert.Equal(0, q.Engaged); Assert.Equal("Kite", q.Package); }
+}
