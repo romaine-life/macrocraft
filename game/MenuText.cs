@@ -9,7 +9,7 @@ public static class MenuText
     {
         ["overrun"] = "Stand still and they reach you.", ["ring"] = "From the front, nothing gets through.", ["two-fronts"] = "Two fights at once, one pair of hands.", ["change-of-plan"] = "What beats one wave loses to the next.",
         ["short-leash"] = "One number in your package is wrong.", ["pick-your-target"] = "The ones who hurt you are at the back.", ["the-bet"] = "Dodging is right only half the time.", ["stop-running"] = "Running away is what gets you killed.",
-        ["false-face"] = "The easy targets are bait.", ["habits"] = "They learn how you dodge.", ["three-fronts"] = "Forget one road and you lose it.", ["home-fire"] = "Build an army while holding the line.",
+        ["false-face"] = "The easy targets are bait.", ["habits"] = "They learn how you dodge.", ["three-fronts"] = "Forget one road and you lose it.", ["home-fire"] = "Grow an army, and read every flag.",
     };
     public static string Hard(Scenario s) => Hards.GetValueOrDefault(s.Id, "");
 

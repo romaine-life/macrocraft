@@ -106,6 +106,8 @@ public static class Runner
         var r = new Random(salt * 7919 + s.Id.Length * 31 + (packages ? 5 : 0)); var keys = Keys(s); int n = packages ? s.Given.Count : 0;
         var start = new List<BotPlan>();
         if (packages) for (int i = 0; i < n; i++) { int k = i; var p = new BotPlan { Use = keys.ToDictionary(x => x, _ => new PackageUse(k)), Standing = s.Economy }; start.Add(p); start.Add(p with { Dodge = false }); start.Add(p with { Wait = true }); }
+        // Whoever sees a captain's flag tries one package for hounds and another for everybody else.
+        if (packages && s.Squads.Any(q => q.Team == 1 && q.Captain == Flag.Hound)) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) { var u = new PackageUse(i, j, SwapWhen.FacingHound); start.Add(new() { Use = keys.ToDictionary(x => x, _ => u), Standing = s.Economy, Wait = s.Economy }); }
         start.Add(new()); start.Add(new() { Wait = true }); start.Add(new() { Step = StepWay.Forward, Focus = FocusOn.Weakest }); start.Add(new() { Step = StepWay.None, Room = 0 }); start.Add(new() { Merge = true, Focus = FocusOn.Weakest });
         var seen = new Dictionary<BotPlan, (float W, float M, int N)>(new ByRef()); int seed = 1;
         void Try(IReadOnlyList<BotPlan> ps, int tries)

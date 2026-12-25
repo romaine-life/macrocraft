@@ -29,6 +29,7 @@ public sealed partial class Inquest
         public readonly Dictionary<Key, Tally> By = new(); public readonly SortedSet<int> Tags = new();
         /// <summary>The first and last blow between a squad and a band.</summary>
         public readonly Dictionary<(int Tag, int Band), (int From, int To)> Clash = new();
+        public string Called(int tag) => Story.Called(_q._rec, tag);
         public readonly Dictionary<int, int> FirstShot = new(), Size = new(); readonly Dictionary<(int Tag, int Band), int> _stood = new();
         /// <summary>A squad is under fire for this long after a hit. Lobbers need nearly that long for the next one.</summary>
         const int UnderFire = 4 * World.Rate;

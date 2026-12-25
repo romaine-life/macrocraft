@@ -73,7 +73,7 @@ public sealed class Story
         foreach (var (tag, a) in tally.OrderBy(x => x.Key == 0 ? 99 : x.Key))
         {
             var us = mine.Values.Where(m => m.Tag == tag).ToList(); float all = Math.Max(1, us.Sum(m => m.Engaged));
-            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : tag == 0 ? "New units" : "Squad " + tag, Package = a.Used.Count == 0 ? "" : a.Used.MaxBy(x => x.Value).Key, OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
+            s.Squads.Add(new() { Tag = tag, Size = us.Count, Left = us.Count(m => !m.Dead), Shots = a.Shots, Kind = us.GroupBy(m => m.Kind).MaxBy(g => g.Count())!.Key, Name = one ? "Your squad" : Called(rec, tag), Package = a.Used.Count == 0 ? "" : a.Used.MaxBy(x => x.Value).Key, OnePackage = a.Used.Count == 1 && !a.Bare, Dealt = a.Dealt, Taken = a.Taken, Thrown = a.Thrown, Caught = a.Caught, Engaged = us.Sum(m => m.Engaged) * World.Dt, Fighting = us.Sum(m => m.Fighting) / all, Moving = us.Sum(m => m.Moving) / all, Backing = us.Sum(m => m.Backing) / all, Waiting = us.Sum(m => m.Waiting) / all });
         }
         s.TurnedAt = rec.TurningPoint(s.Won ? 1 : 0);
         // Hooks that caught hardly anybody, where the squad that threw them was a good part of the army.
@@ -117,6 +117,8 @@ public sealed class Story
     internal static string Pct(float x) => x <= 0 ? "0%" : x >= .9999f ? "100%" : $"{Math.Clamp(MathF.Round(x * 20) * 5, 5, 95):0}%";
     internal static string Clock(int frame) => $"{frame / World.Rate / 60}:{frame / World.Rate % 60:00}";
     internal static string Secs(float s) => s < 1.95f ? $"{s.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} seconds" : $"{s:0} seconds";
+    /// <summary>Soldiers carry the number of the barracks that trained them. On the player's keys that number is the barracks, so nobody calls them "squad 4".</summary>
+    internal static string Called(Recording rec, int tag) => tag == 0 ? "New units" : rec.Frames[0].Units.Any(u => u.Team == 0 && u.Tag == tag && u.Kind.IsBuilding()) ? "New squad" : "Squad " + tag;
     internal static string Owned(string name) => name.EndsWith('s') ? name + "'" : name + "'s";
     internal static string Lower(string name) => name.StartsWith("Your") || name.StartsWith("New") ? char.ToLowerInvariant(name[0]) + name[1..] : name.ToLowerInvariant();
 

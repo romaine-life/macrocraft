@@ -21,6 +21,8 @@ public static class Solutions
     static Package Guard(float leash, params Rule[] first) => P([.. first, R(Act.BackToSpot, C(Cond.FarFromSpot, leash)), R(Act.HoldStill, C(Cond.NoEnemyWithin, 6)), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot)]);
     static readonly Package RunnersFirst = Guard(6, T(Act.AimType, UnitKind.Runner));
 
+    /// <summary>The whole army as it is at that moment, and the barracks, so that whoever joins later carries the same.</summary>
+    const int Everybody = 0;
     public sealed record Step(float At, int Group, Package? Package, Vector2? Attack = null, Vector2? Move = null);
     public static readonly Dictionary<string, Step[]> For = new()
     {
@@ -35,7 +37,8 @@ public static class Solutions
         ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, WithReflex(RunnersFirst, R(Act.Dodge)))],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
         ["three-fronts"] = [new(0, 1, WithReflex(Packages.Guard(), R(Act.Dodge))), new(0, 2, Packages.Encircle()), new(0, 3, WithReflex(Packages.Press(), DodgeStraight))],
-        ["home-fire"] = [new(0, 4, Packages.Kite()), new(0, 1, Packages.Kite())],
+        // By the flag: hold for a hound, back away for a ram. Everybody, and forward to the gap each time.
+        ["home-fire"] = [.. new (float At, Package P)[] { (22, Packages.HoldTheLine()), (47, Packages.Kite()), (71, Packages.Kite()), (99, Packages.HoldTheLine()), (121, Packages.HoldTheLine()), (148, Packages.Kite()), (158, Packages.HoldTheLine()) }.Select(x => new Step(x.At, Everybody, x.P, new(31, 21)))],
     };
 
     /// <summary>Plays a fight unattended: attack toward the enemy, and again toward whatever is left once idle. With a worked answer, a squad with a gate behind it stays at its post.</summary>
@@ -48,7 +51,7 @@ public static class Solutions
         {
             foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
             {
-                todo.Remove(st); if (!w.StartGroups.TryGetValue(st.Group, out var g)) continue;
+                todo.Remove(st); var g = st.Group == Everybody ? w.Units.Where(u => u.Team == 0 && (u.Kind.IsSoldier() || u.Kind == UnitKind.Barracks)).Select(u => u.Id).ToList() : w.StartGroups.GetValueOrDefault(st.Group); if (g == null) continue;
                 w.Issue(new(0, OrderKind.Idle, g.ToArray(), SetsPackage: true, Package: st.Package));
                 if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, g.ToArray(), mv));
                 if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, g.ToArray(), at));

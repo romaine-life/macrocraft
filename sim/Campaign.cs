@@ -165,21 +165,23 @@ public static class Campaign
     static Scenario HomeFire() => new()
     {
         Id = "home-fire", Title = "Home fire", Width = 68, Height = 42, Table = TableTop.Dusk, CanEdit = true, Economy = true, Walls = [new(32, 0, 2, 14), new(32, 28, 2, 14)],
-        Brief = "Your first base. Hold for three minutes. The waves keep growing, so your army has to grow too, and every second spent on the barracks is a second away from the front.",
-        Hint = "Click a barracks and press Z, X, C or V to train. F3 shows your build plan, which trains units for you. New units join with whatever package their barracks was given.",
-        Lesson = "Start a build plan early so money never sits idle, and give each barracks a package so reinforcements arrive ready to fight.", Answers = [Fault.Minerals, Fault.Package, Fault.Planted],
-        Given = { Packages.Kite(), Packages.Press(), Packages.Encircle(), Packages.Bombard() }, SurviveFor = 180, StartMinerals = 200, Rally = new(26, 21),
+        Brief = "Your first base, and night is falling. Keep the depot standing for three minutes. The waves keep growing, so your army has to grow too, and every wave follows a captain's flag. You can't watch the barracks and the road at once.",
+        Hint = "Click a barracks and press Z, X, C or V to train. F3 shows a build plan that can do it for you. F2 picks your whole army, new soldiers too.",
+        Lesson = "Press Y before you start, and the build plan trains your army. That leaves your eyes free for the flags. A hound and a ram want opposite things from you, and the last wave brings both.", Answers = [Fault.Minerals, Fault.Horn, Fault.Package, Fault.Planted, Fault.Far, Fault.Chase, Fault.Rule],
+        Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.Encircle(), Packages.Bombard() }, SurviveFor = 180, StartMinerals = 200, Rally = new(26, 21),
         Minerals = { new(3, 13), new(2.4f, 15.5f), new(2.2f, 18), new(2.2f, 24), new(2.4f, 26.5f), new(3, 29) },
         Squads =
         {
             new(0, UnitKind.Depot, 1, 9, 21) { Protect = true, Group = 5 }, new(0, UnitKind.Barracks, 1, 15, 12) { Group = 4 }, new(0, UnitKind.Barracks, 1, 15, 30) { Group = 4 }, new(0, UnitKind.Worker, 6, 6, 21) { PerRow = 6 },
             new(0, UnitKind.Rifle, 8, 25, 21) { Group = 1, PerRow = 4 },
-            new(1, UnitKind.Brawler, 2, 62, 21) { At = 12, Attack = new(9, 21), Package = Packages.Chaser() },
-            new(1, UnitKind.Runner, 5, 64, 21) { At = 38, Attack = new(9, 21), Package = Packages.Chaser() },
-            new(1, UnitKind.Brawler, 5, 62, 21) { At = 62, Attack = new(9, 21), Package = Packages.Chaser() },
-            new(1, UnitKind.Shieldbearer, 3, 62, 21) { At = 92, Attack = new(9, 21), Package = Packages.Wall() }, new(1, UnitKind.Rifle, 5, 65, 21) { At = 93, Attack = new(9, 21), Package = Packages.Behind(), PerRow = 6 },
-            new(1, UnitKind.Runner, 6, 64, 21) { At = 122, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5 },
-            new(1, UnitKind.Brawler, 5, 62, 21) { At = 146, Attack = new(9, 21), Package = Packages.Chaser() }, new(1, UnitKind.Lobber, 3, 65, 21) { At = 147, Attack = new(9, 21), Package = Packages.Gunner() },
+            // The same men come back under the other flag, so neither who they are nor how many tells you what to do.
+            new(1, UnitKind.Brawler, 4, 62, 21) { At = 12, Attack = new(9, 21), Package = Packages.Chaser(), Captain = Flag.Hound },
+            new(1, UnitKind.Brawler, 5, 62, 21) { At = 38, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Ram },
+            new(1, UnitKind.Runner, 8, 62, 21) { At = 64, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Ram },
+            new(1, UnitKind.Brawler, 7, 62, 21) { At = 90, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Hound },
+            new(1, UnitKind.Runner, 8, 62, 21) { At = 115, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Hound },
+            // The last wave is two in one. The second half follows close behind, and it wants the opposite.
+            new(1, UnitKind.Brawler, 6, 62, 21) { At = 139, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Ram }, new(1, UnitKind.Brawler, 7, 64, 21) { At = 139, Delay = 8, Attack = new(9, 21), Package = Packages.Chaser(), PerRow = 5, Captain = Flag.Hound },
         },
     };
 }

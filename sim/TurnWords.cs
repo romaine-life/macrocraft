@@ -21,7 +21,7 @@ public static class TurnWords
         }
         if (taken.Count == 0) return ""; int worst = taken.MaxBy(x => x.Value).Key; var were = fr[at].Units.Where(u => u.Team == team && u.Kind.IsSoldier() && (team == 1 || u.Tag == worst)).ToList(); if (were.Count == 0) return "";
         int lost = dead.GetValueOrDefault(worst); float health = taken[worst] / were.Sum(u => u.Hp); if (lost == 0 && health < .1f) return "";
-        bool one = fr[at].Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag).Distinct().Count() < 2; string who = team == 1 ? "They" : one ? "Your squad" : worst == 0 ? "Your new units" : "Squad " + worst;
+        bool one = fr[at].Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag).Distinct().Count() < 2; string who = team == 1 ? "They" : one ? "Your squad" : worst == 0 ? "Your new units" : Story.Called(rec, worst) is "New squad" ? "Your new squad" : "Squad " + worst;
         // Reinforcements that fell too would make "7 of 6", so then only the number is given.
         string what = lost == 0 ? $"{MathF.Min(1, health) * 100:0}% of {(team == 1 ? "their" : "its")} health" : lost > were.Count ? $"{lost}" : lost == were.Count ? $"all {(lost == 1 ? "it had" : lost)}" : $"{lost} of {were.Count}"; if (worst == 0 && team == 0 && !one) what = what.Replace("its health", "their health");
         // Named only when it is clear: one kind, or two between them, did nearly all of it.

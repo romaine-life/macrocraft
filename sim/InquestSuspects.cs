@@ -41,8 +41,10 @@ public sealed partial class Inquest
     {
         if (f.Tags.Count < 2 || _t[Kind(tag)].Damage <= 0) return null; int first = f.FirstShot.GetValueOrDefault(tag, int.MaxValue); var other = f.Tags.Where(t => t != tag && f.FirstShot.ContainsKey(t)).OrderByDescending(t => f.Size[t]).FirstOrDefault(-1); if (other < 0) return null; Change[] join = [new(tag, -1, null, Hand.Join)];
         if (first == int.MaxValue) return new() { Kind = Fault.Unused, Tag = tag, Band = -1, Ways = join, Say = () => $"{Who(f, tag)} never attacked anything." };
-        int left = _rec.Frames[Math.Min(first, _end)].Units.Count(u => u.Team == 0 && u.Tag == other && u.Kind.IsSoldier()); if (left > .5f * f.Size[other]) return null;
-        return new() { Kind = Fault.Late, Tag = tag, Band = -1, Ways = join, Say = () => $"{Who(f, tag)} first attacked at {Story.Clock(first)}. {Who(f, other)} was {(left == 0 ? "already gone" : $"down to {left} of {f.Size[other]}")} by then." };
+        int left = _rec.Frames[Math.Min(first, _end)].Units.Count(u => u.Team == 0 && u.Tag == other && u.Kind.IsSoldier());
+        // Whoever was trained later had not fallen by then.
+        int had = _rec.Frames.Take(Math.Min(first, _end) + 1).SelectMany(x => x.Units).Where(u => u.Team == 0 && u.Tag == other && u.Kind.IsSoldier()).Select(u => u.Id).Distinct().Count(); if (had == 0 || left > .5f * had) return null;
+        return new() { Kind = Fault.Late, Tag = tag, Band = -1, Ways = join, Say = () => $"{Who(f, tag)} first attacked at {Story.Clock(first)}. {Who(f, other)} was {(left == 0 ? "already gone" : $"down to {left} of {had}")} by then." };
     }
 
     /// <summary>A squad that was busy with something else than what the fight is about.</summary>
@@ -188,7 +190,7 @@ public sealed partial class Inquest
     static string Fight(float share) => share >= .975f ? "the whole fight" : Story.Pct(share) + " of the fight";
     static string Num(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
     UnitKind Kind(int tag) => _rec.Frames.SelectMany(f => f.Units).Where(u => u.Team == 0 && u.Kind.IsSoldier() && (tag < 0 || u.Tag == tag)).Take(400).GroupBy(u => u.Kind).MaxBy(g => g.Count())?.Key ?? UnitKind.Rifle;
-    static string Who(Facts f, int tag) => tag < 0 ? f.Tags.Count == 2 ? "Both squads" : f.Tags.Count == 1 ? "Your squad" : $"All {f.Tags.Count} squads" : f.Tags.Count == 1 ? "Your squad" : tag == 0 ? "New units" : "Squad " + tag;
+    static string Who(Facts f, int tag) => tag < 0 ? f.Tags.Count == 2 ? "Both squads" : f.Tags.Count == 1 ? "Your squad" : $"All {f.Tags.Count} squads" : f.Tags.Count == 1 ? "Your squad" : f.Called(tag);
     static string Called(Facts f, int tag, Package p) => tag < 0 || f.Tags.Count == 1 ? p.Name : $"{Story.Owned(Who(f, tag))} {p.Name}";
     /// <summary>"the rifles", or "the second runners" when the squad met more than one lot of them.</summary>
     string The(Facts f, int tag, int band)

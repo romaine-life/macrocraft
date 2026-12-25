@@ -181,12 +181,14 @@ public partial class BattleScreen : Node3D
 
     // ------------------------------------------------------------------ camera
 
-    /// <summary>Starts with every squad in view, clear of the panels and the briefing. If they stand too far apart for that, it is the first squad: zooming out for ones on another road would make everyone small for the whole fight. They sit left of the middle, since the enemy comes from the right.</summary>
+    /// <summary>Starts with every squad in view, and the base if there is one, clear of the panels and the briefing. If they stand too far apart for that, it is the first squad: zooming out for ones on another road would make everyone small for the whole fight. They sit left of the middle, since the enemy comes from the right.</summary>
     void OpenView()
     {
         var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
         var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
-        foreach (var us in new[] { all, first }) for (float zoom = 27; zoom <= 31; zoom += 1)
+        // A base to defend belongs in the picture too, when it fits.
+        var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : [];
+        foreach (var us in new[] { home, all, first }) for (float zoom = 27; zoom <= 31; zoom += 1)
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
