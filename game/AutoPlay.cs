@@ -61,7 +61,7 @@ public partial class AutoPlay : Node
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
             case "snappy": BattleScreen.Snappy = arg == "1"; break;
             case "stats": GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GD.Print($"auto: {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes, {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0} orphans, {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources, {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0} MB engine, {GC.GetTotalMemory(false) / 1e6:0} MB code, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB video, {(Battle != null && IsInstanceValid(Battle) ? Battle.Rec.Frames.Count : 0)} frames recorded, {Engine.GetFramesPerSecond():0} frames a second, slowest step {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms"); break;
-            case "latency": Time_(int.Parse(arg)); _wait = int.Parse(arg) * .13 + .5; break;
+            case "latency": _wait = 999; Time_(int.Parse(arg)); break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
@@ -87,7 +87,9 @@ public partial class AutoPlay : Node
             string key = q ? "Q" : "T"; ulong t = Godot.Time.GetTicksUsec(); if (click) Btn(p, MouseButton.Right, true); else Key(key, true);
             for (int f = 0; f < 8 && b.DrawnAt < t; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (b.DrawnAt >= t) took[click ? "clicks" : "keys"].Add(((b.ActedAt - t) / 1000.0, (b.DrawnAt - t) / 1000.0)); if (click) Btn(p, MouseButton.Right, false); else Key(key, false);
         }
-        foreach (var (what, all) in took) { if (all.Count == 0) { GD.PushError($"No {what} were timed."); continue; } GD.Print($"auto: {all.Count} {what}, {(BattleScreen.Snappy ? "step brought forward" : "waiting for the step")}: acted on after {all.Average(x => x.Act):0.0} ms (worst {all.Max(x => x.Act):0.0}), drawn after {all.Average(x => x.Draw):0.0} ms (worst {all.Max(x => x.Draw):0.0}), {Engine.GetFramesPerSecond()} frames a second"); }
+        foreach (var (what, all) in took) { if (all.Count == 0) { GD.PushError($"No {what} were timed."); continue; } double Mid(Func<(double Act, double Draw), double> of, double at) { var v = all.Select(of).OrderBy(x => x).ToList(); return v[Math.Min(v.Count - 1, (int)(v.Count * at))]; } GD.Print($"auto: {all.Count} {what}, {(BattleScreen.Snappy ? "step brought forward" : "waiting for the step")}: acted on after {Mid(x => x.Act, .5):0.0} ms (9 in 10 within {Mid(x => x.Act, .9):0.0}), drawn after {Mid(x => x.Draw, .5):0.0} ms (9 in 10 within {Mid(x => x.Draw, .9):0.0}, worst {all.Max(x => x.Draw):0.0}), {Engine.GetFramesPerSecond():0} frames a second"); }
+        // Only now may the script go on, or two timings would run through each other.
+        _wait = .2;
     }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }

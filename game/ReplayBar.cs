@@ -15,12 +15,14 @@ public partial class ReplayBar : PanelContainer
         row.With(_clock = Ui.Label("", 16, Ui.Dim).Fill()); _clock.HorizontalAlignment = HorizontalAlignment.Center;
         row.With(_saw = Ui.Btn("What you saw", () => _b.View.OnlySeen = !_b.View.OnlySeen, 16, "Hides whatever your side could not see at the time."), _watch = Ui.Btn("Follow the fight", () => { _b.Watching = !_b.Watching; _b.Follow = 0; }, 16, "Keeps the camera on the fighting. Click a unit to follow that one."), Ui.Btn("Where it turned", _b.GoToTurn, 16, $"Jump to the moment the losing side started to slide ({Keys.Map.Cap("turned")})."));
     }
-    static void Light(Button b, bool on) { if (on) b.AddThemeColorOverride("font_color", Ui.Accent); else b.RemoveThemeColorOverride("font_color"); }
+    // Also while the mouse is on it, or a button just pressed would look as if nothing happened.
+    static void Light(Button b, bool on) { foreach (string s in new[] { "font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) if (on) b.AddThemeColorOverride(s, Ui.Accent); else b.RemoveThemeColorOverride(s); }
+    string? _moment;
     public void Tick()
     {
-        _play.Text = _b.Paused ? "Play" : "Pause"; foreach (var (b, s) in _speeds) Light(b, s == _b.Speed); Light(_watch, _b.Watching); Light(_saw, _b.View.OnlySeen); float t = _b.Now.Tick * World.Dt, all = Math.Max(_b.Now.Tick, _b.EndTick) * World.Dt; _clock.Text = $"{Hud.Clock(t)} of {Hud.Clock(all)}";
-        // What the result said, so the marked moment comes with its reason. It lights up while that moment plays.
-        _why.Visible = _b.Story is { Lines.Count: > 0 }; if (_why.Visible) { bool here = _b.ReplayAt >= _b.TurnedAt - 30 && _b.ReplayAt <= _b.TurnedAt + 120; _why.Text = (here ? "It turned here. " : "") + _b.Story!.Lines[0]; _why.AddThemeColorOverride("font_color", here ? Ui.Accent : Grid.Soft); _why.TooltipText = string.Join("\n", _b.Story.Lines); _why.MouseFilter = MouseFilterEnum.Pass; }
+        _play.Text = _b.Paused ? "Play" : "Pause"; foreach (var (b, s) in _speeds) Light(b, s == _b.Speed); Light(_watch, _b.Watching); Light(_saw, _b.View.OnlySeen); float t = _b.ClockTick * World.Dt, all = _b.EndTick * World.Dt; _clock.Text = $"{Hud.Clock(t)} of {Hud.Clock(all)}";
+        // At the marked moment, what happened in it. Before and after, the first thing the result said.
+        _why.Visible = _b.Story is { Lines.Count: > 0 }; if (_why.Visible) { bool here = _b.ReplayAt >= _b.TurnedAt - 30 && _b.ReplayAt <= _b.TurnedAt + 120; _moment ??= TurnWords.Say(_b.Rec, _b.TurnedAt, _b.Story!.Won ? 1 : 0); _why.Text = here ? "It turned here. " + _moment : _b.Story!.Lines[0]; _why.AddThemeColorOverride("font_color", here ? Ui.Accent : Grid.Soft); _why.TooltipText = string.Join("\n", _b.Story.Lines); _why.MouseFilter = MouseFilterEnum.Pass; }
     }
 
     sealed partial class Timeline : Drawn

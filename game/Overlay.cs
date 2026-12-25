@@ -98,12 +98,16 @@ public partial class Overlay : Control
     void Trouble(float blink)
     {
         var safe = new Rect2(30, 78, Size.X - 60, Size.Y - 78 - 262); var mid = safe.GetCenter();
+        var placed = new List<Rect2>();
         foreach (int g in _b.Groups.Keys)
         {
             if (!_b.Watches.TryGetValue(g, out var watch)) continue; var s = watch.State; if (!s.Hit || _b.OnScreen(s.Where)) continue;
             var d = _b.View.Screen(s.Where) - mid; if (d.LengthSquared() < 1) continue; float k = Math.Min(safe.Size.X / 2 / Math.Max(1, Math.Abs(d.X)), safe.Size.Y / 2 / Math.Max(1, Math.Abs(d.Y))); var at = mid + d * Math.Min(1, k); d = d.Normalized();
             var c = s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .35f) : Ui.Accent; string word = s.Losing ? "losing" : "under fire"; float w = 40 + Font.GetStringSize(word, HorizontalAlignment.Left, -1, 17).X;
-            var box = new Rect2(Math.Clamp(at.X - w / 2, 14, Size.X - w - 14), at.Y - 15, w, 30); DrawRect(box, Ui.Panel with { A = .94f }); DrawRect(box, c, false, 1.5f);
+            var box = new Rect2(Math.Clamp(at.X - w / 2, 14, Size.X - w - 14), at.Y - 15, w, 30);
+            // Two squads the same way: the second goes beside the first, or under it at a side edge.
+            bool side_ = at.X < 200 || at.X > Size.X - 200; foreach (var p in placed) if (box.Grow(4).Intersects(p)) { if (side_) box.Position = new(box.Position.X, p.End.Y + 8 > safe.End.Y ? p.Position.Y - 38 : p.End.Y + 8); else box.Position = new(p.End.X + 8, p.Position.Y); } placed.Add(box);
+            DrawRect(box, Ui.Panel with { A = .94f }); DrawRect(box, c, false, 1.5f);
             DrawString(Font, box.Position + new Vector2(10, 21), g.ToString(), HorizontalAlignment.Left, -1, 19, Colors.White); DrawString(Font, box.Position + new Vector2(28, 21), word, HorizontalAlignment.Left, -1, 17, c);
             var tip = box.GetCenter() + new Vector2(d.X * (w / 2 + 14), d.Y * 28); var side = new Vector2(-d.Y, d.X) * 7; DrawColoredPolygon([tip, tip - d * 10 + side, tip - d * 10 - side], c);
         }

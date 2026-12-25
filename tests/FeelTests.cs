@@ -219,3 +219,23 @@ public class WaypointTests
         Assert.All(w.Units.Where(u => u.Team == 0), u => { Assert.Equal(OrderKind.Idle, u.Order.Kind); Assert.InRange(System.Numerics.Vector2.Distance(u.Pos, new(22, 22)), 0, 3.5f); });
     }
 }
+
+public class TurnWordsTests(ITestOutputHelper log)
+{
+    static Recording Play(Scenario sc, out World w) { w = sc.Build(new Tuning()); var mine = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(); w.Issue(new(0, OrderKind.Attack, mine, new(sc.Width * .7f, sc.Height / 2))); var r = new Recording(); r.Add(w); while (w.Winner < 0 && w.Tick < 60 * 90) { w.Step(); r.Add(w); } return r; }
+
+    [Fact] public void EveryFightSaysWhatHappenedWhereItTurned()
+    {
+        foreach (var sc in Campaign.All)
+        {
+            var r = Play(sc, out var w); int at = r.TurningPoint(w.Winner == 0 ? 1 : 0); string s = TurnWords.Say(r, at, w.Winner == 0 ? 1 : 0); log.WriteLine($"{sc.Id} at {at}: {s}");
+            if (s == "") continue; Assert.EndsWith(".", s); Assert.StartsWith(w.Winner == 0 ? "They lost" : s.StartsWith("Squad ") ? "Squad " : "Your ", s);
+        }
+    }
+    [Fact] public void NamesTheSquadThatFellAndWhatDidIt()
+    {
+        var sc = new Scenario { Squads = { new(0, UnitKind.Rifle, 1, 10, 8), new(0, UnitKind.Rifle, 3, 10, 24), new(1, UnitKind.Brawler, 8, 14, 24) } }; var r = Play(sc, out var w); var mine = r.Frames[0].Units.Where(u => u.Team == 0).ToList(); int crowd = mine.GroupBy(u => u.Tag).MaxBy(g => g.Count())!.Key;
+        int fell = r.Frames.FindIndex(f => f.Events.Any(e => e.Kind == EvKind.Death && mine.Any(m => m.Id == e.Unit && m.Tag == crowd))); string s = TurnWords.Say(r, Math.Max(0, fell - 30), 0); log.WriteLine(s);
+        Assert.Contains("Squad " + crowd, s); Assert.Contains("to brawlers", s); Assert.Equal("", TurnWords.Say(r, 0, 0, 5));
+    }
+}
