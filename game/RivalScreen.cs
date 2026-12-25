@@ -75,7 +75,6 @@ public partial class RivalScreen : Control
 
     // ------------------------------------------------------------------ building the page
 
-    static PanelContainer Pane(Control c, Color? edge = null) { var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; p.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 18, 6, edge ?? Ui.Line)); return p.With(c); }
     static VBoxContainer Col(int gap = 10) { var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", gap); return v; }
     /// <summary>A part of the page that scrolls when it is long, with room for the bar beside it.</summary>
     static ScrollContainer Scroll(Control c) { var m = new MarginContainer().Fill(); m.AddThemeConstantOverride("margin_right", 16); return new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(m.With(c)); }
@@ -148,7 +147,6 @@ public partial class RivalScreen : Control
         var ask = new Modal("Start a new match?", $"The match against {m.Person.Name} ({Score(m)}) will be dropped.", 520); ask.Body.AddChild(Row().With(Ui.Btn($"Play {who.Name}", () => { ask.Close(); Start(who); }, 20), Ui.Btn("Keep the old one", ask.Close, 20))); ask.On(this);
     }
     static string Score(RivalMatch m) => m.You == m.Them ? $"{m.You} rounds each" : $"{Math.Max(m.You, m.Them)} to {Math.Min(m.You, m.Them)} {(m.You > m.Them ? "to you" : "to them")}";
-    static Button Top(string s, Action a) { var b = Ui.Btn(s, a, 18); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; return b; }
     static Label Middle(Label l) { l.VerticalAlignment = VerticalAlignment.Center; l.SizeFlagsVertical = SizeFlags.ExpandFill; return l; }
 
     // ------------------------------------------------------------------ between two rounds
