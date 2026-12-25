@@ -104,7 +104,7 @@ public sealed partial class World
     void Roll(Unit u)
     {
         if (Get(u.Order.Target) is { } prey && Sees(u, prey)) u.Order.Point = prey.Pos;
-        if (PickDefault(u, u.S.Range) is { } by && CanHit(u, by)) { u.Target = by.Id; u.Fire = by; return; }
+        if (PickDefault(u, u.S.Range, true) is { } by) { u.Target = by.Id; u.Fire = by; return; }
         float d = Vector2.Distance(u.Pos, u.Order.Point);
         // The person says how many, when and where. The last few steps, whom to pick in the crowd and when to go off, are the package's.
         if (d < T.KegTakeover && !u.Jammed && u.Package is { Attack.Count: > 0 } && NearestSeen(u, T.KegTakeover) != null) { u.Order.Kind = OrderKind.Attack; u.MoveTo = u.Order.Point; return; }

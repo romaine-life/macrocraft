@@ -40,7 +40,7 @@ public sealed partial class World
         switch (u.Order.Kind)
         {
             case OrderKind.Move: Walk(u); break;
-            case OrderKind.Hold: { var t = PickDefault(u, u.S.Range); if (t != null && CanHit(u, t)) { u.Target = t.Id; u.Fire = t; } break; }
+            case OrderKind.Hold: { if (PickDefault(u, u.S.Range, true) is { } t) { u.Target = t.Id; u.Fire = t; } break; }
             case OrderKind.AttackUnit:
             {
                 var t = Get(u.Order.Target);
@@ -67,13 +67,14 @@ public sealed partial class World
     /// <summary>Without a package, a unit sticks to a target it can reach.</summary>
     Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && Sees(u, t) && !t.S.Building && !TooFar(u, t) ? t : null; }
 
-    Unit? PickDefault(Unit u, float within)
+    /// <param name="fromHere">Only somebody it can hit from where it stands: not behind a wall, and not too close for a lobber.</param>
+    Unit? PickDefault(Unit u, float within, bool fromHere = false)
     {
         Unit? best = null; float bs = float.MaxValue; var seen = _seen[u.Team]; var gaps = Gaps(u);
         for (int i = 0; i < gaps.Length; i++)
         {
             float d = gaps[i]; if (d > within) continue; var e = seen[i]; if (!e.Alive || TooFar(u, e)) continue;
-            float s = d + (e.S.Building && !e.Fights ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
+            float s = d + (e.S.Building && !e.Fights ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs && (!fromHere || CanHit(u, e))) { bs = s; best = e; }
         }
         return best;
     }

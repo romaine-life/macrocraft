@@ -312,7 +312,7 @@ public sealed partial class World
         float dt = Dt * (u.OvertimeLeft > 0 ? 2 : 1); u.OvertimeLeft -= Dt; u.OvertimeWait -= Dt;
         if (u.Learning is { } d && (u.LearnLeft -= dt) <= 0) { u.Learning = null; Learned(u.Team, d); Events.Add(new(EvKind.Built, u.Pos, u.Pos, u.Id, u.Team, 1)); }
         // A tower is a building that shoots.
-        if (u.Fights) { var t = Keep(u) ?? PickDefault(u, u.S.Range); if (t != null && CanHit(u, t)) { u.Target = t.Id; u.Fire = t; } }
+        if (u.Fights && (Keep(u) is { } same && CanHit(u, same) ? same : PickDefault(u, u.S.Range, true)) is { } t) { u.Target = t.Id; u.Fire = t; }
         if (u.Making.Count == 0 || (u.MakeLeft -= dt) > 0) return;
         var k = u.Making[0]; u.Making.RemoveAt(0); if (u.Making.Count > 0) u.MakeLeft = T[u.Making[0]].BuildTime;
         var dir = Dir(u.Rally - u.Pos); if (dir == default) dir = new(1, 0);

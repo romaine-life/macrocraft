@@ -123,6 +123,13 @@ public class BaseTests
         // At every place where a base can stand there is room for towers of one's own.
         foreach (var s in w.BaseSites) Assert.All(w.BaseSites.Where(o => o != s), o => Assert.True(Vector2.Distance(s, o) > w.T.TowersKeepOff + 10));
     }
+    [Fact] public void ATowerShootsWhoeverItCanHit()
+    {
+        // The nearest enemy is behind a wall, and a scout sees him. The tower goes for the other one, who stands in the open.
+        var s = new Scenario { Width = 70, Height = 40, FullBase = true, Economy = true, Minerals = { new(5, 5) }, Walls = [new(22, 14, 1.2f, 12)], Squads = { new(0, UnitKind.Rifle, 1, 26, 26) } }; var w = s.Build(new Tuning()); w.Spawn(UnitKind.Depot, 0, new(8, 20)); w.Spawn(UnitKind.Depot, 1, new(62, 20));
+        var tower = w.Spawn(UnitKind.Tower, 0, new(20, 20)); var open = w.Spawn(UnitKind.Decoy, 1, new(20, 26)); var hidden = w.Spawn(UnitKind.Decoy, 1, new(24.4f, 20)); foreach (var u in w.Units) { u.Hp = 1e6f; if (!u.S.Building) u.Order = new() { Kind = OrderKind.Hold }; }
+        int shots = 0; bool seen = false; while (w.Time < 10) { w.Step(); seen |= w.SeenBy(0).Contains(hidden); shots += w.Events.Count(e => e.Kind == EvKind.Shot && e.Unit == tower.Id && e.Other == open.Id); } Assert.True(seen); Assert.True(World.Gap(tower, hidden) < World.Gap(tower, open)); Assert.InRange(shots, 5, 20);
+    }
     [Fact] public void ATowerThatShootsAtABaseIsAnAttackOnIt()
     {
         var w = Skirmish.Make(new BuildPlan(), "test").Build(new Tuning(), 1); Run(w, 1); Assert.False(w.UnderAttack(1)); w.Spawn(UnitKind.Tower, 0, Door(w)); Run(w, 1); Assert.True(w.UnderAttack(1));

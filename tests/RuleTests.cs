@@ -242,6 +242,14 @@ public class RuleTests
 
     [Fact] public void ARunnerOnHoldStaysPut() { var w = Field(); var u = Us(w, 20, 20, UnitKind.Runner); var f = Foe(w, 21, 20, UnitKind.Depot); f.S = f.S.Clone(); f.S.Radius = .5f; f.Pos = new(21.05f, 20); Send(w, u, OrderKind.Hold, default); Run(w, 4); Assert.True(f.Hp < f.S.Hp); Assert.True(Vector2.Distance(u.Pos, u.Start) < .1f, $"{u.Start} to {u.Pos}"); }
 
+    [Fact] public void OnHoldItShootsWhoeverItCanHit()
+    {
+        // Whoever is nearest is too close for a lobber, or behind a wall. Somebody else in reach can be hit.
+        int Hits(World w, Unit u, Unit want) { Send(w, u, OrderKind.Hold, default); int n = 0; for (int i = 0; i < 300; i++) { w.Step(); n += w.Events.Count(e => e.Unit == u.Id && e.Other == want.Id && e.Kind is EvKind.Shot or EvKind.ShellFired); } Assert.Equal(u.Start, u.Pos); return n; }
+        var w = Field(); var gun = Us(w, 20, 20, UnitKind.Lobber); Foe(w, 21.6f, 20, UnitKind.Decoy).Hp = 9999; var far = Foe(w, 27, 20, UnitKind.Shieldbearer); Assert.True(Hits(w, gun, far) > 2);
+        w = Field(60, 40, new Wall(22, 18, 1, 4)); w.NoFog = true; gun = Us(w, 20, 20); Foe(w, 24.2f, 20, UnitKind.Shieldbearer).Hp = 9999; far = Foe(w, 20, 25.5f, UnitKind.Shieldbearer); far.Hp = 9999; Assert.True(Hits(w, gun, far) > 5);
+    }
+
     [Fact] public void StoppingABarracksKeepsItsRallyPoint()
     {
         var w = Field(); var b = Us(w, 20, 20, UnitKind.Barracks); Send(w, b, OrderKind.Move, new(30, 20)); w.Step(); Assert.Equal(new(30, 20), b.Rally); Send(w, b, OrderKind.Idle, default); Send(w, b, OrderKind.Hold, default); w.Step(); Assert.Equal(new(30, 20), b.Rally);
