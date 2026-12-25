@@ -3,7 +3,7 @@ namespace Macrocraft.Sim;
 
 public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability, /* only ever waits in a queue: changes package when its turn comes */ Swap }
 public enum Phase { Ready, Windup, Backswing }
-public enum ShotAim { Normal, Straight, Ahead }
+public enum ShotAim { Normal, Straight, Ahead, /* like Ahead, but somebody who comes closer is expected to jump back, not to walk on */ JumpBack }
 
 public struct Order
 {
@@ -282,9 +282,14 @@ public sealed partial class World
         {
             float flight = MathF.Max(0.3f, Vector2.Distance(u.Pos, t.Pos) / u.S.ShellSpeed);
             var impact = t.Pos;
-            if (u.Aim == ShotAim.Ahead)
-                impact += t.Vel.LengthSquared() > 0.5f ? t.Vel * flight * 0.8f : Dir(t.Pos - u.Pos) * T.DodgeGuess;
-            var s = new Shell { Team = u.Team, From = u.Id, Victim = t.Id, Src = u.Pos, Impact = Map.Clamp(impact, 0.1f), VictimAt = t.Pos, Damage = u.S.Damage, Splash = u.S.Splash, Fired = Tick, Lands = Tick + (int)(flight * Rate), Ahead = u.Aim == ShotAim.Ahead };
+            bool ahead = u.Aim is ShotAim.Ahead or ShotAim.JumpBack;
+            if (ahead)
+            {
+                // Whoever stands still is expected to jump back. So is somebody coming closer, by a gunner who counts on that. Anybody else on the move is led.
+                bool jump = t.Vel.LengthSquared() <= 0.5f || (u.Aim == ShotAim.JumpBack && Vector2.Dot(Dir(t.Vel), Dir(u.Pos - t.Pos)) > 0.5f);
+                impact += jump ? Dir(t.Pos - u.Pos) * T.DodgeGuess : t.Vel * flight * 0.8f;
+            }
+            var s = new Shell { Team = u.Team, From = u.Id, Victim = t.Id, Src = u.Pos, Impact = Map.Clamp(impact, 0.1f), VictimAt = t.Pos, Damage = u.S.Damage, Splash = u.S.Splash, Fired = Tick, Lands = Tick + (int)(flight * Rate), Ahead = ahead };
             Shells.Add(s); Events.Add(new(EvKind.ShellFired, u.Pos, s.Impact, u.Id, t.Id, flight));
             foreach (var v in Units) if (v.Team != u.Team && Vector2.Distance(v.Pos, t.Pos) < u.S.Splash + 0.4f) { v.Incoming.Add(s); v.Shell = Pressing(v); v.Coin = Rand(); }
             return;

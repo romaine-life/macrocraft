@@ -213,7 +213,7 @@ public sealed partial class World
         {
             case Act.Shoot: case Act.ShootStraight: case Act.ShootAhead:
                 if (t == null || !u.Fights) return false;
-                u.Aim = r.Do == Act.ShootAhead ? ShotAim.Ahead : ShotAim.Straight; Engage(u, t); return true;
+                u.Aim = r.Do != Act.ShootAhead ? ShotAim.Straight : r.Value > 0 ? ShotAim.JumpBack : ShotAim.Ahead; Engage(u, t); return true;
             case Act.Chase:
                 if (t == null || Gap(u, t) <= MathF.Max(0.05f, r.Value)) return false;
                 u.MoveTo = t.Pos; return true;

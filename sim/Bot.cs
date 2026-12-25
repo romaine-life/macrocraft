@@ -14,7 +14,7 @@ public sealed record BotSkill(string Name, float Apm, float React, float ReactSp
 
 public enum FocusOn { Nearest, Weakest, Dangerous, Captain }
 public enum StepWay { None, Back, Forward }
-public enum SwapWhen { Never, FacingRanged, Outnumbered, Hurt, FacingHound, FacingRam, HornUp }
+public enum SwapWhen { Never, FacingRanged, Outnumbered, Hurt, FacingHound, FacingRam, HornUp, /* the nearest guns are the ones that shell the spot you would jump to */ FacingGuessers }
 
 /// <summary>Which package a squad is given, and which one the player swaps to when things change. -1 means by hand.</summary>
 public readonly record struct PackageUse(int First, int Then = -1, SwapWhen When = SwapWhen.Never);
@@ -52,6 +52,8 @@ public sealed record BotPlan
     public bool Merge { get; init; }
     /// <summary>Send everyone at the same enemy instead of each squad at its nearest.</summary>
     public bool Together { get; init; } = true;
+    /// <summary>Each squad goes on along the road it is on, whoever else is fighting next to it.</summary>
+    public bool OwnRoad { get; init; }
     /// <summary>Seconds the shooters hang back behind the front line.</summary>
     public float Lead { get; init; }
     /// <summary>In fights with a base: how many workers to aim for, what to train, and whether that comes before the fighting.</summary>
@@ -87,7 +89,7 @@ public sealed record BotPlan
     {
         string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
         var s = new List<string> { Goal ? "goes for the objective" : "fights whoever is there", Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
-        if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (ReadsFlags) s.Add("reads flags"); if (Baits) s.Add("baits captains"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
+        if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (ReadsFlags) s.Add("reads flags"); if (Baits) s.Add("baits captains"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (OwnRoad) s.Add("each squad keeps to its road"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
         if (Standing) s.Add($"standing orders for {Workers} workers and {Train.ToString().ToLowerInvariant()}s");
         foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
         return string.Join(", ", s);
@@ -111,7 +113,7 @@ public sealed partial class HumanBot
     public readonly List<Deed> Deeds = new();
     public Vector2 Focus { get; private set; }
 
-    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled, Aiming, FieldUp, Jammed; public float Rest; public Vector2 AimDir; public Package? Pkg; public Flag Flag; public bool Captain, HornReady, HornUp, Charging, Worn; public Vector2 Looks; }
+    struct Sight { public int Id, Tag; public UnitKind Kind; public Vector2 Pos, Vel; public float Hp, Share, Reload; public bool Idle, Shelled, Aiming, FieldUp, Jammed; public float Rest; public Vector2 AimDir; public Package? Pkg; public Flag Flag; public bool Captain, HornReady, HornUp, Charging, Worn, Guesses; public Vector2 Looks; }
     struct ShellSight { public Vector2 Src, At; public int Fired, Lands; }
     sealed class View { public int Tick; public float Minerals; public readonly List<Sight> Mine = new(), Foes = new(); public readonly List<ShellSight> Shells = new(); }
     sealed class Squad
@@ -137,6 +139,9 @@ public sealed partial class HumanBot
 
     public static int KeyOf(int tag, UnitKind kind, bool merge) => (merge ? 0 : tag * 100) + (int)kind;
 
+    /// <summary>Guns whose shells always come down where you would jump to. After a try or two everybody knows which ones those are.</summary>
+    public static bool Guesses(Package? p) => p != null && p.Attack.Exists(r => r.Do == Sim.Act.ShootAhead && r.Value > 0);
+
     /// <summary>Plays a whole fight. The fight itself never varies; only the hands do.</summary>
     public static World Play(Scenario s, Tuning t, BotSkill skill, BotPlan plan, int seed) => Play(s, t, skill, plan, seed, out _);
     public static World Play(Scenario s, Tuning t, BotSkill skill, BotPlan plan, int seed, out HumanBot bot)
@@ -161,7 +166,7 @@ public sealed partial class HumanBot
         var v = _views[w.Tick % _views.Length]; v.Tick = w.Tick; v.Minerals = w.Minerals[0]; v.Mine.Clear(); v.Foes.Clear(); v.Shells.Clear(); v.Mine.EnsureCapacity(w.Units.Count); v.Foes.EnsureCapacity(w.SeenBy(0).Count);
         foreach (var u in w.Units) if (u.Team == 0) v.Mine.Add(new() { Id = u.Id, Tag = u.Tag, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Reload = u.Reload, Idle = u.Order.Kind == OrderKind.Idle, Shelled = u.Shell != null, Pkg = u.Package, Rest = u.AbilityLeft, FieldUp = u.FieldWanted, Jammed = u.Jammed, HornReady = w.HornReady(u) });
         // Rules are fooled by decoys; a person can see they are cloth.
-        foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Aiming = u.HookAim > 0, AimDir = u.HookDir, Captain = u.IsCaptain, Flag = u.Horn is { } h && w.Get(h.Captain) != null ? h.Flag : Flag.None, HornReady = u.Horn is { Rest: < 1 }, HornUp = u.Horn is { Raised: true }, Charging = u.Charge > 0, Worn = u.Worn > .5f, Looks = new(MathF.Cos(u.Facing), MathF.Sin(u.Facing)) });
+        foreach (var u in w.SeenBy(0)) if (u.Alive) v.Foes.Add(new() { Id = u.Id, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Hp = u.Hp, Share = u.HpShare, Aiming = u.HookAim > 0, AimDir = u.HookDir, Captain = u.IsCaptain, Flag = u.Horn is { } h && w.Get(h.Captain) != null ? h.Flag : Flag.None, HornReady = u.Horn is { Rest: < 1 }, HornUp = u.Horn is { Raised: true }, Charging = u.Charge > 0, Worn = u.Worn > .5f, Looks = new(MathF.Cos(u.Facing), MathF.Sin(u.Facing)), Guesses = Guesses(u.Package) });
         foreach (var s in w.Shells) if (s.Team == 1) v.Shells.Add(new() { Src = s.Src, At = s.VictimAt, Fired = s.Fired, Lands = s.Lands });
     }
 
@@ -284,7 +289,7 @@ public sealed partial class HumanBot
 
         if (Use(q) is { } use && t - q.SwapAt > 45 && _bait == 0)
         {
-            bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, SwapWhen.FacingHound => contact && nf.Flag == Flag.Hound && nf.HornReady, SwapWhen.FacingRam => contact && nf.Flag == Flag.Ram && nf.HornReady, SwapWhen.HornUp => nf.Flag != Flag.None && (nf.HornUp || nf.Charging), _ => false };
+            bool swap = use.When switch { SwapWhen.FacingRanged => contact && Shooter(nf.Kind), SwapWhen.Outnumbered => contact && Strength(_v.Foes, q.Mid) > Strength(_v.Mine, q.Mid) * 1.3f, SwapWhen.Hurt => share < .5f, SwapWhen.FacingHound => contact && nf.Flag == Flag.Hound && nf.HornReady, SwapWhen.FacingRam => contact && nf.Flag == Flag.Ram && nf.HornReady, SwapWhen.HornUp => nf.Flag != Flag.None && (nf.HornUp || nf.Charging), SwapWhen.FacingGuessers => contact && nf.Guesses, _ => false };
             int want = swap ? use.Then : use.First;
             if (want != q.Pkg) return new(5, SetPackage(q, want), n => { q.SwapAt = n; q.Attacking = false; });
         }
@@ -386,9 +391,10 @@ public sealed partial class HumanBot
     {
         int t = _w.Tick; bool idle = !q.Ordered || !q.Attacking || Idle(q); if (!idle) return null;
         var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 8000) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
-        // Anything on the minimap first, then the places it is known to start from.
+        // Anything on the minimap first, then the places it is known to start from. Whoever keeps to its own road counts what lies off to the side as three times as far.
+        float Far(Vector2 p) => _p.OwnRoad ? MathF.Abs(p.X - army.X) + 3 * MathF.Abs(p.Y - army.Y) : Vector2.Distance(p, army);
         Vector2? goal = null; float bd = float.MaxValue;
-        foreach (ref readonly var f in Each(_v.Foes)) { float d = Vector2.Distance(f.Pos, army) + (f.Kind.IsBuilding() ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
+        foreach (ref readonly var f in Each(_v.Foes)) { float d = Far(f.Pos) + (f.Kind.IsBuilding() ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
         if (_p.Wait)
         {
             if (goal != null && bd < 16) { }
@@ -397,10 +403,10 @@ public sealed partial class HumanBot
             else if (t < 60 * World.Rate || _s.SurviveFor > 0) return null;
         }
         if (Errand(q) is { } errand) { goal = errand; if (Vector2.Distance(errand, q.Mid) < 4) return null; }
-        if (goal == null)
+        if (goal == null || _p.OwnRoad)
         {
             _places.RemoveAll(p => _v.Mine.Any(m => Vector2.Distance(m.Pos, p) < 4));
-            foreach (var p in _places) { float d = Vector2.Distance(p, army); if (d < bd) { bd = d; goal = p; } }
+            foreach (var p in _places) { float d = Far(p); if (d < bd) { bd = d; goal = p; } }
             goal ??= new Vector2(3 + _r.NextSingle() * (_s.Width - 6), 3 + _r.NextSingle() * (_s.Height - 6));
         }
         if (_p.Lead > 0 && Shooter(q.Kind) && t < _p.Lead * World.Rate) return null;

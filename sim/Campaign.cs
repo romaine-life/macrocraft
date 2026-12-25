@@ -107,17 +107,23 @@ public static class Campaign
         },
     };
 
+    /// <summary>
+    /// Two roads with the same two batteries in opposite order. The jump that saves one squad is what the guns of the other are waiting for, and halfway down each road it turns round.
+    /// One package for everybody loses, one for each squad loses halfway, and a rule about their last shells loses too: it goes by the shells of both roads.
+    /// </summary>
     static Scenario TheBet() => new()
     {
-        Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 22,
-        Brief = "Two groups of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. They pack up and leave in 22 seconds, so you have to go and get them.",
-        Hint = "Dodging beats a straight shot. Holding still beats a guess. Rules can remember what the last few shells did.",
-        Lesson = "Add a reflex, which is a rule that can interrupt all the others: dodge if a shell is coming and their last shells were aimed straight. Otherwise keep going. Every step back is time you don't have.", Answers = [Fault.Shell, Fault.Led],
-        Given = { Packages.Sidestep(), Packages.Press() },
+        Id = "the-bet", Title = "Dodge or hold", Width = 60, Height = 34, Table = TableTop.Snow, CanEdit = true, TimeLimit = 30, Walls = [new(13, 15.5f, 9, 3), new(30, 15.5f, 20, 3)],
+        Brief = "Two roads, and rows of lobbers across both. Some shoot straight at you. Others shoot where you would jump to. They pack up and leave when the clock runs out, so go and get them, down both roads at once.",
+        Hint = "Jump away from a straight shot. Walk on under a guess, and it comes down behind you.",
+        Nudge = "Always is wrong here, and so is never. Watch where the shells of each row come down, and give every squad the package for the guns in front of it.",
+        Lesson = "Each road has one row of each kind, but in opposite order. So the right package turns wrong halfway. Change it as soon as the first row on that road is gone.", Answers = [Fault.Shell, Fault.Led, Fault.Package],
+        Given = { Packages.AlwaysDodge(), Packages.NeverDodge() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 12, 12, 17) { Group = 1, PerRow = 6 },
-            new(1, UnitKind.Lobber, 5, 28, 17) { Package = Packages.Straight() }, new(1, UnitKind.Lobber, 4, 47, 17) { Package = Packages.Guesser() },
+            new(0, UnitKind.Rifle, 9, 8, 7) { Group = 1, PerRow = 5 }, new(0, UnitKind.Rifle, 9, 8, 27) { Group = 2, PerRow = 5 },
+            new(1, UnitKind.Lobber, 6, 24, 7) { Package = Packages.Straight(), PerRow = 6 }, new(1, UnitKind.Lobber, 6, 42, 7) { Package = Packages.Guesser(), PerRow = 6 },
+            new(1, UnitKind.Lobber, 6, 24, 27) { Package = Packages.Guesser(), PerRow = 6 }, new(1, UnitKind.Lobber, 6, 42, 27) { Package = Packages.Straight(), PerRow = 6 },
         },
     };
 

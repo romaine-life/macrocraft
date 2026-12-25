@@ -33,6 +33,13 @@ public static partial class Packages
         Attack = { R(Act.AimNearest), V(Act.Chase, 3, C(Cond.Reloading)), R(Act.Shoot) }, AloneWithin = 6,
         Reflexes = { R(Act.Dodge, C(Cond.ShellComing)) },
     };
+    /// <summary>The two halves of a bet: the same package twice, and all there is between them is the reflex.</summary>
+    public static Package AlwaysDodge() { var p = NeverDodge(); p.Name = "Always dodge"; p.Note = "Walks in shooting, and jumps out of the way of every shell."; p.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return p; }
+    public static Package NeverDodge() => new()
+    {
+        Name = "Never dodge", Note = "Walks in shooting, shells or no shells.",
+        Attack = { R(Act.AimNearest), V(Act.Chase, 2.5f, C(Cond.Reloading)), R(Act.Shoot) }, AloneWithin = 6,
+    };
     public static Package Bombard() => new()
     {
         Name = "Bombard", Note = "Shells the nearest enemy and keeps its distance.",
@@ -87,11 +94,11 @@ public static partial class Packages
         Name = "Straight shooter", Note = "Always aims exactly where you are.",
         Attack = { R(Act.AimNearest), R(Act.ShootStraight) }, AloneWithin = 11.5f,
     };
-    /// <summary>Always guesses ahead, so standing still beats it.</summary>
+    /// <summary>Always aims where you would jump back to, even while you walk at it. So walking on beats it, and jumping doesn't. The value of 1 asks for that.</summary>
     public static Package Guesser() => new()
     {
-        Name = "Guesser", Note = "Always aims where it thinks you will dodge.",
-        Attack = { R(Act.AimNearest), R(Act.ShootAhead) }, AloneWithin = 11.5f,
+        Name = "Guesser", Note = "Always aims where it thinks you will jump.",
+        Attack = { R(Act.AimNearest), V(Act.ShootAhead, 1) }, AloneWithin = 11.5f,
     };
     /// <summary>Hunts the squishiest thing it can see and gives up on a clump.</summary>
     public static Package Pack() => new()

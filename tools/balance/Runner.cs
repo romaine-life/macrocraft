@@ -114,6 +114,12 @@ public static class Runner
         if (packages && s.Squads.Any(q => q.Team == 1 && q.Captain == Flag.Hound)) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) { var u = new PackageUse(i, j, SwapWhen.FacingHound); start.Add(new() { Use = keys.ToDictionary(x => x, _ => u), Standing = s.Economy, Wait = s.Economy }); }
         // A horn that sounds before a charge is there to be answered, so everybody tries another package for as long as it is up.
         if (packages && s.Squads.Any(q => q.Team == 1 && q.Captain != Flag.None)) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) { var u = new PackageUse(i, j, SwapWhen.HornUp); start.Add(new BotPlan { Use = keys.ToDictionary(x => x, _ => u) }); }
+        // Whoever has seen where the shells of each battery come down leaves the dodging to the packages, sends every squad down a road of its own, and gives it the package for the battery in front.
+        if (s.Squads.Any(q => q.Team == 1 && HumanBot.Guesses(q.Package)))
+        {
+            for (int i = 0; i < Math.Min(n, 4); i++) for (int j = 0; j < Math.Min(n, 4); j++) { int a = i, b = j; if (a != b) start.Add(new() { Use = keys.ToDictionary(x => x, _ => new PackageUse(a, b, SwapWhen.FacingGuessers)), Dodge = false, Together = false, OwnRoad = true }); }
+            start.Add(new() { Together = false, OwnRoad = true }); start.Add(new() { Together = false, OwnRoad = true, Step = StepWay.Forward }); start.Add(new() { Together = false, OwnRoad = true, Step = StepWay.None, Room = 0 });
+        }
         start.Add(new()); start.Add(new() { Wait = true }); start.Add(new() { Step = StepWay.Forward, Focus = FocusOn.Weakest }); start.Add(new() { Step = StepWay.None, Room = 0 }); start.Add(new() { Merge = true, Focus = FocusOn.Weakest });
         if (keys.Any(k => k % 100 == (int)UnitKind.Keg)) foreach (var p in start.ToList()) start.Add(p with { Ration = false }); // all kegs at once is a plan too
         if (OwnCaptain(s)) start = start.SelectMany(p => new[] { 1, 4, 7 }.Select(c => p with { HornCount = c })).ToList(); // for whom to keep the horn

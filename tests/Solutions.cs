@@ -38,7 +38,7 @@ public static class Solutions
         ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(14, 1, Packages.HoldTheLine()), new(42, 1, Packages.Kite())],
         ["short-leash"] = [new(0, 1, Packages.Guard())],
         ["pick-your-target"] = [new(0, 1, Packages.Press(), new(29, 17)), new(0, 2, OneWord, new(33, 17))],
-        ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
+        ["the-bet"] = [new(0, 1, Packages.AlwaysDodge(), new(56, 7)), new(0, 2, Packages.NeverDodge(), new(56, 27)), new(10, 2, Packages.AlwaysDodge()), new(11.5f, 1, Packages.NeverDodge())],
         ["stop-running"] = [new(0, 1, Packages.KeepMoving(), new(6, 8), Horn: Packages.HoldTheLine())],
         ["false-face"] = [new(0, 1, WithReflex(Packages.Kite(), DodgeStraight)), new(0, 2, null, Hook: UnitKind.Lobber), new(0, 3, WithReflex(Packages.Kite(), DodgeStraight))],
         ["habits"] = [new(0, 1, WithReflex(Forward, DodgeStraight))],
