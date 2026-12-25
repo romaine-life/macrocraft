@@ -41,9 +41,10 @@ public partial class PlanEditor : VBoxContainer
         }
         else row.AddChild(Ui.Label(P.Name, 36).Fill());
         row.AddChild(_undoBtn = new IconBtn(Glyph.Undo, "Undo", Undo, 38) { Disabled = _undo.Count == 0 }); row.AddChild(new IconBtn(Glyph.Copy, "Make a copy of this plan", () => { P = Copy(P!); _last = P.ToJson(); _undo.Clear(); Copied?.Invoke(P); Rebuild(); }, 38)); if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this plan", () => { var p = P!; Modal.Ask(this, $"Delete {p.Name}?", "This cannot be undone.", "Delete it", "Keep it", () => { Profile.Plans.Remove(p); Profile.Save(); Deleted?.Invoke(p); }); }, 38));
-        _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy.", 17, Ui.Dim, true));
+        bool red = P.Lines.Any(l => PlanText.IsArmyOrder(l.Do)); _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy." + (red ? " The red lines move its army, so your copy goes without them." : ""), 17, Ui.Dim, true));
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
-        for (int i = 0; i < P.Lines.Count; i++) { var c = Card(i, P.Lines[i]); _cards.Add(c); _lines.AddChild(c); }
+        // A change to somebody else's plan is made in the copy, where every line has the place it has here without the red ones.
+        int at = 0, last = P.Lines.Count(l => !PlanText.IsArmyOrder(l.Do)) - 1; for (int i = 0; i < P.Lines.Count; i++) { var l = P.Lines[i]; var c = PlanText.IsArmyOrder(l.Do) ? Army(i + 1, l) : Card(mine ? i : at++, l, i + 1, mine ? P.Lines.Count - 1 : last); _cards.Add(c); _lines.AddChild(c); }
         _add.AddChild(Word("Add a line:")); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => { Edit(p => p.Lines.Add(New(act))); ShowEnd(); }, 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); _add.AddChild(b); }
     }
     /// <summary>New lines go to the end of the plan, which may be out of sight.</summary>
@@ -52,10 +53,19 @@ public partial class PlanEditor : VBoxContainer
     static PlanLine New(PlanAct a) => new(a) { Make = a == PlanAct.Build ? UnitKind.Barracks : UnitKind.Rifle, UpTo = a == PlanAct.Build ? 1 : 10 };
     static PlanWhen New(PlanCond c) => new(c, PlanText.Conds[c].Default);
 
-    Control Card(int i, PlanLine l)
+    /// <summary>A line that moves an enemy's army. There is nothing to change, since only enemies have those.</summary>
+    static Control Army(int number, PlanLine l)
     {
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; bool army = PlanText.IsArmyOrder(l.Do); var tint = army ? Ui.Theirs : Bought(l.Do) ? Tint : Free; var st = Ui.Box(Ui.Raised, 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
-        var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{i + 1}", 17, tint); num.CustomMinimumSize = new(26, 0); row.AddChild(num); var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 5); f.AddThemeConstantOverride("v_separation", 4); if (!l.On) f.Modulate = new(1, 1, 1, .4f); row.AddChild(f);
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = "Only an enemy's plan moves its army. Yours answers to you." }; var st = Ui.Box(Ui.Raised, 8, 5, Ui.Theirs with { A = .8f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{number}", 17, Ui.Theirs); num.CustomMinimumSize = new(26, 0); string s = PlanText.Describe(l); row.With(num, Ui.Label(s, 18, new("ffab8f"), true).Fill()); return box;
+    }
+
+    /// <summary>A line whose words can be changed.</summary>
+    /// <param name="i">Its place in the plan that will hold the change.</param>
+    Control Card(int i, PlanLine l, int number, int last)
+    {
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; var tint = Bought(l.Do) ? Tint : Free; var st = Ui.Box(Ui.Raised, 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{number}", 17, tint); num.CustomMinimumSize = new(26, 0); row.AddChild(num); var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 5); f.AddThemeConstantOverride("v_separation", 4); if (!l.On) f.Modulate = new(1, 1, 1, .4f); row.AddChild(f);
         for (int n = 0; n < l.When.Count; n++)
         {
             int k = n; var w = l.When[k]; f.AddChild(Word(k == 0 ? "When" : "and")); Sentence(f, PlanText.Conds[w.Kind].Text, Ui.Text, () => PickCond(w.Kind, c => Edit(p => p.Lines[i].When[k] = New(c)), () => Edit(p => p.Lines[i].When.RemoveAt(k))), tag => tag switch
@@ -64,7 +74,7 @@ public partial class PlanEditor : VBoxContainer
                 _ => Pill(PlanText.Kinds(w.Type), () => PickKind(w.Type, w.Kind == PlanCond.Seen ? RuleGuide.Kinds.Append(UnitKind.Workshop).Append(UnitKind.Tower) : Enum.GetValues<UnitKind>(), true, t => Edit(p => p.Lines[i].When[k].Type = t))),
             });
         }
-        if (!army) { var more = Link(l.When.Count == 0 ? "+ when" : "+ and", Ui.Dim, "Add a condition", () => PickCond(null, c => Edit(p => p.Lines[i].When.Add(New(c))), null)); more.AddThemeFontSizeOverride("font_size", 16); f.AddChild(more); }
+        var more = Link(l.When.Count == 0 ? "+ when" : "+ and", Ui.Dim, "Add a condition", () => PickCond(null, c => Edit(p => p.Lines[i].When.Add(New(c))), null)); more.AddThemeFontSizeOverride("font_size", 16); f.AddChild(more);
         Sentence(f, PlanText.Acts[l.Do].Text, tint, null, tag => tag switch
         {
             "t" or "ts" => Pill(tag == "t" ? RuleText.TypeName(l.Make) : PlanText.Kinds(l.Make), () => PickKind(l.Make, l.Do == PlanAct.Build ? World.Buildings : l.Do == PlanAct.SendNew ? World.Trainable.Where(k => k != UnitKind.Worker) : World.Trainable, false, t => Edit(p => p.Lines[i].Make = t!.Value))),
@@ -72,7 +82,7 @@ public partial class PlanEditor : VBoxContainer
             "d" => Pill(PlanText.Name(l.Doctrine), () => { var m = new Modal("Which improvement?", "You can only ever learn one.", 560); foreach (var d in Enum.GetValues<Doctrine>()) m.Body.AddChild(Modal.Choice(PlanText.Name(d), PlanText.Help(d, Profile.Tuning), () => { m.Close(); Edit(p => p.Lines[i].Doctrine = d); }, d == l.Doctrine)); m.On(this); }),
             "w" => Pill(PlanText.Name(l.Where), () => PickPlace(l, i)), _ => Pill(l.Package == "" ? "their building's package" : l.Package, () => PackagePicker.Open(this, $"Package for new {PlanText.Kinds(l.Make)}", null, null, x => Edit(p => { p.Lines[i].Package = x?.Name ?? ""; p.Lines[i].Pack = x; }), Profile.InPlans())),
         });
-        int last = P!.Lines.Count - 1; var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools);
+        var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools);
         tools.With(new IconBtn(l.On ? Glyph.On : Glyph.Off, l.On ? "Turn this line off" : "Turn this line on", () => Edit(p => p.Lines[i].On = !p.Lines[i].On), 34), new IconBtn(Glyph.Up, "Move up", () => Edit(p => (p.Lines[i - 1], p.Lines[i]) = (p.Lines[i], p.Lines[i - 1])), 28) { Disabled = i == 0 }, new IconBtn(Glyph.Down, "Move down", () => Edit(p => (p.Lines[i + 1], p.Lines[i]) = (p.Lines[i], p.Lines[i + 1])), 28) { Disabled = i == last }, new IconBtn(Glyph.Copy, "Copy this line", () => Edit(p => p.Lines.Insert(i + 1, p.Lines[i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this line", () => Edit(p => p.Lines.RemoveAt(i)), 28)); return box;
     }
 
