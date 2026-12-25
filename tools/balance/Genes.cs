@@ -8,7 +8,9 @@ public static class Genes
     public static string Text(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
 
     public const int MaxRules = 10, MaxConditions = 3;
-    static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Decoy];
+    // The units with abilities join in once a fight has them. Before that, a rule about one would only waste tries.
+    static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Decoy,
+        .. new[] { UnitKind.Keg, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer }.Where(k => Campaign.All.Concat(Challenges.All).Concat(Challenges.Drafts).Any(s => s.Squads.Any(q => q.Kind == k)))];
     static readonly Cond[] Conds = Enum.GetValues<Cond>().Where(c => c != Cond.Always).ToArray();
     // The pieces that matter most often come up more often; nothing is left out.
     static readonly Cond[] Common = [Cond.Reloading, Cond.WeaponReady, Cond.EnemyWithin, Cond.NoEnemyWithin, Cond.TargetIs, Cond.TargetWithin, Cond.HealthBelow, Cond.EnemiesSeen];
