@@ -13,7 +13,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Rule**: one line of a package: conditions, then an action. The first rule that can act wins.
 - **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a do rule acts.
 - **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
-- **Standing order**: a rule for the base: what to train, at how many minerals, up to how many.
+- **Standing order**: the simplest line of a build plan: what to train, at how many minerals, up to how many.
 - **Recoil**: a rifle that has not moved since its last shot reloads slowly.
 - **Lab**: where packages are tried out: drills, campaign fights and your own matchups, with no orders given after the start.
 - **Drill**: a small lab fight that teaches one idea, with a goal, a starting package that misses it and hints.
@@ -69,3 +69,13 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Another squad** (in rules): your units with another number than this one.
 - **Fire as you go**: a package that shoots while you steer: walk, stop for the shot, walk on.
 - **Usual pieces**: the conditions and actions the list shows at first. The rest are behind "Show everything".
+- **Skirmish**: a whole game against an enemy with a base of its own. It ends when one side has no depot left.
+- **Build plan**: what a base does by itself, as an ordered list of sentences. The first line that is due gets the money. Three plans sit on keys (Y, U, I) and can be swapped in a fight.
+- **Opening**: how a side starts a skirmish. **Rush** makes soldiers at once, **Greedy** puts up a second depot first, **Steady** guards itself first.
+- **Level**: how good a skirmish enemy is: **Recruit**, **Captain** or **General**.
+- **Overtime**: ten seconds of double speed for a building, ordered by hand. At a depot, minerals brought in meanwhile count for more. Then it needs a rest.
+- **Doctrine**: a lasting improvement for the whole army, learned in a workshop. A side gets one per game.
+- **People** / **fed**: everyone who walks. Each depot feeds a fixed number of them, and nobody can be trained beyond that.
+- **Workshop**: makes lobbers, kegs, harpooners and jammers, and learns doctrines. **Tower**: a building that shoots.
+- **Raid**: an attack on workers instead of soldiers.
+- **Scout** (build plan): a worker sent once to look at the enemy's base.
