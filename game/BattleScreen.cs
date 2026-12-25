@@ -35,7 +35,7 @@ public partial class BattleScreen : Node3D
     public override void _ExitTree() { if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
     /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
-    int _endAt = -1; const int Tail = 60;
+    int _endAt = -1; const int Tail = 60; public int EndTick => _endAt < 0 ? World.Tick : _endAt;
     /// <summary>What the clock at the top says: it stops when the fight does.</summary>
     public int ClockTick => _endAt >= 0 && !Replaying ? Math.Min(Now.Tick, _endAt) : Now.Tick;
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";

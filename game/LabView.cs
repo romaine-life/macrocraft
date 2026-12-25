@@ -5,16 +5,18 @@ namespace Macrocraft.Game;
 /// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
 public sealed class Take
 {
-    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf;
+    public readonly LabFight Fight; public readonly Tuning Tuning; public readonly ulong Seed; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf; readonly Package?[] _was;
     /// <summary>For a "what if": the frame where the packages changed, and what they were before. Minus one for an ordinary run.</summary>
     public readonly int Fork = -1; public readonly LabFight? Before; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
     public Take(LabFight f, Tuning t, ulong seed, LabFight? before = null, int fork = -1)
     {
-        Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
+        Fight = f; Tuning = t; Seed = seed; Before = before; Fork = before == null ? -1 : fork; var r = new LabRun((before ?? f).Snapshot(), t, seed); _was = r.Fight.Packages.ToArray(); Rec.Add(r.W); if (before == null) for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = r.Fight.Packages[i];
         while (!r.Over) { if (r.W.Tick == Fork) r.Swap(f.Packages); r.Step(); Rec.Add(r.W); } Result = r.Result(); SquadOf = r.SquadOf; Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
+    /// <summary>Which of the fight's packages a unit is running at a frame, or minus one for none of them.</summary>
+    public int SeatOf(in UnitFrame u) { if (u.Package is not { } p) return SquadOf.TryGetValue(u.Id, out int q) && Fight.Packages[q] == null && _was[q] == null ? q : -1; int at = Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p)); return at >= 0 ? at : Array.FindIndex(_was, x => ReferenceEquals(x, p)); }
     /// <summary>What every unit was thinking at a frame, judged by the packages given or by its own.</summary>
     public Dictionary<int, Thinking> Think(int at, Package?[]? now) => Moment.Of(Before ?? Fight, Tuning, Seed, Math.Clamp(at, 1, Last), now, Fork, Fork < 0 ? null : Fight.Packages);
 }
@@ -83,7 +85,7 @@ public partial class LabView : Control
                 if (view.At(u.Id) is not { } at) continue; var p = view.Cam.UnprojectPosition(at + new Vector3(0, u.Kind.IsBuilding() ? 2.6f : 1.35f, 0)); float w = 18 + u.Radius * 22, share = u.Hp / u.MaxHp;
                 if (share < .999f || u.Id == _v.Picked) { DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs); }
                 if (u.ShellComing) DrawString(font, p + new Vector2(-4, -4), "!", HorizontalAlignment.Left, -1, 24, Ui.Accent);
-                if (!_v.Labels || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;
+                if (!_v.Labels || !new Rect2(Vector2.Zero, Size).Grow(12).HasPoint(p) || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;
                 var act = u.Package[u.Part][u.Rule].Do; string s = act is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Vel.LengthSquared() > .1f && u.Phase == Phase.Ready ? "move in to shoot" : Short(RuleText.DescribeAct(u.Package[u.Part][u.Rule])); bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
             }
             var placed = new List<Rect2>();

@@ -37,3 +37,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Belief**: what a rival thinks you do, worked out from what your units were seen doing. It can be wrong.
 - **Copy** (rival): simple packages that behave most like what a rival saw of you. They practise against it, never against your real packages.
 - **Bored**: a rival two rounds ahead who tries something weaker on purpose.
+- **As you played**: in the lab, the orders you really gave in the fight you came from, repeated at the same moments.

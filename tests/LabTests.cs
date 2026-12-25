@@ -117,6 +117,38 @@ public class LabTests(ITestOutputHelper log)
         foreach (int at in new[] { 1, 40, 190, 230, rec.Frames.Count - 1 }) { var got = Moment.Of(sc, T.Clone(), w.Log, rec.Frames[at]); Assert.NotNull(got); SameMind(got!.Values, rec.Frames[at], "by hand"); }
     }
 
+    /// <summary>Two squads on their own, switched by hand, and a base that trains: whatever happened, the lab must play the same fight.</summary>
+    [Fact] public void TheLabPlaysTheVeryFightThatWasPlayed()
+    {
+        foreach (var sc in Campaign.All)
+        {
+            var w = sc.Build(T.Clone()); var kite = sc.Given[0].Clone(); var other = (sc.Given.Count > 1 ? sc.Given[1] : Packages.Press()).Clone(); int[] Of(int tag) => w.Units.Where(u => u.Team == 0 && u.Tag == tag).Select(u => u.Id).ToArray(); var tags = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Tag).Distinct().ToList();
+            for (; w.Winner < 0 && w.Tick < 5400;)
+            {
+                int k = w.Tick; foreach (int g in tags) { var us = Of(g); if (us.Length == 0) continue; var at = w.Get(us[0])!.Pos; if (k == 10 * g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: kite)); if (k == 20 + g) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(14, 0))); if (k == 260 + g) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: other)); if (k == 300) w.Issue(new(0, OrderKind.Move, us, at + new System.Numerics.Vector2(-3, 1))); if (k == 340) w.Issue(new(0, OrderKind.Idle, us, SetsPackage: true, Package: g == 1 ? null : kite)); if (k == 350) w.Issue(new(0, OrderKind.Attack, us, at + new System.Numerics.Vector2(20, 0))); }
+                if (sc.Economy && k == 15) { var halls = w.Units.Where(u => u.Kind == UnitKind.Barracks).Select(u => u.Id).ToArray(); w.Issue(new(0, OrderKind.Idle, halls, SetsPackage: true, Package: other)); w.Issue(new(0, OrderKind.Idle, halls, Train: UnitKind.Rifle)); }
+                w.Step();
+            }
+            var mine = kite.Clone(); var f = LabFight.AsPlayed(sc, w.Log.ToArray(), w.Tick, T, p => p.Name == kite.Name ? mine : p); Assert.True(f.FollowsPlayer); Assert.Contains(f.Packages, p => ReferenceEquals(p, mine)); Assert.True(f.Seats.Length > sc.Squads.Count, sc.Id); Assert.All(f.Seats.Skip(sc.Squads.Count), x => Assert.True(x.From > 1));
+            var r = new LabRun(f.Snapshot(), T, 0); while (!r.Over && r.W.Tick < w.Tick) r.Step(); Assert.Equal((w.Winner, w.Tick), (r.W.Winner, r.W.Tick)); Assert.Equal(w.Units.Select(u => (u.Id, u.Pos, u.Hp)), r.W.Units.Select(u => (u.Id, u.Pos, u.Hp)));
+            // Every unit knows which package it is running, and a package it switched to later can be changed by itself.
+            var tried = f.Snapshot(); foreach (var rule in tried.Packages[Array.FindIndex(tried.Packages, p => p != null && p.Name == kite.Name)]!.Attack) rule.On = false; Assert.NotEqual(f.Fingerprint(), tried.Fingerprint()); log.WriteLine($"{sc.Id}: {w.Time:0.0}s, winner {w.Winner}, places {f.Seats.Length}, changed {tried.Run(T)}");
+        }
+    }
+
+    [Fact] public void InTheLabEverySquadStaysOnItsOwnRoad()
+    {
+        foreach (var id in new[] { "two-fronts", "false-face", "three-fronts" })
+        {
+            var sc = Campaign.All.First(s => s.Id == id); var f = new LabFight(sc); for (int i = 0; i < sc.Squads.Count; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = sc.Given[0]; var r = new LabRun(f.Snapshot(), T, 0);
+            while (!r.Over && r.W.Time < 12) { r.Step(); foreach (var u in r.W.Units.Where(u => u.Team == 0 && u.Pos.X > 27 && u.Pos.X < 37)) Assert.True(MathF.Abs(u.Pos.Y - sc.Squads[r.SquadOf[u.Id]].Y) < 9, $"{id}: {u.Kind} of the squad at {sc.Squads[r.SquadOf[u.Id]].Y} is at {u.Pos}"); }
+            Assert.All(r.W.Log.Where(c => c.Tick == 0), c => Assert.True(MathF.Abs(c.Cmd.Point.Y - r.W.GetAny(c.Cmd.Units[0])!.Start.Y) < 9)); Assert.Equal(sc.Squads.Count(s => s.Team == 0), r.W.Log.Count(c => c.Tick == 0));
+            // One attack order to each squad and nothing more is what a player who lets go does. The lab must come out much the same.
+            var w = sc.Build(T.Clone(), 1, 0, s => f.Packages[sc.Squads.IndexOf(s)]); foreach (var g in w.Units.Where(u => u.Team == 0).GroupBy(u => u.Tag).ToList()) { var foe = w.Units.Where(u => u.Team == 1 && MathF.Abs(u.Pos.Y - g.First().Pos.Y) < 9).MinBy(u => System.Numerics.Vector2.Distance(u.Pos, g.First().Pos))!; w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos)); }
+            while (w.Winner < 0) w.Step(); var lab = f.Run(T); log.WriteLine($"{id}: hands off {w.Winner} in {w.Time:0.0}s, in the lab {(lab.Won ? 0 : 1)} in {lab.Seconds:0.0}s"); Assert.Equal(w.Winner == 0, lab.Won); Assert.InRange(lab.Seconds, w.Time * .6f, w.Time * 1.6f);
+        }
+    }
+
     [Fact] public void ASweepFindsTheGoodRangeAndAdmitsLuck()
     {
         var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); int at = p.Attack.FindIndex(r => r.Do == Act.BackAway); Assert.True(at >= 0); float now = p.Attack[at].Value;

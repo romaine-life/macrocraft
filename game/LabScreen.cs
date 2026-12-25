@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>The workbench: a package on the left, what it does on the right, and a hundred varied runs keeping score.</summary>
 public partial class LabScreen : Control
 {
-    readonly LabFight _fight; readonly Drill? _drill; int _sel; Scenario Sc => _fight.Scenario; bool Known => _drill != null || Sc.Id == "own-matchup" || Profile.Knows(Sc);
+    readonly LabFight _fight; readonly Drill? _drill; int _sel; Scenario Sc => _fight.Scenario; Squad At(int place) => Sc.Squads[_fight.Seats[place].Squad]; bool Known => _drill != null || Sc.Id == "own-matchup" || Profile.Knows(Sc);
     // What is on show.
     Take? _a, _b; readonly LabView _va = new() { Sound = true }, _vb = new(); int _at; double _acc; bool _play = true; float _speed = 1; ulong _seed; Task<(Take, Take?)>? _job; bool _toTurn; string _shownPrint = "";
     // Compared with.
@@ -31,27 +31,25 @@ public partial class LabScreen : Control
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
     public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier())); }
 
-    /// <summary>A campaign fight with the packages on its keys, dealt to the squads that suit them best.</summary>
+    /// <summary>The last real fights, so that opening one from the lab's own list still finds the orders that were given.</summary>
+    static readonly Dictionary<string, LabFight> Fought = new();
+    /// <summary>A campaign fight: as it was last played, or with the packages on its keys, dealt to the squads that suit them best.</summary>
     public static LabScreen ForCampaign(Scenario s)
     {
-        var slots = Profile.SlotsFor(s).Where(p => p != null).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.FirstOrDefault(); return new(f);
+        if (Fought.TryGetValue(s.Id, out var was) && ReferenceEquals(was.Scenario, s)) return new(was);
+        var slots = Profile.SlotsFor(s).Where(p => p != null).Select(p => p!).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.MaxBy(p => (LabFight.Fit(p, s.Squads[i].Kind), -slots.IndexOf(p))); return new(f);
     }
     static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0 && s.Squads[i].Kind.IsSoldier());
     // Squads on different roads are too far apart to watch at once.
     bool Spread() { var ys = Ours(Sc).Select(i => Sc.Squads[i].Y).ToList(); return ys.Count > 1 && ys.Max() - ys.Min() > 16; }
     static LabFight Fight(Scenario s) => new(s, null, s.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack);
 
-    /// <summary>The fight that was just played, each squad with the package it used most.</summary>
+    /// <summary>The fight that was just played: the same orders at the same moments, with the packages that were in use open for changes.</summary>
     public static LabScreen FromBattle(BattleScreen b)
     {
-        var f = Fight(b.Sc); int next = 1; var have = Profile.Available(b.Sc); var ids = new Dictionary<int, HashSet<int>>();
-        for (int i = 0; i < b.Sc.Squads.Count; i++) { var q = b.Sc.Squads[i]; if (q.At > 0) continue; if (q.Team == 0 && q.Kind.IsSoldier()) ids[i] = Enumerable.Range(next, q.Count).ToHashSet(); next += q.Count; }
-        foreach (var (i, set) in ids)
-        {
-            var n = new Dictionary<string, int>(); foreach (var fr in b.Rec.Frames) foreach (var u in fr.Units) if (u.Package != null && set.Contains(u.Id)) n[u.Package.Name] = n.GetValueOrDefault(u.Package.Name) + 1;
-            f.Packages[i] = n.Count == 0 ? Profile.SlotsFor(b.Sc).FirstOrDefault(p => p != null) : have.Find(p => p.Name == n.MaxBy(x => x.Value).Key);
-        }
-        return new(f);
+        var have = Profile.Available(b.Sc); static string Rules(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
+        // The battle runs on copies. If the package has not been edited since, the real one takes its place, so a change here reaches the next fight.
+        var f = LabFight.AsPlayed(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), p => have.Find(x => x.Name == p.Name) is { } live && Rules(live) == Rules(p) ? live : p); if (Campaign.All.Contains(b.Sc)) Fought[b.Sc.Id] = f; return new(f);
     }
 
     public static string GoalText(Drill d) => $"win{(d.Goal.KeepAlive > 1 ? $" with {d.Goal.KeepAlive} or more left" : "")}{(d.Goal.Within > 0 ? $" in under {d.Goal.Within:0} seconds" : "")}.";
@@ -84,7 +82,7 @@ public partial class LabScreen : Control
     Control Strip()
     {
         var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Pane); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 16); p.AddChild(row); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 3); row.AddChild(words);
-        words.AddChild(Ui.Label(_drill?.Idea ?? (Sc.Id == "own-matchup" ? $"{Side(0)} against {Side(1)}." : Sc.Economy ? "Your base stands here, but nobody orders new units. See how long your first squad can hold." : Sc.Brief), 19, null, true)); if (_drill != null) words.AddChild(Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, Ui.Text, true); _hint.Visible = false; words.AddChild(_hint);
+        var about = Ui.Label("", 19, null, true); void About() => about.Text = _drill?.Idea ?? (_fight.FollowsPlayer ? "The fight you played, with the same orders at the same moments. Change a rule and see what it would have changed." : Sc.Id == "own-matchup" ? $"{Side(0)} against {Side(1)}." : Sc.Economy ? "Your base stands here, but nobody orders new units. See how long your first squad can hold." : Sc.Brief); About(); words.AddChild(about); if (_drill != null) words.AddChild(Ui.Label("Goal: " + GoalText(_drill), 20, Ui.Accent, true)); _hint = Ui.Label("", 18, Ui.Text, true); _hint.Visible = false; words.AddChild(_hint);
         var act = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; row.AddChild(act);
         if (_drill != null)
         {
@@ -93,7 +91,7 @@ public partial class LabScreen : Control
         }
         else
         {
-            var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Yours are told to", [("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; Fill(); EndFork(); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
+            var orders = new HBoxContainer(); void Fill() { orders.Clear(); orders.AddChild(MatchupCard.Pair("Your orders", [.. _fight.Played == null ? Array.Empty<(string, bool, Action)>() : [("As you played", _fight.Order == LabOrder.AsPlayed, () => Set(LabOrder.AsPlayed))], ("Attack", _fight.Order == LabOrder.Attack, () => Set(LabOrder.Attack)), ("Stay put", _fight.Order == LabOrder.LeftAlone, () => Set(LabOrder.LeftAlone))])); } void Set(LabOrder o) { if (_fight.Order == o) return; _fight.Order = o; Fill(); About(); if (_sel >= Sc.Squads.Count) _sel = _fight.Seats[_sel].Squad; EndFork(); Pick(_sel); NewLine(); Rerun(0); Retest(true); } Fill(); act.AddChild(orders);
             if (Sc.Id == "own-matchup") act.AddChild(Ui.Btn("Change the matchup", () => MatchupCard.Open(this))); else act.AddChild(Ui.Btn(Sc.CanEdit ? "Fight it yourself with these" : "Fight it yourself", ToBattle, 18, Sc.CanEdit ? "Puts these packages on your keys and starts the fight." : "This fight hands you its packages. You can bring your own from fight 5 on."));
         }
         return p;
@@ -117,23 +115,25 @@ public partial class LabScreen : Control
 
     // ------------------------------------------------------------------ squads and packages
 
-    void Pick(int squad) { _lines[_sel] = (_versions.ToList(), _cur, _before); _sel = squad; Squads(); _edit.For = Sc.Squads[_sel].Kind; _edit.Show(_fight.Packages[_sel]); _versions.Clear(); (_cur, _before) = (null, null); if (_lines.TryGetValue(squad, out var l)) { _versions.AddRange(l.L); (_cur, _before) = (l.Cur, l.Before); } _historyKey = _lightKey = _scoreKey = ""; Mark(); }
+    void Pick(int squad) { _lines[_sel] = (_versions.ToList(), _cur, _before); _sel = squad; Squads(); _edit.For = At(_sel).Kind.IsSoldier() ? At(_sel).Kind : null; _edit.Show(_fight.Packages[_sel]); _versions.Clear(); (_cur, _before) = (null, null); if (_lines.TryGetValue(squad, out var l)) { _versions.AddRange(l.L); (_cur, _before) = (l.Cur, l.Before); } _historyKey = _lightKey = _scoreKey = ""; Mark(); }
     void Squads()
     {
-        _squads.Clear(); for (int i = 0; i < Sc.Squads.Count; i++)
+        // Ours first, each squad followed by whatever it was switched to later.
+        _squads.Clear(); int groups = Sc.Squads.Where(s => s.Team == 0 && s.Kind.IsSoldier()).Count(); foreach (int k in Enumerable.Range(0, _fight.Packages.Length).OrderBy(i => (At(i).Team, _fight.Seats[i].Squad, i)))
         {
-            int k = i; var s = Sc.Squads[i]; bool ours = s.Team == 0, on = i == _sel, known = ours || Known; if (!s.Kind.IsSoldier()) continue; string pkg = known ? _fight.Packages[i]?.Name ?? "no package" : "unknown"; var b = Ui.Btn($"{Called(s)}: {pkg}", () => { if (known) Pick(k); else Unknown(); }, 17, ours ? "Show this squad's package" : "Read this enemy's package");
+            var s = At(k); var seat = _fight.Seats[k]; bool ours = s.Team == 0, on = k == _sel, known = ours || Known, later = k >= Sc.Squads.Count, hall = s.Kind == UnitKind.Barracks && ours && _fight.FollowsPlayer; if (!s.Kind.IsSoldier() && !hall || later && !_fight.FollowsPlayer) continue;
+            string pkg = known ? _fight.Packages[k]?.Name ?? "no package" : "unknown", num = ours && groups > 1 && s.Group > 0 && !hall ? $"{s.Group}.  " : "", who = later ? $"{num}from {(int)seat.From / 60}:{(int)seat.From % 60:00}" : num + (hall ? "New units" : Called(s)); var b = Ui.Btn($"{who}: {pkg}", () => { if (known) Pick(k); else Unknown(); }, 17, ours ? later ? "The package this squad was switched to" : "Show this squad's package" : "Read this enemy's package");
             var c = ours ? Ui.Mine : Ui.Theirs; b.AddThemeStyleboxOverride("normal", Ui.Box(on ? c.Darkened(.35f) : c.Darkened(.75f), 7, 5, on ? Colors.White : c with { A = .6f })); _squads.AddChild(b);
         }
         _squads.AddChild(Ui.Btn("Change package", ChoosePackage, 17)); int same = _fight.Packages[_sel] == null ? 0 : _fight.Packages.Count(p => ReferenceEquals(p, _fight.Packages[_sel])); _shared.Visible = same > 1; _shared.Text = $"{same} squads use this package, so a change reaches all of them. Make a copy to change only this squad.";
     }
     void Unknown() { var m = new Modal("You haven't seen this one yet", "Finish this fight in the campaign, won or lost, and you can read what its enemies run.", 560); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("All right", m.Close, 19))); m.On(this); }
     IEnumerable<Package> Here() => (_drill != null ? [_drill.Starter] : Array.Empty<Package>()).Concat(Sc.Given).Concat(Known ? Sc.Squads.Where(s => s.Team == 1 && s.Package != null).Select(s => s.Package!) : []);
-    void ChoosePackage() => PackagePicker.Open(this, $"Package for {Called(Sc.Squads[_sel])}", null, _fight.Packages[_sel], Give, Here());
+    void ChoosePackage() => PackagePicker.Open(this, $"Package for {(At(_sel).Kind.IsSoldier() ? Called(At(_sel)) : "new units")}", null, _fight.Packages[_sel], Give, Here());
     void Give(Package? p)
     {
         // Both sides may run the same package, but changing yours must not change theirs.
-        if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, Sc.Squads.Count).Any(i => Sc.Squads[i].Team != Sc.Squads[_sel].Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
+        if (p != null && !Profile.Mine.Contains(p) && Enumerable.Range(0, _fight.Packages.Length).Any(i => At(i).Team != At(_sel).Team && ReferenceEquals(_fight.Packages[i], p))) p = p.Clone();
         _fight.Packages[_sel] = p; Pick(_sel); NewLine(); Dirty(); if (_fork < 0) Rerun(_seed);
     }
     /// <summary>The packages screen was open over the lab and may have changed what is on show.</summary>
@@ -142,9 +142,9 @@ public partial class LabScreen : Control
 
     void ToBattle()
     {
-        if (Sc.CanEdit) foreach (int i in Ours(Sc))
+        if (Sc.CanEdit) for (int i = 0; i < _fight.Packages.Length; i++)
         {
-            if (_fight.Packages[i] is not { } p) continue; var slots = Profile.SlotsFor(Sc); if (slots.Any(s => s?.Name == p.Name)) continue; int at = Array.FindIndex(slots, s => s != null && _from.TryGetValue(p, out var was) && s.Name == was); if (at < 0) at = Array.FindIndex(slots, s => s == null); Profile.SetSlot(Sc, at < 0 ? 3 : at, p);
+            if (At(i).Team != 0 || _fight.Packages[i] is not { } p) continue; var slots = Profile.SlotsFor(Sc); if (slots.Any(s => s?.Name == p.Name)) continue; int at = Array.FindIndex(slots, s => s != null && _from.TryGetValue(p, out var was) && s.Name == was); if (at < 0) at = Array.FindIndex(slots, s => s == null); Profile.SetSlot(Sc, at < 0 ? 3 : at, p);
         }
         Main.I.Fight(Sc);
     }
@@ -164,7 +164,7 @@ public partial class LabScreen : Control
     Package? OtherPackage() => _other == Other.Chosen ? _chosen : _before?.P;
     string OtherName() => _other == Other.Chosen ? _chosen?.Name ?? "No package" : _before != null ? $"Version {_before.No}" : "No earlier version";
     /// <summary>The fight to compare with: everything as it was at the earlier version, or a chosen package in the squad being edited.</summary>
-    LabFight OtherFight() { var f = new LabFight(Sc, _fight.Goal, _fight.Order); for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = _other == Other.Before && _before != null ? _before.All[i] : i == _sel ? OtherPackage() : _fight.Packages[i]; return f.Snapshot(); }
+    LabFight OtherFight() => _fight.With(Enumerable.Range(0, _fight.Packages.Length).Select(i => _other == Other.Before && _before != null ? _before.All[i] : i == _sel ? OtherPackage() : _fight.Packages[i]).ToArray()).Snapshot();
     void ChooseOther() => PackagePicker.Open(this, "Compare with", "Only the squad you're editing changes. Everything else stays the same.", OtherPackage(), p => { _other = Other.Chosen; _chosen = p?.Clone(); Compare(true); }, Here(), ("The version before my last change", "Shows what your last change did.", () => { _other = Other.Before; Compare(true); }));
     void Compare(bool on)
     {
@@ -196,7 +196,7 @@ public partial class LabScreen : Control
     void Seek(int at) { _at = Math.Clamp(at, 0, Math.Max(_a?.Last ?? 0, _b?.Last ?? 0)); _acc = 0; _va.Seek(_at); if (_b != null) _vb.Seek(_at); }
     void Nudge(int by) { _play = false; Seek(_at + by); }
     void TogglePlay() { if (!_play && _at >= Math.Max(_a?.Last ?? 0, _b?.Last ?? 0)) Seek(0); _play = !_play; _playBtn.QueueRedraw(); }
-    void PickUnit(int id) { _va.Picked = id; if (id == 0 || _va.Now is not { } f) return; var u = f.Units.First(x => x.Id == id); int k = Array.FindIndex(_a!.Fight.Packages, p => p != null && ReferenceEquals(p, u.Package)); int at = _a.SquadOf.GetValueOrDefault(id, k); _play = false; if (at >= 0 && at < Sc.Squads.Count && Sc.Squads[at].Kind.IsSoldier() && at != _sel && (u.Team == 0 || Known)) Pick(at); }
+    void PickUnit(int id) { _va.Picked = id; if (id == 0 || _va.Now is not { } f) return; var u = f.Units.First(x => x.Id == id); int at = _a!.SeatOf(u); if (at < 0) at = _a.SquadOf.GetValueOrDefault(id, -1); _play = false; if (at >= 0 && (u.Team == 0 || At(at).Kind.IsSoldier()) && at != _sel && (u.Team == 0 || Known)) Pick(at); }
 
     void Retest(bool force = false)
     {
@@ -215,7 +215,7 @@ public partial class LabScreen : Control
         if (_forkDirty && _fork >= 0 && _job == null) RunFork();
         if (_a == null) return; bool run = _play && Modal.Top == null; float dts = 0; if (run) { dts = dt * _speed; _acc += dts; }
         int last = Math.Max(_a.Last, _b?.Last ?? 0); while (_acc >= World.Dt) { _acc -= World.Dt; if (_at >= last) { _play = false; _acc = 0; _playBtn.QueueRedraw(); break; } _at++; if (_at <= _a.Last) _va.Step(); if (_b != null && _at <= _b.Last) _vb.Step(); }
-        _va.Near = _vb.Near = _near ? _sel : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && Two) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell(); Wonder();
+        _va.Near = _vb.Near = _near ? _fight.Seats[_sel].Squad : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && Two) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell(); Wonder();
     }
 
     /// <summary>Keeps the explanation of the picked unit up to date with the moment on screen and the rules as they are now.</summary>
@@ -224,7 +224,7 @@ public partial class LabScreen : Control
         if (_thinkJob is { IsCompleted: true } j) { _thinkJob = null; if (j.IsFaulted) { GD.PushError(j.Exception!.ToString()); _thoughts = null; } else _thoughts = j.Result; _thinkKey = _thinkAsked; }
         var u = _va.Picked == 0 || _play || _va.Now == null ? default : _va.Now.Units.FirstOrDefault(x => x.Id == _va.Picked); if (u.Id == 0 || _a == null) { if (_whyBox.Visible) { _whyBox.Visible = false; _whyKey = ""; _edit.Explain(null); _lightKey = ""; } return; }
         string key = $"{_a.GetHashCode()}/{_at}/{_fight.Fingerprint()}"; if (key != _thinkKey && _thinkJob == null) { _thinkAsked = key; var a = _a; int at = _at; var now = _fight.Snapshot().Packages; _thinkJob = Task.Run(() => a.Think(at, now)); }
-        if (_thoughts == null) return; bool known = u.Team == 0 || Known; var th = known ? _thoughts.GetValueOrDefault(u.Id) : null; if (th != null && _fight.Packages[_sel] != null && _a.SquadOf.GetValueOrDefault(u.Id, -1) == _sel) _edit.Explain(th); else _edit.Explain(null);
+        if (_thoughts == null) return; bool known = u.Team == 0 || Known; var th = known ? _thoughts.GetValueOrDefault(u.Id) : null; if (th != null && _fight.Packages[_sel] != null && _a.SeatOf(u) == _sel) _edit.Explain(th); else _edit.Explain(null);
         string show = $"{_thinkKey}/{u.Id}"; if (show == _whyKey) return; _whyKey = show; _why.Clear(); _whyBox.Visible = true; bool changed = _shownPrint != _fight.Fingerprint() || (_a.Fork >= 0 && _at <= _a.Fork && _a.Before!.Fingerprint() != _shownPrint);
         _why.AddChild(new HBoxContainer().With(Ui.Label($"This {u.Kind.ToString().ToLowerInvariant()}, {Math.Max(1, u.Hp):0} of {u.MaxHp:0} health", 18, (u.Team == 0 ? Ui.Mine : Ui.Theirs).Lightened(.4f)).Fill(), new IconBtn(Glyph.Close, "Stop looking at this unit", () => _va.Picked = 0, 26)));
         _why.AddChild(Ui.Label(!known ? "You can read its package once you've finished this fight, won or lost." : th == null ? "It wasn't here yet." : (changed ? "With your change: " : "") + th.Doing, 17, Ui.Accent, true)); if (th is { TargetIs: not "", Follow: >= 0 }) _why.AddChild(Ui.Label($"Aiming at the {th.TargetIs}.", 16, Ui.Dim, true));
