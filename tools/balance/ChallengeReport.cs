@@ -7,7 +7,7 @@ public static class ChallengeReport
     /// <summary>The worked answer to one fight (or plain attack-move), told every few seconds: who is left, where, and how the objective stands.</summary>
     public static void Trace(string id, int every, bool plain)
     {
-        var s = Challenges.All.First(x => x.Id == id); var clock = Stopwatch.StartNew();
+        var s = Challenges.All.Concat(Challenges.Drafts).First(x => x.Id == id); var clock = Stopwatch.StartNew();
         void Say(World w)
         {
             string Side(int team) => string.Join("  ", w.Units.Where(u => u.Team == team).GroupBy(u => (u.Tag, u.Kind)).OrderBy(g => g.Key).Select(g => $"{(g.Key.Tag > 0 ? g.Key.Tag + ":" : "")}{g.Key.Kind}x{g.Count()} {g.Average(u => u.HpShare):P0} ({g.Average(u => u.Pos.X):0},{g.Average(u => u.Pos.Y):0})"));
@@ -23,7 +23,7 @@ public static class ChallengeReport
     /// <param name="attempts">Zero for the quick check. More adds the simulated player, who practises each fight and is then scored on this many fresh attempts.</param>
     public static int Run(int attempts, string[] only)
     {
-        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = Challenges.All.Where(s => only.Length == 0 || only.Contains(s.Id)).ToList(); int bad = 0; var champs = Champions.All; var won = new int[champs.Count];
+        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = (only.Length == 0 ? Challenges.All : only.Contains("drafts") ? Challenges.Drafts : Challenges.All.Concat(Challenges.Drafts).Where(s => only.Contains(s.Id))).ToList(); int bad = 0; var champs = Champions.All; var won = new int[champs.Count];
         Console.WriteLine($"{"",-19}{"",9}| {"plain attack-move",-18}| {"worked answer",-20}| {"best all-round",-15}|{(attempts > 0 ? $" good player, {attempts} fresh attempts" : "")}");
         Console.WriteLine($"{"fight",-19}{"units",8} | {"fixed",-7}{"shifted",-11}| {"fixed",-7}{"shifted",-8}{"secs",4} | {"packages",-15}|{(attempts > 0 ? $"{"hands",7}{"+given",8}{"+answer",9}" : "")}"); var notes = new List<string>();
         foreach (var s in fights)

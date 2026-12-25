@@ -11,6 +11,13 @@ public partial class MapPicture : Control
     {
         float k = Math.Min(Size.X / _s.Width, Size.Y / _s.Height); var o = new Vector2(Size.X - _s.Width * k, Size.Y - _s.Height * k) / 2; Vector2 P(V2 p) => o + new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
         var all = new Rect2(o, new Vector2(_s.Width, _s.Height) * k); DrawRect(all, new("2f3a2c")); foreach (var w in _s.Walls) { DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("8b877a"), false, 1); }
+        // The rings in the order they come, and the gate to keep shut.
+        var spots = _s.Spots ?? []; for (int i = 0; i < spots.Length; i++)
+        {
+            var at = P(spots[i]); DrawCircle(at, _s.SpotSize * k, Ui.Accent with { A = i == 0 ? .2f : .1f }); DrawArc(at, _s.SpotSize * k, 0, MathF.Tau, 40, Ui.Accent with { A = i == 0 ? 1 : .6f }, 2, true);
+            if (spots.Length > 1) { string n = i == 0 ? "first" : i == 1 ? "then here" : "then"; var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 15); DrawString(font, at + new Vector2(-z.X / 2, _s.SpotSize * k - 8), n, HorizontalAlignment.Left, -1, 15, Ui.Accent); }
+        }
+        if (_s.Gate is { } gate) { DrawCircle(P(gate), _s.GateSize * k, Ui.Bad with { A = .18f }); DrawArc(P(gate), _s.GateSize * k, 0, MathF.Tau, 32, Ui.Bad, 2, true); }
         foreach (var (team, way) in _s.Routes)
         {
             var c = team == 0 ? Ui.Good : Ui.Bad; if (team == 0) { var q = _s.Squads.First(x => x.March == way); var at = P(new(q.X, q.Y)); foreach (var p in way) { DrawDashedLine(at, P(p), c with { A = .7f }, 2, 7); at = P(p); } }

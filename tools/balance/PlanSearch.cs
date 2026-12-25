@@ -20,7 +20,7 @@ public static class PlanSearch
 
     public static void Run(string id, double seconds)
     {
-        var s = Challenges.All.First(x => x.Id == id); var t = new Tuning(); var pool = Pool(); var clock = Stopwatch.StartNew(); var groups = s.Squads.Where(q => q.Team == 0 && q.Group > 0).Select(q => q.Group).Distinct().ToArray(); int gen = 0;
+        var s = Challenges.All.Concat(Challenges.Drafts).First(x => x.Id == id); var t = new Tuning(); var pool = Pool(); var clock = Stopwatch.StartNew(); var groups = s.Squads.Where(q => q.Team == 0 && q.Group > 0).Select(q => q.Group).Distinct().ToArray(); int gen = 0;
         float Rate(Step[] p) { float v = Score(s, t, p, 1, 0) * 2; for (ulong j = 1; j <= 4; j++) v += Score(s, t, p, 40 + j, .4f); return v / 6; }
         Step[] Vary(Random r, Step[] from)
         {

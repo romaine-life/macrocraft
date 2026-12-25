@@ -9,6 +9,9 @@ public static class Challenges
 {
     static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), YouKnowThisOne(), TheSlowWalk(), BeforeTheBell(), FourGates() });
     public static IReadOnlyList<Scenario> All => _all.Value;
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { TheStopper(), NobodyGetsPast(), MindTheCorners(), DeadAir(), TheWayOut(), TheBigOne() });
+    /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
+    public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
     static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
     static Rule R(Act a, params Condition[] w) => new(a, w);
@@ -107,7 +110,7 @@ public static class Challenges
     /// <summary>A choke, and the one thing the shields must not do is go after someone.</summary>
     static Scenario TheStopper() => new()
     {
-        Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, CanEdit = true, Walls = [new(26, 0, 3, 14.6f), new(26, 19.4f, 3, 14.6f)],
+        Id = "the-stopper", Title = "The stopper", Width = 60, Height = 34, CanEdit = true, Walls = [new(26, 0, 3, 15.2f), new(26, 18.8f, 3, 15.2f)],
         Brief = "They all want to reach the ring behind you, and there's only one gap they can come through. Your shields fit it exactly. Keep them out until the clock runs down.",
         Hint = "A cork is only useful in the bottle.",
         Lesson = "Shields that go after someone leave the gap open, and everyone else runs through it. Walk them into the gap, have them hold still, and shoot from behind them.",
@@ -127,13 +130,13 @@ public static class Challenges
     {
         Id = "mind-the-corners", Title = "Mind the corners", Width = 76, Height = 30, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
         Brief = "There's a camp at the end of this road, and nobody on it as far as you can see. You can't see round the corners.",
-        Hint = "Kegs roll at whoever they see first. A shield takes most of a blast, if it's facing it.",
-        Lesson = "Attack all together and your rifles are the first round every corner, because they walk faster than the shields. Send the shields ahead and keep the rifles well back until the bang.",
+        Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers.",
+        Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.",
         Given = { Packages.Kite(), Packages.Press(), Packages.LooseOrder() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 12, 9, 15) { Group = 1, PerRow = 6 }, new(0, UnitKind.Shieldbearer, 3, 5, 15) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Keg, 6, 21, 8) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 7, 36, 22) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 7, 51, 8) { Package = Tumble(), PerRow = 2 },
+            new(0, UnitKind.Rifle, 12, 9, 15) { Group = 1, PerRow = 6 }, new(0, UnitKind.Shieldbearer, 1, 5, 12) { Group = 2 }, new(0, UnitKind.Shieldbearer, 1, 5, 15) { Group = 3 }, new(0, UnitKind.Shieldbearer, 1, 5, 18) { Group = 4 },
+            new(1, UnitKind.Keg, 5, 21, 8) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 5, 36, 22) { Package = Tumble(), PerRow = 2 }, new(1, UnitKind.Keg, 6, 51, 8) { Package = Tumble(), PerRow = 2 },
             new(1, UnitKind.Rifle, 6, 69, 15) { Package = Packages.Behind(), PerRow = 6 }, new(1, UnitKind.Brawler, 2, 66, 15) { Package = Sentry() },
         },
     };
@@ -179,19 +182,18 @@ public static class Challenges
         },
     };
 
-    /// <summary>Jammers. Inside their field no package works, so something has to reach them from outside it.</summary>
+    /// <summary>A jammer. Inside its field no package works, so something has to reach it from outside.</summary>
     static Scenario DeadAir() => new()
     {
         Id = "dead-air", Title = "Dead air", Width = 60, Height = 36, CanEdit = true, Walls = [new(26, 7, 3, 5), new(26, 24, 3, 5)],
-        Brief = "Two jammers walk with these brawlers. Inside their field your packages do nothing at all, and everyone goes back to standing there and shooting.",
+        Brief = "A jammer walks in the middle of these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
         Hint = "The field reaches a long way, but not as far as a lobber can.",
-        Lesson = "Get the jammers before their field gets you. Lobbers can hit them from outside it, if a rule tells them to aim at jammers first. Keep the rifles back until the field is gone.",
+        Lesson = "Get the jammer before its field gets you. Lobbers can hit it from outside, if a rule tells them to aim at jammers first. Keep the rifles back until the field is gone, and then back away as usual.",
         Given = { Packages.Kite(), Packages.Bombard(), Packages.Press() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 14, 18) { Group = 1, PerRow = 5 }, new(0, UnitKind.Lobber, 3, 9, 18) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Jammer, 1, 46, 13) { Attack = new(12, 17), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 10, 49, 12) { Attack = new(12, 17), Delay = 2, Package = Packages.Chaser(), PerRow = 5 },
-            new(1, UnitKind.Jammer, 1, 46, 23) { Attack = new(12, 19), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 10, 49, 24) { Attack = new(12, 19), Delay = 2, Package = Packages.Chaser(), PerRow = 5 },
+            new(0, UnitKind.Rifle, 12, 14, 18) { Group = 1, PerRow = 6 }, new(0, UnitKind.Lobber, 2, 9, 18) { Group = 2, PerRow = 2 },
+            new(1, UnitKind.Jammer, 1, 47, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 16, 49, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Chaser(), PerRow = 8 },
         },
     };
 
