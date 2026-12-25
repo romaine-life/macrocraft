@@ -10,9 +10,10 @@ public partial class BattleScreen
     /// <summary>Puts on the keys what belongs there now. A package that has not changed stays the very one the units are on.</summary>
     void DealKeys()
     {
-        var d = Profile.Keyed(Sc); Slots = d.Keys.Select((p, i) => Same(Slots[i], p)).ToArray(); var was = Spare; Spare = d.Spare.Select(p => Same(was.Find(x => x.Name == p.Name), p)!).ToList();
+        // The small tile and the fourth key can change places, so each is looked for in the other as well.
+        var d = Profile.Keyed(Sc); var (keys, was) = (Slots, Spare); Slots = d.Keys.Select((p, i) => Same(p, [keys[i], .. was])).ToArray(); Spare = d.Spare.Select(p => Same(p, [.. was, keys[HomeKeys.Lent]])!).ToList();
         if (World == null && Sc.FullBase) Sc.Suited = Profile.Suited(Sc, [.. Slots.OfType<Package>(), .. Spare]);
-        static Package? Same(Package? had, Package? now) => had?.ToJson() == now?.ToJson() ? had : now?.Clone();
+        static Package? Same(Package? now, Package?[] had) => now?.ToJson() is not { } json ? null : had.FirstOrDefault(h => h?.ToJson() == json) ?? now.Clone();
     }
     /// <summary>Which of the four keys a package is on, or a place after them if it is a click away, or -1. For finding it again in the next try.</summary>
     public int PlaceOf(Package p) => SlotOf(p) is var i and >= 0 ? i : Spare.FindIndex(x => x.Name == p.Name) is var j and >= 0 ? HomeKeys.Count + j : -1;
@@ -25,11 +26,11 @@ public partial class BattleScreen
     /// <summary>Gives it to whoever is selected, just as a key would.</summary>
     public void UseSpare(Package p, bool queue)
     {
-        if (Replaying || Over) return; var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
         _acted = true; bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, null); }
     }
-    /// <summary>Before the fight: it goes on the key, and what was there is a click away instead.</summary>
-    public void SwapSpare(Package p) { PutOn(HomeKeys.Lent, p); Sfx.Play("click"); }
+    /// <summary>Before the fight: it goes on the key, and what was there is a click away instead. Every squad keeps the package it has.</summary>
+    public void SwapSpare(Package p) { Profile.SetSlot(Sc, HomeKeys.Lent, p); DealKeys(); Sfx.Play("click"); }
 }
 
 public partial class CommandCard

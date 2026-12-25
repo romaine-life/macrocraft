@@ -20,8 +20,8 @@ public sealed partial class Profile
         if (ByHand(s)) return new(new Package?[HomeKeys.Count], new(), new()); var find = Known(s); var d = Hand.On(s, find);
         // A matchup of the player's own has the packages of its squads on the keys, and changes nothing anywhere else.
         if (s.Id == OwnMatchup) return I.Slots.TryGetValue(s.Id, out var names) ? new(Enumerable.Range(0, HomeKeys.Count).Select(i => find(names.ElementAtOrDefault(i) ?? "")).ToArray(), names.Skip(HomeKeys.Count).Select(find).OfType<Package>().ToList(), names.Select(find).OfType<Package>().DistinctBy(p => p.Name).ToList()) : d;
-        // In a menu a key stays empty until the campaign has handed over what belongs on it.
-        if (ReferenceEquals(s, Anywhere)) { var have = Shelf.Game().Select(x => x.P.Name).ToHashSet(); return d with { Keys = d.Keys.Select(p => p != null && (have.Contains(p.Name) || Mine.Contains(p)) ? p : null).ToArray() }; }
+        // In a menu a key stays empty until the campaign has handed over what belongs on it. A package learned from an enemy can be put there too.
+        if (ReferenceEquals(s, Anywhere)) { var shelf = Shelf; var have = shelf.Game().Concat(shelf.Foes()).Select(x => x.P.Name).ToHashSet(); return d with { Keys = d.Keys.Select(p => p != null && (have.Contains(p.Name) || Mine.Contains(p)) ? p : null).ToArray() }; }
         return s.Id == RivalScreen.Place ? HomeKeys.Seat(d, RivalScreen.Starting(), Home) : d;
     }
     public static Package?[] SlotsFor(Scenario s) => Keyed(s).Keys;
@@ -45,7 +45,7 @@ public sealed partial class Profile
     public static int KeyOf(Scenario s, Package given)
     {
         // A page may ask for every unit in every picture, so the answer is kept until something changes.
-        string now = $"{HomeKeys.Place(s)}|{s.CanEdit}|{string.Join('|', s.Given.Select(g => g.Name))}|{string.Join('|', Hand.Names)}|{Hand.There.GetValueOrDefault(HomeKeys.Place(s))}|{Hand.Own.Count}"; if (_keyOf.For != now) _keyOf = (now, new());
+        string now = $"{HomeKeys.Place(s)}|{s.CanEdit}|{string.Join('|', s.Given.Select(g => g.Name))}|{string.Join('|', Hand.Names)}|{Hand.There.GetValueOrDefault(HomeKeys.Place(s))}|{string.Join('|', Hand.Own.Values)}"; if (_keyOf.For != now) _keyOf = (now, new());
         if (_keyOf.Of.TryGetValue(given.Name, out int known)) return known; var keys = Keyed(s).Keys; string mine = s.CanEdit ? Yours(given, s).Name : given.Name; return _keyOf.Of[given.Name] = Array.FindIndex(keys, p => p != null && (p.Name == given.Name || p.Name == mine));
     }
     static (string For, Dictionary<string, int> Of) _keyOf = ("", new());
@@ -74,7 +74,7 @@ public sealed partial class Profile
         return Hand.Own.ContainsValue(p.Name) ? $" It's on {Cap(Home(p))} from now on, wherever a fight lends you {HomeKeys.MadeFrom(p)}." : "";
     }
     /// <summary>How long a package stays on a key once it is put there.</summary>
-    public static string Stays(Scenario s, int key) => s.Id == OwnMatchup ? "Only for this matchup." : key != HomeKeys.Lent ? "It stays there in every fight, until you change it." : Hand.Lends(s, Known(s)) ? "Only in this fight. This key belongs to the fight." : "It stays there in every fight that lends you nothing.";
+    public static string Stays(Scenario s, int key) => s.Id == OwnMatchup ? "Only for this matchup." : key != HomeKeys.Lent ? "It stays there until you change it, in every fight where you can bring your own." : Hand.Lends(s, Known(s)) ? "Only in this fight. This key belongs to the fight." : "It stays there in every fight that lends you nothing.";
     /// <summary>Said once, before the first fight that lets the player bring packages: what the four keys are from then on.</summary>
     public static string? NewKeys(Scenario s) => s.Id == Campaign.All.FirstOrDefault(x => x.CanEdit)?.Id && !I.Won.Contains(s.Id) && !I.LostTo.Contains(s.Id)
         ? $"From now on these four keys are yours in every fight: {Cap(0)} gives ground, {Cap(1)} stands, {Cap(2)} goes round them, and {Cap(3)} is what the fight lends you." : null;
