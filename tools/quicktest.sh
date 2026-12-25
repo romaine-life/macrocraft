@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 # Thinking rivals, drills and lab scores, stories of whole fights, random fights, searches and the simulated player: over nine tenths of the time.
-slow=(RivalTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests AbilityTests BotTests HonestCardTests)
+slow=(RivalTests RivalRoundTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests AbilityTests BotTests HonestCardTests)
 t0=$SECONDS
 out=$(dotnet build tests -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; echo "The tests do not build"; exit 1; }
 quick=; more=; left=()

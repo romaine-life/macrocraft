@@ -1,16 +1,17 @@
-using System.Runtime.InteropServices; using System.Text.RegularExpressions; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions;
-public class RivalTests(ITestOutputHelper log)
+using System.Runtime.InteropServices; using System.Text.RegularExpressions; using Macrocraft.Sim; using Xunit; using Xunit.Abstractions; using static RivalTests;
+/// <summary>Tests that look at whole matches. Those take a while to play, so whatever needs none is in RivalRoundTests, which runs beside these.</summary>
+public partial class RivalTests(ITestOutputHelper log)
 {
-    static readonly Tuning T = new();
+    internal static readonly Tuning T = new();
 
     // ------------------------------------------------------------------ matches played once and looked at by several tests
 
     sealed record Turn(int Round, UnitKind[] Army, Scenario Next, Dictionary<UnitKind, Package> Before, Dictionary<UnitKind, Package> After, RivalThought Thought, float TrulyBefore, float TrulyAfter);
     sealed record Played(string Who, RivalMatch Match, List<Turn> Turns);
 
-    static Package? Kite(UnitKind k) => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite();
+    internal static Package? Kite(UnitKind k) => k == UnitKind.Lobber ? Packages.Bombard() : Packages.Kite();
     static Package? Press(UnitKind k) => k switch { UnitKind.Lobber => Packages.Bombard(), UnitKind.Rifle => Packages.Press(), _ => Packages.Encircle() };
-    static float Rate(Scenario s, Func<UnitKind, Package?> you, Func<UnitKind, Package?> them, int from = 1, int n = 30, bool waits = false, float tough = 1) { var got = new float[n]; SideWork.For(n, i => got[i] = RivalFight.Play(s, T, you, them, (ulong)(from + i), waits, tough).Win); return got.Average(); }
+    internal static float Rate(Scenario s, Func<UnitKind, Package?> you, Func<UnitKind, Package?> them, int from = 1, int n = 30, bool waits = false, float tough = 1) { var got = new float[n]; SideWork.For(n, i => got[i] = RivalFight.Play(s, T, you, them, (ulong)(from + i), waits, tough).Win); return got.Average(); }
 
     /// <summary>Plays a match without hands. A player who answers looks at the packages they lost to and picks the best of a short list against them.</summary>
     static Played Play(string who, Func<UnitKind, Package?> start, bool answers, int from = 0, int rounds = 5, int seed = 1)
@@ -29,12 +30,16 @@ public class RivalTests(ITestOutputHelper log)
         Rule R(Act a, params Condition[] w) => new(a, w); Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; var reload = new Condition(Cond.Reloading); Rule[][] steps = [[], [V(Act.Chase, 1, reload)], [V(Act.Chase, 3, reload)], [V(Act.BackAway, 3, reload)], [V(Act.BackAway, 6, reload)]]; Rule[] aims = [R(Act.AimNearest), R(Act.AimWeakest)];
         foreach (var a in aims) foreach (var s in steps) { var p = new Package { Attack = [a, .. s, R(k == UnitKind.Lobber ? Act.ShootAhead : k == UnitKind.Brawler ? Act.Surround : Act.Shoot)] }; p.LeftAlone = p.Attack; yield return p; }
     }
-    static readonly string[] Names = Rivals.All.Select(r => r.Id).ToArray();
-    static readonly Lazy<List<Played>> Same = new(() => Names.Select(w => Play(w, Kite, false)).ToList()), Answering = new(() => Names.Select(w => Play(w, Kite, true)).ToList());
+    internal static readonly string[] Names = Rivals.All.Select(r => r.Id).ToArray();
+    /// <summary>One match with each rival, side by side.</summary>
+    static Lazy<List<Played>> Each(Func<string, Played> play) => new(() => { var got = new Played[Names.Length]; Parallel.For(0, got.Length, i => got[i] = play(Names[i])); return [.. got]; });
+    static readonly Lazy<List<Played>> Same = Each(w => Play(w, Kite, false)), Answering = Each(w => Play(w, Kite, true));
     /// <summary>The last armies, with kegs, medics and harpooners.</summary>
-    static readonly Lazy<List<Played>> Late = new(() => Names.Select(w => Play(w, RivalMatch.First, false, 6, 2)).ToList());
+    static readonly Lazy<List<Played>> Late = Each(w => Play(w, RivalMatch.First, false, 6, 2));
     static IEnumerable<(Played P, Turn T)> Every => Same.Value.Concat(Answering.Value).Concat(Late.Value).SelectMany(p => p.Turns.Select(t => (p, t)));
-
+}
+public partial class RivalRoundTests(ITestOutputHelper log)
+{
     // ------------------------------------------------------------------ fair play
 
     [Fact] public void TheyOnlyKnowWhatASpectatorCouldSee()
@@ -81,7 +86,9 @@ public class RivalTests(ITestOutputHelper log)
             Assert.Equal(a.Select(q => (q.Kind, q.Count, MathF.Round(q.X, 2))), b.Select(q => (q.Kind, q.Count, MathF.Round(s.Width - q.X, 2)))); Assert.All(b, q => Assert.NotNull(q.Package));
         }
     }
-
+}
+public partial class RivalTests
+{
     // ------------------------------------------------------------------ what they say
 
     [Fact] public void WhatTheySayIsWhatTheyChanged()
@@ -172,7 +179,9 @@ public class RivalTests(ITestOutputHelper log)
         foreach (var a in ways) foreach (var b in ways) if (a.Kind == b.Kind && a.Who != b.Who) Assert.NotEqual(a.Way, b.Way);
         foreach (var (a, b) in Same.Value.Zip(Answering.Value)) Assert.NotEqual(a.Match.Theirs.Keys.Order().Select(k => Way(a.Match, k)), b.Match.Theirs.Keys.Order().Select(k => b.Match.Theirs.ContainsKey(k) ? Way(b.Match, k) : ""));
     }
-
+}
+public partial class RivalRoundTests
+{
     // ------------------------------------------------------------------ the match itself
 
     [Fact] public void TheSameRoundLeadsToTheSameThoughtEvenAfterSaving()
