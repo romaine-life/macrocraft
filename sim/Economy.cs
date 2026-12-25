@@ -335,6 +335,8 @@ public sealed partial class World
     {
         if (u.Order.Kind != OrderKind.Idle) { u.Job = 0; Drop(u); return; }
         if (u.Job >= 4) { Construct(u); return; }
+        // Whoever was called away with his hands full brings that in before he digs again.
+        if (u.Job is 1 or 2 && u.Carry > 0) u.Job = 3;
         if (u.Job is 1 or 2)
         {
             if (u.Node < 0 || (NodeSize > 0 && NodeLeft[u.Node] <= 0)) { u.Job = 1; u.Node = PickNode(u, u.Pos); if (u.Node < 0) { u.Job = 0; return; } }

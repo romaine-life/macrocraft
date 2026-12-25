@@ -44,6 +44,11 @@ public class BaseTests
     {
         var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
     }
+    [Fact] public void AWorkerCalledAwayWithItsHandsFullStillBringsThatIn()
+    {
+        var w = Empty(); var u = Worker(w); foreach (var x in w.Units) if (x.Kind == UnitKind.Worker && x != u) x.Hp = 0; while (u.Carry == 0) w.Step(); w.Issue(new(0, OrderKind.Move, [u.Id], u.Pos + new Vector2(3, 3))); Run(w, 2); float dug = w.NodeLeft.Sum(), had = w.Minerals[0], load = u.Carry; Assert.True(load > 0);
+        w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0])); while (u.Carry > 0) { w.Step(); Assert.True(w.Time < 60); } Assert.Equal(had + load, w.Minerals[0]); Assert.Equal(dug, w.NodeLeft.Sum());
+    }
     [Fact] public void ABuilderSentElsewhereGivesBackTheMoneyForEverythingItHadNotStarted()
     {
         var w = Empty(400); w.Minerals[1] = 0; var u = Worker(w); foreach (var at in Spots) w.Issue(new(0, OrderKind.Idle, [u.Id], at, Queue: true, Build: UnitKind.Tower)); w.Step(); Assert.Equal(300, w.Bases[0].Spent);
