@@ -9,7 +9,7 @@ public static class Challenges
 {
     static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), TheSlowWalk(), NobodyGetsPast(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheWayOut(), FourGates(), TheBigOne() });
     public static IReadOnlyList<Scenario> All => _all.Value;
-    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome(), ChaseMe(), OwnMedicine() });
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome(), ChaseMe(), TheFlag() });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
     public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
@@ -219,23 +219,23 @@ public static class Challenges
         Squads =
         {
             new(0, UnitKind.Rifle, 8, 31, 20) { Group = 1, PerRow = 4 }, new(0, UnitKind.Medic, 3, 31, 26) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Brawler, 9, 57, 12) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 }, new(1, UnitKind.Brawler, 9, 57, 28) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 },
+            new(1, UnitKind.Brawler, 18, 57, 20) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 6 },
         },
     };
 
-    /// <summary>The player's own first trick, used against them. Nothing on foot will ever catch these rifles; a hook will.</summary>
-    static Scenario OwnMedicine() => new()
+    /// <summary>Too many to stand against, under a flag that punishes backing off. Only the captain's death settles it, and no rule can tell a captain from anybody else.</summary>
+    static Scenario TheFlag() => new()
     {
-        Id = "own-medicine", Title = "Your own medicine", About = "They shoot and step back", Width = 64, Height = 40, CanEdit = true, Walls = [new(28, 8, 3, 8), new(28, 24, 3, 8)],
-        Brief = "Rifles that shoot, step back and shoot again. You know how well that works on brawlers, and brawlers are what you have. You also have four harpooners.",
-        Hint = "F throws a hook at the mouse, and it catches the first one in its way. Two of them are only canvas.",
-        Lesson = "Don't chase what you can't catch. Pull them over one at a time and have the brawlers waiting for them. A package goes for whoever looks most dangerous, and here that's a painted board.",
-        Given = { Packages.HookAndHaul(), Packages.Encircle(), Packages.Press() },
+        Id = "the-flag", Title = "The one with the flag", About = "Take out their captain", Width = 98, Height = 40, CanEdit = true, Walls = [new(41, 12, 7, 3), new(41, 25, 7, 3)],
+        Brief = "Twelve brawlers under a hound flag. There are too many to stand against, and if you give ground they charge. All of that hangs on one captain, and he keeps well behind them.",
+        Hint = "When the captain falls, nobody blows the horn. F throws a hook at the mouse and drags over the first one it hits.",
+        Lesson = "Hide the harpooners behind the wall and let the brawlers walk past. The captain comes last, all alone. Pull him over, kill him, and backing off is safe again.",
+        Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.HookAndHaul() },
         Squads =
         {
-            new(0, UnitKind.Brawler, 5, 15, 20) { Group = 1, PerRow = 5 }, new(0, UnitKind.Harpooner, 4, 11, 20) { Group = 2, PerRow = 4 },
-            new(1, UnitKind.Decoy, 2, 38, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Bait(), PerRow = 2 },
-            new(1, UnitKind.Rifle, 4, 44, 15) { Attack = new(13, 20), Delay = 1.5f, Package = Packages.Kite(), PerRow = 5 }, new(1, UnitKind.Rifle, 5, 44, 25) { Attack = new(13, 20), Delay = 1.5f, Package = Packages.Kite(), PerRow = 5 },
+            new(0, UnitKind.Rifle, 10, 32, 20) { Group = 1, PerRow = 5 }, new(0, UnitKind.Harpooner, 3, 34, 11) { Group = 2, PerRow = 3 },
+            new(1, UnitKind.Brawler, 12, 76, 20) { Attack = new(18, 20), Delay = 1, Package = Packages.Chaser(), PerRow = 4, Band = 1 },
+            new(1, UnitKind.Rifle, 1, 94, 20) { Attack = new(18, 20), Delay = 2, Package = Packages.Behind(), Captain = Flag.Hound, Band = 1 },
         },
     };
 
