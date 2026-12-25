@@ -27,7 +27,7 @@ public partial class BattleScreen
     public IReadOnlyList<(Command Cmd, string Words)> TriedWith => _mine; void Took(Command c)
     {
         if (_echo == null) return; if (!_showing) Showing = false; // The player steps in, so from here on it is their try.
-        _echo.Took(c); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind switch { OrderKind.Move => "Move", OrderKind.Hold => "Hold", OrderKind.Idle => "Stop", OrderKind.Ability => "Ability", _ => "Attack" }));
+        _echo.Took(c); Groups.Back(World.Tick); _mine.Add((c, c.SetsPackage ? InWords(c) : c.Kind switch { OrderKind.Move => "Move", OrderKind.Hold => "Hold", OrderKind.Idle => "Stop", OrderKind.Ability => "Ability", _ => "Attack" }));
     }
     bool _showing;
     /// <summary>On the result of a try, Enter goes back for another one.</summary>
@@ -39,7 +39,7 @@ public partial class BattleScreen
     void LookForChance()
     {
         if (Trying) return; StopLooking(); Lost = null; LookWhatWon(); if (World.Winner != 1 || Sc.Economy || Handed || Decided || Slots.All(p => p == null)) return;
-        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Keys.ToDictionary(g => g, g => Groups.Ever(g).ToHashSet())); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
+        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Past); Lost = new(new(book), Slots.ToArray(), (_stopLooking = new()).Token);
     }
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
 
@@ -71,7 +71,7 @@ public partial class BattleScreen
     /// <summary>After every step: the old orders for the next one, and the press if the game is showing it.</summary>
     void EchoStep()
     {
-        if (_echo == null) return; _echo.Give(World); if (!Showing || Lost?.Found is not { } c || World.Tick != c.Last || Lost.Search.Answer(World, c) is not { } press) return;
+        if (_echo == null) return; _echo.Give(World); if (Groups.Show(World.Tick)) LookBack(World.Tick); if (!Showing || Lost?.Found is not { } c || World.Tick != c.Last || Lost.Search.Answer(World, c) is not { } press) return;
         Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; _showing = true; Give(press); _showing = false; Calls.Blow(press.Package, SideOf(press.Units));
     }
     /// <summary>The clock stands still for a moment at the press that is being shown, so that it can be seen.</summary>

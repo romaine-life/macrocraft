@@ -7,7 +7,7 @@ public partial class BattleScreen
 {
     public enum Cursor { None, Attack, Move, Patrol }
 
-    public readonly HashSet<int> Sel = new(); public readonly ControlGroups Groups = new();
+    public readonly HashSet<int> Sel = new(); public readonly ControlGroups Groups;
     /// <summary>In a mixed selection, the kind that package keys go to. Null means everyone.</summary>
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
@@ -148,8 +148,10 @@ public partial class BattleScreen
     }
     public void PickSquad(int g, bool look, bool add = false)
     {
-        IReadOnlySet<int> ids = g < 0 ? Loose().ToHashSet() : Groups[g]; if (ids.Count == 0) return; if (!add) Sel.Clear(); Sel.UnionWith(ids); Kind = null; Aim = Cursor.None; if (look) CenterOn(ids); else Answer(false); if (Replaying && !look) { Watching = false; CenterOn(ids); }
+        Muster(); IReadOnlySet<int> ids = g < 0 ? Loose().ToHashSet() : Groups[g]; if (ids.Count == 0) return; if (!add) Sel.Clear(); Sel.UnionWith(ids); Kind = null; Aim = Cursor.None; if (look) CenterOn(ids); else Answer(false); if (Replaying && !look) { Watching = false; CenterOn(ids); }
     }
+    /// <summary>Leaves only those in the squads who are alive, in a replay at the moment being watched.</summary>
+    void Muster() { if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); else Groups.Prune(id => World.Get(id) != null); }
     /// <summary>Soldiers without a squad number: reinforcements, usually.</summary>
     public IEnumerable<int> Loose() => Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && !Groups.Any(u.Id)).Select(u => u.Id);
 
@@ -253,10 +255,10 @@ public partial class BattleScreen
         if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
         {
             if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
-            World.Issue(SquadNumbers.Order(g, own)); // rules can ask about "another of my squads", and squads are what the player says they are
+            _echo?.Numbered(); World.Issue(SquadNumbers.Order(g, own)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }
-        Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;
+        Muster(); if (Groups[g].Count == 0) return;
         ulong now = Time.GetTicksMsec(); bool twice = _lastGroup == g && now - _groupAt < 400; _lastGroup = g; _groupAt = now;
         if (!twice) { if (Profile.I.Set.Visits) { if (Started && !Over && !Replaying) _hud.Hint(_hints.Picked(Clock, Keys.Map.Cap("squad" + g), g, NumberOf(Sel))); _visit.Down(g, Clock, Sel); } } PickSquad(g, twice);
     }

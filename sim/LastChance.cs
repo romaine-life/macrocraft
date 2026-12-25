@@ -68,7 +68,7 @@ public sealed class LastChance
     void List()
     {
         var packs = Book.Keys.DistinctBy(Book.Says).Append(null).ToList();
-        foreach (int? squad in Book.Squads.Keys.Order().Append(OrderBook.Loose).Select(x => (int?)x).Append(null)) { int hands = Book.LastHands(squad); foreach (bool off in new[] { false, true }) if (!off || hands >= 0) foreach (var p in packs) Tries.Add(new() { Squad = squad, Package = p, HandsOff = off, Until = off ? hands + 2 * Grid : int.MaxValue }); }
+        foreach (int? squad in Book.Numbers.Append(OrderBook.Loose).Select(x => (int?)x).Append(null)) { int hands = Book.LastHands(squad); foreach (bool off in new[] { false, true }) if (!off || hands >= 0) foreach (var p in packs) Tries.Add(new() { Squad = squad, Package = p, HandsOff = off, Until = off ? hands + 2 * Grid : int.MaxValue }); }
     }
     /// <summary>Which presses could make a difference at this moment: somebody has to be there, and two squads that are the same people count once.</summary>
     IEnumerable<Try> Pressable(World w)

@@ -7,7 +7,7 @@ public partial class BasePanel : Control
 {
     readonly BattleScreen _b; readonly PanelContainer _planBox = new(); readonly VBoxContainer _plan = new(); readonly Marks _marks; readonly Portraits _faces = new(); BaseCard _card = null!; BaseInfo _info = null!; SeenBar _seen = null!;
     bool _menu, _learning, _open; UnitKind? _placing; Models.Mini? _ghost; Action<V2>? _spot; V2 _at; bool _fits, _danger;
-    readonly BuildPlan?[] _plans; int _using; readonly List<(Label L, int I)> _lines = new(); Label _head = null!; string _planFor = "?"; readonly HashSet<int> _placed = new();
+    readonly BuildPlan?[] _plans; int _using; readonly List<(Label L, int I)> _lines = new(); Label _head = null!; string _planFor = "?"; readonly Dictionary<int, int> _placed = new(); // Who has been given a squad, and when.
     public static BasePanel? Now;
     /// <summary>The buttons on the card: five big ones for what can be made, and the smaller row under them.</summary>
     public List<BaseButton> Cells = new(), Extras = new();
@@ -29,7 +29,7 @@ public partial class BasePanel : Control
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; _purse = new(this); this.With(_faces, _marks.Full(), _purse.Full(), _card = new(_b, this, _faces), _info = new(_b, this, _faces), _seen = new(_b, _faces)); _card.Visible = _info.Visible = _seen.Visible = false;
         _planBox.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .95f }, 10, 0, Ui.Line)); _planBox.Position = new(Grid.Edge, 54); _plan.AddThemeConstantOverride("separation", 4); AddChild(_planBox.With(_plan)); Send();
         // Every building answers to one number, so a base can be run without the mouse.
-        if (Full) foreach (var u in W.Units) if (u.Team == 0) _placed.Add(u.Id);
+        if (Full) foreach (var u in W.Units) if (u.Team == 0) _placed[u.Id] = 0;
     }
     public override void _ExitTree() { if (Now == this) Now = null; }
     static string Cap(string id) => Keys.Map.Cap(id);
@@ -220,7 +220,7 @@ public partial class BasePanel : Control
     /// <summary>Taking over from a replay puts an earlier world in place. It has the plan that ran at that moment, and whoever came later is still to come.</summary>
     void Settle()
     {
-        if (ReferenceEquals(_of, W)) return; bool first = _of == null; _of = W; if (first) return; _placed.RemoveWhere(id => W.Get(id) == null);
+        if (ReferenceEquals(_of, W)) return; bool first = _of == null; _of = W; if (first) return; foreach (int id in _placed.Where(x => x.Value > W.Tick).Select(x => x.Key).ToList()) _placed.Remove(id);
         var on = W.Bases[0].PlanOn ? W.Bases[0].Plan : null; _using = on == null ? -1 : Array.FindIndex(_plans, p => p?.Name == on.Name); _planFor = "?";
         // A plan that was changed or put away since then goes by how it is now.
         static string Lines(BuildPlan p) => string.Join("|", p.Lines.Select(l => PlanText.Describe(l) + l.On)); if (on != null && (Using is not { } now || Lines(now) != Lines(on))) Send();
@@ -229,7 +229,7 @@ public partial class BasePanel : Control
     {
         _b.Rec.Pack(); /* a whole game is long, and its recording should not be */ Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Settle(); Aim(); DrawCard(); DrawPlan(); Watch(); _planBox.Visible = !_b.Over; if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
-        foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
+        foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.TryAdd(u.Id, W.Tick)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
         bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("besieged", .85f); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
     }
 

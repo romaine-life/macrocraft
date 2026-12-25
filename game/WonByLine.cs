@@ -28,7 +28,7 @@ public partial class BattleScreen
     void LookWhatWon()
     {
         Winning = null; if (World.Winner != 0 || TookOverAt != null || Sc.Economy || Sc.FullBase || GetType() != typeof(BattleScreen) || !Campaign.All.Concat(Challenges.All).Any(x => x.Id == Sc.Id)) return;
-        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Keys.ToDictionary(g => g, g => Groups.Ever(g).ToHashSet())); Winning = new(new(book), (_stopLooking = new()).Token);
+        var book = new OrderBook(Sc, World.T, World.Log, Slots, _endAt, Groups.Past); Winning = new(new(book), (_stopLooking = new()).Token);
     }
     /// <summary>The sentence itself. The result and the replay say it in the same words.</summary>
     public string? WonWords => Winning?.Found?.Text;

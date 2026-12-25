@@ -17,8 +17,8 @@ public partial class BattleScreen
     }
 
     /// <summary>A fight that was won with more than one squad, so there may be something the player missed.</summary>
-    public bool MayHaveMissed => World.Winner == 0 && !Sc.FullBase && Groups.Keys.Count(g => Groups.Ever(g).Any(id => World.GetAny(id)?.Kind.IsSoldier() == true)) > 1 && Story is { } s && s.Squads.Any(q => q.Dealt > 0);
-    public Task<Away?> FindAway(CancellationToken stop) => new WhileAway(Sc, World.T, World.Log, Rec, EndTick, Groups.Keys.Select(g => (g, (IEnumerable<int>)Groups.Ever(g))).ToList(), _looks).Start(stop);
+    public bool MayHaveMissed => World.Winner == 0 && !Sc.FullBase && Groups.Past.Any(p => p.Squads.Values.Count(ids => ids.Any(id => World.GetAny(id)?.Kind.IsSoldier() == true)) > 1) && Story is { } s && s.Squads.Any(q => q.Dealt > 0);
+    public Task<Away?> FindAway(CancellationToken stop) => new WhileAway(Sc, World.T, World.Log, Rec, EndTick, Groups.Past, _looks).Start(stop);
     /// <summary>The replay from that moment, with the camera on that squad.</summary>
     public void WatchAway(Away a) { StartReplay(a.From); Follow = a.Eye; Sel.UnionWith(Now.Units.Where(u => a.Members.Contains(u.Id)).Select(u => u.Id)); LookAtAction(true); }
 }

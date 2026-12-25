@@ -39,7 +39,7 @@ public partial class BattleScreen : Node3D
     /// <summary>The enemy's waves, if this fight has them.</summary>
     public WaveWatch Waves = null!;
 
-    public BattleScreen(Scenario s) => Sc = s;
+    public BattleScreen(Scenario s) { Sc = s; Groups = new(() => World.Tick); }
 
     public override void _Ready()
     {
@@ -104,7 +104,7 @@ public partial class BattleScreen : Node3D
         while (_acc >= World.Dt || (run && _rush && _acc >= 0 && !Replaying && !Over))
         {
             _acc -= World.Dt; _older = _prev; _prev = Now;
-            if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); Look(); } else { Paused = true; _acc = 0; } }
+            if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); if (Groups.Show(ReplayAt)) LookBack(ReplayAt); else Look(); } else { Paused = true; _acc = 0; } }
             else
             {
                 if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World, kept: true); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
@@ -124,6 +124,8 @@ public partial class BattleScreen : Node3D
 
     public float CardTop => _hud.CardTop;
     void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = new(); w.See(Now, Groups.Ever(g), World.T); } }
+    /// <summary>The same for a moment that was not reached step by step: every squad's state has to be read from the seconds before it.</summary>
+    void LookBack(int at) { Watches.Clear(); foreach (int g in Groups.Keys) { var w = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) w.See(Rec.Frames[i], Groups.Ever(g), World.T); } }
     /// <summary>Whether the player can see this place: it is in the window, and not behind the squads, the orders or the rules over them.</summary>
     public bool OnScreen(V2 p)
     {
@@ -175,9 +177,7 @@ public partial class BattleScreen : Node3D
     public void Seek(int at)
     {
         bool far = Math.Abs(at - ReplayAt) > 45; ReplayAt = Math.Clamp(at, 0, Rec.Frames.Count - 1); Now = Rec.Frames[ReplayAt]; _prev = _older = Rec.Frames[Math.Max(0, ReplayAt - 1)]; if (ReplayAt == 0) _prev = _older = Now; _acc = World.Dt * .999; View.Reset(); View.LayOut(Rec, ReplayAt, !View.OnlySeen);
-        // Every squad's state has to be read from the seconds before this one.
-        foreach (int g in Groups.Keys) { var w = Watches[g] = new(); for (int i = Math.Max(0, ReplayAt - 120); i <= ReplayAt; i++) w.See(Rec.Frames[i], Groups.Ever(g), World.T); }
-        if (far && Watching) LookAtAction(true);
+        Groups.Show(ReplayAt); LookBack(ReplayAt); if (far && Watching) LookAtAction(true);
     }
     public void Step(int by) { Paused = true; Seek(ReplayAt + by); }
     public void PlayPause() { if (Paused && ReplayAt >= Rec.Frames.Count - 1) Seek(0); Paused = !Paused; }
@@ -205,8 +205,8 @@ public partial class BattleScreen : Node3D
         bool early = World.Log.Exists(c => c.Tick == at); if (!early && w.Units.Count != was.Units.Length || was.Units.Any(f => w.Get(f.Id) is { } u ? u.Pos != f.Pos : !early)) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was, World.Log); // The last chance gives the orders of that moment itself.
         World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
-        Groups.Forget(id => w.GetAny(id) != null); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
-        foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
+        if (_going && Lost is { } lost) Groups.Tell(lost.Search.Book.Squads, at); else Groups.Back(at); Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
+        LookBack(at);
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
         DealKeys();
         _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");

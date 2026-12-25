@@ -111,6 +111,18 @@ public class WonByTests(ITestOutputHelper log)
         (w, _) = Play(s, (w, since) => { if (w.Tick == 0) Give(w, Asleep); if (since == 15) { one = w.Tick; Give(w, Awake); } }); Assert.Equal(0, w.Winner); Ask(s, w, out won); Assert.Equal($"Awake for everyone at {At(one)} won this. Without it you lose.", won?.Text);
     }
 
+    /// <summary>The numbers are the player's, and may be on other soldiers by the end of the fight.</summary>
+    [Fact]
+    public void ASquadIsWhoeverHadTheNumberThen()
+    {
+        int one = 0, later = 0; var s = Two(); int[] a = [], b = []; var (w, _) = Play(s, (w, since) => { if (w.Tick == 0) { a = Mine(w, 1); b = Mine(w, 2); Give(w, Asleep, 1); Give(w, Awake, 2); } if (since == 15) { one = w.Tick; Give(w, Awake, 1); } if (since == 60) later = w.Tick; }); Assert.Equal(0, w.Winner); Assert.InRange(later, one + 1, w.Tick - 1);
+        WonWith? Won(params SquadsAt[] squads) => new WonBy(new(s, new Tuning(), w.Log, [], w.Tick, squads)).Look(default, 60);
+        SquadsAt As(int[] first, int[] second, int from = 0) => SquadsAt.Of(new Dictionary<int, int[]> { [1] = first, [2] = second }, from);
+        // With the two numbers swapped from the start it was squad 2, and what is swapped later on changes nothing about it.
+        var won = Won(As(b, a)); Assert.Equal($"Awake for squad 2 at {At(one)} won this. Without it you lose.", won?.Text); Assert.Equal([2], won!.Named[0].Squads); Assert.Equal(a.Order(), won.Named[0].Units.Order());
+        won = Won(As(a, b), As(b, a, later)); Assert.Equal($"Awake for squad 1 at {At(one)} won this. Without it you lose.", won?.Text); Assert.Equal([1], won!.Named[0].Squads); Assert.Equal(a.Order(), won.Named[0].Units.Order());
+    }
+
     [Fact]
     public void APackageThatWonItAloneIsSaidToHave()
     {

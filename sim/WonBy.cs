@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 namespace Macrocraft.Sim;
 
 /// <summary>One time the player gave somebody another package. A key that was held and let go is one change, and so is a key that was hit twice.</summary>
-/// <param name="Squads">The numbered squads it changed.</param>
+/// <param name="Squads">The squads it changed, by the numbers they had then.</param>
 /// <param name="Who">Whom it was for, in words. Empty when there is only one squad it could have been.</param>
 public sealed record PackageChange(int Tick, Package? Package, int[] Squads, string Who)
 {
+    /// <summary>Everybody it changed. Their numbers may have been given to others by the end.</summary>
+    public IReadOnlySet<int> Units { get; internal init; } = new HashSet<int>();
     /// <summary>The orders in the book that belong to it.</summary>
     internal readonly HashSet<int> Lines = new();
     /// <summary>The shooting had begun for them, so it was a change of plan. Before that it is only how they went in.</summary>
@@ -92,7 +94,7 @@ public sealed class WonBy(OrderBook book)
     void Walk()
     {
         var keep = Book.Lines.Where(l => IsPackage(l) || l.Cmd.Team == 0 && l.Hands).Select(l => Before(l.Tick)).Append(0).ToHashSet(); int i = 0; var w = Book.Fight.Build(Book.Tuning); var echo = new Echo(Book, 0);
-        var squadsOf = Book.Squads.SelectMany(g => g.Value.Select(id => (id, g.Key))).ToLookup(x => x.id, x => x.Key); var met = new HashSet<int>(); var by = new Dictionary<int, List<PackageChange>>(); /* What each unit was changed to, one after the other. A key that comes up goes back along this. */ var now = new Dictionary<int, Package?>();
+        var met = new HashSet<int>(); /* everybody who has hit somebody or been hit */ var by = new Dictionary<int, List<PackageChange>>(); /* What each unit was changed to, one after the other. A key that comes up goes back along this. */ var now = new Dictionary<int, Package?>();
         while (w.Winner < 0)
         {
             if (keep.Contains(w.Tick)) { _stop.ThrowIfCancellationRequested(); _at[w.Tick] = w.Fork(w.Map); }
@@ -100,15 +102,15 @@ public sealed class WonBy(OrderBook book)
             echo.Give(w); w.Step(); foreach (var e in w.Events) if (e.Kind is EvKind.Hit or EvKind.Blocked) { Meet(e.Unit); Meet(e.Other); }
         }
         // Soldiers without a number count as one more squad.
-        IEnumerable<int> SquadsOf(int id) => squadsOf[id].DefaultIfEmpty(OrderBook.Loose); Package? On(Unit u) => now.TryGetValue(u.Id, out var p) ? p : u.Queue.FindLastIndex(o => o.Kind == OrderKind.Swap) is var q and >= 0 ? u.Queue[q].Package : u.Package;
+        IEnumerable<int> SquadsOf(int id) => Book.At(w.Tick).Where(g => g.Value.Contains(id)).Select(g => g.Key).DefaultIfEmpty(OrderBook.Loose); bool Met(int squad) => met.Any(id => SquadsOf(id).Contains(squad)); Package? On(Unit u) => now.TryGetValue(u.Id, out var p) ? p : u.Queue.FindLastIndex(o => o.Kind == OrderKind.Swap) is var q and >= 0 ? u.Queue[q].Package : u.Package;
         void Meet(int id)
         {
-            if (w.GetAny(id) is not { Team: 0 } u || !u.Kind.IsSoldier()) return;
-            foreach (int g in SquadsOf(id)) if (met.Add(g)) foreach (var x in w.Units) if (x.Team == 0 && x.Package is { } p && SquadsOf(x.Id).Contains(g) && !_wentIn.Contains(p.Name)) _wentIn.Add(p.Name);
+            if (met.Contains(id) || w.GetAny(id) is not { Team: 0 } u || !u.Kind.IsSoldier()) return;
+            foreach (int g in SquadsOf(id)) if (!Met(g)) foreach (var x in w.Units) if (x.Team == 0 && x.Package is { } p && SquadsOf(x.Id).Contains(g) && !_wentIn.Contains(p.Name)) _wentIn.Add(p.Name); met.Add(id);
         }
         void See(int at, Command c)
         {
-            var us = c.Units.Select(id => w.Get(id)).OfType<Unit>().Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var changed = us.Where(u => !Book.Same(On(u), c.Package)).ToList(); bool late = changed.Any(u => SquadsOf(u.Id).Any(met.Contains));
+            var us = c.Units.Select(id => w.Get(id)).OfType<Unit>().Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var changed = us.Where(u => !Book.Same(On(u), c.Package)).ToList(); bool late = changed.Any(u => SquadsOf(u.Id).Any(Met));
             if (GivesBack(c) && changed.Where(u => by.ContainsKey(u.Id)).ToList() is { Count: > 0 } held)
             {
                 var over = new HashSet<PackageChange>(); foreach (var u in held) { var x = by[u.Id]; int n = x.Take(x.Count - 1).ToList().FindLastIndex(y => Book.Same(y.Package, c.Package)) + 1; over.UnionWith(x.Skip(n)); if (n > 0) x.RemoveRange(n, x.Count - n); else by.Remove(u.Id); }
@@ -118,7 +120,7 @@ public sealed class WonBy(OrderBook book)
             else if (changed.Count == 0) foreach (var u in us) { if (by.TryGetValue(u.Id, out var x)) x[^1].Lines.Add(at); }
             else
             {
-                var x = new PackageChange(Book.Lines[at].Tick, c.Package, changed.SelectMany(u => squadsOf[u.Id]).Distinct().Order().ToArray(), Who(w, changed, u => Book.Same(On(u), c.Package))) { Late = late }; x.Lines.Add(at); Changes.Add(x);
+                var x = new PackageChange(Book.Lines[at].Tick, c.Package, changed.SelectMany(u => SquadsOf(u.Id)).Where(g => g != OrderBook.Loose).Distinct().Order().ToArray(), Who(w, changed, u => Book.Same(On(u), c.Package))) { Late = late, Units = changed.Select(u => u.Id).ToHashSet() }; x.Lines.Add(at); Changes.Add(x);
                 foreach (var u in changed) if (by.TryGetValue(u.Id, out var all)) all.Add(x); else by[u.Id] = [x];
             }
             foreach (var u in us) now[u.Id] = c.Package;
@@ -128,7 +130,7 @@ public sealed class WonBy(OrderBook book)
     /// <summary>Whom a change was for, the way the player thinks of them.</summary>
     string Who(World w, List<Unit> changed, Func<Unit, bool> had)
     {
-        var ids = changed.Select(u => u.Id).ToHashSet(); var mine = w.Units.Where(u => u.Team == 0 && u.Alive && u.Kind.IsSoldier()).ToList(); var squads = Book.Squads.Where(g => g.Value.Any(id => w.GetAny(id) is { Team: 0 } u && u.Kind.IsSoldier())).ToList();
+        var ids = changed.Select(u => u.Id).ToHashSet(); var mine = w.Units.Where(u => u.Team == 0 && u.Alive && u.Kind.IsSoldier()).ToList(); var squads = Book.At(w.Tick).Where(g => g.Value.Any(id => w.GetAny(id) is { Team: 0 } u && u.Kind.IsSoldier())).ToList();
         bool Left(Unit u) => !ids.Contains(u.Id) && !had(u); bool several = squads.Count > 1 || mine.Any(u => !squads.Exists(g => g.Value.Contains(u.Id)));
         if (!several) return mine.Exists(Left) ? " for part of your squad" : "";
         var touched = squads.Where(g => g.Value.Overlaps(ids)).OrderBy(g => g.Key).ToList(); var whole = touched.Where(g => !mine.Exists(u => g.Value.Contains(u.Id) && Left(u))).ToList();

@@ -28,7 +28,7 @@ public partial class PackageStrip : Drawn
     {
         int row = (int)(p.Y / (Tall + Gap)); if (row < 0 || row >= _rows.Count) return null; var (tag, runs) = _rows[row]; int i = runs.FindIndex(r => Math.Abs(X(r.From) - p.X) < 5 && r.From > 0); if (i < 0) i = runs.FindIndex(r => p.X >= X(r.From) && p.X < X(r.To)); return i < 0 ? null : (tag, runs[i], i == 0);
     }
-    bool Won(int tag, PackageRuns.Run r) => B.Winning?.Found?.Named.Any(c => (c.Squads.Length == 0 || c.Squads.Contains(tag) || tag == 0) && Math.Abs(c.Tick - r.From) <= 2) == true;
+    bool Won(int tag, PackageRuns.Run r) => B.Winning?.Found?.Named.Any(c => Math.Abs(c.Tick - r.From) <= 2 && c.Units.Any(id => B.World.GetAny(id)?.Tag == tag)) == true;
 
     public override string _GetTooltip(Vector2 at) => Hit(at) is not { } h ? "" : $"{(_rows.Count == 1 ? "" : h.Tag == 0 ? "New units: " : $"Squad {h.Tag}: ")}{h.Run.Name}, {Hud.Clock(h.Run.From * World.Dt)} to {Hud.Clock(Math.Min(h.Run.To, B.EndTick) * World.Dt)}{(Won(h.Tag, h.Run) ? ". This won it" : "")}{(h.First ? "" : ". Click to watch the change")}";
     public override void _GuiInput(InputEvent e)

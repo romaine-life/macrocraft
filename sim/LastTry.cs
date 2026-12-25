@@ -82,16 +82,16 @@ public sealed class SquadNumbers
     }
 
     /// <summary>To be told after every step.</summary>
-    public void See(World w, ControlGroups groups) { if (_met == null && w.Events.Any(e => e.Kind is EvKind.Hit or EvKind.Blocked)) _met = (w.Tick, Now(w, groups)); }
-    /// <summary>The player has gone back to an earlier moment and may do things differently from there.</summary>
+    public void See(World w, ControlGroups groups) { if (_met == null && w.Events.Any(e => e.Kind is EvKind.Hit or EvKind.Blocked)) _met = (w.Tick, Now(w, groups.Keys.ToDictionary(g => g, groups.Ever))); }
+    /// <summary>The player has gone back to an earlier moment and may do things differently from there. The squads have to go back with them: see <see cref="ControlGroups.Back"/>.</summary>
     public void Back(int tick) { if (_met?.Tick > tick) _met = null; }
 
-    Numbered Now(World w, ControlGroups groups) => new(_army, groups.Keys.ToDictionary(g => g, g => Enumerable.Range(0, _ids.Length).Where(i => groups.Ever(g).Contains(_ids[i])).ToArray()).Where(x => x.Value.Length > 0).ToDictionary(), _ids.Select(id => w.GetAny(id)?.Regrouped ?? 0).ToArray());
+    Numbered Now(World w, IReadOnlyDictionary<int, IReadOnlySet<int>> squads) => new(_army, squads.ToDictionary(g => g.Key, g => Enumerable.Range(0, _ids.Length).Where(i => g.Value.Contains(_ids[i])).ToArray()).Where(x => x.Value.Length > 0).ToDictionary(), _ids.Select(id => w.GetAny(id)?.Regrouped ?? 0).ToArray());
 
     /// <summary>What to keep for the next try, or null if the squads are the ones the fight gives.</summary>
     public Numbered? Kept(World w, ControlGroups groups)
     {
-        var kept = Now(w, groups);
+        var kept = Now(w, groups.Last); // A replay may be showing the squads of an earlier moment.
         if (_met is { Then: var then })
         {
             var squads = then.Squads.ToDictionary(); var latest = then.Latest.ToArray();

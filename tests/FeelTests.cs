@@ -166,7 +166,7 @@ public class SquadTests
     [Fact] public void GoingOnFromAnEarlierMomentForgetsWhoeverWasTrainedLater()
     {
         // Unit 3 died since, 8 and 9 were trained later. From here on somebody else may be number 9, and it need not be a soldier of this squad.
-        var g = new ControlGroups(); g.Set(1, [1, 2, 3]); g.Add(1, [9]); g.Set(4, [8, 9]); g.Prune(id => id != 3); g.Forget(id => id < 8); g.Revive(id => id < 8); Assert.Equal([1, 2, 3], g[1].Order()); Assert.Equal([1, 2, 3], g.Ever(1).Order()); Assert.Equal([1], g.Keys);
+        int now = 0; var g = new ControlGroups(() => now); g.Set(1, [1, 2, 3]); now = 50; g.Add(1, [9]); g.Set(4, [8, 9]); g.Prune(id => id != 3); g.Back(20); g.Revive(id => id < 8); Assert.Equal([1, 2, 3], g[1].Order()); Assert.Equal([1, 2, 3], g.Ever(1).Order()); Assert.Equal([1], g.Keys);
     }
     [Fact] public void GroupsBehaveLikeStarcraft()
     {

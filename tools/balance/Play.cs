@@ -95,7 +95,7 @@ public static class Play
                 {
                     if (!talk) break; if (w.Winner != 0) { Console.WriteLine("         Only a win has a picture."); break; } int on = int.Parse(arg); var looks = new Looks();
                     for (int i = 0; i < rec.Frames.Count; i += Looks.Every) { var us = rec.Frames[i].Units.Where(u => w.StartGroups[on].Contains(u.Id)).ToList(); if (us.Count == 0) continue; var m = us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / us.Count; looks.See(i, m, m + new Vector2(-12, -7), m + new Vector2(12, -7), m + new Vector2(12, 7), m + new Vector2(-12, 7)); }
-                    var find = new WhileAway(s, t, w.Log, rec, rec.Frames.Count - 1, w.StartGroups.Select(g => (g.Key, (IEnumerable<int>)g.Value)), looks); var time = System.Diagnostics.Stopwatch.StartNew(); var it = find.Find(); Console.WriteLine($"         {(it == null ? "Nothing to show." : $"{it.Text}   [{it.Credit}, frames {it.From} to {it.To}]")} {find.Runs} short replays, {time.ElapsedMilliseconds} ms"); break;
+                    var find = new WhileAway(s, t, w.Log, rec, rec.Frames.Count - 1, [SquadsAt.Of(w.StartGroups)], looks); var time = System.Diagnostics.Stopwatch.StartNew(); var it = find.Find(); Console.WriteLine($"         {(it == null ? "Nothing to show." : $"{it.Text}   [{it.Credit}, frames {it.From} to {it.To}]")} {find.Runs} short replays, {time.ElapsedMilliseconds} ms"); break;
                 }
                 case "wonby":
                 {

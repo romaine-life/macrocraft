@@ -39,7 +39,7 @@ public enum Credit
 public sealed class Away
 {
     /// <summary>The number of the squad, and everybody who was ever in it.</summary>
-    public int Squad; public HashSet<int> Members = new();
+    public int Squad; public IReadOnlySet<int> Members = new HashSet<int>();
     /// <summary>The first and the last frame of it.</summary>
     public int From, To;
     /// <summary>The share of these seconds, and of the whole fight, in which the squad was on screen.</summary>
@@ -78,16 +78,21 @@ public sealed class WhileAway
     /// <summary>Trouble at a gate shows a little later than the mistake.</summary>
     const int GateLate = 5 * World.Rate;
 
-    readonly Scenario _s; readonly Tuning _t; readonly List<(int Tick, Command Cmd)> _log = new(); readonly List<Frame> _f; readonly int _end; readonly List<(int G, HashSet<int> Ids)> _squads; readonly Looks _looks; readonly Dictionary<Package, Package> _own = new(ReferenceEqualityComparer.Instance); CancellationToken _stop;
+    readonly Scenario _s; readonly Tuning _t; readonly List<(int Tick, Command Cmd)> _log = new(); readonly List<Frame> _f; readonly int _end; readonly List<(int G, IReadOnlySet<int> Ids, int From, int To)> _squads = new(); readonly Looks _looks; readonly Dictionary<Package, Package> _own = new(ReferenceEqualityComparer.Instance); CancellationToken _stop;
     /// <summary>Whether the fight came out the same when it was played again. If not, no rule is named. And how many times seconds of it were played again.</summary>
     public bool Matched; public int Runs;
 
     /// <summary>Everything it needs is copied here, so that it can work on another thread while the game goes on.</summary>
     /// <param name="end">The frame the fight ended on.</param>
-    /// <param name="squads">The player's squads by number, with everybody who was ever in them.</param>
-    public WhileAway(Scenario s, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Recording rec, int end, IEnumerable<(int G, IEnumerable<int> Ids)> squads, Looks looks)
+    /// <param name="squads">The player's squads, and how they changed. A number means whoever had it at that moment.</param>
+    public WhileAway(Scenario s, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Recording rec, int end, IReadOnlyList<SquadsAt> squads, Looks looks)
     {
-        _s = s; _t = t.Clone(); _end = Math.Clamp(end, 0, rec.Frames.Count - 1); _f = rec.Frames.GetRange(0, _end + 1); _looks = looks.Copy(); _squads = squads.Select(q => (q.G, q.Ids.ToHashSet())).OrderBy(q => q.G).ToList();
+        _s = s; _t = t.Clone(); _end = Math.Clamp(end, 0, rec.Frames.Count - 1); _f = rec.Frames.GetRange(0, _end + 1); _looks = looks.Copy();
+        for (int i = 0; i < squads.Count; i++) foreach (var (g, ids) in squads[i].Squads.OrderBy(q => q.Key))
+        {
+            int from = squads[i].Tick, to = i + 1 < squads.Count ? squads[i + 1].Tick : _end, same = _squads.FindIndex(q => q.G == g && q.To == from && q.Ids.SetEquals(ids)); if (from > _end) continue;
+            if (same >= 0) _squads[same] = _squads[same] with { To = Math.Min(to, _end) }; else _squads.Add((g, ids, from, Math.Min(to, _end)));
+        }
         // The player can change a package while this runs, so it works with copies of what they were.
         Package Own(Package p) => _own.TryGetValue(p, out var c) ? c : _own[p] = p.Clone();
         foreach (var (tick, c) in log) if (tick <= _end) _log.Add((tick, c.Package == null ? c : c with { Package = Own(c.Package) }));
@@ -99,7 +104,7 @@ public sealed class WhileAway
     /// <summary>One squad's fight, added up from the beginning, so that any stretch of it is one subtraction.</summary>
     sealed class Track
     {
-        public int G; public HashSet<int> Ids = new(); public float[] Dealt = [], Taken = [], Health = []; public int[] Killed = [], Lost = []; public bool[] Seen = []; public int[] There = []; public float Share;
+        public int G, From, To; public IReadOnlySet<int> Ids = new HashSet<int>(); public float[] Dealt = [], Taken = [], Health = []; public int[] Killed = [], Lost = []; public bool[] Seen = []; public int[] There = []; public float Share;
         public float Busy(int a, int b) => Dealt[b] - Dealt[a] + Taken[b] - Taken[a];
         public float SeenFrom(int a, int b) { int n = 0, k = 0; for (int i = a / Looks.Every; i * Looks.Every < b; i++) if (There[i] > 0) { n++; if (Seen[i]) k++; } return n == 0 ? 1 : k / (float)n; }
     }
@@ -107,7 +112,7 @@ public sealed class WhileAway
 
     List<Track> Follow()
     {
-        int n = _f.Count, slots = _end / Looks.Every + 1; var all = _squads.Select(q => new Track { G = q.G, Ids = q.Ids, Dealt = new float[n + 1], Taken = new float[n + 1], Health = new float[n], Killed = new int[n + 1], Lost = new int[n + 1], Seen = new bool[slots], There = new int[slots] }).ToList();
+        int n = _f.Count, slots = _end / Looks.Every + 1; var all = _squads.Select(q => new Track { G = q.G, From = q.From, To = q.To, Ids = q.Ids, Dealt = new float[n + 1], Taken = new float[n + 1], Health = new float[n], Killed = new int[n + 1], Lost = new int[n + 1], Seen = new bool[slots], There = new int[slots] }).ToList();
         _through = new int[n + 1]; var hitBy = new Dictionary<int, int>();
         for (int i = 0; i < n; i++)
         {
@@ -124,7 +129,7 @@ public sealed class WhileAway
                 if (look) { q.There[i / Looks.Every] = there; q.Seen[i / Looks.Every] = there > 0 && seen > there * InView; }
             }
         }
-        foreach (var q in all) q.Share = q.SeenFrom(0, n); return all;
+        foreach (var q in all) q.Share = q.SeenFrom(q.From, q.To + 1); return all;
     }
 
     // ---------------------------------------------------------------- the choice
@@ -144,7 +149,7 @@ public sealed class WhileAway
     public Away? Find(CancellationToken stop = default)
     {
         _stop = stop; if (_f[^1].Winner != 0 || _s.FullBase) return null;
-        var all = Follow().Where(q => q.There.Any(n => n > 0)).ToList(); if (all.Count < 2) return null;
+        var all = Follow().Where(q => q.There.Any(n => n > 0)).ToList(); if (all.Select(q => q.G).Distinct().Count() < 2) return null;
         var fought = all.Where(q => q.Dealt[^1] > 0).OrderBy(q => q.Share).ThenByDescending(q => q.Busy(0, _f.Count)).ToList(); if (fought.Count == 0 || fought.Count == 1 && fought[0].Share > Partly) return null;
         int tries = 0; foreach (bool well in new[] { true, false })
         {
@@ -166,7 +171,7 @@ public sealed class WhileAway
         {
             int b = Math.Min(a + Long, _end); float busy = q.Busy(a, b + 1), seen = q.SeenFrom(a, b), had = q.Health[a], left = q.Health[b];
             int killed = q.Killed[b + 1] - q.Killed[a], lost = q.Lost[b + 1] - q.Lost[a];
-            if (busy > 0 && q.Dealt[b + 1] > q.Dealt[a] && well == (killed >= lost) && Somebody(q, a, b) != 0) all.Add(new() { Q = q, From = a, To = b, Killed = killed, Lost = lost, Worth = busy * (killed > 0 ? 1 : .6f) * (had <= 0 ? .3f : .4f + .6f * Math.Clamp(left / had, 0, 1)) * (seen <= NotLooking ? 1 : .5f * (1 - seen) + .05f) });
+            if (a >= q.From && b <= q.To && busy > 0 && q.Dealt[b + 1] > q.Dealt[a] && well == (killed >= lost) && Somebody(q, a, b) != 0) all.Add(new() { Q = q, From = a, To = b, Killed = killed, Lost = lost, Worth = busy * (killed > 0 ? 1 : .6f) * (had <= 0 ? .3f : .4f + .6f * Math.Clamp(left / had, 0, 1)) * (seen <= NotLooking ? 1 : .5f * (1 - seen) + .05f) });
             if (a >= last) break;
         }
         var best = new List<Pick>(); all = all.OrderByDescending(p => p.Worth).ToList(); foreach (var p in all) { if (best.Count == 5 || p.Worth < .4f * best.FirstOrDefault(p).Worth) break; if (best.All(x => Math.Abs(x.From - p.From) >= 75)) best.Add(p); }

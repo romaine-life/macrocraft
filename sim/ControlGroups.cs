@@ -1,28 +1,40 @@
 namespace Macrocraft.Sim;
 
-/// <summary>Numbered squads. Remembers how many each had when it was made, so losses show.</summary>
-public sealed class ControlGroups
+/// <summary>The player's squads from one moment on, until they were changed again: by number, everybody who had been in each.</summary>
+public sealed record SquadsAt(int Tick, IReadOnlyDictionary<int, IReadOnlySet<int>> Squads)
 {
-    readonly SortedDictionary<int, HashSet<int>> _all = new(); readonly Dictionary<int, HashSet<int>> _ever = new();
+    public static SquadsAt Of<T>(IEnumerable<KeyValuePair<int, T>> squads, int tick = 0) where T : IEnumerable<int> => new(tick, squads.ToDictionary(g => g.Key, g => (IReadOnlySet<int>)g.Value.ToHashSet()));
+}
+
+/// <summary>
+/// Numbered squads. Remembers how many each had when it was made, so losses show, and what the squads were at every moment of the fight,
+/// so that going back in time finds them as they were then and not as they were numbered last.
+/// </summary>
+/// <param name="clock">Which step the fight is at.</param>
+public sealed class ControlGroups(Func<int>? clock = null)
+{
+    readonly SortedDictionary<int, HashSet<int>> _all = new(); readonly Dictionary<int, HashSet<int>> _ever = new(); readonly List<SquadsAt> _past = new(); int _shown = -1;
     public IEnumerable<int> Keys => _all.Keys;
     public IReadOnlySet<int> this[int g] => _all.TryGetValue(g, out var s) ? s : None;
     static readonly HashSet<int> None = new();
     /// <summary>Everyone who has been in the squad since it was last set, alive or not.</summary>
     public IReadOnlySet<int> Ever(int g) => _ever.TryGetValue(g, out var s) ? s : None;
+    /// <summary>Every time the squads were changed, the oldest first. The last of these are the squads of now, whatever moment a replay shows.</summary>
+    public IReadOnlyList<SquadsAt> Past => _past;
 
     /// <param name="steal">Also take the units out of any other squad they are in.</param>
     public void Set(int g, IEnumerable<int> ids, bool steal = false)
     {
         var s = ids.ToHashSet(); if (s.Count == 0) return;
         if (steal) Leave(s, g);
-        _all[g] = s; _ever[g] = new(s);
+        _all[g] = s; _ever[g] = new(s); Note();
     }
     public void Add(int g, IEnumerable<int> ids, bool steal = false)
     {
         var s = ids.ToHashSet(); if (s.Count == 0) return;
+        if (!_all.TryGetValue(g, out var have)) { Set(g, s, steal); return; }
         if (steal) Leave(s, g);
-        if (!_all.TryGetValue(g, out var have)) { Set(g, s); return; }
-        have.UnionWith(s); _ever[g].UnionWith(s);
+        have.UnionWith(s); _ever[g].UnionWith(s); Note();
     }
     void Leave(HashSet<int> ids, int except)
     {
@@ -32,12 +44,27 @@ public sealed class ControlGroups
             _all[g].ExceptWith(ids); _ever[g].ExceptWith(ids); if (_all[g].Count == 0) { _all.Remove(g); _ever.Remove(g); }
         }
     }
+    /// <summary>What was to come after this moment does not come any more.</summary>
+    void Note() { int now = clock?.Invoke() ?? 0; _past.RemoveAll(p => p.Tick >= now); _past.Add(SquadsAt.Of(_ever, now)); _shown = _past.Count - 1; }
+    /// <summary>Which of them were the squads at this moment.</summary>
+    public static int At(IReadOnlyList<SquadsAt> past, int tick) { int i = past.Count - 1; while (i > 0 && past[i].Tick > tick) i--; return i; }
+    /// <summary>The squads as they were numbered last.</summary>
+    public IReadOnlyDictionary<int, IReadOnlySet<int>> Last => _past.Count == 0 ? Nobody : _past[^1].Squads; static readonly Dictionary<int, IReadOnlySet<int>> Nobody = new();
+
     /// <summary>Forget the dead. The squad keeps its number, so its card can say it is gone.</summary>
     public void Prune(Func<int, bool> alive) { foreach (var s in _all.Values) s.RemoveWhere(id => !alive(id)); }
     /// <summary>Back to everyone who was ever in, for going back to a moment when they were alive.</summary>
     public void Revive(Func<int, bool> alive) { foreach (var (g, s) in _all) { s.Clear(); s.UnionWith(_ever[g].Where(alive)); } }
-    /// <summary>The game goes on from an earlier moment. Whoever was trained after it is forgotten, since somebody else will get that number.</summary>
-    public void Forget(Func<int, bool> born) { foreach (int g in _all.Keys.ToList()) { _all[g].RemoveWhere(id => !born(id)); _ever[g].RemoveWhere(id => !born(id)); if (_ever[g].Count == 0) { _all.Remove(g); _ever.Remove(g); } } }
+    /// <summary>For a replay: the squads as they were at this moment. Nothing is forgotten.</summary>
+    /// <returns>Whether they are other squads than the ones shown before.</returns>
+    public bool Show(int tick)
+    {
+        int at = At(_past, tick); if (at == _shown) return false; _shown = at; _all.Clear(); _ever.Clear(); foreach (var (g, ids) in _past[at].Squads) { _all[g] = [.. ids]; _ever[g] = [.. ids]; } return true;
+    }
+    /// <summary>The fight goes on from this moment. Whatever happened to the squads after it has not happened, and whoever joined one after it is still to come.</summary>
+    public void Back(int tick) { Show(tick); _past.RemoveRange(_shown + 1, _past.Count - _shown - 1); }
+    /// <summary>A fight is told again from this moment, with the squads it had. They change when they did the first time, until the player does something else.</summary>
+    public void Tell(IReadOnlyList<SquadsAt> past, int tick) { _past.Clear(); _past.AddRange(past); _shown = -1; Show(tick); }
     public bool Any(int id) { foreach (var s in _all.Values) if (s.Contains(id)) return true; return false; }
 }
 

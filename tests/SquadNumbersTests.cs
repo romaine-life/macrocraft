@@ -9,13 +9,13 @@ public class SquadNumbersTests
     /// <summary>One try, played the way the game plays it: squads and packages from the last one, then whatever the player does at a moment.</summary>
     sealed class Try
     {
-        public readonly World W; public readonly ControlGroups G = new(); public readonly SquadNumbers N; public readonly Recording Rec = new(); public readonly int[] Ids;
+        public World W; public readonly ControlGroups G; public readonly SquadNumbers N; public readonly Recording Rec = new(); public readonly int[] Ids; readonly Scenario _s;
         public Numbered? Squads; public Dictionary<int, OnKey?[]> Had = new(); public int Met = -1;
         public Try(Scenario s, Try? last = null)
         {
             // What is kept goes through the save file.
             var squads = last?.Squads == null ? null : JsonSerializer.Deserialize<Numbered>(JsonSerializer.Serialize(last.Squads));
-            W = s.Build(new Tuning()); Rec.Add(W); N = new(W); Ids = W.Units.Where(u => u.Team == 0).Select(u => u.Id).Order().ToArray(); foreach (var c in N.Start(squads, G)) W.Issue(c);
+            _s = s; G = new(() => W!.Tick); W = s.Build(new Tuning()); Rec.Add(W); N = new(W); Ids = W.Units.Where(u => u.Team == 0).Select(u => u.Id).Order().ToArray(); foreach (var c in N.Start(squads, G)) W.Issue(c);
             if (last != null) foreach (var (p, ids) in LastTry.Deal(W, last.Had, Slots)) W.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p)); W.Flush(); Rec.Frames[^1] = Frame.Of(W);
         }
         public void Number(int g, params int[] who) { var ids = who.Select(i => Ids[i]).ToArray(); G.Set(g, ids); W.Issue(SquadNumbers.Order(g, ids)); }
@@ -25,6 +25,11 @@ public class SquadNumbersTests
         {
             while (W.Winner < 0 && W.Time < 60) { foreach (var (n, act) in after) if (Met >= 0 && W.Tick == Met + n) act(this); W.Step(); Rec.Add(W); if (Met < 0 && W.Events.Any(e => e.Kind == EvKind.Hit)) Met = W.Tick; N.See(W, G); }
             Assert.True(Met > 30, "they met too early for this test to mean anything"); Squads = N.Kept(W, G); Had = LastTry.Of(Rec, KeyOf, N.NumberOf(Squads)); return this;
+        }
+        /// <summary>The player plays on from this moment of the replay, the way the game does it.</summary>
+        public Try Back(int at)
+        {
+            var w = World.Rerun(_s, new Tuning(), W.Log, at); w.Repack(Rec.Frames[at], W.Log); W = w; N.Back(at); G.Back(at); G.Revive(id => w.Get(id) != null); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); if (Met > at) Met = -1; return this;
         }
         public string Who(int g) => string.Concat(G[g].Select(id => Array.IndexOf(Ids, id)).Order()); public string? On(int i) => W.Get(Ids[i])!.Package?.Name; public int Own(int i) => W.Get(Ids[i])!.Regrouped;
     }
@@ -70,9 +75,20 @@ public class SquadNumbersTests
         foreach (var bad in new[] { n with { Squads = null! }, n with { Latest = null! }, n with { Latest = [1] }, n with { Squads = new() { [1] = [0, 99] } }, n with { Squads = new() { [1] = null! } }, n with { Squads = new() } })
         { var w = Nine().Build(new Tuning()); var g = new ControlGroups(); Assert.Empty(new SquadNumbers(w).Start(bad, g)); Assert.Equal(9, g[1].Count); }
     }
-    [Fact] public void GoingBackInTimeForgetsWhatCameAfter()
+    [Fact] public void LeavingFromAReplayKeepsWhatWasNumberedLast()
     {
-        var t = new Try(Nine()); t.Play((10, x => x.Number(1, 0, 1))); t.N.Back(t.Met + 50); Assert.Equal(9, (t.N.Kept(t.W, t.G)?.Squads[1].Length) ?? 9); t.N.Back(t.Met - 5); Assert.Equal(2, t.N.Kept(t.W, t.G)!.Squads[1].Length);
+        // The replay stands at a moment before anybody had a number of his own.
+        var t = new Try(Nine()); t.Play((20, x => x.Number(3, 2, 3))); t.G.Show(5); Assert.Equal("", t.Who(3)); Assert.Equal([2, 3], t.N.Kept(t.W, t.G)!.Squads[3]); t.G.Show(t.W.Tick); Assert.Equal("23", t.Who(3));
+    }
+    [Fact] public void GoingBackBringsBackTheSquadsOfThatMoment()
+    {
+        // Everybody is squad 1. After the first blow the last two are gathered under 1 and one gets a number of his own, the fight is lost, and the player plays on from before the first blow.
+        var t = new Try(Nine()); t.Play((10, x => { x.Number(1, 0, 1); x.Number(3, 2); })); t.Back(t.Met - 5); Assert.Equal("012345678", t.Who(1)); Assert.Equal("", t.Who(3)); t.Play(); Assert.Equal("012345678", new Try(Nine(), t).Who(1));
+    }
+    [Fact] public void GoingBackToTheVeryBeginningKeepsTheNumbers()
+    {
+        var first = new Try(Nine()); first.Number(2, 5, 6, 7, 8); var t = new Try(Nine(), first.Play()); Assert.Equal(2, t.Own(5)); t.Play();
+        foreach (int at in new[] { 100, 1, 0 }) { t.Back(at); Assert.True(t.Own(5) == 2, $"going back to {at} forgot the numbers"); Assert.Equal(0, t.Own(0)); t.Play(); Assert.Equal(2, new Try(Nine(), t).Own(5)); }
     }
     [Fact] public void NumberingASquadNeverStopsIt()
     {

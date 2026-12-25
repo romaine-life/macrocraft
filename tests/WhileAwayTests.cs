@@ -22,7 +22,7 @@ public class WhileAwayTests(ITestOutputHelper log)
         // The first frame is the fight before anything has happened. The orders of the answer come after it, so it looks the same however it is made.
         See(x.S.Build(new Tuning())); x.W = Solutions.For.TryGetValue(id, out var steps) ? Solutions.Run(x.S, 1, 0, null, steps, new Tuning(), See) : ChallengeSolutions.Run(x.S, ChallengeSolutions.For[id], watch: See, tuning: new Tuning()); Find(x); return x;
     }
-    static void Find(Won x) { x.F = new(x.S, x.W.T, x.W.Log, x.R, x.R.Frames.Count - 1, x.Squads.Select(q => (q.Key, (IEnumerable<int>)q.Value)), x.Looks); x.A = x.F.Find(); }
+    static void Find(Won x) { x.F = new(x.S, x.W.T, x.W.Log, x.R, x.R.Frames.Count - 1, [SquadsAt.Of(x.Squads)], x.Looks); x.A = x.F.Find(); }
 
     static readonly string[] Many = ["two-fronts", "pick-your-target", "false-face", "three-fronts", "nobody-gets-past", "stop-thief", "mind-the-corners", "before-the-bell", "dead-air", "save-some", "four-gates", "the-big-one"];
     static readonly Lazy<List<Won>> Fights = new(() =>
@@ -114,19 +114,27 @@ public class WhileAwayTests(ITestOutputHelper log)
     {
         var one = Play("overrun", 1); Assert.Equal(0, one.W.Winner); Assert.Null(one.A);
         var s = Campaign.All.First(s => s.Id == "two-fronts"); var w = s.Build(new Tuning()); var r = new Recording(); r.Add(w); while (w.Winner < 0) { w.Step(); r.Add(w); }
-        Assert.Equal(1, w.Winner); Assert.Null(new WhileAway(s, w.T, w.Log, r, r.Frames.Count - 1, w.StartGroups.Select(g => (g.Key, (IEnumerable<int>)g.Value)), new Looks()).Find());
+        Assert.Equal(1, w.Winner); Assert.Null(new WhileAway(s, w.T, w.Log, r, r.Frames.Count - 1, [SquadsAt.Of(w.StartGroups)], new Looks()).Find());
     }
 
     [Fact] public void NoRuleIsNamedWhenTheFightComesOutDifferently()
     {
         // The orders are lost, so playing it again is another fight, and nothing can be learned from it.
-        var some = Fights.Value.First(w => w.A?.Rule != null); var x = Play(some.Id, some.Watched); Assert.NotNull(x.A?.Rule); var f = new WhileAway(x.S, x.W.T, [], x.R, x.R.Frames.Count - 1, x.Squads.Select(q => (q.Key, (IEnumerable<int>)q.Value)), x.Looks); var a = f.Find();
+        var some = Fights.Value.First(w => w.A?.Rule != null); var x = Play(some.Id, some.Watched); Assert.NotNull(x.A?.Rule); var f = new WhileAway(x.S, x.W.T, [], x.R, x.R.Frames.Count - 1, [SquadsAt.Of(x.Squads)], x.Looks); var a = f.Find();
         Assert.False(f.Matched); Assert.NotNull(a); Assert.Null(a!.Rule); Assert.Equal("", a.Without); x.A = a; Assert.Empty(Wrong(x));
+    }
+
+    [Fact] public void ASquadIsWhoeverHadTheNumberThen()
+    {
+        // The player swaps the two numbers when it is as good as over. What squad 2 did before that was still done by the first squad 2.
+        var x = Play("two-fronts", 1); int late = x.R.Frames.Count - 30; Assert.Equal(2, x.A!.Squad); Assert.True(x.A.To < late, "the picture runs to the very end, so this says nothing");
+        var f = new WhileAway(x.S, x.W.T, x.W.Log, x.R, x.R.Frames.Count - 1, [SquadsAt.Of(x.Squads), SquadsAt.Of(new Dictionary<int, int[]> { [1] = x.Squads[2], [2] = x.Squads[1] }, late)], x.Looks); var a = f.Find()!;
+        Assert.Equal(x.A.Line, a.Line); Assert.True(a.Members.SetEquals(x.Squads[2])); Assert.InRange(a.To, 0, late);
     }
 
     [Fact] public void ChangingThePackageAfterwardsChangesNothing()
     {
-        var x = Play("two-fronts", 1); string said = x.A!.Text; var f = new WhileAway(x.S, x.W.T, x.W.Log, x.R, x.R.Frames.Count - 1, x.Squads.Select(q => (q.Key, (IEnumerable<int>)q.Value)), x.Looks);
+        var x = Play("two-fronts", 1); string said = x.A!.Text; var f = new WhileAway(x.S, x.W.T, x.W.Log, x.R, x.R.Frames.Count - 1, [SquadsAt.Of(x.Squads)], x.Looks);
         var packs = x.W.Log.Select(l => l.Cmd.Package).OfType<Package>().Distinct().Select(p => (p, Was: p.Clone())).ToList(); foreach (var (p, _) in packs) { p.Attack.Clear(); p.LeftAlone.Clear(); }
         try { Assert.Equal(said, f.Find()!.Text); } finally { foreach (var (p, was) in packs) { p.Attack = was.Attack; p.LeftAlone = was.LeftAlone; } }
     }
