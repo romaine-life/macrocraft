@@ -13,6 +13,10 @@ public sealed class HandFacts
     public UnitKind Kind; public int Count; public Habit Habit = new(); internal bool Seen;
     /// <summary>How often the player sent them away from an enemy who was near, and how often toward one. A few quick clicks in a row count once.</summary>
     public int Pulled, Pushed;
+    /// <summary>How often the player sent shooters straight through the enemies they were in among, to the other side. There is no rule for that.</summary>
+    public int Through;
+    /// <summary>That is what the player did most, so whoever they walk away from is only somebody they have just passed.</summary>
+    public bool WentThrough => Through >= MyHands.Meant && Through >= Math.Max(Pulled, Pushed);
     /// <summary>With shields among those near: how often the player sent them to another side of the enemy.</summary>
     public int Rounded;
     /// <summary>Of their shots or blows at somebody with a shield, the share it did not stop. -1 if there were hardly any.</summary>
@@ -54,11 +58,13 @@ public static class MyHands
     /// <summary>Movement between shots that takes up less than this share of the time is taken for clumsiness.</summary>
     const float Enough = .2f;
     /// <summary>Sending them the same way this many times is no accident.</summary>
-    const int Meant = 3;
+    internal const int Meant = 3;
     /// <summary>Orders only count with an enemy this close. Before that they are marching.</summary>
     const float Near = 8;
     /// <summary>With the middle of both sides this close they are in among each other.</summary>
     const float Mixed = 3;
+    /// <summary>With this share of them between a squad and the place it is sent to, it is sent through them and not out of a scuffle.</summary>
+    const float Ahead = .75f;
     /// <summary>With fewer of their shots past the shields than this, they did not go round them.</summary>
     const float Round = .35f;
     /// <summary>Fewer shots than this say nothing about anybody. A lobber gets few in, but each takes seconds, and so does whatever it does meanwhile.</summary>
@@ -113,17 +119,17 @@ public static class MyHands
             if (c.Kind == OrderKind.Move)
             {
                 // Away from those who are near, taken together: in the thick of it the nearest one may stand on any side.
-                System.Numerics.Vector2 foe = default, mid = default; int n = 0; bool shields = false; foreach (var u in us) mid += u.Pos / us.Count;
-                foreach (var e in now) if (e.Team != 0 && t[e.Kind].Threat >= .3f && us.Any(u => System.Numerics.Vector2.Distance(u.Pos, e.Pos) - u.Radius - e.Radius < Near)) { foe += e.Pos; n++; shields |= t[e.Kind].FrontBlock > 0; }
+                System.Numerics.Vector2 foe = default, mid = default; int n = 0, ahead = 0; bool shields = false; foreach (var u in us) mid += u.Pos / us.Count;
+                foreach (var e in now) if (e.Team != 0 && t[e.Kind].Threat >= .3f && us.Any(u => System.Numerics.Vector2.Distance(u.Pos, e.Pos) - u.Radius - e.Radius < Near)) { foe += e.Pos; n++; if (System.Numerics.Vector2.Dot(e.Pos - mid, c.Point - mid) > 0) ahead++; shields |= t[e.Kind].FrontBlock > 0; }
                 static float Cos(System.Numerics.Vector2 a, System.Numerics.Vector2 b) => System.Numerics.Vector2.Dot(System.Numerics.Vector2.Normalize(a), System.Numerics.Vector2.Normalize(b));
                 if (n > 0 && foe / n is var there && c.Point != mid && c.Point != there)
                 {
                     float apart = System.Numerics.Vector2.Distance(there, mid), toward = apart > .3f ? Cos(c.Point - mid, there - mid) : 0; way = shields && apart > .3f && Cos(c.Point - there, mid - there) < .5f ? 2 : toward < -.3f ? -1 : toward > .3f ? 1 : 0;
-                    // In the middle of a scuffle there is no side to step back to. Shooters who are sent well out of it are pulled back, whichever way that is.
-                    if (way != 2 && apart < Mixed && Shoots(who.Kind, t) && System.Numerics.Vector2.Distance(c.Point, there) > apart + 2) way = -1;
+                    // In the middle of a scuffle there is no side to step back to. Shooters who are sent well out of it are pulled back, whichever way that is, unless nearly everybody they fight stands in that way.
+                    if (way != 2 && apart < Mixed && Shoots(who.Kind, t) && System.Numerics.Vector2.Distance(c.Point, there) > apart + 2) way = toward > 0 && ahead >= Ahead * n ? 3 : -1;
                 }
             }
-            if (way != 0 && (way != last || tick - when > .4f * World.Rate)) { if (way == 2) f.Rounded++; else if (way < 0) f.Pulled++; else f.Pushed++; } (last, when) = (way, tick);
+            if (way != 0 && (way != last || tick - when > .4f * World.Rate)) { if (way == 2) f.Rounded++; else if (way == 3) f.Through++; else if (way < 0) f.Pulled++; else f.Pushed++; } (last, when) = (way, tick);
         }
         return f;
     }
@@ -161,9 +167,9 @@ public static class MyHands
         var h = f.Habit;
         // Which way they mostly went. A rule for the other way might fit the numbers now and then, but it is not what was seen. Whoever sent them that way again
         // and again meant it, so then a package that only stands there is not an answer, even if most clicks came too late to look like much.
-        int most = Math.Max(f.Pulled, f.Pushed); bool back = most >= Meant && f.Pulled != f.Pushed ? f.Pulled > f.Pushed : h.Back >= h.Forward; float went = back ? h.Back : h.Forward; bool meant = (back ? f.Pulled : f.Pushed) >= Meant && went > .05f; var shoot = lobs ? Act.ShootStraight : Act.Shoot;
+        int most = Math.Max(f.Pulled, f.Pushed); bool back = most >= Meant && f.Pulled != f.Pushed ? f.Pulled > f.Pushed : h.Back >= h.Forward; float went = back ? h.Back : h.Forward; bool meant = !f.WentThrough && (back ? f.Pulled : f.Pushed) >= Meant && went > .05f; var shoot = lobs ? Act.ShootStraight : Act.Shoot;
         var steps = new List<Rule?>(); if (!meant) steps.Add(null);
-        if (meant || went > Enough) if (back) foreach (float off in new[] { -1f, -.5f, 0, .5f, 1, 2 }) steps.Add(V(Act.BackAway, Math.Clamp(MathF.Round((h.BackTo + off) * 2) / 2, 1, 10), Reload)); else foreach (float to in new[] { 1.5f, 3 }) steps.Add(V(Act.Chase, to, Reload));
+        if (meant || went > Enough && !f.WentThrough) if (back) foreach (float off in new[] { -1f, -.5f, 0, .5f, 1, 2 }) steps.Add(V(Act.BackAway, Math.Clamp(MathF.Round((h.BackTo + off) * 2) / 2, 1, 10), Reload)); else foreach (float to in new[] { 1.5f, 3 }) steps.Add(V(Act.Chase, to, Reload));
         var aims = new List<Rule[]> { new[] { R(Act.AimNearest) } }; if (h.Weakest > h.Nearest) aims.Add([R(Act.AimWeakest)]); if (h.Together >= .5f) aims.Add([R(Act.AimWithSquad), R(Act.AimNearest)]);
         // Getting shots past a shield takes going round it, so that is only on the list for somebody who did, or tried to again and again.
         var rounds = new List<Rule?>(); if (lobs || f.Rounded < Meant) rounds.Add(null); if (!lobs && (f.Rounded >= Meant || f.Past >= Round)) rounds.Add(foes.All(k => t[k].FrontBlock > 0) ? R(Act.Flank) : R(Act.Flank, new Condition(Cond.TargetIs, 0, UnitKind.Shieldbearer)));
@@ -227,7 +233,7 @@ public static class MyHands
         bool one = f.Count == 1; string they = one ? "It" : "They", them = one ? "it" : "them", reload = one ? "it reloads" : "they reload";
         // "The whole time" is only said of somebody who never sent them anywhere. The shares are of the moments right after a shot, which is where a step would count.
         float stood = f.Spent(HandFacts.Going.Nowhere), aside = f.Spent(HandFacts.Going.Aside); string after = $"Right after {(one ? "its" : "their")} shots {they.ToLowerInvariant()}";
-        string did = f.Between.Count == 0 || stood >= .95f && f.Pulled + f.Pushed + f.Rounded == 0 ? $"{they} stood and shot the whole time, so that is all I can write." : stood >= .5f || aside < .2f ? $"{after} stood still {Pct(stood)} of the time, so stand and shoot is all I can write." :
+        string did = f.WentThrough ? $"You sent {them} straight through the enemy {f.Through} times. I don't know how to write that down yet, so stand and shoot is all there is." : f.Between.Count == 0 || stood >= .95f && f.Pulled + f.Pushed + f.Rounded == 0 ? $"{they} stood and shot the whole time, so that is all I can write." : stood >= .5f || aside < .2f ? $"{after} stood still {Pct(stood)} of the time, so stand and shoot is all I can write." :
             $"{after} moved sideways {Pct(aside)} of the time. I don't know how to write that down yet, so stand and shoot is all there is.";
         if (s.Squads.Any(q => q.Team == 1 && t[q.Kind].ShellSpeed > 0) && h.Dodge <= .6f) return $"{did} Get {them} out of the way of the shells and I will see it.";
         if (s.Squads.Any(q => q.Team == 1 && t[q.Kind].FrontBlock > 0)) return $"{did} Get {them} round behind the shields and I will see it.";

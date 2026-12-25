@@ -63,6 +63,16 @@ public class ShownByHandTests
         return (w, rec);
     }
 
+    /// <summary>In the thick of it, clicks that lead out are pulls, whichever way they go. Clicks to the other side of everybody are not, and no rule can say them.</summary>
+    [Theory, InlineData("step-back", .5f), InlineData("step-back", .9f), InlineData("step-back", 1.4f), InlineData("cannot-outrun", .5f)]
+    public void WalkingThroughTheEnemyIsNotSteppingBack(string id, float walk)
+    {
+        var d = D(id); var x = Circle(d.ByHand(), walk, .5f, MathF.PI, 6); var n = Write(x, d.Fight); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move); string says = $"sent {sent} times, {n.Facts.Through} through, {n.Facts.Pulled} back, {n.Facts.Pushed} in: {string.Join(" ", n.Rules.Select(r => $"{r.Says} [{r.Seen}]"))} {n.Word}";
+        Assert.True(n.Facts.Through >= 3 && n.Facts.Through > n.Facts.Pulled, says); Assert.False(n.Package!.Attack.Exists(r => r.Do is Act.BackAway or Act.Chase), says); if (n.Plain) Assert.StartsWith($"You sent them straight through the enemy {n.Facts.Through} times. ", n.Word);
+        // The same hands, clicking away from them.
+        var back = Write(Circle(d.ByHand(), walk, .5f, 0, 6), d.Fight); Assert.Equal(0, back.Facts.Through); Assert.Contains(back.Package!.Attack, r => r.Do == Act.BackAway); Assert.Contains($"you pulled them back {back.Facts.Pulled} times", back.Rules.Select(r => r.Seen));
+    }
+
     [Fact] public void GoingRoundAShieldIsWrittenDown()
     {
         var d = D("shield-wall"); var x = Circle(d.ByHand(), 1.2f, .8f, 2, 5); var n = Write(x, d.Fight); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move), all = 0, past = 0; var ours = x.Rec.Frames[0].Units.Where(u => u.Team == 0).Select(u => u.Id).ToHashSet();
@@ -119,25 +129,25 @@ public class ShownByHandTests
             if (i % 3 != 0) continue; var now = frames[i].Units; var them = now.Where(u => u.Team == 1 && T[u.Kind].Threat >= .3f).ToList(); if (them.Count == 0) continue;
             foreach (var u in now.Where(u => u.Team == 0 && last.TryGetValue(u.Id, out var a) && i - a.Tick >= 3 && i - a.Tick <= cool)) { var foe = them.MinBy(f => Gap(u, f)); if (Gap(u, foe) >= 10) continue; if (u.Vel.Length() < .4f) still++; between.Add((Gap(u, foe), u.Vel.Length() < .4f ? 0 : Vector2.Dot(Vector2.Normalize(u.Vel), Vector2.Normalize(foe.Pos - u.Pos)))); }
         }
-        // Orders to walk away from the enemies who are close, or toward them. The same again within a moment is the same order.
-        int Sent(bool away)
+        // Orders to walk away from the enemies who are close, or toward them, or, out of a scuffle, to the other side of them. The same again within a moment is the same order.
+        int Sent(string way)
         {
-            int n = 0; (bool? Away, int At) was = (null, -99);
+            int n = 0; (string? Way, int At) was = (null, -99);
             foreach (var (tick, c) in x.W.Log.Where(l => l.Cmd.Team == 0 && !l.Cmd.SetsPackage && l.Cmd.Kind != OrderKind.Ability))
             {
-                var us = frames[tick].Units.Where(u => u.Team == 0 && c.Units.Contains(u.Id)).ToList(); if (us.Count == 0) continue; bool? now = null; var mid = new Vector2(us.Average(u => u.Pos.X), us.Average(u => u.Pos.Y));
+                var us = frames[tick].Units.Where(u => u.Team == 0 && c.Units.Contains(u.Id)).ToList(); if (us.Count == 0) continue; string? now = null; var mid = new Vector2(us.Average(u => u.Pos.X), us.Average(u => u.Pos.Y));
                 var close = frames[tick].Units.Where(e => e.Team == 1 && us.Min(u => Gap(u, e)) < 8).ToList();
-                if (c.Kind == OrderKind.Move && close.Count > 0) { var foe = new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)); var (a, b) = (c.Point - mid, foe - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); bool mixed = b.Length() < 3; now = cos < -.3f || mixed && Vector2.Distance(c.Point, foe) > b.Length() + 2 ? true : cos > .3f ? false : null; }
-                if (now != null && (now != was.Away || tick - was.At > 12) && now == away) n++; was = (now, tick);
+                if (c.Kind == OrderKind.Move && close.Count > 0) { var foe = new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)); var (a, b) = (c.Point - mid, foe - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); bool leaves = b.Length() < 3 && Vector2.Distance(c.Point, foe) > b.Length() + 2, over = cos > 0 && close.Count(e => Vector2.Dot(e.Pos - mid, a) > 0) * 4 >= close.Count * 3; now = leaves && over ? "through" : cos < -.3f || leaves ? "away" : cos > .3f ? "in" : null; }
+                if (now != null && (now != was.Way || tick - was.At > 12) && now == way) n++; was = (now, tick);
             }
             return n;
         }
         float Share(IEnumerable<(float Gap, float Toward)> of, Func<float, bool> which) { var l = of.ToList(); return l.Count == 0 ? 0 : 100f * l.Count(m => which(m.Toward)) / l.Count; }
-        Assert.Equal(p.Attack.Count + p.Reflexes.Count, n.Rules.Count); if (Regex.Match(n.Word, @"stood still (\d+)%") is { Success: true } stood) Assert.True(MathF.Abs(float.Parse(stood.Groups[1].Value) - 100f * still / between.Count) <= 1.01f, n.Word);
+        Assert.Equal(p.Attack.Count + p.Reflexes.Count, n.Rules.Count); Assert.Equal((Sent("away"), Sent("in"), Sent("through")), (n.Facts.Pulled, n.Facts.Pushed, n.Facts.Through)); if (Regex.Match(n.Word, @"stood still (\d+)%") is { Success: true } stood) Assert.True(MathF.Abs(float.Parse(stood.Groups[1].Value) - 100f * still / between.Count) <= 1.01f, n.Word);
         for (int i = 0; i < p.Attack.Count; i++)
         {
             var r = p.Attack[i]; Assert.Equal(RuleText.Describe(p.Attack, i) + ".", n.Rules[i].Says); if (Regex.Match(n.Rules[i].Seen, @"\d+") is not { Success: true } m) { Assert.True(r.Do == Act.AimNearest && choices < 3); continue; }
-            if (n.Rules[i].Seen.StartsWith("you ")) { Assert.Equal(int.Parse(m.Value), Sent(r.Do == Act.BackAway)); Assert.True(between.Count(b => r.Do == Act.BackAway ? b.Toward < -.3f : b.Toward > .3f) > .05f * between.Count); continue; }
+            if (n.Rules[i].Seen.StartsWith("you ")) { Assert.Equal(int.Parse(m.Value), Sent(r.Do == Act.BackAway ? "away" : "in")); Assert.True(between.Count(b => r.Do == Act.BackAway ? b.Toward < -.3f : b.Toward > .3f) > .05f * between.Count); continue; }
             float said = float.Parse(m.Value, CultureInfo.InvariantCulture), true_ = r.Do switch { Act.AimNearest => 100f * near / choices, Act.AimWeakest => 100f * weak / choices, Act.AimWithSquad => 100f * same / mates, Act.BackAway => Share(between.Where(b => b.Gap < r.Value), t => t < -.3f), Act.Chase => Share(between.Where(b => b.Gap >= r.Value), t => t > .3f), _ => shots };
             Assert.True(MathF.Abs(said - true_) <= 1.01f, $"{n.Rules[i].Says} {n.Rules[i].Seen}, but it was {true_:0.0}");
         }
