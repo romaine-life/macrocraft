@@ -144,7 +144,7 @@ public partial class MakerScreen : Control
     }
     void Glide(float dt)
     {
-        if (!Typing && D.On.What == What.Nothing && Modal.Top == null) { var way = Vector2.Zero; foreach (var (k, v) in new[] { (Key.Left, Vector2.Left), (Key.Right, Vector2.Right), (Key.Up, Vector2.Up), (Key.Down, Vector2.Down) }) if (Input.IsKeyPressed(k)) way += v; _view.Focus += way * dt * _view.Zoom * .9f; }
+        if (!Typing && D.On.What == What.Nothing && Modal.Top == null && KeyWalk.At == null) { var way = Vector2.Zero; foreach (var (k, v) in new[] { (Key.Left, Vector2.Left), (Key.Right, Vector2.Right), (Key.Up, Vector2.Up), (Key.Down, Vector2.Down) }) if (Input.IsKeyPressed(k)) way += v; _view.Focus += way * dt * _view.Zoom * .9f; }
         if (MathF.Abs(_view.Zoom - _view.ZoomTo) < .02f) return; Shift(); _view.PlaceCamera(0); var on = Ground(_mouse); _view.Zoom = Mathf.Lerp(_view.Zoom, _view.ZoomTo, 1 - MathF.Exp(-dt * 20)); Shift(); _view.PlaceCamera(0); var now = Ground(_mouse); _view.Focus += new Vector2(on.X - now.X, on.Y - now.Y); _view.PlaceCamera(0);
     }
     bool Typing => GetViewport().GuiGetFocusOwner() is LineEdit;
@@ -235,6 +235,7 @@ public partial class MakerScreen : Control
             case Key.O when !ctrl: MakerList.Open(this); break; case Key.L when !ctrl: Lab(); break; case Key.F when !ctrl: Judge(); break;
             case Key.Equal or Key.Plus or Key.KpAdd: Count(1); break; case Key.Minus or Key.KpSubtract: Count(-1); break;
             case Key.Left or Key.Right or Key.Up or Key.Down when D.On.What != What.Nothing: Nudge(k.Keycode switch { Key.Left => new(-.5f, 0), Key.Right => new(.5f, 0), Key.Up => new(0, -.5f), _ => new(0, .5f) }); break;
+            case Key.Left or Key.Right or Key.Up or Key.Down when !ctrl: break; // With nothing picked they move the view, which Glide does.
             case >= Key.Key1 and <= Key.Key9: NumberKey((int)(k.Keycode - Key.Key0), ctrl); break;
             default: done = false; break;
         }
