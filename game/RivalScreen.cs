@@ -6,7 +6,7 @@ public partial class RivalScreen : Control
 {
     // The match outlives this screen, because fights and the lab come in between.
     static RivalMatch? _m; static Task<RivalThought>? _work; static CancellationTokenSource? _stop; static volatile string _doing = ""; static LabFight? _practice; static string _line = "";
-    public static bool Thinking => _work != null; public static bool Going => _m is { Over: false }; Label? _busy; Button? _go; bool _wasThinking; int _dots; double _since; Portrait? _face; readonly bool _choose;
+    public static bool Thinking => _work != null; public static bool Going => _m is { Over: false }; Label? _busy; Button? _go; bool _wasThinking; int _dots; double _since; Control? _face; readonly bool _choose;
 
     public RivalScreen(bool choose = false) { _choose = choose; _m ??= RivalMatch.FromJson(Profile.I.Rival); }
     /// <summary>For scripted runs: a new match, or one with some rounds already shared out between the two sides.</summary>
@@ -66,7 +66,7 @@ public partial class RivalScreen : Control
         var used = new Dictionary<UnitKind, Package?>();
         foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, (int N, Package? P)>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = (n.GetValueOrDefault(name).N + 1, u.Package); } if (n.Count > 0) { var most = n.MaxBy(x => x.Value.N); _m!.Yours[kind] = most.Key; used[kind] = most.Value.P; } }
         _m!.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); var who = _m.Person; string Pick(string[] l) => l.Length == 0 ? "" : l[(_m.Seed + _m.Played) % l.Length];
-        if (_m.Over) { bool won = _m.You > _m.Them; var tally = won ? Profile.I.RivalWins : Profile.I.RivalLosses; tally[who.Id] = tally.GetValueOrDefault(who.Id) + 1; _line = won ? who.LostMatch : who.WonMatch; Save(); return; }
+        if (_m.Over) { bool won = _m.You > _m.Them; var tally = won ? Profile.I.RivalWins : Profile.I.RivalLosses; tally[who.Id] = tally.GetValueOrDefault(who.Id) + 1; Profile.I.RivalPast[who.Id] = new RivalPast(_m.You, _m.Them, _m.Best).ToJson(); _line = won ? who.LostMatch : who.WonMatch; Save(); return; }
         _line = winner < 0 ? Pick(who.OnLevel) : winner == 1 ? _m.Them == _m.Goal - 1 ? who.OneMore : Pick(who.OnWin) : _m.You == _m.Goal - 1 ? who.OneLeft : Pick(who.OnLoss); Defaults(); Save(); Ponder();
     }
     public static string Report() => _m == null ? "no match" : $"rival {_m.Who} {_m.You}-{_m.Them} rounds={_m.Played} says='{_m.Thought?.Says}' yours={string.Join(",", _m.Yours)} thinking={Thinking} owed={_m.Pondering}";
@@ -99,18 +99,35 @@ public partial class RivalScreen : Control
     {
         var words = Col(0); page.AddChild(Row().With(words.With(Ui.Label("Rival", 46), Ui.Label($"The same army on both sides. They watch how you fight, then rewrite their packages to beat you. Read what they changed, and answer it. First to {Profile.Tuning.RivalGoal:0} rounds.", 20, Ui.Dim, true)), Top("Main menu", Main.I.ShowMenu)));
         if (_m is { Over: false } m) page.AddChild(Pane(Row().With(Middle(Ui.Label($"Your match against {m.Person.Name} is still going: {Score(m)}.", 21)).Fill(), Ui.Btn("Carry on", () => Main.I.Show(new RivalScreen()), 20)), Ui.Accent).Also(p => p.SizeFlagsVertical = SizeFlags.Fill));
-        var row = Row(22); row.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(row);
-        foreach (var who in Rivals.All)
-        {
-            int won = Profile.I.RivalWins.GetValueOrDefault(who.Id), lost = Profile.I.RivalLosses.GetValueOrDefault(who.Id); var v = Col(12); var face = new Portrait(who.Id) { CustomMinimumSize = new(0, 210) };
-            var play = Ui.Btn($"Play {who.Name}", () => Ask(who), 23); play.CustomMinimumSize = new(0, 54);
-            v.With(face, Ui.Label(who.Name, 36), Ui.Label(who.Title, 20, Portrait.Tint(who.Id)), Ui.Label(who.About, 19, null, true), Ui.Label(who.Tell, 19, Ui.Dim, true), Coming(who), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, Ui.Label(won + lost == 0 ? "You haven't played them yet." : $"Matches: you won {won}, they won {lost}.", 17, Ui.Dim), play); row.AddChild(Pane(v).Fill());
-        }
+        var row = Row(22); row.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(row); foreach (var who in Rivals.All) row.AddChild(Card(who).Fill());
+    }
+    /// <summary>Their picture with the name on it, how they fight, what both sides bring, and the package they trust most. The picture takes whatever height is left.</summary>
+    Control Card(RivalPerson who)
+    {
+        var card = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 1, 6, Ui.Line)); var all = Col(0); card.AddChild(all);
+        var photo = Captioned(who.Id, Col(-4).With(Ui.Label(who.Name, 44), Ui.Label(who.Title, 20, RivalPicture.Tint(who.Id).Lightened(.2f)))); photo.SizeFlagsVertical = SizeFlags.ExpandFill; all.AddChild(photo);
+        var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 18); pad.AddThemeConstantOverride("margin_top", 14); all.AddChild(pad); var v = Col(10); pad.AddChild(v);
+        int won = Profile.I.RivalWins.GetValueOrDefault(who.Id), lost = Profile.I.RivalLosses.GetValueOrDefault(who.Id); var past = RivalPast.FromJson(Profile.I.RivalPast.GetValueOrDefault(who.Id, "")); var play = Ui.Btn($"Play {who.Name}", () => Ask(who), 23); play.CustomMinimumSize = new(0, 54);
+        v.With(Ui.Label(who.About, 19, null, true), Ui.Label(who.Tell, 19, Ui.Dim, true), Coming(who), Trusted(who, past));
+        v.With(Ui.Label(won + lost == 0 ? "You haven't played them yet." : $"Matches: you won {won}, they won {lost}.{(past == null ? "" : $" The last one ended {past.You} to {past.Them}.")}", 17, Ui.Dim), play); return card;
+    }
+    /// <summary>Their picture with words over its darkened lower edge.</summary>
+    static Control Captioned(string who, VBoxContainer words)
+    {
+        var photo = RivalPicture.Framed(who, new(0, 220), false, .6f); words.Alignment = BoxContainer.AlignmentMode.End; words.MouseFilter = MouseFilterEnum.Ignore; var over = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; foreach (var side in new[] { "left", "right" }) over.AddThemeConstantOverride("margin_" + side, 18); over.AddThemeConstantOverride("margin_bottom", 14); over.AddChild(words); photo.AddChild(over); return photo;
     }
     static Control Coming(RivalPerson who)
     {
-        var v = Col(2); v.AddChild(Ui.Label("Both sides bring", 17, Ui.Accent)); var faces = Row(8); foreach (var k in who.Stages.SelectMany(s => s.Army).Select(a => a.Kind).Distinct()) faces.AddChild(Ui.Portrait(k, 0, 56).Also(p => p.TooltipText = RivalWords.Cap(RuleText.TypeNames(k)))); v.With(faces, Gap(4)); for (int i = 0; i < who.Stages.Length; i++) v.AddChild(Ui.Label(i == 0 ? $"{RivalWords.Army(who.Stages[0])}." : $"From round {i * (int)Profile.Tuning.RivalStage + 1}{(who.Stages[i].News.Contains("in place of") ? ":" : " also")} {who.Stages[i].News}.", 17, Ui.Dim, true)); return v;
+        var v = Col(2); v.CustomMinimumSize = new(0, 196); v.AddChild(Ui.Label("Both sides bring", 17, Ui.Accent)); var faces = Row(8); foreach (var k in who.Stages.SelectMany(s => s.Army).Select(a => a.Kind).Distinct()) faces.AddChild(Ui.Portrait(k, 0, 56).Also(p => p.TooltipText = RivalWords.Cap(RuleText.TypeNames(k)))); v.With(faces, Gap(4)); for (int i = 0; i < who.Stages.Length; i++) v.AddChild(Ui.Label(i == 0 ? $"{RivalWords.Army(who.Stages[0])}." : $"From round {i * (int)Profile.Tuning.RivalStage + 1}{(who.Stages[i].News.Contains("in place of") ? ":" : " also")} {who.Stages[i].News}.", 17, Ui.Dim, true)); return v;
     }
+    /// <summary>What they start from until you have played them, and after that whatever beat you most often last time.</summary>
+    static Control Trusted(RivalPerson who, RivalPast? past)
+    {
+        const int most = 4; var p = past?.Best?.Package ?? who.Opening(who.Main); var v = Col(2); v.CustomMinimumSize = new(0, 140); v.AddChild(Ui.Label("The package they trust most", 17, Ui.Accent)); v.AddChild(Ui.Label(past?.Best is { } b ? $"{p.Name}. It took {b.Won} {(b.Won == 1 ? "round" : "rounds")} off you last time." : $"{p.Name}, until they know you better.", 17, Ui.Dim, true));
+        var rules = p.Attack.Concat(p.Reflexes).ToList(); int show = rules.Count > most ? most - 1 : rules.Count; for (int i = 0; i < show; i++) v.AddChild(Ui.Label(Line(RuleText.Describe(rules[i]), i + 1, p.Reflexes.Contains(rules[i])), 17, Ui.Text.Darkened(.08f)).Also(l => { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; })); if (show < rules.Count) v.AddChild(Ui.Label($"and {rules.Count - show} more rules", 17, Ui.Quiet)); return v;
+    }
+    /// <summary>A rule as the pages show it: numbered in the order they are tried, with reflexes set apart.</summary>
+    static string Line(string text, int n, bool reflex) => reflex ? "Reflex: " + char.ToLowerInvariant(text[0]) + text[1..] : $"{n}.  {(n == 1 && text.StartsWith("Otherwise, ") ? "Always " + text[11..] : text)}";
     static void Start(RivalPerson who) { New(who.Id); Main.I.Show(new RivalScreen()); }
     void Ask(RivalPerson who)
     {
@@ -130,8 +147,10 @@ public partial class RivalScreen : Control
     {
         var m = _m!; var who = m.Person; page.AddChild(Header(m.Scenario().Title)); var row = Row(20); row.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(row);
         // Theirs: who they are, what they changed and why.
-        var left = Col(12); var talk = Row(18); left.AddChild(talk); talk.AddChild(_face = new Portrait(who.Id) { CustomMinimumSize = new(130, 130), Busy = Thinking }); string say = m.Played == 0 ? who.Hello[0] : Thinking ? "" : _line; talk.AddChild(Middle(Ui.Label(say == "" ? "" : $"\"{say}\"", 22, null, true)).Fill());
-        left.AddChild(new HSeparator()); var body = Col(10); left.AddChild(Scroll(body)); Theirs(body, m, who);
+        var left = Col(12); var body = Col(10);
+        if (m.Played == 0) { _face = Captioned(who.Id, Col(0).With(Ui.Label($"\"{who.Hello[0]}\"", 25, null, true))); _face.SizeFlagsVertical = SizeFlags.ExpandFill; left.With(_face, body); }
+        else { string say = Thinking ? "" : _line; left.With(Row(18).With(_face = RivalPicture.Framed(who.Id, new(136, 136), true), Middle(Ui.Label(say == "" ? "" : $"\"{say}\"", 22, null, true)).Fill()), new HSeparator(), Scroll(body)); }
+        Theirs(body, m, who);
         row.AddChild(Pane(left, Ui.Theirs with { A = .55f }).Fill().Also(p => p.SizeFlagsStretchRatio = 1.25f));
 
         // Yours: what each squad starts with, and the ways to change it.
@@ -150,7 +169,7 @@ public partial class RivalScreen : Control
     void Theirs(VBoxContainer v, RivalMatch m, RivalPerson who)
     {
         if (Thinking && m.Played > 0) { v.AddChild(Ui.Label($"{who.Name} is thinking", 25, Ui.Accent)); v.AddChild(_busy = Ui.Label("", 20, Ui.Dim, true)); return; }
-        if (m.Played == 0) { v.AddChild(Ui.Label(who.Title, 25, Portrait.Tint(who.Id))); v.AddChild(Ui.Label(who.About, 20, null, true)); v.AddChild(Ui.Label("How this works", 21, Ui.Accent)); foreach (var s in new[] { "Whoever loses a round changes something. A round counts once it has started, so leaving it hands it to them.", "They learn only from what your units did where they could be seen. They never read your packages.", "You are told what they changed before you have to fight it.", "They can be wrong about you. Making them wrong is a fine way to win." }) v.AddChild(Ui.Label(s, 19, Ui.Dim, true)); return; }
+        if (m.Played == 0) { v.AddChild(Ui.Label(who.Title, 25, RivalPicture.Tint(who.Id).Lightened(.2f))); v.AddChild(Ui.Label(who.About, 20, null, true)); v.AddChild(Ui.Label("How this works", 21, Ui.Accent)); foreach (var s in new[] { "Whoever loses a round changes something. A round counts once it has started, so leaving it hands it to them.", "They learn only from what your units did where they could be seen. They never read your packages.", "You are told what they changed before you have to fight it.", "They can be wrong about you. Making them wrong is a fine way to win." }) v.AddChild(Ui.Label(s, 19, Ui.Dim, true)); return; }
         var t = m.Thought;
         if (t == null) { v.AddChild(Ui.Label("Nothing has changed", 25, Ui.Accent)); v.AddChild(Ui.Label($"{who.Name} won that round, so their packages are exactly what you just fought.", 21, null, true)); }
         else if (t.Changes.Count == 0) { v.AddChild(Ui.Label("Nothing has changed", 25, Ui.Accent)); v.AddChild(Ui.Label(t.Bored ? $"{who.Name} is happy with what they have." : t.Content ? $"{who.Name} thinks what they have is right for the new armies." : $"{who.Name} tried {t.Ideas} ideas against what they've seen of you. None of them helped.", 21, null, true)); }
@@ -188,7 +207,7 @@ public partial class RivalScreen : Control
         {
             var a = Ui.Label($"Round {i + 1}", size, Ui.Dim); a.CustomMinimumSize = new(82, 0); var b = Ui.Label(r.Winner == 0 ? "You" : r.Winner == 1 ? m.Person.Name : "Level", size, r.Winner == 0 ? Ui.Mine.Lightened(.35f) : r.Winner == 1 ? Ui.Theirs.Lightened(.3f) : Ui.Dim); b.CustomMinimumSize = new(58, 0);
             // What came of it: their change, yours, or both.
-            var said = new List<(string S, Color? C)>(); if (r.Change != "") said.Add((r.Change, whole ? null : Ui.Dim)); if (r.Yours != "") said.Add((r.Yours, Ui.Mine.Lightened(whole ? .45f : .25f))); if (said.Count == 0) said.Add((whole && i + 1 < m.Rounds.Count ? "Nobody changed anything." : "", Ui.Quiet));
+            var said = new List<(string S, Color? C)>(); if (r.Change != "") said.Add((r.Change, whole ? null : Ui.Dim)); if (r.Yours != "") said.Add((r.Yours, Ui.Mine.Lightened(whole ? .45f : .25f))); if (said.Count == 0) said.Add((!whole ? "" : i + 1 < m.Rounds.Count ? "Nobody changed anything." : "That settled it.", Ui.Quiet));
             var c = Col(2); foreach (var (text, tint) in whole ? said : said.Take(1)) { var l = Ui.Label(text, whole ? 17 : 15, tint, whole).Fill(); if (!whole) { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; l.TooltipText = string.Join("\n", said.Select(x => x.S)); l.MouseFilter = MouseFilterEnum.Pass; } c.AddChild(l); }
             foreach (var l in new[] { a, b }) l.SizeFlagsVertical = SizeFlags.ShrinkBegin; v.AddChild(Row(8).With(a, b, c));
         }
@@ -201,7 +220,7 @@ public partial class RivalScreen : Control
     void Verdict(VBoxContainer page)
     {
         var m = _m!; bool won = m.You > m.Them; page.AddChild(Header($"The match against {m.Person.Name}")); var row = Row(20); row.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(row); var v = Col(14); v.Alignment = BoxContainer.AlignmentMode.Center; row.AddChild(Pane(v, won ? Ui.Good : Ui.Bad).Fill());
-        int changes = m.Rounds.Count(r => r.Change != ""); foreach (var c in new Control[] { new Portrait(m.Who) { CustomMinimumSize = new(0, 200) }, Ui.Label(won ? "You won the match" : $"{m.Person.Name} won the match", 42, won ? Ui.Good : Ui.Bad, true), Ui.Label($"\"{_line}\"", 22, null, true), Ui.Label($"{m.You} to {m.Them} over {m.Played} rounds. They {Often(changes, "their packages")}. You {Often(m.Rounds.Count(r => r.Yours != ""), "yours")}.", 18, Ui.Dim, true), Gap(4) }) { if (c is Label l) l.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(c); }
+        int changes = m.Rounds.Count(r => r.Change != ""); foreach (var c in new Control[] { RivalPicture.Framed(m.Who, new(540, 330)).Also(x => x.SizeFlagsHorizontal = SizeFlags.ShrinkCenter), Ui.Label(won ? "You won the match" : $"{m.Person.Name} won the match", 42, won ? Ui.Good : Ui.Bad, true), Ui.Label($"\"{_line}\"", 22, null, true), Ui.Label($"{m.You} to {m.Them} over {m.Played} rounds. They {Often(changes, "their packages")}. You {Often(m.Rounds.Count(r => r.Yours != ""), "yours")}.", 18, Ui.Dim, true), Gap(4) }) { if (c is Label l) l.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(c); }
         foreach (var (text, go) in new (string, Action)[] { ("Play them again", () => Start(m.Person)), ("Choose a rival", () => Main.I.Show(new RivalScreen(true))) }) { var b = Ui.Btn(text, go, 21); b.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; b.CustomMinimumSize = new(280, 48); v.AddChild(b); }
         var how = Col(12); how.With(Ui.Label("How the race went", 27, Ui.Accent), Scroll(Sheet(m, true))); row.AddChild(Pane(how).Fill().Also(p => p.SizeFlagsStretchRatio = 1.5f));
     }
@@ -209,6 +228,7 @@ public partial class RivalScreen : Control
     public override void _Process(double dt)
     {
         Collect(); if (_wasThinking && !Thinking) { Build(); if (_m is { Played: > 0 }) Sfx.Play("package"); return; } if (!Thinking) return;
+        if (_face != null) { float k = Thinking ? .78f + .16f * MathF.Sin(Time.GetTicksMsec() * .0022f) : 1; _face.Modulate = new(k, k, k); }
         if ((_since += dt) > .35) { _since = 0; _dots = (_dots + 1) % 4; } if (_busy != null) _busy.Text = (_doing == "" ? "Watching the round again" : RivalWords.Cap(_doing)) + new string('.', _dots);
     }
     public override void _UnhandledKeyInput(InputEvent e)
@@ -272,33 +292,3 @@ public partial class Pips : Control
 }
 
 public static class RivalUi { public static T Also<T>(this T x, Action<T> f) { f(x); return x; } }
-
-/// <summary>A rival's face, cut from flat shapes like a playing card. The eyes wander while they think.</summary>
-public partial class Portrait : Control
-{
-    readonly string _who; public bool Busy; double _t;
-    public Portrait(string who) { _who = who; MouseFilter = MouseFilterEnum.Ignore; }
-    public static Color Tint(string who) => who switch { "rusk" => new("e8774a"), "fen" => new("7fb38a"), _ => new("b08be0") };
-    public override void _Process(double dt) { _t += dt; QueueRedraw(); }
-    public override void _Draw()
-    {
-        float r = Math.Min(Size.X, Size.Y) / 2 - 3; var o = Size / 2; var tint = Tint(_who); Vector2 P(float x, float y) => o + new Vector2(x, y) * r; void F(Color c, params Vector2[] p) => DrawColoredPolygon(p, c); void L(Color c, float w, params Vector2[] p) => DrawPolyline(p, c, w * r, true); void Dot(float x, float y, float s, Color c) => DrawCircle(P(x, y), s * r, c, true, -1, true);
-        DrawCircle(o, r, tint.Darkened(.72f), true, -1, true); DrawArc(o, r, 0, MathF.Tau, 72, tint, r * .04f, true); var skin = new Color("d9a67c"); var dark = new Color("12161a"); float look = Busy ? MathF.Sin((float)_t * 1.7f) * .05f : 0, up = Busy ? -.03f : 0; bool blink = _t % 4.1 < .12;
-        void Eyes(float y, float gap, float s, Color c) { foreach (int k in new[] { -1, 1 }) if (blink) L(c, .03f, P(k * gap - s, y), P(k * gap + s, y)); else Dot(k * gap + look, y + up, s, c); }
-        switch (_who)
-        {
-            case "rusk": // a dented horned helmet, chin out
-                F(new("5b3a2a"), P(-.62f, .78f), P(-.42f, .5f), P(.42f, .5f), P(.62f, .78f), P(.3f, .93f), P(-.3f, .93f));
-                F(skin, P(-.4f, -.1f), P(.4f, -.1f), P(.4f, .38f), P(.22f, .62f), P(-.22f, .62f), P(-.4f, .38f)); F(new("e9dcc0"), P(-.42f, -.38f), P(-.66f, -.5f), P(-.72f, -.8f), P(-.54f, -.62f), P(-.36f, -.56f)); F(new("e9dcc0"), P(.42f, -.38f), P(.66f, -.5f), P(.72f, -.8f), P(.54f, -.62f), P(.36f, -.56f));
-                F(tint.Darkened(.15f), P(-.46f, .02f), P(-.46f, -.32f), P(-.28f, -.6f), P(0, -.68f), P(.28f, -.6f), P(.46f, -.32f), P(.46f, .02f), P(.12f, -.04f), P(0, .24f), P(-.12f, -.04f)); L(tint.Darkened(.5f), .035f, P(-.2f, -.5f), P(-.06f, -.36f), P(-.14f, -.22f));
-                Eyes(.08f, .22f, .055f, dark); L(dark, .05f, P(-.34f, -.02f), P(-.12f, .04f)); L(dark, .05f, P(.34f, -.02f), P(.12f, .04f)); L(dark, .04f, P(-.18f, .42f), P(.02f, .4f), P(.18f, .36f)); break;
-            case "fen": // a deep hood and half-closed eyes
-                F(tint.Darkened(.45f), P(-.68f, .72f), P(-.6f, -.1f), P(-.34f, -.6f), P(0, -.8f), P(.34f, -.6f), P(.6f, -.1f), P(.68f, .72f), P(.3f, .92f), P(-.3f, .92f)); F(dark, P(-.42f, .4f), P(-.4f, -.12f), P(-.2f, -.44f), P(0, -.52f), P(.2f, -.44f), P(.4f, -.12f), P(.42f, .4f), P(0, .66f));
-                F(new("b88863"), P(-.32f, -.02f), P(-.16f, -.24f), P(.16f, -.24f), P(.32f, -.02f), P(.28f, .34f), P(0, .56f), P(-.28f, .34f)); Eyes(.07f, .14f, .045f, new("f2ead8")); L(dark, .05f, P(-.24f, .02f), P(-.05f, .03f)); L(dark, .05f, P(.24f, .02f), P(.05f, .03f)); F(new("e6e2d6"), P(-.18f, .3f), P(0, .26f), P(.18f, .3f), P(.1f, .56f), P(0, .74f), P(-.1f, .56f)); L(tint, .04f, P(-.6f, -.1f), P(-.34f, -.6f), P(0, -.8f), P(.34f, -.6f), P(.6f, -.1f)); break;
-            default: // half a mask, a wide hat and a feather
-                F(new("4a3a63"), P(-.55f, .82f), P(-.3f, .5f), P(.3f, .5f), P(.55f, .82f), P(.28f, .94f), P(-.28f, .94f)); F(new("e3b893"), P(-.34f, -.2f), P(.34f, -.2f), P(.32f, .3f), P(0, .62f), P(-.32f, .3f)); F(new("f4efe4"), P(-.36f, -.16f), P(0, -.16f), P(.04f, .12f), P(-.06f, .3f), P(-.3f, .26f));
-                F(tint.Darkened(.3f), P(-.8f, -.2f), P(-.4f, -.32f), P(-.3f, -.66f), P(.26f, -.7f), P(.36f, -.34f), P(.8f, -.28f), P(.4f, -.12f), P(-.4f, -.08f)); F(new("f2c14e"), P(.3f, -.42f), P(.44f, -.74f), P(.72f, -.86f), P(.62f, -.6f), P(.4f, -.38f)); L(new("8a6a1e"), .02f, P(.32f, -.4f), P(.66f, -.8f));
-                Eyes(.04f, .17f, .05f, dark); L(dark, .035f, P(-.12f, .38f), P(.04f, .42f), P(.2f, .32f)); break;
-        }
-    }
-}

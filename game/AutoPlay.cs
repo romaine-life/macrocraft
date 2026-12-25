@@ -40,6 +40,7 @@ public partial class AutoPlay : Node
             case "round": if (RivalScreen.Going) { var rest = _steps.ToArray(); _steps.Clear(); foreach (var x in "key Enter;wait .8;key Space;wait .2;attackall;until;wait 1;key Enter;wait .3;think;wait .3;score".Split(';').Concat(rest)) _steps.Enqueue(x); } break; // The next round of a match, by a plain attack.
             case "decide": foreach (var u in Battle!.World.Units) if (u.Team != int.Parse(arg)) u.Hp = 0; break; // The named side wins there and then.
             case "score": GD.Print("auto: ", RivalScreen.Report()); break;
+            case "face": { var ab = arg.Split(' '); RivalPicture.Save(ab[0], ab[1]); _wait = 1.5; break; } // face NAME FILE saves a rival's picture in full size.
             case "think": if (RivalScreen.Thinking) { _steps.Enqueue("think"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
             case "leave": Leaving = true; GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut); Leaving = false; _wait = .1; break;
             case "menu": Main.I.ShowMenu(); _wait = .3; break;

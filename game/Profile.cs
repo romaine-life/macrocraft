@@ -21,8 +21,8 @@ public sealed partial class Profile
     /// <summary>Keys the player has changed.</summary>
     public Dictionary<string, string> Keys { get; set; } = new();
 
-    /// <summary>The match against a rival that is still going, and matches won and lost against each.</summary>
-    public string Rival { get; set; } = ""; public Dictionary<string, int> RivalWins { get; set; } = new(); public Dictionary<string, int> RivalLosses { get; set; } = new();
+    /// <summary>The match against a rival that is still going, matches won and lost against each, and how the last one went.</summary>
+    public string Rival { get; set; } = ""; public Dictionary<string, string> RivalPast { get; set; } = new(); public Dictionary<string, int> RivalWins { get; set; } = new(); public Dictionary<string, int> RivalLosses { get; set; } = new();
 
     public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
     /// <summary>Scripted runs use their own save so they never touch the player's.</summary>

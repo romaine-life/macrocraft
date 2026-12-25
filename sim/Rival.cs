@@ -21,6 +21,8 @@ public sealed class RivalPerson
 {
     public string Id = "", Name = "", Title = "", About = "", Tell = "";
     public RivalStage[] Stages = [];
+    /// <summary>The kind of unit they bring to every round.</summary>
+    public UnitKind Main => Stages[0].Army[0].Kind;
     /// <summary>The package each kind of unit starts with, and what they switch to when they throw everything out.</summary>
     public Func<UnitKind, Package> Opening = null!; public Func<UnitKind, Package[]> Fresh = _ => [];
     /// <summary>How much they like a rule. Null means they would never use it.</summary>
@@ -37,6 +39,15 @@ public sealed class RivalPerson
 
 /// <summary>One finished round, as the score sheet shows it. Winner is 0 for you, 1 for them, -1 for level. What each side changed afterwards, if anything.</summary>
 public sealed record RivalRound(int Winner, string Change, string Yours = "");
+
+/// <summary>One of their packages, and how many rounds of a match it has won.</summary>
+public sealed record RivalTrust(Package Package, int Won);
+/// <summary>How the last match against somebody ended, and the package that did most of the work for them. Empty if they never won a round.</summary>
+public sealed record RivalPast(int You, int Them, RivalTrust? Best)
+{
+    public string ToJson() => JsonSerializer.Serialize(this, RivalMatch.Opt);
+    public static RivalPast? FromJson(string s) { try { return s == "" ? null : JsonSerializer.Deserialize<RivalPast>(s, RivalMatch.Opt); } catch (JsonException) { return null; } }
+}
 
 /// <summary>A match against a rival: the score, their packages, and what they have seen of you.</summary>
 public sealed class RivalMatch
@@ -55,6 +66,9 @@ public sealed class RivalMatch
     public Dictionary<UnitKind, string> Yours { get; set; } = new();
     /// <summary>What each kind of your units ran in the last round, for the score sheet alone: <see cref="RivalMind"/> never looks here.</summary>
     public Dictionary<UnitKind, Package?> Used { get; set; } = new();
+    /// <summary>The packages that have won them rounds, for the kind of unit that is there from the first round to the last.</summary>
+    public List<RivalTrust> Trust { get; set; } = new();
+    [JsonIgnore] public RivalTrust? Best => Trust.MaxBy(t => t.Won);
     [JsonIgnore] public int Played => Rounds.Count; [JsonIgnore] public bool Over => You >= Goal || Them >= Goal; [JsonIgnore] public RivalPerson Person => Rivals.Get(Who);
 
     public static RivalMatch Start(string who, int seed = 1, Tuning? t = null)
@@ -79,6 +93,7 @@ public sealed class RivalMatch
     public void Finish(int winner, Dictionary<UnitKind, Habit> saw, Dictionary<UnitKind, Package?>? used = null)
     {
         if (used != null) { if (Played > 0) Rounds[^1] = Rounds[^1] with { Yours = RivalWords.Yours(Used, used, k => StageAt(Played).Army.Any(a => a.Kind == k && a.Count == 1)) }; foreach (var (k, p) in used) Used[k] = p?.Clone(); }
+        if (winner == 1) { var p = Theirs[Person.Main]; int i = Trust.FindIndex(t => RivalWords.Diff(t.Package, p) is { Gone.Count: 0, Added.Count: 0 }); if (i < 0) Trust.Add(new(p.Clone(), 1)); else Trust[i] = Trust[i] with { Won = Trust[i].Won + 1 }; }
         Rounds.Add(new(winner, "")); if (winner == 0) You++; else if (winner == 1) Them++; foreach (var (k, h) in saw) Seen[k] = Habit.Blend(Seen.GetValueOrDefault(k), h);
         Thought = null; Arm(Played); Pondering = !Over && (winner != 1 || Bored || NewAt(Played).Length > 0);
     }
@@ -106,7 +121,7 @@ public sealed class RivalMatch
         var l = s.Army.Select(a => First(a.Kind)).ToList(); foreach (var p in new[] { Packages.Press(), Packages.Kite(), Packages.Headhunter(), Packages.Encircle() }) if (l.Count < 6 && l.All(x => x.Name != p.Name)) l.Add(p); return l.DistinctBy(p => p.Name).ToList();
     }
 
-    static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
+    internal static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
     public string ToJson() => JsonSerializer.Serialize(this, Opt);
     public static RivalMatch? FromJson(string s) { try { var m = s == "" ? null : JsonSerializer.Deserialize<RivalMatch>(s, Opt); if (m == null || Rivals.All.All(r => r.Id != m.Who)) return null; m.Arm(m.Played); return m; } catch (JsonException) { return null; } }
 }

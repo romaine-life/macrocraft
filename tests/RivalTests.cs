@@ -174,6 +174,15 @@ public class RivalTests(ITestOutputHelper log)
         m.Finish(1, new()); Assert.False(m.Bored, "the first round in a new setting is no reason to be bored of it"); Assert.False(m.Pondering);
     }
 
+    [Fact] public void ThePackageThatWonMostIsRemembered()
+    {
+        var m = RivalMatch.Start("rusk"); Assert.Null(m.Best); m.Finish(0, new()); Assert.Null(m.Best); m.Finish(1, new()); m.Finish(1, new()); var first = m.Theirs[UnitKind.Rifle].Clone(); Assert.Equal(2, m.Best!.Won);
+        // Another package is counted on its own, and the same rules under another name are the same package.
+        m.Theirs[UnitKind.Rifle] = Rivals.Get("quill").Opening(UnitKind.Rifle); m.Finish(1, new()); first.Name = "Something else"; m.Theirs[UnitKind.Rifle] = first; m = RivalMatch.FromJson(m.ToJson())!; m.Finish(1, new());
+        Assert.Equal(2, m.Trust.Count); Assert.Equal(3, m.Best!.Won); Assert.Empty(RivalWords.Diff(m.Best.Package, first).Added);
+        var past = RivalPast.FromJson(new RivalPast(m.You, m.Them, m.Best).ToJson())!; Assert.Equal((1, 4, 3), (past.You, past.Them, past.Best!.Won)); Assert.Equal(first.Attack.Count, past.Best.Package.Attack.Count); Assert.Null(RivalPast.FromJson("")); Assert.Null(RivalPast.FromJson("not a save"));
+    }
+
     [Fact] public void AMatchKeepsTheNumbersItStartedWith()
     {
         var t = new Tuning { RivalGoal = 2, RivalStage = 1, RivalTime = 40 }; var m = RivalMatch.Start("quill", 1, t); Assert.Equal(40, m.Scenario().TimeLimit); m.Finish(0, new()); Assert.Contains(m.Scenario().Squads, q => q.Kind == UnitKind.Runner); m = RivalMatch.FromJson(m.ToJson())!; m.Finish(0, new()); Assert.True(m.Over);

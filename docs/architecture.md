@@ -38,7 +38,7 @@
 
 **Music.** `Score.cs` writes the pieces note by note at start-up, on a thread of its own; `Music.cs` plays them. It looks at `Main.I.Current` for where the player is and hears about the fight from `BattleView.Play`. `Sfx.Play("win")` and `Sfx.Play("lose")` play the end phrases, or the short sounds when music is off.
 
-**Pictures of units.** `Ui.Portrait(kind, team, size)` is a framed picture to add to any screen; 32 pixels is still readable. `UnitPicture.Of(kind, team)` is the bare texture, for `DrawTextureRect`. Each is made on first use and shared by all screens; it is blank for two or three frames, then fills in by itself. `Ui.Army(kinds and counts, team, size)` is a whole army as a row of them.
+**Pictures of units.** `Ui.Portrait(kind, team, size)` is a framed picture to add to any screen; 32 pixels is still readable. `UnitPicture.Of(kind, team)` is the bare texture, for `DrawTextureRect`. Each is made on first use and shared by all screens; it is blank for two or three frames, then fills in by itself. `Ui.Army(kinds and counts, team, size)` is a whole army as a row of them. The three rivals have pictures of their own: `RivalPicture.Framed(who, size)` for the whole picture, or with `head: true` for the face. `game/Commanders.cs` builds and photographs them. The shape is made on a side thread, and the picture comes up out of the dark when it is done.
 
 **Tables.** `Scenario.Table` picks how the table under a fight is painted and lit: `Meadow` (the default), `Snow`, `Desert` or `Dusk`. It never changes the fight. Each look is one record in `game/TableLook.cs`; `BattleView.Look` is the one in use.
 
