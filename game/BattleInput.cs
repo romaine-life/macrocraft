@@ -53,7 +53,7 @@ public partial class BattleScreen
     void LetGo()
     {
         foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
-        _grab = null; _dragFrom = null; Preview.Clear();
+        if (_chain) Aim = Cursor.None; _chain = false; _grab = null; _dragFrom = null; Preview.Clear();
     }
     /// <summary>The player went to another window. A fight never goes on without them, and the click that brings them back is not an order.</summary>
     void LookedAway() => Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree() && Running && !Over && !Replaying && !GetTree().Paused) _hud.OpenMenu(); }).CallDeferred(); // Later, because a node takes no children while it is being told something.
@@ -72,10 +72,12 @@ public partial class BattleScreen
         }
     }
 
+    /// <summary>Orders are being queued with Shift held. Letting go of it puts the cursor away: a plain click after that would wipe out everything just queued.</summary>
+    bool _chain;
     /// <summary>The click after A, M or D, on the table or on the small map. Shift keeps the cursor for the next one.</summary>
     public void Fire(V2 at, int foe, bool queue)
     {
-        var aim = Aim; if (!queue) Aim = Cursor.None;
+        var aim = Aim; if (queue) _chain = true; else Aim = Cursor.None;
         if (aim == Cursor.Move) Order(OrderKind.Move, at, 0, queue); else if (aim == Cursor.Patrol) Order(OrderKind.Attack, at, 0, queue, true); else if (foe != 0) Order(OrderKind.AttackUnit, World.Get(foe)?.Pos ?? at, foe, queue); else Order(OrderKind.Attack, at, 0, queue);
     }
 
@@ -162,7 +164,8 @@ public partial class BattleScreen
     void Nobody() { _hud.Say("Nobody is selected."); }
     /// <summary>An order that needs no place: stop or hold.</summary>
     public void OrderNow(OrderKind k) => Order(k, default, 0, false);
-    public void StartAim(Cursor c) { if (Replaying || Over) return; if (Own().Length == 0) { Nobody(); return; } Aim = Aim == c ? Cursor.None : c; }
+    /// <summary>Pressing the key again changes nothing, as many hands press A twice. Clicking the lit tile puts the cursor away.</summary>
+    public void StartAim(Cursor c, bool tile = false) { if (Replaying || Over) return; if (Own().Length == 0) { Nobody(); return; } _chain = false; Aim = tile && Aim == c ? Cursor.None : c; }
 
     public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
 
@@ -198,7 +201,7 @@ public partial class BattleScreen
             case "stop": Aim = Cursor.None; OrderNow(OrderKind.Idle); break; case "hold": Aim = Cursor.None; OrderNow(OrderKind.Hold); break;
             case "ability": UseAbility(); break;
             case "rules": ShowRules = !ShowRules; break;
-            case "army": Sel.Clear(); Kind = null; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); break;
+            case "army": Sel.Clear(); Kind = null; Aim = Cursor.None; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); break;
             case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); break;
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
@@ -210,6 +213,7 @@ public partial class BattleScreen
     }
     void Release(InputEventKey k)
     {
+        if (k.Keycode == Key.Shift) { if (_chain) Aim = Cursor.None; _chain = false; return; }
         string? id = Keys.Map.Find(Keys.Name(k), false, false, false, Replaying ? KeyWhen.Replay : KeyWhen.Fight).Id; if (id == null) return;
         if (id == "manual" || id.StartsWith("package")) { if (_borrow.Up(id, Clock) is { } was) GiveBack(id, was); }
         else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
