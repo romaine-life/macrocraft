@@ -34,11 +34,18 @@ public partial class BattleView : Node3D
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
         AddChild(new DirectionalLight3D { RotationDegrees = new(-48, -46, 0), LightEnergy = 2.1f, LightColor = new("ffdfb4"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = .5f, LightColor = new("9db8e6"), LightSpecular = .8f });
-        Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects());
+        Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
     }
+
+    /// <summary>What the player's side cannot see. Its Map can be drawn over a minimap.</summary>
+    public FogView Fog = null!;
+    /// <summary>Set this to watch a replay with only what the player's side could see at the time.</summary>
+    public bool OnlySeen;
+    /// <summary>True while units the player's side cannot see are shown too. Overlays and picking should follow it.</summary>
+    public bool ShowsAll { get; private set; }
 
     IReadOnlyList<V2> _minerals = [];
     V2? Near(V2 p) { foreach (var m in _minerals) if (V2.DistanceSquared(m, p) < 2.6f) return m; return null; }
@@ -82,7 +89,7 @@ public partial class BattleView : Node3D
     public void Draw(Frame a, Frame b, float k, float dt, bool showAll, Frame? older = null)
     {
         _before.Clear(); if (k < 0 && older != null) foreach (var u in older.Units) _before[u.Id] = u;
-        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime());
+        PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); bool live = !showAll; showAll &= !OnlySeen; ShowsAll = showAll; Fog.Show(b, !showAll, live, _jumped ? 9 : real);
         _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
         {
@@ -96,7 +103,6 @@ public partial class BattleView : Node3D
             if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
             if (vis && f.Making > 0 && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
-            if (f.Hp < f.MaxHp * .995f) _fx.Flat(Shape.Gauge, v.At + new Vector3(0, building ? .18f : .15f, 0), f.Radius * 1.02f, f.Team == 0 ? new("5cc0ff") : new("ff8a4a"), f.Hp / f.MaxHp, 0, 1.15f);
             bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
             // A thin ring in the package's colour, so squads can be told apart by what they are running.
             if (f.Team == 0 && f.Package != null && !building && PackageTint != null) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .025f, 0), f.Radius * 1.62f, PackageTint(f.Package) with { A = .55f }, .05f, .2f, .9f);
@@ -157,7 +163,7 @@ public partial class BattleView : Node3D
 
     public void Play(Frame f, bool sound)
     {
-        foreach (var e in f.Events) switch (e.Kind)
+        foreach (var e in f.Events) if (Fog.Hides(e.A) && !(_views.TryGetValue(e.Unit, out var by) && by.M.Root.Visible)) Unseen(e); else switch (e.Kind)
         {
             case >= EvKind.Blast: PlayAbility(e, sound); break;
             case EvKind.Shot:
@@ -198,6 +204,17 @@ public partial class BattleView : Node3D
                 _fx.Glow(chest, new("ffb870"), .55f, .09f, 1.8f, Shape.Star); _fx.Scorch(new(v.At.X, .02f, v.At.Z), v.F.Radius * 1.3f, 5); if (big) Explode(e.A, 2.6f);
                 if (sound) Say("death", e.A, .5f, v.F.Radius > .42f ? .85f : 1.05f); break;
             }
+        }
+    }
+
+    /// <summary>Something happened where the player's side cannot see: no sound, no light, no shaking. Only marks that would still be there later, and the part of a shot that comes into view.</summary>
+    void Unseen(in Ev e)
+    {
+        switch (e.Kind)
+        {
+            case EvKind.Shot: _fx.Beam(W(e.A, .82f), W(e.B, .72f), new("ffd0a0"), .045f, .085f, 2.2f); break;
+            case EvKind.ShellLanded: _fx.Scorch(W(e.A, .02f), e.Value * .95f, 12); break;
+            case EvKind.Death: if (_views.Remove(e.Unit, out var v)) v.M.Root.QueueFree(); break;
         }
     }
 

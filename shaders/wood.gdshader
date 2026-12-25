@@ -5,6 +5,7 @@ uniform vec3 dark = vec3(0.030, 0.016, 0.009);
 uniform vec3 light = vec3(0.150, 0.080, 0.040);
 uniform float plank = 0.0;
 uniform float turned = 0.0;
+uniform vec4 lamp = vec4(0.0); // the table's middle and half its size: the light falls off outside it
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -14,5 +15,6 @@ void fragment() {
 	float warp = texture(soft, p * vec2(0.03, 0.11) + shift).r;
 	float g = texture(soft, vec2(p.x * 0.035 + shift, p.y * 0.55 + warp * 0.35)).r * 0.6 + texture(soft, vec2(p.x * 0.09, p.y * 1.9 + shift)).r * 0.4;
 	vec3 c = mix(dark, light, smoothstep(0.1, 0.95, g)) * (0.8 + 0.4 * shift) * mix(0.25, 1.0, gap);
+	if (lamp.z > 0.0) { float out_by = length(max(abs(wp.xz - lamp.xy) - lamp.zw, vec2(0.0))); c *= 0.62 * exp(-out_by * 0.16) + 0.03; }
 	ALBEDO = c; ROUGHNESS = 0.42 + 0.25 * g; SPECULAR = 0.2;
 }

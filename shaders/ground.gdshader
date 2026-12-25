@@ -14,7 +14,7 @@ void fragment() {
 	float path = smoothstep(0.42, 0.58, m.r + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.35);
 	float bare = smoothstep(0.45, 0.62, m.g + (mid - 0.5) * 0.6 + (fine - 0.5) * 0.4);
 	float dirt = max(path, bare);
-	vec3 deep = vec3(0.022, 0.034, 0.018), moss = vec3(0.050, 0.064, 0.028), dry = vec3(0.098, 0.090, 0.046);
+	vec3 deep = vec3(0.036, 0.049, 0.024), moss = vec3(0.050, 0.064, 0.028), dry = vec3(0.098, 0.090, 0.046);
 	vec3 grass = mix(deep, moss, smoothstep(0.25, 0.62, m.b + (mid - 0.5) * 0.5));
 	grass = mix(grass, dry, smoothstep(0.58, 0.85, m.b * 0.6 + big * 0.55 + (fine - 0.5) * 0.35) * 0.75);
 	grass *= 0.62 + 0.85 * fine;

@@ -39,6 +39,8 @@ public sealed partial class Tuning
     public float ShellReveal = 0.4f;
     /// <summary>Degrees to each side of a shieldbearer's facing that its shield covers.</summary>
     public float ShieldArc = 65f;
+    /// <summary>How dark ground is drawn that the player's side cannot see. 0 draws no fog at all. What the units know does not change.</summary>
+    public float FogDark = 0.6f;
     public float TurnRate = 720f, ShieldTurnRate = 130f;
     public float AutoAcquire = 8f;
     /// <summary>How far ahead a lobber guesses when its target is standing still.</summary>
@@ -94,6 +96,7 @@ public sealed partial class Tuning
         G("Shieldbearer turn speed", 30, 720, 10, "ShieldTurnRate");
         G("Idle units notice enemies within", 0, 14, 0.5f, "AutoAcquire");
         G("Lobber dodge guess distance", 0, 5, 0.1f, "DodgeGuess");
+        G("Darkness of unseen ground (0 is off)", 0, 1, 0.05f, "FogDark");
         for (int i = 0; i < Units.Length; i++)
         {
             var s = Units[i]; var d = Defaults.Units[i];
