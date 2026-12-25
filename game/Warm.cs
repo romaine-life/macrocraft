@@ -9,18 +9,20 @@ public static class Warm
 {
     public static void Up()
     {
-        bool quit = false; ((SceneTree)Engine.GetMainLoop()).Root.TreeExiting += () => quit = true; var t = Profile.Tuning.Clone();
-        new System.Threading.Thread(() =>
+        bool quit = false; System.Threading.Thread? work = null; var t = Profile.Tuning.Clone();
+        // The game may be closed at any moment. Nothing of ours may still be running while the engine is taken apart.
+        ((SceneTree)Engine.GetMainLoop()).Root.TreeExiting += () => { System.Threading.Volatile.Write(ref quit, true); work?.Join(1000); };
+        work = new System.Threading.Thread(() =>
         {
             try
             {
                 foreach (var s in Campaign.All)
                 {
                     var w = s.Build(t, 1); w.Issue(new(0, OrderKind.Attack, w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(), new(s.Width / 2, s.Height / 2)));
-                    for (int i = 0; i < 300 && w.Winner < 0; i++) { if (quit) return; w.Step(); Frame.Of(w); }
+                    for (int i = 0; i < 300 && w.Winner < 0; i++) { if (System.Threading.Volatile.Read(ref quit)) return; w.Step(); Frame.Of(w); }
                 }
             }
             catch (Exception e) { GD.PushError($"Warming up: {e}"); }
-        }) { IsBackground = true, Priority = System.Threading.ThreadPriority.Lowest, Name = "warm-up" }.Start();
+        }) { IsBackground = true, Priority = System.Threading.ThreadPriority.Lowest, Name = "warm-up" }; work.Start();
     }
 }
