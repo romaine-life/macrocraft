@@ -13,7 +13,7 @@ switch (args.FirstOrDefault())
     case "trace": ChallengeReport.Trace(rest[0], Num(1, 5), rest.Contains("plain"), (ulong)Num(2, 0), rest.FirstOrDefault(a => a.StartsWith("all="))?[4..]); return 0;
     case "endless": EndlessReport.Run(rest); return 0;
     case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
-    case "hunt": Search.Run(Num(0, 40), false); return 0;
+    case "hunt": Search.Run(Num(0, 40), false, rest.Contains("harder")); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1), rest.ElementAtOrDefault(2) ?? "", (int)Num(3, -1)); return 0;
     default: 
@@ -24,7 +24,7 @@ switch (args.FirstOrDefault())
         Console.WriteLine("challenges [attempts] [fight ids...] the later fights: quick check, or with attempts the simulated player too");
         Console.WriteLine("plan [seconds] [fight ids...]       looks for a better worked answer to a later fight");
         Console.WriteLine("trace fight [seconds] [plain]       tells one later fight every few seconds");
-        Console.WriteLine("hunt [seconds]                      one package that wins every fight");
+        Console.WriteLine("hunt [seconds] [harder]             one package that wins every fight, of the campaign or of the harder ones");
         Console.WriteLine("search [seconds]                    solve, then hunt");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;
 }

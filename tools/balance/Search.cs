@@ -165,12 +165,13 @@ public static class Search
     /// <summary>How many fights one package for everybody may win at most. Set by the lead on 2026-12-24.</summary>
     public const int FixedGoal = 7, ShiftedGoal = 6;
 
-    public static void Run(double seconds, bool answersToo = true)
+    /// <param name="harder">Hunt over the harder fights instead of the campaign. There the bar is half of them.</param>
+    public static void Run(double seconds, bool answersToo = true, bool harder = false)
     {
-        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = Campaign.All.ToList();
+        var t = new Tuning(); var sw = Stopwatch.StartNew(); var fights = (harder ? Challenges.All : Campaign.All).ToList(); int fixedGoal = harder ? fights.Count / 2 : FixedGoal, shiftedGoal = harder ? fights.Count / 2 : ShiftedGoal;
         var answers = new List<Answer>(); if (answersToo) { Console.WriteLine($"The best answer to each fight, unattended with a plain attack order ({seconds * .45:0}s of searching)\n"); Answers(fights, t, seconds * .45, answers); } else seconds /= .55;
         // Every idea found so far seeds the hunt, and so do the worked answers and Kites of every length.
-        var known = Shipped().Concat(Champions.All).Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
+        var known = Shipped().Concat(Champions.All).Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Concat(harder ? ChallengeSolutions.For.Values.SelectMany(x => x).Select(x => x.Package!) : []).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
         Console.WriteLine($"\nOne package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
         // Hardest fights first, so a candidate that cannot reach the worst of the pool is dropped early.
         int nc = fights.Count; var lost = new int[nc]; var order = Enumerable.Range(0, nc).ToArray(); var pool = new List<Rated>(); int tried = 0; float bar = 0; var gate = new object(); var queue = new Queue<Package>(known);
@@ -219,7 +220,7 @@ public static class Search
         }
         Console.WriteLine("How often each fight beat a package that got as far as it: " + string.Join(", ", fights.Select((s, i) => $"{s.Id} {lost[i]}")));
         Console.WriteLine($"{(best.Wins < nc ? "PASS" : "FAIL")}: the best package found wins {best.Wins} of {nc} fights. A hunt can only show that a strong package exists, never that none does: {tried} packages tried.");
-        Console.WriteLine($"{(best.Wins <= FixedGoal && shiftedBest <= ShiftedGoal ? "GOAL MET" : "GOAL NOT MET")}: the goal is at most {FixedGoal} fixed fights and {ShiftedGoal} shifted ones; the packages above reach {best.Wins} and {shiftedBest}.");
+        Console.WriteLine($"{(best.Wins <= fixedGoal && shiftedBest <= shiftedGoal ? "GOAL MET" : "GOAL NOT MET")}: the goal is at most {fixedGoal} fixed fights and {shiftedGoal} shifted ones; the packages above reach {best.Wins} and {shiftedBest}.");
         Console.WriteLine($"{(answersToo ? $"{answers.Count(a => a.Wins)} of {nc} fights solved unattended. " : "")}{Runner.Fights} fights in {sw.Elapsed.TotalSeconds:0}s on {Runner.Threads} threads.");
     }
 }
