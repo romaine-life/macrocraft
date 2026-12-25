@@ -48,7 +48,7 @@ public sealed partial class ShortWar
     /// <summary>What each kind of their units runs.</summary>
     public Dictionary<UnitKind, Package> Packs(int round)
     {
-        var e = Enemies[round]; var d = Kinds(round).ToDictionary(k => k, k => Pack(e, k)); if (round == Fights - 1) Answer().Do(d); foreach (var p in d.Values) p.LeftAlone = p.Attack.Select(r => r.Clone()).ToList(); return d;
+        var e = Enemies[round]; var d = Kinds(round).ToDictionary(k => k, k => Pack(e, k)); if (round == Fights - 1) Answer().Do(d); foreach (var p in d.Values) p.Alone(RuleText.Alone.Max); return d;
     }
     static Package Pack(WarEnemy e, UnitKind k)
     {

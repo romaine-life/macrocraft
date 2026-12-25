@@ -97,7 +97,7 @@ public sealed partial class World
     public void Step()
     {
         Events.Clear();
-        StepWaves();
+        StepWaves(); BreakStandoff();
         foreach (var c in _pending) { Log.Add((Tick, c)); Apply(c); }
         _pending.Clear();
         if (Tick % 3 == 0) { Look(); Habits(); }
@@ -164,7 +164,7 @@ public sealed partial class World
             if (places.Length > 0) { o.Point = places[at++]; o.Spot = spot; if (walkers.Count > 1) o.Way = way; }
             var back = o; if (c.Loop) { back.Point = back.Spot = Leaves(u); back.Way = default; }
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
-            u.Queue.Clear(); u.Order = o; u.Job = 0; CallOff(u); if (c.Loop) u.Queue.Add(back);
+            u.Queue.Clear(); u.Order = o; u.Job = 0; u.Posted = false; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
             if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) PutToWork(u, c.Point);
             // A direct order always wins at once, even over a shot being aimed.
@@ -205,13 +205,13 @@ public sealed partial class World
     public bool Sees(int team, Unit e) => e.Team != team && e.LastSeen == _look;
     int _look = 1;
 
-    Unit? NearestSeen(Unit u, float within, UnitKind? type = null, bool threatsOnly = false)
+    Unit? NearestSeen(Unit u, float within, UnitKind? type = null, bool threatsOnly = false, bool worthIt = false)
     {
         Unit? best = null; float bd = within; var seen = _seen[u.Team]; var gaps = Gaps(u);
         for (int i = 0; i < gaps.Length; i++)
         {
             if (!(gaps[i] <= bd)) continue; var e = seen[i];
-            if (!e.Alive || (type != null && e.Looks != type) || (threatsOnly && e.S.Threat < 0.3f)) continue;
+            if (!e.Alive || (type != null && e.Looks != type) || (threatsOnly && e.S.Threat < 0.3f) || (worthIt && TooFar(u, e))) continue;
             bd = gaps[i]; best = e;
         }
         return best;
@@ -328,7 +328,7 @@ public sealed partial class World
     void Hurt(Unit t, Unit? by, float dmg, bool blocked)
     {
         if (!t.Alive) return; if (t.Charge > 0) dmg *= 1 - T.ChargeGuard;
-        t.Hp -= dmg; DamageBy[by?.Team ?? 1 - t.Team] += dmg; Struck(t, by);
+        t.Hp -= dmg; DamageBy[by?.Team ?? 1 - t.Team] += dmg; Struck(t, by); if (by != null && by.Team != t.Team) Sting(t);
         Events.Add(new(blocked ? EvKind.Blocked : EvKind.Hit, t.Pos, by?.Pos ?? t.Pos, t.Id, by?.Id ?? 0, dmg));
     }
     public readonly float[] DamageBy = new float[2];

@@ -185,7 +185,7 @@ public static class Fights
     {
         Condition C() { var k = Pick(r, Enum.GetValues<Cond>()); var i = RuleText.Conds[k]; return new(k, Num(r, i), r.Next(3) == 0 ? Pick(r, Kinds) : null, i.WithinDefault > 0 ? 1 + r.Next(13) : 0); }
         Rule R() { var a = Pick(r, Enum.GetValues<Act>()); return new(a, Enumerable.Range(0, r.Next(0, 3)).Select(_ => C()).ToArray()) { Value = Num(r, RuleText.Acts[a]), Type = r.Next(3) == 0 ? Pick(r, Kinds) : null, On = r.Next(12) > 0 }; }
-        var p = r.Next(2) == 0 ? new Package() : Packages.Usual(kind, r.Next(2) == 0); p.Name = "random " + r.Next(1000000);
+        var p = r.Next(2) == 0 ? new Package() : Packages.Usual(kind, r.Next(2) == 0); p.Name = "random " + r.Next(1000000); if (r.Next(2) == 0) p.AloneByItself();
         foreach (var part in new[] { p.Attack, p.LeftAlone }) for (int i = r.Next(1, 6); i > 0; i--) part.Insert(r.Next(part.Count + 1), R()); for (int i = r.Next(3); i > 0; i--) p.Reflexes.Add(R());
         if (r.Next(3) > 0) p.Attack.Add(new(Act.Shoot)); return p;
     }

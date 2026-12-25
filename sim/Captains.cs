@@ -156,7 +156,7 @@ public static partial class Packages
     {
         Name = "Hold the line", Note = "All shoot the weakest, shuffle apart between shots, and never give ground.",
         Attack = { R(Act.AimWeakest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.Spread, 2, C(Cond.Reloading)), R(Act.Shoot) },
-        LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.EnemyWithin, 6)) },
+        AloneWithin = 6,
     };
 }
 

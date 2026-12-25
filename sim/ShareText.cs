@@ -28,6 +28,8 @@ public static class ShareText
                 Piece(r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece(c.Kind, c.Value, c.Within, c.Type, true);
             }
         }
+        // Left alone the same as Attack: one more number at the end. Text without it is a package with Left alone rules of its own.
+        if (p.AloneLikeAttack) Amount(p.AloneWithin);
         ushort sum = Sum(b); b.Add((byte)(sum >> 8)); b.Add((byte)sum);
         return $"{Clean(p.Name)} {Mark}{Convert.ToBase64String(b.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_')}]";
         // One byte says which of the numbers follow, so plain rules stay short.
@@ -61,7 +63,8 @@ public static class ShareText
                     if (part != Part.Reflexes || !rule.IsAim) p[part].Add(rule);
                 }
             }
-            return i == end ? (p, "") : (null, Newer);
+            if (i + 2 == end) { p.AloneWithin = Fit(Amount(), RuleText.Alone); p.LeftAlone.Clear(); }
+            return i == end ? (p.JoinUp(), "") : (null, Newer);
         }
         catch (FormatException) { return (null, cut); }
 

@@ -17,10 +17,11 @@ public static class Challenges
     static Rule R(Act a, params Condition[] w) => new(a, w);
     static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
     static Rule T(Act a, UnitKind k, params Condition[] w) => new(a, w) { Type = k };
-    static Package Same(string name, string note, params Rule[] r) => new() { Name = name, Note = note, Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
+    static Package Same(string name, string note, params Rule[] r) => new() { Name = name, Note = note, Attack = r.ToList(), AloneWithin = RuleText.Alone.Max };
 
     // ---- packages only these enemies carry
 
+    // These two sit where they are put and never follow, which is not what they do on Attack, so they keep rules of their own for being left alone.
     public static Package Nest() => new() { Name = "Nest", Note = "Sits still and shells anything that comes into range.", Attack = { R(Act.AimNearest), R(Act.ShootStraight) }, LeftAlone = { R(Act.AimNearest), R(Act.ShootStraight, C(Cond.TargetWithin, 9.5f)), R(Act.HoldStill) } };
     public static Package Sentry() => new() { Name = "Sentry", Note = "Holds its post. Shoots what comes near and never follows.", Attack = { R(Act.AimNearest), R(Act.Shoot) }, LeftAlone = { R(Act.AimNearest), R(Act.Shoot, C(Cond.TargetWithin, 5)), R(Act.HoldStill) } };
     public static Package Robber() => new() { Name = "Robber", Note = "Goes for whoever is carrying something. Turns on you only if you stand in its face.", Attack = { R(Act.AimNearest, C(Cond.EnemyWithin, 0.5f)), T(Act.AimType, UnitKind.Worker), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Worker)), R(Act.Shoot, C(Cond.TargetWithin, 0.5f)), R(Act.Continue), R(Act.Shoot) } };

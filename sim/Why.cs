@@ -14,6 +14,8 @@ public sealed class Thinking
     public int Unit, Team, Target; public UnitKind Kind; public Package? Package;
     /// <summary>The part read below the reflexes, or null when only the player's order or the built-in behaviour counts.</summary>
     public Part? Reading; public Part FollowPart; public int Follow = -1;
+    /// <summary>Left alone with a package that then does the same as Attack: how close an enemy has to be. Zero otherwise.</summary>
+    public float AloneWithin;
     /// <summary>One plain sentence: what the unit is doing and why.</summary>
     public string Doing = "", TargetIs = "";
     public readonly RuleTruth[][] Rules = [[], [], []];
@@ -32,10 +34,11 @@ public sealed partial class World
     {
         var (order, target, moveTo, fire, aim, away, awayTick) = (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick); var queue = u.Queue.ToArray(); var (pack, ruleAt, aimAt) = (u.Package, u.RuleIndex, u.AimIndex); var feet = u.Feet;
         var (hookAim, hookDir, phase, mend, mendFor, field, fuse, events) = (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse, Events.Count);
-        var (keeping, wasPart) = (u.Keeping, u.RulePart);
+        var (keeping, wasPart, roused) = (u.Keeping, u.RulePart, u.Roused);
         var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = p }; bool aiming = u.Phase == Phase.Windup, own = ReferenceEquals(p, u.Package);
         try
         {
+            if (!own) { u.Package = p; u.Roused = !LikeAttack(u) || SomebodyNear(u, p!, false); }
             if (u.Helpless) { w.Doing = u.HookAim > 0 ? "Aiming its hook. Only a new order from you calls it off." : u.Rope != null ? "Holding on to its hook." : u.HookedBy != 0 ? "Caught by a hook and being dragged in." : "Dazed after being dragged. It can't do anything yet."; Skip(w, p); return w; }
             if (u.Jammed && p != null) { w.Doing = "Its package is switched off by a jammer's field, so it just shoots what comes near."; Skip(w, p); return w; }
             if (p == null) { w.Doing = near == null ? "No package. It does what it's told." : "No package. Besides your orders, " + Plain(u.Kind); return w; }
@@ -48,31 +51,38 @@ public sealed partial class World
                 if (near != null && !settled && u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) { Finish(u); if (!ReferenceEquals(u.Package, pack)) { w.Doing = "Its target is gone, so it switches to the package you had waiting."; Skip(w, p); return w; } }
                 if (u.Order.Kind != OrderKind.Idle) part = Part.Attack;
             }
-            else if (u.Order.Kind == OrderKind.Idle && u.Job == 0) part = Part.LeftAlone;
-            if (near == null && part is { } z && SeesFar(p[z])) { }
-            else if (near == null || (part is { } q && p[q].Count == 0)) { if (!settled) w.Doing = near == null ? "No enemy in sight, so it just follows its orders." : part == Part.Attack ? "The Attack part is empty, so it walks up and fights." : "The Left alone part is empty, so it fights whoever comes close."; part = null; }
+            else if (u.Order.Kind == OrderKind.Idle && u.Job == 0)
+            {
+                part = Part.LeftAlone; if (p.AloneLikeAttack) { part = Part.Attack; w.AloneWithin = p.AloneWithin; }
+                far |= !u.Roused;
+            }
+            if (far && part is { } z && SeesFar(p[z])) { }
+            else if (far || (part is { } q && p[q].Count == 0)) { if (!settled) w.Doing = far ? Waits(u, near, p) : part == Part.Attack ? "The Attack part is empty, so it walks up and fights." : "The Left alone part is empty, so it fights whoever comes close."; part = null; }
             // Whatever a kept rule was read from is what the unit is still busy with, even if its orders have run out since.
             if (w.Follow >= 0 && own && u.Keeping != null && w.Follow == u.KeepIndex && w.FollowPart == u.KeepPart && u.KeepPart != Part.Reflexes) part = u.KeepPart;
             w.Reading = part;
             foreach (var x in new[] { Part.Attack, Part.LeftAlone }) settled |= Weigh(w, u, p, x, part == x && !settled, false, settled && part == x, far);
             if (w.Doing != "") return w;
             if (own && u.Keeping is { } k && w.Follow == u.KeepIndex && w.FollowPart == u.KeepPart) w.Doing = $"Keeping at rule {w.Follow + 1} of {RuleGuide.PartTitle(w.FollowPart)} for {MathF.Max(.1f, u.KeepLeft):0.0} more seconds: {RuleText.DescribeAct(new(k.Do) { Value = k.Value, Type = k.Type })}.";
-            else if (w.Follow < 0 && far && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) w.Doing = "No enemy in sight, so it just follows its orders.";
+            else if (w.Follow < 0 && far && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) w.Doing = Waits(u, near, p);
             else if (w.Follow >= 0) w.Doing = $"Following rule {w.Follow + 1} of {RuleGuide.PartTitle(w.FollowPart)}: {RuleText.DescribeAct(p[w.FollowPart][w.Follow])}.";
-            else w.Doing = u.Order.Kind switch { OrderKind.Move => "Moving because it was told to. Only reflexes can interrupt that.", OrderKind.Hold => "Holding its ground because it was told to.", _ => "No rule fits, so " + Plain(u.Kind) };
+            else w.Doing = u.Order.Kind switch { OrderKind.Move => "Moving because it was told to. Only reflexes can interrupt that.", OrderKind.Hold => "Holding its ground because it was told to.", OrderKind.Idle when u.Job == 0 && u.Fights && Handy(u) == null => "Everyone is too far from the spot it guards, so it lets them go.", _ => "No rule fits, so " + Plain(u.Kind) };
             return w;
         }
-        finally { u.Feet = feet; (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex, u.RulePart, u.Keeping) = (pack, ruleAt, aimAt, wasPart, keeping); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
+        finally { u.Feet = feet; (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex, u.RulePart, u.Keeping, u.Roused) = (pack, ruleAt, aimAt, wasPart, keeping, roused); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
     }
     /// <summary>For a unit that finished an order in the very step being explained, with a change of package waiting behind it.</summary>
     internal static Thinking Switched(Unit u) { var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = u.Package, Doing = $"That order is done, so it switches to {(u.Package == null ? "no package, as you asked" : "the package you had waiting")}." }; Skip(w, u.Package); return w; }
+    /// <summary>Why a unit with a package does nothing with it for now: nobody is in sight, or nobody is close enough while it is left alone.</summary>
+    string Waits(Unit u, Unit? near, Package p) => near != null ? $"Left alone, and nobody is within {N(p.AloneWithin)} yet: the nearest is {D(Gap(u, near))} away. So it {(u.GoingBack ? "walks back to where it stopped" : "waits")}."
+        : "No enemy in sight, so it " + (u.GoingBack ? "walks back to where it stopped." : u.Order.Kind == OrderKind.Idle ? "stays where it is." : "just follows its orders.");
     static void Skip(Thinking w, Package? p) { if (p != null) foreach (var x in Enum.GetValues<Part>()) w.Rules[(int)x] = p[x].Select(r => new RuleTruth(r.On ? Verdict.Unread : Verdict.Off, [], r.On ? "" : "Turned off.")).ToArray(); }
 
     /// <summary>The same walk down the list as <see cref="Run"/>, keeping notes. True if a rule was followed.</summary>
     bool Weigh(Thinking w, Unit u, Package p, Part part, bool read, bool aiming, bool late = false, bool far = false)
     {
         var kept = ReferenceEquals(p, u.Package) ? u.Keeping : null; var rules = p[part]; var notes = w.Rules[(int)part] = new RuleTruth[rules.Count]; bool told = u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) != null; Unit? target = told ? Get(u.Order.Target) : null; bool aimed = told, done = false;
-        target ??= Get(u.Target) is { } k && k.Team != u.Team && Sees(u, k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
+        target ??= Handy(u);
         if (read && target != null) Note(w, u, target);
         for (int i = 0; i < rules.Count; i++)
         {
@@ -89,7 +99,7 @@ public sealed partial class World
                 notes[i] = w.Follow == i && w.FollowPart == part ? Say(Verdict.Followed, $"Keeping at it for {left}. Only a reflex, a new order or a new package stops it sooner{(AboutTarget(r.Do) ? ", or losing its target" : "")}.") : Say(Verdict.NothingToDo, $"Still on for {left}, " + (w.Follow >= 0 ? "but a reflex goes first." : "with nothing to do right now.")); continue;
             }
             if (late && kept != null && w.Follow == u.KeepIndex && w.FollowPart == u.KeepPart) { notes[i] = Say(Verdict.NotReached, $"Not read: it's keeping at rule {u.KeepIndex + 1}{(u.KeepPart == part ? "" : " of " + RuleGuide.PartTitle(u.KeepPart))} for {left}."); continue; }
-            if (far && !done && !late && !SeesFar(r)) { notes[i] = new(Verdict.Unread, [], "Nobody is in sight, so this one waits."); continue; }
+            if (far && !done && !late && !SeesFar(r)) { notes[i] = new(Verdict.Unread, [], w.AloneWithin > 0 && _seen[u.Team].Count > 0 ? "Nobody is close enough yet, so this one waits." : "Nobody is in sight, so this one waits."); continue; }
             if (done || late) { notes[i] = Say(Verdict.NotReached, late ? "Not reached: something more urgent came first." : "Not reached: a rule above was followed first."); continue; }
             if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) { notes[i] = Say(Verdict.NotReached, "In the middle of a shot. Only a dodge can interrupt it."); continue; }
             if (r.IsAim && aimed) { notes[i] = Say(Verdict.TargetTaken, told ? "Not needed: you told it who to attack." : "Not needed: an Aim rule above already picked a target."); continue; }
@@ -106,6 +116,7 @@ public sealed partial class World
     /// <summary>Why an action did nothing although everything its sentence asks for was true.</summary>
     static string Idle(Act a, Unit u, Unit? t) => a switch
     {
+        Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Chase or Act.Surround or Act.Flank when t == null && u.Posted => "everyone is too far from the spot it guards",
         Act.BackAway => "whoever is near can do no harm, or there's nowhere left to go", Act.Spread => "there is no room to move", Act.Dodge => "the shell won't reach it where it stands, or there's no way out", Act.LightFuse => "only kegs have a fuse", Act.Surround => "it doesn't fight up close",
         Act.ThrowHook or Act.ThrowHookAhead => u.Kind != UnitKind.Harpooner ? "it has no hook" : "it can't throw right now", Act.MendWorst or Act.MendNearest or Act.MendType or Act.MendSame => u.Kind != UnitKind.Medic ? "only medics can mend" : "it can't mend right now",
         Act.RaiseField or Act.LowerField => "only jammers have a field", Act.Shoot or Act.ShootAhead or Act.ShootStraight => "it has nobody to attack", Act.ShootInRange => "it can't shoot", Act.BackToSpot => "a friend is standing in its place", Act.GetInFront => "it's already in the way", _ => "there's nothing to do",
@@ -117,7 +128,7 @@ public sealed partial class World
         string Away(Unit x) => $"{D(Gap(u, x))} away"; bool can;
         switch (r.Do)
         {
-            case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? "none in sight" : $"the nearest is {Away(e)}"); }
+            case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99, r.Type) is { } x && TooFar(u, x) ? "too far from the spot it guards" : "none in sight" : $"the nearest is {Away(e)}"); }
             case Act.AimWithSquad: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is yet" : $"most are on the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
             case Act.AimFarthest: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight" : $"the farthest is {Away(e)}"); }
             case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
@@ -152,7 +163,7 @@ public sealed partial class World
             case Act.BackToSpot: { float d = Vector2.Distance(u.Pos, u.Place); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
             case Act.GetInFront: return t == null ? new(false, "it has no target") : new(t.Vel.LengthSquared() >= 1, t.Vel.LengthSquared() >= 1 ? "it is" : "it isn't going anywhere");
             case Act.AimAttackers: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is" : $"by the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
-            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
+            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? "everyone is too far from the spot it guards" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {AimingAt(u, e)} of the others on it"); }
             case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");
             case Act.LowerField: can = u.Kind == UnitKind.Jammer && u.FieldWanted; return new(can, can ? "it is" : u.Kind != UnitKind.Jammer ? "it has no field" : "it's down already");
         }

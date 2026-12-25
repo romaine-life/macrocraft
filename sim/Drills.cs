@@ -35,7 +35,7 @@ public static partial class Drills
     static Rule R(Act a, params Condition[] w) => new(a, w);
     static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
     static Rule T(Act a, UnitKind t, params Condition[] w) => new(a, w) { Type = t };
-    static Package P(string name, string note, params Rule[] attack) => new() { Name = name, Note = note, Attack = attack.ToList() };
+    static Package P(string name, string note, params Rule[] attack) => new() { Name = name, Note = note, Attack = attack.ToList(), AloneWithin = Package.UsualAlone };
     static Package Reflex(Package p, params Rule[] r) { p.Reflexes.AddRange(r); return p; }
     static Scenario S(string id, string title, float w, float h, Wall[] walls, params Squad[] squads) => new() { Id = "drill-" + id, Title = title, Width = w, Height = h, Walls = walls, Squads = squads.ToList(), TimeLimit = 90, CanEdit = true };
     static Squad Us(UnitKind k, int n, float x, float y) => new(0, k, n, x, y) { Group = 1 };

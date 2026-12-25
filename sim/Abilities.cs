@@ -268,7 +268,7 @@ public sealed partial class World
     Unit? PickCrowd(Unit u)
     {
         Unit? best = null; float bs = float.MinValue; float size = u.S.Splash > 0 ? u.S.Splash : 2;
-        var seen = _seen[u.Team]; for (int i = 0; i < seen.Count; i++) { var e = seen[i]; if (!e.Alive || e.S.Building) continue; float s = CrowdAt(u.Team, i, size) * 2 - Gap(u, e) * 0.4f + (e.Id == u.Target ? 0.8f : 0); if (s > bs) { bs = s; best = e; } }
+        var seen = _seen[u.Team]; for (int i = 0; i < seen.Count; i++) { var e = seen[i]; if (!e.Alive || e.S.Building || TooFar(u, e)) continue; float s = CrowdAt(u.Team, i, size) * 2 - Gap(u, e) * 0.4f + (e.Id == u.Target ? 0.8f : 0); if (s > bs) { bs = s; best = e; } }
         return best;
     }
 

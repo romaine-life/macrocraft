@@ -166,13 +166,12 @@ public static class Skirmish
     {
         Name = "Veteran", Note = "All on one target, always moving between shots, and jumps clear of shells.",
         Attack = { new(Act.AimWeakest), new(Act.BackAway, new Condition(Cond.Reloading)) { Value = 3.5f }, new(Act.Chase, new Condition(Cond.Reloading)) { Value = 2 }, new(Act.Shoot) },
-        LeftAlone = { new(Act.AimWeakest), new(Act.BackAway, new Condition(Cond.Reloading)) { Value = 3.5f }, new(Act.Shoot, new Condition(Cond.EnemyWithin, 8)) },
-        Reflexes = { new(Act.Dodge, new Condition(Cond.ShellComing)) },
+        AloneWithin = 8, Reflexes = { new(Act.Dodge, new Condition(Cond.ShellComing)) },
     };
     /// <summary>Goes for workers and leaves when soldiers turn up.</summary>
     public static Package Raider() => new()
     {
-        Name = "Raider", Note = "Goes for workers first.", Attack = { new(Act.AimType) { Type = UnitKind.Worker }, new(Act.AimWeakest), new(Act.Shoot) }, LeftAlone = { new(Act.AimWeakest), new(Act.Shoot, new Condition(Cond.EnemyWithin, 7)) },
+        Name = "Raider", Note = "Goes for workers first.", Attack = { new(Act.AimType) { Type = UnitKind.Worker }, new(Act.AimWeakest), new(Act.Shoot) }, AloneWithin = 8,
     };
 
     public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Sergeant => "Sound plans and simple packages.", _ => "Better packages and overtime, a look at your base before it decides, and later a captain with a flag." };

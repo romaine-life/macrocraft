@@ -10,6 +10,7 @@ public static class Play
           select 2 | select all             which squads the next steps are for (all at first)
           pack Kite | pack none             give them a package by name, as a hotkey would
           edit Kite attack 2 6              set the number in rule 2 of its Attack part to 6, for everyone who has it (attack, alone, reflex)
+          edit Kite alone within 8          left alone, the same as Attack once an enemy is within 8
           attack 34,16 | move 10,20 | hold | stop
           hunt                              from now on, any idle squad attacks the nearest enemy
           wait 5 | until                    let time pass, or play to the end
@@ -71,6 +72,7 @@ public static class Play
                 case "edit":
                 {
                     var a = arg.Split(' '); if (a.Length < 4) throw new FormatException("edit needs a package, a part, a rule number and a value"); var part = a[^3] switch { "attack" => Part.Attack, "alone" => Part.LeftAlone, "reflex" => Part.Reflexes, var x => throw new FormatException($"No part called {x}") };
+                    if (part == Part.LeftAlone && a[^2] == "within") { Find(string.Join(' ', a[..^3])).Alone(F(a[^1])); break; }
                     var rules = Find(string.Join(' ', a[..^3]))[part]; int n = int.Parse(a[^2]); if (n < 1 || n > rules.Count) throw new FormatException($"That part has {rules.Count} rules"); Number(rules[n - 1], F(a[^1])); break;
                 }
                 case "attack": w.Issue(new(0, OrderKind.Attack, Chosen(), P(arg))); break;

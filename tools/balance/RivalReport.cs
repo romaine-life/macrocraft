@@ -39,7 +39,7 @@ public static class RivalReport
     static string Answer(RivalMatch m, Player p, Tuning t, Random r)
     {
         var s = m.Scenario(); var kinds = m.StageAt(m.Played).Army.Select(a => a.Kind).ToList(); var pool = Packages.Starter(); var tries = new List<(UnitKind K, Package? P)> { (kinds[0], p.For(kinds[0])) };
-        for (int i = 0; i < 20; i++) { var k = kinds[r.Next(kinds.Count)]; var now = p.For(k) ?? Packages.Press(); var v = r.Next(4) == 0 ? pool[r.Next(pool.Count)].Clone() : Genes.Vary(r, now, pool); v.LeftAlone = v.Attack.Select(x => x.Clone()).ToList(); tries.Add((k, v)); }
+        for (int i = 0; i < 20; i++) { var k = kinds[r.Next(kinds.Count)]; var now = p.For(k) ?? Packages.Press(); var v = r.Next(4) == 0 ? pool[r.Next(pool.Count)].Clone() : Genes.Vary(r, now, pool); tries.Add((k, v.Alone(RuleText.Alone.Max))); }
         var got = Runner.Map(tries, x => Enumerable.Range(1, 10).Average(i => 1 - RivalFight.Play(s, t, k => k == x.K ? x.P : p.For(k), m.Theirs.GetValueOrDefault, (ulong)i).Score)); int best = Array.IndexOf(got, got.Max()); p.Now[tries[best].K] = tries[best].P; return best == 0 ? "changes nothing" : $"{tries[best].K}: {string.Join("; ", Genes.Words(tries[best].P!, ""))} ({got[best]:0.00}, was {got[0]:0.00})";
     }
 
@@ -79,7 +79,7 @@ public static class RivalReport
         {
             Rule R(Act a, params Condition[] w) => new(a, w); Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v }; var rl = new Condition(Cond.Reloading);
             var steps = new (string, Rule?)[] { ("stand", null), ("fwd1", V(Act.Chase, 1, rl)), ("fwd3", V(Act.Chase, 3, rl)), ("back2", V(Act.BackAway, 2, rl)), ("back3", V(Act.BackAway, 3, rl)), ("back4.5", V(Act.BackAway, 4.5f, rl)), ("back6", V(Act.BackAway, 6, rl)), ("hold5", R(Act.HoldStill, new Condition(Cond.NoEnemyWithin, 5))) };
-            var ps = (from a in new[] { Act.AimNearest, Act.AimWeakest, Act.AimWithSquad } from st in steps select (N: a.ToString()[3..6] + "/" + st.Item1, P: new Package { Attack = st.Item2 == null ? [R(a), R(Act.Shoot)] : [R(a), st.Item2, R(Act.Shoot)] })).ToList(); foreach (var x in ps) x.P.LeftAlone = x.P.Attack;
+            var ps = (from a in new[] { Act.AimNearest, Act.AimWeakest, Act.AimWithSquad } from st in steps select (N: a.ToString()[3..6] + "/" + st.Item1, P: new Package { Attack = st.Item2 == null ? [R(a), R(Act.Shoot)] : [R(a), st.Item2, R(Act.Shoot)] })).ToList(); foreach (var x in ps) x.P.Alone(RuleText.Alone.Max);
             var m = RivalMatch.Start("rusk"); var s = m.Scenario(); Console.WriteLine("rows win this % against columns, 8 rifles each\n" + new string(' ', 12) + string.Join("", ps.Select(p => $"{p.N[(p.N.IndexOf('/') + 1)..],8}")));
             foreach (var a in ps) { var g = Runner.Map(ps, b => Enumerable.Range(1, 12).Average(i => 1 - RivalFight.Play(s, t, _ => a.P, _ => b.P, (ulong)i).Win)); Console.WriteLine($"{a.N,-12}" + string.Join("", g.Select(v => $"{v * 100,8:0}")) + $"   avg {g.Average() * 100:0}"); }
         }
@@ -92,7 +92,7 @@ public static class RivalReport
                 var p = new Package(); var aim = r.Next(5); if (aim == 0) p.Attack.Add(R(Act.AimNearest)); else if (aim == 1) p.Attack.Add(R(Act.AimWeakest)); else if (aim == 2) { p.Attack.Add(R(Act.AimWithSquad)); p.Attack.Add(R(Act.AimNearest)); } else { p.Attack.Add(new Rule(Act.AimType) { Type = Pick(r, army) }); p.Attack.Add(R(Act.AimWeakest)); }
                 if (r.Next(4) == 0) p.Attack.Add(V(Act.BackAway, 7, C(Cond.HealthBelow, 40))); if (r.Next(5) == 0) p.Attack.Add(R(Act.HoldStill, C(Cond.NoEnemyWithin, Pick(r, 5f, 8)))); if (r.Next(5) == 0) p.Attack.Add(R(Act.Regroup, C(Cond.NoEnemyWithin, 6)));
                 if (k is UnitKind.Rifle or UnitKind.Lobber) { var st = Pick(r, V(Act.Chase, 1, rl), V(Act.Chase, 2.5f, rl), V(Act.BackAway, 3, rl), V(Act.BackAway, 4.5f, rl), V(Act.BackAway, 6, rl), null); if (st != null) p.Attack.Add(st); p.Attack.Add(R(k == UnitKind.Lobber ? Pick(r, Act.ShootAhead, Act.ShootStraight) : Act.Shoot)); } else p.Attack.Add(R(k == UnitKind.Brawler ? Pick(r, Act.Surround, Act.Shoot) : Act.Shoot));
-                if (army.Contains(UnitKind.Lobber) && r.Next(2) == 0) p.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); p.LeftAlone = p.Attack; return p;
+                if (army.Contains(UnitKind.Lobber) && r.Next(2) == 0) p.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return p.Alone(RuleText.Alone.Max);
             }
             const UnitKind Ri = UnitKind.Rifle, Br = UnitKind.Brawler, Lo = UnitKind.Lobber, Ru = UnitKind.Runner, Sh = UnitKind.Shieldbearer;
             foreach (var (g, army) in new (Ground, (UnitKind, int)[])[] { (Ground.Open, [(Ri, 8)]), (Ground.Pillars, [(Ri, 8)]), (Ground.Open, [(Br, 6)]), (Ground.Open, [(Ru, 10)]), (Ground.Open, [(Lo, 4)]), (Ground.Open, [(Ri, 6), (Br, 4)]), (Ground.Open, [(Ri, 6), (Ru, 6)]), (Ground.Open, [(Ri, 6), (Lo, 2)]), (Ground.Open, [(Ri, 6), (Sh, 2)]), (Ground.Open, [(Br, 4), (Lo, 2)]), (Ground.Open, [(Ru, 6), (Lo, 3)]), (Ground.Open, [(Sh, 3), (Lo, 3)]), (Ground.Open, [(Ri, 6), (Br, 4), (Ru, 5)]), (Ground.Open, [(Ri, 6), (Sh, 2), (Lo, 2)]), (Ground.Open, [(Ri, 6), (Lo, 2), (Ru, 5)]), (Ground.Choke, [(Ri, 6), (Sh, 2), (Lo, 2)]) })

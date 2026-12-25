@@ -66,11 +66,42 @@ public sealed class Package
     public string Name { get; set; } = "New package";
     public string Note { get; set; } = "";
     public List<Rule> Attack { get; set; } = new();
+    /// <summary>Only read when the package has Left alone rules of its own.</summary>
     public List<Rule> LeftAlone { get; set; } = new();
+    /// <summary>Left alone, the same as Attack, once an enemy is this close. Zero means it has <see cref="LeftAlone"/> rules of its own instead, as every package saved before this did.</summary>
+    public float AloneWithin { get; set; }
+    /// <summary>How close, unless somebody chose otherwise.</summary>
+    public const float UsualAlone = 6;
+    [JsonIgnore] public bool AloneLikeAttack => AloneWithin > 0;
     public List<Rule> Reflexes { get; set; } = new();
     public List<Rule> this[Part p] => p switch { Part.Attack => Attack, Part.LeftAlone => LeftAlone, _ => Reflexes };
-    public Package Clone() => new() { Name = Name, Note = Note, Attack = Copy(Attack), LeftAlone = Copy(LeftAlone), Reflexes = Copy(Reflexes) };
+    public Package Clone() => new() { Name = Name, Note = Note, Attack = Copy(Attack), LeftAlone = Copy(LeftAlone), AloneWithin = AloneWithin, Reflexes = Copy(Reflexes) };
     static List<Rule> Copy(List<Rule> r) => r.Select(x => x.Clone()).ToList();
+    /// <summary>Left alone, the same as Attack from here on. Without a distance, the last one its own rules mention is kept.</summary>
+    public Package Alone(float within = 0)
+    {
+        if (within <= 0) within = LeftAlone.SelectMany(r => r.When).LastOrDefault(c => c.Kind == Cond.EnemyWithin && c.Type == null)?.Value ?? UsualAlone;
+        AloneWithin = Math.Clamp(within, RuleText.Alone.Min, RuleText.Alone.Max); LeftAlone.Clear(); return this;
+    }
+    /// <summary>Left alone rules of its own from here on. They start as a copy of the Attack rules, so nothing changes until one of them is edited.</summary>
+    public Package AloneByItself()
+    {
+        if (!AloneLikeAttack) return this; LeftAlone = Copy(Attack); foreach (var r in LeftAlone) if (!r.IsAim && r.Do != Act.BackAway) r.When.Add(new(Cond.EnemyWithin, AloneWithin)); AloneWithin = 0; return this;
+    }
+    /// <summary>
+    /// Packages used to write the Attack rules out twice, the second time with "any enemy is within" added here and there. Those become
+    /// "the same as Attack", so that each number is there once. Left alone rules that say anything else are left as they are.
+    /// </summary>
+    public Package JoinUp()
+    {
+        if (AloneLikeAttack || Attack.Count == 0 || LeftAlone.Count != Attack.Count) return this; float within = 0;
+        for (int i = 0; i < Attack.Count; i++)
+        {
+            Rule a = Attack[i], b = LeftAlone[i]; var extra = b.When.Count == a.When.Count + 1 ? b.When[^1] : null; if (extra is { } x && (x.Kind != Cond.EnemyWithin || x.Type != null || (within != 0 && within != x.Value))) return this;
+            if (extra != null) within = extra.Value; if (a.Do != b.Do || a.Value != b.Value || a.Type != b.Type || a.For != b.For || a.On != b.On || b.When.Count - a.When.Count is not (0 or 1) || !a.When.Zip(b.When).All(z => z.First.Kind == z.Second.Kind && z.First.Value == z.Second.Value && z.First.Within == z.Second.Within && z.First.Type == z.Second.Type)) return this;
+        }
+        return Alone(within == 0 ? RuleText.Alone.Max : within);
+    }
 
     public string ToJson() => JsonSerializer.Serialize(this, OptAll);
     static readonly JsonSerializerOptions OptAll = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
@@ -78,7 +109,7 @@ public sealed class Package
     /// <summary>Reads what it can. A package written by another version, with a rule this one does not have, is handed back untouched.</summary>
     public static (List<Package> Read, List<string> Unread) ReadAll(IEnumerable<string> all)
     {
-        var ok = new List<Package>(); var bad = new List<string>(); foreach (string s in all) try { ok.Add(FromJson(s)); } catch (JsonException) { bad.Add(s); } return (ok, bad);
+        var ok = new List<Package>(); var bad = new List<string>(); foreach (string s in all) try { ok.Add(s.Contains(nameof(AloneWithin)) ? FromJson(s) : FromJson(s).JoinUp()); } catch (JsonException) { bad.Add(s); } return (ok, bad);
     }
 }
 
@@ -97,6 +128,10 @@ public static class RuleText
     }
     /// <summary><see cref="Said"/> is the condition that says the same, so it is not repeated when the player has written it.</summary>
     public sealed record Need(string Text, Cond? Said = null);
+
+    /// <summary>The one line that stands for a whole Left alone part.</summary>
+    public static readonly Info Alone = new("The same as Attack, once an enemy is within {v}.", 1, 14, 0.25f, Package.UsualAlone);
+    public static string DescribeAlone(Package p) => Fill(Alone.Text, p.AloneWithin, 0, null);
 
     public static readonly Dictionary<Cond, Info> Conds = new()
     {

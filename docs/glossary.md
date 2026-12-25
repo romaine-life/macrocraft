@@ -9,7 +9,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Macro**: big-picture play: economy, production, build order, army composition.
 - **Micro**: fine control of individual units in combat.
 - **Stutter-step / flicker-shot**: moving between shots and stopping only for the instant the weapon is ready, so you lose as little movement as possible.
-- **Package**: a unit's program, in three parts: *Attack* (what the attack command means), *Left alone* (what it does with no orders) and *Reflexes* (what may interrupt anything, even a move).
+- **Package**: a unit's program, in three parts: *Attack* (what the attack command means), *Left alone* (what it does with no orders: nearly always the same as Attack once an enemy is close enough, sometimes rules of its own) and *Reflexes* (what may interrupt anything, even a move).
 - **Rule**: one line of a package: conditions, then an action. The first rule that can act wins.
 - **Aim rule / Do rule**: an aim rule picks the target and lets later rules decide what to do about it; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Manual**: no package. The unit does only what it is told, plus shooting what comes near.
@@ -147,3 +147,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Stroke**: what a package key sounds like at once: the old thud, struck on a field drum. The call follows it.
 - **Low horn**: a second, deeper note under a call, for a package that keeps to a place. It comes in late if the squad seldom goes back there.
 - **Broken off** (of a call): begun like any other and cut short. That is manual.
+- **Post**: the spot where a unit stopped when it ran out of orders. Left alone, it guards that spot: it goes after enemies a short way and walks back. Stop, or arriving somewhere, makes a new post.
+- **Awake** (of a unit left alone): somebody has come close enough for it to act, or has hit it. How close is the one number in "The same as Attack, once an enemy is within 6".
+- **Separate rules**: a Left alone list of its own, for the few packages that do something else when nobody commands them, such as Bulwark.
+- **Come looking**: when nobody on either side has moved or fired for eight seconds, the enemies who came to attack set out for your nearest unit.

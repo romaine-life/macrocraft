@@ -41,7 +41,7 @@ public partial class WhyPanel : PanelContainer
         v.AddChild(Ui.Label(th.Doing, 18, Ui.Accent, true)); if (th.TargetIs != "" && th.Follow >= 0) v.AddChild(Ui.Label($"Aiming at the {th.TargetIs}.", 17, null, true)); if (th.Package is not { } p) return; v.AddChild(Ui.Label(p.Name, 17, Ui.Dim));
         foreach (var part in new[] { Part.Reflexes, Part.Attack, Part.LeftAlone })
         {
-            if (p[part].Count == 0 || (part != Part.Reflexes && part != th.Reading)) continue; v.AddChild(new HSeparator()); v.AddChild(Ui.Label(RuleGuide.PartTitle(part), 19));
+            if (p[part].Count == 0 || (part != Part.Reflexes && part != th.Reading)) continue; v.AddChild(new HSeparator()); v.AddChild(Ui.Label(part == Part.Attack && th.AloneWithin > 0 ? "Left alone, the same as Attack" : RuleGuide.PartTitle(part), 19));
             for (int i = 0; i < p[part].Count; i++)
             {
                 var r = p[part][i]; var t = th[part][i]; bool hot = t.Verdict is Verdict.Followed or Verdict.Picked; v.AddChild(Ui.Label($"{i + 1}. {RuleText.Describe(p[part], i)}", 17, t.Verdict == Verdict.Off ? Ui.Dim : hot ? Ui.Accent : Ui.Text, true));

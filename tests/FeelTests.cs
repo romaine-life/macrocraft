@@ -56,8 +56,8 @@ public class StoryTests(ITestOutputHelper log)
 
     [Fact] public void SaysSoWhenASquadStoodStillUnderFire()
     {
-        // One lobber shells them from farther away than they look for a fight on their own, and nobody tells them to do anything about it.
-        var t = new Tuning(); var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 6, 14, 15) { Group = 1 }, new(1, UnitKind.Lobber, 1, 14 + t[UnitKind.Lobber].Range + 1.5f, 15) { Attack = new(14, 15), Package = Packages.Straight() } } }, _ => { });
+        // One lobber shells them from farther away than they can shoot, and they were told to hold their ground. With no orders at all they would go after it.
+        var t = new Tuning(); var (s, _, w) = Play(new() { Squads = { new(0, UnitKind.Rifle, 6, 14, 15) { Group = 1 }, new(1, UnitKind.Lobber, 1, 14 + t[UnitKind.Lobber].Range + 1.5f, 15) { Attack = new(14, 15), Package = Packages.Straight() } } }, w => w.Issue(new(0, OrderKind.Hold, Mine(w))));
         Assert.Equal(1, w.Winner); Assert.Contains("stood still for", s.Lines[0]); Assert.Contains("without firing back", s.Lines[0]);
     }
     [Fact] public void SaysSoWhenThePackageOnlyEverRan()
@@ -77,7 +77,8 @@ public class StoryTests(ITestOutputHelper log)
     }
     [Fact] public void NamesTheSquadThatNeverFoughtIfItWasNeeded()
     {
-        (Story, World) With(int brawlers) { var (s, _, w) = Play(new() { TimeLimit = 60, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 8, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, brawlers, 40, 15) { Attack = new(28, 15) } } }, _ => { }); return (s, w); }
+        // Over before the brawlers, with nobody left in sight, would come looking for the other squad.
+        (Story, World) With(int brawlers) { var (s, _, w) = Play(new() { TimeLimit = 20, Width = 60, Squads = { new(0, UnitKind.Rifle, 3, 30, 15) { Group = 1 }, new(0, UnitKind.Rifle, 8, 4, 28) { Group = 2 }, new(1, UnitKind.Brawler, brawlers, 40, 15) { Attack = new(28, 15) } } }, _ => { }); return (s, w); }
         var (s, w) = With(3); Assert.Equal(1, w.Winner); Assert.Contains(s.Lines, l => l == "Squad 2 never attacked anything."); Assert.Equal(0, s.Squads[1].Shots);
         // Against a crowd that would have beaten everybody, it made no difference.
         (s, w) = With(20); Assert.Equal(1, w.Winner); Assert.DoesNotContain(s.Lines, l => l.Contains("Squad 2 never"));

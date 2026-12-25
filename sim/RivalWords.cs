@@ -101,7 +101,7 @@ public static class RivalWords
     /// <summary>What the player changed between two rounds, by the names of their own packages. Empty if nothing.</summary>
     public static string Yours(Dictionary<UnitKind, Package?> was, Dictionary<UnitKind, Package?> now, Func<UnitKind, bool> one)
     {
-        static string All(Package p) => string.Join("|", p.Attack.Concat(p.LeftAlone).Concat(p.Reflexes).Select(RuleText.Describe)); var l = new List<string>();
+        static string All(Package p) => string.Join("|", p.Attack.Concat(p.LeftAlone).Concat(p.Reflexes).Select(RuleText.Describe)) + p.AloneWithin; var l = new List<string>();
         foreach (var (k, p) in now.OrderBy(x => x.Key)) if (was.TryGetValue(k, out var old)) if (p == null) { if (old != null) l.Add($"ran your {Name(k, one(k))} by hand"); } else if (old == null) l.Add($"gave your {Name(k, one(k))} {p.Name}"); else if (All(old) != All(p)) l.Add(old.Name == p.Name ? $"edited {p.Name}" : $"gave your {Name(k, one(k))} {p.Name} instead of {old.Name}");
         return l.Count == 0 ? "" : $"You {List(l.Distinct().ToList())}.";
     }

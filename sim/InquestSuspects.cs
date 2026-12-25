@@ -150,7 +150,8 @@ public sealed partial class Inquest
         foreach (var g in a.Ran.Where(x => x.Key.Rule < p[x.Key.Part].Count).GroupBy(x => RuleText.Describe(p[x.Key.Part][x.Key.Rule])))
         {
             int ran = g.Sum(x => x.Value); var at = g.Select(x => x.Key).ToList(); var r = p[at[0].Part][at[0].Rule]; if (r.IsAim || r.Do is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.Continue or Act.Dodge or Act.Sidestep || ran < .03f * a.Ticks) continue;
-            string part = (at.Any(x => x.Part == Part.Attack), at.Any(x => x.Part == Part.LeftAlone)) switch { (true, false) => $"While attacking, {low}", (false, true) => $"While left alone, {low}", _ => pack }, share = Fight(Math.Min(1, ran / (float)Math.Max(1, a.Ticks))); string them = band >= 0 ? The(f, tag, band) : "them";
+            // With one list for both, the part does not tell whether it was attacking or left alone, so nothing is said about that.
+            string part = p.AloneLikeAttack ? pack : (at.Any(x => x.Part == Part.Attack), at.Any(x => x.Part == Part.LeftAlone)) switch { (true, false) => $"While attacking, {low}", (false, true) => $"While left alone, {low}", _ => pack }, share = Fight(Math.Min(1, ran / (float)Math.Max(1, a.Ticks))); string them = band >= 0 ? The(f, tag, band) : "them";
             Change Set(float v) => to(q => Edit(q, c => { foreach (var x in at) c[x.Part][x.Rule].Value = v; }), 0); Change off = to(q => Edit(q, c => { foreach (var x in at) c[x.Part][x.Rule].On = false; }), 0);
             if (r.Do == Act.BackAway)
             {

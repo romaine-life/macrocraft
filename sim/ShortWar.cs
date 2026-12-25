@@ -117,6 +117,6 @@ public static class WarRules
         var p = new Package { Name = name }; foreach (var r in Sort(held)) (IsReflex(r) ? p.Reflexes : p.Attack).Add(r.Clone());
         // Under a rule that takes every case the plain one would never be reached, so it isn't shown.
         int aims = p.Attack.Count(r => r.IsAim); if (!p.Attack.Any(r => r.IsAim && RuleText.Closes(r))) p.Attack.Insert(aims, new(Act.AimNearest)); if (!p.Attack.Any(r => !r.IsAim && RuleText.Closes(r))) p.Attack.Add(new(Act.Shoot));
-        p.LeftAlone = p.Attack.Select(r => r.Clone()).ToList(); return p;
+        return p.Alone(RuleText.Alone.Max);
     }
 }

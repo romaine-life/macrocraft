@@ -83,7 +83,7 @@ public static class RuleGuide
     public static string PartHelp(Part p) => p switch
     {
         Part.Attack => "What the unit does when you tell it to attack.",
-        Part.LeftAlone => "What it does when it has no orders and sees an enemy.",
+        Part.LeftAlone => "With no orders it guards the spot where it stopped. It goes after whoever comes close or hits it, a short way, then walks back.",
         _ => "Checked first, always, even while you are moving the unit yourself. Leave empty to stay in full control.",
     };
 }

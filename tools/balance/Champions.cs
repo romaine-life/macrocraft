@@ -11,7 +11,7 @@ public static class Champions
     static Rule R(Act a, params Condition[] w) => new(a, w);
     static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
     static Rule T(Act a, UnitKind t, params Condition[] w) => new(a, w) { Type = t };
-    static Package P(string name, Rule[] reflexes, params Rule[] attack) => new() { Name = name, Attack = attack.ToList(), Reflexes = reflexes.ToList() };
+    static Package P(string name, Rule[] reflexes, params Rule[] attack) => new() { Name = name, Attack = attack.ToList(), AloneWithin = Package.UsualAlone, Reflexes = reflexes.ToList() };
     static Condition Reload => C(Cond.Reloading);
     static Condition Shell => C(Cond.ShellComing);
     static Condition Near(UnitKind k, float d) => C(Cond.EnemyWithin, d, k);

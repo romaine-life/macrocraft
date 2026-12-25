@@ -211,7 +211,7 @@ public static class Rivals
     static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
     static Rule R(Act a, params Condition[] w) => new(a, w);
     static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
-    static Package P(string name, params Rule[] r) => new() { Name = name, Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
+    static Package P(string name, params Rule[] r) => new() { Name = name, Attack = r.ToList(), AloneWithin = RuleText.Alone.Max };
     static readonly Condition Reload = C(Cond.Reloading);
 
     public static RivalPerson Get(string id) => All.First(r => r.Id == id);

@@ -6,8 +6,10 @@ public sealed class Sweep
     /// <summary>Which number: a rule's own (Cond is -1) or one of a condition's.</summary>
     public readonly record struct Spot(Part Part, int Rule, int Cond = -1, bool Within = false)
     {
-        public void Set(Package p, float v) { var r = p[Part][Rule]; if (Cond < 0) r.Value = v; else if (Within) r.When[Cond].Within = v; else r.When[Cond].Value = v; }
-        public float Get(Package p) { var r = p[Part][Rule]; return Cond < 0 ? r.Value : Within ? r.When[Cond].Within : r.When[Cond].Value; }
+        /// <summary>How close an enemy comes before a unit left alone does the same as on Attack.</summary>
+        public static readonly Spot Alone = new(Part.LeftAlone, -1);
+        public void Set(Package p, float v) { if (Rule < 0) { p.AloneWithin = v; return; } var r = p[Part][Rule]; if (Cond < 0) r.Value = v; else if (Within) r.When[Cond].Within = v; else r.When[Cond].Value = v; }
+        public float Get(Package p) { if (Rule < 0) return p.AloneWithin; var r = p[Part][Rule]; return Cond < 0 ? r.Value : Within ? r.When[Cond].Within : r.When[Cond].Value; }
     }
     public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; readonly CancellationTokenSource _stop = new(); int _done; public Task Work { get; }
     public int Done => Volatile.Read(ref _done); public int Total => Values.Length * Runs; public bool Finished => Work.IsCompletedSuccessfully; public Exception? Error => Work.IsFaulted ? Work.Exception?.GetBaseException() : null;

@@ -115,7 +115,7 @@ public static class Search
         return p;
     }
 
-    static Package P(string name, params Rule[] r) => new() { Name = name, Attack = r.ToList() };
+    static Package P(string name, params Rule[] r) => new() { Name = name, Attack = r.ToList(), AloneWithin = Package.UsualAlone };
     /// <summary>The plain ideas every fight should pull between, stripped to their simplest form.</summary>
     static List<Package> Ideas()
     {

@@ -23,6 +23,7 @@ public partial class TipPanel : Drawn
         foreach (string s in t.Body.Split('\n')) if (s != "") Put(s, 17, Ui.Text);
         if (t.Rules is { } p) foreach (var part in Enum.GetValues<Part>())
         {
+            if (part == Part.LeftAlone && p.AloneLikeAttack) { Put(RuleGuide.PartTitle(part), 16, B.Tint(p), 0, 6); Put(RuleText.DescribeAlone(p), 16, Grid.Soft, 12); continue; }
             if (p[part].All(r => !r.On)) continue; Put(RuleGuide.PartTitle(part), 16, B.Tint(p), 0, 6); bool first = true;
             foreach (var r in p[part]) if (r.On) { string s = RuleText.Describe(r); if (!r.IsAim && first && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; first &= r.IsAim; Put(s, 16, Grid.Soft, 12); }
         }

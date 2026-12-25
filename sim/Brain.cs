@@ -6,7 +6,7 @@ public sealed partial class World
 {
     void Decide(Unit u)
     {
-        var near = NearestSeen(u, u.S.Sight + 2);
+        var near = NearestSeen(u, u.S.Sight + 2); StandGuard(u);
         if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
         Notice(u, near);
         Watching?.Invoke(u, near);
@@ -20,7 +20,7 @@ public sealed partial class World
         {
             if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
             if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); return; }
-            if (u.Keeping != null && StillAt(u)) return;
+            if (u.Keeping != null && StillAt(u)) { StayNear(u); return; }
             if (near != null)
             {
                 if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
@@ -29,10 +29,10 @@ public sealed partial class World
                     if (u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) { Finish(u); if (!ReferenceEquals(u.Package, p)) return; }
                     if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit && Run(u, p.Attack, Part.Attack, false)) return;
                 }
-                else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && p.LeftAlone.Count > 0 && Run(u, p.LeftAlone, Part.LeftAlone, false)) return;
+                else if (u.Order.Kind == OrderKind.Idle && u.Job == 0 && Alone(u, p, !u.Roused)) return;
             }
             // With nobody in sight, only the rules that look elsewhere count: at its spot, its base, its friends and the other squads.
-            else if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit ? SeesFar(p.Attack) && Run(u, p.Attack, Part.Attack, false, true) : u.Order.Kind == OrderKind.Idle && u.Job == 0 && SeesFar(p.LeftAlone) && Run(u, p.LeftAlone, Part.LeftAlone, false, true)) return;
+            else if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit ? SeesFar(p.Attack) && Run(u, p.Attack, Part.Attack, false, true) : u.Order.Kind == OrderKind.Idle && u.Job == 0 && Alone(u, p, true)) return;
         }
         else if (aiming) return;
         if (OwnTrade(u)) return;
@@ -57,22 +57,22 @@ public sealed partial class World
             default:
             {
                 if (u.Job != 0 || u.Kind == UnitKind.Worker) break;
-                var t = Keep(u) ?? PickDefault(u, MathF.Max(T.AutoAcquire, u.S.Range));
-                if (t != null && Vector2.Distance(u.Pos, u.Start) < 1000) Engage(u, t);
+                StandGuard(u); var t = u.Roused ? Keep(u) ?? PickDefault(u, MathF.Max(Stung(u) ? u.S.Sight : Notices(u), u.S.Range)) : null;
+                if (t != null) Engage(u, t); else GoBack(u);
                 break;
             }
         }
     }
 
     /// <summary>Without a package, a unit sticks to a target it can reach.</summary>
-    Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && Sees(u, t) && !t.S.Building ? t : null; }
+    Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && Sees(u, t) && !t.S.Building && !TooFar(u, t) ? t : null; }
 
     Unit? PickDefault(Unit u, float within)
     {
         Unit? best = null; float bs = float.MaxValue; var seen = _seen[u.Team]; var gaps = Gaps(u);
         for (int i = 0; i < gaps.Length; i++)
         {
-            float d = gaps[i]; if (d > within) continue; var e = seen[i]; if (!e.Alive) continue;
+            float d = gaps[i]; if (d > within) continue; var e = seen[i]; if (!e.Alive || TooFar(u, e)) continue;
             float s = d + (e.S.Building && !e.Fights ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
         }
         return best;
@@ -96,7 +96,7 @@ public sealed partial class World
     {
         Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null;
         bool aimed = target != null;
-        target ??= Get(u.Target) is { } k && k.Team != u.Team && Sees(u, k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
+        target ??= Handy(u);
         for (int i = 0; i < rules.Count; i++)
         {
             var r = rules[i]; if (!r.On || (far && !SeesFar(r))) continue;
@@ -180,7 +180,7 @@ public sealed partial class World
             Unit? top = null; int tn = 0; var those = _seen[u.Team]; var gap = Gaps(u); var hunters = Hunters(u, 10);
             for (int i = 0; i < gap.Length; i++)
             {
-                if (gap[i] > u.S.Range + 2) continue; var e = those[i]; if (!e.Alive) continue; int n = hunters[e.Id];
+                if (gap[i] > u.S.Range + 2) continue; var e = those[i]; if (!e.Alive || TooFar(u, e)) continue; int n = hunters[e.Id];
                 if (n > tn || (n == tn && top != null && e.Id < top.Id)) { tn = n; top = e; }
             }
             WipeHunters(u, 10); return tn > 0 ? top : null;
@@ -188,7 +188,7 @@ public sealed partial class World
         Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f; var seen = _seen[u.Team]; var gaps = Gaps(u);
         for (int i = 0; i < gaps.Length; i++)
         {
-            var e = seen[i]; if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind)) continue; float d = gaps[i], s;
+            var e = seen[i]; if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind) || TooFar(u, e)) continue; float d = gaps[i], s;
             // Prefer what can be hit now; only look farther when nothing is in reach.
             float far = d > reach ? 100 + d * 10 : 0;
             switch (r.Do)

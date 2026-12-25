@@ -164,7 +164,7 @@ public sealed class RivalMind
     static Package Make(IEnumerable<Rule> r, bool dodge = false) { var p = new Package { Name = "You", Attack = r.ToList() }; if (dodge) p.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return Settle(p); }
     static Package Plain(UnitKind k) => Special(k) ? Settle(Packages.Usual(k, false)) : Make([R(Act.AimNearest), R(k == UnitKind.Lobber ? Act.ShootStraight : Act.Shoot)]);
     /// <summary>Left alone, their units do the same as when attacking.</summary>
-    static Package Settle(Package p) { p.LeftAlone = p.Attack.Select(r => r.Clone()).ToList(); return p; }
+    static Package Settle(Package p) => p.Alone(RuleText.Alone.Max);
 
     float Came(Dictionary<UnitKind, Habit> seen) => _army.Where(seen.ContainsKey).Select(k => seen[k].Came).DefaultIfEmpty(Habit.Unsure).Average();
     Copied Imitate(Dictionary<UnitKind, Habit> seen, Dictionary<UnitKind, Package> theirs)

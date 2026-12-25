@@ -18,7 +18,7 @@ public static class PackagePicker
         }
         Button One(Package p, string help, bool fresh = false) { var b = Modal.Choice(p.Name, help, () => { Profile.Seen(p); Done(p); }, p.Name == now?.Name, fresh: fresh); b.TooltipText = Text(p); if (fresh) b.MouseEntered += () => Profile.Seen(p); return b; }
         var mine = Col("Yours"); if (extra is { } x) { var b = Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go!(); }); mine.AddChild(b); if (x.Go == null) { b.Disabled = true; b.Modulate = new(1, 1, 1, .6f); } }
-        mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); mine.AddChild(Modal.Choice("+ Paste a package", "From text that someone sent you.", () => ShareCard.Paste(host, Done), false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
+        mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) }, AloneWithin = Package.UsualAlone }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); mine.AddChild(Modal.Choice("+ Paste a package", "From text that someone sent you.", () => ShareCard.Paste(host, Done), false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
         // What belongs to the place this was opened from always stands here, and so does whatever is chosen now.
         var shelf = Profile.Shelf; var foes = shelf.Foes(); var game = shelf.Game(); var near = (here ?? []).Concat(now != null && !Profile.Mine.Contains(now) ? [now] : []).DistinctBy(p => p.Name).Where(p => foes.All(k => k.P.Name != p.Name) && Profile.Mine.All(k => k.Name != p.Name)).ToList();
         var ship = Col("From the game"); foreach (var p in near) ship.AddChild(One(p, p.Note)); foreach (var g in game.Where(g => near.All(p => p.Name != g.P.Name) && foes.All(k => k.P.Name != g.P.Name))) ship.AddChild(One(g.P, g.Says, g.New)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null)); if (shelf.MoreToFind() is not "" and var more) ship.AddChild(Ui.Label(more, 17, Ui.Dim, true));
@@ -31,6 +31,7 @@ public static class PackagePicker
     {
         foreach (var part in Enum.GetValues<Part>())
         {
+            if (part == Part.LeftAlone && p.AloneLikeAttack) { v.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); v.AddChild(Ui.Label(RuleText.DescribeAlone(p), 18, null, true)); continue; }
             if (p[part].All(r => !r.On)) continue; v.AddChild(Skin.Cap(RuleGuide.PartTitle(part))); int n = 0;
             for (int i = 0; i < p[part].Count; i++) if (p[part][i] is { On: true } r) v.AddChild(Ui.Label($"{++n}.  {RuleText.Describe(p[part], i)}", 18, r.IsAim ? PackageEditor.AimTint : null, true));
         }
@@ -38,7 +39,7 @@ public static class PackagePicker
     }
 
     /// <summary>The whole package as plain sentences, for a tooltip.</summary>
-    public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0).Select(x => RuleGuide.PartTitle(x) + "\n" + string.Join("\n", Enumerable.Range(0, p[x].Count).Where(i => p[x][i].On).Select(i => RuleText.Describe(p[x], i)))));
+    public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0 || x == Part.LeftAlone && p.AloneLikeAttack).Select(x => RuleGuide.PartTitle(x) + "\n" + (x == Part.LeftAlone && p.AloneLikeAttack ? RuleText.DescribeAlone(p) : string.Join("\n", Enumerable.Range(0, p[x].Count).Where(i => p[x][i].On).Select(i => RuleText.Describe(p[x], i))))));
     public static void Read(Node host, Package p, string? useText = null, Action? use = null)
     {
         var m = new Modal(p.Name, p.Note, 760); var v = new VBoxContainer(); Lines(v, p); m.Tall(v);

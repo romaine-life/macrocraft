@@ -87,7 +87,7 @@ public sealed partial class World
             var (t, s, ids) = _waves[i]; if (t > Tick) continue;
             _waves.RemoveAt(i--);
             if (ids == null) Arrive(s);
-            else Apply(new(s.Team, OrderKind.Attack, ids, s.Attack!.Value));
+            else { Apply(new(s.Team, OrderKind.Attack, ids, s.Attack!.Value)); if (s.Team == 1) _sent.UnionWith(ids); }
         }
         MoreComing = _waves.Any(x => x.Units == null && x.S.Team == 1);
     }

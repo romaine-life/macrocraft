@@ -68,7 +68,7 @@ public partial class PackageEditor : VBoxContainer
     }
     /// <summary>Replaces the rules, as one step that can be undone.</summary>
     public void Restore(Package other) => Edit(p => { string n = p.Name; Overwrite(p, other); p.Name = n; });
-    static void Overwrite(Package p, Package from) { p.Name = from.Name; p.Note = from.Note; foreach (var part in Enum.GetValues<Part>()) { p[part].Clear(); p[part].AddRange(from[part].Select(r => r.Clone())); } }
+    static void Overwrite(Package p, Package from) { p.Name = from.Name; p.Note = from.Note; foreach (var part in Enum.GetValues<Part>()) { p[part].Clear(); p[part].AddRange(from[part].Select(r => r.Clone())); } p.AloneWithin = from.AloneWithin; }
     static string Mine(string n) => FreeName(n.StartsWith("My ") ? n : "My " + char.ToLowerInvariant(n[0]) + n[1..]);
     public static string FreeName(string want, Package? self = null)
     {
@@ -127,15 +127,15 @@ public partial class PackageEditor : VBoxContainer
     void Section(Part part)
     {
         var list = P![part]; var top = new VBoxContainer(); top.AddThemeConstantOverride("separation", 0); _rules.AddChild(new Control { CustomMinimumSize = new(0, 6) }); _rules.AddChild(new HSeparator()); _rules.AddChild(top.With(Ui.Label(RuleGuide.PartTitle(part), 23), Ui.Label(RuleGuide.PartHelp(part), 17, Ui.Dim, true)));
+        if (part == Part.LeftAlone && P.AloneLikeAttack) { AloneLine(); return; }
         for (int i = 0; i < list.Count; i++)
         {
             var c = new Card(this, part, i, list[i], RuleText.Lead(list, i), RuleText.Reached(list, i) ? "" : list[i].IsAim ? "Never used: an Aim rule above always finds a target." : "Never reached: a rule above always goes ahead.", Slips.Of(P!, part, i, For, Profile.Tuning)); _rules.AddChild(c); _cards[(part, i)] = c;
         }
         var add = new HBoxContainer(); if (part != Part.Reflexes) add.AddChild(Add("+ Aim rule", AimTint, () => Pick(RuleGuide.Aims, "Which target?", null, a => Kind(a, (asked, t) => Insert(part, a, asked, t))))); add.AddChild(Add("+ Do rule", DoTint, () => Pick(RuleGuide.Actions, "What should the unit do?", null, a => Kind(a, (asked, t) => Insert(part, a, asked, t)))));
-        if (part == Part.LeftAlone && P.Attack.Count > 0 && !Same(list, P.Attack)) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => { p.LeftAlone.Clear(); p.LeftAlone.AddRange(p.Attack.Select(r => r.Clone())); }))); _rules.AddChild(add);
+        if (part == Part.LeftAlone) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => p.Alone()))); _rules.AddChild(add);
         if (list.Count == 0) add.AddChild(Ui.Label(part == Part.Attack ? "Empty: it just walks up and fights." : part == Part.LeftAlone ? "Empty: it fights whoever comes close." : "Empty.", 17, Ui.Dim, true).Fill());
     }
-    static bool Same(List<Rule> a, List<Rule> b) => a.Select(r => (r.On, RuleText.Describe(r))).SequenceEqual(b.Select(r => (r.On, RuleText.Describe(r))));
     static Button Add(string s, Color c, Action a) { var b = Ui.Btn(s, a, 17); b.AddThemeColorOverride("font_color", c); return b; }
 
     void Insert(Part part, Act a, bool asked, UnitKind? kind) => Edit(p =>

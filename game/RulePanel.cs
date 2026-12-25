@@ -12,7 +12,7 @@ public partial class RulePanel : Drawn
 
     public void Tick(float dt, TipPanel tip)
     {
-        B.SpotRulers.Clear(); if (tip.Reading is { } read) Ruler(read, Enum.GetValues<Part>().SelectMany(x => read[x]).Where(r => r.On));
+        B.SpotRulers.Clear(); if (tip.Reading is { } read) { Ruler(read, Enum.GetValues<Part>().SelectMany(x => read[x]).Where(r => r.On)); if (read.AloneLikeAttack) B.Rulers.Add((read.AloneWithin, B.Tint(read))); }
         var us = _us; us.Clear(); if (B.Started && (!B.Over || B.Replaying) && !WhyPanel.Showing && !tip.Visible) foreach (var u in B.Now.Units) if (u.Package != null && B.Sel.Contains(u.Id) && !u.Kind.IsBuilding() && (B.Kind == null || u.Kind == B.Kind) && (u.Team == 0 || B.Replaying)) us.Add(u); Visible = us.Count > 0; if (!Visible) return;
         Tally(us, _runs); var p = _runs[0].P!; var top = _top; top.Clear(); foreach (var u in us) if (u.Package!.Name == p.Name) top.Add(u); if (!ReferenceEquals(p, _was)) { _was = p; _share.Clear(); _part = Part.Attack; }
         // Show the part most of them are in. When nobody is following a rule, go by what they were told.
@@ -20,6 +20,8 @@ public partial class RulePanel : Drawn
         _title = p.Name; _tint = B.Tint(p); _others = us.Count - top.Count; bool close = Words.Close(top[0].Kind, B.World.T); _reach = close || B.World.T[top[0].Kind].Damage <= 0 ? 0 : B.World.T[top[0].Kind].Range;
         bool off = AbilityBar.Off(top), moving = top.Count(u => u.Order == OrderKind.Move) * 2 > top.Count, holding = top.Count(u => u.Order == OrderKind.Hold) * 2 > top.Count; _count = off ? Counting.None : moving || holding ? Counting.Reflexes : Counting.All;
         _state = off ? "switched off by a jammer" : moving ? "moving, so only reflexes count" : holding ? "holding, so only reflexes count" : top.Count(u => u.Order == OrderKind.Ability) * 2 > top.Count ? top[0].Kind == UnitKind.Keg ? "sent where you pointed" : "staying with the friend you chose" : _part == Part.Attack ? "attacking" : top.All(u => u.Rule < 0) ? "left alone, nothing near" : "left alone";
+        // Left alone it may be following the very same rules. They are listed once, and the line above says which it is.
+        if (p.AloneLikeAttack && !off) { _part = Part.Attack; if (top.Count(u => u.Order == OrderKind.Idle) * 2 > top.Count) _state = top.All(u => u.Rule < 0) ? $"left alone, nobody within {NumberChip.Text(p.AloneWithin)}" : "left alone"; }
         _rows.Clear(); foreach (var part in new[] { Part.Reflexes, _part }) for (int i = 0; i < p[part].Count; i++)
         {
             var r = p[part][i]; if (!r.On) continue; int n = top.Count(u => u.Part == part && u.Rule >= 0 && (r.IsAim ? u.Aim == i : u.Rule == i)); float now = n / (float)top.Count, was = _share.GetValueOrDefault((part, i));

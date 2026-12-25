@@ -6,11 +6,11 @@ public static class Solutions
     static Rule R(Act a, params Condition[] w) => new(a, w);
     static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
     static Rule T(Act a, UnitKind k, params Condition[] w) => new(a, w) { Type = k };
-    static Package P(params Rule[] r) => new() { Name = "Answer", Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
+    static Package P(params Rule[] r) => new() { Name = "Answer", Attack = r.ToList(), AloneWithin = Package.UsualAlone };
     static Package WithReflex(Package p, params Rule[] r) { p = p.Clone(); p.Reflexes = r.ToList(); return p; }
 
     static readonly Package Flankers = P(T(Act.AimType, UnitKind.Rifle), R(Act.Shoot));
-    static readonly Package AntiShield = P(R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot));
+    static readonly Package AntiShield = P(R(Act.AimNearest), V(Act.BackAway, 5, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Forward = P(R(Act.AimNearest), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package RiflesFirst = P(T(Act.AimType, UnitKind.Rifle), V(Act.Chase, 1.5f, C(Cond.Reloading)), V(Act.BackAway, 1.5f, C(Cond.Reloading)), R(Act.Shoot));
     static readonly Package Lobbed = P(T(Act.AimType, UnitKind.Lobber), V(Act.Chase, 1f, C(Cond.Reloading)), R(Act.Shoot));
@@ -31,7 +31,7 @@ public static class Solutions
         ["two-fronts"] = [new(0, 1, Packages.Kite()), new(0, 2, Packages.Guard())],
         ["change-of-plan"] = [new(0, 1, Packages.Kite()), new(17, 1, Packages.Press()), new(34, 1, StandForRunners)],
         ["short-leash"] = [new(0, 1, Packages.Guard())],
-        ["pick-your-target"] = [new(0, 1, RiflesFirst, new(24, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(6.5f, 2, Flankers, new(41, 18))],
+        ["pick-your-target"] = [new(0, 1, RiflesFirst, new(24, 17)), new(0, 2, Flankers, Move: new(34, 31)), new(5.75f, 2, Flankers, new(41, 18))],
         ["the-bet"] = [new(0, 1, WithReflex(Lobbed, R(Act.Dodge, C(Cond.ShellComing), C(Cond.EnemyAimedStraightInARow, 1))))],
         ["stop-running"] = [new(0, 1, WithReflex(RunnersFirst, R(Act.Dodge)))],
         ["false-face"] = [new(0, 1, RiflesFirst), new(0, 2, WithReflex(RunnersFirst, R(Act.Dodge)))],

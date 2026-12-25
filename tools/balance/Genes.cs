@@ -36,7 +36,7 @@ public static class Genes
     }
     public static Package Fresh(Random r)
     {
-        var p = new Package { Name = "Found" }; int n = r.Next(2, 7); for (int i = 0; i < n; i++) p.Attack.Add(Rule(r));
+        var p = new Package { Name = "Found", AloneWithin = Num(r, RuleText.Alone) }; int n = r.Next(2, 7); for (int i = 0; i < n; i++) p.Attack.Add(Rule(r));
         p.Attack.Add(new(Act.Shoot)); if (r.Next(3) == 0) p.Reflexes.Add(Rule(r, true)); return p;
     }
 
@@ -45,6 +45,7 @@ public static class Genes
         var p = from.Clone(); p.Name = "Found"; int n = r.Next(3) == 0 ? 3 : r.Next(1, 3);
         for (int k = 0; k < n; k++)
         {
+            if (p.AloneLikeAttack && r.Next(12) == 0) { p.AloneWithin = Nudge(r, RuleText.Alone, p.AloneWithin); continue; }
             var l = p.Reflexes.Count > 0 && r.Next(6) == 0 ? p.Reflexes : p.Attack; if (l.Count == 0) { l.Add(Rule(r)); continue; }
             int at = r.Next(l.Count); var rule = l[at];
             switch (r.Next(12))
@@ -78,5 +79,6 @@ public static class Genes
     {
         foreach (var r in p.Reflexes.Where(x => x.On)) yield return pad + "reflex: " + RuleText.Describe(r);
         int i = 1; foreach (var r in p.Attack.Where(x => x.On)) yield return $"{pad}{i++}. {RuleText.Describe(r)}";
+        if (p.AloneLikeAttack) yield return $"{pad}left alone: {RuleText.DescribeAlone(p)}"; else { i = 1; foreach (var r in p.LeftAlone.Where(x => x.On)) yield return $"{pad}left alone {i++}. {RuleText.Describe(r)}"; }
     }
 }
