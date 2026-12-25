@@ -189,7 +189,7 @@ public partial class BattleScreen
     public void UsePackage(int slot, bool queue = false, string? key = null)
     {
         if (Replaying || Over || Waits()) return; var p = slot < 0 ? null : Slots[slot]; if (slot >= 0 && p == null) { ChooseFor(slot); return; } var ids = OwnKind(); if (ids.Length == 0) { if (Own().Length == 0) Nobody(); else _hud.Say("Packages are for soldiers. Give one to a barracks and its new soldiers start with it.", 3); return; }
-        Acted(); bool waits = queue && ids.Any(id => World.Get(id)!.Order.Kind != OrderKind.Idle); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
+        Acted(); bool waits = queue && ids.Any(id => World.MustWait(World.Get(id)!)); if (!waits && Started) { var on = ids.Select(id => World.Get(id)!.Package?.Name ?? "Manual").Distinct().Take(2).ToList(); _hud.Hint(_hints.Switched(Clock, Keys.Map.Cap(slot < 0 ? "manual" : "package" + (slot + 1)), on.Count == 1 ? on[0] : null, p?.Name ?? "Manual")); }
         Give(new(0, OrderKind.Idle, ids, Queue: queue, SetsPackage: true, Package: p)); if (waits) Sfx.Play("order", .6f); else { Stamp(); Call(p, ids, key); }
     }
     /// <summary>Letting go of a held package key gives back what each unit had before.</summary>

@@ -272,6 +272,14 @@ public class QueuedSwapTests
     {
         var w = One(out var u); var kite = Packages.Kite(); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: kite)); w.Step(); Assert.Same(kite, u.Package); Assert.Empty(u.Queue);
     }
+    [Theory, InlineData(false), InlineData(true)] public void HoldingGroundIsNothingToWaitFor(bool stay)
+    {
+        // Holding never ends by itself, and a medic never leaves the friend it was told to stay with. So what is added with Shift happens at once, as it does for somebody without orders.
+        var s = new Scenario { Squads = { new(0, stay ? UnitKind.Medic : UnitKind.Rifle, 1, 10, 10), new(0, UnitKind.Rifle, 1, 10, 13), new(1, UnitKind.Depot, 1, 44, 28) } }; var w = s.Build(new Tuning()); var u = w.Units[0]; var kite = Packages.Kite(); var press = Packages.Press(); void Tell(Command c) { w.Issue(c); w.Step(); }
+        var still = stay ? new Command(0, OrderKind.Ability, [u.Id], default, w.Units[1].Id) : new(0, OrderKind.Hold, [u.Id]); Tell(still); var kind = u.Order.Kind; Assert.Equal(stay ? OrderKind.Ability : OrderKind.Hold, kind); Assert.False(World.MustWait(u));
+        w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: kite)); Assert.Same(kite, w.PackageToBe(u)); w.Step(); Assert.Same(kite, u.Package); Assert.Equal(kind, u.Order.Kind); Assert.Contains(w.Events, e => e.Kind == EvKind.PackageSet && e.Other == 1);
+        Tell(new(0, OrderKind.Move, [u.Id], new(16, 10), Queue: true)); Assert.Equal(OrderKind.Move, u.Order.Kind); Assert.True(World.MustWait(u)); Tell(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: press)); Assert.Same(kite, u.Package); for (int i = 0; i < 200; i++) w.Step(); Assert.InRange(Vector2.Distance(u.Pos, new(16, 10)), 0, 1); Assert.Same(press, u.Package); Assert.Empty(u.Queue);
+    }
     [Fact] public void ANewOrderForgetsIt()
     {
         var w = One(out var u); w.Issue(new(0, OrderKind.Move, [u.Id], new(30, 10))); w.Issue(new(0, OrderKind.Idle, [u.Id], Queue: true, SetsPackage: true, Package: Packages.Kite())); w.Step(); Assert.Single(u.Queue);

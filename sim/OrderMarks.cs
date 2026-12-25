@@ -62,7 +62,7 @@ public sealed class OrderMarks
             if (c.Team != 0 || (c.SetsPackage && tick == 0) || new OrderBook.Line(tick, c, [], default).ForBase) return;
             foreach (var g in c.Units.Where(id => r.W.Get(id) is { } u && u.Kind.IsSoldier() && r.SquadOf.ContainsKey(id)).GroupBy(id => r.SquadOf[id]))
             {
-                var us = g.ToArray(); var one = r.W.Get(us[0])!; var foe = c.Target != 0 ? r.W.GetAny(c.Target) : null; bool after = c.Queue && us.Any(id => r.W.Get(id)!.Order.Kind != OrderKind.Idle);
+                var us = g.ToArray(); var one = r.W.Get(us[0])!; var foe = c.Target != 0 ? r.W.GetAny(c.Target) : null; bool after = c.Queue && us.Any(id => World.MustWait(r.W.Get(id)!));
                 var kind = c.SetsPackage ? MarkKind.Package : c.Kind switch { OrderKind.Move => MarkKind.Move, OrderKind.Attack => c.Loop ? MarkKind.Patrol : MarkKind.Attack, OrderKind.AttackUnit => MarkKind.Click, OrderKind.Hold => MarkKind.Hold, OrderKind.Ability => MarkKind.Ability, _ => MarkKind.Stop };
                 var share = new OrderMark.Share(i, us, r.W.Units.TrueForAll(u => !u.Alive || r.SquadOf.GetValueOrDefault(u.Id, -1) != g.Key || us.Contains(u.Id)), kind == MarkKind.Click && foe != null ? foe.Pos : c.Point);
                 string words = (after ? "then " : "") + kind switch

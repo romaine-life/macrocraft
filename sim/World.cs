@@ -95,7 +95,7 @@ public sealed partial class World
     /// <summary>The package a unit will be on once every order given so far has been carried out. Between two steps that can be another one than now.</summary>
     public Package? PackageToBe(Unit u)
     {
-        for (int i = _pending.Count - 1; i >= 0; i--) if (_pending[i] is { SetsPackage: true } c && c.Team == u.Team && !(c.Queue && u.Order.Kind != OrderKind.Idle) && c.Units.Contains(u.Id)) return c.Package; return u.Package;
+        for (int i = _pending.Count - 1; i >= 0; i--) if (_pending[i] is { SetsPackage: true } c && c.Team == u.Team && !(c.Queue && MustWait(u)) && c.Units.Contains(u.Id)) return c.Package; return u.Package;
     }
 
     public static float Gap(Unit a, Unit b) => Vector2.Distance(a.Pos, b.Pos) - a.S.Radius - b.S.Radius;
@@ -154,8 +154,8 @@ public sealed partial class World
         {
             // Queued behind other orders, the change waits for its turn: go there, then switch.
             foreach (var u in us) u.Chosen |= u.S.Building;
-            foreach (var u in us) if (c.Queue && u.Order.Kind != OrderKind.Idle) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
-            int now = c.Queue ? us.Count(u => u.Order.Kind == OrderKind.Idle) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
+            foreach (var u in us) if (c.Queue && MustWait(u)) u.Queue.Add(new() { Kind = OrderKind.Swap, Package = c.Package }); else Take(u, c.Package);
+            int now = c.Queue ? us.Count(u => !MustWait(u)) : us.Count; if (now > 0) Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, now, 0)); return;
         }
         if (c.Group > 0) { foreach (var u in us) u.Regrouped = c.Group; return; }
         if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
@@ -172,7 +172,7 @@ public sealed partial class World
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = c.Point };
             if (places.Length > 0) { o.Point = places[at++]; o.Spot = spot; if (walkers.Count > 1) o.Way = way; }
             var back = o; if (c.Loop) { back.Point = back.Spot = Leaves(u); back.Way = default; }
-            if (c.Queue && (u.Order.Kind != OrderKind.Idle || u.Job >= 4)) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); u.ByHand = true; continue; }
+            if (c.Queue && (MustWait(u) || u.Job >= 4)) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); u.ByHand = true; continue; }
             if (u.Kind == UnitKind.Worker) Drop(u); u.Queue.Clear(); u.Order = o; u.Job = 0; u.Posted = false; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
             if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) PutToWork(u, c.Point);
@@ -183,6 +183,8 @@ public sealed partial class World
         }
     }
 
+    /// <summary>Whether what is given with Shift has to wait for this unit to finish something. Holding ground and staying with a friend never end by themselves, so there it happens at once, as it does without orders.</summary>
+    public static bool MustWait(Unit u) => u.Order.Kind is not (OrderKind.Idle or OrderKind.Hold) && !(u.Kind == UnitKind.Medic && u.Order.Kind == OrderKind.Ability);
     static void Take(Unit u, Package? p) { u.Package = p; u.RuleIndex = u.AimIndex = -1; LetGo(u); }
     void SwapsDue(Unit u) { while (u.Queue.Count > 0 && u.Queue[0].Kind == OrderKind.Swap) { Take(u, u.Queue[0].Package); u.Queue.RemoveAt(0); Events.Add(new(EvKind.PackageSet, u.Pos, u.Pos, u.Id, 1, 1)); } }
     void Finish(Unit u)
