@@ -8,15 +8,25 @@ public static class Campaign
 
     // ---- 1 to 4: packages are handed to you
 
-    static Scenario Overrun() => new()
+    /// <summary>
+    /// The first minute of the game. Two brawlers in plain sight run at the squad, and it can deal with them. Then the rest come out of the fog, rank after rank.
+    /// Stepping back between shots brings down more of them the faster it is done, and hands still run out. The gaps between the ranks are what makes it pay even for slow hands,
+    /// and what keeps Kite sure to win even when it is pressed late: a fight that begins again at once has to leave time to find a key.
+    /// </summary>
+    static Scenario Overrun()
     {
-        Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 44, Height = 30,
-        Brief = "Five brawlers are coming for your nine rifles, with six more right behind them. A rifle that stands still reloads slowly, so move between shots.",
-        Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
-        Lesson = "Shoot, step back while reloading, shoot again. That's a lot of clicking, so here is a package that does it: Kite. Press Q to give it to your squad, then attack.", Answers = [Fault.Package, Fault.Planted, Fault.Close, Fault.Still, Fault.Walk],
-        Given = { Packages.Kite() },
-        Squads = { new(0, UnitKind.Rifle, 9, 14, 15) { Group = 1 }, new(1, UnitKind.Brawler, 5, 37, 15) { Attack = new(12, 15), Delay = 2, Package = Packages.Chaser() }, new(1, UnitKind.Brawler, 6, 41, 15) { Attack = new(12, 15), Delay = 4, Package = Packages.Chaser() } },
-    };
+        // The first rank is close enough to be seen from the start, clear of the briefing. They set off late enough to leave time for a key press when a retry starts at once.
+        Squad Rank(int count, float x, float delay) => new(1, UnitKind.Brawler, count, x, 14) { Attack = new(13, 14), Delay = delay, PerRow = count, Package = Packages.Chaser() };
+        return new()
+        {
+            Id = "overrun", HandsFirst = true, Title = "Overrun", Width = 48, Height = 28,
+            Brief = "Brawlers! The ones you see are only the start. They have to reach you to hurt you. A rifle that stands still reloads slowly, so move between shots.",
+            Hint = "Right-click to move. Press A, then click, to attack. Try it by hand.",
+            Lesson = "Shoot, step back, shoot again. Hands get tired of that. A package called Kite doesn't. Press Q to give it to your squad, then attack.", Answers = [Fault.Package, Fault.Planted, Fault.Close, Fault.Still, Fault.Walk],
+            Given = { Packages.Kite() },
+            Squads = { new(0, UnitKind.Rifle, 10, 15, 14) { Group = 1, PerRow = 5 }, Rank(2, 25, 2.9f), Rank(4, 35, 4.6f), Rank(3, 37.5f, 4.6f), Rank(4, 41, 4.6f) },
+        };
+    }
 
     static Scenario Ring() => new()
     {
