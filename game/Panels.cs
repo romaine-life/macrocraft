@@ -16,6 +16,7 @@ public partial class Sheet : CanvasLayer
 
     public static Sheet Controls()
     {
+        if (Main.I.Current is MakerScreen) return MakerScreen.Help();
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 48);
         string K(string id) => $"‹{Keys.Map.Cap(id)}›"; string q = string.Join(" ", Enumerable.Range(1, 4).Select(i => K("package" + i)));
         cols.With(Block("Orders", ("Right-click", "Move, or attack the enemy clicked"), ($"{K("attack")} then click", "Attack: does whatever the package says"), ($"{K("patrol")} then click", "Patrol there and back"), (K("stop"), "Stop"), (K("hold"), "Hold position"), (K("ability"), "Use the selected units' ability, at the mouse"), ("Hold ‹Shift›", "Add the order after the ones before it"), ("On the small map", "Every order works there too")),
