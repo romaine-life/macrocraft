@@ -15,6 +15,7 @@ public static class Play
           hunt                              from now on, any idle squad attacks the nearest enemy
           wait 5 | until                    let time pass, or play to the end
           say | squads | card | why         print the score, each squad, what the end card says, or that and everything it tested
+          away 1                            after a win, what the picture on the card would show if the camera had been on squad 1
         """;
 
     /// <summary>Every fight in the game, wherever it is listed.</summary>
@@ -89,6 +90,12 @@ public static class Play
                     var q = new Inquest(s, t, w.Log, rec, rec.Frames.Count - 1, w.Log.Select(l => l.Cmd.Package)); var clock = System.Diagnostics.Stopwatch.StartNew(); var story = q.Hold(); foreach (var l in story.Lines) Console.WriteLine("         " + l); if (story.Advice != null) Console.WriteLine("         > " + story.Advice);
                     if (verb == "why") { Console.WriteLine($"         turned at {story.TurnedAt / 30f:0.0}s. {q.Runs} replays in {clock.ElapsedMilliseconds} ms.{(q.Matched ? "" : " The replay did not match.")}"); foreach (var (kind, text, first, mean, ok) in q.Tried.OrderByDescending(x => x.Mean)) Console.WriteLine($"           {(ok ? "yes" : "no "),-4}{kind,-9} first {first:+0.00;-0.00} mean {mean:+0.00;-0.00}  {text}"); }
                     break;
+                case "away":
+                {
+                    if (!talk) break; if (w.Winner != 0) { Console.WriteLine("         Only a win has a picture."); break; } int on = int.Parse(arg); var looks = new Looks();
+                    for (int i = 0; i < rec.Frames.Count; i += Looks.Every) { var us = rec.Frames[i].Units.Where(u => w.StartGroups[on].Contains(u.Id)).ToList(); if (us.Count == 0) continue; var m = us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / us.Count; looks.See(i, m, m + new Vector2(-12, -7), m + new Vector2(12, -7), m + new Vector2(12, 7), m + new Vector2(-12, 7)); }
+                    var find = new WhileAway(s, t, w.Log, rec, rec.Frames.Count - 1, w.StartGroups.Select(g => (g.Key, (IEnumerable<int>)g.Value)), looks); var time = System.Diagnostics.Stopwatch.StartNew(); var it = find.Find(); Console.WriteLine($"         {(it == null ? "Nothing to show." : $"{it.Text}   [{it.Credit}, frames {it.From} to {it.To}]")} {find.Runs} short replays, {time.ElapsedMilliseconds} ms"); break;
+                }
                 default: throw new FormatException($"Unknown step \"{raw}\".\n{Help}");
             }
         }
