@@ -166,7 +166,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Your keys**: the four package keys, the same in every fight that lets you bring packages. What you put on the first three stays there for good. In the code: `FourKeys`.
 - **Home key**: the key a package belongs on because of what it does: giving ground, standing, or going round. Everything else belongs on the fourth. In the code: `HomeKeys`. On screen a key only says what it is for.
 - **To lend**: what a fight does with a package it hands out for the fourth key, such as Guard or Bombard. It is yours for that fight. (In the code a **lent** key is something else: one that is held to borrow a package.)
-- **A click away**: a second package a fight lends. It is on a small tile under the fourth key and has no key of its own. In the code: `Spare`.
+- **A click away**: a second package a fight lends. It is on a small tile under the fourth key and has no key of its own. Texts call it "the small tile under R". In the code: `Spare`.
 - **You weren't looking**: the small moving picture on the result of a win with two or more squads. It shows eight seconds of the squad that was on screen least, and one line about the rule that did the work.
 - **Missed moment** (code: `Away`, found by `WhileAway`): those eight seconds.
 - **Looks** (code: `Looks`): which ground was on screen during a fight, noted three times a second.

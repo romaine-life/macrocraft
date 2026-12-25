@@ -63,4 +63,4 @@ tools/playtest.sh "fight overrun; key Space; until; shot /tmp/end.png"  # plays 
 dotnet run -c Release --project tools/balance -- campaign 20 overrun    # how often simulated players win a fight
 ```
 
-[docs/design.md](docs/design.md) says what the game is and what is still open, [docs/architecture.md](docs/architecture.md) what is where in the code, [docs/decisions.md](docs/decisions.md) why things are the way they are, and [docs/glossary.md](docs/glossary.md) what the words mean. [docs/units.md](docs/units.md) and [docs/rival.md](docs/rival.md) go into detail.
+[docs/design.md](docs/design.md) says what the game is and what is still open, [docs/architecture.md](docs/architecture.md) what is where in the code, [docs/decisions.md](docs/decisions.md) why things are the way they are (its first page has the twenty decisions to know first), and [docs/glossary.md](docs/glossary.md) what the words mean. [docs/units.md](docs/units.md) and [docs/rival.md](docs/rival.md) go into detail.

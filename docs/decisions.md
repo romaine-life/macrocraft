@@ -2,6 +2,47 @@
 
 Design and technical calls, newest last, each with its reason. Overrule any of them.
 
+## The twenty to know first
+
+Whoever changes the game without knowing these will break its idea. The numbers lead to the entries below, where the reasons are.
+
+What the player does:
+
+- Moving is the player's. Reflexes are the only part of a package that can interrupt a move, most packages have none, and your build plan never sends your army anywhere (4, 7, 227).
+- Pause stops the player too: no orders and no package keys until the clock runs (335).
+- A package key means the same thing in every fight, and texts look the key up instead of naming a letter (355, 364).
+- An ability is better in a good hand than in its package, and better in its package than unused (99).
+
+What a rule may know:
+
+- No rule may ask what a fight wants: not about a ring, a gate or any other goal (109, 304).
+- No rule may ask about a captain's flag or a raised horn. The flag is a bet that only the player can make (198, 200).
+- Every rule does what its sentence says, and a test holds each piece to it (89).
+- Every number in a package is there once. Left alone points at the Attack rules instead of repeating them (321).
+- A rule piece keeps its number in shared text for good, or packages people have kept would change their meaning (59, 190).
+
+What a fight is:
+
+- Fights are fixed, and the same orders give the same result on every PC. The simulation is a library without Godot. Retries, replays, the lab and the reasons on the result rest on that (2, 3, 5, 87, 320).
+- No package is best everywhere. Each has enemies it is bad against, and most fights ask for something no rule can see (66, 140, 302).
+- Enemies run the same kind of packages as the player. Harder ones have better plans, never other rules or more money (6, 232).
+- Shells show where they will land only for the last 0.4 seconds, so dodging and aiming ahead are both bets (10).
+- A fight is good when a simulated player with much practice wins under 35% by hand and over 65% with packages. It must be able to do whatever a person can do easily (19, 50, 51).
+
+How the player learns:
+
+- The result only names a cause that was tried out: the fight was played again without it and went better (178).
+- The game says what went wrong, never what to change it to, and shows no answer before its question is solved (15, 181, 286).
+- After a loss the next try starts at once, and "Open in lab" plays the very fight that was just lost (64, 102).
+- A rival learns only what a spectator could see, so it can be misled (122).
+
+How it looks and sounds:
+
+- Soldiers, orders and danger stand out from everything else on the table. The ground is darker than they are, except on snow, where it is lighter (28, 449, 544).
+- A package has a flag and a call, both made from its rules and never from its name (313, 395).
+
+## All of them
+
 1. **Godot 4.7 with C#.** The lab has to run a hundred fights quickly and the package search thousands; C# is fast enough and GDScript is not. No editor work is ever needed.
 2. **The battle simulation is a separate library (`sim/`) with no Godot in it.** The game, lab, tests and package search all run the same rules.
 3. **The simulation is deterministic.** Same fight, same orders, same result, so replays and "jump to where it went wrong" are exact.
@@ -547,3 +588,8 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 546. **The fallen lose their outline and go dark, and whoever is struck lights up in his own colours.** Ten bodies looked like ten soldiers, and a white flash took away whose man it was just when everybody looked at him.
 547. **Shadows have a hard edge.** Soft ones fell apart into loose dots behind thin barrels, on every table.
 548. **The commanders of the campaign come to the table themselves, twice each.** They open the first fight of their part, the first time it is played, and look at the table once more when the last of their fights is won. It was the best picture in the game, and it only came in matches against a rival, which open after fight 4. A retry never shows it, any key ends it, and the setting "Rivals at the table" turns it off here too.
+549. **Nobody a fight wants you to look at stands under the briefing.** In False face the briefing covered part of a gun, and told the player to look closely at those guns. The opening view now moves until everybody in sight, with their flags and names, stands free of the panels. `tools/fullpass.sh` asks for it in every fight (step `covered`).
+550. **A guess that expects a jump says so wherever it can be read.** The rule of the Guesser looked like any other "shoot where they will dodge", so nobody could tell why its shells land behind you. It now reads "shoot behind them, where they would jump", also over the gun in a replay and in what a rival says. And one package name means one set of rules: two drills used the name of another package for rules of their own.
+551. **A text names the key a package is on now, and the small tile if it is only there.** The keys used to be put into the texts once, when the game started. Whoever changed Press had their own version on the second key, and the briefing of Stop running still called that key Hold the line. Now the key is looked up when the text is shown, and a package that is nowhere is "the key you give Hold the line".
+552. **The test of the result cards draws every fight by name, and is tested itself.** It drew 24 games by counting through a list, so each new fight made 24 other games, and in some draws fewer than six had a cause although every card was true. Now a new fight only changes the few games it wins, and 120 are played with the same bar of one in four. After each true card its numbers are changed and wrong reasons are put on it, and the same checks have to notice: at most one changed number in fifty may slip through, and at most half of the wrong reasons.
+553. **Walking straight through the enemy is not stepping back, and no rule is made up for it.** "Show it by hand" counted every click that led out of a scuffle as a pull back, also one to the far side of everybody. If three of four enemies stand in the way it is now counted by itself. There is no rule that walks through people, so the card says that instead of inventing one.
