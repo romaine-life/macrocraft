@@ -135,7 +135,7 @@ public partial class SelectionPanel : Drawn
             var head = new Rect2(x - 6, 6, w + 12, 30); if (kinds.Count > 1) Spots.Add((head, _ => B.Kind = B.Kind == kind ? null : kind, !Over(head) ? null : new(char.ToUpperInvariant(RuleText.TypeNames(kind)[0]) + RuleText.TypeNames(kind)[1..] + " only", "Package keys go to this kind and leave the rest of the selection as it is. Click again for everyone.", Keys.Map.Cap("kind")))); x += w + 26;
         }
         if (B.Visiting is var back and >= 0) Text(new(Size.X - 16, 27), $"Let go of {Keys.Map.Cap("squad" + back)} to go back to your last selection", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right);
-        else if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
+        else if (kinds.Count > 1 && x < Size.X - 260) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
         var can = AbilityBar.Lines(us, B.Kind); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
         while (true) { per = Math.Max(1, (int)((wide + 5) / (size + 5))); if (MathF.Ceiling(us.Count / (float)per) * (size + 5) - 5 <= high || size <= 24) break; size -= 2; }
         for (int i = 0; i < us.Count; i++)

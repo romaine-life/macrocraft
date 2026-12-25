@@ -56,21 +56,30 @@ public sealed class EndlessRun
         return [Of(Guns[n % Guns.Length]), Of(Bulk[n % Bulk.Length]), Of(Odd[n % Odd.Length])];
     }
 
-    /// <summary>The order the army stands in, from the front.</summary>
-    static readonly UnitKind[] Ranks = [UnitKind.Shieldbearer, UnitKind.Brawler, UnitKind.Keg, UnitKind.Rifle, UnitKind.Harpooner, UnitKind.Jammer, UnitKind.Lobber, UnitKind.Medic, UnitKind.Decoy];
+    /// <summary>The order the army stands in, from the front. Kinds in one row stand side by side.</summary>
+    static readonly UnitKind[][] Ranks = [[UnitKind.Shieldbearer], [UnitKind.Brawler, UnitKind.Keg], [UnitKind.Rifle], [UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer, UnitKind.Decoy], [UnitKind.Lobber]];
     /// <summary>Every kind is one squad with the same number in every round, so fingers can learn it.</summary>
     public static int Number(UnitKind k) => k switch { UnitKind.Rifle => 1, UnitKind.Brawler => 2, UnitKind.Shieldbearer => 3, UnitKind.Lobber => 4, UnitKind.Runner => 5, UnitKind.Harpooner => 6, UnitKind.Medic => 7, UnitKind.Keg => 8, _ => 9 };
 
     /// <summary>The round about to be fought, with the army as it stands.</summary>
     public Scenario Fight(Tuning t)
     {
-        var s = EndlessRounds.Make(Round, t); var (x, y) = s.Muster; float front = x;
-        foreach (var k in Ranks)
+        var s = EndlessRounds.Make(Round, t); var (x, y) = s.Muster; int Have(UnitKind k) => Army.Where(a => a.Kind == k).Sum(a => a.Count); float Step(UnitKind k) => t[k].Radius * 2 + .25f;
+        // The bigger the army, the wider it stands, so that it never needs more ground behind it than there is.
+        float widest = 0;
+        for (float wide = 1; ; wide += .25f)
         {
-            int n = Army.Where(a => a.Kind == k).Sum(a => a.Count); if (n == 0) continue; int row = EndlessRounds.PerRow(n); float deep = (n + row - 1) / row * (t[k].Radius * 2 + .25f);
-            s.Squads.Add(new(0, k, n, front - deep / 2, y) { Group = Number(k), PerRow = row }); front -= deep + .4f;
+            float front = x; widest = 0; var squads = new List<Squad>();
+            foreach (var rank in Ranks)
+            {
+                var here = rank.Select(k => (Kind: k, Count: Have(k))).Where(a => a.Count > 0).Select(a => (a.Kind, a.Count, Row: Math.Clamp((int)(EndlessRounds.PerRow(a.Count) * wide), 1, a.Count))).ToList(); if (here.Count == 0) continue;
+                float deep = here.Max(a => (a.Count + a.Row - 1) / a.Row * Step(a.Kind)), all = here.Sum(a => a.Row * Step(a.Kind)) + (here.Count - 1) * .8f, side = Math.Clamp(y - all / 2, 1.5f, Math.Max(1.5f, s.Height - 1.5f - all)); widest = Math.Max(widest, side + all - y);
+                foreach (var a in here) { float w = a.Row * Step(a.Kind); squads.Add(new(0, a.Kind, a.Count, front - deep / 2, side + w / 2) { Group = Number(a.Kind), PerRow = a.Row }); side += w + .8f; }
+                front -= deep + .4f;
+            }
+            if (x - front > 10 && wide < 3) continue; s.Squads.AddRange(squads); break;
         }
-        int fast = Army.Where(a => a.Kind == UnitKind.Runner).Sum(a => a.Count); if (fast > 0) s.Squads.Add(new(0, UnitKind.Runner, fast, x - 4, y + 8) { Group = Number(UnitKind.Runner), PerRow = 4 });
+        int fast = Army.Where(a => a.Kind == UnitKind.Runner).Sum(a => a.Count); if (fast > 0) s.Squads.Add(new(0, UnitKind.Runner, fast, x - 4, Math.Min(s.Height - 3, y + Math.Max(8, widest + 2.5f))) { Group = Number(UnitKind.Runner), PerRow = 4 });
         return s;
     }
 }

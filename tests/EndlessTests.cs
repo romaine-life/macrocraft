@@ -46,6 +46,16 @@ public class EndlessTests
             float worth = EndlessRounds.Enemies(s).Sum(e => T[e.Kind].Cost * e.Count); Assert.True(worth > last * .97f, $"{s.Title} is worth {worth}, the one before {last}"); last = worth;
         }
     }
+    [Fact] public void ABigArmyFitsBehindItsFrontLine()
+    {
+        var run = EndlessRun.New(0); run.Army = [new(UnitKind.Rifle, 34), new(UnitKind.Brawler, 14), new(UnitKind.Shieldbearer, 9), new(UnitKind.Lobber, 9), new(UnitKind.Runner, 12), new(UnitKind.Medic, 5), new(UnitKind.Harpooner, 6), new(UnitKind.Keg, 15), new(UnitKind.Jammer, 3)];
+        for (int round = 1; round <= 10; round++)
+        {
+            run.Round = round; var s = run.Fight(T); var w = s.Build(T); var mine = w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); Assert.Equal(107, mine.Count);
+            Assert.All(mine, u => { Assert.True(u.Pos.X > .3f && u.Pos.Y > .3f && u.Pos.Y < s.Height - .3f, $"{s.Title}: {u.Kind} at {u.Pos}"); Assert.True(u.Pos.X < s.Muster.X + .6f, $"{s.Title}: {u.Kind} in front of the line"); });
+            Assert.True(mine.Where(u => u.Kind == UnitKind.Shieldbearer).Min(u => u.Pos.X) > mine.Where(u => u.Kind == UnitKind.Lobber).Max(u => u.Pos.X), "the lobbers stand in front of the shields");
+        }
+    }
     [Fact] public void ASquadKeepsItsNumberFromRoundToRound()
     {
         var run = EndlessRun.New(0); run.Army = Enum.GetValues<UnitKind>().Where(k => k.IsSoldier() && k != UnitKind.Decoy).Select(k => new Troop(k, 2)).ToList();

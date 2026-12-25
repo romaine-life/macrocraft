@@ -152,7 +152,7 @@ public sealed partial class World
     {
         if (_goal is not { } g) return; string? line = null; bool won = Winner == 0, alive = Units.Any(u => u.Team == 0 && u.Kind.IsSoldier()); static string Pct(float x) => $"{MathF.Round(x * 100):0}%";
         if (g.Holds) line = won ? $"You held the ring for {Secs(g.HoldFor)}, with {Secs(SpareSeconds)} to spare." : $"You held the ring for {Secs(MathF.Floor(HeldSeconds))} of the {g.HoldFor:0} you needed{(alive ? ", and there wasn't time for the rest." : ".")}";
-        else if (g.BringHome > 0) line = won ? $"The {g.One} got there with {Pct(_homeHealth)} of its health left." : $"The {g.One} was killed {Pct(_walked)} of the way there.";
+        else if (g.BringHome > 0) line = won ? $"The {g.One} got there with {Pct(MathF.Max(.01f, _homeHealth))} of its health left." : $"The {g.One} was killed {Pct(_walked)} of the way there.";
         else if (g.Gate != null) line = GotAway[1] == 0 ? "Nobody got into the ring." : won ? $"{GotAway[1]} got into the ring." : GotAway[1] > g.LetPast ? $"{GotAway[1]} of them got into the ring." : null;
         else if (_runaways) { int n = GotAway[1]; string who = n == 0 ? $"None of the {g.Many}" : $"{n} {(n == 1 ? g.One : g.Many)}"; line = won ? $"{who} got away." : $"{who} got away."; }
         else if (_hasTargets) line = won ? $"The {g.One} came down with {Clock(TimeLimit - Time)} to spare." : alive ? $"Time ran out with {Pct(Units.Where(u => IsTarget(u.Id)).Sum(u => u.HpShare))} of the {g.One} still standing." : null;

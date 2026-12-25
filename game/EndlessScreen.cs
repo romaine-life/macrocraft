@@ -32,7 +32,7 @@ public partial class EndlessScreen : Control
         if (Run is not { Over: false } r) { Choose(Run is { Over: true } was ? was : null, best); return; }
         var cols = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 40); _page.AddChild(cols);
 
-        var left = Col(14); left.CustomMinimumSize = new(430, 0); cols.AddChild(Plate(left)); left.With(Ui.Label("Your army", 28)); foreach (var a in r.Army) left.AddChild(Row(a)); if (r.Army.Count == 0) left.AddChild(Ui.Label("Nobody left.", 20, Ui.Dim));
+        var left = Col(14); left.CustomMinimumSize = new(430, 0); cols.AddChild(Plate(left)); left.With(Ui.Label("Your army", 28)); int face = Math.Clamp(420 / Math.Max(1, r.Army.Count) - 14, 34, 60); foreach (var a in r.Army) left.AddChild(Row(a, face)); if (r.Army.Count == 0) left.AddChild(Ui.Label("Nobody left.", 20, Ui.Dim));
         left.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, new HBoxContainer().With(Ui.Label("Tries left", 20).Fill(), new TryMarks(r.Tries)), Ui.Label($"Losing a round costs one, and so does walking out. Every {EndlessRun.Relief}th round you beat gives one back.", 17, Ui.Dim, true), new HSeparator(), Ui.Label($"Rounds beaten: {r.Beaten}. Best so far: {best}.", 19), Ui.Btn("Give up this run", GiveUp, 17));
 
         var s = r.Fight(Profile.Tuning); var right = Col(12); cols.AddChild(Plate(right).Fill()); right.With(Ui.Label(s.Title, 38), Ui.Label(s.Brief, 22, null, true), Ui.Label(s.Hint, 19, Ui.Dim, true));
@@ -70,7 +70,6 @@ public partial class EndlessScreen : Control
     TextureRect Picture(UnitKind k, int team, int size) => new() { Texture = _faces.Of(k, team), CustomMinimumSize = new(size, size), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
     HBoxContainer Face(Troop t, int team, int size) { var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 6); return h.With(Picture(t.Kind, team, size), Middle(Ui.Label(t.ToString(), 20))); }
     /// <summary>One kind in your army, with the number its squad always has.</summary>
-    Control Row(Troop t) => Row(t, 60);
     HBoxContainer Row(Troop t, int size) { var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 14); return h.With(Middle(Ui.Label(EndlessRun.Number(t.Kind).ToString(), 24, Ui.Dim)), Picture(t.Kind, 0, size), Middle(Ui.Label(t.ToString(), 22))); }
     Button Card(string key, Troop[] who, Action take, int size)
     {
@@ -115,7 +114,7 @@ public partial class EndlessBattle : BattleScreen
         if (real && won) { Run.Win(World); best = Run.Beaten > Profile.I.EndlessBest; if (best) Profile.I.EndlessBest = Run.Beaten; } Profile.Save(); Sfx.Play(won ? "win" : "lose"); Settle(); _end?.QueueFree();
         int left = World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12); var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); head.AddChild(Ui.Label(won ? "Won" : "Lost", 44, won ? Ui.Good : Ui.Bad));
         var facts = Ui.Label($"{Sc.Title}   {Hud.Clock(World.Time)}   {left} of your {had} left", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
-        foreach (var line in Story.Lines) v.AddChild(Ui.Label(line, 21, null, true)); if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Math.Min(6, Story.Squads.Count) * 30) });
+        foreach (var line in Story.Lines) v.AddChild(Ui.Label(line, 21, null, true)); if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
         string note = !real ? "You took over partway, so this one was practice and changes nothing." : won ? (best ? $"Your best run yet: {EndlessScreen.Rounds(Run.Beaten)}. " : "") + (left < had ? $"{had - left} won't be coming along to the next round." : "Everybody lives to see the next round.") : Run.Over ? $"That was your last try. The run ends with {EndlessScreen.Rounds(Run.Beaten)} beaten." : $"{Left} left. The same enemies come again, and your army is back as it was before this round.";
         v.With(new HSeparator(), Ui.Label(note, 18, won && best && real ? Ui.Accent : Ui.Dim, true)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
         row.AddChild(Ui.Btn(!real ? "Back to the run (Enter)" : won ? "Go on (Enter)" : Run.Over ? "See the run (Enter)" : "Try again (Enter)", Retry, 20)); if (real && !won && !Run.Over) row.With(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20)); row.With(Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(this)), 20), Ui.Btn("Leave", Main.I.Leave, 20)); v.AddChild(row);

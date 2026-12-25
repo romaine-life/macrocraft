@@ -25,9 +25,10 @@ public partial class MapPicture : Control
             var c = team == 0 ? Ui.Good : Ui.Bad; if (team == 0) { var q = _s.Squads.First(x => x.March == way); var at = P(new(q.X, q.Y)); foreach (var p in way) { DrawDashedLine(at, P(p), c with { A = .7f }, 2, 7); at = P(p); } }
             DrawCircle(P(way[^1]), World.ExitSize * k, c with { A = .18f }); DrawArc(P(way[^1]), World.ExitSize * k, 0, MathF.Tau, 32, c, 2, true);
         }
+        var taken = new List<Rect2>(); var ours = Apart(_s.Squads.Where(q => q.Team == 0 && q.Group > 0).Select(q => P(new(q.X, q.Y))).ToArray(), 23); int nth = 0;
         foreach (var q in _s.Squads)
         {
-            var at = P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them) Enemy(q, at, font); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
+            var at = q.Team == 0 && q.Group > 0 ? ours[nth++] : P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (Them) Enemy(q, at, font, taken); if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
             if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
             if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
             DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
@@ -35,9 +36,26 @@ public partial class MapPicture : Control
         DrawRect(all, Ui.Line, false, 1);
     }
 
-    void Enemy(Squad q, Vector2 at, Font font)
+    /// <summary>Marks that would cover each other step aside until every number can be read.</summary>
+    static Vector2[] Apart(Vector2[] at, float gap)
     {
-        float r = 8 + 2.2f * MathF.Sqrt(q.Count); var c = Ui.Theirs with { A = q.At > 0 ? .55f : .95f }; DrawCircle(at, r, c); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = q.Count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
+        for (int round = 0; round < 40; round++)
+        {
+            bool moved = false;
+            for (int i = 0; i < at.Length; i++) for (int j = i + 1; j < at.Length; j++)
+            {
+                var d = at[j] - at[i]; float l = d.Length(); if (l >= gap - .5f) continue; var push = (l < .1f ? new Vector2(0, 1) : d / l) * (gap - l) / 2; at[i] -= push; at[j] += push; moved = true;
+            }
+            if (!moved) break;
+        }
+        return at;
+    }
+
+    void Enemy(Squad q, Vector2 at, Font font, List<Rect2> taken)
+    {
+        float r = 8 + 2.2f * MathF.Sqrt(q.Count); // Lots that set out from the same place are listed one below the other, or above where there is no room below.
+        Rect2 Room(float y) => new(at.X - 45, y - r, 90, r * 2 + 20); float up = at.Y, down = at.Y; while (taken.Any(t => t.Intersects(Room(down)))) down += 4; while (taken.Any(t => t.Intersects(Room(up)))) up -= 4; at.Y = down + r + 22 < Size.Y && down - at.Y <= at.Y - up || up - r < 0 ? down : up; taken.Add(Room(at.Y));
+         var c = Ui.Theirs with { A = q.At > 0 ? .55f : .95f }; DrawCircle(at, r, c); DrawArc(at, r, 0, MathF.Tau, 28, new(0, 0, 0, .5f), 1.5f, true); string n = q.Count.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
         string say = (q.Count == 1 ? RuleText.TypeNoun(q.Kind) : RuleText.TypeNames(q.Kind)) + (q.At > 0 ? $", {q.At:0}s in" : ""); z = font.GetStringSize(say, HorizontalAlignment.Left, -1, 15); float x = Math.Clamp(at.X - z.X / 2, 4, Size.X - z.X - 4), y = at.Y + r + 16 > Size.Y - 4 ? at.Y - r - 6 : at.Y + r + 16; DrawString(font, new(x, y), say, HorizontalAlignment.Left, -1, 15, Ui.Theirs.Lightened(.35f));
     }
 
