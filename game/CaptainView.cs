@@ -103,7 +103,7 @@ public partial class BattleView
     {
         float sp = u.Vel.Length(); if (sp < .6f) return; var d = W(u.Vel / sp); var at = v.At; float len = MathF.Min(2.6f, .5f + sp * .32f);
         // A tail of hot light that thins out behind him.
-        var c = mine ? Calm : new Color("ff7a34"); for (int i = 0; i < 6; i++) { float t = i / 5f; _fx.Flat(Shape.Glow, at - d * len * t + new Vector3(0, .05f, 0), u.Radius * Mathf.Lerp(1.5f, .55f, t), c with { A = .8f * (1 - t * .9f) }, 0, .85f, 1.5f); }
+        var c = mine ? Calm : Ui.TheirsMap; for (int i = 0; i < 6; i++) { float t = i / 5f; _fx.Flat(Shape.Glow, at - d * len * t + new Vector3(0, .05f, 0), u.Radius * Mathf.Lerp(1.5f, .55f, t), c with { A = .8f * (1 - t * .9f) }, 0, .85f, 1.5f); }
         if (_fx.R() < .3f) _fx.Smoke(at - d * u.Radius + new Vector3(_fx.R(-.15f, .15f), .1f, _fx.R(-.15f, .15f)), -d * _fx.R(.2f, 1.1f) + new Vector3(0, _fx.R(.4f, 1), 0), Dust with { A = .42f }, .16f, _fx.R(.5f, .8f), _fx.R(.4f, .65f));
     }
 

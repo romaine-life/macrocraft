@@ -84,7 +84,7 @@ public partial class SeenBar : Drawn
         var show = Kinds.Where(by.ContainsKey).ToList(); const string head = "Seen of them"; float wide = 28 + Wide(head, 17) + 12 + show.Sum(k => face + 5 + Wide(by[k].ToString(), 18) + 14), x = Size.X / 2 - wide / 2; Back(new(x, 0, wide, 38)); x += 14; x += Text(new(x, 25), head, 17, Grid.Soft) + 12;
         foreach (var k in show)
         {
-            int n = by[k]; DrawTextureRect(_faces.Of(k, 1), new(x, 4, face, face), false); float nw = Text(new(x + face + 5, 26), n.ToString(), 18, k.IsSoldier() ? new("ff9d7c") : Grid.Soft); x += face + 5 + nw + 14;
+            int n = by[k]; DrawTextureRect(_faces.Of(k, 1), new(x, 4, face, face), false); float nw = Text(new(x + face + 5, 26), n.ToString(), 18, k.IsSoldier() ? Ui.TheirsPale : Grid.Soft); x += face + 5 + nw + 14;
         }
     }
 }

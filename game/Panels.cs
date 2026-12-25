@@ -9,7 +9,7 @@ public partial class Sheet : CanvasLayer
     public override void _Ready()
     {
         var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); var dim = new ColorRect { Color = new(0, 0, 0, .6f) }; root.AddChild(dim.Full()); dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
-        var c = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(c.Full()); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 14); var top = new HBoxContainer(); top.With(Ui.Label(_title, 30).Fill(), Ui.Btn("Close", Close)); c.AddChild(new PanelContainer().With(v.With(top, _body)));
+        var c = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(c)); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 14); var top = new HBoxContainer(); top.With(Ui.Label(_title, 30).Fill(), Ui.Btn("Close", Close)); c.AddChild(new PanelContainer().With(v.With(top, _body)));
     }
     public override void _Input(InputEvent e) { if (e is InputEventKey { Pressed: true, Keycode: Key.Escape or Key.F1 }) { GetViewport().SetInputAsHandled(); Close(); } }
     public void Close() { Closed?.Invoke(); QueueFree(); }

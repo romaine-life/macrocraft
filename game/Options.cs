@@ -1,4 +1,4 @@
-using Godot;
+using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 public sealed partial class Profile { /// <summary>How the player wants the game to look, sound and behave on this PC.</summary>
@@ -7,6 +7,8 @@ public sealed partial class Profile { /// <summary>How the player wants the game
 /// <summary>How the game sits on the screen.</summary>
 public enum Cover { Window, Borderless, Full }
 
+public enum Letters { Small, Normal, Large }
+
 /// <summary>What the settings page changes. A new one of these is the way back to normal for every row.</summary>
 public sealed class Options
 {
@@ -14,6 +16,10 @@ public sealed class Options
     public Cover? Cover { get; set; } public Detail Detail { get; set; } = Detail.High; /* Frames a second at most, 0 for as many as the PC can. */ public int Cap { get; set; } public bool Sync { get; set; } = true;
     /// <summary>Less shaking, dimmer flashes, and nothing that blinks.</summary>
     public bool Calm { get; set; }
+    /// <summary>How large words, buttons and everything else made of them are.</summary>
+    public Letters Letters { get; set; } = Letters.Normal; public static float Factor(Letters w) => w switch { Letters.Small => .85f, Letters.Large => 1.25f, _ => 1 };
+    /// <summary>Which set of colours.</summary>
+    public Eyes Eyes { get; set; }
     public float Loud { get; set; } = 1; /* Buttons, orders and warnings. Below zero until chosen: as loud as the battle was. */ public float Desk { get; set; } = -1;
     /// <summary>How fast the view moves, as a share of normal.</summary>
     public float Scroll { get; set; } = 1; public bool PauseAway { get; set; } = true;
@@ -34,13 +40,14 @@ public sealed class Options
     /// <summary>Puts what the save says to work. Settings are worth nothing if a broken number in the save can spoil them.</summary>
     public static void Read()
     {
-        var s = Now; s.Cover ??= Profile.I.FullScreen ? Game.Cover.Full : Game.Cover.Window; if (s.Desk < 0) s.Desk = Sfx.Volume; s.Scroll = Math.Clamp(s.Scroll, .4f, 2); s.Loud = Math.Clamp(s.Loud, 0, 1); s.Desk = Math.Clamp(s.Desk, 0, 1); if (s.Cap != 0) s.Cap = Math.Clamp(s.Cap, 30, 1000); if (!Enum.IsDefined(s.Detail)) s.Detail = Detail.High; if (!Enum.IsDefined(s.Cover.Value)) s.Cover = Game.Cover.Window;
+        var s = Now; s.Cover ??= Profile.I.FullScreen ? Game.Cover.Full : Game.Cover.Window; if (s.Desk < 0) s.Desk = Sfx.Volume; s.Scroll = Math.Clamp(s.Scroll, .4f, 2); s.Loud = Math.Clamp(s.Loud, 0, 1); s.Desk = Math.Clamp(s.Desk, 0, 1); if (s.Cap != 0) s.Cap = Math.Clamp(s.Cap, 30, 1000);
+        if (!Enum.IsDefined(s.Detail)) s.Detail = Detail.High; if (!Enum.IsDefined(s.Cover.Value)) s.Cover = Game.Cover.Window; if (!Enum.IsDefined(s.Eyes)) s.Eyes = Eyes.Usual; if (!Enum.IsDefined(s.Letters)) s.Letters = Letters.Normal;
         if (Mine) Put(s.Cover.Value); Apply();
     }
     /// <summary>Puts everything but the window to work at once. Cheap, and safe to call as often as you like.</summary>
     public static void Apply()
     {
-        var s = Now; AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(s.Loud, .0001f))); AudioServer.SetBusMute(0, s.Loud <= 0); Sfx.Buttons = s.Desk; Quality.Use(s.Detail);
+        var s = Now; AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(s.Loud, .0001f))); AudioServer.SetBusMute(0, s.Loud <= 0); Sfx.Buttons = s.Desk; Quality.Use(s.Detail); Colours.Use(s.Eyes); Main.I.GetWindow().ContentScaleFactor = Factor(s.Letters);
         if (!Mine) return; Engine.MaxFps = s.Cap; var sync = s.Sync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled; if (DisplayServer.WindowGetVsyncMode() != sync) DisplayServer.WindowSetVsyncMode(sync);
     }
     public static Cover Shown => DisplayServer.WindowGetMode() switch { DisplayServer.WindowMode.Fullscreen => Game.Cover.Borderless, DisplayServer.WindowMode.ExclusiveFullscreen => Game.Cover.Full, _ => Game.Cover.Window };

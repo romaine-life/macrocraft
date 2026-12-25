@@ -44,7 +44,7 @@ public partial class MenuStage : Node3D
     static Vector3 Over(V2 at) => new(at.X, 14, at.Y + 3.4f);
 
     /// <summary>What a squad runs here: what the fight hands out, so nothing is given away.</summary>
-    static Package? Given(Scenario s, Squad q)
+    internal static Package? Given(Scenario s, Squad q)
     {
         if (q.Kind == UnitKind.Worker || q.Kind == UnitKind.Depot || s.Given.Count == 0) return q.Package; Package? G(string name) => s.Given.Find(p => p.Name == name);
         bool shelled = s.Squads.Any(e => e.Team == 1 && e.Kind == UnitKind.Lobber && MathF.Abs(e.Y - q.Y) < 9 && !s.Economy);
@@ -58,7 +58,7 @@ public partial class MenuStage : Node3D
     static float Apart(World w, int squad) { float best = 999; bool any = false; foreach (var u in w.Units) if (u.Team == 0 && u.Tag == squad && u.Kind.IsSoldier()) { any = true; foreach (var e in w.Units) if (e.Team == 1) best = MathF.Min(best, V2.Distance(e.Pos, u.Pos)); } return any ? best : 0; }
 
     /// <summary>One plain attack order for every squad with nothing to do. The rest is up to its package.</summary>
-    static void Command(World w, Scenario s)
+    internal static void Command(World w, Scenario s)
     {
         foreach (var g in Army(w).GroupBy(u => u.Tag))
         {
@@ -89,7 +89,7 @@ public partial class MenuStage : Node3D
         V2 lo = all.Aggregate(V2.Min), hi = all.Aggregate(V2.Max), half = (hi - lo) / 2 + new V2(1.2f, 1.3f); return ((lo + hi) / 2, Math.Clamp(MathF.Max(half.X * 3.7f, half.Y * 4.8f), 22, 48));
     }
     /// <summary>Puts the middle of the view in the middle of the picture instead of the middle of the screen.</summary>
-    void Shift() { float unit = 1 / _view.PixelsPerUnit; _view.Cam.HOffset = -Middle.X * unit; _view.Cam.VOffset = Middle.Y * unit; }
+    void Shift() { float unit = (GetParent() is Control page ? page.GetGlobalTransformWithCanvas().Scale.X : 1) / _view.PixelsPerUnit; _view.Cam.HOffset = -Middle.X * unit; _view.Cam.VOffset = Middle.Y * unit; }
 
     protected virtual (string, string) Words(Scenario s)
     {

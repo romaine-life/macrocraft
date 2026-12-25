@@ -6,7 +6,7 @@ public partial class EndPanel : PanelContainer
 {
     readonly BattleScreen _b; readonly bool _won; public EndPanel(BattleScreen b, bool won) { _b = b; _won = won; _see = Ui.Btn("Watch replay", () => { _b.StartReplay(0); if (!_won) _b.GoToTurn(); }, 20); }
     readonly VBoxContainer _lines = new() { CustomMinimumSize = new(0, 62) }, _advice = new(); readonly Button _see; bool _waiting;
-    static readonly (string Name, Color C)[] Did = [("fighting", new("7cc576")), ("moving", new("6fa8dc")), ("backing off", new("d9b64a")), ("waiting", new("62707b"))];
+    static (string Name, Color C)[] Did => [("fighting", Ui.Good), ("moving", new("6fa8dc")), ("backing off", Ui.Fair), ("waiting", new("62707b"))];
 
     public override void _Ready()
     {

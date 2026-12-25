@@ -15,8 +15,9 @@ public static class Quality
 /// <summary>Sits in a table and sets its light, shadows and sharpness to what the player asked for, whichever window that table is drawn in.</summary>
 public partial class Dresser(Godot.Environment air, DirectionalLight3D sun) : Node
 {
-    public override void _EnterTree() { Quality.Changed += Put; Put(); }
-    public override void _ExitTree() => Quality.Changed -= Put;
+    public override void _EnterTree() { Quality.Changed += Put; Colours.Changed += Paint; Put(); }
+    public override void _ExitTree() { Quality.Changed -= Put; Colours.Changed -= Paint; }
+    void Paint() => (GetParent() as BattleView)?.Repaint();
     void Put()
     {
         var q = Quality.Now; var v = GetViewport(); bool high = q == Detail.High, low = q == Detail.Low;

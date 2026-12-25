@@ -13,7 +13,7 @@ public partial class Effects
 // Ropes, beams, fields and fuses: how the four special units show what they are doing.
 public partial class BattleView
 {
-    static readonly Color Rope = new("d9c08a"), Alarm = new("ff4a26"), Calm = new("8fc4ff");
+    static readonly Color Rope = new("d9c08a"); static Color Alarm => Ui.Alarm; static Color Calm => Ui.MinePale;
 
     static void PoseAbility(UnitView v, in UnitFrame f, bool moving, float dt)
     {

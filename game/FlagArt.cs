@@ -64,9 +64,15 @@ public static class FlagArt
     public static ImageTexture Emblem(Flag h) => Get(h, 1, Use.Emblem);
     static ImageTexture Get(Flag h, int team, Use use)
     {
-        if (Made.TryGetValue((h, team, use), out var t)) return t; var p = use switch { Use.Cloth => Sew(h, team), Use.Icon => Pin(h, team), _ => Beast(h) }; var bytes = new byte[p.W * p.H * 4];
+        if (Made.TryGetValue((h, team, use), out var t)) return t; using var img = Picture(h, team, use); return Made[(h, team, use)] = ImageTexture.CreateFromImage(img);
+    }
+    /// <summary>The sides changed colour. The same pictures are painted again, so everything that shows one follows.</summary>
+    public static void Repaint() { foreach (var ((h, team, use), t) in Made) if (use != Use.Emblem) { using var img = Picture(h, team, use); t.SetImage(img); } }
+    static Image Picture(Flag h, int team, Use use)
+    {
+        var p = use switch { Use.Cloth => Sew(h, team), Use.Icon => Pin(h, team), _ => Beast(h) }; var bytes = new byte[p.W * p.H * 4];
         for (int i = 0; i < p.C.Length; i++) { var c = p.C[i]; bytes[i * 4] = (byte)(Math.Clamp(c.R, 0, 1) * 255); bytes[i * 4 + 1] = (byte)(Math.Clamp(c.G, 0, 1) * 255); bytes[i * 4 + 2] = (byte)(Math.Clamp(c.B, 0, 1) * 255); bytes[i * 4 + 3] = (byte)(Math.Clamp(c.A, 0, 1) * 255); }
-        using var img = Image.CreateFromData(p.W, p.H, false, Image.Format.Rgba8, bytes); img.GenerateMipmaps(); return Made[(h, team, use)] = ImageTexture.CreateFromImage(img);
+        var img = Image.CreateFromData(p.W, p.H, false, Image.Format.Rgba8, bytes); img.GenerateMipmaps(); return img;
     }
     /// <summary>A picture being made: colours in rows.</summary>
     readonly record struct Pic(Color[] C, int W, int H)
@@ -111,7 +117,7 @@ public static class FlagArt
             // A square weight of cloth, cut into three tabs at the foot.
             p.Add(new(2, 0)); p.Add(new(w - 2, 0)); float tab = (w - 4) / 3f; for (int i = 0; i < 3; i++) { float r = w - 2 - i * tab, d = high - 3 - R(0, 10); p.Add(new(r, d)); p.Add(new(r - tab + (i < 2 ? 13 : 0), d + R(-4, 3))); if (i < 2) { p.Add(new(r - tab + 13, high * .86f)); p.Add(new(r - tab, high * .86f)); } } cloth.Fill(p); DrawRam(mark, new(w * .09f, high * .10f), w * .82f);
         }
-        var band = team == 0 ? new Color("3b8eea") : new Color("e8501c"); var o = new Color[w * high];
+        var band = new Color((team == 0 ? Colours.Now.Ours : Colours.Now.Foes).Band); var o = new Color[w * high];
         for (int y = 0; y < high; y++) for (int x = 0; x < w; x++)
         {
             float u = x / (float)w, v = y / (float)high, weave = .94f + .06f * MathF.Sin(x * 1.9f) * MathF.Sin(y * 2.1f); Color c;

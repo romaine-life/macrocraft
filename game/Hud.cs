@@ -40,7 +40,7 @@ public partial class Hud : Control
     {
         Refresh(); if (_b.Sc.FullBase) { _center.AddChild(_end = SkirmishScreen.End(_b, won)); return; }
         // In place of the squads and orders, so the last clash stays in view above it.
-        var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); AddChild(m.Full()); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
+        var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); AddChild(new Page(m)); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
     }
 
     /// <summary>Where the result starts, or the squads if there is none.</summary>
@@ -74,7 +74,7 @@ public partial class TopBar : Drawn
         // The tug of war: how much fighting strength is left on each side, with heads counted at the ends. Waves still to come hold the far end, striped, so the bar is only ever all yours once it is over.
         B.Waves.At(f.Tick); float w = 420, x = Size.X / 2 - w / 2, more = B.Waves.Strength(B.World.T), sum = f.Strength0 + f.Strength1 + more, k = sum <= 0 ? .5f : f.Strength0 / sum, late = sum <= 0 ? 0 : more / sum; string wave = B.Waves.Say(); Back(new(x - 48, 10, w + 96, wave == "" ? 38 : 61)); DrawRect(new(x, 24, w * k, 10), Ui.Mine); DrawRect(new(x + w * k, 24, w * (1 - k), 10), Ui.Theirs);
         if (late > 0) Stripes(new(x + w * (1 - late), 24, w * late, 10)); DrawRect(new(x + w / 2 - .5f, 19, 1.5f, 20), Colors.White); if (wave != "") { if (wave != _wave) { _fresh = _wave == null ? 0 : 1; _wave = wave; } Text(new(Size.X / 2, 61), wave, 18, Ui.Text.Lerp(Ui.Accent, Math.Clamp(_fresh * 3, 0, 1)), -1, HorizontalAlignment.Center); }
-        int us = 0, them = 0; for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Kind.IsSoldier()) { if (f.Units[i].Team == 0) us++; else them++; } Text(new(x - 12, 36), us.ToString(), 19, new("8fc4ff"), -1, HorizontalAlignment.Right); Text(new(x + w + 12, 36), them.ToString(), 19, new("ff9d7c"));
+        int us = 0, them = 0; for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Kind.IsSoldier()) { if (f.Units[i].Team == 0) us++; else them++; } Text(new(x - 12, 36), us.ToString(), 19, Ui.MinePale, -1, HorizontalAlignment.Right); Text(new(x + w + 12, 36), them.ToString(), 19, Ui.TheirsPale);
         Money(e);
     }
     void Money(float e)

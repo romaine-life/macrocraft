@@ -17,7 +17,7 @@ public partial class PackagesScreen : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full());
+        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back));
         var about = new VBoxContainer(); about.AddThemeConstantOverride("separation", 0); about.With(Ui.Label("What your units do without being told.", 19, Colors.White), Ui.Label("Rules for when you say attack, for when they are left alone, and reflexes that always work.", 18, new("c3ccd3"))); back.AddChild(new PageBar(Bar, "Packages", Edge, Edge, [about], MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool(_battle != null ? "Back to the fight" : "Close", "F4", Shut, "", () => false)));
         var page = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(page); page.SetAnchorsPreset(Control.LayoutPreset.Center); page.OffsetLeft = -MenuScreen.Wide / 2; page.OffsetRight = MenuScreen.Wide / 2; page.OffsetTop = -MenuScreen.Tall / 2; page.OffsetBottom = MenuScreen.Tall / 2; float top = MenuScreen.Top;
         if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(9)); page.AddChild(p.At(X(0), top, Across(12), 60)); p.AddChild(_keys = new HBoxContainer()); _keys.AddThemeConstantOverride("separation", 12); top += 72; }

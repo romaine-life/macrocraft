@@ -40,7 +40,7 @@ public partial class ReplayBar : PanelContainer
                 _deaths = fr.SelectMany((f, i) => f.Events.Where(e => e.Kind == EvKind.Death).Select(e => (X(i), e.Other == 0))).ToList();
             }
             DrawRect(new(Vector2.Zero, Size), Ui.Theirs.Darkened(.45f)); DrawColoredPolygon([.. _line, new(Size.X, 0), Vector2.Zero], Ui.Mine.Darkened(.35f)); DrawPolyline(_line, new(1, 1, 1, .55f), 1.2f, true); DrawLine(new(0, h / 2), new(Size.X, h / 2), new(1, 1, 1, .22f), 1);
-            foreach (var (x, ours) in _deaths) DrawRect(new(x - 1, ours ? 0 : h - 9, 2, 9), ours ? new("bcdcff") : new("ffc3ae"));
+            foreach (var (x, ours) in _deaths) DrawRect(new(x - 1, ours ? 0 : h - 9, 2, 9), (ours ? Ui.MinePale : Ui.TheirsPale).Lightened(.4f));
             float turn = X(B.TurnedAt), at = X(B.ReplayAt); DrawLine(new(turn, 0), new(turn, h), Ui.Accent, 2); bool right = turn > Size.X - 90; Text(new(turn + (right ? -7 : 7), h - 14), B.ChanceWords == null ? "it turned" : "last chance", Grid.Small, Ui.Accent, -1, right ? HorizontalAlignment.Right : HorizontalAlignment.Left);
             DrawRect(new(at - 1.5f, -3, 3, h + 6), Colors.White); DrawColoredPolygon([new(at - 6, -4), new(at + 6, -4), new(at, 4)], Colors.White); DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
             if (At.X >= 0) { DrawLine(new(At.X, 0), new(At.X, h), new(1, 1, 1, .4f), 1); Text(new(Math.Clamp(At.X, 20, Size.X - 20), 15), Hud.Clock(At.X / Size.X * fr[^1].Tick * World.Dt), Grid.Small, Colors.White, -1, HorizontalAlignment.Center); }

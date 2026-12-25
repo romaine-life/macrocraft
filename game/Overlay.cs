@@ -22,7 +22,7 @@ public partial class Overlay : Control
             // Whoever is selected shows what it is doing, or everyone if nobody is.
             if (rules && (!any || sel) && Words.Doing(u, _b.World.T) is { Length: > 0 } does) Says(p, does, u.Team);
         }
-        foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, team == 0 ? new("cfe4fa") : new("ffd0be"));
+        foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, (team == 0 ? Ui.MinePale : Ui.TheirsPale).Lightened(.5f));
         Rings(); SpotRings(); if (!_b.Over || _b.Replaying) { Trouble(blink); FlagArt.HornsOutOfView(this, _b); }
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .09f }); DrawRect(r, Ui.Good with { A = .9f }, false, 1.5f); }
         if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : Ui.Good);
@@ -31,7 +31,7 @@ public partial class Overlay : Control
     void Health(Vector2 p, float w, float share, int team, float blink)
     {
         var box = new Rect2(p.X - w / 2, p.Y, w, 4); DrawRect(box.Grow(1), new(0, 0, 0, .8f));
-        DrawRect(new(box.Position, new(w * share, 4)), team == 1 ? Ui.Theirs : share < .35f ? Ui.Bad.Lerp(new("ffd9c9"), blink * .6f) : share < .65f ? new("d9b64a") : Ui.Good);
+        DrawRect(new(box.Position, new(w * share, 4)), team == 1 ? Ui.Theirs : share < .35f ? Ui.Bad.Lerp(new("ffd9c9"), blink * .6f) : share < .65f ? Ui.Fair : Ui.Good);
     }
 
     /// <summary>Neighbours doing the same thing share one label, with a count.</summary>

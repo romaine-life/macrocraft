@@ -65,7 +65,7 @@ public abstract partial class Drawn : Control
         all.Add(line); return all;
     }
     protected void Bar(Rect2 r, float share, Color c) { DrawRect(r, new(0, 0, 0, .55f)); DrawRect(new(r.Position, new(r.Size.X * Math.Clamp(share, 0, 1), r.Size.Y)), c); }
-    protected static Color HealthTint(float s) => s < .35f ? Ui.Bad : s < .65f ? new("d9b64a") : Ui.Good;
+    protected static Color HealthTint(float s) => s < .35f ? Ui.Bad : s < .65f ? Ui.Fair : Ui.Good;
 }
 
 /// <summary>One tab per numbered squad: how many are left, how healthy they are, what they are running, and whether they are in trouble.</summary>
@@ -164,7 +164,7 @@ public partial class SelectionPanel : Drawn
     {
         float foot = Ability(AbilityBar.Lines([u]));
         float share = u.Hp / u.MaxHp; var r = new Rect2(16, 14, Size.Y - 32 - foot, Size.Y - 32 - foot); DrawRect(r, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Kind, u.Team), r, false); DrawRect(r, Ui.Line, false, 1); float x = r.End.X + 20; var st = B.World.T[u.Kind];
-        Text(new(x, 38), st.Name, 24, u.Team == 0 ? Ui.Text : new("ffb59e")); Text(new(x, 62), $"{MathF.Ceiling(u.Hp):0} / {u.MaxHp:0} health", 17, Grid.Soft); Bar(new(x, 72, 260, 6), share, u.Team == 1 ? Ui.Theirs : HealthTint(share));
+        Text(new(x, 38), st.Name, 24, u.Team == 0 ? Ui.Text : Ui.TheirsPale); Text(new(x, 62), $"{MathF.Ceiling(u.Hp):0} / {u.MaxHp:0} health", 17, Grid.Soft); Bar(new(x, 72, 260, 6), share, u.Team == 1 ? Ui.Theirs : HealthTint(share));
         if (st.Damage > 0) Text(new(x, 104), $"Damage {st.Damage:0.#}   Reach {st.Range:0.#}   Speed {st.Speed:0.#}", 17, Grid.Soft);
         if (u.Team == 0 && !u.Kind.IsBuilding()) Text(new(x, 130), u.Package == null ? "Manual: does only what you say" : $"Running {u.Package.Name}", 17, B.Tint(u.Package)); else if (u.Team == 1 && u.Package != null && (B.Replaying || Profile.Knows(B.Sc))) Text(new(x, 130), $"Running {u.Package.Name}: {u.Package.Note}", 17, Grid.Soft, Size.X - x - 16);
         if (u.Flag != Flag.None) Text(new(x, 156), FlagWords.Of(u), 17, Ui.Accent, Size.X - x - 16);
@@ -238,7 +238,7 @@ public partial class Minimap : Drawn
         Back(new(Vector2.Zero, Size)); DrawRect(new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), B.View.Look.Map); foreach (var w in B.Sc.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * _k), new("6d6a60"));
         if (B.View.Fog.On) DrawTextureRect(B.View.Fog.Map, new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), false, Colors.Black);
         foreach (var m in B.Sc.Minerals) DrawRect(new(P(m) - new Vector2(2, 2), new(4, 4)), new("58d6dc"));
-        var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
+        var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? Ui.MineMap : Ui.TheirsMap); }
         GoalMarks.OnMap(this, B, P, _k); FlagArt.OnMap(this, B, P);
         var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
         float beat = Profile.I.Set.Calm ? .45f : Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);

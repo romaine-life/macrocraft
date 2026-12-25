@@ -18,6 +18,9 @@ public static class UnitPicture
         if (!_busy) { _busy = true; Callable.From(Shoot).CallDeferred(); } return t;
     }
 
+    /// <summary>The sides changed colour. Everyone is photographed again into the same pictures.</summary>
+    public static void Repaint() { foreach (var key in All.Keys) if (!Waiting.Contains(key)) Waiting.Enqueue(key); if (Waiting.Count == 0 || _busy) return; _busy = true; Callable.From(Shoot).CallDeferred(); }
+
     /// <summary>The picture in a dark steel frame with its side's colour along the bottom.</summary>
     public static Control Framed(UnitKind kind, int team, float size, Flag flag = Flag.None)
     {

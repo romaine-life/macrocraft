@@ -259,7 +259,7 @@ public partial class BattleScreen : Node3D
     public readonly List<(float Far, Color Tint)> Rulers = new(), SpotRulers = new();
 
     // Never amber, blue or orange: those mean "look here", ours and theirs.
-    static readonly Color[] Tints = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")]; public static readonly Color NoPackage = new("93a1ac");
+    static Color[] Tints => Ui.Slots; public static readonly Color NoPackage = new("93a1ac");
     public static Color SlotTint(int i) => i < 0 ? NoPackage : Tints[i];
     /// <summary>The key a package just handed over is waiting on. Lit until the player presses it, because that press is what teaches what a package is.</summary>
     public int? PressThis => Sc.HandsFirst && !Over && Slots[0] != null && !Now.Units.Any(u => u.Team == 0 && u.Package != null) ? 0 : null;

@@ -11,13 +11,14 @@
 #   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics memory is nearly full
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
+#   GPU=1      use the second graphics card. Here that is the small one inside the processor, which stands in for a weak PC
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${NOBUILD:-}" ]; then
   out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
-game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
+game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}" ${GPU:+--gpu-index "$GPU"}); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
 play=(--play "${LOW:+set detail low; }$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
 if [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?

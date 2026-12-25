@@ -1,4 +1,4 @@
-using Godot;
+using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>Everything a player may want different on this PC, on one page. A change works at once, is saved, and has a way back to normal.</summary>
@@ -12,16 +12,19 @@ public partial class SettingsPage : Sheet
     public override void _Ready()
     {
         var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); var dim = new ColorRect { Color = new(0, 0, 0, .5f) }; root.AddChild(dim.Full()); dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
-        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(mid.Full()); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(26)); mid.AddChild(card);
+        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid)); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(26)); mid.AddChild(card);
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); card.AddChild(page); page.AddChild(new HBoxContainer().With(Ui.Label("Settings", 30).Fill(), new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 56); page.AddChild(cols); VBoxContainer Col() { var v = new VBoxContainer { CustomMinimumSize = new(Column, 0) }; v.AddThemeConstantOverride("separation", 9); cols.AddChild(v); return v; }
 
         var a = Col(); Part(a, "Picture");
         a.AddChild(Pick("Window", () => "Alt+Enter switches from anywhere.", [("Window", Cover.Window), ("Borderless", Cover.Borderless), ("Full screen", Cover.Full)], () => Options.Shown, TryCover, Cover.Window));
         a.AddChild(Pick("Picture quality", Speed, [("Low", Detail.Low), ("Medium", Detail.Medium), ("High", Detail.High)], () => S.Detail, x => S.Detail = x, Usual.Detail, l => _speed = l));
+        var test = Ui.Btn("Test this PC", () => { Visible = false; AddChild(new SpeedTest(() => { Visible = true; Did(); })); }, 17); test.CustomMinimumSize = new(Knob, 0); a.AddChild(Row("Find the best quality", () => SpeedTest.Found is { } r ? $"Low {r[0].Frames:0}, medium {r[1].Frames:0}, high {r[2].Frames:0} a second." : "Plays a big fight for 12 seconds.", test, null, null));
         a.AddChild(Pick("Most frames a second", () => "Fewer keeps a laptop cool and quiet.", [("30", 30), ("60", 60), ("120", 120), ("144", 144), ("No limit", 0)], () => S.Cap, x => S.Cap = x, Usual.Cap));
-        a.AddChild(Flip("Wait for the screen", () => "Stops the picture from tearing.", () => S.Sync, x => S.Sync = x, Usual.Sync));
+        a.AddChild(Flip("Wait for the screen", () => "No torn pictures. Also called VSync.", () => S.Sync, x => S.Sync = x, Usual.Sync));
         Part(a, "Easier on the eyes");
+        a.AddChild(Pick("Words and buttons", () => "Large helps on a small screen.", [("Small", Letters.Small), ("Normal", Letters.Normal), ("Large", Letters.Large)], () => S.Letters, x => S.Letters = x, Usual.Letters));
+        a.AddChild(Pick("Colours", () => S.Eyes switch { Eyes.RedGreen => "For eyes that mix up red and green.", Eyes.BlueYellow => "For eyes that mix up blue and green.", _ => "Pick what you tell apart best." }, [("Usual", Eyes.Usual), ("Red-green", Eyes.RedGreen), ("Blue-yellow", Eyes.BlueYellow)], () => S.Eyes, x => S.Eyes = x, Usual.Eyes)); a.AddChild(new Swatches());
         a.AddChild(Pick("Shaking and flashing", () => S.Calm ? "The view stays still and blasts stay dim." : "Blasts are bright and shake the view.", [("Full", false), ("Less", true)], () => S.Calm, x => S.Calm = x, Usual.Calm));
 
         var b = Col(); Part(b, "Sound");
@@ -86,4 +89,19 @@ public partial class Countdown : Label
     readonly Func<int, string> _says; readonly Action _end; double _left;
     public Countdown(double seconds, Func<int, string> says, Action end) { _left = seconds; _says = says; _end = end; ProcessMode = ProcessModeEnum.Always; Text = says((int)seconds); AddThemeColorOverride("font_color", Ui.Dim); }
     public override void _Process(double dt) { _left -= dt; Text = _says(Math.Max(1, (int)Math.Ceiling(_left))); if (_left <= 0) { SetProcess(false); _end(); } }
+}
+
+/// <summary>What the chosen colours are for: both sides as they stand on the table and on a map, health, and the four package keys.</summary>
+public partial class Swatches : HBoxContainer
+{
+    public Swatches()
+    {
+        AddThemeConstantOverride("separation", 12); foreach (int team in new[] { 0, 1 }) { AddChild(Ui.Portrait(UnitKind.Rifle, team, 46)); AddChild(Ui.Portrait(UnitKind.Brawler, team, 46)); }
+        var c = new Control { CustomMinimumSize = new(0, 46) }.Fill(); AddChild(c); c.Draw += () =>
+        {
+            var f = ThemeDB.FallbackFont; var r = new System.Random(4); var map = new Rect2(0, 0, 92, 46); c.DrawRect(map, new("10150f")); c.DrawRect(map, Ui.Line, false); for (int i = 0; i < 9; i++) { c.DrawRect(new(8 + r.Next(24), 6 + r.Next(30), 5, 5), Ui.MineMap); c.DrawRect(new(54 + r.Next(26), 6 + r.Next(30), 5, 5), Ui.TheirsMap); }
+            float x = 108; foreach (var (share, k) in new[] { (1f, Ui.Good), (.55f, Ui.Fair), (.25f, Ui.Bad) }) { c.DrawRect(new(x, 8, 58, 8), Colors.Black); c.DrawRect(new(x + 1, 9, 56 * share, 6), k); x += 66; }
+            x = 108; for (int i = 0; i < 4; i++) { c.DrawString(f, new(x + 6, 42), "QWER"[i].ToString(), HorizontalAlignment.Left, -1, 19, Ui.Slots[i]); x += 49; }
+        };
+    }
 }

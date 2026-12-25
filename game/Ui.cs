@@ -6,7 +6,12 @@ public static class Ui
 {
     /// <summary>Dark gunmetal, cool greys, and one accent. Amber means "this is on" or "look here" and nothing else.</summary>
     public static readonly Color Ink = new("0a0d10"), Panel = new("12171c"), Raised = new("212a32"), Line = new("3d4b56"), Text = new("e8edf0"), Dim = new("9aa7b1");
-    public static readonly Color Accent = new("f0b545"), Mine = new("3f8fe0"), Theirs = new("dc5a34"), Good = new("7cc576"), Bad = new("e8694a");
+    public static readonly Color Accent = new("f0b545");
+    /// <summary>What <see cref="Colours"/> changes for other eyes: the two sides, how things are going, danger on the ground, and the four package keys. Read them when you draw; do not keep a copy.</summary>
+    public static Color Mine = new("3f8fe0"), Theirs = new("dc5a34"), Good = new("7cc576"), Fair = new("d9b64a"), Bad = new("e8694a"), Alarm = new("ff4a26");
+    /// <summary>The same two sides, brighter for small marks on a map, and pale for words and numbers.</summary>
+    public static Color MineMap = new("5aa9f5"), TheirsMap = new("ff6b45"), MinePale = new("8fc4ff"), TheirsPale = new("ff9d7c");
+    public static Color[] Slots = [new("56cdb9"), new("b79cf2"), new("ee90b5"), new("d9cb8c")];
     /// <summary>Fills for things made outside the theme: switched on, under the mouse, set into a panel, and out of use.</summary>
     public static readonly Color Lit = new("332c1c"), Hover = new("2c3842"), Inset = new("0d1115"), Quiet = new("71808b");
     static Theme? _theme;

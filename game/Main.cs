@@ -3,7 +3,7 @@ namespace Macrocraft.Game;
 
 public partial class Main : Node
 {
-    public static Main I = null!; public static AutoPlay? Auto; Node? _screen; public Node? Current => _screen;
+    public static Main I = null!; public static AutoPlay? Auto; Node? _screen, _held; public Node? Current => _screen;
 
     public override void _Ready()
     {
@@ -14,7 +14,7 @@ public partial class Main : Node
         Options.Start(this);
         ShowMenu(); Callable.From(SaveCards.AtStart).CallDeferred();
     }
-    public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
+    public void Show(Node n) { if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
     public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());

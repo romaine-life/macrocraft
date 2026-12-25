@@ -131,7 +131,7 @@ public partial class Modal : CanvasLayer
     public Modal(string title, string? sub = null, float width = 0)
     {
         Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Ui.Theme }; AddChild(back.Full()); back.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
-        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(mid.Full()); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
+        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(new Page(mid)); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
         var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); Body.AddChild(new HBoxContainer().With(words, new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
     }
     /// <summary>Adds something that may be taller than the screen: it takes the room it needs, and scrolls when that is too much.</summary>

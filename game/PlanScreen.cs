@@ -10,7 +10,7 @@ public partial class PlanScreen : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new Control { Theme = Ui.Theme }; AddChild(back.Full()); var page = new Control(); back.AddChild(page.Middle()); page.AddChild(new PageBack().Full());
+        Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new Control { Theme = Ui.Theme }; AddChild(new Page(back)); var page = new Control(); back.AddChild(page.Middle()); page.AddChild(new PageBack().Full());
         BasePages.Bar(page, "Build plans", "A build plan runs your base while you fight.", "It never moves your army and never orders overtime. Those are up to you.", ("Packages", "", () => { Shut(); PackagesScreen.Toggle(); }, "How your squads fight."), ("Close", "Esc", Shut, ""));
         const float top = MenuScreen.Top, foot = 24, strip = 96; float tall = MenuScreen.Tall - top - foot - strip - 16; var left = new PanelContainer(); left.AddThemeStyleboxOverride("panel", Skin.Plate(14)); page.AddChild(left.At(BasePages.X(0), top, BasePages.Across(3), tall));
         var gap = new MarginContainer().Fill(); gap.AddThemeConstantOverride("margin_right", 10); _list.AddThemeConstantOverride("separation", 6); left.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(gap.With(_list.Fill())));

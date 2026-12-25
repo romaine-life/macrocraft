@@ -17,7 +17,7 @@ public static class MenuParts
     /// <summary>The largest size, up to a limit, at which a line fits.</summary>
     public static int Fit(Font f, string s, float wide, int most) { while (most > 20 && Width(f, s, most) > wide) most--; return most; }
     /// <summary>Window pixels for one unit of the page. Very small marks have to be whole pixels, or they blur, run together or vanish on a smaller screen.</summary>
-    public static float Px(CanvasItem c) => c.GetViewport().GetFinalTransform().Scale.X is var k and > 0 ? k : 1;
+    public static float Px(CanvasItem c) => c.GetViewport().GetFinalTransform().Scale.X * c.GetGlobalTransformWithCanvas().Scale.X is var k and > 0 ? k : 1;
 
     /// <summary>A steel key holding more than one line. Its face sinks with it when pressed.</summary>
     public static (Button B, Control Face) Plate(string says, Action go, float w, float h, string? tip = null)
@@ -51,7 +51,7 @@ public static class MenuParts
 
     // ------------------------------------------------------------------ the plan of a fight
 
-    static readonly Color OurInk = new("5aa9f5"), TheirInk = new("f0704a");
+    static Color OurInk => Ui.MineMap; static Color TheirInk => Ui.TheirsMap;
     /// <summary>A fight as marks on a map: walls, everyone in formation, where the enemy is heading, and a stroke for each wave still to come. Stretched to fill, so all twelve match.</summary>
     /// <param name="z">How big the marks are: 1 on a small card, more in the big picture.</param>
     public static void Plan(CanvasItem c, Rect2 r, Scenario s, float light, float z = 1)

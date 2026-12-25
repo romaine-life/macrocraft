@@ -17,7 +17,7 @@ public partial class BattleView : Node3D
     }
     sealed class Fallen { public UnitView V = null!; public float T; public float Force; public Vector3 From, Axis; public Basis Start; }
 
-    static readonly Color Fire = new("ffb257"), Danger = new("ff4a26");
+    static readonly Color Fire = new("ffb257"); static Color Danger => Ui.Alarm;
     static bool Shoots(UnitKind k) => k is UnitKind.Rifle or UnitKind.Lobber or UnitKind.Decoy;
     public static Vector3 W(V2 p, float y = 0) => new(p.X, y, p.Y);
 
@@ -117,13 +117,13 @@ public partial class BattleView : Node3D
             v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
             if (!building) { Pose(v, f, moving, dt); PoseHeart(v, f, moving, dt); } else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
-            if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : v.Tired > 0 ? -.5f * v.Tired : 0); if (!vis) continue;
+            if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash * Options.Flash : v.Tired > 0 ? -.5f * v.Tired : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
             bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
             // A thin ring in the package's colour, so squads can be told apart by what they are running.
             if (f.Team == 0 && f.Package != null && !building && PackageTint != null) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .025f, 0), f.Radius * 1.62f, PackageTint(f.Package) with { A = .55f }, .05f, .2f, .9f);
-            if (picked) { var c = f.Team == 0 ? new Color("d8ffd0") : new Color("ffc0a8"); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
-            else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : new("ff8a66", .85f), .07f, .3f, 1);
+            if (picked) { var c = f.Team == 0 ? new Color("d8ffd0") : Ui.TheirsPale.Lightened(.35f); _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, c, .1f, .3f, 1.2f); }
+            else if (Preview.Contains(f.Id) || Hovered == f.Id) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .03f, 0), f.Radius * 1.36f, f.Team == 0 && !HoverHostile ? new("d8ffd0", .6f) : Ui.TheirsPale with { A = .85f }, .07f, .3f, 1);
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         bool jumped = _jumped; _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { var v = _views[id]; Lower(v); if (jumped || !SlipThrough(v)) v.M.Root.QueueFree(); _views.Remove(id); }
@@ -167,10 +167,10 @@ public partial class BattleView : Node3D
             // Until it is revealed, the shell appears to head for the unit it was fired at.
             var end = s.Revealed ? s.Impact : s.VictimAt; Vector3 Path(float x) => W(V2.Lerp(s.Src, end, x), .8f * (1 - x) + MathF.Sin(x * MathF.PI) * high);
             if (s.Revealed && s.Team == 1) _fx.Flat(Shape.Danger, W(s.Impact, .045f), s.Splash, Danger, t, .35f, 1.35f);
-            else if (s.Revealed) _fx.Flat(Shape.Ring, W(s.Impact, .04f), s.Splash, new Color("8fc4ff") with { A = .6f }, .05f, .3f, 1);
+            else if (s.Revealed) _fx.Flat(Shape.Ring, W(s.Impact, .04f), s.Splash, Ui.MinePale with { A = .6f }, .05f, .3f, 1);
             var p = Path(t); _fx.Flat(Shape.Disc, new(p.X, .035f, p.Z), .34f, new(0, 0, 0, .5f)); var trail = s.Team == 0 ? new Color("b8d4ee") : new Color("f0b89a");
             for (int j = 7; j >= 1; j--) { float back = t - j * .045f / secs; if (back <= 0) continue; _fx.Facing(Shape.Glow, Path(back), .2f + j * .025f, trail with { A = .5f * (1 - j / 8f) }, 0, .3f, 1); }
-            _fx.Facing(Shape.Glow, p, .34f, s.Team == 0 ? new("6fb4ff") : new("ff7a3a"), 0, 1, .9f); _fx.Facing(Shape.Disc, p, .22f, new(.13f, .12f, .12f), 0, 0, 1); _fx.Facing(Shape.Glow, p + new Vector3(-.03f, .07f, 0), .15f, Fire, 0, 1, 2.6f);
+            _fx.Facing(Shape.Glow, p, .34f, s.Team == 0 ? Ui.MineMap : Ui.TheirsMap, 0, 1, .9f); _fx.Facing(Shape.Disc, p, .22f, new(.13f, .12f, .12f), 0, 0, 1); _fx.Facing(Shape.Glow, p + new Vector3(-.03f, .07f, 0), .15f, Fire, 0, 1, 2.6f);
         }
     }
 

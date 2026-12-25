@@ -70,7 +70,7 @@ public static partial class Models
 
     /// <summary>What one side wears. Bodies are dark metal and leather; bright team paint is kept for shoulders, crests, bases and lights.</summary>
     readonly record struct Kitbag(P Team, P Plate, P Under, P Cloth, P Light, P Rim, P Ground);
-    static readonly Kitbag Ours = new(new(C("2463bd"), .5f, .1f, .03f, .26f), new(C("3d4853"), .42f, .65f, 0, .4f), new(C("222a33"), .55f, .3f, 0, .3f), new(C("26364d"), .85f, 0, 0, .25f), new(C("8fd6ff"), .3f, 0, 1), new(C("2b7de6"), .35f, .1f, .3f, .2f), new(C("4d5257"), .95f)),
+    static Kitbag Ours = new(new(C("2463bd"), .5f, .1f, .03f, .26f), new(C("3d4853"), .42f, .65f, 0, .4f), new(C("222a33"), .55f, .3f, 0, .3f), new(C("26364d"), .85f, 0, 0, .25f), new(C("8fd6ff"), .3f, 0, 1), new(C("2b7de6"), .35f, .1f, .3f, .2f), new(C("4d5257"), .95f)),
         Foe = new(new(C("c2401a"), .5f, .1f, .03f, .24f), new(C("483a33"), .45f, .6f, 0, .36f), new(C("2b2120"), .55f, .3f, 0, .3f), new(C("4c241b"), .85f, 0, 0, .25f), new(C("ff9a48"), .3f, 0, 1), new(C("e04c18"), .35f, .1f, .3f, .2f), new(C("574a42"), .95f));
 
     static Kit Make(UnitKind k, int team, float r)
