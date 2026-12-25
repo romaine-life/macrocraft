@@ -172,7 +172,7 @@ public partial class BattleScreen
     /// <summary>An order that needs no place: stop or hold.</summary>
     public void OrderNow(OrderKind k) => Order(k, default, 0, false);
     /// <summary>Pressing the key again changes nothing, as many hands press A twice. Clicking the lit tile puts the cursor away.</summary>
-    public void StartAim(Cursor c, bool tile = false) { if (Replaying || Over || Waits()) return; if (Own().Length == 0) { Nobody(); return; } _chain = false; Aim = tile && Aim == c ? Cursor.None : c; }
+    public void StartAim(Cursor c, bool tile = false) { if (Replaying || Over || Waits()) return; if (Own().Length == 0) { Nobody(); return; } _chain = false; Aim = tile && Aim == c ? Cursor.None : c; _base?.Close(); }
 
     public void OrderFromMap(V2 at, bool queue) => Order(OrderKind.Move, at, 0, queue);
 
@@ -234,10 +234,10 @@ public partial class BattleScreen
         Sel.Clear(); Sel.UnionWith(before); Kind = null; if (same || Over || Replaying) return; if (NumberOf(before) is { } g) Touch("squad" + g); _note.Say("Back to " + Named(before), true);
     }
 
-    /// <summary>A tap switches package for good. A hold lends it until the key comes up. Before the start there is nothing to come back to, so there a slow press is a tap as well.</summary>
+    /// <summary>A tap switches package for good. A hold lends it until the key comes up. While the clock stands still nobody could have used it meanwhile, so there a slow press is a tap as well.</summary>
     void Lend(string id, int slot)
     {
-        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Started && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Running && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
     }
 
     void Squad(int g, InputEventKey k)

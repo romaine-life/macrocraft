@@ -117,10 +117,10 @@ public partial class BattleScreen : Node3D
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown(); NoteLooks();
     }
 
-    /// <summary>Hands an order to the battle. While the clock waits for a plan it is carried out at once, so the plan can be seen.</summary>
+    /// <summary>Hands an order to the battle. While the clock waits for a plan it is carried out at once, so the plan can be seen. A replay takes none, and neither does a fight that is over.</summary>
     public void Give(Command c)
     {
-        Took(c); World.Issue(c); if (Running) { _rush = true; return; }
+        if (Replaying || Over) return; Took(c); World.Issue(c); if (Running) { _rush = true; return; }
         World.Flush(); Now = Rec.Frames[^1] = Frame.Of(World);
     }
 
