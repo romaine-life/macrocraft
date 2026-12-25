@@ -23,17 +23,22 @@ public sealed class Profile
     {
         try { if (FileAccess.FileExists(Path)) I = JsonSerializer.Deserialize<Profile>(FileAccess.GetFileAsString(Path)) ?? new(); }
         catch (JsonException e) { GD.PushWarning("The save could not be read, keeping a copy: " + e.Message); DirAccess.CopyAbsolute(Path, Path + ".bad"); I = new(); }
-        Tuning = new(); Tuning.LoadJson(I.TuningJson); Mine = I.PackageJson.Select(Package.FromJson).ToList(); Sfx.Volume = I.Volume;
+        Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
+        (Mine, _unread) = Package.ReadAll(I.PackageJson); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume;
         Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
     }
     public static void Save()
     {
-        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).ToList(); I.Volume = Sfx.Volume; I.Keys = Game.Keys.Map.Changed;
-        using var f = FileAccess.Open(Path, FileAccess.ModeFlags.Write); f?.StoreString(JsonSerializer.Serialize(I));
+        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.Keys = Game.Keys.Map.Changed;
+        // Written beside the old save, then put in its place, so a crash or a full disk halfway never costs the player anything.
+        string fresh = Path + ".new"; using (var f = FileAccess.Open(fresh, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning("Could not save."); return; } f.StoreString(JsonSerializer.Serialize(I)); f.Flush(); if (f.GetError() != Error.Ok) { GD.PushWarning("Could not save: " + f.GetError()); return; } }
+        if (DirAccess.RenameAbsolute(fresh, Path) is not Error.Ok and var bad) GD.PushWarning("Could not save: " + bad);
     }
+    /// <summary>Packages in the save that this version cannot read. They are written back as they were.</summary>
+    static List<string> _unread = new();
 
-    /// <summary>Packages on offer in a fight: the ones it gives you, then your own once editing is unlocked.</summary>
-    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(Packages.Starter()).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
+    /// <summary>What can be on a key in a fight: the packages it gives you, or once editing is unlocked your own and everything else the picker offers.</summary>
+    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given).Concat(PackagePicker.Shipped()).Concat(PackagePicker.Enemies().Select(e => e.P)).DistinctBy(p => p.Name).ToList() : s.Given.ToList();
 
     public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
 

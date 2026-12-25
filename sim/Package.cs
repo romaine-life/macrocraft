@@ -64,6 +64,11 @@ public sealed class Package
     public string ToJson() => JsonSerializer.Serialize(this, OptAll);
     static readonly JsonSerializerOptions OptAll = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     public static Package FromJson(string s) => JsonSerializer.Deserialize<Package>(s, OptAll) ?? new();
+    /// <summary>Reads what it can. A package written by another version, with a rule this one does not have, is handed back untouched.</summary>
+    public static (List<Package> Read, List<string> Unread) ReadAll(IEnumerable<string> all)
+    {
+        var ok = new List<Package>(); var bad = new List<string>(); foreach (string s in all) try { ok.Add(FromJson(s)); } catch (JsonException) { bad.Add(s); } return (ok, bad);
+    }
 }
 
 /// <summary>Words and slider limits for each rule piece. The editor and the inspector both read from here.</summary>

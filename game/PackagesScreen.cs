@@ -30,7 +30,7 @@ public partial class PackagesScreen : CanvasLayer
     void Keys()
     {
         if (_battle == null) return; _keys.Clear(); var sc = _battle.Sc; if (!sc.CanEdit) { _keys.AddChild(Ui.Label($"{sc.Title} hands you its packages. From fight 5 on you can bring your own.", 19, Ui.Accent)); return; }
-        _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{"QWER"[i]}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {"QWER"[k]}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
+        _keys.AddChild(Ui.Label($"Your keys in {sc.Title}", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", null, slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); b.CustomMinimumSize = new(210, 0); b.ClipText = true; _keys.AddChild(b); }
         _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); _restart = null; Note();
     }
     void Note() { if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; if (_changed && _battle.Started && (_restart == null || !IsInstanceValid(_restart))) _keys.AddChild(_restart = Ui.Btn("Start over now", () => { var s = _battle.Sc; Shut(); Main.I.Fight(s); })); }

@@ -165,7 +165,9 @@ public partial class BattleScreen
     void Press(InputEventKey k)
     {
         var key = k.Keycode;
-        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else { Paused = !Paused && Started && !Over; _hud.ToggleMenu(); } return; }
+        if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else _hud.ToggleMenu(); return; }
+        // While the menu is up nothing goes on behind it. Its own keys, and pause, still work.
+        if (_hud.MenuUp) { var on = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id; if (on == "restart") Retry(); else if (on == "pause") { _hud.ToggleMenu(); Paused = false; } return; }
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) Retry(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
         if (_base != null && !Replaying && _base.Press(key)) return;

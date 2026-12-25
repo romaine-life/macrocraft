@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | latency N (times N orders) | snappy 0/1 | mouse X,Y
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | unit TEAM,N (clicks the Nth unit of a side, in a fight or the lab) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit | keydown K | sel WX,WY (left-click on the table) | centre WX,WY (move the camera) | map WX,WY [right] (click the small map) | seek SHARE (of a replay) | stats (nodes, memory, frames recorded, frames a second) | latency N (times N orders) | snappy 0/1 | mouse X,Y
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -53,6 +53,7 @@ public partial class AutoPlay : Node
             case "map": { var ab = arg.Split(' '); var m = All<Minimap>()[0]; Click(m.GetGlobalRect().Position + m.Spot(new(P(ab[0]).X, P(ab[0]).Y)), ab.Length > 1 ? MouseButton.Right : MouseButton.Left); _wait = .05; break; }
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
             case "snappy": BattleScreen.Snappy = arg == "1"; break;
+            case "stats": GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GD.Print($"auto: {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes, {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0} orphans, {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources, {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0} MB engine, {GC.GetTotalMemory(false) / 1e6:0} MB code, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB video, {(Battle != null && IsInstanceValid(Battle) ? Battle.Rec.Frames.Count : 0)} frames recorded, {Engine.GetFramesPerSecond():0} frames a second, slowest step {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms"); break;
             case "latency": Time_(int.Parse(arg)); _wait = int.Parse(arg) * .13 + .5; break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;

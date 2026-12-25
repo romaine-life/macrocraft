@@ -34,9 +34,11 @@ public partial class BattleScreen : Node3D
     }
     public override void _ExitTree() { if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
+    /// <summary>The frame the fight ended on. A little more is recorded, so the last clash can play out in the replay, and no more however long the result stays up.</summary>
+    int _endAt = -1; const int Tail = 60;
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}";
 
-    public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
+    public void Begin() { if (_hud.MenuUp) _hud.ToggleMenu(); Started = true; Paused = false; _hud.Refresh(); }
     public void Retry() => Main.I.Fight(Sc);
     bool Running => Started && !Paused;
 
@@ -52,9 +54,9 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; World.Step(); Rec.Add(World); Now = Rec.Frames[^1]; View.Play(Now, true); Notice();
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); Notice();
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
-                if (Over && !_ended) { _ended = true; End(); }
+                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; End(); }
             }
         }
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); _hud.Tick(dt); Shown();
@@ -122,11 +124,13 @@ public partial class BattleScreen : Node3D
     /// <summary>Plays on from this moment of the replay, with the player back in charge.</summary>
     public void TakeOver()
     {
-        if (!Replaying) return; int at = Math.Min(ReplayAt, Rec.Frames.Count - 2); if (at < 0) return;
+        if (!Replaying) return; if (_hud.MenuUp) _hud.ToggleMenu();
+        // Never from after the end: there would be nothing left to be in charge of.
+        int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
         World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null;
-        Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
+        Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = true; Follow = 0; Alert = null; View.Slack = 0; TookOverAt = w.Time; View.Reset(); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         _hud.Refresh(); _hud.Say($"You're in charge. Give your orders, then press {Keys.Map.Cap("pause")} to go on.", 6); Sfx.Play("package");
     }

@@ -312,6 +312,20 @@ public class RuleTests
         var w = Field(); var j = Us(w, 20, 20, UnitKind.Jammer, Do(R(Act.RaiseField), R(Act.HoldStill))); Foe(w, 26, 20); Run(w, 1.2f); Assert.True(j.Field >= 1); Assert.Equal(1, j.RuleIndex); j.Package = Do(R(Act.LowerField), R(Act.HoldStill)); Run(w, .2f); Assert.Equal(0, j.Field); Assert.Equal(1, j.RuleIndex);
     }
 
+    /// <summary>One package with a rule from another version must not cost the player the rest, nor itself.</summary>
+    [Fact] public void APackageThatCannotBeReadIsKeptAndTheRestLoad()
+    {
+        string good = Packages.Kite().ToJson(), odd = good.Replace("\"AimNearest\"", "\"AimTallest\""); Assert.NotEqual(good, odd); var (read, unread) = Package.ReadAll([good, odd, "", good]);
+        Assert.Equal(2, read.Count); Assert.Equal(good, read[0].ToJson()); Assert.Equal([odd, ""], unread);
+    }
+
+    /// <summary>Keys remember a package by name, so two different packages in the game must never share one.</summary>
+    [Fact] public void PackagesWithTheSameNameAreTheSame()
+    {
+        var all = Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).Concat(Campaign.All.SelectMany(s => s.Squads).Select(q => q.Package).OfType<Package>());
+        foreach (var g in all.GroupBy(p => p.Name)) Assert.True(g.Select(p => string.Join("|", p.Attack.Concat(p.LeftAlone).Concat(p.Reflexes).Select(RuleText.Describe))).Distinct().Count() == 1, g.Key);
+    }
+
     [Fact] public void EveryPieceIsCoveredHere()
     {
         // This only reminds whoever adds a piece to add its test above.

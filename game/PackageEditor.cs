@@ -53,7 +53,7 @@ public partial class PackageEditor : VBoxContainer
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);
     void Step(List<string> from, List<string> to)
     {
-        if (P == null || from.Count == 0) return; to.Add(_last); _last = from[^1]; from.RemoveAt(from.Count - 1); Overwrite(P, Package.FromJson(_last)); Profile.Save(); Rebuild(); Changed?.Invoke();
+        if (P == null || from.Count == 0) return; to.Add(_last); _last = from[^1]; from.RemoveAt(from.Count - 1); string was = P.Name; Overwrite(P, Package.FromJson(_last)); if (P.Name != was) Profile.Renamed(was, P.Name); Profile.Save(); Rebuild(); Changed?.Invoke();
     }
     /// <summary>Replaces the rules, as one step that can be undone.</summary>
     public void Restore(Package other) => Edit(p => { string n = p.Name; Overwrite(p, other); p.Name = n; });
@@ -74,7 +74,12 @@ public partial class PackageEditor : VBoxContainer
         if (mine)
         {
             var name = new LineEdit { Text = P.Name, MaxLength = ShareText.NameLength, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
-            void Rename() { if (P == null || name.Text.Trim() == P.Name) return; string n = name.Text.Trim(); if (n == "") { name.Text = P.Name; return; } string old = P.Name; n = FreeName(n, P); Edit(p => p.Name = n, true, false); Profile.Renamed(old, n); name.Text = n; }
+            // Clicking another package takes the box away, and only then is the name read. It still belongs to the package it was typed for.
+            var whose = P; void Rename()
+            {
+                string n = name.Text.Trim(), old = whose.Name; if (n == old || !Owned(whose)) return; if (n == "") { name.Text = old; return; } n = FreeName(n, whose);
+                if (ReferenceEquals(whose, P)) Edit(p => { p.Name = n; Profile.Renamed(old, n); }, true, false); else { whose.Name = n; Profile.Renamed(old, n); } name.Text = n;
+            }
             name.TextSubmitted += _ => { Rename(); name.ReleaseFocus(); }; name.FocusExited += Rename; row.AddChild(name);
         }
         else row.AddChild(Ui.Label(P.Name, 24).Fill());
