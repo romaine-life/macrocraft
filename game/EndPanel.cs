@@ -41,7 +41,7 @@ public partial class EndPanel : PanelContainer
             float a = 0, k = 320, d = 415, h = 500, bar = 525; T(k, 14, "left", Ui.Dim, 14, true); T(d, 14, "dealt", Ui.Dim, 14, true); T(h, 14, "taken", Ui.Dim, 14, true); float lx = bar; foreach (var (name, c) in Did) { DrawRect(new(lx, 4, 10, 10), c); T(lx + 15, 14, name, Ui.Dim, 14); lx += 27 + font.GetStringSize(name, HorizontalAlignment.Left, -1, 14).X; }
             for (int i = 0; i < s.Squads.Count; i++)
             {
-                var q = s.Squads[i]; float y = 24 + i * 30; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(a, y + 21, q.Name, Ui.Text); T(a + 110, y + 21, q.Package == "" ? "Manual" : q.Package, Ui.Dim); T(k, y + 21, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 21, $"{q.Dealt:0}", Ui.Text, 16, true); T(h, y + 21, $"{q.Taken:0}", Ui.Text, 16, true);
+                var q = s.Squads[i]; float y = 24 + i * 30; DrawLine(new(0, y), new(w, y), Ui.Line with { A = .5f }, 1); T(a, y + 21, q.Name, Ui.Text); PackageFlag.Row(this, new(a + 88, y + 4), q.Package, k - 62 - a - 88); T(k, y + 21, $"{q.Left} of {q.Size}", q.Left == 0 ? Ui.Bad : Ui.Text, 16, true); T(d, y + 21, $"{q.Dealt:0}", Ui.Text, 16, true); T(h, y + 21, $"{q.Taken:0}", Ui.Text, 16, true);
                 float x = bar, full = w - bar; if (q.Engaged < 1) { T(bar, y + 21, "never met the enemy", Ui.Dim); continue; }
                 foreach (var (share, c) in new[] { q.Fighting, q.Moving, q.Backing, q.Waiting }.Zip(Did, (n, e) => (n, e.C))) { float l = full * share; DrawRect(new(x, y + 8, Math.Max(0, l - 1), 15), c); if (l > 40) T(x + 6, y + 21, $"{share * 100:0}%", new(0, 0, 0, .75f), 13); x += l; }
             }

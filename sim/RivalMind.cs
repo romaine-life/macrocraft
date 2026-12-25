@@ -2,7 +2,11 @@ namespace Macrocraft.Sim;
 
 /// <summary>One change to one package, with the rules that went and came as the game words them.</summary>
 /// <param name="Package">The whole package in its new order, with what went left in place: -1 gone, 0 as before, 1 new.</param>
-public sealed record RivalChange(UnitKind Kind, string Says, List<string> Gone, List<string> Added, List<RivalLine> Package);
+public sealed record RivalChange(UnitKind Kind, string Says, List<string> Gone, List<string> Added, List<RivalLine> Package)
+{
+    /// <summary>What it was before, for the flag they took down. Older saves do not have it.</summary>
+    public Package? Was { get; init; }
+}
 public sealed record RivalLine(int Mark, string Text, bool Reflex = false);
 
 /// <summary>What a rival made of the round they just lost.</summary>
@@ -154,7 +158,7 @@ public sealed class RivalMind
     }
 
     bool One(UnitKind k) => _next.Squads.Where(q => q.Team == 1 && q.Kind == k).Sum(q => q.Count) == 1;
-    RivalChange Told(UnitKind k, Package a, Package b, bool over = false, bool stolen = false) { var (gone, added) = RivalWords.Diff(a, b); return new(k, RivalWords.Says(k, a, b, over, stolen, One(k)), gone.Select(RuleText.Describe).ToList(), added.Select(RuleText.Describe).ToList(), RivalWords.Merge(a, b).Select(x => new RivalLine(x.Mark, RuleText.Describe(x.Rule), a.Reflexes.Contains(x.Rule) || b.Reflexes.Contains(x.Rule))).ToList()); }
+    RivalChange Told(UnitKind k, Package a, Package b, bool over = false, bool stolen = false) { var (gone, added) = RivalWords.Diff(a, b); return new(k, RivalWords.Says(k, a, b, over, stolen, One(k)), gone.Select(RuleText.Describe).ToList(), added.Select(RuleText.Describe).ToList(), RivalWords.Merge(a, b).Select(x => new RivalLine(x.Mark, RuleText.Describe(x.Rule), a.Reflexes.Contains(x.Rule) || b.Reflexes.Contains(x.Rule))).ToList()) { Was = a.Clone() }; }
 
     // ---------------------------------------------------------------- fights
 

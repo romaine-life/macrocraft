@@ -92,11 +92,10 @@ public partial class Overlay : Control
             var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
-        // Where a package will change: its key, in its colour, above the spot.
+        // Where a package will change: its flag stands on the spot, with its key beside it.
         foreach (var (at, n, p) in _swaps.Values)
         {
-            int slot = _b.SlotOf(p); var tint = _b.Tint(p); string key = p == null ? Keys.Map.Cap("manual") : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : "•"; float w = Math.Max(24, Font.GetStringSize(key, HorizontalAlignment.Left, -1, 17).X + 12); var box = new Rect2(at / n + new Vector2(-w / 2, -34), new(w, 24));
-            DrawRect(box, Ui.Panel with { A = .94f }); DrawRect(box, tint, false, 1.5f); DrawLine(at / n + new Vector2(0, -10), at / n + new Vector2(0, -4), tint, 1.5f); DrawString(Font, box.Position + new Vector2(0, 18), key, HorizontalAlignment.Center, w, 17, tint);
+            PackageFlag.Planted(this, _b, at / n, p);
         }
     }
 

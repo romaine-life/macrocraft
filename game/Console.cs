@@ -111,9 +111,9 @@ public partial class SquadTabs : Drawn
         {
             bool jam = AbilityBar.Off(us);
             // Name the package most of the squad is running. A dot of another colour says some are on something else.
-            var by = _by; Tally(us, by); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual"; int slot = B.SlotOf(pk);
-            if (!small) { float room = right - cw - 8 - tx; int size = 17; while (size > 14 && Wide(name, size) > room) size--; Text(p + new Vector2(tx, 22), name, size, tint, room); string word = jam ? "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? BasePanel.Doing(B, us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : building && BasePanel.CouldTrain(B, us) ? Ui.Accent : Grid.Soft, right - tx); }
-            else if (pk != null || !building) Text(p + new Vector2(right, 43), jam ? "off" : slot >= 0 ? Keys.Map.Cap("package" + (slot + 1)) : pk == null ? Keys.Map.Cap("manual") : "•", Grid.Small, jam ? Models.Violet : tint, -1, HorizontalAlignment.Right);
+            var by = _by; Tally(us, by); var pk = by[0].P; var tint = B.Tint(pk); string name = building ? BasePanel.GroupName(us) : pk?.Name ?? "Manual";
+            if (!small) { float room = right - cw - 8 - tx; int size = 17; while (size > 14 && Wide(name, size) > room) size--; Text(p + new Vector2(tx, 22), name, size, tint, room); float wide = right - tx - (building ? 0 : FlagWide + 5); string word = jam ? wide < 112 ? "jammed" : "package jammed" : s.Losing ? "losing" : s.Hit ? "under fire" : by.Count > 1 && !building ? $"{by[1].N} on {by[1].P?.Name ?? "Manual"}" : building ? BasePanel.Doing(B, us) : Then(us) ?? Doing(us); Text(p + new Vector2(tx, 43), word, Grid.Small, jam ? Models.Violet : s.Losing ? Ui.Bad : s.Hit ? Ui.Accent : by.Count > 1 && !building ? B.Tint(by[1].P) : building && BasePanel.CouldTrain(B, us) ? Ui.Accent : Grid.Soft, wide); }
+            if (!building) Flag(r, g, pk, tint, jam);
             DrawRect(new(p + new Vector2(0, 0), new(3, r.Size.Y)), tint);
         }
         Bar(new(p + new Vector2(3, r.Size.Y - 6), new(r.Size.X - 4, 5)), s.Health, HealthTint(s.Health));
@@ -194,8 +194,7 @@ public partial class CommandCard : Drawn
             }
             var tint = BattleScreen.SlotTint(slot); bool Runs(UnitFrame u) => slot < 0 ? u.Package == null : B.SlotOf(u.Package) == slot; int using_ = sel.Count(Runs), all = army.Count(Runs); bool on = using_ > 0 && using_ == sel.Count;
             Cell(r, on); if (on) DrawRect(r.Grow(-1), Ui.Accent, false, 1);
-            Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); if (all > 0 && !B.Lent(id)) Text(r.Position + new Vector2(Grid.Cell - 9, 27), all.ToString(), 18, Grid.Soft, -1, HorizontalAlignment.Right);
-            if (B.Lent(id)) Text(r.Position + new Vector2(38, 27), "held", Grid.Small, Ui.Accent, Grid.Cell - 44);
+            Text(r.Position + new Vector2(10, 29), Keys.Map.Cap(id), 24, tint); Flag(r, p, tint, all, B.Lent(id));
             Wrapped(r, p?.Name ?? "Manual", on ? Colors.White : Ui.Text); if (sel.Count > 0 && using_ > 0) DrawRect(new(r.Position + new Vector2(0, r.Size.Y - 4), new(Grid.Cell * using_ / sel.Count, 4)), tint); Glow(r, id);
             if (B.PressThis == slot) { float beat = Options.Beat(.006f); DrawRect(r, Ui.Accent with { A = .08f + .22f * beat }); DrawRect(r, Ui.Accent, false, 2 + 2 * beat); }
             Spots.Add((r, b => { B.Touch(id); if (b.ButtonIndex == MouseButton.Right && p != null && B.Sc.CanEdit && !B.Started) B.ChooseFor(slot); else B.UsePackage(slot, b.ShiftPressed); }, !Over(r) ? null : new(p?.Name ?? "Manual", (p == null ? "Your units do only what you tell them." : p.Note) + "\nTap to switch. Hold to borrow it until you let go. With Shift, the switch waits until the orders you gave are done." + (p != null && B.Sc.CanEdit && !B.Started ? " Right-click to put another package here." : ""), Keys.Map.Cap(id), p)));

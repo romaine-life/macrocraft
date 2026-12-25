@@ -179,3 +179,8 @@ Every term of the game and of these pages stands here once, under the name the g
 - **A captain of your own**: a captain on your side, under a blue flag with a horn on it (in the code `Flag.Own`). He waits for no stance: he blows when you press the ability key, or when a rule says "blow the horn". Then his men charge, and are worn out, exactly like the enemy's.
 - **Breath** (of your own captain): the 20 seconds he needs between one blast and the next.
 - **Changing flags** (`Turns` on a squad): a captain who takes his flag down after a charge, or after 4 seconds without a chance to charge, and puts the other one up. It takes a second.
+- **Flag of a package**: the small flag drawn from a package's rules. The pole is you, the red dot is the enemy, and the marks between them show what the package does. In the code: `PackageSign` (what it says) and `FlagPaint` (how it is painted). Not the flag of a **captain**.
+- **Arrowhead** (on a flag): one to three of them show how far a package steps back or closes in.
+- **Stripe** (on a flag): the band at the pole, in the colour of the key the package is on.
+- **Notch** (on a flag): the cut in its end. It means the package is one the player made.
+- **Flag bearer**: the soldier of a numbered squad who carries the flag of its package in a fight. It is only a picture; he fights like the others.

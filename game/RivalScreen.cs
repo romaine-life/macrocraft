@@ -236,7 +236,7 @@ public partial class RivalScreen : Control
         // What they think of you comes first, then every package they will bring, the changed ones in front. What a new kind of unit does is found out by meeting it.
         var list = Col(12); v.AddChild(Scroll(list)); if (Hoped(m) is { Length: > 0 } hoped) list.AddChild(Ui.Label(hoped, 18, Soft, true)); if (!Thinking && Look is { Beliefs.Count: > 0 } look) { var think = Col(2); think.AddChild(MenuParts.Small("What they think you do", MenuParts.Steel, 17)); if (look.Same > 0) think.AddChild(Ui.Label(look.Same == 1 ? "You fought just like the round before. The longer you do, the surer they are of you." : $"You have fought the same way for {look.Same + 1} rounds now, so they are quite sure of you.", 18, null, true)); foreach (var b in look.Beliefs) think.AddChild(Ui.Label(b, 18, Soft, true)); list.With(think, new Hairline(Ui.Line)); }
         bool edited = !Thinking && t is { Changes.Count: > 0 }; foreach (var (k, n) in m.StageAt(m.Played).Army.OrderBy(a => t?.Changes.Any(c => c.Kind == a.Kind) != true))
-            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) { var edit = t?.Changes.Find(c => c.Kind == k)?.Package; list.AddChild(Rules(k, n == 1, edit, null, edited && edit == null)); } else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
+            if (m.StageAt(m.Played - 1).Army.Any(a => a.Kind == k)) { var edit = t?.Changes.Find(c => c.Kind == k)?.Package; list.AddChild(Rules(k, n == 1, edit, null, edited && edit == null, t?.Changes.Find(c => c.Kind == k)?.Was)); } else list.AddChild(Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, n == 1)} {(n == 1 ? "is" : "are")} new. You can read what they do once you've met them. Until then the lab only has a guess.", 18, Soft, true)).Fill()));
     }
     /// <summary>What came of trying their change against you with one habit turned round. It says in plain numbers what would answer it.</summary>
     static string Tested(RivalThought t) => t.If != "" ? $"If {t.If}, it would win {Count(t.IfWon)} rounds of {t.Of}, not {Count(t.With)}." : t.IfWon >= t.Of * .5f ? $"Dropping one habit won't beat it. Whichever they left out, it still won at least {Count(t.IfWon)} rounds of {t.Of}." : "";
@@ -256,7 +256,7 @@ public partial class RivalScreen : Control
         v.With(Row().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"First to {m.Goal}", 17, Ui.Dim)), Ui.Label(title, 42), Ui.Label(hint, 19, null, true), new Hairline(Ui.Line), MenuParts.Small("Your squads start with", MenuParts.Steel));
         var squads = Col(12); foreach (var (k, n) in m.StageAt(m.Played).Army)
         {
-            var name = Middle(Ui.Label($"{n} {RivalWords.Name(k, n == 1)}", 18)); name.CustomMinimumSize = new(128, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RivalWords.Name(k, n == 1)}", $"They start the round with it. You can still swap with {MenuText.List(Enumerable.Range(1, 4).Select(i => Game.Keys.Map.Cap("package" + i)).ToList())}.", Chosen(k), p => { Choose(k, p); Save(); Yours(); }, _m!.Scenario().Given), 18, "Choose another package").Fill(); b.ClipText = true; b.CustomMinimumSize = new(0, 44); var one = Col(3).With(Row(10).With(Ui.Portrait(k, 0, 44), name, b)); squads.AddChild(one);
+            var name = Middle(Ui.Label($"{n} {RivalWords.Name(k, n == 1)}", 18)); name.CustomMinimumSize = new(128, 0); var b = Ui.Btn(Chosen(k)?.Name ?? "No package", () => PackagePicker.Open(this, $"Package for your {RivalWords.Name(k, n == 1)}", $"They start the round with it. You can still swap with {MenuText.List(Enumerable.Range(1, 4).Select(i => Game.Keys.Map.Cap("package" + i)).ToList())}.", Chosen(k), p => { Choose(k, p); Save(); Yours(); }, _m!.Scenario().Given), 18, "Choose another package").Fill(); b.ClipText = true; b.Icon = PackageFlag.Icon(Chosen(k), 24); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new(0, 44); var one = Col(3).With(Row(10).With(Ui.Portrait(k, 0, 44), name, b)); squads.AddChild(one);
             // Your rules stand here to be read against theirs.
             if (Chosen(k) is { } p) foreach (var (rule, i) in p.Attack.Concat(p.Reflexes).Select((r, i) => (r, i))) one.AddChild(Ui.Label(Line(RuleText.Describe(rule), i + 1, p.Attack.Count, i >= p.Attack.Count), 17, Soft, true)); else one.AddChild(Ui.Label("They only do what you tell them.", 17, Soft, true));
         }
@@ -292,10 +292,10 @@ public partial class RivalScreen : Control
     static readonly HashSet<UnitKind> _open = new();
     /// <summary>One of their packages in full, with the edit where it sits: rules are tried from the top.</summary>
     /// <param name="fold">Only the heading, with a button that shows the rules.</param>
-    static Control Rules(UnitKind k, bool one, List<RivalLine>? edit, Package? other = null, bool fold = false)
+    static Control Rules(UnitKind k, bool one, List<RivalLine>? edit, Package? other = null, bool fold = false, Package? was = null)
     {
         var p = other ?? _m!.Theirs[k]; var v = Col(2); var keep = Ui.Btn("Keep a copy", () => { }, 16, "Puts this package among yours, to use or change."); keep.Pressed += () => { Copy(p, k); keep.Text = "Kept"; keep.Disabled = true; };
-        var head = Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}{(fold ? ", as before" : "")}", 20)).Fill()); v.AddChild(head); var body = Col(2); v.AddChild(body);
+        var head = Row(10).With(Ui.Portrait(k, 1, 40), Middle(Ui.Label($"Their {RivalWords.Name(k, one)}{(fold ? ", as before" : "")}", 20)).Fill(), Flags(was, p)); v.AddChild(head); var body = Col(2); v.AddChild(body);
         if (fold) { body.Visible = _open.Contains(k); var show = Ui.Btn(body.Visible ? "Hide rules" : "Show rules", () => { }, 16); show.Pressed += () => { body.Visible = !body.Visible; show.Text = body.Visible ? "Hide rules" : "Show rules"; if (body.Visible) _open.Add(k); else _open.Remove(k); }; head.AddChild(show); } head.AddChild(keep); int n = 0; var lines = edit ?? RivalWords.Merge(p, p).Select(x => new RivalLine(0, RuleText.Describe(x.Rule), p.Reflexes.Contains(x.Rule))).ToList();
         foreach (var l in lines)
         {
@@ -304,6 +304,12 @@ public partial class RivalScreen : Control
             var r = Row(8).With(no, Ui.Label(text, 18, l.Mark == 0 ? Ui.Text.Darkened(.08f) : tint.Lightened(.3f), true).Fill()); if (l.Mark != 0) r.AddChild(Ui.Label(l.Mark > 0 ? "new " : "gone ", 16, tint)); body.AddChild(box.With(r));
         }
         return v;
+    }
+    /// <summary>The flag of one of their packages, in their colour, and before it the one it replaced.</summary>
+    static Control Flags(Package? was, Package now)
+    {
+        var row = Row(8); row.SizeFlagsVertical = SizeFlags.ShrinkCenter; if (was != null && PackageFlag.Sign(was, FlagLook.Theirs) != PackageFlag.Sign(now, FlagLook.Theirs)) row.With(new FlagView(() => was, 32, null, FlagLook.Theirs, true) { Modulate = new(1, 1, 1, .6f) }, Middle(Ui.Label("now", 16, Ui.Dim)));
+        return row.With(new FlagView(() => now, 32, null, FlagLook.Theirs, true));
     }
     /// <summary>A copy among the player's own packages. "Fen rifle style" reads well wherever a package is named: "Squad 2's Fen rifle style kept its distance".</summary>
     static Package Copy(Package p, UnitKind k)

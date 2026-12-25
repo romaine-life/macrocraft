@@ -30,14 +30,15 @@ public partial class PackageEditor : VBoxContainer
     public bool Tests;
 
     readonly List<string> _undo = new(), _redo = new(); string _last = ""; readonly VBoxContainer _head = new(); readonly VBoxContainer _rules = new(); ScrollContainer _scroll = null!; Label _status = null!; IconBtn _undoBtn = null!, _redoBtn = null!;
-    readonly Dictionary<(Part, int), Card> _cards = new();
+    readonly Dictionary<(Part, int), Card> _cards = new(); FlagView _flag = null!;
     public static bool Owned(Package p) => Profile.Mine.Contains(p);
 
     public PackageEditor() { this.AddThemeConstantOverride("separation", 10); }
 
     public override void _Ready()
     {
-        AddChild(_head); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
+        // The flag stays while the header is made anew, so that whoever changes a rule sees it change.
+        _flag = new FlagView(() => P, 48, null, FlagLook.Ours, true) { SizeFlagsVertical = SizeFlags.ShrinkBegin }; var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 14); AddChild(top.With(_flag, _head.Fill())); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
         var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); _scroll.AddChild(pad); pad.AddChild(_rules.Fill()); _rules.AddThemeConstantOverride("separation", 6); Rebuild();
     }
 
@@ -81,7 +82,7 @@ public partial class PackageEditor : VBoxContainer
     void Buttons() { if (_undoBtn == null || !IsInstanceValid(_undoBtn)) return; _undoBtn.Disabled = _undo.Count == 0; _redoBtn.Disabled = _redo.Count == 0; _undoBtn.QueueRedraw(); _redoBtn.QueueRedraw(); }
     void Head()
     {
-        _head.Clear(); if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
+        _head.Clear(); _flag.Visible = P != null; if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
         if (mine)
         {
             var name = new LineEdit { Text = P.Name, MaxLength = ShareText.NameLength, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
