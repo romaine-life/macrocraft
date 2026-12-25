@@ -30,7 +30,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git diff --name-only "$BASE...HEAD" | grep -qvE '\.md$|^docs/|^LICENSE$'; then echo code=true >> "$GITHUB_OUTPUT"; fi
+          # Not a pipe into grep -q: it stops reading at the first match, and with a long list git is still
+          # writing then. The runner's shell takes that for a failure, and the job went green without a test.
+          if ! git diff --quiet "$BASE...HEAD" -- . ':(exclude)*.md' ':(exclude)docs' ':(exclude)LICENSE'; then echo code=true >> "$GITHUB_OUTPUT"; fi
       - name: Fetch NuGet packages through Artifact Keeper
         if: steps.diff.outputs.code == 'true'
         uses: romaine-life/pipeline-templates/actions/home-cache@main
