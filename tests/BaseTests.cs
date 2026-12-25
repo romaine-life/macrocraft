@@ -52,6 +52,11 @@ public class BaseTests
         if (plan.Lines.Find(x => x.Package != "") is { } named) { var mine = new Package { Name = named.Package }; Assert.Empty(back.With([mine]).Lines.First(x => x.Package == mine.Name).Pack!.Attack); }
     }
     public static IEnumerable<object[]> Enemies() => Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => new object[] { l, o }));
+    [Theory, InlineData(Level.Recruit, 210, 290), InlineData(Level.Sergeant, 100, 180), InlineData(Level.General, 100, 180)] public void ARushIsAtTheDoorWhenTheMenuSaysSo(Level l, float from, float to)
+    {
+        Assert.Contains(l == Level.Recruit ? "about four minutes" : "under three minutes", Skirmish.Describe(Opening.Rush, l));
+        var w = Skirmish.Make(l, Opening.Rush).Build(new Tuning(), 1); w.SetPlan(0, Skirmish.ForPlayer()[0]); w.Bases[0].PlanOn = true; while (!w.UnderAttack(0) && w.Time < 400) w.Step(); Assert.InRange(w.Time, from, to);
+    }
     [Fact] public void ADeletedPlanLeavesItsKeyToAnotherOne()
     {
         var all = Skirmish.ForPlayer(); string[] usual = ["Steady", "Greedy", "Rush"], small = ["Barracks only", "", ""]; string Keys(string[] names, string[] from) => string.Join(",", PlanKeys.Filled(names, from, all).Select(p => p?.Name ?? "-"));

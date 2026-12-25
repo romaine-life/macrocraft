@@ -52,7 +52,7 @@ public partial class SkirmishScreen : Control
         foreach (Opening? o in new Opening?[] { Opening.Rush, Opening.Greedy, Opening.Steady, null })
         {
             string name = o?.ToString() ?? "Surprise me"; const float high = 152; var (b, face) = MenuParts.Plate(name, () => { _opening = o; Build(); }, across, high); MenuParts.Stand(b, o == _opening, false); _base.AddChild(b.At(x, y + 48, across, high)); x += across + MenuScreen.Gap; bool on = o == _opening;
-            face.With(Ui.Label(name, 24, on ? Ui.Accent : null).At(20, 10), Ui.Label(o is { } a ? Skirmish.Describe(a) : "Send a scout, or find out the hard way.", 17, Ui.Dim.Lightened(.12f), true).At(20, 46, across - 40, 48)); if (o is { } first) face.Draw += () => BasePages.Faces(face, new(20, high - 56), Begins(first), 1, 42, true);
+            face.With(Ui.Label(name, 24, on ? Ui.Accent : null).At(20, 10), Ui.Label(o is { } a ? Skirmish.Describe(a, _level) : "Send a scout, or find out the hard way.", 17, Ui.Dim.Lightened(.12f), true).At(20, 46, across - 40, 48)); if (o is { } first) face.Draw += () => BasePages.Faces(face, new(20, high - 56), Begins(first), 1, 42, true);
         }
         var line = Ui.Label($"Up and down choose who   ·   Left and right choose how   ·   {Keys.Map.Cap("plan1")}, {Keys.Map.Cap("plan2")}, {Keys.Map.Cap("plan3")} and {Keys.Map.Cap("byhand")} choose your plan   ·   Enter starts   ·   Esc goes back to the main menu", 17, MenuParts.Shut); line.HorizontalAlignment = HorizontalAlignment.Center; _base.AddChild(line.At(BasePages.X(0), MenuScreen.Tall - 38, BasePages.Across(12), 26));
 

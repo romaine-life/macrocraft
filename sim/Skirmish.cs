@@ -175,7 +175,7 @@ public static class Skirmish
     };
 
     public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Sergeant => "Sound plans and simple packages.", _ => "Better packages and overtime, a look at your base before it decides, and later a captain with a flag." };
-    public static string Describe(Opening o) => o switch { Opening.Rush => "Soldiers at your door in under three minutes.", Opening.Greedy => "A second depot first. Weak early, strong late.", _ => "Guards itself, then grows, then comes in force." };
+    public static string Describe(Opening o, Level l) => o switch { Opening.Rush => l == Level.Recruit ? "Soldiers at your door after about four minutes." : "Soldiers at your door in under three minutes.", Opening.Greedy => "A second depot first. Weak early, strong late.", _ => "Guards itself, then grows, then comes in force." };
 
     static Package? Hand(UnitKind k) => Packages.Usual(k, false);
     /// <summary>The plans that come with the game, without the lines that would move an army.</summary>
