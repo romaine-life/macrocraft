@@ -146,6 +146,11 @@ public class BaseTests
     {
         World Go() => Run(Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Steady), Skirmish.Enemy(Level.Sergeant, Opening.Rush), 3, .6f), 200); var (a, b) = (Go(), Go()); Assert.Equal(a.Minerals, b.Minerals); Assert.Equal(a.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)), b.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)));
     }
+    [Fact] public void WhenPlansPlayEachOtherNeitherSideGetsHelpTheOtherDoesNot()
+    {
+        // The Recruit's plans name no packages, so whatever its soldiers carry here was given to them.
+        var w = Skirmish.Versus(Skirmish.Enemy(Level.Recruit, Opening.Steady), Skirmish.Enemy(Level.Recruit, Opening.Steady)); Run(w, 200); foreach (int t in new[] { 0, 1 }) { var all = w.Units.Where(u => u.Team == t && u.Kind.IsSoldier()).ToList(); Assert.NotEmpty(all); Assert.All(all, u => Assert.Null(u.Package)); }
+    }
     [Fact] public void ARushAgainstNothingEndsTheGame() { var w = Skirmish.Versus(Skirmish.Enemy(Level.Sergeant, Opening.Rush), new BuildPlan(), 1); Run(w, 600); Assert.Equal(0, w.Winner); Assert.False(w.Has(UnitKind.Depot, 1)); }
     [Fact] public void TheLastDepotDecides() { var w = Empty(); w.Units.First(u => u.Kind == UnitKind.Depot && u.Team == 0).Hp = 0; w.Step(); Assert.Equal(1, w.Winner); }
     [Fact] public void TakingOverAReplayOfAWholeGameLandsOnTheSameMoment()

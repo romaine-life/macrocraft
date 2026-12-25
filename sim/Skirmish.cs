@@ -39,7 +39,7 @@ public static class Skirmish
     }
 
     /// <summary>Both sides run by plans, to see which beats which. A game that goes on for 25 minutes goes to whoever has more.</summary>
-    public static World Versus(BuildPlan a, BuildPlan b, ulong seed = 1, float jitter = 0, Tuning? t = null) { var w = Make(b).Build(t ?? new Tuning(), seed, jitter); w.TimeLimit = 1500; w.SetPlan(0, a.Clone()); return w; }
+    public static World Versus(BuildPlan a, BuildPlan b, ulong seed = 1, float jitter = 0, Tuning? t = null) { var w = Make(b).Build(t ?? new Tuning(), seed, jitter); w.TimeLimit = 1500; w.Bases[0].Suits = false; /* that help is for a player */ w.SetPlan(0, a.Clone()); return w; }
 
     // ---------------------------------------------------------------- plans
 
