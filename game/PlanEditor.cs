@@ -1,0 +1,111 @@
+using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>Shows a build plan as numbered sentences whose words are the controls, like the package editor.</summary>
+public partial class PlanEditor : VBoxContainer
+{
+    public BuildPlan? P { get; private set; } public event Action? Changed; public event Action<BuildPlan>? Copied, Deleted;
+    readonly VBoxContainer _head = new(), _lines = new(); ScrollContainer _scroll = null!; readonly List<Control> _cards = new(); readonly List<string> _undo = new(); string _last = "";
+    /// <summary>Set when a fight with a table to point at is underneath.</summary>
+    public Action<PlanLine>? AskSpot;
+    public static readonly Color Tint = new("f2c14e"), Free = new("6fc7d6");
+    static bool Owned(BuildPlan p) => Profile.Plans.Contains(p);
+
+    public override void _Ready()
+    {
+        this.AddThemeConstantOverride("separation", 10); AddChild(_head); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
+        var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); _scroll.AddChild(pad.With(_lines.Fill())); _lines.AddThemeConstantOverride("separation", 6); Rebuild();
+    }
+    public void Show(BuildPlan? p) { P = p; _undo.Clear(); _last = p?.ToJson() ?? ""; if (IsInsideTree()) { Rebuild(); _scroll.ScrollVertical = 0; } }
+
+    void Edit(Action<BuildPlan> change, bool done = true, bool rebuild = true)
+    {
+        if (P == null) return; if (!Owned(P)) { P = Copy(P); _last = P.ToJson(); change(P); Copied?.Invoke(P); rebuild = true; } else change(P);
+        if (done) { string now = P.ToJson(); if (now != _last) { _undo.Add(_last); _last = now; Profile.Save(); Changed?.Invoke(); } } if (rebuild) Rebuild();
+    }
+    /// <summary>A copy the player owns.</summary>
+    public static BuildPlan Copy(BuildPlan p) { var c = p.Clone(); c.Lines.RemoveAll(l => PlanText.IsArmyOrder(l.Do)); c.Name = FreeName(p.Name.StartsWith("My ") ? p.Name : "My " + char.ToLowerInvariant(p.Name[0]) + p.Name[1..]); c.Note = $"Made from {p.Name}."; Profile.Plans.Add(c); Profile.Save(); return c; }
+    public static string FreeName(string want, BuildPlan? self = null) { bool Taken(string n) => Profile.Plans.Any(m => m != self && m.Name == n) || Profile.ShippedPlans.Any(m => m.Name == n); if (!Taken(want)) return want; for (int i = 2; ; i++) if (!Taken($"{want} {i}")) return $"{want} {i}"; }
+    void Undo() { if (P == null || _undo.Count == 0) return; var was = BuildPlan.FromJson(_undo[^1]); _undo.RemoveAt(_undo.Count - 1); P.Name = was.Name; P.Lines = was.Lines; _last = P.ToJson(); Profile.Save(); Changed?.Invoke(); Rebuild(); }
+
+    void Rebuild()
+    {
+        _head.Clear(); _lines.Clear(); _cards.Clear(); if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
+        if (mine)
+        {
+            var name = new LineEdit { Text = P.Name, MaxLength = 24, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
+            void Rename() { string n = name.Text.Trim(); if (P == null || n == P.Name) return; if (n == "") { name.Text = P.Name; return; } string old = P.Name; n = FreeName(n, P); Edit(p => p.Name = n, true, false); Profile.PlanRenamed(old, n); name.Text = n; Changed?.Invoke(); }
+            name.TextSubmitted += _ => { Rename(); name.ReleaseFocus(); }; name.FocusExited += Rename; row.AddChild(name);
+        }
+        else row.AddChild(Ui.Label(P.Name, 24).Fill());
+        row.AddChild(new IconBtn(Glyph.Undo, "Undo", Undo, 38) { Disabled = _undo.Count == 0 }); row.AddChild(new IconBtn(Glyph.Copy, "Make a copy of this plan", () => { P = Copy(P!); _last = P.ToJson(); _undo.Clear(); Copied?.Invoke(P); Rebuild(); }, 38)); if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this plan", () => { var p = P!; var m = new Modal($"Delete {p.Name}?", "This cannot be undone.", 460); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Delete it", () => { m.Close(); Profile.Plans.Remove(p); Profile.Save(); Deleted?.Invoke(p); }, 20), Ui.Btn("Keep it", m.Close, 20))); m.On(this); }, 38));
+        _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy.", 17, Ui.Dim, true));
+        _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
+        for (int i = 0; i < P.Lines.Count; i++) { var c = Card(i, P.Lines[i]); _cards.Add(c); _lines.AddChild(c); }
+        var add = new HFlowContainer(); _lines.AddChild(add); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", _ => "Save the workers" }, () => Edit(p => p.Lines.Add(New(act))), 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); add.AddChild(b); }
+    }
+    static bool Bought(PlanAct a) => a is PlanAct.Train or PlanAct.Build or PlanAct.Learn;
+    static PlanLine New(PlanAct a) => new(a) { Make = a == PlanAct.Build ? UnitKind.Barracks : UnitKind.Rifle, UpTo = a == PlanAct.Build ? 1 : 10 };
+    static PlanWhen New(PlanCond c) => new(c, PlanText.Conds[c].Default);
+
+    Control Card(int i, PlanLine l)
+    {
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass }; bool army = PlanText.IsArmyOrder(l.Do); var tint = army ? Ui.Theirs : Bought(l.Do) ? Tint : Free; var st = Ui.Box(new("2b231c"), 8, 5, tint with { A = l.On ? .8f : .25f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{i + 1}", 17, tint); num.CustomMinimumSize = new(26, 0); row.AddChild(num); var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 5); f.AddThemeConstantOverride("v_separation", 4); if (!l.On) f.Modulate = new(1, 1, 1, .4f); row.AddChild(f);
+        for (int n = 0; n < l.When.Count; n++)
+        {
+            int k = n; var w = l.When[k]; f.AddChild(Word(k == 0 ? "When" : "and")); Sentence(f, PlanText.Conds[w.Kind].Text, new("e8dcc4"), () => PickCond(w.Kind, c => Edit(p => p.Lines[i].When[k] = New(c)), () => Edit(p => p.Lines[i].When.RemoveAt(k))), tag => tag switch
+            {
+                "v" or "time" => Chip(w.Value, PlanText.Conds[w.Kind], tag == "time" ? "s" : "", (v, done) => Edit(p => p.Lines[i].When[k].Value = v, done, false)),
+                _ => Pill(PlanText.Kinds(w.Type), () => PickKind(w.Type, w.Kind == PlanCond.Seen ? RuleGuide.Kinds.Append(UnitKind.Workshop).Append(UnitKind.Tower) : Enum.GetValues<UnitKind>(), true, t => Edit(p => p.Lines[i].When[k].Type = t))),
+            });
+        }
+        if (!army) { var more = Link(l.When.Count == 0 ? "+ when" : "+ and", Ui.Dim, "Add a condition", () => PickCond(null, c => Edit(p => p.Lines[i].When.Add(New(c))), null)); more.AddThemeFontSizeOverride("font_size", 16); f.AddChild(more); }
+        Sentence(f, PlanText.Acts[l.Do].Text, tint, null, tag => tag switch
+        {
+            "t" or "ts" => Pill(tag == "t" ? RuleText.TypeName(l.Make) : PlanText.Kinds(l.Make), () => PickKind(l.Make, l.Do == PlanAct.Build ? World.Buildings : l.Do == PlanAct.SendNew ? Trained.Where(k => k != UnitKind.Worker) : Trained, false, t => Edit(p => p.Lines[i].Make = t!.Value))),
+            "n" => Chip(l.UpTo, PlanText.Acts[l.Do], "", (v, done) => Edit(p => p.Lines[i].UpTo = v, done, false)), "s" => Chip(l.Squad, new("", "", 1, 9), "", (v, done) => Edit(p => p.Lines[i].Squad = (int)v, done, false)),
+            "d" => Pill(PlanText.Name(l.Doctrine), () => { var m = new Modal("Which improvement?", "You can only ever learn one.", 560); foreach (var d in Enum.GetValues<Doctrine>()) m.Body.AddChild(Modal.Choice(PlanText.Name(d), PlanText.Help(d, Profile.Tuning), () => { m.Close(); Edit(p => p.Lines[i].Doctrine = d); }, d == l.Doctrine)); m.On(this); }),
+            "w" => Pill(PlanText.Name(l.Where), () => PickPlace(l, i)), _ => Pill(l.Package == "" ? "their building's package" : l.Package, () => PackagePicker.Open(this, $"Package for new {PlanText.Kinds(l.Make)}", null, null, x => Edit(p => { p.Lines[i].Package = x?.Name ?? ""; p.Lines[i].Pack = x; }))),
+        });
+        int last = P!.Lines.Count - 1; var tools = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; tools.AddThemeConstantOverride("separation", 0); row.AddChild(tools);
+        tools.With(new IconBtn(l.On ? Glyph.On : Glyph.Off, l.On ? "Turn this line off" : "Turn this line on", () => Edit(p => p.Lines[i].On = !p.Lines[i].On), 34), new IconBtn(Glyph.Up, "Move up", () => Edit(p => (p.Lines[i - 1], p.Lines[i]) = (p.Lines[i], p.Lines[i - 1])), 28) { Disabled = i == 0 }, new IconBtn(Glyph.Down, "Move down", () => Edit(p => (p.Lines[i + 1], p.Lines[i]) = (p.Lines[i], p.Lines[i + 1])), 28) { Disabled = i == last }, new IconBtn(Glyph.Copy, "Copy this line", () => Edit(p => p.Lines.Insert(i + 1, p.Lines[i].Clone())), 28), new IconBtn(Glyph.Trash, "Delete this line", () => Edit(p => p.Lines.RemoveAt(i)), 28)); return box;
+    }
+    static readonly UnitKind[] Trained = [UnitKind.Worker, UnitKind.Rifle, UnitKind.Brawler, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Decoy];
+
+    // ------------------------------------------------------------------ choices
+
+    void PickCond(PlanCond? now, Action<PlanCond> got, Action? remove)
+    {
+        var m = new Modal("Only when...", "Numbers and kinds can be changed afterwards.", 720); if (remove != null) m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Remove this condition", () => { m.Close(); remove(); })));
+        foreach (var (c, info) in PlanText.Conds) if (c is not (PlanCond.Waiting or PlanCond.FewLeft)) { string s = PlanText.Describe(New(c)); m.Body.AddChild(Modal.Choice(char.ToUpperInvariant(s[0]) + s[1..], info.Help, () => { m.Close(); got(c); }, c == now)); } m.On(this);
+    }
+    void PickKind(UnitKind? now, IEnumerable<UnitKind> from, bool any, Action<UnitKind?> got)
+    {
+        var m = new Modal("Which kind?", null, 520); var g = new GridContainer { Columns = 2 }; m.Body.AddChild(g); void One(string s, UnitKind? k) { var b = Modal.Choice(s, "", () => { m.Close(); got(k); }, now == k); g.AddChild(b.Fill()); b.CustomMinimumSize = new(240, 0); } if (any) One("Any soldier", null); foreach (var k in from) One(k.ToString(), k); m.On(this);
+    }
+    void PickPlace(PlanLine l, int i)
+    {
+        var m = new Modal("Where should it go?", l.Make == UnitKind.Depot ? "Depots go to the nearest free minerals unless you point at a spot." : null, 520);
+        foreach (var w in new[] { Place.NearHome, Place.Front, Place.AtMinerals }) { string s = PlanText.Name(w); m.Body.AddChild(Modal.Choice(char.ToUpperInvariant(s[0]) + s[1..], w switch { Place.NearHome => "Tucked in beside your first depot.", Place.Front => "On the side the enemy comes from.", _ => "Beside the workers, to guard them." }, () => { m.Close(); Edit(p => p.Lines[i].Where = w); }, l.Where == w)); }
+        if (AskSpot != null) m.Body.AddChild(Modal.Choice("Show me where...", "Click a place on the table.", () => { m.Close(); Edit(p => { }, false, false); if (!Owned(P!)) Edit(p => p.Lines[i].Where = Place.NearHome); AskSpot(P!.Lines[i]); }, l.Where == Place.Spot)); else m.Body.AddChild(Ui.Label("To point at a spot, open your plans during a skirmish.", 17, Ui.Dim, true)); m.On(this);
+    }
+
+    // ------------------------------------------------------------------ words
+
+    static void Sentence(HFlowContainer f, string s, Color c, Action? pick, Func<string, Control> part)
+    {
+        while (s.Length > 0)
+        {
+            int at = s.IndexOf('{'); string words = (at < 0 ? s : s[..at]).Trim(); if (words != "") f.AddChild(pick != null ? Link(words, c, "Click to change", pick) : Word(words, c)); if (at < 0) return; int end = s.IndexOf('}', at); f.AddChild(part(s[(at + 1)..end])); s = s[(end + 1)..];
+        }
+    }
+    static NumberChip Chip(float v, PlanText.Info info, string unit, Action<float, bool> set) { var c = new NumberChip(v, info.Min, info.Max, info.Step, unit); c.Moved += set; return c; }
+    static Button Pill(string s, Action a) { var b = new Button { Text = s, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("6b5c2e"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.CustomMinimumSize = new(0, 32); b.Pressed += () => { Sfx.Play("click"); a(); }; return b; }
+    static Label Word(string s, Color? c = null) { var l = Ui.Label(s, 18, c ?? Ui.Dim); l.CustomMinimumSize = new(0, 32); l.VerticalAlignment = VerticalAlignment.Center; return l; }
+    static Button Link(string s, Color c, string tip, Action a)
+    {
+        var b = new Button { Text = s, FocusMode = FocusModeEnum.None, TooltipText = tip }; StyleBoxFlat Line(Color bg, Color under) { var x = Ui.Box(bg, 2, 3); x.ContentMarginLeft = x.ContentMarginRight = 3; x.BorderWidthBottom = 1; x.BorderColor = under; return x; }
+        b.AddThemeStyleboxOverride("normal", Line(Colors.Transparent, c with { A = .35f })); b.AddThemeStyleboxOverride("hover", Line(Ui.Raised, Ui.Accent)); b.AddThemeStyleboxOverride("pressed", Line(Ui.Ink, Ui.Accent)); b.AddThemeColorOverride("font_color", c); b.CustomMinimumSize = new(0, 32); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
+    }
+}

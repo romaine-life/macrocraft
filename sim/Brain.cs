@@ -79,7 +79,7 @@ public sealed partial class World
         foreach (var e in _seen[u.Team])
         {
             if (!e.Alive) continue; float d = Gap(u, e); if (d > within) continue;
-            float s = d + (e.S.Building ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
+            float s = d + (e.S.Building && !e.Fights ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
         }
         return best;
     }
@@ -193,7 +193,7 @@ public sealed partial class World
         Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f;
         foreach (var e in _seen[u.Team])
         {
-            if (!e.Alive || (e.S.Building && r.Type != e.Kind)) continue; float d = Gap(u, e), s;
+            if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind)) continue; float d = Gap(u, e), s;
             // Prefer what can be hit now; only look farther when nothing is in reach.
             float far = d > reach ? 100 + d * 10 : 0;
             switch (r.Do)

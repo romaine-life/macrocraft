@@ -35,7 +35,7 @@ public partial class BattleView : Node3D
         AddChild(new DirectionalLight3D { RotationDegrees = new(-48, -46, 0), LightEnergy = 2.1f, LightColor = new("ffdfb4"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = .5f, LightColor = new("9db8e6"), LightSpecular = .8f });
         Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
-        for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); }
+        for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
     }
@@ -48,6 +48,7 @@ public partial class BattleView : Node3D
     public bool ShowsAll { get; private set; }
 
     IReadOnlyList<V2> _minerals = [];
+    readonly List<MeshInstance3D> _ore = new();
     V2? Near(V2 p) { foreach (var m in _minerals) if (V2.DistanceSquared(m, p) < 2.6f) return m; return null; }
 
     static Sky? _room;
@@ -90,6 +91,7 @@ public partial class BattleView : Node3D
     {
         _before.Clear(); if (k < 0 && older != null) foreach (var u in older.Units) _before[u.Id] = u;
         PlaceCamera(dt); _fx.Begin(Cam); float real = (float)Math.Min(.1, GetProcessDeltaTime()); bool live = !showAll; showAll &= !OnlySeen; ShowsAll = showAll; Fog.Show(b, !showAll, live, _jumped ? 9 : real);
+        if (b.Ore != null) for (int i = 0; i < _ore.Count; i++) { _ore[i].Visible = b.Ore[i] > 0; _ore[i].Scale = Vector3.One * (.45f + .55f * b.Ore[i]); }
         _old.Clear(); foreach (var u in a.Units) _old[u.Id] = u; _live.Clear();
         for (int i = 0; i < b.Units.Length; i++)
         {
@@ -100,8 +102,8 @@ public partial class BattleView : Node3D
             if (_jumped) { v.Yaw = f.Facing; v.Walk = 0; } else if (f.Team == 0 && !ReferenceEquals(f.Package, v.F.Package)) { v.Pulse = 1; v.PulseC = PackageTint?.Invoke(f.Package) ?? (f.Package == null ? new("e8eef2") : Ui.Accent); }
             v.F = f; v.At = W(k >= 0 ? V2.Lerp(p0, f.Pos, k) : _before.TryGetValue(f.Id, out var pp) && o.Order == f.Order && o.OrderPoint == f.OrderPoint ? V2.Lerp(pp.Pos, p0, 1 + k) : p0); v.M.Root.Position = v.At; bool vis = showAll || b.Seen[i]; v.M.Root.Visible = vis;
             v.Yaw = Mathf.LerpAngle(v.Yaw, f.Facing, Math.Min(1, dt * 24)); v.Kick = MathF.Max(0, v.Kick - dt * 6.5f); v.Flash = MathF.Max(0, v.Flash - dt * 10); v.Blast = MathF.Max(0, v.Blast - dt * 8); v.Pulse = MathF.Max(0, v.Pulse - real * 2.8f); v.Walk = moving ? v.Walk + dt * (f.Kind == UnitKind.Runner ? 21 : 15) : Mathf.MoveToward(v.Walk % MathF.PI, 0, dt * 20);
-            if (!building) Pose(v, f, moving, dt); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
-            if (vis && f.Making > 0 && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
+            if (!building) Pose(v, f, moving, dt); else v.M.Body.Scale = new(1, .15f + .85f * f.Built, 1); if (v.M.Load is { } load) { load.Visible = f.Carrying; if (!moving && !f.Carrying && f.Order == OrderKind.Idle && Near(f.Pos) is { } node && (v.Puff += dt) > .75f) { v.Puff = 0; v.Kick = 1; for (int j = 0; j < 2; j++) _fx.Chip(W(V2.Lerp(f.Pos, node, .55f), .6f), new(_fx.R(-1.2f, 1.2f), _fx.R(1.5f, 2.8f), _fx.R(-1.2f, 1.2f)), new("58d6dc"), .06f, .45f); } }
+            if (vis && (f.Making > 0 || f.Built < 1) && (v.Puff += dt) > .35f) { v.Puff = 0; _fx.Smoke(v.At + new Vector3(-.5f, 1.7f, .5f), new(.2f, 1.6f, -.2f), new(.62f, .6f, .57f, .4f), .12f, .5f, 1.1f); } v.Tint(v.Flash > .02f ? v.Flash : 0); if (!vis) continue;
             _fx.Flat(Shape.Disc, v.At + new Vector3(.06f, .015f, .06f), f.Radius * 1.45f, new(0, 0, 0, .42f));
             bool picked = Selected.Contains(f.Id); if (picked != v.Marked) { v.Marked = picked; v.M.Body.SetInstanceShaderParameter("mark", picked ? 1f : 0f); v.M.Arm.SetInstanceShaderParameter("mark", picked ? 1f : 0f); }
             // A thin ring in the package's colour, so squads can be told apart by what they are running.

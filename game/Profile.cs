@@ -2,7 +2,7 @@ using System.Text.Json; using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>What is kept between runs: progress, the player's packages, hotkey slots, tuning and settings.</summary>
-public sealed class Profile
+public sealed partial class Profile
 {
     public HashSet<string> Won { get; set; } = new(); public HashSet<string> LostTo { get; set; } = new();
     public Dictionary<string, float> Best { get; set; } = new();
@@ -24,12 +24,12 @@ public sealed class Profile
         try { if (FileAccess.FileExists(Path)) I = JsonSerializer.Deserialize<Profile>(FileAccess.GetFileAsString(Path)) ?? new(); }
         catch (JsonException e) { GD.PushWarning("The save could not be read, keeping a copy: " + e.Message); DirAccess.CopyAbsolute(Path, Path + ".bad"); I = new(); }
         Tuning = new(); try { Tuning.LoadJson(I.TuningJson); } catch (JsonException e) { GD.PushWarning("The saved tuning could not be read: " + e.Message); }
-        (Mine, _unread) = Package.ReadAll(I.PackageJson); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume;
+        (Mine, _unread) = Package.ReadAll(I.PackageJson); LoadPlans(); if (_unread.Count > 0) GD.PushWarning($"{_unread.Count} saved packages could not be read. They are kept in the save."); Sfx.Volume = I.Volume;
         Game.Keys.Map.Changed = I.Keys.Where(k => KeyMap.Actions.Any(a => a.Id == k.Key && !a.Fixed)).ToDictionary();
     }
     public static void Save()
     {
-        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.Keys = Game.Keys.Map.Changed;
+        SavePlans(); I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).Concat(_unread).ToList(); I.Volume = Sfx.Volume; I.Keys = Game.Keys.Map.Changed;
         // Written beside the old save, then put in its place, so a crash or a full disk halfway never costs the player anything.
         string fresh = Path + ".new"; using (var f = FileAccess.Open(fresh, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning("Could not save."); return; } f.StoreString(JsonSerializer.Serialize(I)); f.Flush(); if (f.GetError() != Error.Ok) { GD.PushWarning("Could not save: " + f.GetError()); return; } }
         if (DirAccess.RenameAbsolute(fresh, Path) is not Error.Ok and var bad) GD.PushWarning("Could not save: " + bad);

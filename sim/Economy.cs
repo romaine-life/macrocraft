@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Macrocraft.Sim;
 
-/// <summary>One standing order: keep making something once there is enough money, up to a number.</summary>
+/// <summary>One standing order: keep making something once there is enough money, up to a number. The simplest line a build plan can have.</summary>
 public sealed class StandingOrder
 {
     public UnitKind Make { get; set; } = UnitKind.Rifle;
@@ -13,35 +13,120 @@ public sealed class StandingOrder
     public float After { get; set; }
     public bool On { get; set; } = true;
     public StandingOrder Clone() => (StandingOrder)MemberwiseClone();
-    public string Describe() => (After > 0 ? $"After {(int)After / 60}:{(int)After % 60:00}, train" : "Train") + $" a {Make.ToString().ToLowerInvariant()} whenever we have {AtMinerals:0} minerals, until we have {UpTo:0}";
+}
+
+public sealed partial class Unit
+{
+    // A worker's job: 0 none, 1 to the minerals, 2 mining, 3 carrying home, 4 on the way to build, 5 building.
+    public int Node = -1, Site; public Plot? Plot; public bool Hiding;
+    public bool IsIdleWorker => Kind == UnitKind.Worker && Job == 0 && Order.Kind == OrderKind.Idle && !Hiding;
+    /// <summary>Seconds of work left before a building is finished. Zero means it is ready.</summary>
+    public float BuildLeft; public bool Ready => BuildLeft <= 0;
+    public Doctrine? Learning; public float LearnLeft;
+    /// <summary>Hurried by hand: works twice as fast for a moment, then has to catch its breath.</summary>
+    public float HurryLeft, HurryWait;
+    /// <summary>The squad a build plan put it in, and whether that squad's orders have it out fighting.</summary>
+    public int Squad; public PlanAct? Mission;
+}
+
+/// <summary>A building that has been paid for but not started: a worker is on its way.</summary>
+public sealed class Plot { public int Team, Worker; public UnitKind Kind; public Vector2 Pos; public float Paid; }
+
+/// <summary>Everything one side's base knows and is told, apart from its money.</summary>
+public sealed class Side
+{
+    public BuildPlan? Plan; public bool PlanOn = true; public LineState[] States = [];
+    public Doctrine? Doctrine; public Vector2 Home, Front;
+    public readonly List<Plot> Plots = new(); public UnitStats[]? Stats;
+    /// <summary>Every enemy ever seen, and when it was last in view.</summary>
+    public readonly Dictionary<int, int> Met = new(); public readonly Dictionary<UnitKind, int> MetKinds = new();
+    public int DangerTick = -99999; public Vector2 Danger; public int[] LookedAt = [];
+    /// <summary>For the summary at the end.</summary>
+    public float Mined, Spent; public int WorkersLost, UnitsMade;
 }
 
 public sealed partial class World
 {
     public const float TripLoad = 3, MineTime = 2.0f;
     public readonly float[] Minerals = new float[2];
+    public readonly Side[] Bases = { new(), new() };
     public IReadOnlyList<Vector2> MineralNodes = [];
-    /// <summary>The player's production plan. Checked twice a second, top to bottom.</summary>
-    public List<StandingOrder> Standing = new();
-    public bool StandingOn = true;
+    /// <summary>What is left in each mineral patch. Empty when they never run out.</summary>
+    public float[] NodeLeft = []; public float NodeSize;
+    /// <summary>Good places for a depot.</summary>
+    public IReadOnlyList<Vector2> BaseSites = [];
+    /// <summary>A whole game: buildings can be placed, minerals run out, and losing the last depot loses.</summary>
+    public bool FullBase;
     public static readonly UnitKind[] FromBarracks = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Shieldbearer, UnitKind.Lobber];
+    static readonly UnitKind[] ByHall = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Runner], ByShop = [UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Decoy], ByDepot = [UnitKind.Worker];
+    public static readonly UnitKind[] Buildings = [UnitKind.Depot, UnitKind.Barracks, UnitKind.Workshop, UnitKind.Tower];
+
+    /// <summary>What a kind of building can train.</summary>
+    public UnitKind[] MadeBy(UnitKind b) => b switch { UnitKind.Depot => ByDepot, UnitKind.Barracks => FullBase ? ByHall : FromBarracks, UnitKind.Workshop => ByShop, _ => [] };
 
     public void SetUpEconomy(Scenario s)
     {
-        MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; Standing = s.StandingOrders.Select(x => x.Clone()).ToList();
+        FullBase = s.FullBase; BaseSites = s.Sites; MineralNodes = s.Minerals; Minerals[0] = s.StartMinerals; NodeSize = s.NodeSize; _miner = new int[s.Minerals.Count]; _crowd = new int[2, s.Minerals.Count];
+        if (NodeSize > 0) NodeLeft = s.Minerals.Select(_ => NodeSize).ToArray();
+        if (s.StandingOrders.Count > 0) SetPlan(0, BuildPlan.From(s.StandingOrders));
+        if (FullBase)
+        {
+            Minerals[1] = s.StartMinerals; Bases[0].LookedAt = new int[s.Sites.Count]; Bases[1].LookedAt = new int[s.Sites.Count];
+            for (int t = 0; t < 2; t++)
+            {
+                var tough = Enum.GetValues<UnitKind>().Select(k => { var x = T[k].Clone(); if (x.Building) x.Hp *= T.BuildingToughness; return x; }).ToArray(); Bases[t].Stats = tough;
+                foreach (var u in Units) if (u.Team == t) { u.S = tough[(int)u.Kind]; u.Hp = u.S.Hp; if (u.Kind == UnitKind.Depot) Bases[t].Home = u.Pos; }
+                Bases[t].Front = Map.PushOut(Bases[t].Home + Dir(new Vector2(Map.Width, Map.Height) / 2 - Bases[t].Home) * 8, 1);
+            }
+        }
         if (s.Minerals.Count > 0) foreach (var u in Units) if (u.Kind == UnitKind.Worker) u.Job = 1;
         if (s.Rally is { } r) foreach (var u in Units) if (u.S.Building && u.Team == 0) u.Rally = r;
     }
 
-    public int CountOf(UnitKind k, int team) => Units.Sum(u => u.Team != team ? 0 : (u.Kind == k ? 1 : 0) + u.Making.Count(m => m == k));
+    UnitStats StatsFor(UnitKind k, int team) => Bases[team].Stats?[(int)k] ?? T[k];
+    public void SetPlan(int team, BuildPlan? p) { Bases[team].Plan = p; Bases[team].States = new LineState[p?.Lines.Count ?? 0]; }
+
+    public int CountOf(UnitKind k, int team)
+    {
+        int n = 0; foreach (var u in Units) if (u.Team == team) { if (u.Kind == k) n++; foreach (var m in u.Making) if (m == k) n++; }
+        foreach (var p in Bases[team].Plots) if (p.Kind == k) n++; return n;
+    }
+    /// <summary>How many mouths there are, counting everyone being trained.</summary>
+    public int People(int team) { int n = 0; foreach (var u in Units) if (u.Team == team) n += (u.S.Building ? 0 : 1) + u.Making.Count; return n; }
+    /// <summary>How many the finished depots can feed. Without a full base there is no limit.</summary>
+    public int Room(int team) { if (!FullBase) return 999; int n = 0; foreach (var u in Units) if (u.Team == team && u.Kind == UnitKind.Depot && u.Ready) n += (int)T.PeoplePerDepot; return n; }
+
+    // ---------------------------------------------------------------- orders to the base
+
+    /// <summary>Handles the orders that are about the base. Returns whether this was one.</summary>
+    bool ApplyBase(Command c)
+    {
+        if (c.Standing != null) SetPlan(c.Team, BuildPlan.From(c.Standing));
+        if (c.Plan != null) SetPlan(c.Team, c.Plan);
+        if (c.StandingOn is { } on) Bases[c.Team].PlanOn = on;
+        if (c.Build is { } what)
+        {
+            Unit? w = null; float bd = float.MaxValue; foreach (int id in c.Units) if (Get(id) is { Kind: UnitKind.Worker } u && u.Team == c.Team) { float d = Vector2.Distance(u.Pos, c.Point) + (u.Job >= 4 ? 100 : 0); if (d < bd) { bd = d; w = u; } }
+            w ??= SpareWorker(c.Team, c.Point); if (w != null) StartPlot(w, what, c.Point); return true;
+        }
+        if (c.Cancel || c.Hurry || c.Learn != null)
+        {
+            foreach (int id in c.Units) if (Get(id) is { } b && b.Team == c.Team && b.S.Building)
+            {
+                if (c.Cancel) Cancel(b); else if (c.Hurry) Hurry(b); else if (Learn(b, c.Learn!.Value)) break;
+            }
+            return true;
+        }
+        return c.Plan != null || c.Standing != null || c.StandingOn != null;
+    }
 
     /// <summary>Queues a unit at a building if there is money and room. Returns whether it did.</summary>
     bool Train(Unit b, UnitKind k)
     {
-        bool can = b.Kind == UnitKind.Barracks ? FromBarracks.Contains(k) : b.Kind == UnitKind.Depot && k == UnitKind.Worker;
-        if (!can || b.Making.Count >= 5 || Minerals[b.Team] < T[k].Cost) return false;
-        Minerals[b.Team] -= T[k].Cost; b.Making.Add(k); if (b.Making.Count == 1) b.MakeLeft = T[k].BuildTime; return true;
+        if (!b.Ready || b.Learning != null || !MadeBy(b.Kind).Contains(k) || b.Making.Count >= 5 || Minerals[b.Team] < T[k].Cost || People(b.Team) >= Room(b.Team)) return false;
+        Pay(b.Team, T[k].Cost); b.Making.Add(k); if (b.Making.Count == 1) b.MakeLeft = T[k].BuildTime; return true;
     }
+    void Pay(int team, float cost) { Minerals[team] -= cost; Bases[team].Spent += cost; }
 
     /// <summary>Trains at whichever of these buildings has the shortest queue.</summary>
     bool TrainAt(IEnumerable<Unit> buildings, UnitKind k)
@@ -50,48 +135,214 @@ public sealed partial class World
         return false;
     }
 
+    /// <summary>Takes back the last thing a building was told to make, or the building itself while it is going up.</summary>
+    void Cancel(Unit b)
+    {
+        if (!b.Ready) { Pay(b.Team, -b.S.Cost * .75f); b.Hp = 0; return; }
+        if (b.Learning != null) { b.Learning = null; Pay(b.Team, -T.DoctrineCost); return; }
+        if (b.Making.Count == 0) return; Pay(b.Team, -T[b.Making[^1]].Cost); b.Making.RemoveAt(b.Making.Count - 1);
+    }
+
+    /// <summary>Only a player's hands can do this. It is what looking after the base yourself is worth.</summary>
+    void Hurry(Unit b) { if (!b.Ready || b.HurryWait > 0 || MadeBy(b.Kind).Length == 0) return; b.HurryLeft = T.HurryFor; b.HurryWait = T.HurryRest; Events.Add(new(EvKind.PackageSet, b.Pos, b.Pos, b.Id, 1, 0)); }
+
+    bool Learn(Unit b, Doctrine d)
+    {
+        if (b.Kind != UnitKind.Workshop || !b.Ready || b.Making.Count > 0 || b.Learning != null || Knows(b.Team) != null || Minerals[b.Team] < T.DoctrineCost) return false;
+        Pay(b.Team, T.DoctrineCost); b.Learning = d; b.LearnLeft = T.DoctrineTime; return true;
+    }
+    /// <summary>The doctrine a side has or is learning.</summary>
+    public Doctrine? Knows(int team) { if (Bases[team].Doctrine is { } d) return d; foreach (var u in Units) if (u.Team == team && u.Learning is { } l) return l; return null; }
+
+    void Learned(int team, Doctrine d)
+    {
+        Bases[team].Doctrine = d; var st = Bases[team].Stats ??= Enum.GetValues<UnitKind>().Select(k => T[k].Clone()).ToArray();
+        void Change(UnitKind k, Action<UnitStats> f) { float was = st[(int)k].Hp; f(st[(int)k]); foreach (var u in Units) if (u.Team == team && u.Kind == k) { u.S = st[(int)k]; u.Hp *= u.S.Hp / was; } }
+        if (d == Doctrine.LongBarrels) Change(UnitKind.Rifle, s => s.Range += T.LongBarrels);
+        else if (d == Doctrine.HeavyPlates) foreach (var k in new[] { UnitKind.Brawler, UnitKind.Shieldbearer }) Change(k, s => s.Hp *= 1 + T.HeavyPlates);
+        else Change(UnitKind.Lobber, s => s.Cooldown /= 1 + T.QuickLoaders);
+    }
+
+    // ---------------------------------------------------------------- placing buildings
+
+    /// <summary>Whether a building fits here: on open ground, clear of other buildings, with room to walk around it and to mine.</summary>
+    public bool CanPlace(UnitKind k, int team, Vector2 p, Plot? except = null)
+    {
+        float r = T[k].Radius; if (Map.Blocked(p, r + .5f)) return false;
+        foreach (var u in Units) if (u.S.Building && Vector2.Distance(u.Pos, p) < u.S.Radius + r + 1.25f) return false;
+        foreach (var q in Bases[team].Plots) if (q != except && Vector2.Distance(q.Pos, p) < T[q.Kind].Radius + r + 1.25f) return false;
+        foreach (var m in MineralNodes) if (Vector2.Distance(m, p) < r + (k == UnitKind.Depot ? 2.6f : 1.3f)) return false;
+        return true;
+    }
+
+    bool StartPlot(Unit w, UnitKind k, Vector2 at)
+    {
+        if (!FullBase || !Buildings.Contains(k) || Minerals[w.Team] < T[k].Cost || !CanPlace(k, w.Team, at)) return false;
+        if (k == UnitKind.Workshop && !Has(UnitKind.Barracks, w.Team)) return false;
+        Drop(w); Pay(w.Team, T[k].Cost); w.Plot = new() { Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(w.Plot); w.Order = default; w.Queue.Clear(); w.Job = 4; return true;
+    }
+    public bool Has(UnitKind k, int team) { foreach (var u in Units) if (u.Team == team && u.Kind == k && u.Ready) return true; return false; }
+
+    /// <summary>The worker lets go of whatever it was building. Anything not started is refunded.</summary>
+    void Drop(Unit w) { if (w.Plot is { } p) { w.Plot = null; if (Bases[p.Team].Plots.Remove(p)) Pay(p.Team, -p.Paid); } w.Site = 0; }
+
+    Unit? SpareWorker(int team, Vector2 near)
+    {
+        Unit? best = null; float bd = float.MaxValue;
+        foreach (var u in Units) if (u.Team == team && u.Kind == UnitKind.Worker && u.Job < 4 && u.Order.Kind == OrderKind.Idle && !u.Hiding) { float d = Vector2.Distance(u.Pos, near) + (u.Carry > 0 ? 4 : 0); if (d < bd) { bd = d; best = u; } }
+        return best;
+    }
+
+    /// <summary>A free place for a building, chosen the way a careful but unimaginative clerk would.</summary>
+    public Vector2? FindSpot(UnitKind k, int team, Place where, Vector2 spot = default)
+    {
+        var s = Bases[team];
+        if (k == UnitKind.Depot && where != Place.Spot)
+        {
+            Vector2? best = null; float bd = float.MaxValue;
+            foreach (var p in BaseSites) { if (!CanPlace(k, team, p) || (KnownNear(team, p, 12))) continue; float d = Walk(s.Home, p); if (d < bd) { bd = d; best = p; } }
+            return best;
+        }
+        var home = s.Home; if (Depots(team).OrderBy(d => Vector2.Distance(d.Pos, home)).FirstOrDefault() is { } alive) home = alive.Pos;
+        if (where == Place.AtMinerals)
+        {
+            // The mineral line with the fewest towers so far.
+            float least = float.MaxValue; foreach (var d in Depots(team)) { float n = Units.Count(u => u.Team == team && u.Kind == UnitKind.Tower && Vector2.Distance(u.Pos, d.Pos) < 11) * 100 + Vector2.Distance(d.Pos, home); if (n < least) { least = n; home = d.Pos; } }
+        }
+        var toward = Dir(new Vector2(Map.Width, Map.Height) / 2 - home); var near = MineralNodes.Where(m => Vector2.Distance(m, home) < 10).ToList(); var ore = near.Count > 0 ? near.Aggregate(Vector2.Zero, (a, m) => a + m) / near.Count : home - toward * 6;
+        var c = where switch { Place.Spot => spot, Place.Front => home + toward * 9, Place.AtMinerals => home + Dir(home - ore) * 1.5f + Rotate(Dir(ore - home), MathF.PI / 2) * 4.5f, _ => home + Dir(home - ore) * 5 };
+        for (int ring = 0; ring < 14; ring++) for (int i = 0; i < Math.Max(1, ring * 6); i++)
+        {
+            var p = c + Rotate(new(1, 0), MathF.Atan2(toward.Y, toward.X) + i * MathF.Tau / Math.Max(1, ring * 6)) * ring * 1.1f; if (!CanPlace(k, team, p)) continue;
+            // Keep out of the way between a depot and its minerals.
+            if (k != UnitKind.Tower && near.Any(m => ToLine(p, home, m) < T[k].Radius + .7f)) continue; if (!Map.Clear(home, p, .3f) && Walk(home, p) > 26) continue; return p;
+        }
+        return null;
+    }
+    static float ToLine(Vector2 p, Vector2 a, Vector2 b) { var d = b - a; float t = Math.Clamp(Vector2.Dot(p - a, d) / MathF.Max(1e-6f, d.LengthSquared()), 0, 1); return Vector2.Distance(p, a + d * t); }
+    /// <summary>Roughly how far it is on foot.</summary>
+    float Walk(Vector2 a, Vector2 b) { float n = 0; for (int i = 0; i < 30 && Vector2.Distance(a, b) > .5f; i++) { var c = Map.Next(a, b, .5f); n += Vector2.Distance(a, c); a = c; } return n; }
+    public IEnumerable<Unit> Depots(int team) => Units.Where(u => u.Team == team && u.Kind == UnitKind.Depot && u.Ready);
+
+    // ---------------------------------------------------------------- every step
+
+    float[]? _shares; /// <summary>How much of each patch is left, worked out once a second and shared by the frames in between.</summary>
+    public float[]? OreShares() => NodeSize <= 0 ? null : _shares == null || Tick % 30 == 0 ? _shares = NodeLeft.Select(n => n / NodeSize).ToArray() : _shares;
+
+    int[] _miner = [], _taken = []; int[,] _crowd = new int[2, 0];
+
     void StepEconomy()
     {
         if (MineralNodes.Count == 0) return;
-        if (StandingOn && Tick % 15 == 0)
-            foreach (var o in Standing)
-            {
-                if (!o.On || Time < o.After || Minerals[0] < MathF.Max(o.AtMinerals, T[o.Make].Cost) || CountOf(o.Make, 0) >= o.UpTo) continue;
-                // Keep queues short, so money is not locked up in units that are minutes away.
-                if (TrainAt(Units.Where(u => u.Team == 0 && u.Making.Count < 2), o.Make)) break;
-            }
+        if (Tick % 15 == 0) for (int t = 0; t < 2; t++) { if (FullBase) Notice(t); RunPlan(t); }
+        Array.Clear(_miner); Array.Clear(_crowd);
+        foreach (var u in Units) if (u.Node >= 0 && u.Job is 1 or 2 or 3 && u.Node >= 0) { _crowd[u.Team, u.Node]++; if (u.Job == 2) _miner[u.Node] = u.Id; }
         for (int i = 0; i < Units.Count; i++)
         {
             var u = Units[i];
-            if (u.Making.Count > 0 && (u.MakeLeft -= Dt) <= 0)
-            {
-                var k = u.Making[0]; u.Making.RemoveAt(0); if (u.Making.Count > 0) u.MakeLeft = T[u.Making[0]].BuildTime;
-                var dir = Dir(u.Rally - u.Pos); if (dir == default) dir = new(1, 0);
-                var n = Spawn(k, u.Team, u.Pos + dir * (u.S.Radius + T[k].Radius + 0.1f), k == UnitKind.Worker ? null : u.Package, MathF.Atan2(dir.Y, dir.X)); n.Tag = u.Tag;
-                if (k == UnitKind.Worker) n.Job = 1; else if (Vector2.Distance(u.Rally, u.Pos) > 1) n.Order = new() { Kind = OrderKind.Attack, Point = Map.PushOut(u.Rally, n.S.Radius) };
-                Events.Add(new(EvKind.Spawn, n.Pos, n.Pos, n.Id, n.Team, 1));
-            }
-            if (u.Job != 0) Work(u);
+            if (u.S.Building) { if (u.Alive) Produce(u); }
+            else if (u.Job != 0) Work(u);
+            else if (u.Plot != null || u.Site != 0) Drop(u);
         }
+        for (int t = 0; t < 2; t++) for (int i = Bases[t].Plots.Count - 1; i >= 0; i--)
+        {
+            // The worker sent to build died on the way.
+            var p = Bases[t].Plots[i]; if (Get(p.Worker) != null) continue; Bases[t].Plots.RemoveAt(i); Pay(t, -p.Paid);
+        }
+    }
+
+    void Produce(Unit u)
+    {
+        if (!u.Ready) return;
+        float dt = Dt * (u.HurryLeft > 0 ? 2 : 1); u.HurryLeft -= Dt; u.HurryWait -= Dt;
+        if (u.Learning is { } d && (u.LearnLeft -= dt) <= 0) { u.Learning = null; Learned(u.Team, d); Events.Add(new(EvKind.Built, u.Pos, u.Pos, u.Id, u.Team, 1)); }
+        // A tower is a building that shoots.
+        if (u.Fights) { var t = Keep(u) ?? PickDefault(u, u.S.Range); if (t != null && CanHit(u, t)) { u.Target = t.Id; u.Fire = t; } }
+        if (u.Making.Count == 0 || (u.MakeLeft -= dt) > 0) return;
+        var k = u.Making[0]; u.Making.RemoveAt(0); if (u.Making.Count > 0) u.MakeLeft = T[u.Making[0]].BuildTime;
+        var dir = Dir(u.Rally - u.Pos); if (dir == default) dir = new(1, 0);
+        var n = Spawn(k, u.Team, u.Pos + dir * (u.S.Radius + T[k].Radius + 0.1f), k == UnitKind.Worker ? null : u.Package, MathF.Atan2(dir.Y, dir.X)); n.Tag = u.Tag; Bases[u.Team].UnitsMade++;
+        if (k == UnitKind.Worker) n.Job = 1;
+        else
+        {
+            if (Joins(u.Team, k) is { } line) { n.Squad = line.Squad; if (line.Pack != null) n.Package = line.Pack; }
+            if (Vector2.Distance(u.Rally, u.Pos) > 1) n.Order = new() { Kind = OrderKind.Attack, Point = Map.PushOut(u.Rally, n.S.Radius) };
+        }
+        Events.Add(new(EvKind.Spawn, n.Pos, n.Pos, n.Id, n.Team, 1));
+    }
+
+    /// <summary>Sending a worker to minerals, or to a building that is not finished, puts it to work there.</summary>
+    void PutToWork(Unit u, Vector2 at)
+    {
+        for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { Drop(u); u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
+        foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { Drop(u); u.Order = default; u.Site = b.Id; u.Job = 5; return; }
+    }
+
+    /// <summary>The least crowded patch, preferring ones close by and near a depot of ours.</summary>
+    int PickNode(Unit u, Vector2 from)
+    {
+        int best = -1; float bs = float.MaxValue;
+        for (int i = 0; i < MineralNodes.Count; i++)
+        {
+            if (NodeSize > 0 && NodeLeft[i] <= 0) continue; float home = float.MaxValue; foreach (var b in Units) if (b.Team == u.Team && b.Kind == UnitKind.Depot && b.Ready) home = MathF.Min(home, Vector2.Distance(b.Pos, MineralNodes[i]));
+            float s = _crowd[u.Team, i] + Vector2.Distance(from, MineralNodes[i]) / 12 + (home > 11 ? 5 + home / 10 : 0); if (s < bs) { bs = s; best = i; }
+        }
+        if (best >= 0) _crowd[u.Team, best]++; return best;
     }
 
     void Work(Unit u)
     {
-        if (u.Order.Kind != OrderKind.Idle) { u.Job = 0; return; }
+        if (u.Order.Kind != OrderKind.Idle) { u.Job = 0; Drop(u); return; }
+        if (u.Job >= 4) { Construct(u); return; }
         if (u.Job is 1 or 2)
         {
-            // Spread out: each worker sticks to its own node.
-            var node = MineralNodes[u.Id % MineralNodes.Count];
-            if (Vector2.Distance(u.Pos, node) > 1.1f) { u.Job = 1; u.MoveTo = node; return; }
-            if (u.Job == 1) { u.Job = 2; u.WorkLeft = MineTime; }
-            Face(u, node); if ((u.WorkLeft -= Dt) <= 0) { u.Carry = TripLoad; u.Job = 3; }
+            if (u.Node < 0 || (NodeSize > 0 && NodeLeft[u.Node] <= 0)) { u.Job = 1; u.Node = PickNode(u, u.Pos); if (u.Node < 0) { u.Job = 0; return; } }
+            var node = MineralNodes[u.Node]; bool wait = u.Job == 1 && _miner[u.Node] != 0 && _miner[u.Node] != u.Id;
+            if (Vector2.Distance(u.Pos, node) > (wait ? 1.7f : 1.1f)) { u.Job = 1; u.MoveTo = node; return; }
+            // One at a time: anyone else waits for the patch to come free.
+            Face(u, node); if (wait) return;
+            if (u.Job == 1) { u.Job = 2; u.WorkLeft = MineTime; _miner[u.Node] = u.Id; }
+            if ((u.WorkLeft -= Dt) <= 0) { u.Carry = TripLoad; if (NodeSize > 0) { u.Carry = MathF.Min(TripLoad, NodeLeft[u.Node]); NodeLeft[u.Node] -= u.Carry; } u.Job = 3; _miner[u.Node] = 0; }
         }
         else
         {
-            Unit? home = null; foreach (var b in Units) if (b.Team == u.Team && b.Kind == UnitKind.Depot && (home == null || Gap(u, b) < Gap(u, home))) home = b;
+            Unit? home = null; foreach (var b in Units) if (b.Team == u.Team && b.Kind == UnitKind.Depot && b.Ready && (home == null || Gap(u, b) < Gap(u, home))) home = b;
             if (home == null) return;
             if (Gap(u, home) > 0.25f) { u.MoveTo = home.Pos; return; }
-            Minerals[u.Team] += u.Carry; Events.Add(new(EvKind.Mined, u.Pos, home.Pos, u.Id, home.Id, u.Carry)); u.Carry = 0; u.Job = 1;
+            Minerals[u.Team] += u.Carry; Bases[u.Team].Mined += u.Carry; Events.Add(new(EvKind.Mined, u.Pos, home.Pos, u.Id, home.Id, u.Carry)); u.Carry = 0; u.Job = 1;
+            // Think again after every trip, so workers drift from a crowded base to a new one.
+            if (u.Node >= 0) _crowd[u.Team, u.Node]--; u.Node = PickNode(u, u.Pos);
         }
     }
+
+    void Construct(Unit u)
+    {
+        if (u.Job == 4)
+        {
+            if (u.Plot is not { } p) { u.Job = 1; return; }
+            if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
+            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); u.Job = 1; return; }
+            var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; b.Package = Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind)?.Package;
+            u.Site = b.Id; u.Job = 5; return;
+        }
+        if (Get(u.Site) is not { } site || site.Ready) { u.Site = 0; u.Job = 1; return; }
+        if (Gap(u, site) > .6f) { u.MoveTo = site.Pos; return; }
+        Face(u, site.Pos); site.BuildLeft -= Dt; site.Hp = MathF.Min(site.S.Hp, site.Hp + site.S.Hp * .9f * Dt / T[site.Kind].BuildTime);
+        if (site.Ready) { u.Site = 0; u.Job = 1; Events.Add(new(EvKind.Built, site.Pos, site.Pos, site.Id, site.Team, 0)); }
+    }
+
+    /// <summary>With a full base, a side lives as long as one finished depot does.</summary>
+    void JudgeBases()
+    {
+        bool a = Has(UnitKind.Depot, 0), b = Has(UnitKind.Depot, 1);
+        if (!a) Winner = 1; else if (!b) Winner = 0;
+        else if (Time >= TimeLimit) { float w0 = 0, w1 = 0; foreach (var u in Units) if (u.Team == 0) w0 += u.S.Cost; else w1 += u.S.Cost; Winner = w0 > w1 ? 0 : 1; }
+    }
+}
+
+public partial struct UnitFrame
+{
+    /// <summary>How much of a building is up: 1 once it is finished.</summary>
+    public float Built;
+    internal void FillBase(Unit u) => Built = u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
 }

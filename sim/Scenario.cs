@@ -30,6 +30,8 @@ public sealed class Scenario
     public bool HandsFirst;
     public float SurviveFor, TimeLimit = 240;
     public float StartMinerals;
+    /// <summary>A whole game with two bases. Minerals run out after <see cref="NodeSize"/>, and depots go on <see cref="Sites"/>.</summary>
+    public bool FullBase; public float NodeSize; public List<Vector2> Sites = new(); public BuildPlan? EnemyPlan;
     public List<Vector2> Minerals = new(); public List<StandingOrder> StandingOrders = new(); public Vector2? Rally;
 
     /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
@@ -37,7 +39,7 @@ public sealed class Scenario
     {
         var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit };
         w.Schedule(Squads, jitter, pick);
-        w.SetUpEconomy(this);
+        w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
         return w;
     }
 }

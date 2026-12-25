@@ -152,6 +152,18 @@ public static partial class Models
                 foreach (int s in new[] { 1, -1 }) { b.Box(new(1.02f, .1f, 2.05f), new(-.1f + s * .4f, 1.06f, 0), Under, new(0, 0, s * -38), .03f); foreach (float z in new[] { -.68f, 0, .68f }) b.Box(new(1.0f, .04f, .5f), new(-.1f + s * .42f, 1.13f, z), z == 0 ? T : Plate, new(0, 0, s * -38), .02f); }
                 b.Box(new(.18f, .14f, 2.12f), new(-.1f, 1.4f, 0), T).Box(new(.08f, .56f, .5f), new(.57f, .42f, 0), Black).Box(new(.1f, .06f, .5f), new(.59f, .66f, 0), Light, default, .01f).Box(new(.1f, .08f, .62f), new(.58f, .74f, 0), Brass);
                 foreach (float z in new[] { -.65f, -.5f, .5f, .65f }) b.Bar(new(.95f, .16f, z), new(.72f, .72f, z), .03f, .03f, Wood, 6).Bar(new(.73f, .69f, z), new(.67f, .87f, z), .05f, .002f, Steel, 6); Flag(b, new(-.1f, 1.4f, -.95f), T, Iron); break;
+
+            case UnitKind.Workshop:
+                // A stone forge: a fat chimney, a cartwheel of a gear on the front and a gun barrel waiting outside.
+                b.Box(new(1.5f, .8f, 1.5f), new(-.1f, .54f, 0), Stone, default, .06f).Box(new(1.72f, .14f, 1.72f), new(-.1f, 1f, 0), Wood, default, .03f).Box(new(1.3f, .34f, 1.3f), new(-.1f, 1.2f, 0), T, default, .05f, .7f);
+                b.Cyl(.24f, .34f, 1.5f, new(-.55f, 1.35f, -.5f), Stone, default, 8, true).Cyl(.3f, .3f, .14f, new(-.55f, 2.1f, -.5f), Iron, default, 8).Box(new(.1f, .5f, .56f), new(.64f, .44f, .32f), Black).Box(new(.06f, .2f, .4f), new(.67f, .3f, .32f), new P(new("ff8a2a"), .5f, 0, 1.4f));
+                b.Cyl(.36f, .36f, .1f, new(.7f, .78f, -.38f), Iron, new(0, 0, 90), 16).Cyl(.12f, .12f, .16f, new(.71f, .78f, -.38f), Brass, new(0, 0, 90), 10); for (int i = 0; i < 8; i++) { float an = i * MathF.PI / 4; b.Box(new(.1f, .13f, .13f), new(.7f, .78f + MathF.Cos(an) * .4f, -.38f + MathF.Sin(an) * .4f), Iron, new(an * 57.3f, 0, 0), .01f); }
+                b.Bar(new(.95f, .3f, -.75f), new(.95f, .42f, .0f), .13f, .11f, Gun, 12).Box(new(.12f, .16f, .3f), new(.95f, .22f, -.5f), Wood); Flag(b, new(.35f, 1.3f, .5f), T, Brass); break;
+
+            case UnitKind.Tower:
+                // Narrow, tall, and toothed at the top.
+                b.Cyl(.42f, .56f, 1.7f, new(0, .95f, 0), Stone, default, 10, true).Cyl(.6f, .46f, .26f, new(0, 1.9f, 0), Stone, default, 10, true).Cyl(.52f, .52f, .1f, new(0, 1.62f, 0), T, default, 10, true); for (int i = 0; i < 6; i++) { float an = i * MathF.PI / 3; b.Box(new(.2f, .22f, .2f), new(MathF.Cos(an) * .47f, 2.12f, MathF.Sin(an) * .47f), Stone, new(0, -an * 57.3f, 0), .02f); }
+                b.Ball(new(.24f, .26f, .24f), new(0, 2.3f, 0), Skin).Ball(new(.29f, .19f, .29f), new(0, 2.38f, 0), T).Bar(new(.1f, 2.18f, .1f), new(.62f, 2.2f, .1f), .045f, .035f, Gun, 8).Box(new(.08f, .42f, .26f), new(.52f, .4f, 0), Wood); Flag(b, new(-.3f, 2.0f, -.25f), T, Brass); break;
         }
         if (k is UnitKind.Keg or UnitKind.Harpooner or UnitKind.Medic or UnitKind.Jammer) arm = Special(k, b, a, us, T, Cloth, Under, Plate);
         return new(bs.Mesh(Paint), b.Mesh(Lined), a.Mesh(Lined), arm);

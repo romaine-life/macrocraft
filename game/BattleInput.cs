@@ -34,7 +34,7 @@ public partial class BattleScreen
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (ev is InputEventMouseButton { Pressed: true } b) { _mouse = b.Position; Button(b); }
+        if (ev is InputEventMouseButton { Pressed: true } b) { _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
     public override void _Notification(int what)

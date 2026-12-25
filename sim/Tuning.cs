@@ -1,7 +1,7 @@
 using System.Text.Json;
 namespace Macrocraft.Sim;
 
-public enum UnitKind { Rifle, Brawler, Lobber, Runner, Shieldbearer, Decoy, Worker, Depot, Barracks, Keg, Harpooner, Medic, Jammer }
+public enum UnitKind { Rifle, Brawler, Lobber, Runner, Shieldbearer, Decoy, Worker, Depot, Barracks, Keg, Harpooner, Medic, Jammer, Workshop, Tower }
 
 /// <summary>Everything about a kind of unit that can be tuned.</summary>
 public sealed partial class UnitStats
@@ -46,6 +46,9 @@ public sealed partial class Tuning
     /// <summary>How far ahead a lobber guesses when its target is standing still.</summary>
     public float DodgeGuess = 2.1f;
     public float GameSpeed = 1f;
+    // The base, in a whole game.
+    public float PeoplePerDepot = 26, BuildingToughness = 2.2f, HurryFor = 10, HurryRest = 30;
+    public float DoctrineCost = 150, DoctrineTime = 30, LongBarrels = 1f, HeavyPlates = .3f, QuickLoaders = .35f;
 
     public UnitStats this[UnitKind k] => Units[(int)k];
 
@@ -58,8 +61,10 @@ public sealed partial class Tuning
         Units[(int)UnitKind.Shieldbearer] = new() { Name = "Shieldbearer", BuildTime = 13, Hp = 150, Speed = 2.5f, Radius = 0.55f, Range = 0.4f, Damage = 8, Windup = 0.25f, Backswing = 0.4f, Cooldown = 1.2f, FrontBlock = 0.8f, Threat = 1.5f, Cost = 100 };
         Units[(int)UnitKind.Decoy] = new() { Name = "Decoy", BuildTime = 9, Hp = 110, Speed = 3.4f, Radius = 0.45f, Range = 0f, Damage = 0, Threat = 9, Cost = 60 };
         Units[(int)UnitKind.Worker] = new() { Name = "Worker", BuildTime = 8, Hp = 40, Speed = 3.2f, Radius = 0.35f, Range = 0.2f, Damage = 3, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 0.5f, Cost = 50 };
-        Units[(int)UnitKind.Depot] = new() { Name = "Depot", Hp = 600, Speed = 0, Radius = 1.6f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 400, Building = true };
-        Units[(int)UnitKind.Barracks] = new() { Name = "Barracks", Hp = 700, Speed = 0, Radius = 1.4f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 150, Building = true };
+        Units[(int)UnitKind.Depot] = new() { Name = "Depot", BuildTime = 40, Hp = 600, Speed = 0, Radius = 1.6f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 400, Building = true };
+        Units[(int)UnitKind.Barracks] = new() { Name = "Barracks", BuildTime = 22, Hp = 700, Speed = 0, Radius = 1.4f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 150, Building = true };
+        Units[(int)UnitKind.Workshop] = new() { Name = "Workshop", BuildTime = 26, Hp = 600, Speed = 0, Radius = 1.4f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 175, Building = true };
+        Units[(int)UnitKind.Tower] = new() { Name = "Tower", BuildTime = 15, Hp = 170, Speed = 0, Radius = 0.8f, Range = 7, Damage = 11, Windup = 0.1f, Backswing = 0.2f, Cooldown = 1f, Sight = 12, Threat = 2.5f, Cost = 100, Building = true };
         AddAbilityUnits();
     }
 
@@ -97,6 +102,17 @@ public sealed partial class Tuning
         G("Idle units notice enemies within", 0, 14, 0.5f, "AutoAcquire");
         G("Lobber dodge guess distance", 0, 5, 0.1f, "DodgeGuess");
         G("Darkness of unseen ground (0 is off)", 0, 1, 0.05f, "FogDark");
+        int own = list.Count;
+        G("People one depot feeds", 10, 60, 1, "PeoplePerDepot");
+        G("Buildings are this many times tougher in a whole game", 0.5f, 6, 0.1f, "BuildingToughness");
+        G("Hurry lasts (seconds)", 0, 30, 1, "HurryFor");
+        G("Rest before the next hurry (seconds)", 5, 90, 1, "HurryRest");
+        G("Doctrine cost", 0, 500, 25, "DoctrineCost");
+        G("Doctrine time (seconds)", 5, 120, 5, "DoctrineTime");
+        G("Long barrels: extra reach", 0, 4, 0.1f, "LongBarrels");
+        G("Heavy plates: extra health share", 0, 1, 0.05f, "HeavyPlates");
+        G("Quick loaders: extra reload speed", 0, 1, 0.05f, "QuickLoaders");
+        for (int i = own; i < list.Count; i++) list[i] = list[i] with { Group = "Base" };
         for (int i = 0; i < Units.Length; i++)
         {
             var s = Units[i]; var d = Defaults.Units[i];

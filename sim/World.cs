@@ -8,9 +8,9 @@ public enum ShotAim { Normal, Straight, Ahead }
 public struct Order { public OrderKind Kind; public Vector2 Point; public int Target; public int Group; /* Patrol: goes to the back of the queue when done, instead of away. */ public bool Loop; }
 
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
-public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false);
+public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Hurry = false, Doctrine? Learn = null);
 
-public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart }
+public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
 
 public sealed partial class Unit
@@ -74,7 +74,7 @@ public sealed partial class World
 
     public Unit Spawn(UnitKind kind, int team, Vector2 pos, Package? pkg = null, float facing = 0)
     {
-        var u = new Unit { Id = _nextId++, Team = team, Kind = kind, S = T[kind], Pos = Map.PushOut(pos, T[kind].Radius), Facing = facing, Hp = T[kind].Hp, Package = pkg, Coin = Rand() };
+        var u = new Unit { Id = _nextId++, Team = team, Kind = kind, S = StatsFor(kind, team), Pos = Map.PushOut(pos, T[kind].Radius), Facing = facing, Hp = StatsFor(kind, team).Hp, Package = pkg, Coin = Rand() };
         u.Prev = u.Start = u.Rally = u.Pos; Units.Add(u); _byId[u.Id] = u; return u;
     }
     public Unit? Get(int id) => id != 0 && _byId.TryGetValue(id, out var u) && u.Alive ? u : null;
@@ -102,7 +102,7 @@ public sealed partial class World
         BlowDeadKegs();
         for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].Alive)
         {
-            var u = Units[i]; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i);
+            var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i);
         }
         Tick++;
         Judge();
@@ -111,6 +111,7 @@ public sealed partial class World
     void Judge()
     {
         if (Winner >= 0) return;
+        if (FullBase) { JudgeBases(); return; }
         bool a = false, b = false;
         foreach (var u in Units) { if (CannotWin(u.Kind)) continue; if (u.Team == 0) a = true; else b = true; }
         if (!a || (Protect != 0 && Get(Protect) == null)) Winner = 1;
@@ -123,8 +124,7 @@ public sealed partial class World
 
     void Apply(Command c)
     {
-        if (c.Standing != null) Standing = c.Standing;
-        if (c.StandingOn is { } on) StandingOn = on;
+        if (ApplyBase(c)) return;
         var us = new List<Unit>();
         foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team) us.Add(u);
         if (us.Count == 0) return;
@@ -144,7 +144,7 @@ public sealed partial class World
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
             u.Queue.Clear(); u.Order = o; u.Job = 0; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
-            if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) foreach (var m in MineralNodes) if (Vector2.Distance(m, c.Point) < 1.6f) { u.Order = default; u.Job = u.Carry > 0 ? 3 : 1; }
+            if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) PutToWork(u, c.Point);
             // A direct order always wins at once, even over a shot being aimed.
             if (u.Phase == Phase.Windup && c.Kind is OrderKind.Move or OrderKind.Idle) { u.Phase = Phase.Ready; u.Reload = 0; }
             if (c.Kind == OrderKind.AttackUnit) u.Target = c.Target;

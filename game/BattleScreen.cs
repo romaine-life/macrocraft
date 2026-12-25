@@ -91,9 +91,9 @@ public partial class BattleScreen : Node3D
     void End()
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
-        if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); Profile.Save(); }
+        if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
         // Leave the last clash in view, above the result.
-        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _glide = at + new V2(0, View.Zoom * .2f); _hud.ShowEnd(won);
+        Aim = Cursor.None; var at = Story.Action(Rec, Rec.Frames.Count - 1, 120, 0, new(View.Focus.X, View.Focus.Y)); View.Slack = View.Zoom * .4f; _glide = at + new V2(0, View.Zoom * .2f); _base?.Close(); _hud.ShowEnd(won);
     }
 
     // ------------------------------------------------------------------ replay

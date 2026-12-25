@@ -44,6 +44,7 @@ public partial class Hud : Control
 
     public void ShowEnd(bool won)
     {
+        if (_b.Sc.FullBase) { _center.AddChild(_end = SkirmishScreen.End(_b, won)); return; }
         // Low on the screen, so the last clash stays in view above it.
         var m = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore }; m.AddThemeConstantOverride("margin_bottom", (int)(Grid.Edge + Grid.Tall + Grid.TabTall + Grid.Gap * 2)); AddChild(m.Full()); m.AddChild(new EndPanel(_b, won) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkEnd }); _end = m;
     }
@@ -69,6 +70,6 @@ public partial class TopBar : Drawn
         // The tug of war: how much fighting strength is left on each side, with heads counted at the ends.
         float w = 420, x = Size.X / 2 - w / 2, sum = f.Strength0 + f.Strength1, k = sum <= 0 ? .5f : f.Strength0 / sum; Back(new(x - 48, 10, w + 96, 38)); DrawRect(new(x, 24, w * k, 10), Ui.Mine); DrawRect(new(x + w * k, 24, w * (1 - k), 10), Ui.Theirs); DrawRect(new(x + w / 2 - .5f, 19, 1.5f, 20), Colors.White);
         int us = 0, them = 0; for (int i = 0; i < f.Units.Length; i++) if (f.Units[i].Kind.IsSoldier()) { if (f.Units[i].Team == 0) us++; else them++; } Text(new(x - 12, 36), us.ToString(), 19, new("8fc4ff"), -1, HorizontalAlignment.Right); Text(new(x + w + 12, 36), them.ToString(), 19, new("ff9d7c"));
-        if (B.Sc.Economy) { string m = $"{f.Minerals:0} minerals    {f.Units.Count(u => u.Team == 0 && u.Kind == UnitKind.Worker)} workers"; float mw = Font.GetStringSize(m, HorizontalAlignment.Left, -1, 20).X; Back(new(Size.X - e - mw - 28, 10, mw + 28, 38)); Text(new(Size.X - e - 14, 36), m, 20, Ui.Accent, -1, HorizontalAlignment.Right); }
+        if (B.Sc.Economy) { string m = BasePanel.Summary(B); float mw = Font.GetStringSize(m, HorizontalAlignment.Left, -1, 20).X; Back(new(Size.X - e - mw - 28, 10, mw + 28, 38)); Text(new(Size.X - e - 14, 36), m, 20, Ui.Accent, -1, HorizontalAlignment.Right); }
     }
 }

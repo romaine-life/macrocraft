@@ -1,0 +1,161 @@
+using System.Numerics;
+namespace Macrocraft.Sim;
+
+// Runs a side's build plan, and keeps track of what that side has seen.
+public sealed partial class World
+{
+    /// <summary>Remembers who has been seen and whether the base is in danger.</summary>
+    void Notice(int team)
+    {
+        var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; }
+        float near = 11; foreach (var b in Units)
+        {
+            if (b.Team != team || (!b.S.Building && b.Kind != UnitKind.Worker)) continue; float reach = b.S.Building ? 11 : 5;
+            foreach (var e in _seen[team]) if (e.Alive && !e.S.Building && e.Fights && e.Kind != UnitKind.Worker) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
+        }
+        for (int i = 0; i < s.LookedAt.Length; i++) foreach (var u in Units) if (u.Team == team && Vector2.DistanceSquared(u.Pos, BaseSites[i]) < 64) { s.LookedAt[i] = Tick; break; }
+    }
+    public bool UnderAttack(int team) => Tick - Bases[team].DangerTick < 5 * Rate;
+    bool KnownNear(int team, Vector2 p, float within) { foreach (var u in Units) if (u.Team != team && u.S.Building && Bases[team].Met.ContainsKey(u.Id) && Vector2.Distance(u.Pos, p) < within) return true; return false; }
+    /// <summary>Whether a side knows this building is there, even if nobody is looking at it now.</summary>
+    public bool Knows(int team, Unit building) => building.S.Building && Bases[team].Met.ContainsKey(building.Id);
+
+    bool Holds(int team, PlanLine l)
+    {
+        foreach (var w in l.When)
+        {
+            var s = Bases[team]; bool ok = w.Kind switch
+            {
+                PlanCond.Minerals => Minerals[team] >= w.Value, PlanCond.After => Time >= w.Value, PlanCond.Before => Time < w.Value,
+                PlanCond.Have => Finished(team, w.Type) >= w.Value, PlanCond.HaveFewer => Finished(team, w.Type) < w.Value,
+                PlanCond.Seen => (w.Type is { } k ? s.MetKinds.GetValueOrDefault(k) : s.MetKinds.Sum(x => x.Key.IsSoldier() ? x.Value : 0)) >= w.Value,
+                PlanCond.UnderAttack => UnderAttack(team), PlanCond.Quiet => !UnderAttack(team),
+                PlanCond.Waiting => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission == null) >= w.Value,
+                PlanCond.FewLeft => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission != null) < w.Value,
+                PlanCond.Stronger => Balance(team) >= w.Value, PlanCond.Dry => OreNear(team) * 100 < w.Value, _ => true,
+            };
+            if (!ok) return false;
+        }
+        return true;
+    }
+    float OreNear(int team)
+    {
+        if (NodeSize <= 0) return 1; float have = 0, all = 0; for (int i = 0; i < MineralNodes.Count; i++) foreach (var b in Units) if (b.Team == team && b.Kind == UnitKind.Depot && Vector2.Distance(b.Pos, MineralNodes[i]) < 10) { have += NodeLeft[i]; all += NodeSize; break; }
+        return all <= 0 ? 0 : have / all;
+    }
+    int Finished(int team, UnitKind? k) { int n = 0; foreach (var u in Units) if (u.Team == team && u.Ready && (k == null ? u.Kind.IsSoldier() : u.Kind == k)) n++; return n; }
+    /// <summary>Our army against what we have seen of theirs in the last minute.</summary>
+    float Balance(int team)
+    {
+        float us = 0, them = 0; var met = Bases[team].Met; foreach (var u in Units) if (u.Kind.IsSoldier()) { if (u.Team == team) us += u.S.Cost * u.HpShare; else if (met.TryGetValue(u.Id, out int t) && Tick - t < 60 * Rate) them += u.S.Cost; }
+        return them <= 0 ? 99 : us / them;
+    }
+    PlanLine? Joins(int team, UnitKind k)
+    {
+        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) return null;
+        foreach (var l in s.Plan.Lines) if (l.On && l.Do == PlanAct.SendNew && l.Make == k && Holds(team, l)) return l; return null;
+    }
+
+    /// <summary>Reads the plan from the top. The first line that is due gets the money, or holds on to it until there is enough.</summary>
+    void RunPlan(int team)
+    {
+        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) return; if (s.States.Length != s.Plan.Lines.Count) s.States = new LineState[s.Plan.Lines.Count];
+        bool spent = false; int ordered = 0;
+        for (int i = 0; i < s.Plan.Lines.Count; i++)
+        {
+            var l = s.Plan.Lines[i]; s.States[i] = !l.On ? LineState.Off : !Holds(team, l) ? LineState.NotYet : LineState.Active; if (s.States[i] != LineState.Active) continue;
+            switch (l.Do)
+            {
+                case PlanAct.Train: case PlanAct.Build: case PlanAct.Learn:
+                {
+                    s.States[i] = Buy(team, l, spent, out bool holds); spent |= holds; break;
+                }
+                case PlanAct.HideWorkers: Hide(team); break;
+                case PlanAct.March: case PlanAct.Raid: case PlanAct.BringHome: if ((ordered & 1 << l.Squad) == 0) { ordered |= 1 << l.Squad; SendSquad(team, l); } break;
+            }
+        }
+        if (!FullBase) return;
+        if (Tick % 45 == 0) foreach (var u in Units) if (u.Team == team && u.Hiding && NearestSeen(u, 11, null, true) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; }
+        // Someone has to finish what a dead or distracted worker left behind.
+        if (Tick % 30 == 0) foreach (var b in Units) if (b.Team == team && b.S.Building && !b.Ready && !Units.Any(w => w.Site == b.Id && w.Job == 5) && SpareWorker(team, b.Pos) is { } spare) { spare.Site = b.Id; spare.Job = 5; break; }
+        if (Tick % 45 == 0) KeepMarching(team);
+    }
+
+    LineState Buy(int team, PlanLine l, bool spent, out bool holds)
+    {
+        holds = false; float cost;
+        if (l.Do == PlanAct.Learn)
+        {
+            if (Knows(team) != null) return LineState.Done; if (!Has(UnitKind.Workshop, team)) return LineState.NoBuilding; if (spent) return LineState.Waiting;
+            if (Minerals[team] < T.DoctrineCost) { holds = true; return LineState.Saving; }
+            foreach (var b in Units) if (b.Team == team && Learn(b, l.Doctrine)) { holds = true; return LineState.Active; } return LineState.Busy;
+        }
+        if (CountOf(l.Make, team) >= l.UpTo) return LineState.Done; cost = T[l.Make].Cost;
+        if (l.Do == PlanAct.Train)
+        {
+            // Keep queues short, so money is not locked up in units that are minutes away.
+            bool any = false, free = false; foreach (var b in Units) if (b.Team == team && b.Ready && b.S.Building && MadeBy(b.Kind).Contains(l.Make)) { any = true; free |= b.Making.Count < 2 && b.Learning == null; }
+            if (!any) return LineState.NoBuilding; if (People(team) >= Room(team)) return LineState.Full; if (!free) return LineState.Busy; if (spent) return LineState.Waiting; if (Minerals[team] < cost) { holds = true; return LineState.Saving; }
+            holds = TrainAt(Units.Where(u => u.Team == team && u.Making.Count < 2), l.Make); return holds ? LineState.Active : LineState.Busy;
+        }
+        if (l.Make == UnitKind.Workshop && !Has(UnitKind.Barracks, team)) return LineState.NoBuilding; if (spent) return LineState.Waiting; if (Minerals[team] < cost) { holds = true; return LineState.Saving; }
+        if (FindSpot(l.Make, team, l.Where, new(l.X, l.Y)) is not { } at) return LineState.NoBuilding;
+        if (SpareWorker(team, at) is not { } w) return LineState.Busy; holds = StartPlot(w, l.Make, at); return holds ? LineState.Active : LineState.Busy;
+    }
+
+    /// <summary>Workers with an enemy close by drop everything and run to the farthest corner of home.</summary>
+    void Hide(int team)
+    {
+        foreach (var w in Units)
+        {
+            if (w.Team != team || w.Kind != UnitKind.Worker || w.Hiding || w.Order.Kind != OrderKind.Idle) continue; var foe = NearestSeen(w, 7, null, true); if (foe == null || foe.Kind == UnitKind.Worker) continue;
+            Unit? safe = null; foreach (var d in Units) if (d.Team == team && d.Kind == UnitKind.Depot && d.Ready && Vector2.Distance(d.Pos, foe.Pos) > 14 && (safe == null || Vector2.Distance(d.Pos, w.Pos) < Vector2.Distance(safe.Pos, w.Pos))) safe = d;
+            var to = safe?.Pos ?? w.Pos + Away(w) * 9; if (w.Job >= 4) Drop(w); w.Job = 0; w.Hiding = true; w.Order = new() { Kind = OrderKind.Move, Point = Map.PushOut(to, w.S.Radius) };
+        }
+    }
+
+    // ---------------------------------------------------------------- squads, for a side without hands
+
+    void SendSquad(int team, PlanLine l)
+    {
+        var us = new List<int>(); var s = Bases[team];
+        if (l.Do == PlanAct.BringHome)
+        {
+            var at = UnderAttack(team) ? s.Danger : s.Front;
+            foreach (var u in Units) if (u.Team == team && u.Squad == l.Squad && (u.Mission != null || (u.Order.Kind == OrderKind.Idle && Vector2.Distance(u.Pos, at) > 9))) { u.Mission = null; us.Add(u.Id); }
+            if (us.Count > 0) Apply(new(team, OrderKind.Attack, us.ToArray(), at)); return;
+        }
+        Vector2 mid = default; foreach (var u in Units) if (u.Team == team && u.Squad == l.Squad && u.Mission == null) { u.Mission = l.Do; us.Add(u.Id); mid += u.Pos; }
+        if (us.Count > 0) Apply(new(team, OrderKind.Attack, us.ToArray(), l.Do == PlanAct.Raid ? RaidSpot(team, mid / us.Count) : MarchSpot(team, mid / us.Count)));
+    }
+
+    /// <summary>Squads that are out keep going: wait for the slow ones on the way, and find the next thing to break once there.</summary>
+    void KeepMarching(int team)
+    {
+        foreach (var g in Units.Where(u => u.Team == team && u.Mission != null).GroupBy(u => (u.Squad, u.Mission)).ToList())
+        {
+            var all = g.ToList(); var mid = all.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / all.Count; var to = g.Key.Mission == PlanAct.Raid ? RaidSpot(team, mid) : MarchSpot(team, mid);
+            bool busy = all.Any(u => NearestSeen(u, 9) != null); float far = 0; foreach (var u in all) far = MathF.Max(far, Vector2.Distance(u.Pos, mid));
+            if (!busy && far > 5 + MathF.Sqrt(all.Count)) { var slow = all.OrderByDescending(u => Vector2.Distance(u.Pos, to)).ThenBy(u => u.Id).First(); var ahead = all.Where(u => Vector2.Distance(u.Pos, to) < Vector2.Distance(slow.Pos, to) - 6).ToList(); if (ahead.Count > 0) { foreach (var u in ahead) { u.Order = default; u.Queue.Clear(); } all = all.Except(ahead).ToList(); } }
+            var go = all.Where(u => u.Order.Kind == OrderKind.Idle ? NearestSeen(u, 7) == null || busy && u.Fire == null : Vector2.Distance(u.Order.Point, to) > 6 && !busy).Select(u => u.Id).ToArray(); if (go.Length > 0) Apply(new(team, OrderKind.Attack, go, to));
+        }
+    }
+
+    Vector2 MarchSpot(int team, Vector2 from)
+    {
+        Unit? best = null; float bd = float.MaxValue; foreach (var b in Units) if (b.Team != team && Knows(team, b)) { float d = Vector2.Distance(b.Pos, from) + (b.Kind == UnitKind.Depot ? 0 : 6); if (d < bd) { bd = d; best = b; } }
+        if (best != null) return best.Pos; var s = Bases[team];
+        // Nothing known is left: look where they started, then wherever nobody has looked for longest.
+        int at = -1; float bs = float.MaxValue; for (int i = 0; i < BaseSites.Count; i++) { float v = s.LookedAt[i] / (float)Rate + Vector2.Distance(BaseSites[i], Bases[1 - team].Home) * .5f; if (v < bs) { bs = v; at = i; } }
+        return at < 0 ? Bases[1 - team].Home : BaseSites[at];
+    }
+
+    /// <summary>The mineral line farthest from where their soldiers were last seen.</summary>
+    Vector2 RaidSpot(int team, Vector2 from)
+    {
+        var bases = Units.Where(b => b.Team != team && b.Kind == UnitKind.Depot && Knows(team, b)).Select(b => b.Pos).ToList(); if (bases.Count == 0) bases.Add(Bases[1 - team].Home);
+        Vector2 Ore(Vector2 b) { Vector2 m = default; int n = 0; foreach (var p in MineralNodes) if (Vector2.Distance(p, b) < 10) { m += p; n++; } return n == 0 ? b : Vector2.Lerp(b, m / n, .7f); }
+        float Guard(Vector2 b) { int n = 0; foreach (var e in Units) if (e.Team != team && (e.Kind.IsSoldier() || e.Kind == UnitKind.Tower) && Bases[team].Met.TryGetValue(e.Id, out int t) && Tick - t < 20 * Rate && Vector2.Distance(e.Pos, b) < 14) n++; return n * 6 + Vector2.Distance(from, b) * .3f; }
+        return Map.PushOut(Ore(bases.OrderBy(Guard).First()), .6f);
+    }
+}
