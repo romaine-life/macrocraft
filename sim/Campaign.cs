@@ -44,7 +44,7 @@ public static class Campaign
 
     static Scenario ChangeOfPlan() => new()
     {
-        Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32,
+        Id = "change-of-plan", Title = "Change of plan", Width = 52, Height = 32, Table = TableTop.Dusk,
         Brief = "First brawlers, then rifles, then runners. Backing away beats the first wave and gets you shot by the second.",
         Hint = "Q is Kite, W is Press. Switch as each wave arrives.",
         Lesson = "Kite the brawlers. Press the rifles, since they out-shoot you if you give ground. Then watch what the runners do.",
@@ -62,7 +62,7 @@ public static class Campaign
 
     static Scenario ShortLeash() => new()
     {
-        Id = "short-leash", Title = "Short leash", Width = 46, Height = 32, CanEdit = true,
+        Id = "short-leash", Title = "Short leash", Width = 46, Height = 32, Table = TableTop.Desert, CanEdit = true,
         Brief = "The package you're given backs off far too late. Open it and change one number.",
         Hint = "Press F4 to edit your packages. Every number in a rule is a slider.",
         Lesson = "Raise the distance in \"back away until\". Too short and they catch you. Too long and you stop shooting.",
@@ -86,7 +86,7 @@ public static class Campaign
 
     static Scenario TheBet() => new()
     {
-        Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, CanEdit = true,
+        Id = "the-bet", Title = "Dodge or hold", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true,
         Brief = "Two batteries of lobbers, one behind the other. The first shoots straight at you. The second shoots where it expects you to jump. You can't see where a shell will land until it's too late.",
         Hint = "Dodging beats a straight shot. Holding still beats a guess. Rules can remember what the last few shells did.",
         Lesson = "Try a reflex: dodge if a shell is coming and their last shells were aimed straight. Otherwise stay put.",
@@ -100,7 +100,7 @@ public static class Campaign
 
     static Scenario StopRunning() => new()
     {
-        Id = "stop-running", Title = "Stop running", Width = 34, Height = 20, CanEdit = true,
+        Id = "stop-running", Title = "Stop running", Width = 34, Height = 20, Table = TableTop.Desert, CanEdit = true,
         Brief = "Runners are faster than you, and they hit much harder when you run away. The brawlers behind them would love you to stand still.",
         Hint = "A rule can check what kind of enemy is close. Run from one kind, stand and shoot the other.",
         Lesson = "Stand your ground, or even step in, while runners are close. Back away only when no runner is near.",
@@ -116,7 +116,7 @@ public static class Campaign
 
     static Scenario FalseFace() => new()
     {
-        Id = "false-face", Title = "False face", Width = 50, Height = 58, CanEdit = true, Walls = [new(6, 28, 34, 2)],
+        Id = "false-face", Title = "False face", Width = 50, Height = 58, Table = TableTop.Dusk, CanEdit = true, Walls = [new(6, 28, 34, 2)],
         Brief = "Two roads again, and lobbers on both that look half dead and easy to finish. Look closer. They're canvas on a cart, with rifles behind them.",
         Hint = "Your rules see a decoy as a badly hurt lobber. You can see it's cloth. Your squad can't, and you can only watch one road.",
         Lesson = "Anything that aims at the weakest or the most dangerous will waste its shots on decoys. Aim at rifles first, or at the nearest.",
@@ -131,7 +131,7 @@ public static class Campaign
 
     static Scenario Habits() => new()
     {
-        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, CanEdit = true, Walls = [new(25, 11, 2.5f, 12)],
+        Id = "habits", Title = "They're watching you", Width = 54, Height = 34, Table = TableTop.Snow, CanEdit = true, Walls = [new(25, 11, 2.5f, 12)],
         Brief = "These gunners learn. Dodge twice and they start leading you. So let them learn something that isn't true.",
         Hint = "They change after two dodges in a row, and change back when you hold. That works on them as well as it does for them.",
         Lesson = "Count along with them: dodge, dodge, then hold. A rule can ask how many of their last shells were aimed straight.",
@@ -159,7 +159,7 @@ public static class Campaign
 
     static Scenario HomeFire() => new()
     {
-        Id = "home-fire", Title = "Home fire", Width = 68, Height = 42, CanEdit = true, Economy = true, Walls = [new(32, 0, 2, 14), new(32, 28, 2, 14)],
+        Id = "home-fire", Title = "Home fire", Width = 68, Height = 42, Table = TableTop.Dusk, CanEdit = true, Economy = true, Walls = [new(32, 0, 2, 14), new(32, 28, 2, 14)],
         Brief = "Your first base. Hold for three minutes. The waves keep growing, so your army has to grow too, and every second spent on the barracks is a second away from the front.",
         Hint = "Click a barracks and press Z, X, C or V to train. F3 opens your standing orders, which train units for you. New units join with whatever package their barracks was given.",
         Lesson = "Set standing orders early so money never sits idle, and give each barracks a package so reinforcements arrive ready to fight.",

@@ -37,6 +37,8 @@ public static class Sfx
         bool desk = Array.IndexOf(OnDesk, name) >= 0; var p = desk ? Desk[_desk++ % Desk.Count] : Free(); p.Bus = desk ? "Master" : "Side" + Math.Clamp((int)MathF.Round((pan + 1) / 2 * (Sides - 1)), 0, Sides - 1);
         p.Stream = takes[Rng.Next(takes.Count)]; p.VolumeDb = Mathf.LinearToDb(gain * Volume); p.PitchScale = pitch * (desk ? 1 : .94f + (float)Rng.NextDouble() * .12f); p.Play();
     }
+    /// <summary>Stops everything that is still ringing, when the game closes.</summary>
+    internal static void Hush() { foreach (var p in Fight.Concat(Desk)) if (GodotObject.IsInstanceValid(p)) p.Stop(); }
     static AudioEffectRecord? _tape; static string _file = "";
     /// <summary>Records what the player would hear, for checking the mix. An empty name stops and saves.</summary>
     public static void Record(string file)

@@ -203,7 +203,7 @@ public partial class Minimap : Drawn
     void Look(Vector2 p) { var g = Ground(p); B.LookAt(new(g.X, g.Y + B.View.Zoom * .06f)); }
     public override void _Draw()
     {
-        Back(new(Vector2.Zero, Size)); DrawRect(new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), new("2f3a2c")); foreach (var w in B.Sc.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * _k), new("6d6a60"));
+        Back(new(Vector2.Zero, Size)); DrawRect(new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), B.View.Look.Map); foreach (var w in B.Sc.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * _k), new("6d6a60"));
         if (B.View.Fog.On) DrawTextureRect(B.View.Fog.Map, new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), false, Colors.Black);
         foreach (var m in B.Sc.Minerals) DrawRect(new(P(m) - new Vector2(2, 2), new(4, 4)), new("58d6dc"));
         var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }

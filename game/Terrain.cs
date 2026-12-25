@@ -23,17 +23,18 @@ public static class Terrain
 
     static readonly List<(string Key, Node3D Made)> Kept = new();
     /// <summary>Tables already built are copied, sharing their meshes and textures, so a retry is instant.</summary>
-    public static void Build(Node3D into, float w, float h, Wall[] walls)
+    public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow)
     {
-        string key = $"{w} {h} {string.Join(' ', walls)}"; int i = Kept.FindIndex(x => x.Key == key);
-        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls); Kept.Add((key, n)); if (Kept.Count > 6) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
+        string key = $"{top} {w} {h} {string.Join(' ', walls)}"; int i = Kept.FindIndex(x => x.Key == key);
+        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top); Kept.Add((key, n)); if (Kept.Count > 6) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
         else { Kept.Add(Kept[i]); Kept.RemoveAt(i); i = Kept.Count - 1; }
         into.AddChild(Kept[i].Made.Duplicate());
     }
     public static void Forget() { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); }
 
-    static void Make(Node3D into, float w, float h, Wall[] walls)
+    static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top)
     {
+        var look = TableLook.Of(top);
         int seed = (int)(w * 31 + h * 57) + walls.Length * 101; foreach (var q in walls) seed = seed * 17 + (int)(q.X * 3 + q.Y * 5 + q.W * 7 + q.H * 11);
         using var n = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Seed = seed, Frequency = .06f, FractalOctaves = 3 };
         var paths = Paths(w, h, walls, n, seed);
@@ -53,10 +54,10 @@ public static class Terrain
         });
         static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255);
         var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
-        using var control = Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, px); ground.SetShaderParameter("control", ImageTexture.CreateFromImage(control)); ground.SetShaderParameter("soft", Soft); ground.SetShaderParameter("grit", Grit); ground.SetShaderParameter("size", new Vector2(w, h));
+        using var control = Image.CreateFromData(iw, ih, false, Image.Format.Rgba8, px); ground.SetShaderParameter("control", ImageTexture.CreateFromImage(control)); ground.SetShaderParameter("soft", Soft); ground.SetShaderParameter("grit", Grit); ground.SetShaderParameter("size", new Vector2(w, h)); look.Paint(ground);
         into.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(w, h) }, Position = new(w / 2, 0, h / 2), MaterialOverride = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
-        Scatter(into, w, h, walls, paths, n, seed); if (walls.Length > 0) into.AddChild(new MeshInstance3D { Mesh = Ruins(walls, seed) }); Table(into, w, h);
+        Scatter(into, w, h, walls, paths, n, seed, top); if (walls.Length > 0) into.AddChild(new MeshInstance3D { Mesh = Ruins(walls, seed, look) }); Table(into, w, h);
     }
 
     // ------------------------------------------------------------------ paths
@@ -92,29 +93,29 @@ public static class Terrain
 
     // ------------------------------------------------------------------ scatter
 
-    static readonly ArrayMesh?[] Bits = new ArrayMesh?[4];
-    static ArrayMesh Tuft(int kind)
+    static readonly Dictionary<(int, TableTop), ArrayMesh> Bits = new();
+    static ArrayMesh Tuft(int kind, TableTop top)
     {
-        if (Bits[kind] is { } have) return have; var s = new Sculpt(); var rng = new Random(kind + 5);
-        if (kind == 2) { s.Rock(new(.26f, .17f, .2f), new(0, .04f, 0), new(new("8d8778"), .95f, 0, 0, .3f), rng, 0, 6).Rock(new(.13f, .1f, .12f), new(.19f, .02f, .07f), new(new("746e62"), .95f), rng, 40, 5); return Bits[kind] = s.Mesh(Models.Paint); }
-        var green = kind == 0 ? new P(new("7d8a3c"), 1, 0, 0, .3f) : new P(new("a89b52"), 1, 0, 0, .3f);
+        if (Bits.TryGetValue((kind, top), out var have)) return have; var look = TableLook.Of(top); var s = new Sculpt(); var rng = new Random(kind + 5);
+        if (kind == 2) { s.Rock(new(.26f, .17f, .2f), new(0, .04f, 0), new(look.Stone, .95f, 0, 0, .3f), rng, 0, 6).Rock(new(.13f, .1f, .12f), new(.19f, .02f, .07f), new(look.Chip, .95f), rng, 40, 5); return Bits[(kind, top)] = s.Mesh(Models.Paint); }
+        var green = kind == 0 ? new P(look.Grass, 1, 0, 0, .3f) : new P(look.Straw, 1, 0, 0, .3f);
         for (int i = 0; i < 11; i++) { float an = i * 2.4f, d = .02f + .012f * i, lean = .05f + .05f * (float)rng.NextDouble(), l = .13f + .09f * (float)rng.NextDouble(); var o = new Vector3(MathF.Cos(an), 0, MathF.Sin(an)); s.Bar(o * d, o * (d + lean) + new Vector3(0, l, 0), .024f, .003f, green, 3); }
-        return Bits[kind] = s.Mesh(Models.Paint);
+        return Bits[(kind, top)] = s.Mesh(Models.Paint);
     }
 
-    static void Scatter(Node3D into, float w, float h, Wall[] walls, List<Vector2[]> paths, FastNoiseLite n, int seed)
+    static void Scatter(Node3D into, float w, float h, Wall[] walls, List<Vector2[]> paths, FastNoiseLite n, int seed, TableTop top)
     {
-        var rng = new Random(seed); float R() => (float)rng.NextDouble(); var put = new List<Transform3D>[] { new(), new(), new() };
+        float lush = TableLook.Of(top).Lush; var rng = new Random(seed); float R() => (float)rng.NextDouble(); var put = new List<Transform3D>[] { new(), new(), new() };
         for (int i = 0; i < w * h * 1.1f; i++)
         {
             float x = .5f + R() * (w - 1), y = .5f + R() * (h - 1), rock = ToWalls(walls, x, y), d = PathAt(paths, x, y), g = n.GetNoise2D(x * 3, y * 3); if (rock < .16f) continue;
             // Grass gathers in clumps and along the ruins; stones along the paths. The open middle stays clear for units.
-            bool byRock = rock < .7f; int kind = d < 1.6f ? 2 : g > .28f ? 1 : 0; float keep = kind == 2 ? (d > .6f ? .45f : .1f) : byRock ? .9f : MathF.Max(0, g - .02f) * 1.6f; if (R() > keep) continue;
+            bool byRock = rock < .7f; int kind = d < 1.6f ? 2 : g > .28f ? 1 : 0; float keep = kind == 2 ? (d > .6f ? .45f : .1f) : byRock ? .9f : MathF.Max(0, g - .02f) * 1.6f; if (R() > keep * (kind == 2 ? 1 : lush)) continue;
             float s = (kind == 2 ? .45f : .7f) + R() * .6f; put[kind].Add(new(new Basis(Vector3.Up, R() * MathF.Tau).Scaled(new(s, s * (.8f + R() * .4f), s)), new(x, 0, y)));
         }
         for (int k = 0; k < 3; k++)
         {
-            if (put[k].Count == 0) continue; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Tuft(k), InstanceCount = put[k].Count };
+            if (put[k].Count == 0) continue; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Tuft(k, top), InstanceCount = put[k].Count };
             for (int i = 0; i < put[k].Count; i++) mm.SetInstanceTransform(i, put[k][i]); into.AddChild(new MultiMeshInstance3D { Multimesh = mm });
         }
     }
@@ -122,10 +123,10 @@ public static class Terrain
     // ------------------------------------------------------------------ ruins
 
     /// <summary>Broken stonework whose outer faces sit exactly on the edge of the wall that blocks movement.</summary>
-    static ArrayMesh Ruins(Wall[] walls, int seed)
+    static ArrayMesh Ruins(Wall[] walls, int seed, TableLook look)
     {
         var s = new Sculpt(); var rng = new Random(seed ^ 77); float R() => (float)rng.NextDouble();
-        P Shade(string c, float v) => new(new Color(c).Lightened(v * .12f).Darkened((1 - v) * .12f), .92f, 0, 0, .28f); P earth = new(new("453d2d"), 1), moss = new(new("4f5830"), 1, 0, 0, .2f);
+        P Shade(string c, float v) => new(new Color(c).Lightened(v * .12f).Darkened((1 - v) * .12f) * look.Wall, .92f, 0, 0, .28f); P earth = new(look.Rubble, 1), moss = new(look.Cap, 1, 0, 0, .2f); bool deep = look.Capped > .5f;
         foreach (var w in walls)
         {
             float cx = w.X + w.W / 2, cz = w.Y + w.H / 2, depth = MathF.Min(.55f, MathF.Min(w.W, w.H) / 2);
@@ -138,7 +139,7 @@ public static class Terrain
                 {
                     float l = .55f + R() * .6f; if (len - t - l < .4f) l = len - t; float top = .62f + .3f * MathF.Sin(t * .9f + w.X) + R() * .35f, y = .27f; float a = (alongX ? w.X : w.Y + depth) + t + l / 2, face = (far ? 1 : -1);
                     while (y < top) { float hh = .26f + R() * .12f, inset = R() * .035f; var size = alongX ? new Vector3(l - .02f, hh, depth) : new Vector3(depth, hh, l - .02f); float off = ((alongX ? w.H : w.W) - depth) / 2 - inset; s.Box(size, alongX ? new(a, y + hh / 2, cz + face * off) : new(cx + face * off, y + hh / 2, a), Shade(R() < .3f ? "80735f" : "716d64", R()), default, .045f); y += hh; }
-                    if (R() < .3f) s.Rock(new(MathF.Min(l, .5f), .1f, depth * .8f), alongX ? new(a, y + .01f, cz + face * ((w.H - depth) / 2)) : new(cx + face * ((w.W - depth) / 2), y + .01f, a), moss, rng, 0, 6);
+                    if (R() < look.Capped) s.Rock(new(deep ? l * .96f : MathF.Min(l, .5f), deep ? .16f : .1f, depth * (deep ? .95f : .8f)), alongX ? new(a, y + .01f, cz + face * ((w.H - depth) / 2)) : new(cx + face * ((w.W - depth) / 2), y + .01f, a), moss, rng, 0, 6);
                     t += l;
                 }
             }
@@ -146,7 +147,7 @@ public static class Terrain
             float iw = w.W - depth * 2, ih = w.H - depth * 2; if (iw < .2f || ih < .2f) continue;
             // Rubble and earth fill the middle, higher toward the centre.
             s.Box(new(iw + .1f, .5f, ih + .1f), new(cx, .4f, cz), earth, default, .02f); int count = (int)Math.Clamp(iw * ih * 2.6f, 2, 90);
-            for (int i = 0; i < count; i++) { float x = (R() - .5f) * iw * .9f, z = (R() - .5f) * ih * .9f, mid = 1 - MathF.Max(MathF.Abs(x) / iw, MathF.Abs(z) / ih) * 2, sz = MathF.Min(MathF.Min(iw, ih), .55f + R() * .7f); s.Rock(new(sz, sz * .75f, sz * .9f), new(cx + x, .6f + mid * .55f, cz + z), R() < .2f ? moss : Shade("5a564e", R()), rng, R() * 360); }
+            for (int i = 0; i < count; i++) { float x = (R() - .5f) * iw * .9f, z = (R() - .5f) * ih * .9f, mid = 1 - MathF.Max(MathF.Abs(x) / iw, MathF.Abs(z) / ih) * 2, sz = MathF.Min(MathF.Min(iw, ih), .55f + R() * .7f); s.Rock(new(sz, sz * .75f, sz * .9f), new(cx + x, .6f + mid * .55f, cz + z), R() < look.Capped * .67f ? moss : Shade("5a564e", R()), rng, R() * 360); }
         }
         return s.Mesh(Models.Paint);
     }

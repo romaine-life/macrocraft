@@ -17,24 +17,26 @@ public partial class BattleView : Node3D
     }
     sealed class Fallen { public UnitView V = null!; public float T; public float Force; public Vector3 From, Axis; public Basis Start; }
 
-    static readonly Color Fire = new("ffb257"), Dust = new("8a7a5e"), Danger = new("ff4a26");
+    static readonly Color Fire = new("ffb257"), Danger = new("ff4a26");
     static bool Shoots(UnitKind k) => k is UnitKind.Rifle or UnitKind.Lobber or UnitKind.Decoy;
     public static Vector3 W(V2 p, float y = 0) => new(p.X, y, p.Y);
 
+    /// <summary>How this table is painted and lit.</summary>
+    public TableLook Look = TableLook.Of(TableTop.Meadow); Color Dust => Look.Dust;
     public void SetUp(Scenario s)
     {
-        _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2);
+        _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2); Look = TableLook.Of(s.Table);
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("070606"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("8fa3bd"), AmbientLightEnergy = .36f,
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("070606"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Look.Air, AmbientLightEnergy = Look.AirPower,
             Sky = Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.05f, SsaoEnabled = true, SsaoRadius = .8f, SsaoIntensity = 3f, SsaoPower = 1.5f,
             GlowEnabled = true, GlowIntensity = .5f, GlowStrength = .9f, GlowBloom = 0, GlowHdrThreshold = 1.2f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
         } });
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-48, -46, 0), LightEnergy = 2.1f, LightColor = new("ffdfb4"), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = .5f, LightColor = new("9db8e6"), LightSpecular = .8f });
-        Terrain.Build(this, _w, _h, s.Walls); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
+        AddChild(new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
+        Terrain.Build(this, _w, _h, s.Walls, s.Table); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Fov = 38, Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;

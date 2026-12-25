@@ -53,3 +53,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Saved view**: a camera position kept on F6 to F8.
 - **Patrol**: going back and forth between two places, attacking on the way.
 - **Reach**: how far a unit's weapon goes, measured from the edge of one unit to the edge of the other, like every distance in a rule.
+- **Table**: the painted ground a fight is played on, with its light: meadow, snow, desert or dusk. Looks only.

@@ -22,7 +22,8 @@ public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, 
 public sealed partial class Scenario
 {
     public string Id = "", Title = "", Brief = "", Lesson = "", Hint = "";
-    public float Width = 48, Height = 32; public Wall[] Walls = [];
+    public float Width = 48, Height = 32; public Wall[] Walls = []; /// <summary>Paint and light only.</summary>
+    public TableTop Table;
     public List<Squad> Squads = new();
     public List<Package> Given = new();
     public bool CanEdit, Economy;
