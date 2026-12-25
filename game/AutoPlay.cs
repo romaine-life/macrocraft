@@ -61,11 +61,12 @@ public partial class AutoPlay : Node
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
             case "snappy": BattleScreen.Snappy = arg == "1"; break;
             case "stats": GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GD.Print($"auto: {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes, {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount):0} orphans, {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources, {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1e6:0} MB engine, {GC.GetTotalMemory(false) / 1e6:0} MB code, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB video, {(Battle != null && IsInstanceValid(Battle) ? Battle.Rec.Frames.Count : 0)} frames recorded, {Engine.GetFramesPerSecond():0} frames a second, slowest step {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms"); break;
+            case "edges": BattleScreen.EdgesInScripts = arg != "off"; break; case "out": Battle?.Notification((int)Node.NotificationWMMouseExit); break;
             case "latency": _wait = 999; Time_(int.Parse(arg)); break;
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
             case "shot": Shot(arg); _wait = .1; break;
             case "hear": Sfx.Record(arg); break; // "hear FILE" starts recording everything the game plays; "hear" alone stops and saves it.
-            case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() : "no battle"); break;
+            case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
             case "quit": Profile.Gone = true; if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }

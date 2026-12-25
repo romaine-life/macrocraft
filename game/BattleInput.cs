@@ -25,7 +25,7 @@ public partial class BattleScreen
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
-            _mouse = m.Position; if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
+            _mouse = m.Position; _outUntil = 0; if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
             if (_dragFrom is { } a) Box(a, _mouse);
         }
         else if (ev is InputEventMouseButton { Pressed: false } b)
@@ -44,6 +44,7 @@ public partial class BattleScreen
     public override void _Notification(int what)
     {
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
+        if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
         if (World != null && what == NotificationApplicationFocusOut && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
@@ -241,9 +242,15 @@ public partial class BattleScreen
 
     void GoToTrouble()
     {
-        // The squad doing worst comes first, then any that is being hit, then the last place anyone was.
-        var bad = Groups.Keys.Select(g => Watches[g].State).Where(s => s.Hit && !OnScreen(s.Where)).OrderByDescending(s => s.Losing).ThenBy(s => s.Health).ToList();
-        if (bad.Count > 0) { LookAt(bad[0].Where); Alert = null; } else if (Alert is { } a) { LookAt(a); Alert = null; }
+        // The squad doing worst comes first, then any that is being hit, then the last place anyone was, then a squad out of sight that is about to be.
+        var all = Groups.Keys.Where(Watches.ContainsKey).Select(g => Watches[g].State).Where(s => s.Alive > 0).ToList(); var away = all.Where(s => !OnScreen(s.Where)).ToList();
+        if (away.Where(s => s.Hit).OrderByDescending(s => s.Losing).ThenBy(s => s.Health).FirstOrDefault() is { Alive: > 0 } bad) { LookAt(bad.Where); Alert = null; return; }
+        if (Alert is { } a) { LookAt(a); Alert = null; return; }
+        float Near(V2 p) => World.SeenBy(0).Where(e => e.Alive && !e.S.Building).Select(e => V2.Distance(e.Pos, p)).DefaultIfEmpty(99).Min();
+        if (away.Select(s => (s.Where, Far: Near(s.Where))).Where(x => x.Far < 12).OrderBy(x => x.Far).FirstOrDefault() is { Far: > 0 } next) { LookAt(next.Where); return; }
+        // Nothing to see anywhere: at least the way back to the selection.
+        if (Sel.Count > 0 && !Now.Units.Any(u => Sel.Contains(u.Id) && OnScreen(u.Pos))) CenterOn(Sel);
+        _hud.Say(all.Any(s => s.Hit) ? "Everyone being hit is in view." : "Nobody is being hit.");
     }
 }
 
