@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a333d"/><stop offset="1" stop-color="#0c1015"/></linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f86e0"/><stop offset="1" stop-color="#1b4f9e"/></linearGradient>
+    <linearGradient id="pole" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9cf95"/><stop offset="1" stop-color="#8a6a36"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="url(#table)" stroke="#e2a63c" stroke-width="8"/>
+  <ellipse cx="66" cy="214" rx="34" ry="9" fill="#5cb4ff" opacity=".85"/>
+  <ellipse cx="66" cy="212" rx="22" ry="6" fill="#0c1015"/>
+  <rect x="59" y="40" width="14" height="174" rx="5" fill="url(#pole)"/>
+  <circle cx="66" cy="38" r="11" fill="#e9cf95"/>
+  <path d="M73 56 H222 L204 105 L222 154 H73 Z" fill="url(#cloth)" stroke="#0a1a33" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M73 56 H88 V154 H73 Z" fill="#45c7a4"/>
+  <path d="M126 78 L100 105 L126 132 M156 78 L130 105 L156 132" fill="none" stroke="#f3f6fa" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="181" cy="105" r="15" fill="#e8552f" stroke="#f3f6fa" stroke-width="5"/>
+</svg>

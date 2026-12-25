@@ -14,6 +14,9 @@ config/name="macrocraft"
 config/description="An RTS where unit micro is something you can program ahead of the battle."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.035, 0.047, 0.063, 1)
 
 [display]
 
