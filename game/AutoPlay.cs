@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | box | lab DRILL | nth N TEXT (the Nth button with that text) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
+/// Steps are separated by ';': fight ID | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | box | lab DRILL | nth N TEXT (the Nth button with that text) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -22,6 +22,9 @@ public partial class AutoPlay : Node
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
+            case "size": { var p = P(arg); GetWindow().Size = new((int)p.X, (int)p.Y); _wait = .5; break; }
+            case "grip": { var ab = arg.Split(' '); var g = All<Control>().Where(x => x.TooltipText == "Drag to reorder").ToList(); var a = g[int.Parse(ab[0]) - 1].GetGlobalRect().GetCenter(); var b = g[int.Parse(ab[1]) - 1].GetGlobalRect().GetCenter(); Drag(a, b + new Vector2(0, Math.Sign(b.Y - a.Y) * 12)); _wait = .3; break; }
+            case "tip": { var g = All<Control>().Where(x => x.TooltipText.Contains(arg, StringComparison.OrdinalIgnoreCase)).ToList(); if (g.Count == 0) GD.PushError("Not found: " + s); else Click(g[0].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .3; break; }
             case "nth": { int cut = arg.IndexOf(' '), n = int.Parse(arg[..cut]); var hits = All<Button>().Where(b => !b.Disabled && Says(b).Contains(arg[(cut + 1)..], StringComparison.OrdinalIgnoreCase)).ToList(); if (hits.Count < n) GD.PushError("Not found: " + s); else Click(hits[n - 1].GetGlobalRect().GetCenter(), MouseButton.Left); _wait = .2; break; }
             case "slide": { var ab = arg.Split(' '); var all = All<Control>().Where(x => x is NumberChip or HSlider).ToList(); int k = int.Parse(ab[0]); if (all.Count < k) { GD.PushError("Not found: " + s); break; } var c = all[k - 1].GetGlobalRect(); Drag(c.GetCenter(), new(c.Position.X + 5 + (c.Size.X - 10) * F(ab[1]), c.GetCenter().Y)); _wait = .2; break; }
             case "rclick": Click(P(arg), MouseButton.Right); _wait = .1; break;

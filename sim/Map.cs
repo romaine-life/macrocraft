@@ -1,4 +1,4 @@
-using System.Numerics;
+using System.Collections.Concurrent; using System.Numerics;
 namespace Macrocraft.Sim;
 
 public readonly record struct Wall(float X, float Y, float W, float H);
@@ -16,7 +16,7 @@ public sealed class Map
 
     public Map(float width, float height, params Wall[] walls)
     {
-        Width = width; Height = height; Walls = walls;
+        Width = width; Height = height; Walls = walls; _shared = SharedFor(width, height, walls);
         _cw = (int)MathF.Ceiling(width / Cell); _ch = (int)MathF.Ceiling(height / Cell);
         _solid = new bool[_cw * _ch];
         const float pad = 0.42f;
@@ -95,6 +95,7 @@ public sealed class Map
     float[] Field(int goal)
     {
         if (_fields.TryGetValue(goal, out var f)) return f;
+        if (_shared.TryGetValue(goal, out f)) { Remember(goal, f); return f; }
         f = new float[_solid.Length]; Array.Fill(f, float.MaxValue);
         var q = new PriorityQueue<int, float>(); f[goal] = 0; q.Enqueue(goal, 0);
         while (q.TryDequeue(out int c, out float d))
@@ -111,9 +112,23 @@ public sealed class Map
                 if (nd < f[n]) { f[n] = nd; q.Enqueue(n, nd); }
             }
         }
-        _fields[goal] = f; _fieldOrder.Enqueue(goal);
-        if (_fieldOrder.Count > 160) _fields.Remove(_fieldOrder.Dequeue());
-        return f;
+        if (_shared.Count < SharedMax) _shared[goal] = f;
+        Remember(goal, f); return f;
+    }
+    void Remember(int goal, float[] f) { _fields[goal] = f; _fieldOrder.Enqueue(goal); if (_fieldOrder.Count > 160) _fields.Remove(_fieldOrder.Dequeue()); }
+
+    // A field depends only on the walls, so the lab's hundred runs of one fight share what they work out. Which run got there first cannot change a result.
+    const int SharedMax = 1500;
+    readonly ConcurrentDictionary<int, float[]> _shared;
+    static readonly List<(float W, float H, Wall[] Walls, ConcurrentDictionary<int, float[]> Fields)> Known = new();
+    static ConcurrentDictionary<int, float[]> SharedFor(float w, float h, Wall[] walls)
+    {
+        if (walls.Length == 0) return new();
+        lock (Known)
+        {
+            int at = Known.FindIndex(k => k.W == w && k.H == h && k.Walls.AsSpan().SequenceEqual(walls)); if (at >= 0) return Known[at].Fields;
+            if (Known.Count >= 2) Known.RemoveAt(0); var f = new ConcurrentDictionary<int, float[]>(); Known.Add((w, h, walls, f)); return f;
+        }
     }
 
     /// <summary>The point to walk straight at right now in order to reach <paramref name="to"/>.</summary>

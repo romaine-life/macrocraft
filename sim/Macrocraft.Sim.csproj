@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Macrocraft.Sim</RootNamespace>
+    <!-- The lab runs hundreds of fights at a time, so this library is always built at full speed. -->
+    <Optimize>true</Optimize>
     <TieredPGO>true</TieredPGO>
   </PropertyGroup>
 </Project>

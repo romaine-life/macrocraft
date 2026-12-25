@@ -10,11 +10,13 @@ public partial class LabScreen : Control
     // Compared with.
     bool _side; enum Other { Before, Chosen } Other _other = Other.Before; Package? _chosen;
     // Keeping score.
-    sealed class Test { public Batch B = null!; public Task<LabResult> Fixed = null!; public string Print = ""; public int Pass => (int)MathF.Round(B.PassRate * 100); public bool Ready => B.Finished && Fixed.IsCompletedSuccessfully; }
-    sealed class Version { public int No; public Package P = null!; public string Print = ""; public Test? T; }
-    Test? _test, _running, _testB, _runningB; bool _dirty; readonly List<Version> _versions = new(); int _no; readonly Dictionary<Package, string> _from = new(ReferenceEqualityComparer.Instance);
+    sealed class Test { public Batch B = null!; public Task<LabResult> Fixed = null!; public string Print = ""; public readonly ulong Since = Time.GetTicksMsec(); public int Pass => (int)MathF.Round(B.PassRate * 100); public bool Ready => B.Finished && Fixed.IsCompletedSuccessfully; }
+    sealed class Version { public int No; public Package P = null!; public Package?[] All = []; public string Print = ""; public Test? T; }
+    Test? _test, _running, _testB, _runningB; bool _dirty; readonly List<Version> _versions = new(); Version? _cur, _before; string _nameB = ""; readonly Dictionary<Package, string> _from = new(ReferenceEqualityComparer.Instance);
 
-    readonly PackageEditor _edit = new() { ShowsUse = true }; readonly HFlowContainer _squads = new(); Label _hint = null!, _labelA = null!, _labelB = null!, _clock = null!, _banner = null!, _stale = null!; PanelContainer _bannerBox = null!; Control _wrapB = null!; Timeline _time = null!; IconBtn _playBtn = null!; Button _sideBtn = null!; readonly HBoxContainer _speeds = new();
+    static Button[] Free(Button b) { b.Free(); return []; }
+    bool _near; Button _nearBtn = null!;
+    readonly PackageEditor _edit = new() { ShowsUse = true }; readonly HFlowContainer _squads = new(); readonly Label _shared = Ui.Label("", 16, Ui.Dim, true); Label _hint = null!, _labelA = null!, _labelB = null!, _clock = null!, _banner = null!, _stale = null!; PanelContainer _bannerBox = null!; Control _wrapB = null!; Timeline _time = null!; IconBtn _playBtn = null!; Button _sideBtn = null!; readonly HBoxContainer _speeds = new();
     readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
@@ -26,6 +28,8 @@ public partial class LabScreen : Control
         var slots = Profile.SlotsFor(s).Where(p => p != null).ToList(); var f = Fight(s); foreach (int i in Ours(s)) f.Packages[i] = slots.FirstOrDefault(); return new(f);
     }
     static IEnumerable<int> Ours(Scenario s) => Enumerable.Range(0, s.Squads.Count).Where(i => s.Squads[i].Team == 0);
+    // Squads on different roads are too far apart to watch at once.
+    bool Spread() { var ys = Ours(Sc).Select(i => Sc.Squads[i].Y).ToList(); return ys.Count > 1 && ys.Max() - ys.Min() > 16; }
     static LabFight Fight(Scenario s) => new(s, null, s.SurviveFor > 0 ? LabOrder.LeftAlone : LabOrder.Attack);
 
     /// <summary>The fight that was just played, each squad with the package it used most.</summary>
@@ -52,11 +56,11 @@ public partial class LabScreen : Control
         page.AddChild(new HBoxContainer().With(Ui.Btn("Back to the lab", () => Main.I.Show(new LabHome())), Ui.Label("   " + Sc.Title, 28).Fill(), Ui.Btn("Packages (F4)", () => PackagesScreen.Toggle()), Ui.Btn("Tuning (F10)", () => TuningPanel.Toggle()), Ui.Btn("Main menu", Main.I.ShowMenu)));
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 12); page.AddChild(body);
 
-        var left = new PanelContainer { CustomMinimumSize = new(680, 0) }; left.AddThemeStyleboxOverride("panel", Pane); body.AddChild(left); var lv = new VBoxContainer(); lv.AddThemeConstantOverride("separation", 10); left.AddChild(lv); _squads.AddThemeConstantOverride("h_separation", 6); _squads.AddThemeConstantOverride("v_separation", 6); _edit.SizeFlagsVertical = SizeFlags.ExpandFill; lv.With(_squads, new HSeparator(), _edit);
+        var left = new PanelContainer { CustomMinimumSize = new(680, 0) }; left.AddThemeStyleboxOverride("panel", Pane); body.AddChild(left); var lv = new VBoxContainer(); lv.AddThemeConstantOverride("separation", 10); left.AddChild(lv); _squads.AddThemeConstantOverride("h_separation", 6); _squads.AddThemeConstantOverride("v_separation", 6); _edit.SizeFlagsVertical = SizeFlags.ExpandFill; lv.With(_squads, _shared, new HSeparator(), _edit);
         _edit.Empty = "These units have no package. They walk up and fight, and nothing more. Click \"Change package\" above to give them one."; _edit.Changed += () => { Dirty(); }; _edit.Moving += () => _dirty = true; _edit.Copied += Swapped; _edit.Duplicated += p => { Give(p); }; _edit.Deleted += p => { for (int i = 0; i < _fight.Packages.Length; i++) if (_fight.Packages[i] == p) _fight.Packages[i] = null; Pick(_sel); Dirty(); };
 
         var right = new VBoxContainer().Fill(); right.AddThemeConstantOverride("separation", 10); body.AddChild(right); right.AddChild(Strip());
-        var views = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; views.AddThemeConstantOverride("separation", 8); right.AddChild(views); _labelA = Ui.Label("", 18); _labelB = Ui.Label("", 18); views.AddChild(Window(_va, _labelA, Ui.Mine)); views.AddChild(_wrapB = Window(_vb, _labelB, Ui.Accent, Ui.Btn("Compare with...", ChooseOther, 16), Ui.Btn("Read it", () => { if (OtherPackage() is { } p) PackagePicker.Read(this, p, "Use this one instead", () => { if (_other == Other.Before && _fight.Packages[_sel] is { } cur && PackageEditor.Owned(cur)) _edit.Restore(p); else Give(p); }); }, 16))); _wrapB.Visible = false;
+        var views = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; views.AddThemeConstantOverride("separation", 8); right.AddChild(views); _labelA = Ui.Label("", 18); _labelB = Ui.Label("", 18); _near = Spread(); _nearBtn = Ui.Btn(_near ? "Show everyone" : "Follow this squad", () => { _near = !_near; _nearBtn.Text = _near ? "Show everyone" : "Follow this squad"; }, 16); views.AddChild(Window(_va, _labelA, Ui.Mine, Ours(Sc).Count() > 1 ? [_nearBtn] : Free(_nearBtn))); views.AddChild(_wrapB = Window(_vb, _labelB, Ui.Accent, Ui.Btn("Compare with...", ChooseOther, 16), Ui.Btn("Read it", () => { if (OtherPackage() is { } p) PackagePicker.Read(this, p, "Use this one instead", () => { if (_other == Other.Before && _fight.Packages[_sel] is { } cur && PackageEditor.Owned(cur)) _edit.Restore(p); else Give(p); }); }, 16))); _wrapB.Visible = false;
         _va.Clicked += PickUnit; _vb.Clicked += id => _vb.Picked = id;
         _banner = Ui.Label("", 24); _bannerBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; _bannerBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .85f), 12, 6)); _bannerBox.AddChild(_banner); _va.AddChild(_bannerBox); _bannerBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom); _bannerBox.GrowHorizontal = GrowDirection.Both; _bannerBox.GrowVertical = GrowDirection.Begin; _bannerBox.OffsetBottom = -14; _bannerBox.OffsetTop = -14;
         right.AddChild(Controls()); right.AddChild(Bottom()); Pick(_sel); Rerun(0); Retest(true);
@@ -112,7 +116,7 @@ public partial class LabScreen : Control
             int k = i; var s = Sc.Squads[i]; bool ours = s.Team == 0, on = i == _sel, known = ours || Known; if (s.Kind >= UnitKind.Worker) continue; string pkg = known ? _fight.Packages[i]?.Name ?? "no package" : "unknown"; var b = Ui.Btn($"{Called(s)}: {pkg}", () => { if (known) Pick(k); else Unknown(); }, 17, ours ? "Show this squad's package" : "Read this enemy's package");
             var c = ours ? Ui.Mine : Ui.Theirs; b.AddThemeStyleboxOverride("normal", Ui.Box(on ? c.Darkened(.35f) : c.Darkened(.75f), 7, 5, on ? Colors.White : c with { A = .6f })); _squads.AddChild(b);
         }
-        _squads.AddChild(Ui.Btn("Change package", ChoosePackage, 17));
+        _squads.AddChild(Ui.Btn("Change package", ChoosePackage, 17)); int same = _fight.Packages[_sel] == null ? 0 : _fight.Packages.Count(p => ReferenceEquals(p, _fight.Packages[_sel])); _shared.Visible = same > 1; _shared.Text = $"{same} squads use this package, so a change reaches all of them. Make a copy to change only this squad.";
     }
     void Unknown() { var m = new Modal("You haven't seen this one yet", "Finish this fight in the campaign, won or lost, and you can read what its enemies run.", 560); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("All right", m.Close, 19))); m.On(this); }
     IEnumerable<Package> Here() => (_drill != null ? [_drill.Starter] : Array.Empty<Package>()).Concat(Sc.Given).Concat(Known ? Sc.Squads.Where(s => s.Team == 1 && s.Package != null).Select(s => s.Package!) : []);
@@ -132,22 +136,30 @@ public partial class LabScreen : Control
     // ------------------------------------------------------------------ versions
 
     /// <summary>A different package or squad starts a new list of versions.</summary>
-    void NewLine() { _versions.Clear(); _no = 0; _historyKey = ""; }
-    void Dirty() { _dirty = true; Squads(); }
-    Package? OtherPackage() => _other == Other.Chosen ? _chosen : _versions.Count > 1 ? _versions[^2].P : null;
-    string OtherName() => _other == Other.Chosen ? _chosen?.Name ?? "No package" : _versions.Count > 1 ? $"Version {_versions[^2].No}" : "";
-    LabFight With(Package? p) { var f = new LabFight(Sc, _fight.Goal, _fight.Order); for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = i == _sel ? p : _fight.Packages[i]; return f; }
+    void NewLine() { _versions.Clear(); _cur = _before = null; _historyKey = ""; Mark(); }
+    string Print() => _fight.Fingerprint() + Profile.Tuning.ToJson();
+    /// <summary>Notes the package as it is now. Going back to an earlier version makes that one current again.</summary>
+    void Mark()
+    {
+        if (_fight.Packages[_sel] is not { } p) return; string print = Print(); if (_cur?.Print == print) return; var v = _versions.Find(x => x.Print == print);
+        if (v == null) { _versions.Add(v = new() { No = _versions.Count == 0 ? 1 : _versions[^1].No + 1, P = p.Clone(), All = _fight.Snapshot().Packages, Print = print }); if (_versions.Count > 60) _versions.RemoveAt(0); } _before = _cur; _cur = v; _historyKey = "";
+    }
+    void Dirty() { Mark(); _dirty = true; Squads(); }
+    Package? OtherPackage() => _other == Other.Chosen ? _chosen : _before?.P;
+    string OtherName() => _other == Other.Chosen ? _chosen?.Name ?? "No package" : _before != null ? $"Version {_before.No}" : "No earlier version";
+    /// <summary>The fight to compare with: everything as it was at the earlier version, or a chosen package in the squad being edited.</summary>
+    LabFight OtherFight() { var f = new LabFight(Sc, _fight.Goal, _fight.Order); for (int i = 0; i < f.Packages.Length; i++) f.Packages[i] = _other == Other.Before && _before != null ? _before.All[i] : i == _sel ? OtherPackage() : _fight.Packages[i]; return f.Snapshot(); }
     void ChooseOther() => PackagePicker.Open(this, "Compare with", "Only the squad you're editing changes. Everything else stays the same.", OtherPackage(), p => { _other = Other.Chosen; _chosen = p?.Clone(); Compare(true); }, Here(), ("The version before my last change", "Shows what your last change did.", () => { _other = Other.Before; Compare(true); }));
     void Compare(bool on)
     {
-        if (on && _other == Other.Before && _versions.Count < 2) { ChooseOther(); return; } _side = on; _wrapB.Visible = on; _testB = null; _runningB?.B.Cancel(); _runningB = null; _dirty = true; Rerun(_seed);
+        if (on && _other == Other.Before && _before == null) { ChooseOther(); return; } _side = on; _wrapB.Visible = on; _testB = null; _runningB?.B.Cancel(); _runningB = null; _dirty = true; Rerun(_seed);
     }
 
     // ------------------------------------------------------------------ running
 
     void Rerun(ulong seed, bool toTurn = false)
     {
-        _seed = seed; _toTurn = toTurn; var f = _fight.Snapshot(); var g = _side ? With(OtherPackage()).Snapshot() : null; var t = Profile.Tuning.Clone(); var before = _job;
+        _seed = seed; _toTurn = toTurn; var f = _fight.Snapshot(); _nameB = OtherName(); var g = _side ? OtherFight() : null; var t = Profile.Tuning.Clone(); var before = _job;
         _job = Task.Run(() => { var b = g == null ? null : Task.Run(() => new Take(g, t, seed)); return (new Take(f, t, seed), b?.Result); });
     }
     void Open(ulong seed) { if (_seed == seed && _a != null && _a.Result.Seed == seed) { Turn(); return; } Rerun(seed, true); }
@@ -159,9 +171,9 @@ public partial class LabScreen : Control
 
     void Retest(bool force = false)
     {
-        string print = _fight.Fingerprint() + Profile.Tuning.ToJson(); if (!force && _test?.Print == print && _running == null && (!_side || _testB != null)) return;
+        string print = Print(); if (!force && _test?.Print == print && _running == null && (!_side || _testB != null)) return;
         Test New(LabFight f) { var s = f.Snapshot(); var t = Profile.Tuning.Clone(); return new() { B = new Batch(f, t), Fixed = Task.Run(() => s.Run(t)), Print = print }; }
-        _running?.B.Cancel(); _running = New(_fight); _runningB?.B.Cancel(); _runningB = null; if (_side) _runningB = New(With(OtherPackage()));
+        _running?.B.Cancel(); _running = New(_fight); if (_cur?.Print == print) _cur.T = _running; _runningB?.B.Cancel(); _runningB = null; if (_side) _runningB = New(OtherFight());
     }
 
     public override void _Process(double delta)
@@ -169,9 +181,10 @@ public partial class LabScreen : Control
         float dt = (float)Math.Min(delta, .1); Collect(); 
         // Tests start again as soon as the last ones finish, so the score keeps up with a slider being dragged.
         if (_dirty && _running == null && _runningB == null) { _dirty = false; Retest(); }
+        if (_running is { } going && Time.GetTicksMsec() - going.Since > 350) { _bigSub.Text = $"Running: {going.B.Done} of 100..."; _bigSub.AddThemeColorOverride("font_color", Ui.Dim); }
         if (_a == null) return; bool run = _play && Modal.Top == null; float dts = 0; if (run) { dts = dt * _speed; _acc += dts; }
         int last = Math.Max(_a.Last, _b?.Last ?? 0); while (_acc >= World.Dt) { _acc -= World.Dt; if (_at >= last) { _play = false; _acc = 0; _playBtn.QueueRedraw(); break; } _at++; if (_at <= _a.Last) _va.Step(); if (_b != null && _at <= _b.Last) _vb.Step(); }
-        float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && _side) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell();
+        _va.Near = _vb.Near = _near ? _sel : -1; float k = Math.Clamp((float)(_acc / World.Dt), 0, 1); _va.Render(_at < _a.Last ? k : 1, dts, dt); if (_b != null && _side) _vb.Render(_at < _b.Last ? k : 1, dts, dt); _time.At = _at; _time.QueueRedraw(); int sec = (int)(_at * World.Dt); _clock.Text = $"{sec / 60}:{sec % 60:00}"; Tell();
     }
 
     void Collect()
@@ -181,12 +194,12 @@ public partial class LabScreen : Control
             _job = null; if (j.IsFaulted) GD.PushError(j.Exception!.ToString()); else
             {
                 (_a, _b) = j.Result; _va.EnemyLabels = _vb.EnemyLabels = Known; _va.Picked = _vb.Picked = 0; _va.Load(_a); if (_b != null) _vb.Load(_b); _time.A = _a; _time.B = _b; _shownPrint = _a.Fight.Fingerprint(); _lightKey = ""; if (_toTurn) { Turn(); _toTurn = false; } else { Seek(0); _play = true; } _playBtn.QueueRedraw(); _grid.Open = _seed; _grid.QueueRedraw();
-                _labelA.Text = $"{(_side ? "Now: " : "")}{_a.Fight.Packages[_sel]?.Name ?? "No package"}{(_seed > 0 ? $"   Run {_seed} of 100" : "")}"; _labelB.Text = OtherName();
+                _labelA.Text = $"{(_side ? "Now: " : "")}{_a.Fight.Packages[_sel]?.Name ?? "No package"}{(_seed > 0 ? $"   Run {_seed} of 100" : "")}"; _labelB.Text = _nameB;
             }
         }
         if (_running is { Ready: true } t)
         {
-            _test = t; _running = null; _grid.Show(t.B.Results); if (_fight.Packages[_sel] is { } p) { string print = t.Print; if (_versions.Count == 0 || _versions[^1].Print != print) { _versions.Add(new() { No = ++_no, P = t.B.Fight.Packages[_sel]!, Print = print, T = t }); if (_versions.Count > 40) _versions.RemoveAt(0); if (_side && _other == Other.Before) { _runningB?.B.Cancel(); _runningB = null; _testB = _versions.Count > 1 ? _versions[^2].T : null; } } }
+            _test = t; _running = null; _grid.Show(t.B.Results);
             Drilled(t); _scoreKey = _historyKey = "";
         }
         if (_runningB is { Ready: true } u) { _testB = u; _runningB = null; _scoreKey = ""; }
@@ -223,19 +236,21 @@ public partial class LabScreen : Control
         bool stale = _a != null && _shownPrint != _fight.Fingerprint(); string key = $"{stale}{_a!.GetHashCode()}{_side}{_test?.GetHashCode()}{_testB?.GetHashCode()}"; if (key == _scoreKey) return; _scoreKey = key; _score.Clear();
         _score.AddChild(Ui.Label(_seed > 0 ? $"Varied run {_seed}" : "The run on screen", 19, Ui.Accent)); var g = new GridContainer { Columns = _side ? 3 : 2 }; g.AddThemeConstantOverride("h_separation", 18); g.AddThemeConstantOverride("v_separation", 3); _score.AddChild(g);
         void Line(string what, Func<LabResult, string> f, Func<LabResult, Color?>? c = null) { g.AddChild(Ui.Label(what, 18, Ui.Dim).Fill()); g.AddChild(Ui.Label(f(_a.Result), 18, c?.Invoke(_a.Result))); if (_side) g.AddChild(Ui.Label(_b == null ? "" : f(_b.Result), 18, _b == null ? null : c?.Invoke(_b.Result))); }
-        if (_side) { g.AddChild(new Control()); g.AddChild(Ui.Label("Now", 17, new("8cc4ff"))); var o = Ui.Label(OtherName(), 17, Ui.Accent); o.ClipText = true; o.CustomMinimumSize = new(92, 0); g.AddChild(o); }
+        if (_side) { g.AddChild(new Control()); g.AddChild(Ui.Label("Now", 17, new("8cc4ff"))); var o = Ui.Label(_other == Other.Before ? OtherName() : "Other", 17, Ui.Accent); o.ClipText = true; o.CustomMinimumSize = new(92, 0); g.AddChild(o); }
         Line("Result", x => x.Passed ? _drill != null ? "Goal met" : "Won" : x.Won ? "Won only" : TimeUp(x) ? "Time ran out" : "Lost", x => x.Passed ? Ui.Good : x.Won ? Ui.Accent : Ui.Bad); Line("Yours left", x => $"{x.Left} of {x.Started}"); Line("Health left", x => $"{x.Health * 100:0}%"); Line("Theirs left", x => $"{x.EnemyLeft} of {x.EnemyStarted}"); Line("Time", x => $"{x.Seconds:0.0} s");
         if (stale) _score.AddChild(Ui.Label("Changed since. Press R to watch it.", 17, Ui.Accent, true)); else if (_seed > 0) _score.AddChild(new HBoxContainer().With(Ui.Btn("Back to the usual start", () => Rerun(0), 16)));
-        if (_test is not { } t) { _big.Text = "..."; return; } _big.Text = $"{t.Pass}%"; _big.AddThemeColorOverride("font_color", t.Pass >= Drills.Sturdy * 100 ? Ui.Good : t.Pass >= 40 ? Ui.Accent : Ui.Bad);
-        string verb = _drill != null ? "met the goal" : "won"; var prev = _side && _testB != null ? _testB : _versions.Count > 1 ? _versions[^2].T : null; string vs = _side && _testB != null ? OtherName().Replace("Version", "version") : _versions.Count > 1 ? $"version {_versions[^2].No}" : ""; int d = prev == null ? 0 : t.Pass - prev.Pass;
+        if (_test is not { } t) { _big.Text = ""; return; } _big.Text = $"{t.Pass}%"; _big.AddThemeColorOverride("font_color", t.Pass >= Drills.Sturdy * 100 ? Ui.Good : t.Pass >= 40 ? Ui.Accent : Ui.Bad);
+        string verb = _drill != null ? "met the goal" : "won"; var prev = _side && _testB != null ? _testB : _before?.T is { Ready: true } bt ? bt : null; string vs = _side && _testB != null ? OtherName().Replace("Version", "version") : $"version {_before?.No}"; int d = prev == null ? 0 : t.Pass - prev.Pass;
         _bigSub.Text = prev == null ? $"{t.Pass} of 100 {verb}." : $"{t.Pass} of 100 {verb}. {(d == 0 ? "Same as" : d > 0 ? $"{d} more than" : $"{-d} fewer than")} {vs}."; _bigSub.AddThemeColorOverride("font_color", d > 0 ? Ui.Good : d < 0 ? Ui.Bad : Ui.Text);
-        string was = prev == null ? "" : $"  (was {prev.B.Left:0.0})", wasT = prev == null ? "" : $"  (was {prev.B.Seconds:0.0})"; _bigMore.Text = $"Yours left: {t.B.Left:0.0}{was}\nSeconds: {t.B.Seconds:0.0}{wasT}";
+        string was = prev == null ? "" : _side && _other != Other.Before ? $" vs {prev.B.Left:0.0}" : $"  (was {prev.B.Left:0.0})", wasT = prev == null ? "" : _side && _other != Other.Before ? $" vs {prev.B.Seconds:0.0}" : $"  (was {prev.B.Seconds:0.0})"; _bigMore.Text = $"Yours left: {t.B.Left:0.0}{was}\nSeconds: {t.B.Seconds:0.0}{wasT}";
     }
 
     void History()
     {
-        string key = $"{_versions.Count}{_no}{_versions.LastOrDefault()?.Print.GetHashCode()}"; if (key == _historyKey) return; _historyKey = key; _history.Clear(); _history.AddChild(Ui.Label("Versions", 19, Ui.Accent)); if (_versions.Count < 2) { _history.AddChild(Ui.Label("Each change you make is kept here with its score, so you can always go back.", 17, Ui.Dim, true)); if (_drill != null && Profile.I.DrillsDone.Contains(_drill.Id)) NextDrill(); return; }
-        foreach (var v in _versions.AsEnumerable().Reverse().Take(4)) { bool now = v == _versions[^1]; var b = Ui.Btn($"Version {v.No}{(now ? ", now" : "")}:  {v.T?.Pass ?? 0}%", () => { if (!now) _edit.Restore(v.P); }, 17, now ? "" : "Go back to this version"); b.Disabled = now; b.Alignment = HorizontalAlignment.Left; _history.AddChild(b); }
+        string key = $"{_versions.Count}/{_cur?.No}/{string.Join(",", _versions.Select(v => v.T is { Ready: true } r ? r.Pass : -1))}"; if (key == _historyKey) return; _historyKey = key; _history.Clear(); _history.AddChild(Ui.Label("Versions", 19, Ui.Accent)); if (_versions.Count < 2) { _history.AddChild(Ui.Label("Each change you make is kept here with its score, so you can always go back.", 17, Ui.Dim, true)); if (_drill != null && Profile.I.DrillsDone.Contains(_drill.Id)) NextDrill(); return; }
+        var show = _versions.AsEnumerable().Reverse().Take(4).ToList(); var top = _versions.Where(v => v.T is { Ready: true }).MaxBy(v => v.T!.Pass);
+        foreach (var must in new[] { _cur, top }) if (must != null && !show.Contains(must)) show[show[^1] == _cur ? ^2 : ^1] = must; // The current and the best versions never scroll away.
+        foreach (var v in show.OrderByDescending(v => v.No)) { bool now = v == _cur; var b = Ui.Btn($"Version {v.No}{(now ? ", now" : "")}:  {(v.T is { Ready: true } r ? r.Pass + "%" : "...")}{(v == top && top.T!.Pass > _versions.Min(x => x.T is { Ready: true } r2 ? r2.Pass : 100) ? "  best" : "")}", () => { if (!now) _edit.Restore(v.P); }, 17, now ? "" : "Go back to this version"); b.Disabled = now; b.Alignment = HorizontalAlignment.Left; _history.AddChild(b); }
         if (_drill != null && Profile.I.DrillsDone.Contains(_drill.Id)) NextDrill();
     }
     void NextDrill() { int i = Drills.All.ToList().IndexOf(_drill!); if (i + 1 < Drills.All.Count) { var b = Ui.Btn("Next drill", () => Main.I.Show(new LabScreen(Drills.All[i + 1])), 18); b.AddThemeColorOverride("font_color", Ui.Good); _history.AddChild(b); } }
@@ -251,6 +266,6 @@ public partial class LabScreen : Control
     }
     public override void _Notification(int what) { if (what == NotificationExitTree) { _running?.B.Cancel(); _runningB?.B.Cancel(); } }
     /// <summary>The numbers changed in the tuning panel, so everything is run again.</summary>
-    public void Retuned() { Retest(true); NewLine(); Rerun(_seed); }
-    public string Report() => $"lab {Sc.Id} shown={_a?.Result} at={_at}/{_a?.Last} turn={_a?.Turn} pass={_test?.Pass} other={_testB?.Pass} versions={_versions.Count} squad={_sel} package={_fight.Packages[_sel]?.Name}";
+    public void Retuned() { NewLine(); Retest(true); Rerun(_seed); }
+    public string Report() => $"lab {Sc.Id} shown={_a?.Result} at={_at}/{_a?.Last} turn={_a?.Turn} pass={_test?.Pass} other={_testB?.Pass} versions={_versions.Count} now={_cur?.No} before={_before?.No} squad={_sel} package={_fight.Packages[_sel]?.Name}";
 }

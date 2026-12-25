@@ -16,7 +16,7 @@ public static class PackagePicker
             var outer = new VBoxContainer().Fill(); outer.AddChild(Ui.Label(name, 20, Ui.Accent)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);
             outer.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 600), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad)); row.AddChild(outer); return v;
         }
-        Button One(Package p, string help) => Modal.Choice(p.Name, help, () => Done(p), ReferenceEquals(p, now));
+        Button One(Package p, string help) { var b = Modal.Choice(p.Name, help, () => Done(p), ReferenceEquals(p, now)); b.TooltipText = Text(p); return b; }
         var mine = Col("Yours"); if (extra is { } x) mine.AddChild(Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go(); }));
         mine.AddChild(Modal.Choice("+ New package", "Starts empty.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
         var ship = Col("From the game"); foreach (var p in (here ?? []).Concat(Shipped()).DistinctBy(p => p.Name)) ship.AddChild(One(p, p.Note)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null));
@@ -24,6 +24,8 @@ public static class PackagePicker
         m.Body.AddChild(row); m.On(host);
     }
 
+    /// <summary>The whole package as plain sentences, for a tooltip.</summary>
+    public static string Text(Package p) => string.Join("\n\n", Enum.GetValues<Part>().Where(x => p[x].Count > 0).Select(x => RuleGuide.PartTitle(x) + "\n" + string.Join("\n", p[x].Where(r => r.On).Select(RuleText.Describe))));
     public static void Read(Node host, Package p, string? useText = null, Action? use = null)
     {
         var m = new Modal(p.Name, p.Note, 760); foreach (var part in Enum.GetValues<Part>())

@@ -104,9 +104,10 @@ public partial class PackageEditor : VBoxContainer
             if (list[i].When.All(w => w.Kind == Cond.Always) && list[i].Do is Act.Shoot or Act.ShootAhead or Act.ShootStraight or Act.HoldStill) closed = true;
         }
         var add = new HBoxContainer(); if (part != Part.Reflexes) add.AddChild(Add("+ Aim rule", AimTint, () => Pick(RuleGuide.Aims, "Which target?", null, a => Insert(part, a)))); add.AddChild(Add("+ Do rule", DoTint, () => Pick(RuleGuide.Actions, "What should the unit do?", null, a => Insert(part, a))));
-        if (part == Part.LeftAlone && list.Count == 0 && P.Attack.Count > 0) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => p.LeftAlone.AddRange(p.Attack.Select(r => r.Clone()))))); _rules.AddChild(add);
+        if (part == Part.LeftAlone && P.Attack.Count > 0 && !Same(list, P.Attack)) add.AddChild(Add("Same as Attack", Ui.Text, () => Edit(p => { p.LeftAlone.Clear(); p.LeftAlone.AddRange(p.Attack.Select(r => r.Clone())); }))); _rules.AddChild(add);
         if (list.Count == 0) add.AddChild(Ui.Label(part == Part.Attack ? "Empty: it just walks up and fights." : part == Part.LeftAlone ? "Empty: it fights whoever comes close." : "Empty.", 17, Ui.Dim, true).Fill());
     }
+    static bool Same(List<Rule> a, List<Rule> b) => a.Select(RuleText.Describe).SequenceEqual(b.Select(RuleText.Describe));
     static Button Add(string s, Color c, Action a) { var b = Ui.Btn(s, a, 17); b.AddThemeColorOverride("font_color", c); return b; }
 
     void Insert(Part part, Act a) => Edit(p =>
@@ -176,7 +177,7 @@ public partial class PackageEditor : VBoxContainer
                 Sentence(f, RuleText.Conds[c.Kind], new("d5dde0"), () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
                     (v, done) => _e.Edit(p => p[_part][_i].When[k].Value = v, done, false), (v, done) => _e.Edit(p => p[_part][_i].When[k].Within = v, done, false), t => _e.Edit(p => p[_part][_i].When[k].Type = t), "");
             }
-            var more = new Button { Text = when.Count == 0 ? "+ only if" : "+ and", FocusMode = FocusModeEnum.None, TooltipText = "Add a condition" }; Link(more, Ui.Dim); more.AddThemeFontSizeOverride("font_size", 16); more.Pressed += () => { Sfx.Play("click"); _e.PickCond(null, x => _e.Edit(p => p[_part][_i].When.Add(RuleGuide.New(x))), null); };
+            var more = new Button { Text = when.Count == 0 ? "+ if" : "+ and", FocusMode = FocusModeEnum.None, TooltipText = "Add a condition" }; Link(more, Ui.Dim); more.AddThemeFontSizeOverride("font_size", 16); more.Pressed += () => { Sfx.Play("click"); _e.PickCond(null, x => _e.Edit(p => p[_part][_i].When.Add(RuleGuide.New(x))), null); };
             string lead = when.Count > 0 ? "then" : r.IsAim ? "" : otherwise ? "Otherwise" : "Always"; if (when.Count > 0) f.AddChild(more); if (lead != "") f.AddChild(Word(lead));
             Sentence(f, RuleText.Acts[r.Do], _tint, () => _e.Pick(r.IsAim ? RuleGuide.Aims : RuleGuide.Actions, r.IsAim ? "Which target?" : "What should the unit do?", r.Do, a => _e.Edit(p => { var x = p[_part][_i]; var fresh = RuleGuide.New(a); x.Do = a; x.Value = fresh.Value; x.Type = fresh.Type; })), r.Value, 0, r.Type, false,
                 (v, done) => _e.Edit(p => p[_part][_i].Value = v, done, false), (_, _) => { }, t => _e.Edit(p => p[_part][_i].Type = t), r.IsAim && when.Count == 0 ? "cap" : ""); if (when.Count == 0) f.AddChild(more);

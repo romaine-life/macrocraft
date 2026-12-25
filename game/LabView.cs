@@ -5,10 +5,11 @@ namespace Macrocraft.Game;
 /// <summary>One lab run, ready to show: who fought with what, every frame, and how it ended.</summary>
 public sealed class Take
 {
-    public readonly LabFight Fight; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<(Part Part, int Rule), float>[] Use;
+    public readonly LabFight Fight; public readonly Recording Rec = new(); public readonly LabResult Result; public readonly int Turn; public readonly float[] Share; public readonly Dictionary<int, int> SquadOf = new(); public readonly Dictionary<(Part Part, int Rule), float>[] Use;
     public Take(LabFight f, Tuning t, ulong seed)
     {
         Fight = f; Result = f.Run(t, seed, Rec); Turn = Rec.TurningPoint(Result.Won ? 1 : 0); Share = Rec.Frames.Select(x => x.Strength0 + x.Strength1 <= 0 ? .5f : x.Strength0 / (x.Strength0 + x.Strength1)).ToArray();
+        int id = 1; for (int i = 0; i < f.Scenario.Squads.Count; i++) { var q = f.Scenario.Squads[i]; if (q.At <= 0) for (int k = 0; k < q.Count; k++) SquadOf[id++] = i; }
         Use = f.Packages.Select(p => p == null ? new() : RuleUse.Of(Rec, p)).ToArray();
     }
     public int Last => Rec.Frames.Count - 1;
@@ -18,7 +19,7 @@ public sealed class Take
 public partial class LabView : Control
 {
     readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
-    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked;
+    public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1;
     /// <summary>The player clicked a unit, or empty ground (zero).</summary>
     public event Action<int>? Clicked;
 
@@ -45,8 +46,10 @@ public partial class LabView : Control
     /// <summary>Keeps everyone still fighting in the picture.</summary>
     void Follow(float dt)
     {
-        if (_now!.Units.Length == 0) return; float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; foreach (var u in _now.Units) { x0 = Math.Min(x0, u.Pos.X); x1 = Math.Max(x1, u.Pos.X); y0 = Math.Min(y0, u.Pos.Y); y1 = Math.Max(y1, u.Pos.Y); }
-        float aspect = Size.X / Math.Max(1, Size.Y), z = Math.Clamp(Math.Max((x1 - x0 + 5) / (.66f * aspect), (y1 - y0 + 6) / .8f), 12, 55) * _zoom; var c = new Vector2((x0 + x1) / 2, (y0 + y1) / 2); float s = _snap ? 1 : 1 - MathF.Exp(-dt * 2.5f); _snap = false;
+        if (_now!.Units.Length == 0) return; float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; IEnumerable<UnitFrame> who = _now.Units;
+        if (Near >= 0) { var sq = _now.Units.Where(u => Take!.SquadOf.TryGetValue(u.Id, out int s) && s == Near).ToList(); if (sq.Count > 0) who = sq.Concat(_now.Units.Where(u => u.Team != sq[0].Team && sq.Any(m => V2.Distance(m.Pos, u.Pos) < 13))); }
+        foreach (var u in who) { x0 = Math.Min(x0, u.Pos.X); x1 = Math.Max(x1, u.Pos.X); y0 = Math.Min(y0, u.Pos.Y); y1 = Math.Max(y1, u.Pos.Y); }
+        float aspect = Size.X / Math.Max(1, Size.Y), z = Math.Clamp(Math.Max((x1 - x0 + 5) / (.66f * aspect), (y1 - y0 + 7) / .68f), 12, 80) * _zoom; var c = new Vector2((x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * .04f); float s = _snap ? 1 : 1 - MathF.Exp(-dt * 2.5f); _snap = false;
         _view!.Focus = _view.Focus.Lerp(c, s); _view.Zoom = Mathf.Lerp(_view.Zoom, z, s);
     }
 
@@ -77,7 +80,7 @@ public partial class LabView : Control
                 if (share < .999f || u.Id == _v.Picked) { DrawRect(new(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new(0, 0, 0, .75f)); DrawRect(new(p.X - w / 2, p.Y, w * share, 4), u.Team == 0 ? Ui.Good.Lerp(Ui.Bad, 1 - Math.Min(1, share * 1.6f)) : Ui.Theirs); }
                 if (u.ShellComing) DrawString(font, p + new Vector2(-4, -4), "!", HorizontalAlignment.Left, -1, 24, Ui.Accent);
                 if (!_v.Labels || u.Package == null || u.Rule < 0 || u.Rule >= u.Package[u.Part].Count || (u.Team == 1 && !_v.EnemyLabels)) continue;
-                string s = Short(RuleText.DescribeAct(u.Package[u.Part][u.Rule])); bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
+                var act = u.Package[u.Part][u.Rule].Do; string s = act is Act.Shoot or Act.ShootAhead or Act.ShootStraight && u.Vel.LengthSquared() > .1f && u.Phase == Phase.Ready ? "move in to shoot" : Short(RuleText.DescribeAct(u.Package[u.Part][u.Rule])); bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
             }
             var placed = new List<Rect2>();
             foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))

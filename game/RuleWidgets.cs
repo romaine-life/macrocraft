@@ -9,7 +9,7 @@ public partial class NumberChip : Control
     public event Action<float, bool>? Moved; double _wheel; ulong _since;
     public NumberChip(float value, float min, float max, float step, string unit = "", float width = 92)
     {
-        (_min, _max, _step, _unit) = (min, Math.Max(max, value), step, unit); Value = value; CustomMinimumSize = new(width, 32); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseDefaultCursorShape = CursorShape.Hsize; TooltipText = "Drag, or use the mouse wheel";
+        (_min, _max, _step, _unit) = (min, Math.Max(max, value), step, unit); Value = value; CustomMinimumSize = new(width, 34); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseDefaultCursorShape = CursorShape.Hsize; TooltipText = "Drag, or use the mouse wheel";
         MouseEntered += () => { _over = true; _since = Time.GetTicksMsec(); QueueRedraw(); }; MouseExited += () => { _over = false; QueueRedraw(); };
     }
     public static string Text(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
@@ -33,9 +33,9 @@ public partial class NumberChip : Control
     public override void _Draw()
     {
         float k = _max <= _min ? 0 : (Value - _min) / (_max - _min), w = Size.X, h = Size.Y; bool hot = _over || _held;
-        DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : new("6b5c2e")), new(0, 0, w, h)); if (k > 0) DrawStyleBox(Ui.Box(new(hot ? "9a7f35" : "6f5d2b"), 0, 4), new(2, 2, Math.Max(4, (w - 4) * k), h - 4));
-        DrawRect(new(2 + (w - 4) * k - 2, 4, 3, h - 8), Ui.Accent);
-        var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, 18); var at = new Vector2((w - z.X) / 2, h / 2 + 6.5f); DrawStringOutline(f, at, s, HorizontalAlignment.Left, -1, 18, 5, new(0, 0, 0, .7f)); DrawString(f, at, s, HorizontalAlignment.Left, -1, 18, Colors.White);
+        DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : new("6b5c2e")), new(0, 0, w, h)); float x = 6 + (w - 12) * k;
+        DrawRect(new(6, h - 8, w - 12, 4), new("3a3a30")); DrawRect(new(6, h - 8, x - 6, 4), hot ? Ui.Accent : new("a98c3c")); DrawCircle(new(x, h - 6), hot ? 5 : 4, Ui.Accent, true, -1, true);
+        var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, 18); var at = new Vector2((w - z.X) / 2, h / 2 + 3); DrawString(f, at, s, HorizontalAlignment.Left, -1, 18, Colors.White);
     }
 }
 
