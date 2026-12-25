@@ -13,10 +13,12 @@ public partial class ChallengesScreen : Control
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 26); pad.AddChild(page); int won = Challenges.All.Count(s => Profile.I.Won.Contains(s.Id));
         page.AddChild(new HBoxContainer().With(Head("Harder fights", $"For after the campaign. Every one has a catch, and no single package gets you through them all. {won} of {Challenges.All.Count} won."), Top("Packages (F4)", PackagesScreen.Toggle), Top("Main menu", Main.I.ShowMenu)));
         var cols = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 40); page.AddChild(cols);
-        var list = new VBoxContainer { CustomMinimumSize = new(500, 0) }; list.AddThemeConstantOverride("separation", 7); cols.AddChild(list);
+        var list = new VBoxContainer { CustomMinimumSize = new(560, 0) }; list.AddThemeConstantOverride("separation", 7); cols.AddChild(list);
         for (int i = 0; i < Challenges.All.Count; i++)
         {
             var s = Challenges.All[i]; var b = Ui.Btn($"{i + 1}   {s.Title}", () => Pick(s), 21); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new(0, 56); b.SizeFlagsVertical = SizeFlags.ExpandFill; list.AddChild(b); _rows.Add((b, s));
+            // Every fight says what it is about, so the list reads as ten different things to do.
+            var about = Ui.Label(s.GoalName, 16, Ui.Dim); b.AddChild(about); about.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterLeft); about.OffsetLeft = about.OffsetRight = 236; about.GrowHorizontal = GrowDirection.End;
             bool done = Profile.I.Won.Contains(s.Id); if (!done && !Profile.I.LostTo.Contains(s.Id)) continue; var tick = Ui.Label(done ? "Won" : "Lost so far", 16, done ? Ui.Good : Ui.Dim); b.AddChild(tick); tick.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); tick.GrowHorizontal = GrowDirection.Begin; tick.OffsetRight = tick.OffsetLeft = -16;
         }
         var card = new PanelContainer().Fill(); card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 28, 2, Ui.Line)); cols.AddChild(card); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 16); card.AddChild(v);

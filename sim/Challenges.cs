@@ -177,18 +177,18 @@ public static class Challenges
         },
     };
 
-    /// <summary>A jammer. Inside its field no package works, so something has to reach it from outside.</summary>
+    /// <summary>A jammer. Inside its field no package works, so the player's hands have to deal with it.</summary>
     static Scenario DeadAir() => new()
     {
-        Id = "dead-air", Title = "Dead air", Width = 60, Height = 36, CanEdit = true, Walls = [new(26, 7, 3, 5), new(26, 24, 3, 5)],
-        Brief = "A jammer walks in the middle of these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
-        Hint = "The field reaches a long way, but not as far as a lobber can.",
-        Lesson = "Get the jammer before its field gets you. Lobbers can hit it from outside, if a rule tells them to aim at jammers first. Keep the rifles back until the field is gone, and then back away as usual.",
-        Given = { Packages.Kite(), Packages.Bombard(), Packages.Press() },
+        Id = "dead-air", Title = "Dead air", Width = 64, Height = 38, CanEdit = true, Walls = [new(20, 9.5f, 26, 2.5f), new(20, 26, 26, 2.5f)],
+        Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
+        Hint = "Orders still work in there. Your runners are quick, and there are lanes on both sides of the road.",
+        Lesson = "Send the runners round by a side lane and click the jammer itself. Until it's down, walk your rifles away from the field by hand. After that the package can do its job again.",
+        Given = { Packages.Kite(), Packages.Press(), Packages.Encircle() },
         Squads =
         {
-            new(0, UnitKind.Rifle, 10, 14, 18) { Group = 1, PerRow = 5 }, new(0, UnitKind.Lobber, 3, 9, 18) { Group = 2, PerRow = 3 },
-            new(1, UnitKind.Jammer, 1, 47, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Smother() }, new(1, UnitKind.Brawler, 18, 49, 18) { Attack = new(12, 18), Delay = 2, Package = Packages.Chaser(), PerRow = 9 },
+            new(0, UnitKind.Rifle, 11, 14, 19) { Group = 1, PerRow = 6 }, new(0, UnitKind.Runner, 6, 13, 9) { Group = 2, PerRow = 3 },
+            new(1, UnitKind.Brawler, 14, 55, 19) { Attack = new(12, 19), Delay = 1, Package = Packages.Chaser(), PerRow = 7 }, new(1, UnitKind.Jammer, 1, 60, 19) { Attack = new(12, 19), Delay = 1.5f, Package = Packages.Smother() },
         },
     };
 
@@ -232,12 +232,12 @@ public static class Challenges
     {
         Id = "the-big-one", Title = "The big one", Width = 84, Height = 56, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs. You can't steer eighty units by hand. You can decide what they know.",
-        Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers and 5 the runners.",
+        Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics.",
         Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.",
         Given = { Packages.Press(), Packages.Encircle(), Packages.Bombard(), Packages.Headhunter() },
         Squads =
         {
-            new(0, UnitKind.Shieldbearer, 10, 20, 28) { Group = 1, PerRow = 10 }, new(0, UnitKind.Brawler, 16, 17, 28) { Group = 2, PerRow = 16 }, new(0, UnitKind.Rifle, 32, 12, 28) { Group = 3, PerRow = 16 }, new(0, UnitKind.Lobber, 6, 8, 28) { Group = 4, PerRow = 6 }, new(0, UnitKind.Runner, 16, 14, 48) { Group = 5, PerRow = 4 },
+            new(0, UnitKind.Shieldbearer, 10, 20, 28) { Group = 1, PerRow = 10 }, new(0, UnitKind.Brawler, 14, 17, 28) { Group = 2, PerRow = 14 }, new(0, UnitKind.Rifle, 30, 12, 28) { Group = 3, PerRow = 15 }, new(0, UnitKind.Lobber, 6, 8, 28) { Group = 4, PerRow = 6 }, new(0, UnitKind.Runner, 14, 14, 48) { Group = 5, PerRow = 4 }, new(0, UnitKind.Medic, 6, 10, 28) { Group = 6, PerRow = 6 },
             new(1, UnitKind.Shieldbearer, 10, 62, 28) { Attack = new(14, 28), Delay = 2, Package = Packages.Wall(), PerRow = 10 }, new(1, UnitKind.Rifle, 26, 68, 28) { Attack = new(16, 28), Delay = 2.5f, Package = Packages.Behind(), PerRow = 13 },
             new(1, UnitKind.Brawler, 16, 64, 10) { Attack = new(14, 24), Delay = 3, Package = Packages.Chaser(), PerRow = 6 }, new(1, UnitKind.Lobber, 7, 73, 28) { Attack = new(20, 28), Delay = 3, Package = Packages.Gunner(), PerRow = 8 },
             new(1, UnitKind.Runner, 21, 70, 48) { Attack = new(12, 30), Delay = 6, Package = Packages.Pack(), PerRow = 6 },

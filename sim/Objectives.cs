@@ -40,6 +40,8 @@ public sealed partial class Scenario
 
     public bool Holds => HoldFor > 0 && Spots.Length > 0;
     public bool HasObjective => Holds || Gate != null || Squads.Any(q => q.March != null || q.Target);
+    /// <summary>What it takes to win, in a few words, for lists of fights.</summary>
+    public string GoalName => Holds ? Spots.Length > 1 ? "Hold a ring that moves" : "Hold the ring" : BringHome > 0 ? $"Walk the {One} home" : Gate != null ? "Keep a gate shut" : Squads.Any(q => q.Team == 1 && q.March != null) ? $"Catch the {Many}" : Squads.Any(q => q.Target) ? $"Destroy the {One} in time" : Squads.Any(q => q.Protect) ? "Keep it standing" : SurviveFor > 0 ? "Hold out" : "Beat them all";
     /// <summary>Where each side's walkers are heading.</summary>
     public IEnumerable<(int Team, Vector2[] Route)> Routes => Squads.Where(q => q.March != null).Select(q => (q.Team, q.March!)).DistinctBy(x => (x.Team, x.Item2[^1]));
     int SpotNumber(float time) => (int)(time / SpotEvery) % Spots.Length;

@@ -10,7 +10,7 @@ switch (args.FirstOrDefault())
     case "ship": Search.Ship(rest); return 0;
     case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
     case "challenges": return ChallengeReport.Run(Num(0, 0), rest.Where(a => !int.TryParse(a, out _)).ToArray());
-    case "trace": ChallengeReport.Trace(rest[0], Num(1, 5), rest.Contains("plain"), (ulong)Num(2, 0)); return 0;
+    case "trace": ChallengeReport.Trace(rest[0], Num(1, 5), rest.Contains("plain"), (ulong)Num(2, 0), rest.FirstOrDefault(a => a.StartsWith("all="))?[4..]); return 0;
     case "endless": EndlessReport.Run(rest); return 0;
     case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
     case "hunt": Search.Run(Num(0, 40), false); return 0;

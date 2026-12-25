@@ -26,8 +26,8 @@ public sealed class EndlessRun
     public static readonly (string Name, string Help, Troop[] Army)[] Starts =
     [
         ("The line", "Guns behind shields. Good at keeping people away, slow to go anywhere.", [new(UnitKind.Rifle, 12), new(UnitKind.Shieldbearer, 3)]),
-        ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 8), new(UnitKind.Runner, 4), new(UnitKind.Medic, 2)]),
-        ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 7), new(UnitKind.Lobber, 3), new(UnitKind.Harpooner, 2)]),
+        ("The pack", "Everybody up close. Quick to surround, helpless against anyone who won't stand still.", [new(UnitKind.Brawler, 9), new(UnitKind.Runner, 5), new(UnitKind.Medic, 2)]),
+        ("The battery", "Shells from far off and hooks for whoever gets away. Falls apart when they get in among it.", [new(UnitKind.Rifle, 8), new(UnitKind.Lobber, 3), new(UnitKind.Harpooner, 2)]),
     ];
     public static EndlessRun New(int start) => new() { Army = Starts[start].Army.ToList() };
 
@@ -109,7 +109,7 @@ public static class EndlessRounds
                 Send(UnitKind.Brawler, .6f, 48, 14, home); Send(UnitKind.Brawler, .4f, 48, 24, home); break;
             case 1:
                 Say("Both ends", "Runners, round both ends of the wall at once.", "They tear up whoever backs away from them."); s.Walls = [new(27, 9, 3, 18)];
-                Send(UnitKind.Runner, .5f, 50, 4, home); Send(UnitKind.Runner, .5f, 50, 32, home); break;
+                Send(UnitKind.Runner, .4f, 50, 4, home); Send(UnitKind.Runner, .4f, 50, 32, home); break;
             case 2:
                 Say("Hold the ring", "Rifles and brawlers, one lot after another. Hold the ring while they come.", "The ring moves. Only the ring counts."); s.Walls = [new(26, 16, 4, 4)]; s.Muster = (18, 10);
                 s.Spots = [new(15, 10), new(15, 26)]; s.SpotEvery = 18; s.HoldFor = 32; s.TimeLimit = 70;
