@@ -186,8 +186,9 @@ public class LastChanceTests
     [Fact]
     public void StopsWhenToldTo()
     {
-        var s = Sleepers(12, 30, new Squad(1, UnitKind.Brawler, 20, 54, 20) { Attack = new(12, 20), At = 50 }); s.Squads[0] = s.Squads[0] with { Package = Coward }; var lost = Play(s); using var stop = new CancellationTokenSource(); stop.CancelAfter(30); var clock = System.Diagnostics.Stopwatch.StartNew();
-        try { new LastChance(new(s, new Tuning(), lost.Log, Packages.Starter())).Look(stop.Token); } catch (OperationCanceledException) { } Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
+        var s = Sleepers(12, 30, new Squad(1, UnitKind.Brawler, 20, 54, 20) { Attack = new(12, 20), At = 50 }); s.Squads[0] = s.Squads[0] with { Package = Coward }; var lost = Play(s); using var stop = new CancellationTokenSource(); stop.CancelAfter(30);
+        // Counted in fights and not in seconds, because a busy PC takes its time to say so. Nobody stops this one: it plays 2835 of them.
+        var look = new LastChance(new(s, new Tuning(), lost.Log, Packages.Starter())); Assert.Throws<OperationCanceledException>(() => look.Look(stop.Token)); Assert.InRange(look.Fights, 0, 1000);
     }
 
     [Fact]

@@ -25,9 +25,11 @@ if [ -n "${SHOW:-}" ]; then
 else
   t0=$SECONDS
   until for i in $(seq 1 "${AT_ONCE:-${LOW:+9}}" 2>/dev/null || seq 1 7); do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.$i"; flock -n 9 && break; done; do sleep 0.4; done
-  # The player's own programs need the graphics card too. A game starts only where enough memory is left over for them, and beside two others only while the card is less than
-  # 80 % busy: unlike the processor it knows no low priority. One starts at a time, so that the next one sees what this one has taken.
-  room() { { timeout 1.5 nvidia-smi --query-gpu=memory.free,memory.total,utilization.gpu --format=csv,noheader,nounits -lms 300 2>/dev/null; true; } | awk -F', *' -v games="$(pgrep -xc godot)" '{ free = $1; total = $2; busy += $3 } END { exit NR && ((free < 2300 && free * 4 < total) || (games > 1 && busy >= 80 * NR)) }'; }
+  # The player's own programs need the graphics card too, and the driver refuses to start a game when its memory is full. So a game starts only if, once it has taken its own share, 2200 MiB
+  # are still free, which is what the game takes at 3840x2160 (1700) and some room. Small cards keep a quarter. Beside two others one starts only while the card is less than 80 % busy:
+  # unlike the processor it knows no low priority. One starts at a time, so that the next one sees what this one has taken.
+  own=$((380 + ${WINDOW%x*} * ${WINDOW#*x} / 6250))
+  room() { { timeout 1.5 nvidia-smi --query-gpu=memory.free,memory.total,utilization.gpu --format=csv,noheader,nounits -lms 300 2>/dev/null; true; } | awk -F', *' -v own="$own" -v games="$(pgrep -xc godot)" '$1 ~ /^[0-9]/ { left = $1 - own; total = $2; busy += $3; n++ } END { exit n && ((left < 2200 && left * 4 < total) || (games > 1 && busy >= 80 * n)) }'; }
   exec 8>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.door"; flock 8
   until room; do (( SECONDS - t0 > 540 )) && { echo "Nothing was started: for nine minutes the graphics card had no room for one more game"; exit 1; }; sleep 2; done
   sleep 6 9>&- >/dev/null 2>&1 & exec 8>&-
