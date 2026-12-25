@@ -102,13 +102,15 @@ public partial class SquadTabs : Drawn
     {
         if (!B.Replaying) foreach (var u in us) if (B.World.Get(u.Id) is { } w) foreach (var o in w.Queue) if (o.Kind == OrderKind.Swap) return $"then {o.Package?.Name ?? "Manual"}"; return null;
     }
+    /// <summary>In a narrow tab the name of the package says more than how many there once were, and the bar below tells that too.</summary>
+    bool Tight(List<UnitFrame> us, float room) { if (us.Count == 0) return false; Tally(us, _by); return Wide(_by[0].P?.Name ?? "Manual", 14) > room; }
     void Tab(Rect2 r, string key, List<UnitFrame> us, SquadState s, bool on, int g, float blink)
     {
         bool gone = us.Count == 0, small = r.Size.X < 130; Back(r); if (on || Over(r)) DrawRect(r.Grow(-1), on ? Ui.Hover : Ui.Raised);
         if (s.Losing) DrawRect(r.Grow(-1), Ui.Bad with { A = .12f + .14f * blink }); if (!gone && (s.Losing || s.Hit || on)) DrawRect(r, s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .4f) : s.Hit ? Ui.Accent : Ui.Text, false, s.Losing || on ? 2 : 1);
         var p = r.Position; var dim = gone ? new Color(Ui.Dim, .45f) : Ui.Dim; float nw = Text(p + new Vector2(10, 35), key, 24, gone ? dim : on ? Colors.White : Ui.Text);
         float tx = 18 + nw, right = r.Size.X - 10; bool building = us.Count > 0 && us.All(u => u.Kind.IsBuilding());
-        string count = building ? $"{us.Count}" : $"{us.Count}/{s.Size}"; float cw = Text(p + new Vector2(right, 22), gone ? "gone" : count, 17, gone ? dim : Ui.Text, -1, HorizontalAlignment.Right); if (g >= 0) Glow(r, "squad" + g);
+        string count = $"{us.Count}/{s.Size}"; if (building || !small && Tight(us, right - tx - Wide(count, 17) - 8)) count = $"{us.Count}"; float cw = Text(p + new Vector2(right, 22), gone ? "gone" : count, 17, gone ? dim : Ui.Text, -1, HorizontalAlignment.Right); if (g >= 0) Glow(r, "squad" + g);
         if (!gone)
         {
             bool jam = AbilityBar.Off(us);
