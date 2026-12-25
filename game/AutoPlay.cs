@@ -177,7 +177,7 @@ public partial class AutoPlay : Node
     static Rect2 Ink(Label l) { Rect2? all = null; int n = l.GetTotalCharacterCount(); for (int i = 0; i < n; i++) { var c = l.GetCharacterBounds(i); if (c.Size.X > 0) all = all?.Merge(c) ?? c; } var r = all ?? new(); var t = l.GetGlobalTransform(); return new(t * r.Position, t.Scale * r.Size); }
 
     // A card or panel that covers the screen is the only thing a player could click.
-    Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<GuideScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
+    Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<CanvasLayer>().LastOrDefault(x => x.Visible && x is Sheet or TuningPanel or PackagesScreen or PlanScreen or GuideScreen && !x.IsQueuedForDeletion()) ?? GetTree().Root;
     public static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
     List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
     bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }

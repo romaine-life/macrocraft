@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>For scripted games: times every frame for a while and prints how long they took, before and after the fight ended, to catch hitches when work starts on the side.</summary>
 public partial class FrameTimes(double seconds) : Node
 {
-    [DllImport("libc")] static extern int clock_gettime(int which, out (long Seconds, long Nanos) at);
+    struct Clock { public long Seconds, Nanos; } [DllImport("libc")] static extern int clock_gettime(int which, out Clock at);
     /// <summary>Milliseconds the processor has spent on this thread so far, which draws and runs the game. On a PC that is busy with other things this says what a frame really costs. Only on Linux; elsewhere 0.</summary>
     public static double Work => OperatingSystem.IsLinux() && clock_gettime(3, out var t) == 0 ? t.Seconds * 1000 + t.Nanos / 1e6 : 0;
     readonly double _worked = Work;

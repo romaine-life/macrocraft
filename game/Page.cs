@@ -29,3 +29,11 @@ public partial class Page : Control
         static float Along(float a, float b, float from, float to, float least) => b - a > .99f ? least + from - to : a == .5f && b == .5f ? 2 * Math.Max(-from, to) : 0;
     }
 }
+
+/// <summary>The bottom of a fight, where the result goes: in the middle, or beside the small map when the window is too narrow for both.</summary>
+public partial class Foot : MarginContainer
+{
+    public Foot() { MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); Resized += Clear; }
+    public override void _Ready() => Clear();
+    void Clear() { bool tight = Size.X < 1000 + 2 * Grid.MidLeft; AddThemeConstantOverride("margin_left", tight ? (int)Grid.MidLeft : 0); AddThemeConstantOverride("margin_right", tight ? (int)Grid.Edge : 0); }
+}

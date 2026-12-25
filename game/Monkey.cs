@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class AutoPlay
 {
     /// <summary>It never quits, and it leaves the window as it is.</summary>
-    static readonly string[] HandsOff = ["Quit", "Full screen"];
+    static readonly string[] HandsOff = ["Quit", "Full screen", "Borderless"];
 
     async void Monkey(int n, int seed)
     {

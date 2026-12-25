@@ -13,6 +13,6 @@ public static class EndCard
     public static HBoxContainer Keys(params Button[] all) { var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); foreach (var b in all) row.AddChild(b); return row; }
     public static MarginContainer Put(Node on, Control all)
     {
-        var m = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); on.AddChild(m.Full()); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Skin.Plate(24)); m.AddChild(box.With(all)); return m;
+        var m = new Foot(); on.AddChild(new Page(m)); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Skin.Plate(24)); m.AddChild(box.With(all)); return m;
     }
 }
