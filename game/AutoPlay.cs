@@ -164,10 +164,12 @@ public partial class AutoPlay : Node
         bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"), alt = k.StartsWith("Alt+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
         Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift, AltPressed = alt });
     }
+    /// <summary>Where a script last put the mouse, in game units. The real one is somewhere else.</summary>
+    public static Vector2 Mouse;
     // Positions are in game units; input events arrive in window pixels.
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;
-    void Motion(Vector2 p, MouseButtonMask m = 0) => Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m });
-    void Btn(Vector2 p, MouseButton b, bool down) => Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ShiftPressed = _shift, CtrlPressed = _ctrl, AltPressed = _alt, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 });
+    void Motion(Vector2 p, MouseButtonMask m = 0) { Mouse = p; Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m }); }
+    void Btn(Vector2 p, MouseButton b, bool down) { Mouse = p; Input.ParseInputEvent(new InputEventMouseButton { Position = Px(p), GlobalPosition = Px(p), ButtonIndex = b, Pressed = down, ShiftPressed = _shift, CtrlPressed = _ctrl, AltPressed = _alt, ButtonMask = down ? (b == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right) : 0 }); }
     void Click(Vector2 p, MouseButton b) { _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, b, true)); _hand.Enqueue(() => Btn(p, b, false)); }
     void Drag(Vector2 a, Vector2 b)
     {

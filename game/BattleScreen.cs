@@ -48,7 +48,7 @@ public partial class BattleScreen : Node3D
         Sel.UnionWith(Groups[1]); Look();
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
-        if (Again) Begin();
+        FindMouse(); if (Again) Begin();
     }
     public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
@@ -86,7 +86,7 @@ public partial class BattleScreen : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); } HoldMouse(); if (!_covered) Camera(dt);
+        float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); else FindMouse(); } HoldMouse(); if (!_covered) Camera(dt);
         float speed = _speed * Profile.Tuning.GameSpeed * Ending(dt); bool run = Running && !Settled;
         if (run) _acc += dt * speed;
         // An order does not wait for the next step: the step is brought forward to this frame, and the clock pays the time back after.
@@ -223,29 +223,16 @@ public partial class BattleScreen : Node3D
 
     /// <summary>Scripted games have no hand on the mouse, so there the edges only work when a script asks for them.</summary>
     public static bool EdgesInScripts; bool Edges => Profile.I.EdgeScroll && (Main.Auto == null || EdgesInScripts);
-    /// <summary>Until when the edges count although the mouse has left the window. 0 while it is inside. Below 0 it has not moved since the fight opened: a hand at rest is no reason to scroll, wherever the mouse lies.</summary>
-    double _outUntil = -1;
     /// <summary>In full screen the mouse stays inside during a fight, or a second screen would swallow it at the edge. Settings changed on the way count at once.</summary>
     void HoldMouse()
     {
         var w = GetWindow(); var want = Edges && Main.Auto == null && w.HasFocus() && w.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen ? Input.MouseModeEnum.Confined : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != want) Input.MouseMode = want;
     }
-    /// <summary>In a window a quick move jumps over the last few pixels and is gone. The edge it left by then counts as touched for a moment.</summary>
-    void MouseLeft()
-    {
-        var v = GetViewport().GetVisibleRect().Size; float l = _mouse.X, r = v.X - l, t = _mouse.Y, b = v.Y - t, n = Math.Min(Math.Min(l, r), Math.Min(t, b)); if (n > 240) return;
-        _mouse = n == l ? new(0, t) : n == r ? new(v.X, t) : n == t ? new(l, 0) : new(l, v.Y); _outUntil = Clock + 1.2;
-    }
-
     void Camera(float dt)
     {
         var d = Vector2.Zero; if (Keys.Down("left")) d.X--; if (Keys.Down("right")) d.X++; if (Keys.Down("up")) d.Y--; if (Keys.Down("down")) d.Y++;
-        if (Edges && (GetWindow().HasFocus() || Main.Auto != null) && _dragFrom == null && _grab == null && (_outUntil == 0 || Clock < _outUntil))
-        {
-            var v = GetViewport().GetVisibleRect().Size; const int e = 4; var m = _mouse;
-            if (m.X >= -e && m.Y >= -e && m.X <= v.X + e && m.Y <= v.Y + e) { if (m.X <= e) d.X--; if (m.Y <= e) d.Y--; if (m.X >= v.X - e) d.X++; if (m.Y >= v.Y - e) d.Y++; }
-        }
+        if (Edges && (GetWindow().HasFocus() || Main.Auto != null) && _dragFrom == null && _grab == null) { var v = GetViewport().GetVisibleRect().Size; var way = _edge.Way(new(v.X, v.Y), Clock); d += new Vector2(way.X, way.Y); }
         if (d != Vector2.Zero && !StillFighting) { Moved(); View.Focus += d.LimitLength(1) * dt * View.Zoom * 1.35f * Profile.I.Set.Scroll; }
         if (Replaying && Watching && (_sinceLook += dt) > .25f) { _sinceLook = 0; LookAtAction(false); }
         if (_clash is { } c) LastLook(c, dt);

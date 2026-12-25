@@ -11,7 +11,7 @@ public partial class BattleScreen
     /// <summary>In a mixed selection, the kind that package keys go to. Null means everyone.</summary>
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
-    Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
+    Vector2? _dragFrom; readonly EdgePush _edge = new(); Vector2 _mouse => new(_edge.At.X, _edge.At.Y); V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
     readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
@@ -29,12 +29,12 @@ public partial class BattleScreen
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
-            _mouse = m.Position; _outUntil = 0; if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
+            _edge.Moved(new(m.Position.X, m.Position.Y)); if (_grab is { } g) { Moved(); var now = View.Ground(_mouse); View.Focus += new Vector2(g.X - now.X, g.Y - now.Y); View.PlaceCamera(0); }
             if (_dragFrom is { } a) Box(a, _mouse);
         }
         else if (ev is InputEventMouseButton { Pressed: false } b)
         {
-            _mouse = b.Position; if (b.ButtonIndex == MouseButton.Middle) _grab = null;
+            _edge.Found(new(b.Position.X, b.Position.Y)); if (b.ButtonIndex == MouseButton.Middle) _grab = null;
             if (b.ButtonIndex == MouseButton.Left && _dragFrom is { } from) { _dragFrom = null; Preview.Clear(); Select(from, b.Position, b.ShiftPressed, b.CtrlPressed); }
         }
     }
@@ -42,19 +42,19 @@ public partial class BattleScreen
     public override void _UnhandledInput(InputEvent ev)
     {
         if (Covered) return;
-        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _mouse = b.Position; if (_base?.Click(b) != true) Button(b); }
+        if (ev is InputEventMouseButton { Pressed: true } b) { if (_clash != null && !StillFighting) Moved(); _edge.Found(new(b.Position.X, b.Position.Y)); if (_base?.Click(b) != true) Button(b); }
         else if (ev is InputEventKey { Echo: false } k) { if (k.Pressed) Press(k); else Release(k); }
     }
     public override void _Notification(int what)
     {
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
-        if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
+        if (World != null && what == NotificationWMMouseExit && IsInsideTree()) { var v = GetViewport().GetVisibleRect().Size; _edge.Left(new(v.X, v.Y), Clock); }
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
         if (World != null && what is (int)NotificationReady or (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
         if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
-    /// <summary>Asks the window where the mouse is. Until it moves, or when it moved behind a panel, nobody has told the fight.</summary>
-    void FindMouse() { if (Main.Auto == null) _mouse = GetViewport().GetMousePosition(); }
+    /// <summary>Asks where the mouse is, after a time in which this fight was not told: before it began, or under a panel.</summary>
+    void FindMouse() { var at = Main.Auto == null ? GetViewport().GetMousePosition() : AutoPlay.Mouse; _edge.Found(new(at.X, at.Y)); }
     void LetGo()
     {
         Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
