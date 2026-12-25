@@ -17,7 +17,7 @@ public partial class Main : Node
     public void Show(Node n) { if (_screen != null) { RemoveChild(_screen); _screen.QueueFree(); } GetTree().Paused = false; AddChild(_screen = n); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
-    public void Leave() => Show(_screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.Has((_screen as BattleScreen)?.Sc) ? new ChallengesScreen() : new MenuScreen());
+    public void Leave() => Show(_screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());
     /// <param name="again">Another go at the fight just played: no briefing, the clock runs at once.</param>
     public void Fight(Scenario s, bool again = false) => Show(s.Id == "endless" ? EndlessScreen.Battle(again) : s.Id == "rival" ? RivalScreen.Battle(s) : new BattleScreen(s) { Again = again });
     // The packages and the tuning panel open over any screen.

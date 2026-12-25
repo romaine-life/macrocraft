@@ -52,7 +52,7 @@ public static class Challenges
     /// <summary>A trap for the obvious package: backing away is right, but straight back is where the guns are.</summary>
     static Scenario YouKnowThisOne() => new()
     {
-        Id = "you-know-this-one", Title = "You know this one", Width = 58, Height = 50, CanEdit = true, Walls = [new(15, 28, 2, 6), new(15, 41, 2, 6), new(34, 16, 7, 2)],
+        Id = "you-know-this-one", Title = "You know this one", About = "The usual, or so it looks", Width = 58, Height = 50, CanEdit = true, Walls = [new(15, 28, 2, 6), new(15, 41, 2, 6), new(34, 16, 7, 2)],
         Brief = "Seven brawlers are coming for ten rifles. You've done this before: shoot, back away, shoot again. What could go wrong?",
         Hint = "Your package decides when to back away. Where to is decided by where you stand.",
         Lesson = "There's a nest of lobbers behind you, and backing away took you right into it. Walk up to the open ground in the north first. Then the brawlers come from the south, and you back away from both.",
@@ -123,7 +123,7 @@ public static class Challenges
     /// <summary>Ambushes from out of sight. Whoever goes first sets them off, and the fastest go first unless somebody says otherwise.</summary>
     static Scenario MindTheCorners() => new()
     {
-        Id = "mind-the-corners", Title = "Mind the corners", Width = 76, Height = 30, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
+        Id = "mind-the-corners", Title = "Mind the corners", About = "An ambush", Width = 76, Height = 30, CanEdit = true, Walls = [new(17, 0, 2, 12.5f), new(32, 17.5f, 2, 12.5f), new(47, 0, 2, 12.5f)],
         Brief = "There's a camp at the end of this road, and nobody on it as far as you can see. You can't see round the corners.",
         Hint = "Kegs roll at whoever they see first. You have three corners and three shieldbearers.",
         Lesson = "Attack all together and your rifles are first round every corner, because they walk faster than the shields. Send one shieldbearer ahead to each corner, and keep the rifles well back until the bang.",
@@ -180,7 +180,7 @@ public static class Challenges
     /// <summary>A jammer. Inside its field no package works, so the player's hands have to deal with it.</summary>
     static Scenario DeadAir() => new()
     {
-        Id = "dead-air", Title = "Dead air", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
+        Id = "dead-air", Title = "Dead air", About = "A jammer", Width = 64, Height = 38, CanEdit = true, Walls = [new(26, 12.5f, 13, 2.5f), new(26, 25, 13, 2.5f), new(39, 4, 2.5f, 11)],
         Brief = "A jammer walks behind these brawlers. Inside its field your packages do nothing at all, and everyone goes back to standing there and shooting.",
         Hint = "Orders still work in there. Your runners are hiding behind the wall, and nobody has seen them yet.",
         Lesson = "Keep the runners hidden until the brawlers have gone past, then click the jammer itself. Until it's down, walk your rifles away from the field by hand. After that the package can do its job again.",
@@ -195,7 +195,7 @@ public static class Challenges
     /// <summary>Surrounded. Every side alone is weaker than you, and all of them together are not.</summary>
     static Scenario TheWayOut() => new()
     {
-        Id = "the-way-out", Title = "The way out", Width = 64, Height = 56, CanEdit = true,
+        Id = "the-way-out", Title = "The way out", About = "Surrounded", Width = 64, Height = 56, CanEdit = true,
         Walls = [new(20, 16, 9.5f, 2), new(34.5f, 16, 9.5f, 2), new(20, 38, 9.5f, 2), new(34.5f, 38, 9.5f, 2), new(20, 18, 2, 7.5f), new(20, 30.5f, 2, 7.5f), new(42, 18, 2, 7.5f), new(42, 30.5f, 2, 7.5f)],
         Brief = "They're outside all four gates and all coming in at once. Together they're too much for you.",
         Hint = "Together they are. One gate at a time they aren't.",
@@ -213,7 +213,7 @@ public static class Challenges
     /// <summary>Four small fights at once, each wanting a different package.</summary>
     static Scenario FourGates() => new()
     {
-        Id = "four-gates", Title = "Four roads", Width = 72, Height = 66, CanEdit = true, Walls = [new(4, 15.5f, 64, 1.5f), new(4, 32, 64, 1.5f), new(4, 48.5f, 64, 1.5f)],
+        Id = "four-gates", Title = "Four roads", About = "Four fights at once", Width = 72, Height = 66, CanEdit = true, Walls = [new(4, 15.5f, 64, 1.5f), new(4, 32, 64, 1.5f), new(4, 48.5f, 64, 1.5f)],
         Brief = "Four roads and four squads, and none of them wants the same thing. You have four keys. That's not a coincidence.",
         Hint = "Set each squad up before you start. Then watch the one that's going worst.",
         Lesson = "Rifles against runners stand their ground. Rifles against brawlers back off. Runners against lobbers go straight in and dodge. Brawlers against shields surround.",
@@ -230,7 +230,7 @@ public static class Challenges
     /// <summary>A very big battle. Hands cannot run eighty units, so what they carry decides it.</summary>
     static Scenario TheBigOne() => new()
     {
-        Id = "the-big-one", Title = "The big one", Width = 84, Height = 56, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
+        Id = "the-big-one", Title = "The big one", About = "Eighty against eighty", Width = 84, Height = 56, CanEdit = true, Walls = [new(38, 10, 4, 6), new(38, 40, 4, 6), new(42, 25, 3, 6)],
         Brief = "Eighty of yours and eighty of theirs. You can't steer eighty units by hand. You can decide what they know.",
         Hint = "Squad 1 is the shields, 2 the brawlers, 3 the rifles, 4 the lobbers, 5 the runners and 6 the medics.",
         Lesson = "Shields first, facing the rifles. Everyone else behind them, each with a package that suits what it is. Keep the runners back until the lobbers show themselves.",

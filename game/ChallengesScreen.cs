@@ -6,6 +6,8 @@ public partial class ChallengesScreen : Control
 {
     static string? _last; Scenario _pick = null!; readonly List<(Button B, Scenario S)> _rows = new(); MapPicture _map = null!; readonly HBoxContainer _faces = new(); Label _title = null!, _text = null!, _army = null!, _record = null!;
     public static bool Has(Scenario? s) => s != null && Challenges.All.Any(x => x.Id == s.Id);
+    /// <summary>The list as it should look on the way out of a fight: that fight picked, or the next one to win if it is beaten. Nothing for fights from elsewhere.</summary>
+    public static ChallengesScreen? After(Scenario? s) { if (!Has(s)) return null; _last = Profile.I.Won.Contains(s!.Id) ? null : s.Id; return new(); }
 
     public override void _Ready()
     {
