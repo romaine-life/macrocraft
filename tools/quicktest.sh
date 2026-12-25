@@ -2,7 +2,7 @@
 # The quick tests: builds them, then runs everything except the classes that take nearly all of the time.
 #   tools/quicktest.sh                  before every push
 #   tools/quicktest.sh Captain Rival    the same, and every test with Captain or Rival in its class or name, slow ones too
-# "dotnet test tests" runs everything.
+# "dotnet test tests" runs everything. TRX=/full/path.trx also writes down how long each test took.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 # Thinking rivals, drills and lab scores, stories of whole fights, random fights, searches and the simulated player: over nine tenths of the time.
@@ -16,6 +16,6 @@ for s in "${slow[@]}"; do
 done
 for n in "$@"; do more+="|FullyQualifiedName~$n"; done
 echo "Left out because they are slow: ${left[*]:-nothing}. To include one, add its name."
-dotnet test tests --no-build --nologo -v q --filter "($quick)$more"; code=$?
+dotnet test tests --no-build --nologo -v q --filter "($quick)$more" ${TRX:+--logger "trx;LogFileName=$TRX"}; code=$?
 echo "Quick tests: $([ $code = 0 ] && echo good || echo FAILED), $((SECONDS - t0)) s with the build"
 exit $code
