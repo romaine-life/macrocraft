@@ -67,7 +67,7 @@ public static class Ui
         {
             int dx = Math.Min(x, n - 1 - x) - sh, dy = Math.Min(y, n - 1 - y) - sh, side = Math.Min(dx, dy); float t = Math.Clamp((y - sh) / (n - 1f - sh * 2), 0, 1); Color c;
             if (side < 0) { float d = new Vector2(Math.Min(dx, 0), Math.Min(dy, 0)).Length() / sh; c = new(0, 0, 0, .4f * MathF.Pow(Math.Max(0, 1 - d), 2)); }
-            else if (side == 0) c = Line.Lightened(.22f * (1 - t)); else if (side == 1) c = Ink with { A = .97f }; else c = Panel.Lightened(y - sh == 2 ? .06f : 0) with { A = .96f };
+            else if (side == 0) c = Line.Lightened(.22f * (1 - t)); else if (side == 1) c = Ink with { A = .97f }; else c = Panel.Lightened(y - sh == 2 ? .06f : 0) with { A = .985f };
             img.SetPixel(x, y, c);
         }
         var b = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) }; b.SetTextureMarginAll(sh + 4); b.SetExpandMarginAll(sh); b.SetContentMarginAll(14); return b;
