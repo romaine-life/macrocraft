@@ -25,8 +25,10 @@ public partial class Main : Node
     // The packages and the tuning panel open over any screen.
     public override void _UnhandledKeyInput(InputEvent e)
     {
-        if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && OpenPanel(k)) GetViewport().SetInputAsHandled();
+        if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && !Wanted(k) && OpenPanel(k)) GetViewport().SetInputAsHandled();
     }
+    /// <summary>In a fight the player's own keys come first: whoever puts an order on F1 wants the order, and the menu leads to the panels.</summary>
+    bool Wanted(InputEventKey k) => _screen is BattleScreen b && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, b.Replaying ? KeyWhen.Replay : b.Sc.Economy ? KeyWhen.Fight | KeyWhen.Base : KeyWhen.Fight).Id != null;
     /// <summary>The menu in a fight answers to these keys as well.</summary>
     public bool OpenPanel(InputEventKey k)
     {

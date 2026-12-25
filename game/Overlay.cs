@@ -8,6 +8,8 @@ public partial class Overlay : Control
     readonly BattleScreen _b; readonly List<Rect2> _taken = new(); readonly List<(string Text, int Team, Vector2 Sum, float Top, int N)> _says = new(); readonly Dictionary<int, (Vector2 From, int Froms, Vector2 To, int N, OrderKind Kind, bool Loop, int Leg, bool More)> _legs = new(); readonly Dictionary<int, (Vector2 At, int N, Package? P)> _swaps = new();
     public Overlay(BattleScreen b) { _b = b; MouseFilter = MouseFilterEnum.Ignore; this.Full(); }
     static Font Font => Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
+    /// <summary>The colour of a patrol: neither the green of a move nor the red of an attack.</summary>
+    public static readonly Color Patrol = new("e8e2cf");
 
     public override void _Draw()
     {
@@ -25,7 +27,7 @@ public partial class Overlay : Control
         foreach (var (text, team, sum, top, n) in _says) Label(new(sum.X / n, top), n > 1 ? $"{text}  ×{n}" : text, (team == 0 ? Ui.MinePale : Ui.TheirsPale).Lightened(.5f));
         Rings(); SpotRings(); if (!_b.Over || _b.Replaying) { Trouble(blink); FlagArt.HornsOutOfView(this, _b); }
         if (_b.DragFrom is { } d && d.DistanceTo(_b.Mouse) > 6) { var r = new Rect2(d, Vector2.Zero).Expand(_b.Mouse); DrawRect(r, Ui.Good with { A = .09f }); DrawRect(r, Ui.Good with { A = .9f }, false, 1.5f); }
-        if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : Ui.Good);
+        if (_b.Aim != BattleScreen.Cursor.None) Crosshair(_b.Mouse, _b.Aim == BattleScreen.Cursor.Attack ? Ui.Bad : _b.Aim == BattleScreen.Cursor.Patrol ? Patrol : Ui.Good);
     }
 
     void Health(Vector2 p, float w, float share, int team, float blink)
@@ -89,7 +91,9 @@ public partial class Overlay : Control
         }
         foreach (var (from, froms, to, n, kind, loop, leg, more) in _legs.Values)
         {
-            var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : loop ? Ui.Accent : Ui.Bad) with { A = leg == 0 ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8); DrawCircle(b, 4, c with { A = .9f });
+            var c = (kind == OrderKind.Move ? Ui.Good : kind == OrderKind.Ability ? Models.Healing : loop ? Patrol : Ui.Bad) with { A = leg == 0 || loop ? .5f : .35f }; var a = from / froms; var b = to / n; DrawDashedLine(a, b, c, 1.5f, 8);
+            // Both ends of a patrol get an arrow, since it goes there and back. Everything else ends in a dot.
+            if (loop && a.DistanceTo(b) > 24) { var d = (b - a).Normalized(); var side = new Vector2(-d.Y, d.X) * 6; DrawColoredPolygon([b, b - d * 14 + side, b - d * 14 - side], c with { A = .95f }); } else DrawCircle(b, 4, c with { A = .9f });
             if (more) DrawString(Font, b + new Vector2(8, 5), $"{leg + 1}", HorizontalAlignment.Left, -1, 17, c with { A = .95f });
         }
         // Where a package will change: its flag stands on the spot, with its key beside it.
@@ -106,8 +110,8 @@ public partial class Overlay : Control
         var placed = new List<Rect2>();
         foreach (int g in _b.Groups.Keys)
         {
-            if (!_b.Watches.TryGetValue(g, out var watch)) continue; var s = watch.State; if (!s.Hit || _b.OnScreen(s.Where)) continue;
-            var d = _b.View.Screen(s.Where) - mid; if (d.LengthSquared() < 1) continue; float k = Math.Min(safe.Size.X / 2 / Math.Max(1, Math.Abs(d.X)), safe.Size.Y / 2 / Math.Max(1, Math.Abs(d.Y))); var at = mid + d * Math.Min(1, k); d = d.Normalized();
+            if (!_b.Watches.TryGetValue(g, out var watch) || _b.Away(watch) is not { } where) continue; var s = watch.State;
+            var d = _b.View.Screen(where) - mid; if (d.LengthSquared() < 1) continue; float k = Math.Min(safe.Size.X / 2 / Math.Max(1, Math.Abs(d.X)), safe.Size.Y / 2 / Math.Max(1, Math.Abs(d.Y))); var at = mid + d * Math.Min(1, k); d = d.Normalized();
             var c = s.Losing ? Ui.Bad.Lerp(Colors.White, blink * .35f) : Ui.Accent; string word = s.Losing ? "losing" : "under fire"; float w = 40 + Font.GetStringSize(word, HorizontalAlignment.Left, -1, 17).X;
             // Never behind the panels at the bottom. The one on the right grows with the rules it shows.
             float Lowest(float x) => (x + w > Size.X - Grid.Edge - Grid.CardWide ? _b.CardTop : Size.Y - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall) - 45; // An arrow below it needs the room.

@@ -372,5 +372,9 @@ public partial struct UnitFrame
 {
     /// <summary>How much of a building is up: 1 once it is finished.</summary>
     public float Built;
-    internal void FillBase(Unit u) => Built = u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
+    /// <summary>What a worker is at when nobody has told it anything: 1 to 3 minerals, 4 and 5 a building, 0 nothing.</summary>
+    public int Job;
+    /// <summary>On its way back and forth between two places.</summary>
+    public bool Patrols;
+    internal void FillBase(Unit u) { Built = u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime; Job = u.Job; Patrols = u.Order.Loop; }
 }

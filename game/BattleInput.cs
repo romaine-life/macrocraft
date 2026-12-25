@@ -12,7 +12,7 @@ public partial class BattleScreen
     public UnitKind? Kind;
     public Cursor Aim; public readonly HashSet<int> Preview = new(); public int Hovered;
     Vector2? _dragFrom; Vector2 _mouse; V2? _grab; ulong _groupAt, _clickAt; Vector2 _clickPos; UnitKind _clickKind; int _lastGroup = -1; public Vector2? DragFrom => _dragFrom; public Vector2 Mouse => _mouse;
-    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[4];
+    readonly HoldToBorrow<Dictionary<int, Package?>> _borrow = new(); readonly HoldToBorrow<HashSet<int>> _visit = new(); bool _didAct; bool _acted { get => _didAct; set { _didAct = value; if (value) _hints.Ordered(); } } readonly KeyHints _hints = new(Profile.I.KeysKnown); readonly (V2 At, float Zoom)?[] _spots = new (V2, float)?[5];
     static double Clock => Time.GetTicksMsec() / 1000.0;
     /// <summary>This package key has been held long enough that letting go undoes it.</summary>
     public bool Lent(string key) => _borrow.Held(key, Clock);
@@ -50,8 +50,11 @@ public partial class BattleScreen
         // Behind a panel, or in another window, the release of a held key or button is never seen. So let go of everything now, as a hand would.
         if (World != null && what == NotificationWMMouseExit && IsInsideTree()) MouseLeft();
         if (World != null && what is (int)NotificationPaused or (int)NotificationApplicationFocusOut) LetGo();
+        if (World != null && what is (int)NotificationUnpaused or (int)NotificationApplicationFocusIn && IsInsideTree()) FindMouse();
         if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
+    /// <summary>Asks the window where the mouse is. Until it moves, or when it moved behind a panel, nobody has told the fight.</summary>
+    void FindMouse() { if (Main.Auto == null) _mouse = GetViewport().GetMousePosition(); }
     void LetGo()
     {
         Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
@@ -161,7 +164,7 @@ public partial class BattleScreen
     void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
     {
         if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
-        Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, k == OrderKind.Move ? Ui.Good : Ui.Bad); Sfx.Play("order", .6f);
+        Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, loop ? Overlay.Patrol : k == OrderKind.Move ? Ui.Good : Ui.Bad); Sfx.Play("order", .6f);
     }
     void Nobody() { _hud.Say("Nobody is selected."); }
     /// <summary>An order that needs no place: stop or hold.</summary>
@@ -209,7 +212,7 @@ public partial class BattleScreen
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
             case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;
-            case "restart": Retry(); break;
+            case "restart": Retry(); break; case "menu2": _hud.OpenMenu(); break;
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
         }
@@ -222,7 +225,11 @@ public partial class BattleScreen
         else if (id.StartsWith("squad") && _visit.Up(id, Clock) is { } before) GoBack(before);
     }
     /// <summary>After a squad's number was held for an order, back to whoever was selected before.</summary>
-    void GoBack(HashSet<int> before) { if (!_acted) return; _hints.Learned(KeyHints.Visit); before.RemoveWhere(x => World.Get(x) == null); if (before.Count > 0) { Sel.Clear(); Sel.UnionWith(before); Kind = null; } }
+    void GoBack(HashSet<int> before)
+    {
+        if (!_acted) return; _hints.Learned(KeyHints.Visit); before.RemoveWhere(x => World.Get(x) == null); if (before.Count == 0) return; bool same = Sel.SetEquals(before);
+        Sel.Clear(); Sel.UnionWith(before); Kind = null; if (same || Over || Replaying) return; if (NumberOf(before) is { } g) Touch("squad" + g); _note.Say("Back to " + Named(before), true);
+    }
 
     /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
     void Lend(string id, int slot)
@@ -252,15 +259,17 @@ public partial class BattleScreen
     void GoToTrouble()
     {
         // The squad doing worst comes first, then any that is being hit, then the last place anyone was, then a squad out of sight that is about to be.
-        var all = Groups.Keys.Where(Watches.ContainsKey).Select(g => Watches[g].State).Where(s => s.Alive > 0).ToList(); var away = all.Where(s => !OnScreen(s.Where)).ToList();
-        if (away.Where(s => s.Hit).OrderByDescending(s => s.Losing).ThenBy(s => s.Health).FirstOrDefault() is { Alive: > 0 } bad) { LookAt(bad.Where); Alert = null; return; }
-        if (Alert is { } a) { LookAt(a); Alert = null; return; }
+        var all = Groups.Keys.Where(Watches.ContainsKey).Select(g => Watches[g]).Where(w => w.State.Alive > 0).ToList();
+        if (all.Where(w => Away(w) != null).OrderByDescending(w => w.State.Losing).ThenBy(w => w.State.Health).FirstOrDefault() is { } bad) { LookOver(Away(bad)!.Value); Alert = null; return; }
+        if (Alert is { } a && !OnScreen(a)) { LookOver(a); Alert = null; return; }
         float Near(V2 p) => World.SeenBy(0).Where(e => e.Alive && !e.S.Building).Select(e => V2.Distance(e.Pos, p)).DefaultIfEmpty(99).Min();
-        if (away.Select(s => (s.Where, Far: Near(s.Where))).Where(x => x.Far < 12).OrderBy(x => x.Far).FirstOrDefault() is { Far: > 0 } next) { LookAt(next.Where); return; }
+        if (all.Select(w => (w.State.Where, Far: Near(w.State.Where))).Where(x => x.Far < 12 && !OnScreen(x.Where)).OrderBy(x => x.Far).FirstOrDefault() is { Far: > 0 } next) { LookOver(next.Where); return; }
         // Nothing to see anywhere: at least the way back to the selection.
         if (Sel.Count > 0 && !Now.Units.Any(u => Sel.Contains(u.Id) && OnScreen(u.Pos))) CenterOn(Sel);
-        _hud.Say(all.Any(s => s.Hit) ? "Everyone being hit is in view." : "Nobody is being hit.");
+        _hud.Say(all.Any(w => w.State.Hit || w.State.Losing) ? "Everyone being hit is in view." : "Nobody is being hit.");
     }
+    /// <summary>Where this squad is hit, or losing, and the player isn't looking. When it is split, one half can be in view and the other not.</summary>
+    public V2? Away(SquadWatch w) { foreach (var p in w.Fires) if (!OnScreen(p)) return p; return null; }
 }
 
 /// <summary>The player's keys, and how Godot names them.</summary>

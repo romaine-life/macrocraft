@@ -142,8 +142,9 @@ public partial class BasePanel : Control
         }
         int idle = Idle().Count; if (idle > 0) Extras.Add(new("idle", $"{idle} idle", "Go to the next worker with nothing to do.", () => null, NextIdle));
     }
+    void No(string why) { Say(why); Sfx.Play("manual", .6f); }
     /// <summary>Presses one of the card's buttons, or says why it can't be done.</summary>
-    public void Do(BaseButton c) { if (c.Key != "idle" && _b.Waits()) return; if (c.Why() is { } no) { Say(no); Sfx.Play("manual", .6f); return; } if (!_b.Started) _b.Begin(); c.Do(); Sfx.Play("click"); }
+    public void Do(BaseButton c) { if (c.Key != "idle" && _b.Waits()) return; if (c.Why() is { } no) { No(no); return; } if (!_b.Started) _b.Begin(); c.Do(); Sfx.Play("click"); }
 
     string? Poor(float cost) => W.Minerals[0] < cost ? $"Not enough minerals. You need {cost:0}." : null;
     public static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
@@ -187,13 +188,13 @@ public partial class BasePanel : Control
 
     public bool Press(InputEventKey k)
     {
-        if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) return false; Stop(); return true; }
+        if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) { if (!_open || !Live) return false; Toggle(); return true; } Stop(); return true; }
         if (Live && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id == "kind" && NextKind(k.ShiftPressed)) return true;
         if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
         if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id == "byhand") { Use(-1); return true; } if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
-        if (id == "build" && Full) { if (_b.Waits()) return true; bool was = _menu; Stop(); _menu = !was; return true; }
+        if (id == "build") { if (_b.Waits()) return true; if (!Full) { No("Nothing can be built in this fight."); return true; } bool was = _menu; Stop(); _menu = !was; return true; }
         // Orders can be given faster than the screen is drawn, so the card is brought up to date first.
-        DrawCard(); if (!CardUp) return false; int n = id.StartsWith("train") ? id[^1] - '1' : -1; if (n >= 0) { if (n < Cells.Count) Do(Cells[n]); return true; }
+        DrawCard(); if (!CardUp) { if (id == "overtime" || id.StartsWith("train")) { if (!_b.Waits()) No($"Pick a building first. {Cap("squad5")} picks your base."); return true; } return false; } int n = id.StartsWith("train") ? id[^1] - '1' : -1; if (n >= 0) { if (n < Cells.Count) Do(Cells[n]); return true; }
         if (Extras.Find(c => c.Key == id) is { } e) { Do(e); return true; } return false;
     }
 

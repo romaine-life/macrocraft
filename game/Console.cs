@@ -92,8 +92,10 @@ public partial class SquadTabs : Drawn
     /// <summary>What most of a squad is doing. Counted by hand, because grouping units copies all of them.</summary>
     static string Doing(List<UnitFrame> us)
     {
-        Span<int> n = stackalloc int[Orders]; int top = 0; foreach (var u in us) { int k = (int)(u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order); if (++n[k] > n[top]) top = k; }
-        return (OrderKind)top switch { OrderKind.Move => "moving", OrderKind.Attack => "attacking", OrderKind.Hold => "holding", OrderKind.Ability => us[0].Kind == UnitKind.Keg ? "sent ahead" : "with a friend", _ => "no orders" };
+        Span<int> n = stackalloc int[Orders]; int top = 0, loops = 0, mines = 0, builds = 0; foreach (var u in us) { int k = (int)(u.Order == OrderKind.AttackUnit ? OrderKind.Attack : u.Order); if (++n[k] > n[top]) top = k; if (u.Patrols) loops++; if (u.Job is 1 or 2 or 3) mines++; else if (u.Job > 3) builds++; }
+        // Workers have no orders while they do what workers do.
+        if ((OrderKind)top == OrderKind.Idle && (mines + builds) * 2 >= n[top] && mines + builds > 0) return builds > mines ? "building" : "mining";
+        return (OrderKind)top switch { OrderKind.Move => "moving", OrderKind.Attack => loops * 2 > n[top] ? "patrolling" : "attacking", OrderKind.Hold => "holding", OrderKind.Ability => us[0].Kind == UnitKind.Keg ? "sent ahead" : "with a friend", _ => "no orders" };
     }
     /// <summary>The package this squad will change to once it gets where it is going.</summary>
     string? Then(List<UnitFrame> us)
@@ -242,7 +244,7 @@ public partial class Minimap : Drawn
         var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? Ui.MineMap : Ui.TheirsMap); }
         GoalMarks.OnMap(this, B, P, _k); FlagArt.OnMap(this, B, P);
         var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
-        float beat = Profile.I.Set.Calm ? .45f : Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
+        float beat = Profile.I.Set.Calm ? .45f : Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && B.Away(w) is { } where) DrawArc(P(where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
         if (B.Alert is { } a && !B.OnScreen(a)) DrawArc(P(a), 5 + 8 * beat, 0, MathF.Tau, 24, Ui.Bad with { A = 1 - beat }, 2, true);
     }
 }

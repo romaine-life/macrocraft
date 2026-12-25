@@ -24,6 +24,6 @@ public partial class PausePanel : CanvasLayer
         // A panel opened from here has the keys until it closes.
         if (_goOn == null || Main.I.Covered || e is not InputEventKey { Pressed: true, Echo: false } k || KeyWalk.Wants(k)) return; GetViewport().SetInputAsHandled();
         string? id = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Both).Id;
-        if (k.Keycode == Key.Escape) Close(); else if (id == "pause") { Close(); _b.Paused = false; } else if (id == "restart" && _b.Started) Again(); else Main.I.OpenPanel(k);
+        if (k.Keycode == Key.Escape || id == "menu2") Close(); else if (id == "pause") { Close(); _b.Paused = false; } else if (id == "restart" && _b.Started) Again(); else Main.I.OpenPanel(k);
     }
 }

@@ -47,7 +47,7 @@ public partial class BattleScreen : Node3D
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
-        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
+        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Again) Begin();
     }
     public override void _ExitTree() { StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
@@ -63,7 +63,12 @@ public partial class BattleScreen : Node3D
     public string Report() { HearNow(); return $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}{(Story is { } s ? " story: " + string.Join(" / ", s.Lines) : "")}{ChanceReport()}"; }
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
-    public virtual void Retry() => Main.I.Fight(Sc, true);
+    /// <summary>Another go from the start. A whole game is too much to lose to one key, so there it asks first.</summary>
+    public virtual void Retry()
+    {
+        if (!Sc.FullBase || !Started || Over) { Main.I.Fight(Sc, true); return; }
+        bool was = Paused; Paused = true; Modal.Ask(this, "Start this game over?", $"You are {Hud.Clock(World.Time)} into it, and everything you built would be gone.", "Start over", "Keep playing", () => Main.I.Fight(Sc, true)).Closed += () => Paused = was;
+    }
     /// <summary>Once this fight has been won from the start: the one after it in its list, or that it was the last.</summary>
     (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : Profile.Onward(Sc, all, at); } }
     public Scenario? Next => After.Next; public bool WonLast => After.Last;
@@ -108,7 +113,12 @@ public partial class BattleScreen : Node3D
 
     public float CardTop => _hud.CardTop;
     void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = new(); w.See(Now, Groups.Ever(g), World.T); } }
-    public bool OnScreen(V2 p) { var r = GetViewport().GetVisibleRect(); return new Rect2(r.Position + new Vector2(20, 30), r.Size - new Vector2(40, 220)).HasPoint(View.Screen(p)); }
+    /// <summary>Whether the player can see this place: it is in the window, and not behind the squads, the orders or the rules over them.</summary>
+    public bool OnScreen(V2 p)
+    {
+        var v = GetViewport().GetVisibleRect().Size; var q = View.Screen(p); if (q.X < 20 || q.X > v.X - 20 || q.Y < 30) return false;
+        return q.Y < (q.X > v.X - Grid.Edge - Grid.CardWide ? _hud.CardTop : v.Y - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall);
+    }
 
     /// <summary>Most of a squad was sent towards an enemy it could be fighting, has nothing in its package that shoots on the way, and is still walking. Backing off is not that, and walking on past them is.</summary>
     bool WalksIntoFire(int g)
@@ -124,8 +134,8 @@ public partial class BattleScreen : Node3D
         Look(); double now = Time.GetTicksMsec() / 1000.0;
         foreach (int g in Groups.Keys)
         {
-            var s = Watches[g].State; bool away = !OnScreen(s.Where), hit = s.Hit && away, losing = s.Losing && away;
-            if (hit) Alert = s.Where;
+            var s = Watches[g].State; var away = Away(Watches[g]); bool hit = s.Hit && away != null, losing = s.Losing && away != null;
+            if (hit) Alert = away;
             // Once when it starts and once if it goes badly, never a steady nag.
             if ((hit && !_wasHit.Contains(g) || losing && !_wasLosing.Contains(g)) && now - _saidAt > 1.5) { _saidAt = now; Sfx.Play("alert", losing ? .9f : .6f); }
             if (s.Hit) _wasHit.Add(g); else _wasHit.Remove(g); if (s.Losing) _wasLosing.Add(g); else _wasLosing.Remove(g);
@@ -216,7 +226,9 @@ public partial class BattleScreen : Node3D
     }
 
     /// <summary>Scripted games have no hand on the mouse, so there the edges only work when a script asks for them.</summary>
-    public static bool EdgesInScripts; bool Edges => Profile.I.EdgeScroll && (Main.Auto == null || EdgesInScripts); double _outUntil;
+    public static bool EdgesInScripts; bool Edges => Profile.I.EdgeScroll && (Main.Auto == null || EdgesInScripts);
+    /// <summary>Until when the edges count although the mouse has left the window. 0 while it is inside. Below 0 it has not moved since the fight opened: a hand at rest is no reason to scroll, wherever the mouse lies.</summary>
+    double _outUntil = -1;
     /// <summary>In full screen the mouse stays inside during a fight, or a second screen would swallow it at the edge. Settings changed on the way count at once.</summary>
     void HoldMouse()
     {
@@ -252,8 +264,10 @@ public partial class BattleScreen : Node3D
     {
         // A scattered squad has nothing at its middle, so look at the thick of it.
         var us = Now.Units.Where(u => ids.Contains(u.Id)).Select(u => u.Pos).ToList(); if (us.Count == 0) return;
-        var c = us.MaxBy(p => us.Count(q => V2.DistanceSquared(p, q) < 36)); var near = us.Where(q => V2.DistanceSquared(c, q) < 36).ToList(); var m = near.Aggregate(V2.Zero, (a, p) => a + p) / near.Count; LookAt(m + new V2(0, View.Zoom * .06f));
+        LookOver(SquadWatch.Thick(us)[0]);
     }
+    /// <summary>Puts a place in the middle of what the panels leave free.</summary>
+    void LookOver(V2 p) => LookAt(p + new V2(0, View.Zoom * .06f));
 
     // ------------------------------------------------------------------ packages at a glance
 

@@ -59,6 +59,8 @@ public sealed class HoldToBorrow<T> where T : class
     public T? Up(string key, double now) => _down.Remove(key, out var d) && now - d.At >= HoldFor ? d.Was : null;
     /// <summary>Lets go of every key at once, for when their releases will never arrive. Gives what to put back, by key.</summary>
     public List<(string Key, T Was)> UpAll(double now) { var held = _down.Where(d => now - d.Value.At >= HoldFor).Select(d => (d.Key, d.Value.Was)).ToList(); _down.Clear(); return held; }
+    /// <summary>What letting go of this key would put back, if it is held long enough.</summary>
+    public T? Was(string key) => _down.TryGetValue(key, out var d) ? d.Was : null;
     public bool Held(string key, double now) => _down.TryGetValue(key, out var d) && now - d.At >= HoldFor;
     public bool Any(double now) => _down.Values.Any(d => now - d.At >= HoldFor);
     /// <summary>What will be put back for every key that is still held.</summary>

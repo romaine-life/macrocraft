@@ -30,7 +30,8 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 | T | No package: only your own orders |
 | F | Use a unit's ability, at the mouse |
 | Space | Look where you are being hit |
-| P, F5, Escape | Pause, start over, menu |
+| P, F11, Escape | Pause, start over, menu |
+| Ctrl and F5 to F8, then F5 to F8 | Save a view, and come back to it |
 | F4, F9, F1 | Your packages, the field guide, all the keys |
 
 With a base, click a building and use Z X C V B to make things. Y, U and I start a build plan, and J stops it. Every key can be changed under Settings.

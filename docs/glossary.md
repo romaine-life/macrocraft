@@ -67,7 +67,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Hands off**: leaving the units that got the key to their package from then on. The last chance says so when your own later keys and moves would have undone the press.
 - **Echo**: your old orders coming again by themselves while the fight goes another way (`sim/Echo.cs`). Never called that on screen.
 - **Fork**: a copy of a fight in the middle of it, which plays on by itself (`sim/Fork.cs`). Never on screen.
-- **Saved view**: a camera position kept on F6 to F8.
+- **Saved view**: a camera position kept on F5 to F8.
 - **Patrol**: going back and forth between two places, attacking on the way.
 - **Reach**: how far a unit's weapon goes, measured from the edge of one unit to the edge of the other, like every distance in a rule.
 - **Table**: the painted ground a fight is played on, with its light: meadow, snow, desert or dusk. Looks only.
