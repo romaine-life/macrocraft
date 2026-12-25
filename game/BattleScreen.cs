@@ -101,7 +101,7 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); Look(); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); if (Sc.FullBase && World.Tick % KeepEvery == 0) _kept.Add(World.Fork(World.Map)); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
                 if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); End(); Profile.Ended(this); }
             }
@@ -186,13 +186,15 @@ public partial class BattleScreen : Node3D
         to += new V2(0, View.Zoom * .06f); if (now) { View.Focus = new(to.X, to.Y); _glide = null; } else _glide = to;
     }
 
+    /// <summary>A copy of a whole game every two minutes. Going back starts from the nearest one, or it would take seconds late in a long game.</summary>
+    readonly List<World> _kept = new(); const int KeepEvery = 120 * World.Rate;
     /// <summary>Plays on from this moment of the replay, with the player back in charge.</summary>
     public void TakeOver()
     {
         if (!Replaying || BackToChance()) return;
         // Never from after the end: there would be nothing left to be in charge of.
         int at = Math.Min(ReplayAt, (_endAt < 0 ? Rec.Frames.Count - 1 : _endAt) - 1); if (at < 0) return;
-        var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
+        var near = _kept.FindLast(k => k.Tick <= at); var w = near == null ? World.Rerun(Sc, World.T, World.Log, at) : World.Rerun(near, World.Log, at); _kept.RemoveAll(k => k.Tick > at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was, World.Log); // The last chance gives the orders of that moment itself.
         World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;

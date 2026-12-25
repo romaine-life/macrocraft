@@ -15,14 +15,12 @@ public sealed partial class World
     /// because from there on somebody new is in charge.
     /// </summary>
     public static World Rerun(Scenario s, Tuning tuning, IReadOnlyList<(int Tick, Command Cmd)> log, int tick)
+        => s.Build(tuning.Clone()).Follow(log, 0, tick);
+    /// <summary>The same from a copy taken on the way, so that going back to a late moment of a long game takes no longer than to an early one.</summary>
+    public static World Rerun(World from, IReadOnlyList<(int Tick, Command Cmd)> log, int tick) { var w = from.Fork(); return w.Follow(log, w.Log.Count, tick); }
+    World Follow(IReadOnlyList<(int Tick, Command Cmd)> log, int i, int tick)
     {
-        var w = s.Build(tuning.Clone()); int i = 0;
-        while (w.Tick < tick)
-        {
-            while (i < log.Count && log[i].Tick <= w.Tick) w.Issue(log[i++].Cmd);
-            w.Step();
-        }
-        return w;
+        while (Tick < tick) { while (i < log.Count && log[i].Tick <= Tick) Issue(log[i++].Cmd); Step(); } return this;
     }
 
     /// <summary>

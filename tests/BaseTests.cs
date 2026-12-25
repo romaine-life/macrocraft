@@ -267,8 +267,9 @@ public class BaseTests
     {
         // Somebody goes to scout: a plan that kept in mind by itself that they have left would not send them the second time.
         var plan = Skirmish.ForPlayer()[0].Clone(); plan.Lines.Insert(0, new(PlanAct.Scout, new PlanWhen(PlanCond.After, 30)));
-        var s = Skirmish.Make(Level.Sergeant, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: plan, StandingOn: true)); Run(w, 20); var early = w.Fork(); Run(w, 25); Assert.Contains(w.Units, u => u.Scouting); var out_ = Frame.Of(w); Run(w, 45); var later = Frame.Of(w); Run(w, 5);
-        foreach (var f in new[] { out_, later }) { var again = World.Rerun(s, w.T, w.Log, f.Tick); Assert.Equal(f.Units.Select(u => (u.Id, u.Pos)), again.Units.Select(u => (u.Id, u.Pos))); Assert.NotNull(Moment.Of(s, w.T, w.Log, f)); }
+        var s = Skirmish.Make(Level.Sergeant, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: plan, StandingOn: true)); Run(w, 20); var early = w.Fork(); Run(w, 25); Assert.Contains(w.Units, u => u.Scouting); var out_ = Frame.Of(w); Run(w, 20); w.Issue(new(0, OrderKind.Move, [Worker(w).Id], Skirmish.Home + new Vector2(8, 0))); Run(w, 25); var later = Frame.Of(w); Run(w, 5);
+        // From the start, and from a copy taken on the way.
+        foreach (var f in new[] { out_, later }) foreach (var again in new[] { World.Rerun(s, w.T, w.Log, f.Tick), World.Rerun(early, w.Log, f.Tick) }) { Assert.Equal(f.Units.Select(u => (u.Id, u.Pos)), again.Units.Select(u => (u.Id, u.Pos))); Assert.NotNull(Moment.Of(s, w.T, w.Log, f)); }
         Run(early, 25); Assert.Equal(out_.Units.Select(u => (u.Id, u.Pos)), early.Units.Select(u => (u.Id, u.Pos)));
     }
 
