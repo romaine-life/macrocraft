@@ -10,6 +10,9 @@
 #   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
 #   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics card is nearly full or busy
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
+#   BLIND=1    draw nothing at all, for every check that needs no picture. Such a game takes nothing from the graphics card and waits for nobody there, so use it whenever you can. Keys, mouse,
+#              pages, words and fights are the same as ever. Only "shot" saves nothing, portraits stay empty, and it says nothing about looks or smoothness. Six at a time
+#   WAIT=540   how many seconds to wait at most for room on the graphics card
 #   SAY=200    print up to that many lines instead of 40
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
 set -uo pipefail
@@ -19,8 +22,11 @@ if [ -z "${NOBUILD:-}" ]; then
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
 game=(timeout "${2:-45}" godot --path . --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}
-play=(--play "${LOW:+set detail low; }$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
-if [ -n "${SHOW:-}" ]; then
+play=(--play "${BLIND:+size ${WINDOW/x/,}; }${LOW:+set detail low; }$1; quit" ${FRESH:+--fresh} ${SAVE:+--save "$SAVE"})
+if [ -n "${BLIND:-}" ]; then
+  until for i in 1 2 3 4 5 6; do exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-blind.$i"; flock -n 9 && break; done; do sleep 0.4; done
+  nice -n 10 "${game[@]}" --headless -- "${play[@]}" >"$log" 2>&1 9>&-; code=$?
+elif [ -n "${SHOW:-}" ]; then
   "${game[@]}" -- "${play[@]}" >"$log" 2>&1; code=$?
 else
   t0=$SECONDS
@@ -32,7 +38,7 @@ else
   own=$((380 + ${WINDOW%x*} * ${WINDOW#*x} / 6250))
   room() { { timeout 1.5 nvidia-smi --query-gpu=memory.free,memory.total,utilization.gpu --format=csv,noheader,nounits -lms 300 2>/dev/null; true; } | awk -F', *' -v own="$own" -v games="$(pgrep -xa godot | grep -c -- ' --play ')" '$1 ~ /^[0-9]/ { left = $1 - own; total = $2; busy += $3; n++ } END { exit n && ((left < (games > 1 ? 2200 : 1800) && left * 4 < total) || (games > 1 && busy >= 80 * n)) }'; }
   exec 8>"${XDG_RUNTIME_DIR:-/tmp}/macrocraft-play.door"; flock 8
-  until room; do (( SECONDS - t0 > 540 )) && { echo "Nothing was started: for nine minutes the graphics card had no room for one more game"; exit 1; }; sleep 2; done
+  until room; do (( SECONDS - t0 > ${WAIT:-540} )) && { echo "Nothing was started: for $((SECONDS - t0)) seconds the graphics card had no room for one more game"; exit 1; }; sleep 2; done
   sleep 6 9>&- >/dev/null 2>&1 & exec 8>&-
   (( SECONDS - t0 > 5 )) && echo "waited $((SECONDS - t0))s for other scripted games"
   game+=(--audio-driver Dummy)

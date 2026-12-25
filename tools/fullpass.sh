@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays every fight of the campaign and every harder one, the lab, the package screen and the tuning panel in the real game, on screen, and fails on any error.
-# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn. NOBUILD=1 uses the build that is there.
+# Screenshots go to the folder given as the first argument. PARTS=2 plays only two at a time, so that other scripted games get their turn. BLIND=1 PARTS=6 plays all of it without pictures, in three minutes instead of fifteen. NOBUILD=1 uses the build that is there.
 set -uo pipefail
 cd "$(dirname "$0")/.."; out=${1:-/tmp/macrocraft-pass}; mkdir -p "$out"
 [ -n "${NOBUILD:-}" ] || dotnet build macrocraft.csproj -v q -nologo >"$out/build.log" 2>&1 || { grep error "$out/build.log" | sort -u; exit 1; }
