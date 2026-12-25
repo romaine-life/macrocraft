@@ -59,9 +59,10 @@ public class GateTests
 
     [Fact] public void SaysHowTheGateStandsAndHowItWasLost()
     {
-        var w = Road(1, Bystander(), Raiders(2)); Assert.Equal("Nobody through the gate. 1 may still pass", w.GoalText()); var rec = new Recording(); rec.Add(w); bool one = false;
+        // The second one starts farther back, so for a moment there is one through and one more to come.
+        var w = Road(1, Bystander(), Raiders(1), new Squad(1, UnitKind.Runner, 1, 26, 15) { Attack = new(1, 15), Package = Packages.Raider() }); Assert.Equal("Nobody through the gate. 1 may still pass", w.GoalText()); Assert.False(w.GoalAtRisk); var rec = new Recording(); rec.Add(w); bool one = false;
         while (w.Winner < 0) { w.Step(); rec.Add(w); if (w.GotAway[1] == 1) { one = true; Assert.Equal("1 through the gate. If one more gets there, you lose", w.GoalText()); Assert.True(w.GoalAtRisk); } }
-        Assert.True(one || w.GotAway[1] == 2); var s = Story.Of(rec, w.T, w.Winner); w.TellGoal(s); Assert.StartsWith("2 runners got through the gate, the last at 0:0", s.Lines[0]); Assert.Contains("away.", s.Lines[0]);
+        Assert.True(one, "both went through at once"); Assert.Equal(2, w.GotAway[1]); var s = Story.Of(rec, w.T, w.Winner); w.TellGoal(s); Assert.StartsWith("2 runners got through the gate, the last at 0:0", s.Lines[0]); Assert.Contains("away.", s.Lines[0]);
     }
 
     [Fact] public void WhatHappensAfterTheEndDoesNotCount()

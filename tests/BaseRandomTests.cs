@@ -17,7 +17,9 @@ public class BaseRandomTests
         };
     }
 
-    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4)] public void NoMineralIsLostWhateverThePlayerDoes(int seed)
+    /// <summary>In the ninth a worker falls late in a step, right after a site of his was paid for. RANDOM_SEEDS=60 plays the first sixty instead.</summary>
+    public static IEnumerable<object[]> Games() => (int.TryParse(Environment.GetEnvironmentVariable("RANDOM_SEEDS"), out int n) ? Enumerable.Range(1, n) : [1, 2, 3, 4, 9]).Select(i => new object[] { i });
+    [Theory, MemberData(nameof(Games))] public void NoMineralIsLostWhateverThePlayerDoes(int seed)
     {
         var r = new Random(seed * 7919); var plans = Skirmish.ForPlayer().Append(new BuildPlan()).ToList(); var sc = Skirmish.Make(Skirmish.Enemy(Any(r, Enum.GetValues<Level>()), Any(r, Enum.GetValues<Opening>())), "random"); sc.StartMinerals = 600; var t = new Tuning(); var w = sc.Build(t.Clone()); var was = new List<string> { State(w) };
         while (w.Winner < 0 && w.Tick < 150 * World.Rate)
@@ -26,8 +28,8 @@ public class BaseRandomTests
             for (int team = 0; team < 2; team++)
             {
                 var s = w.Bases[team]; string when = $"side {team}, tick {w.Tick}"; Assert.True(w.Minerals[team] >= 0, when); Assert.True(MathF.Abs(sc.StartMinerals + s.Mined - s.Spent - w.Minerals[team]) < .5f, $"{when}: {sc.StartMinerals} + {s.Mined} - {s.Spent} is not {w.Minerals[team]}");
-                // Everything that is paid for has somebody who will put it up.
-                foreach (var p in s.Plots) Assert.True(w.Get(p.Worker) is { } u && (u.Plot == p || u.Queue.Any(o => o.Kind == OrderKind.Build && o.Target == p.Id)), when); foreach (var u in w.Units) if (u.Plot != null && u.Team == team) Assert.Contains(u.Plot, s.Plots);
+                // Everything that is paid for has somebody who will put it up. If he fell in this very step, the money comes back in the next one.
+                foreach (var p in s.Plots) Assert.True(w.Get(p.Worker) is { } u ? u.Plot == p || u.Queue.Any(o => o.Kind == OrderKind.Build && o.Target == p.Id) : w.Events.Any(e => e.Kind == EvKind.Death && e.Unit == p.Worker), when); foreach (var u in w.Units) if (u.Plot != null && u.Team == team) Assert.Contains(u.Plot, s.Plots);
             }
         }
         foreach (float share in new[] { .4f, 1 }) { int at = (int)(w.Tick * share); Assert.Equal(was[at], State(World.Rerun(sc, t, w.Log, at))); }
