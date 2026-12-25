@@ -1,0 +1,31 @@
+using Godot; using Macrocraft.Sim;
+using V2 = System.Numerics.Vector2;
+namespace Macrocraft.Game;
+
+/// <summary>A fight's ground drawn small: walls, where your squads start with their numbers, and what the fight is about. Enemies are left out, or it would give the surprise away.</summary>
+public partial class MapPicture : Control
+{
+    Scenario _s; public MapPicture(Scenario s) { _s = s; MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
+    public void Show(Scenario s) { _s = s; QueueRedraw(); }
+    public override void _Draw()
+    {
+        float k = Math.Min(Size.X / _s.Width, Size.Y / _s.Height); var o = new Vector2(Size.X - _s.Width * k, Size.Y - _s.Height * k) / 2; Vector2 P(V2 p) => o + new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont;
+        var all = new Rect2(o, new Vector2(_s.Width, _s.Height) * k); DrawRect(all, new("2f3a2c")); foreach (var w in _s.Walls) { DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("8b877a"), false, 1); }
+        foreach (var (team, way) in _s.Routes)
+        {
+            var c = team == 0 ? Ui.Good : Ui.Bad; if (team == 0) { var q = _s.Squads.First(x => x.March == way); var at = P(new(q.X, q.Y)); foreach (var p in way) { DrawDashedLine(at, P(p), c with { A = .7f }, 2, 7); at = P(p); } }
+            DrawCircle(P(way[^1]), World.ExitSize * k, c with { A = .18f }); DrawArc(P(way[^1]), World.ExitSize * k, 0, MathF.Tau, 32, c, 2, true);
+        }
+        foreach (var q in _s.Squads)
+        {
+            var at = P(new(q.X, q.Y)); bool house = q.Kind == UnitKind.Depot; if (q.Team == 1) { if (q.Target) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Theirs); DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Bad, 2, true); } continue; }
+            if (house) { DrawRect(new(at - new Vector2(8, 8), new(16, 16)), Ui.Mine); if (q.Protect) DrawArc(at, 15, 0, MathF.Tau, 28, Ui.Good, 2, true); continue; }
+            if (q.Group == 0) { DrawCircle(at, 6, q.March != null ? Ui.Good : Ui.Mine); continue; }
+            DrawCircle(at, 11, Ui.Mine); DrawArc(at, 11, 0, MathF.Tau, 24, new(0, 0, 0, .5f), 1.5f, true); string n = q.Group.ToString(); var z = font.GetStringSize(n, HorizontalAlignment.Left, -1, 16); DrawString(font, at + new Vector2(-z.X / 2, 6), n, HorizontalAlignment.Left, -1, 16, Colors.White);
+        }
+        DrawRect(all, Ui.Line, false, 1);
+    }
+
+    /// <summary>"12 rifles, 3 shieldbearers", in the order the squads are numbered.</summary>
+    public static string Army(IEnumerable<Squad> squads) => string.Join(", ", squads.GroupBy(q => (q.Kind, q.Porter)).Select(g => { int n = g.Sum(q => q.Count); return g.Key.Porter ? n == 1 ? "a porter" : $"{n} porters" : $"{n} {(n == 1 ? g.Key.Kind.ToString().ToLowerInvariant() : RuleText.TypeNames(g.Key.Kind))}"; }));
+}

@@ -2,7 +2,7 @@ using System.Numerics;
 namespace Macrocraft.Sim;
 
 /// <summary>A block of units that starts, or arrives, together.</summary>
-public sealed record Squad(int Team, UnitKind Kind, int Count, float X, float Y)
+public sealed partial record Squad(int Team, UnitKind Kind, int Count, float X, float Y)
 {
     public Package? Package { get; init; }
     /// <summary>Seconds into the fight that it appears. Zero means it is there from the start.</summary>
@@ -19,7 +19,7 @@ public sealed record Squad(int Team, UnitKind Kind, int Count, float X, float Y)
 }
 
 /// <summary>One fight, always the same: map, squads, what the player is given and what wins.</summary>
-public sealed class Scenario
+public sealed partial class Scenario
 {
     public string Id = "", Title = "", Brief = "", Lesson = "", Hint = "";
     public float Width = 48, Height = 32; public Wall[] Walls = [];
@@ -38,7 +38,7 @@ public sealed class Scenario
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
     {
         var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit };
-        w.Schedule(Squads, jitter, pick);
+        w.SetUpObjective(this); w.Schedule(Squads, jitter, pick);
         w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
         return w;
     }
@@ -68,7 +68,7 @@ public sealed partial class World
             var p = new Vector2(s.X + (row - (rows - 1) / 2f) * gap * (s.Team == 0 ? -1 : 1), s.Y + (col - (inRow - 1) / 2f) * gap);
             if (_jitter > 0) p += new Vector2(Rand() - .5f, Rand() - .5f) * 2 * _jitter;
             var u = Spawn(s.Kind, s.Team, p, _pick != null ? _pick(s) : s.Package, s.Facing != 0 ? s.Facing : s.Team == 0 ? 0 : MathF.PI);
-            u.Tag = s.Group; ids.Add(u.Id); if (s.Protect) Protect = u.Id;
+            u.Tag = s.Group; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
             Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
         }
         if (s.Group > 0) { if (!StartGroups.TryGetValue(s.Group, out var g)) StartGroups[s.Group] = g = new(); g.AddRange(ids); }
@@ -77,7 +77,7 @@ public sealed partial class World
 
     void StepWaves()
     {
-        if (_waves.Count == 0) return;
+        StepMarch(); if (_waves.Count == 0) return;
         for (int i = 0; i < _waves.Count; i++)
         {
             var (t, s, ids) = _waves[i]; if (t > Tick) continue;

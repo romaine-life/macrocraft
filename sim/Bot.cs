@@ -23,6 +23,10 @@ public readonly record struct PackageUse(int First, int Then = -1, SwapWhen When
 public sealed record BotPlan
 {
     public bool Wait { get; init; }
+    /// <summary>In fights with an objective: go for what the fight is about before whoever is nearest.</summary>
+    public bool Goal { get; init; }
+    /// <summary>With an objective: come at it by the top edge (-1), the bottom edge (1) or straight (0). Squads may differ.</summary>
+    public int Side { get; init; } public int SideOf { get; init; }
     public StepWay Step { get; init; } = StepWay.Back;
     /// <summary>Back off when a melee enemy is nearer than this.</summary>
     public float Room { get; init; } = 5;
@@ -71,7 +75,7 @@ public sealed record BotPlan
     public string Words(IReadOnlyList<Package> given)
     {
         string N(int i) => i < 0 || i >= given.Count ? "by hand" : given[i].Name;
-        var s = new List<string> { Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
+        var s = new List<string> { Goal ? "goes for the objective" : "fights whoever is there", Wait ? "waits for them" : "goes to them", Step == StepWay.None ? "stands to shoot" : $"steps {Step.ToString().ToLowerInvariant()} between shots", $"backs off inside {Room:0.##}", $"aims {Focus.ToString().ToLowerInvariant()}" };
         if (Swing) s.Add("swings melee round"); if (Dodge) s.Add("dodges"); if (Fallback) s.Add("pulls hurt squads back"); if (Merge) s.Add("merges squads"); if (Step != StepWay.None || Room > 0) s.Add($"lingers {Linger:0.##}s"); if (Together) s.Add("keeps together"); if (Lead > 0) s.Add($"shooters {Lead:0.##}s behind");
         if (Standing) s.Add($"standing orders for {Workers} workers and {Train.ToString().ToLowerInvariant()}s");
         foreach (var (k, u) in Use.OrderBy(x => x.Key)) if (u.First >= 0) s.Add($"{(k >= 100 ? "group " + k / 100 + " " : "")}{((UnitKind)(k % 100)).ToString().ToLowerInvariant()}: {N(u.First)}{(u.When == SwapWhen.Never ? "" : $", then {N(u.Then)} when {u.When}")}");
@@ -156,12 +160,12 @@ public sealed partial class HumanBot
         {
             if (m.Kind == UnitKind.Worker || (m.Kind.IsBuilding() && !_s.Economy)) continue;
             int key = m.Kind.IsBuilding() ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
-            if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = _s.Rally ?? m.Pos };
+            if (!_squads.TryGetValue(key, out var q)) _squads[key] = q = new() { Key = key, Kind = m.Kind, NextAt = v.Tick == 0 ? 0 : _w.Tick + 1, Home = Post() ?? _s.Rally ?? m.Pos };
             q.Us.Add(m); q.Mid += m.Pos; q.Share += m.Share;
         }
         foreach (var q in _squads.Values) if (q.Us.Count > 0)
         {
-            q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3) q.Home = q.Mid;
+            q.Mid /= q.Us.Count; if (!q.Ordered && v.Tick < 3 && Post() == null) q.Home = q.Mid;
             // Reinforcements may not carry what the rest of the squad does yet.
             var first = q.Us[0].Pkg; q.Pkg = q.Us.TrueForAll(u => u.Pkg == first) ? first == null ? -1 : IndexOf(first) : -2;
         }
@@ -281,6 +285,8 @@ public sealed partial class HumanBot
         if (q.Key >= 9900) // someone we must not lose: keep it out of reach and otherwise leave it be
             return near < 6 && s.Speed > 0 ? Go(q, 4, Away(q, 5), n => q.NextAt = n + Around(.6f)) : null;
 
+        if (Detour(q) is { } round) return round;
+        if (Steer(q) is { } steer) return steer;
         if (!contact) return Travel(q);
 
         if (q.Pkg >= 0)
@@ -335,6 +341,7 @@ public sealed partial class HumanBot
             float v = _p.Focus == FocusOn.Weakest ? f.Hp + d * 2 : d - Stats(f.Kind).Threat * 6; if (f.Id == q.Target) v -= 8; if (v < bs) { bs = v; id = f.Id; }
         }
         void After(int n) { q.Attacking = true; done(n); }
+        if (Mark(q) is { } mark && Vector2.Distance(Now(mark), q.Mid) < 14) id = mark.Id;
         if (id != 0) return new(pri, new(0, OrderKind.AttackUnit, ids, default, id), n => { q.Target = id; After(n); });
         return new(pri, new(0, OrderKind.Attack, ids, _w.Map.Clamp(Slip(Now(nearest)), .5f)), After);
     }
@@ -370,6 +377,7 @@ public sealed partial class HumanBot
             // Waiting forever wins nothing: once it has been quiet a while, go and look.
             else if (t < 60 * World.Rate || _s.SurviveFor > 0) return null;
         }
+        if (Errand(q) is { } errand) { goal = errand; if (Vector2.Distance(errand, q.Mid) < 4) return null; }
         if (goal == null)
         {
             _places.RemoveAll(p => _v.Mine.Any(m => Vector2.Distance(m.Pos, p) < 4));

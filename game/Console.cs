@@ -196,6 +196,7 @@ public partial class Minimap : Drawn
         if (B.View.Fog.On) DrawTextureRect(B.View.Fog.Map, new(_off, new Vector2(B.Sc.Width, B.Sc.Height) * _k), false, Colors.Black);
         foreach (var m in B.Sc.Minerals) DrawRect(new(P(m) - new Vector2(2, 2), new(4, 4)), new("58d6dc"));
         var f = B.Now; for (int i = 0; i < f.Units.Length; i++) if (f.Seen[i] || B.View.ShowsAll) { var u = f.Units[i]; float s = Math.Max(4.5f, u.Radius * _k * 2); bool on = B.Sel.Contains(u.Id); DrawRect(new(P(u.Pos) - new Vector2(s, s) / 2, new(s, s)), on ? Colors.White : u.Team == 0 ? new("5aa9f5") : new("ff6b45")); }
+        GoalMarks.OnMap(this, B, P, _k);
         var v = GetViewport().GetVisibleRect().Size; var lo = P(default); var hi = P(new(B.Sc.Width, B.Sc.Height)); var pts = new[] { Vector2.Zero, new(v.X, 0), v, new(0, v.Y), Vector2.Zero }.Select(p => P(B.View.Ground(p)).Clamp(lo, hi)).ToArray(); DrawPolyline(pts, new(1, 1, 1, .8f), 1.2f, true);
         float beat = Time.GetTicksMsec() % 900 / 900f; foreach (int g in B.Groups.Keys) if (B.Watches.TryGetValue(g, out var w) && w.State.Hit && !B.OnScreen(w.State.Where)) DrawArc(P(w.State.Where), 5 + 13 * beat, 0, MathF.Tau, 28, (w.State.Losing ? Ui.Bad : Ui.Accent) with { A = 1 - beat }, 2.5f, true);
         if (B.Alert is { } a && !B.OnScreen(a)) DrawArc(P(a), 5 + 8 * beat, 0, MathF.Tau, 24, Ui.Bad with { A = 1 - beat }, 2, true);

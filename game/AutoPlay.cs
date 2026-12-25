@@ -19,7 +19,7 @@ public partial class AutoPlay : Node
         var s = _steps.Dequeue(); int sp = s.IndexOf(' '); string op = sp < 0 ? s : s[..sp], arg = sp < 0 ? "" : s[(sp + 1)..].Trim();
         switch (op)
         {
-            case "fight": Main.I.Fight(Campaign.All.First(x => x.Id == arg)); _wait = .3; break;
+            case "fight": Main.I.Fight(Campaign.All.Concat(Challenges.All).First(x => x.Id == arg)); _wait = .3; break;
             case "match": Main.I.Fight(Match(arg)); _wait = .3; break;
             case "skirmish": { var ab = arg.Split(' '); SkirmishScreen.Go(Enum.Parse<Level>(ab[0], true), Enum.Parse<Opening>(ab[1], true)); _wait = .5; break; }
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;

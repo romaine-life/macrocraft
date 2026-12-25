@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public static class PackagePicker
 {
     /// <summary>Packages of enemies the player has met, one of each name, with the fight they came from.</summary>
-    public static List<(Package P, string From)> Enemies() => Campaign.All.Where(Profile.Knows).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (P: q.Package!, From: s.Title))).DistinctBy(x => x.P.Name).ToList();
+    public static List<(Package P, string From)> Enemies() => Campaign.All.Concat(Challenges.All).Where(Profile.Knows).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (P: q.Package!, From: s.Title))).DistinctBy(x => x.P.Name).ToList();
     public static List<Package> Shipped() => Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).DistinctBy(p => p.Name).ToList();
 
     public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action Go)? extra = null)

@@ -67,6 +67,7 @@ public sealed partial class World
         if (d < 2.6f)
             foreach (var o in Units)
                 if (o != u && o.Team == u.Team && o.Order.Kind == OrderKind.Idle && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Order.Point) < d) { Finish(u); return; }
+        if (Settled(u, d)) { Finish(u); return; }
         u.MoveTo = u.Order.Point;
     }
 

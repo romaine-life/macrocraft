@@ -58,9 +58,12 @@ public static class Runner
         Interlocked.Increment(ref Fights); var w = s.Build(t, seed, jitter, q => q.Team == 0 ? pick(q) : q.Package); var (a, b) = Strengths(s, t);
         var places = s.Squads.Where(q => q.Team == 1).Select(q => new Vector2(q.X, q.Y)).ToList(); var idle = new Dictionary<int, List<Unit>>();
         if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Worker, AtMinerals = 50, UpTo = 9 }, new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 60 }]));
+        Vector2? ring = null;
         while (w.Winner < 0)
         {
-            if (w.Tick % 15 == 0)
+            // With a ring to hold: one attack order at it each time it moves, and nothing else.
+            if (s.Holds) { if (s.SpotAt(w.Time) != ring) { ring = s.SpotAt(w.Time); foreach (var g in w.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).GroupBy(u => u.Tag)) w.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), ring.Value)); } }
+            else if (w.Tick % 15 == 0)
             {
                 foreach (var l in idle.Values) l.Clear();
                 foreach (var u in w.Units) if (u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle) { if (!idle.TryGetValue(u.Tag, out var l)) idle[u.Tag] = l = new(); l.Add(u); }
@@ -105,6 +108,7 @@ public static class Runner
         List<BotPlan> Best(int k) => seen.Keys.OrderByDescending(Worth).Take(k).ToList();
         // A second player can start from what the first one learned, which saves most of the search.
         if (from != null) { start.AddRange(from); effort = start.Count; }
+        if (s.HasObjective) foreach (var p in start.ToList()) { start.Add(p with { Goal = true }); if (s.Squads.Any(q => q.Target)) start.Add(p with { Goal = true, Wait = false, Side = start.Count % 2 * 2 - 1, SideOf = start.Count / 2 % 3 }); }
         while (start.Count < effort) start.Add(start[r.Next(Math.Min(start.Count, 12))].Mutate(r, keys, n, s.Economy));
         Try(start, 3);
         for (int round = 0; round < (from == null ? 3 : 1); round++) { var top = Best(6); Try(top, 4); Try(Enumerable.Range(0, effort / 3).Select(i => Best(6)[i % Math.Min(6, seen.Count)].Mutate(r, keys, n, s.Economy)).ToList(), 4); }

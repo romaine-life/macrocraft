@@ -38,3 +38,10 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Copy** (rival): simple packages that behave most like what a rival saw of you. They practise against it, never against your real packages.
 - **Bored**: a rival two rounds ahead who tries something weaker on purpose.
 - **As you played**: in the lab, the orders you really gave in the fight you came from, repeated at the same moments.
+- **Goal**: what a fight is about besides killing everyone. One line under the balance of strength says how it stands.
+- **Ring** (to hold): a circle that counts while half of your living units stand in it. It may jump to another place every so many seconds.
+- **To spare**: seconds you can still spend outside the ring and win.
+- **Gate**: a red ring. Enemies who reach it are through and gone, and only so many may be.
+- **Porter**: a slow, loaded walker that takes no orders and has to get to the green ring alive.
+- **Harder fights**: the fights for after the campaign, each about something different.
+- **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.

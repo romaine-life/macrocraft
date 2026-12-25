@@ -8,6 +8,9 @@ switch (args.FirstOrDefault())
     case "play": if (rest.Length < 2) { Console.WriteLine(Play.Help); return 1; } return Play.Run(rest[0], rest[1], Num(2, 1));
     case "ship": Search.Ship(rest); return 0;
     case "solve": Search.Fights(Num(0, 40), rest.Where(a => !int.TryParse(a, out _)).ToArray()); return 0;
+    case "challenges": return ChallengeReport.Run(Num(0, 0), rest.Where(a => !int.TryParse(a, out _)).ToArray());
+    case "trace": ChallengeReport.Trace(rest[0], Num(1, 5), rest.Contains("plain")); return 0;
+    case "plan": foreach (var id in rest.Where(a => !int.TryParse(a, out _))) PlanSearch.Run(id, Num(0, 30)); return 0;
     case "hunt": Search.Run(Num(0, 40), false); return 0;
     case "search": Search.Run(Num(0, 60)); return 0;
     case "rival": RivalReport.Run(rest.FirstOrDefault() ?? "show", Num(1, 1)); return 0;
@@ -15,6 +18,9 @@ switch (args.FirstOrDefault())
         Console.WriteLine("campaign [attempts] [fight ids...]  win rates by hand and with packages, and a verdict for each fight");
         Console.WriteLine("ship [fight ids...]                 simple, shipped and past-champion packages against each fight, unattended");
         Console.WriteLine("solve [seconds] [fight ids...]      different answers to each fight");
+        Console.WriteLine("challenges [attempts] [fight ids...] the later fights: quick check, or with attempts the simulated player too");
+        Console.WriteLine("plan [seconds] [fight ids...]       looks for a better worked answer to a later fight");
+        Console.WriteLine("trace fight [seconds] [plain]       tells one later fight every few seconds");
         Console.WriteLine("hunt [seconds]                      one package that wins every fight");
         Console.WriteLine("search [seconds]                    solve, then hunt");
         Console.WriteLine("rival show|score|mirror [matches]    whole matches against the three rivals"); return 1;

@@ -58,7 +58,7 @@ public partial class TopBar : Drawn
     }
     public override void _Draw()
     {
-        var f = B.Now; float t = B.ClockTick * World.Dt, e = Grid.Edge; string sub = B.Replaying ? "Replay" : B.Paused ? $"Paused. Orders still work. {Keys.Map.Cap("pause")} to go on" : B.TookOverAt != null ? "Practice" : B.Sc.SurviveFor > 0 ? $"Hold out for {Math.Max(0, B.Sc.SurviveFor - t):0} more seconds" : "";
+        var f = B.Now; float t = B.ClockTick * World.Dt, e = Grid.Edge; string sub = B.Replaying ? "Replay" : B.Paused ? $"Paused. Orders still work. {Keys.Map.Cap("pause")} to go on" : B.TookOverAt != null ? "Practice" : "";
         float a = Wide(B.Sc.Title, 20), s = sub == "" ? 0 : Wide(sub, 16) + 22; Back(new(e, 10, a + 96 + s, 38)); Text(new(e + 14, 36), Clock(t), 20, Colors.White); Text(new(e + 76, 36), B.Sc.Title, 20, Ui.Text); if (sub != "") Text(new(e + 98 + a, 35), sub, 16, B.Paused && !B.Replaying ? Ui.Accent : Ui.Dim);
         static string Clock(float t) => Hud.Clock(t);
         // The tug of war: how much fighting strength is left on each side, with heads counted at the ends. Waves still to come hold the far end, striped, so the bar is only ever all yours once it is over.

@@ -102,7 +102,7 @@ public sealed partial class World
         BlowDeadKegs();
         for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].Alive)
         {
-            var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i);
+            var u = Units[i]; if (u.Kind == UnitKind.Worker) Bases[u.Team].WorkersLost++; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i); _march.Remove(u.Id);
         }
         Tick++;
         Judge();
@@ -112,6 +112,7 @@ public sealed partial class World
     {
         if (Winner >= 0) return;
         if (FullBase) { JudgeBases(); return; }
+        if (JudgeObjective() || Winner >= 0) return;
         bool a = false, b = false;
         foreach (var u in Units) { if (CannotWin(u.Kind)) continue; if (u.Team == 0) a = true; else b = true; }
         if (!a || (Protect != 0 && Get(Protect) == null)) Winner = 1;
@@ -126,7 +127,7 @@ public sealed partial class World
     {
         if (ApplyBase(c)) return;
         var us = new List<Unit>();
-        foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team) us.Add(u);
+        foreach (int id in c.Units) if (Get(id) is { } u && u.Team == c.Team && !IsMarching(id)) us.Add(u);
         if (us.Count == 0) return;
         if (c.Train is { } make) { TrainAt(us, make); return; }
         if (c.SetsPackage) { foreach (var u in us) { u.Package = c.Package; u.RuleIndex = u.AimIndex = -1; } Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, us.Count, 0)); return; }

@@ -5,6 +5,19 @@
 - The four units with abilities, in both places: `sim/Kinds.cs` (which kinds are soldiers, which are buildings), `sim/Abilities.cs` (their numbers and what they do), `sim/AbilityPackages.cs` (their packages, both sides), `sim/AbilityDrills.cs` (their lab drills), `sim/BotAbilities.cs` (how the simulated player uses and dodges them), `game/AbilityModels.cs`, `game/AbilityView.cs` (effects and sounds), `game/AbilityInput.cs` (the ability key).
 - `tests/`: `dotnet test`. `tools/balance`: simulated players and package search. `tools/playtest.sh`: plays the real game from a script.
 
+- Fights about more than killing: `sim/Objectives.cs` (the rules and the one line on screen), `game/GoalMarks.cs` (marks on the ground and the small map), `sim/BotGoals.cs` (how the simulated player handles them). The fights after the campaign are in `sim/Challenges.cs` and `game/ChallengesScreen.cs`; `dotnet run -c Release --project tools/balance -- challenges` proves them again in seconds.
+
+**Giving a fight a goal.** Set fields on the `Scenario`; the goal line, the marks, the end card and the simulated player follow by themselves.
+
+| The fight is about | Set |
+|---|---|
+| Holding a ring, which may move | `Spots` (one place, or several it visits in turn every `SpotEvery` seconds), `SpotSize`, `HoldFor` seconds in all, `TimeLimit`. It counts while `SpotShare` (half) of the units still alive stand in it |
+| Walking somebody home | on the squad: `March` (the route) and `Porter = true`; on the fight: `BringHome = 1`. `One` and `Many` name them |
+| Catching whoever runs | on enemy squads: `March`; on the fight: `LetPast`, `One`, `Many` |
+| Keeping a gate shut | `Gate`, `GateSize`, `LetPast`, and `SurviveFor` for how long. Enemies who reach it are through |
+| Burning one thing in time | on an enemy squad: `Target = true`; on the fight: `TimeLimit`, `One` |
+| Keeping one thing standing | on the squad: `Protect = true`; on the fight: `SurviveFor` |
+
 `play.sh` starts the game.
 - `shaders/`: `mini` (every solid thing), `ground`, `wood`, `fx` (every flat effect, one shape per number).
 - `tools/sfxcheck`: measures each sound; `dotnet run --project tools/sfxcheck [folder]` also writes them as .wav files.

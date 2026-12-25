@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../../tests/Solutions.cs" Link="Solutions.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../tests/Solutions.cs" Link="Solutions.cs" /><Compile Include="../../tests/ChallengeSolutions.cs" Link="ChallengeSolutions.cs" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../../sim/Macrocraft.Sim.csproj" /></ItemGroup>
 </Project>

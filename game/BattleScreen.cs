@@ -35,7 +35,7 @@ public partial class BattleScreen : Node3D
         foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
         Sel.UnionWith(Groups[1]); Look();
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, Slots)) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
-        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
+        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
         if (Profile.I.EdgeScroll && Main.Auto == null && GetWindow().Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen) Input.MouseMode = Input.MouseModeEnum.Confined;
         if (Again) Begin();
     }
@@ -59,7 +59,7 @@ public partial class BattleScreen : Node3D
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     public virtual void Retry() => Main.I.Fight(Sc, true);
     /// <summary>The fight after this one, once this one has been won from the start.</summary>
-    public Scenario? Next { get { int at = Campaign.All.ToList().FindIndex(x => x.Id == Sc.Id); return at >= 0 && at + 1 < Campaign.All.Count && World.Winner == 0 && TookOverAt == null ? Campaign.All[at + 1] : null; } }
+    public Scenario? Next { get { var all = ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All; int at = all.ToList().FindIndex(x => x.Id == Sc.Id); return at >= 0 && at + 1 < all.Count && World.Winner == 0 && TookOverAt == null ? all[at + 1] : null; } }
     /// <summary>The last fight of the campaign has just been won, so there is nothing after it.</summary>
     public bool WonLast => World.Winner == 0 && TookOverAt == null && Campaign.All.Count > 0 && Campaign.All[^1].Id == Sc.Id;
     /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
@@ -117,7 +117,7 @@ public partial class BattleScreen : Node3D
     protected virtual void BeforeStep() { }
     protected virtual void End()
     {
-        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
+        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
         Settle(); _hud.ShowEnd(won);
     }

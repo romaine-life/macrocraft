@@ -49,6 +49,8 @@ public sealed partial class Tuning
     // The base, in a whole game.
     public float PeoplePerDepot = 26, BuildingToughness = 2.2f, HurryFor = 10, HurryRest = 30;
     public float DoctrineCost = 150, DoctrineTime = 30, LongBarrels = 1f, HeavyPlates = .3f, QuickLoaders = .35f;
+    /// <summary>The slow, loaded walker some fights ask you to protect.</summary>
+    public float PorterHp = 260, PorterSpeed = 1.15f;
 
     public UnitStats this[UnitKind k] => Units[(int)k];
 
@@ -101,6 +103,8 @@ public sealed partial class Tuning
         G("Shieldbearer turn speed", 30, 720, 10, "ShieldTurnRate");
         G("Idle units notice enemies within", 0, 14, 0.5f, "AutoAcquire");
         G("Lobber dodge guess distance", 0, 5, 0.1f, "DodgeGuess");
+        G("Porter health", 50, 1000, 10, "PorterHp");
+        G("Porter speed", 0.3f, 4, 0.05f, "PorterSpeed");
         G("Darkness of unseen ground (0 is off)", 0, 1, 0.05f, "FogDark");
         int own = list.Count;
         G("People one depot feeds", 10, 60, 1, "PeoplePerDepot");

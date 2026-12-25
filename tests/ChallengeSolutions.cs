@@ -1,0 +1,82 @@
+using System.Numerics; using Macrocraft.Sim;
+/// <summary>A worked answer for each of the later fights. Kept out of the game so it gives nothing away.</summary>
+public static class ChallengeSolutions
+{
+    static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
+    static Rule R(Act a, params Condition[] w) => new(a, w);
+    static Rule V(Act a, float v, params Condition[] w) => new(a, w) { Value = v };
+    static Rule T(Act a, UnitKind k, params Condition[] w) => new(a, w) { Type = k };
+    static Package P(params Rule[] r) => new() { Name = "Answer", Attack = r.ToList(), LeftAlone = r.Select(x => x.Clone()).ToList() };
+    static Package Dodging(Package p) { p = p.Clone(); p.Name += ", dodging"; p.Reflexes = [R(Act.Dodge, C(Cond.ShellComing))]; return p; }
+
+    // Fields, so the plan search can find them by name.
+    public static readonly Package Plant = P(R(Act.AimNearest), V(Act.Chase, 3f, C(Cond.Reloading)), R(Act.Shoot));
+    /// <summary>Backs away from brawlers, stands up to runners.</summary>
+    public static readonly Package Smart = P(R(Act.AimNearest), V(Act.Chase, 0.1f, C(Cond.Reloading), C(Cond.EnemyWithin, 5, UnitKind.Runner)), V(Act.BackAway, 4.5f, C(Cond.Reloading), C(Cond.NoEnemyWithin, 5, UnitKind.Runner)), R(Act.Shoot));
+    public static readonly Package ThiefCatcher = P(T(Act.AimType, UnitKind.Worker), R(Act.Shoot));
+    public static readonly Package LobberKiller = Dodging(P(T(Act.AimType, UnitKind.Lobber), V(Act.Chase, 1, C(Cond.Reloading)), R(Act.Shoot)));
+    public static readonly Package JammerFirst = P(T(Act.AimType, UnitKind.Jammer), R(Act.ShootStraight, C(Cond.TargetIs, 0, UnitKind.Jammer)), V(Act.BackAway, 6, C(Cond.Reloading)), R(Act.AimNearest), R(Act.ShootStraight));
+    /// <summary>Keeps to its post and shoots what comes into reach.</summary>
+    public static readonly Package Post = P(R(Act.AimNearest), R(Act.Shoot, C(Cond.TargetWithin, 5)), R(Act.HoldStill));
+    /// <summary>The same, but nothing distracts it from the runners.</summary>
+    public static readonly Package Gatekeeper = P(T(Act.AimType, UnitKind.Runner), R(Act.AimNearest), V(Act.Chase, 0.5f, C(Cond.Reloading), C(Cond.TargetWithin, 6)), R(Act.Shoot, C(Cond.TargetWithin, 7)), R(Act.HoldStill));
+    public static readonly Package FarPost = P(R(Act.AimNearest), R(Act.ShootStraight, C(Cond.TargetWithin, 10)), R(Act.HoldStill));
+    /// <summary>Goes for whoever can hurt the porter and walks on past the bait.</summary>
+    public static readonly Package Bodyguard = P(T(Act.AimType, UnitKind.Runner, C(Cond.EnemyWithin, 9, UnitKind.Runner)), T(Act.AimType, UnitKind.Brawler, C(Cond.EnemyWithin, 9, UnitKind.Brawler)), V(Act.Chase, 3f, C(Cond.Reloading), C(Cond.TargetWithin, 8)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Runner)), R(Act.Shoot, C(Cond.TargetIs, 0, UnitKind.Brawler)), R(Act.Continue));
+
+    /// <summary>One moment of the plan. A squad that is told to stay is not sent after the next enemy when it runs out of orders. With means it walks beside the porter, that far from it. Ring means it is steered back into the ring whenever too many have drifted out.</summary>
+    public sealed record Step(float At, int Group, Package? Package = null, Vector2? Attack = null, Vector2? Move = null, bool Stay = false, Vector2? With = null, bool Ring = false);
+
+    public static readonly Dictionary<string, Step[]> For = new()
+    {
+        ["follow-the-ring"] = [new(0, 1, Challenges.FireAsYouGo(), Ring: true)],
+        ["you-know-this-one"] = [new(0, 1, Packages.Kite(), Move: new(30, 24)), new(24, 1, LobberKiller)],
+        ["nobody-gets-past"] = [new(0, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(0, 2, Gatekeeper, Move: new(9, 22), Stay: true), new(0, 3, Gatekeeper, Move: new(6.5f, 20), Stay: true), .. new[] { 15, 24, 34 }.SelectMany(t => new Step[] { new(t, 1, Gatekeeper, Move: new(9, 18), Stay: true), new(t, 2, Gatekeeper, Move: new(9, 22), Stay: true) })],
+        ["stop-thief"] = [new(0, 1, Packages.Kite()), new(0, 2, ThiefCatcher, Move: new(47, 22))],
+        ["the-stopper"] = [new(0, 1, Packages.Bulwark(), Move: new(27.5f, 17), Stay: true), new(0, 2, Post, Move: new(23.5f, 17), Stay: true), new(0, 3, FarPost, Move: new(19, 17), Stay: true)],
+        ["mind-the-corners"] = [new(0, 1, Packages.Press(), Stay: true), new(0, 2, null, Move: new(24, 13), Stay: true), new(15, 2, null, Move: new(39, 17), Stay: true), new(18, 1, Packages.Press(), Move: new(16, 15), Stay: true), new(24, 2, null, Move: new(54, 13), Stay: true), new(28, 1, Packages.Press(), Move: new(32, 15), Stay: true), new(35, 1, Packages.Press())],
+        ["the-slow-walk"] = [new(0, 1, Bodyguard, With: new(2, 0)), new(0, 2, Bodyguard, With: new(-2, 0))],
+        ["before-the-bell"] = [new(0, 1, Packages.Sidestep(), Move: new(41, 32), Stay: true), new(0, 2, Packages.Pack(), Move: new(61, 27)), new(13, 1, Packages.Sidestep()), new(35, 1, Packages.Press(), Stay: true)],
+        ["dead-air"] = [new(0, 1, Packages.Kite(), Stay: true), new(0, 2, JammerFirst), new(9, 1, Packages.Kite())],
+        ["the-way-out"] = [new(0, 1, Smart, Attack: new(32, 50), Stay: true), new(0, 2, Packages.Encircle(), Attack: new(32, 50), Stay: true), new(0, 3, Packages.Bulwark(), Attack: new(32, 45), Stay: true), new(12, 3, Packages.Bulwark(), Move: new(32, 42), Stay: true), new(12, 1, Smart), new(12, 2, Packages.Encircle())],
+        ["four-gates"] = [new(0, 1, Smart), new(0, 2, Packages.Kite()), new(0, 3, LobberKiller), new(0, 4, Packages.Encircle())],
+        ["the-big-one"] = [new(0, 1, Packages.Sidestep()), new(0, 2, Packages.Encircle()), new(0, 3, Smart), new(0, 4, Packages.Bombard()), new(0, 5, LobberKiller)],
+    };
+
+    public static World Run(Scenario s, Step[] steps, ulong seed = 1, float jitter = 0, Tuning? tuning = null, Action<World>? watch = null)
+    {
+        var w = s.Build(tuning ?? new Tuning(), seed, jitter, q => q.Team == 0 ? null : q.Package); var todo = steps.ToList(); var stay = new HashSet<int>(); var with = new Dictionary<int, Vector2>(); var ring = new HashSet<int>(); Vector2? was = null;
+        while (w.Winner < 0)
+        {
+            foreach (var st in todo.Where(x => x.At <= w.Time).ToList())
+            {
+                todo.Remove(st); if (!w.StartGroups.TryGetValue(st.Group, out var g)) continue; var ids = g.ToArray(); if (st.Stay) stay.Add(st.Group); else stay.Remove(st.Group); with.Remove(st.Group); if (st.Ring) ring.Add(st.Group); else ring.Remove(st.Group);
+                w.Issue(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: st.Package)); if (st.With is { } off) with[st.Group] = off;
+                if (st.Move is { } mv) w.Issue(new(0, OrderKind.Move, ids, mv));
+                if (st.Attack is { } at) w.Issue(new(0, OrderKind.Attack, ids, at, Queue: st.Move != null));
+            }
+            if (s.Holds)
+            {
+                // Steered: two or three orders a second at most, as a hand would. Not steered: one attack order each time the ring moves.
+                var spot = s.SpotAt(w.Time); bool moved = spot != was; was = spot;
+                foreach (var (n, g) in w.StartGroups)
+                {
+                    var us = g.Select(w.Get).Where(u => u != null).ToList(); if (us.Count == 0) continue; var ids = us.Select(u => u!.Id).ToArray();
+                    if (!ring.Contains(n)) { if (moved && !todo.Any(x => x.At <= w.Time)) w.Issue(new(0, OrderKind.Attack, ids, spot)); continue; }
+                    if (w.Tick % 21 != 1) continue; int off = us.Count(u => Vector2.Distance(u!.Pos, spot) > s.SpotSize * .9f); if (off * 3 >= us.Count) w.Issue(new(0, OrderKind.Move, ids, spot)); else if (us.All(u => u!.Order.Kind != OrderKind.Attack)) w.Issue(new(0, OrderKind.Attack, ids, spot));
+                }
+            }
+            // About as often as a player would look back at the porter.
+            if (w.Tick % 45 == 1 && w.Units.FirstOrDefault(u => u.Team == 0 && w.IsMarching(u.Id)) is { } porter) foreach (var (n, off) in with) w.Issue(new(0, OrderKind.Attack, w.StartGroups[n].ToArray(), porter.Pos + off));
+            if (w.Tick % 30 == 1)
+                foreach (var (n, g) in w.StartGroups)
+                {
+                    if (stay.Contains(n) || with.ContainsKey(n) || ring.Contains(n) || s.Holds) continue; var us = g.Select(w.Get).Where(u => u != null && u.Order.Kind == OrderKind.Idle).ToList(); if (us.Count == 0) continue;
+                    var mid = us.Aggregate(Vector2.Zero, (a, u) => a + u!.Pos) / us.Count; var e = w.Units.Where(u => u.Team == 1).OrderBy(u => Vector2.Distance(u.Pos, mid)).FirstOrDefault();
+                    if (e != null) w.Issue(new(0, OrderKind.Attack, us.Select(u => u!.Id).ToArray(), e.Pos));
+                }
+            w.Step(); watch?.Invoke(w);
+        }
+        return w;
+    }
+}
