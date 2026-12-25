@@ -21,3 +21,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Aim rule / Do rule**: an aim rule picks the target; a Do rule decides what the unit does. The first Do rule that fits is followed.
 - **Where it turned**: the moment after which the losing side's share of the strength on the field only fell.
 - **Version** (lab): every squad's package as it stood after one change, kept with its score so the player can go back.
+- **Ability**: what a keg, harpooner, medic or jammer does on the F key: light the fuse, throw a hook, stay with a friend, raise the field.
+- **Hook**: a harpooner's throw. It drags the first enemy it hits back to the harpooner, dazed. **Fake throw**: aiming a hook and calling it off, to make the enemy jump.
+- **Jammed**: standing in a raised jammer's field, so its package is off. It still obeys orders.
+- **Fuse**: the short wait between lighting a keg and the blast.

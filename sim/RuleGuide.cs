@@ -19,6 +19,8 @@ public static class RuleGuide
         new("My squad", [C(Cond.AlliesNear, "I am not alone."), C(Cond.FewerAlliesThan, "I have been separated.")]),
         new("Shells", [C(Cond.ShellComing, "A lobber has fired at me or right next to me."), C(Cond.EnemyAimedStraightInARow, "They expect us to hold still."), C(Cond.EnemyLedInARow, "They expect us to dodge."),
             C(Cond.EnemyDodgedInARow, "For lobbers: they dodge what we fire."), C(Cond.EnemyHeldInARow, "For lobbers: they do not dodge.")]),
+        new("Hooks, crowds and mending", [C(Cond.AbilityReady, "For harpooners: the hook is wound in and ready."), C(Cond.TargetClear, "A hook takes the first enemy in its way."), C(Cond.HookComing, "A harpooner is aiming along a line I stand on."), C(Cond.HooksSpent, "A good moment to go in."),
+            C(Cond.TargetCrowd, "Does not count the target itself."), C(Cond.FriendHurt, "For medics: somebody needs me."), C(Cond.MendingAbove, "For medics: this one will be fine without me.")]),
         new("Time and luck", [C(Cond.FightingFor, "Counts from the first enemy seen."), C(Cond.Chance, "Flipped again for each shot, so you are hard to predict.")]),
     ];
 
@@ -27,23 +29,25 @@ public static class RuleGuide
         new("By distance", [A(Act.AimNearest, "The simplest choice."), A(Act.AimFarthest, "Reaches past the front line.")]),
         new("By health", [A(Act.AimWeakest, "Prefers enemies already in reach."), A(Act.AimFinishable, "Skipped when nobody in reach is that hurt.")]),
         new("By kind", [A(Act.AimType, "Skipped when there are none."), A(Act.AimMostDangerous, "Goes by looks, so a decoy can fool it.")]),
-        new("Together", [A(Act.AimWithSquad, "Puts the squad's shots on one enemy.")]),
+        new("Together", [A(Act.AimCrowd, "Whoever has the most enemies standing close to it."), A(Act.AimWithSquad, "Puts the squad's shots on one enemy.")]),
     ];
 
     public static readonly Group<Act>[] Actions =
     [
         new("Shoot or strike", [A(Act.Shoot, "Works for every unit."), A(Act.ShootStraight, "For lobbers: aims where the target is."), A(Act.ShootAhead, "For lobbers: aims where the target is heading, or would dodge to.")]),
         new("Get closer", [A(Act.Chase, "Skipped once that close."), A(Act.Flank, "Gets behind a shield."), A(Act.Surround, "For brawlers: more sides attacked, more damage.")]),
-        new("Get away", [A(Act.BackAway, "Skipped once that far apart."), A(Act.Dodge, "Skipped when no shell is about to hit."), A(Act.BackToStart, "All the way home.")]),
+        new("Get away", [A(Act.BackAway, "Skipped once that far apart."), A(Act.Dodge, "Skipped when no shell is about to hit."), A(Act.Sidestep, "Skipped when no hook is aimed at me."), A(Act.BackToStart, "All the way home.")]),
         new("Stay together or apart", [A(Act.BackToSquad, "Puts friends between me and the enemy."), A(Act.Regroup, "Skipped once everyone is close."), A(Act.Spread, "So one shell cannot hit us all.")]),
+        new("Special units", [A(Act.ThrowHook, "Hits whoever is still standing there when it lands."), A(Act.ThrowHookAhead, "For targets on the move."), A(Act.LightFuse, "For kegs: go off in a moment, without touching anyone."), A(Act.RaiseField, "For jammers: packages stop working inside it, for both sides. Skipped once it is up."), A(Act.LowerField, "For jammers: walk at full speed again.")]),
+        new("Mend", [A(Act.MendWorst, "Changes its mind a lot, and each change starts the beam weak again."), A(Act.MendSame, "The beam grows stronger the longer it stays on one friend."), A(Act.MendNearest, "Less walking about."), A(Act.MendType, "Hurt worst first, but only that kind.")]),
         new("Wait", [A(Act.HoldStill, "Do nothing for now."), A(Act.Continue, "Carry on with the last order.")]),
     ];
 
     /// <summary>A new piece with sensible starting numbers.</summary>
     public static Condition New(Cond k) { var i = RuleText.Conds[k]; return new(k, i.Default, k == Cond.TargetIs ? UnitKind.Brawler : null, i.WithinDefault); }
-    public static Rule New(Act a) => new(a) { Value = RuleText.Acts[a].Default, Type = a == Act.AimType ? UnitKind.Lobber : null };
+    public static Rule New(Act a) => new(a) { Value = RuleText.Acts[a].Default, Type = a == Act.AimType ? UnitKind.Lobber : a == Act.MendType ? UnitKind.Brawler : null };
     /// <summary>Kinds a rule can name. A decoy is left out because it passes for a lobber.</summary>
-    public static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Worker, UnitKind.Depot, UnitKind.Barracks];
+    public static readonly UnitKind[] Kinds = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Lobber, UnitKind.Runner, UnitKind.Shieldbearer, UnitKind.Keg, UnitKind.Harpooner, UnitKind.Medic, UnitKind.Jammer, UnitKind.Worker, UnitKind.Depot, UnitKind.Barracks];
 
     public static string PartTitle(Part p) => p switch { Part.Attack => "Attack", Part.LeftAlone => "Left alone", _ => "Reflexes" };
     public static string PartHelp(Part p) => p switch

@@ -51,6 +51,15 @@ public static class Synth
         for (int i = 0; i < 3; i++) { var t = new Take(.42f, 70 + i); float f = t.R(270, 330); yield return t.Tone(0, 190, 80, 30, 20, .8f).Hiss(0, 300, 2400, 50, .5f).Tone(.13f, f, f * .93f, 20, 46, .6f, .001f, .3f).Hiss(.13f, 700, 3200, 130, .5f).Tone(.225f, f * 1.12f, f, 20, 60, .3f, .001f, .3f).Hiss(.225f, 700, 3200, 150, .25f).Done(N("death", i), .2f); }
         for (int i = 0; i < 2; i++) { var t = new Take(.28f, 80 + i); yield return t.Ring(0, 1050 + i * 130, 22, .3f).Hiss(0, 1500, 6000, 90, .4f).Tone(.05f, 1580, 1580, 0, 30, .14f).Done(N("mine", i), .14f); }
 
+        // Special units: a fizzing fuse, a creaking rope, a throw, a bite of metal, a humming field, a soft chime.
+        for (int i = 0; i < 2; i++) { var t = new Take(.45f, 100 + i); t.Hiss(0, 2600, 8000, 3.5f, .5f, .02f); for (int k = 0; k < 12; k++) t.Hiss(t.R(.02f, .4f), 2000, 7000, 140, t.R(.15f, .5f)); yield return t.Done(N("fuse", i), .1f); }
+        for (int i = 0; i < 2; i++) { var t = new Take(.4f, 104 + i); for (int k = 0; k < 9; k++) t.Tone(k * .034f + t.R(0, .01f), 240 + k * 22, 190 + k * 20, 40, 75, .5f, .002f, .4f).Hiss(k * .034f, 500, 2600, 160, .25f); yield return t.Done(N("creak", i), .1f); }
+        for (int i = 0; i < 2; i++) { var t = new Take(.4f, 108 + i); yield return t.Hiss(0, 500, 3800, 11, .8f, .05f).Tone(0, 170, 70, 30, 24, .7f).Ring(.03f, t.R(1900, 2100), 30, .1f).Ring(.1f, t.R(1700, 1900), 34, .08f).Done(N("throw", i), .2f); }
+        for (int i = 0; i < 2; i++) { var t = new Take(.5f, 112 + i); yield return t.Hiss(0, 300, 4500, 60, .8f).Tone(0, 150, 60, 30, 16, 1.1f, .001f, .3f).Ring(.005f, t.R(780, 860), 14, .3f).Drive(1.4f).Done(N("hooked", i), .26f); }
+        yield return new Take(.95f, 116).Tone(0, 62, 118, 5, 2.6f, .7f, .08f, .5f).Tone(0, 93, 178, 5, 2.8f, .4f, .1f, .4f).Tone(0, 124.7f, 237, 5, 3, .3f, .1f, .3f).Hiss(0, 300, 1400, 4, .15f, .1f).Drive(1.3f).Done("fieldup", .2f);
+        yield return new Take(.6f, 117).Tone(0, 178, 60, 7, 6, .7f, .004f, .5f).Tone(0, 119, 41, 7, 6, .4f, .004f, .4f).Hiss(0, 300, 1200, 14, .2f).Done("fielddown", .18f);
+        for (int i = 0; i < 2; i++) { var t = new Take(.6f, 118 + i); float f = i == 0 ? 659.3f : 784; yield return t.Tone(0, f, f, 0, 7, .3f, .02f, .15f).Tone(.07f, f * 1.5f, f * 1.5f, 0, 8, .22f, .02f, .1f).Tone(0, f / 4, f / 4, 0, 6, .3f, .03f, .3f).Hiss(0, 3500, 9000, 12, .12f, .03f).Done(N("mend", i), .1f); }
+
         // Interface. The button is a heavy wooden key dropping into its frame.
         yield return new Take(.19f, 90).Tone(0, 220, 112, 45, 28, 1.1f, .0012f, .3f).Tone(0, 390, 350, 30, 48, .5f).Hiss(0, 400, 2600, 95, .6f).Tone(.032f, 118, 78, 40, 36, .5f).Hiss(.032f, 700, 3000, 170, .25f).Drive(1.35f).Done("click", .24f);
         yield return new Take(.05f, 91).Tone(0, 620, 540, 60, 110, .5f, .002f).Hiss(0, 500, 2400, 200, .25f, .0015f).Done("hover", .04f);

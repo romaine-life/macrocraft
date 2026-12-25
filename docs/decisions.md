@@ -41,3 +41,9 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 37. **Sounds are generated in code with no Godot in it, and `tools/sfxcheck` measures them.** Levels, clipping and clicks can be checked without ears; taste cannot.
 38. **A lab "version" is the whole setup, not one package.** Changing a second squad must not quietly change what the first is compared with. Renaming is not a version, because it changes nothing in the fight.
 39. **Fights on the same walls share their worked-out paths.** Paths depend only on the walls, and without sharing, 100 runs of "Three fronts" took over six seconds instead of about one. A test checks that sharing never changes a result.
+40. **New units sit after the buildings in the enum, so nothing compares kinds by order.** Use `IsSoldier()` and `IsBuilding()`; a test looks for `<` and `>`.
+41. **The four new units are a keg, a harpooner, a medic and a jammer.** Each asks something no other unit does: where a blast lands, whether a line is clear, whom to help, and whether you can fight without packages.
+42. **A jammer switches off packages on both sides.** A field that hurt only the enemy would just be strong. This way it is worth most to whoever is better with their hands, or whose units do not need rules.
+43. **A hook shows its whole path while it is being aimed, and any order calls it off.** The path gives a defender (or a rule) time to step aside, and calling it off turns that same reflex against them.
+44. **The ability key acts at once, at the mouse.** No second click: the timing is the hard part, not the clicking. It is F, so "look at the selection" moved to B.
+45. **A side left with only medics, jammers or decoys has lost.** They cannot win, and hunting down a fleeing medic is no fun.

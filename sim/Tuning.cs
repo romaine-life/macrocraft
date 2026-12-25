@@ -1,10 +1,10 @@
 using System.Text.Json;
 namespace Macrocraft.Sim;
 
-public enum UnitKind { Rifle, Brawler, Lobber, Runner, Shieldbearer, Decoy, Worker, Depot, Barracks }
+public enum UnitKind { Rifle, Brawler, Lobber, Runner, Shieldbearer, Decoy, Worker, Depot, Barracks, Keg, Harpooner, Medic, Jammer }
 
 /// <summary>Everything about a kind of unit that can be tuned.</summary>
-public sealed class UnitStats
+public sealed partial class UnitStats
 {
     public string Name = "";
     public float Hp = 50, Speed = 3, Radius = 0.4f, Range = 5, MinRange = 0, Damage = 6;
@@ -30,7 +30,7 @@ public sealed class UnitStats
 public sealed record TuningEntry(string Group, string Label, float Min, float Max, float Step, Func<float> Get, Action<float> Set, float Default);
 
 /// <summary>Every tunable number in the game. The in-game panel is generated from <see cref="Entries"/>.</summary>
-public sealed class Tuning
+public sealed partial class Tuning
 {
     public readonly UnitStats[] Units = new UnitStats[Enum.GetValues<UnitKind>().Length];
     /// <summary>Distance a unit must cover after a shot before its recoil clears.</summary>
@@ -58,6 +58,7 @@ public sealed class Tuning
         Units[(int)UnitKind.Worker] = new() { Name = "Worker", BuildTime = 8, Hp = 40, Speed = 3.2f, Radius = 0.35f, Range = 0.2f, Damage = 3, Windup = 0.2f, Backswing = 0.3f, Cooldown = 1.1f, Threat = 0.5f, Cost = 50 };
         Units[(int)UnitKind.Depot] = new() { Name = "Depot", Hp = 600, Speed = 0, Radius = 1.6f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 400, Building = true };
         Units[(int)UnitKind.Barracks] = new() { Name = "Barracks", Hp = 700, Speed = 0, Radius = 1.4f, Range = 0, Damage = 0, Threat = 0.1f, Cost = 150, Building = true };
+        AddAbilityUnits();
     }
 
     public Tuning Clone()
@@ -99,6 +100,7 @@ public sealed class Tuning
             foreach (var u in UnitFields)
                 list.Add(new(s.Name, u.Label, u.Min, u.Max, u.Step, () => (float)u.F.GetValue(s)!, v => u.F.SetValue(s, v), (float)u.F.GetValue(d)!));
         }
+        AddAbilityEntries(list);
         return list;
     }
 

@@ -1,7 +1,7 @@
 namespace Macrocraft.Sim;
 
 /// <summary>The packages that ship with the game, both the player's and the enemy's.</summary>
-public static class Packages
+public static partial class Packages
 {
     static Condition C(Cond k, float v = 0, UnitKind? t = null, float w = 0) => new(k, v, t, w);
     static Rule R(Act a, params Condition[] w) => new(a, w);
@@ -56,7 +56,7 @@ public static class Packages
     };
 
     /// <summary>Everything the player owns once editing is unlocked.</summary>
-    public static List<Package> Starter() => new() { Kite(), Press(), Encircle(), Sidestep(), Bombard(), Headhunter(), Bulwark() };
+    public static List<Package> Starter() => new() { Kite(), Press(), Encircle(), Sidestep(), Bombard(), Headhunter(), Bulwark(), LooseOrder(), RollIn(), HookAndHaul(), PatchUp(), Blackout() };
 
     // ---- the enemy's
 

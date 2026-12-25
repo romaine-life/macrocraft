@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace Macrocraft.Sim;
 
-public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold }
+public enum OrderKind { Idle, Move, Attack, AttackUnit, Hold, Ability }
 public enum Phase { Ready, Windup, Backswing }
 public enum ShotAim { Normal, Straight, Ahead }
 
@@ -10,10 +10,10 @@ public struct Order { public OrderKind Kind; public Vector2 Point; public int Ta
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
 public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false);
 
-public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined }
+public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
 
-public sealed class Unit
+public sealed partial class Unit
 {
     public int Id, Team; public UnitKind Kind; public UnitStats S = null!;
     public Vector2 Pos, Prev, Vel, Start; public float Facing; public float Hp;
@@ -95,9 +95,11 @@ public sealed partial class World
         foreach (var u in Units) if (u.Phase == Phase.Windup || u.Fire != null) { var t = Get(u.Target); if (t != null && Gap(u, t) <= u.S.Range + 0.5f) t.AttackersNow++; }
         foreach (var u in Units) { u.MoveTo = null; u.Fire = null; if (!u.S.Building) Decide(u); }
         StepEconomy();
+        StepAbilities();
         foreach (var u in Units) Weapon(u);
         Move();
         LandShells();
+        BlowDeadKegs();
         for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].Alive)
         {
             var u = Units[i]; Events.Add(new(EvKind.Death, u.Pos, u.Pos, u.Id, u.Team, 0)); Units.RemoveAt(i);
@@ -110,7 +112,7 @@ public sealed partial class World
     {
         if (Winner >= 0) return;
         bool a = false, b = false;
-        foreach (var u in Units) { if (u.Kind == UnitKind.Decoy) continue; if (u.Team == 0) a = true; else b = true; }
+        foreach (var u in Units) { if (CannotWin(u.Kind)) continue; if (u.Team == 0) a = true; else b = true; }
         if (!a || (Protect != 0 && Get(Protect) == null)) Winner = 1;
         else if (!b && !MoreComing) Winner = 0;
         else if (SurviveFor > 0 && Time >= SurviveFor) Winner = 0;
@@ -128,6 +130,7 @@ public sealed partial class World
         if (us.Count == 0) return;
         if (c.Train is { } make) { TrainAt(us, make); return; }
         if (c.SetsPackage) { foreach (var u in us) { u.Package = c.Package; u.RuleIndex = u.AimIndex = -1; } Events.Add(new(EvKind.PackageSet, us[0].Pos, us[0].Pos, us[0].Id, us.Count, 0)); return; }
+        if (c.Kind == OrderKind.Ability) { UseAbility(us, c); return; }
         int group = _nextGroup++;
         Vector2 mid = default; foreach (var u in us) mid += u.Pos; mid /= us.Count;
         float spread = 0; foreach (var u in us) spread = MathF.Max(spread, Vector2.Distance(u.Pos, mid));
@@ -139,7 +142,7 @@ public sealed partial class World
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Point = Map.PushOut(shape ? c.Point + (u.Pos - mid) : c.Point, u.S.Radius) };
             var back = o; if (c.Loop) back.Point = !c.Queue || u.Order.Kind == OrderKind.Idle ? u.Pos : u.Queue.Count > 0 ? u.Queue[^1].Point : u.Order.Point;
             if (c.Queue && u.Order.Kind != OrderKind.Idle) { u.Queue.Add(o); if (c.Loop) u.Queue.Add(back); continue; }
-            u.Queue.Clear(); u.Order = o; u.Job = 0; if (c.Loop) u.Queue.Add(back);
+            u.Queue.Clear(); u.Order = o; u.Job = 0; CallOff(u); if (c.Loop) u.Queue.Add(back);
             // Sending a worker to the minerals puts it back to work.
             if (u.Kind == UnitKind.Worker && c.Kind == OrderKind.Move) foreach (var m in MineralNodes) if (Vector2.Distance(m, c.Point) < 1.6f) { u.Order = default; u.Job = u.Carry > 0 ? 3 : 1; }
             // A direct order always wins at once, even over a shot being aimed.
@@ -228,6 +231,7 @@ public sealed partial class World
 
     void Release(Unit u, Unit t)
     {
+        if (u.Kind == UnitKind.Keg) { Blow(u); return; }
         if (u.S.ShellSpeed > 0)
         {
             float flight = MathF.Max(0.3f, Vector2.Distance(u.Pos, t.Pos) / u.S.ShellSpeed);
@@ -329,7 +333,7 @@ public sealed partial class World
                 side += new Vector2(dir.Y, -dir.X) * MathF.Sign(cross) * 0.9f;
             }
             if (side != default) dir = Dir(dir + side);
-            u.Vel = dir * MathF.Min(u.S.Speed, dist / Dt);
+            u.Vel = dir * MathF.Min(Pace(u), dist / Dt);
             u.Pos += u.Vel * Dt;
             if (u.S.FrontBlock > 0) FaceThreat(u); else Face(u, u.Pos + dir);
         }

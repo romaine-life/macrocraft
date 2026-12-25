@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 
 /// <summary>
 /// Plays the game through its real mouse and keyboard handling, for checking it on screen.
-/// Steps are separated by ';': fight ID | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
+/// Steps are separated by ';': fight ID | match KIND N,KIND N v KIND N | key K | keyup K | click X,Y | press TEXT | attack WX,WY | move WX,WY | cast WX,WY (the ability key with the mouse there) | box | lab DRILL | nth N TEXT (the Nth button with that text) | reload (forget everything but the save file) | size W,H | grip N M (drags the Nth rule to the Mth) | tip TEXT (clicks what has that tooltip) | slide N SHARE (drags the Nth number in a rule) | drag X,Y X,Y | wheel X,Y N | rclick X,Y | type TEXT | wait S | shot FILE | until | quit
 /// </summary>
 public partial class AutoPlay : Node
 {
@@ -19,6 +19,7 @@ public partial class AutoPlay : Node
         switch (op)
         {
             case "fight": Main.I.Fight(Campaign.All.First(x => x.Id == arg)); _wait = .3; break;
+            case "match": Main.I.Fight(Match(arg)); _wait = .3; break;
             case "lab": Main.I.Show(arg == "" ? new LabHome() : new LabScreen(Drills.All.First(d => d.Id == arg))); _wait = .6; break;
             case "drag": { var ab = arg.Split(' '); Drag(P(ab[0]), P(ab[1])); _wait = .15; break; }
             case "wheel": { var ab = arg.Split(' '); Motion(P(ab[0])); int n = (int)F(ab[1]); for (int i = 0; i < Math.Abs(n); i++) { Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, true); Btn(P(ab[0]), n > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, false); } _wait = .5; break; }
@@ -39,6 +40,7 @@ public partial class AutoPlay : Node
             case "press": Press(arg); _wait = .2; break;
             case "move": Click(World(arg), MouseButton.Right); _wait = .05; break;
             case "attack": Key("A", true); Key("A", false); Click(World(arg), MouseButton.Left); _wait = .05; break;
+            case "cast": Motion(World(arg)); Key("F", true); Key("F", false); _wait = .05; break;
             case "attackall": foreach (var g in Battle!.World.StartGroups) { Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Key(g.Key.ToString(), true); Key(g.Key.ToString(), false); Battle.OrderAtEnemies(); } Key("F2", true); Key("F2", false); break;
             case "box": { var v = GetViewport().GetVisibleRect().Size; Drag(new(20, 120), new(v.X - 20, v.Y - 170)); _wait = .1; break; }
             case "until": if (Battle is { Over: false } && IsInstanceValid(Battle)) { _steps.Enqueue("until"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .2; } else _wait = .5; break;
@@ -48,6 +50,12 @@ public partial class AutoPlay : Node
             case "quit": if (FileAccess.FileExists(Profile.Path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Profile.Path)); GetTree().Quit(); break;
             default: GD.PushError("Unknown step " + s); break;
         }
+    }
+    /// <summary>"Harpooner 3,Rifle 6 v Lobber 3": a fight on open ground, both sides with their usual packages, the enemy attacking.</summary>
+    static Scenario Match(string s)
+    {
+        var m = new Matchup(); var sides = s.Split(" v "); for (int t = 0; t < 2; t++) foreach (var q in sides[t].Split(',')) { var w = q.Trim().Split(' '); var k = Enum.Parse<UnitKind>(w[0]); (t == 0 ? m.Ours : m.Theirs).Add(new() { Kind = k, Count = int.Parse(w[1]), Package = Packages.Usual(k, t == 1) }); }
+        return m.Build().Scenario;
     }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }

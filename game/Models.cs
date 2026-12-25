@@ -3,7 +3,7 @@ using P = Macrocraft.Game.Sculpt.Paint;
 namespace Macrocraft.Game;
 
 /// <summary>Painted miniatures. Each faces +X, stands on a team-coloured base, and is two meshes: the body and the part that attacks.</summary>
-public static class Models
+public static partial class Models
 {
     static readonly Dictionary<(Color, float, float), StandardMaterial3D> Mats = new();
     public static StandardMaterial3D Mat(Color c, float rough = .7f, float metal = 0f)
@@ -138,6 +138,7 @@ public static class Models
                 foreach (int s in new[] { 1, -1 }) b.Box(new(1.02f, .12f, 2.05f), new(-.1f + s * .4f, 1.06f, 0), T, new(0, 0, s * -38), .03f); b.Box(new(.16f, .14f, 2.12f), new(-.1f, 1.38f, 0), Trim).Box(new(.08f, .56f, .5f), new(.57f, .42f, 0), Black).Box(new(.1f, .08f, .62f), new(.58f, .72f, 0), Brass);
                 foreach (float z in new[] { -.65f, -.5f, .5f, .65f }) b.Bar(new(.95f, .16f, z), new(.72f, .72f, z), .03f, .03f, Wood, 6).Bar(new(.73f, .69f, z), new(.67f, .87f, z), .05f, .002f, Steel, 6); Flag(b, new(-.1f, 1.4f, -.95f), T, Brass); break;
         }
+        if (k is UnitKind.Keg or UnitKind.Harpooner or UnitKind.Medic or UnitKind.Jammer) arm = Special(k, b, a, us, T, Deep, Trim, Metal);
         return new(bs.Mesh(Paint), b.Mesh(Paint), a.Mesh(Paint), arm);
     }
 

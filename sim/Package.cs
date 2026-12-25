@@ -7,7 +7,8 @@ public enum Cond
     Always, WeaponReady, Reloading, MovedSinceShot, HealthBelow, HealthAbove, TargetedBy,
     EnemyWithin, NoEnemyWithin, TargetWithin, TargetBeyond, TargetIs, TargetHealthBelow, TargetComingAtMe,
     EnemiesSeen, FewerEnemiesThan, AlliesNear, FewerAlliesThan, WeOutnumber, TheyOutnumber, SurroundedOn,
-    ShellComing, EnemyDodgedInARow, EnemyHeldInARow, EnemyLedInARow, EnemyAimedStraightInARow, Chance, FightingFor, NearWall
+    ShellComing, EnemyDodgedInARow, EnemyHeldInARow, EnemyLedInARow, EnemyAimedStraightInARow, Chance, FightingFor, NearWall,
+    AbilityReady, TargetClear, HookComing, HooksSpent, TargetCrowd, FriendHurt, MendingAbove
 }
 
 public enum Act
@@ -15,7 +16,9 @@ public enum Act
     // Aim rules pick a target and let later rules decide what to do about it.
     AimNearest, AimWeakest, AimMostDangerous, AimType, AimWithSquad, AimFarthest, AimFinishable,
     // Do rules decide what the unit does this instant.
-    Shoot, ShootAhead, ShootStraight, Chase, BackAway, BackToSquad, BackToStart, HoldStill, Dodge, Surround, Regroup, Spread, Flank, Continue
+    Shoot, ShootAhead, ShootStraight, Chase, BackAway, BackToSquad, BackToStart, HoldStill, Dodge, Surround, Regroup, Spread, Flank, Continue,
+    // For kegs, harpooners, medics and jammers. AimCrowd is an Aim rule in spite of its place.
+    AimCrowd, ThrowHook, ThrowHookAhead, Sidestep, LightFuse, MendWorst, MendNearest, MendType, MendSame, RaiseField, LowerField
 }
 
 public sealed class Condition
@@ -40,7 +43,7 @@ public sealed class Rule
     public bool On { get; set; } = true;
     public Rule() { }
     public Rule(Act a, params Condition[] when) { Do = a; When = when.ToList(); }
-    [JsonIgnore] public bool IsAim => Do <= Act.AimFinishable;
+    [JsonIgnore] public bool IsAim => Do <= Act.AimFinishable || Do == Act.AimCrowd;
     public Rule Clone() => new() { Do = Do, Value = Value, Type = Type, On = On, When = When.Select(c => c.Clone()).ToList() };
 }
 
@@ -100,6 +103,13 @@ public static class RuleText
         [Cond.Chance] = new("a {v}% coin flip comes up", 5, 95, 5, 50),
         [Cond.FightingFor] = new("this fight has lasted {v} seconds", 1, 60, 1, 5),
         [Cond.NearWall] = new("a wall is within {v} behind me", 0.5f, 6, 0.25f, 2),
+        [Cond.AbilityReady] = new("my ability is ready"),
+        [Cond.TargetClear] = new("nobody stands between me and my target"),
+        [Cond.HookComing] = new("a hook is aimed at me"),
+        [Cond.HooksSpent] = new("their harpooners have all just thrown"),
+        [Cond.TargetCrowd] = new("{v} or more enemies are within {w} of my target", 1, 12, 1, 2, 2),
+        [Cond.FriendHurt] = new("a friend within {w} is below {v}% health", 5, 100, 5, 60, 6),
+        [Cond.MendingAbove] = new("the friend I am mending is above {v}% health", 5, 95, 5, 80),
     };
 
     public static readonly Dictionary<Act, Info> Acts = new()
@@ -125,6 +135,17 @@ public static class RuleText
         [Act.Spread] = new("spread out to {v} apart", 0.5f, 5, 0.25f, 2),
         [Act.Flank] = new("circle behind the target"),
         [Act.Continue] = new("keep going where I was told"),
+        [Act.AimCrowd] = new("aim at the thickest crowd"),
+        [Act.ThrowHook] = new("throw my hook straight at the target"),
+        [Act.ThrowHookAhead] = new("throw my hook where the target is heading"),
+        [Act.Sidestep] = new("step out of the hook's path"),
+        [Act.LightFuse] = new("light my fuse"),
+        [Act.MendWorst] = new("mend whoever is hurt worst"),
+        [Act.MendNearest] = new("mend the nearest hurt friend"),
+        [Act.MendType] = new("mend hurt {ts}"),
+        [Act.MendSame] = new("keep mending the same friend"),
+        [Act.RaiseField] = new("raise my jamming field"),
+        [Act.LowerField] = new("lower my jamming field"),
     };
 
     public static string TypeName(UnitKind? t) => t is null ? "any enemy" : "a " + t.ToString()!.ToLowerInvariant();

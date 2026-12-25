@@ -21,7 +21,7 @@ public sealed class Matchup
         Ground.Small => (28, 18, []), _ => (48, 32, []),
     };
     // Fighters stand in front, shooters behind them.
-    static int Depth(UnitKind k) => k switch { UnitKind.Shieldbearer => 0, UnitKind.Brawler or UnitKind.Runner or UnitKind.Decoy => 1, UnitKind.Rifle => 2, _ => 3 };
+    static int Depth(UnitKind k) => k switch { UnitKind.Shieldbearer => 0, UnitKind.Brawler or UnitKind.Runner or UnitKind.Decoy or UnitKind.Keg or UnitKind.Harpooner => 1, UnitKind.Rifle => 2, _ => 3 };
 
     public LabFight Build()
     {

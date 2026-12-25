@@ -82,7 +82,7 @@ public partial class BattleView : Node3D
             if (v.Pulse > 0) _fx.Flat(Shape.Ring, v.At + new Vector3(0, .04f, 0), f.Radius * (1.3f + 1.1f * (1 - v.Pulse)), v.PulseC with { A = v.Pulse }, .3f, .7f, 1.7f);
         }
         _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { _views[id].M.Root.QueueFree(); _views.Remove(id); }
-        Topple(dt); DrawShells(b, k); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
+        Topple(dt); DrawShells(b, k); DrawAbilities(b, k); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
         _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
     }
 
@@ -99,7 +99,7 @@ public partial class BattleView : Node3D
             UnitKind.Lobber or UnitKind.Decoy => new(0, 0, v.Kick * .2f + v.Raise * .1f), UnitKind.Shieldbearer => new(0, 0, v.Raise * .15f),
             UnitKind.Runner => new(0, v.Kick * MathF.Sin(v.Kick * 6) * .6f, v.Raise * .5f - v.Kick * .4f), _ => new(0, 0, v.Raise * .95f - v.Kick * 1.15f),
         };
-        if (f.Kind == UnitKind.Shieldbearer) arm.Position = new(-.1f - v.Raise * .25f + v.Kick * .4f, .92f, .5f);
+        PoseAbility(v, f, moving, dt); if (f.Kind == UnitKind.Shieldbearer) arm.Position = new(-.1f - v.Raise * .25f + v.Kick * .4f, .92f, .5f);
     }
 
     /// <summary>Knocked-over miniatures lie on the table for a moment before they are taken away.</summary>
@@ -135,6 +135,7 @@ public partial class BattleView : Node3D
     {
         foreach (var e in f.Events) switch (e.Kind)
         {
+            case >= EvKind.Blast: PlayAbility(e, sound); break;
             case EvKind.Shot:
             {
                 _views.TryGetValue(e.Unit, out var v); var a = W(e.A, .82f); var b = W(e.B, .72f); var d = b - a; float len = d.Length(); if (len < .1f) break; d /= len; int team = v?.F.Team ?? 0; var c = team == 0 ? new Color("bfe2ff") : new Color("ffd0a0");

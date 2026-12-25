@@ -24,7 +24,7 @@ public partial class BattleScreen : Node3D
         var first = World.Units.Where(u => u.Team == 0 && (!World.StartGroups.TryGetValue(1, out var g1) || g1.Contains(u.Id))).ToList(); if (first.Count > 0) { var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); } View.Zoom = 27;
         foreach (var (g, ids) in World.StartGroups) _groups[g] = new(ids);
         if (_groups.TryGetValue(1, out var one)) Sel.UnionWith(one);
-        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
+        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(_over = new Overlay(this)); layer.AddChild(_hud = new Hud(this)); layer.AddChild(new AbilityBar(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
     }
 
     public string Report() => $"{Sc.Id} t={World.Time:0.0} winner={World.Winner} mine={World.Units.Count(u => u.Team == 0)} theirs={World.Units.Count(u => u.Team == 1)} selected={Sel.Count} packaged={World.Units.Count(u => u.Team == 0 && u.Package != null)}";
@@ -188,6 +188,7 @@ public partial class BattleScreen : Node3D
             case Key.Q: UsePackage(0); break; case Key.W: UsePackage(1); break; case Key.E: UsePackage(2); break; case Key.R: UsePackage(3); break; case Key.T: UsePackage(-1); break;
             case Key.Space: if (!Started) Begin(); else if (Replaying) Paused = !Paused; else if (Alert is { } a) { View.Focus = new(a.X, a.Y); Alert = null; } break;
             case Key.P: if (Started) { Paused = !Paused; _hud.Refresh(); } break;
+            case Key.F: UseAbility(); break;
             case Key.Tab: ShowRules = !ShowRules; break;
             case Key.F5: Retry(); break;
             case Key.Enter: if (Over) Retry(); else if (!Started) Begin(); break;

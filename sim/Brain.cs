@@ -8,13 +8,13 @@ public sealed partial class World
     {
         var near = NearestSeen(u, u.S.Sight + 2);
         if (near != null) { u.SinceEnemy = 0; u.EngagedFor += Dt; } else { u.SinceEnemy += Dt; if (u.SinceEnemy > 3) u.EngagedFor = 0; }
-        u.Aim = ShotAim.Normal;
+        u.Aim = ShotAim.Normal; if (u.Helpless) { u.RuleIndex = u.AimIndex = -1; return; }
         // Never break off a shot already being aimed, except for a dodge reflex.
         bool aiming = u.Phase == Phase.Windup;
         int keepRule = u.RuleIndex, keepAim = u.AimIndex; var keepPart = u.RulePart;
         u.RuleIndex = u.AimIndex = -1;
 
-        if (u.Package is { } p)
+        if (u.Package is { } p && !u.Jammed)
         {
             if (p.Reflexes.Count > 0 && Run(u, p.Reflexes, Part.Reflexes, aiming)) return;
             if (aiming) { (u.RuleIndex, u.AimIndex, u.RulePart) = (keepRule, keepAim, keepPart); u.Aim = _aimKeep.GetValueOrDefault(u.Id); return; }
@@ -29,6 +29,7 @@ public sealed partial class World
             }
         }
         else if (aiming) return;
+        if (OwnTrade(u)) return;
 
         switch (u.Order.Kind)
         {
@@ -105,7 +106,7 @@ public sealed partial class World
         {
             var r = rules[i]; if (!r.On) continue;
             if (r.IsAim && (aimed || aiming)) continue;
-            if (aiming && r.Do != Act.Dodge) continue;
+            if (aiming && r.Do is not (Act.Dodge or Act.Sidestep)) continue;
             bool ok = true; foreach (var c in r.When) if (!Holds(u, c, target)) { ok = false; break; }
             if (!ok) continue;
             if (r.IsAim) { var t = PickAim(u, r); if (t != null) { target = t; aimed = true; u.AimIndex = i; } continue; }
@@ -170,11 +171,12 @@ public sealed partial class World
             case Cond.FightingFor: return u.EngagedFor >= v;
             case Cond.NearWall: { var e = NearestSeen(u, 14); return e != null && Map.Blocked(u.Pos + Dir(u.Pos - e.Pos) * v, u.S.Radius); }
         }
-        return false;
+        return HoldsMore(u, c, t);
     }
 
     Unit? PickAim(Unit u, Rule r)
     {
+        if (r.Do == Act.AimCrowd) return PickCrowd(u);
         if (r.Do == Act.AimWithSquad)
         {
             Unit? top = null; int tn = 0;
@@ -272,7 +274,7 @@ public sealed partial class World
             }
             case Act.Continue: if (u.Order.Kind is OrderKind.Idle or OrderKind.Hold) return false; Walk(u); return true;
         }
-        return false;
+        return DoMore(u, r, t);
     }
 
     static Vector2 Rotate(Vector2 v, float a) { float c = MathF.Cos(a), s = MathF.Sin(a); return new(v.X * c - v.Y * s, v.X * s + v.Y * c); }
