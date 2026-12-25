@@ -77,10 +77,17 @@ public class LastTryTests
         while (w.Winner < 0 && w.Time < 60) { w.Step(); rec.Add(w); if (w.Tick == 90) { Give(w, 1, C); Give(w, 2, null, 2); Paused(); } }
         foreach (int at in new[] { 0, 1, 89, 90, 91, 200 })
         {
-            var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at]); Assert.Equal(rec.Frames[at].Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), over.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
+            var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at], w.Log); Assert.Equal(rec.Frames[at].Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), over.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
             // The fight that goes on from there can be replayed in its turn.
             for (int i = 0; i < 60; i++) over.Step(); var again = World.Rerun(s, new Tuning(), over.Log, over.Tick); Assert.Equal(over.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)), again.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Package)));
         }
+    }
+    /// <summary>The same for what the base does by itself: a plan that was started before the clock ran is running in the first picture.</summary>
+    [Fact] public void TakingOverKeepsThePlanThatRan()
+    {
+        var s = Skirmish.Make(Level.Recruit, Opening.Steady); var w = s.Build(new Tuning()); var rec = new Recording(); rec.Add(w); w.Issue(new(0, OrderKind.Idle, [], Plan: new() { Name = "Workers", Lines = { new(PlanAct.Train) { UpTo = 30 } } }, StandingOn: true)); w.Flush(); rec.Frames[^1] = Frame.Of(w);
+        while (w.Tick < 90) { if (w.Tick == 60) w.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); w.Step(); rec.Add(w); }
+        foreach (int at in new[] { 0, 1, 59, 70 }) { var over = World.Rerun(s, new Tuning(), w.Log, at); over.Repack(rec.Frames[at], w.Log); Assert.Equal("Workers", over.Bases[0].Plan?.Name); Assert.Equal(at < 60, over.Bases[0].PlanOn); }
     }
 }
 

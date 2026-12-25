@@ -204,9 +204,18 @@ public partial class BasePanel : Control
     }
     List<Unit> Idle() => W.Units.Where(u => u.Team == 0 && u.IsIdleWorker).ToList();
 
+    World? _of;
+    /// <summary>Taking over from a replay puts an earlier world in place. It has the plan that ran at that moment, and whoever came later is still to come.</summary>
+    void Settle()
+    {
+        if (ReferenceEquals(_of, W)) return; bool first = _of == null; _of = W; if (first) return; _placed.RemoveWhere(id => W.Get(id) == null);
+        var on = W.Bases[0].PlanOn ? W.Bases[0].Plan : null; _using = on == null ? -1 : Array.FindIndex(_plans, p => p?.Name == on.Name); _planFor = "?";
+        // A plan that was changed or put away since then goes by how it is now.
+        static string Lines(BuildPlan p) => string.Join("|", p.Lines.Select(l => PlanText.Describe(l) + l.On)); if (on != null && (Using is not { } now || Lines(now) != Lines(on))) Send();
+    }
     public override void _Process(double d)
     {
-        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Aim(); DrawCard(); DrawPlan(); Watch(); _planBox.Visible = !_b.Over; if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
+        Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Settle(); Aim(); DrawCard(); DrawPlan(); Watch(); _planBox.Visible = !_b.Over; if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
         foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
         bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();

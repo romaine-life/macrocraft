@@ -26,13 +26,15 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// Puts everybody on the package they have in a recorded moment. What was handed over while the clock stood still, such as the packages a retry starts with, is in
+    /// Puts everybody on the package they have in a recorded moment, and the base on the plan it had. What was handed over while the clock stood still, such as the packages a retry starts with, is in
     /// that moment already, but its orders carry the same tick, so <see cref="Rerun"/> leaves them out.
     /// </summary>
-    public void Repack(Frame was)
+    /// <param name="log">The orders of the fight the moment is from.</param>
+    public void Repack(Frame was, IReadOnlyList<(int Tick, Command Cmd)> log)
     {
         var then = was.Units.ToDictionary(u => u.Id, u => u.Package); bool Same(Package? a, Package? b) => ReferenceEquals(a, b) || a != null && b != null && a.ToJson() == b.ToJson();
         foreach (var g in Units.Where(u => then.TryGetValue(u.Id, out var p) && !Same(p, u.Package)).GroupBy(u => (u.Team, Package: then[u.Id])).ToList()) Issue(new(g.Key.Team, OrderKind.Idle, g.Select(u => u.Id).ToArray(), SetsPackage: true, Package: g.Key.Package));
+        foreach (var (tick, c) in log) if (tick == Tick && (c.Plan != null || c.Standing != null || c.StandingOn != null)) Issue(c);
         Flush();
     }
 }
