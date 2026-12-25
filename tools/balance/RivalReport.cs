@@ -107,9 +107,9 @@ public static class RivalReport
         if (mode == "score")
         {
             Console.WriteLine($"{seeds} matches each. rounds won by the player - by the rival, share of matches the player won\n");
-            foreach (var who in all) foreach (var make in Samples().SelectMany(p => new[] { (p.Name, p.Start, false, (BotSkill?)null), (p.Name, p.Start, true, null), (p.Name, p.Start, false, BotSkill.Good) }).Where((_, i) => pick < 0 || i % 3 == pick))
+            foreach (var who in all) foreach (var make in Samples().SelectMany(p => new[] { (p.Name, p.Start, false, (BotSkill?)null), (p.Name, p.Start, true, null), (p.Name, p.Start, false, BotSkill.Good) }).Where((_, i) => pick < 0 || (pick < 10 ? i % 3 == pick : i == pick - 10))) // 0 to 2: one kind of player with every package. From 10: one line of the table, counted from the top.
             {
-                int you = 0, them = 0, won = 0; for (int i = 1; i <= seeds; i++) { var m = Match(who.Id, Fixed(make.Name, make.Start, make.Item3, make.Item4), t, i); you += m.You; them += m.Them; if (m.You >= m.Goal) won++; }
+                int you = 0, them = 0, won = 0; for (int i = 1; i <= seeds; i++) { var m = Match(who.Id, Fixed(make.Name, make.Start, make.Item3, make.Item4), t, i); you += m.You; them += m.Them; if (m.You >= m.Goal) won++; if (pick >= 10) Console.WriteLine($"  match {i}: {m.You}-{m.Them}"); }
                 Console.WriteLine($"{who.Name,-6} {make.Name,-11}{(make.Item3 ? "answers" : make.Item4 != null ? "good hands" : "never changes"),-14} {(float)you / seeds:0.0} - {(float)them / seeds:0.0}   {(float)won / seeds:P0}");
             }
         }

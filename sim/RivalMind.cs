@@ -155,10 +155,10 @@ public sealed class RivalMind
     /// <summary>Left alone, their units do the same as when attacking.</summary>
     static Package Settle(Package p) { p.LeftAlone = p.Attack.Select(r => r.Clone()).ToList(); return p; }
 
-    float Came(Dictionary<UnitKind, Habit> seen) => _army.Where(seen.ContainsKey).Select(k => seen[k].Came).DefaultIfEmpty(.5f).Average();
+    float Came(Dictionary<UnitKind, Habit> seen) => _army.Where(seen.ContainsKey).Select(k => seen[k].Came).DefaultIfEmpty(Habit.Unsure).Average();
     Copied Imitate(Dictionary<UnitKind, Habit> seen, Dictionary<UnitKind, Package> theirs)
     {
-        _tell?.Invoke("working out what you do"); var packs = new Dictionary<UnitKind, Package>(); foreach (var k in _army) packs[k] = Plain(k); bool waits = Came(seen) < .2f;
+        _tell?.Invoke("working out what you do"); var packs = new Dictionary<UnitKind, Package>(); foreach (var k in _army) packs[k] = Plain(k); bool waits = Came(seen) < Habit.Waits;
         foreach (var k in _army.Where(k => !Special(k)).OrderBy(k => k))
         {
             var h = seen.GetValueOrDefault(k) ?? new(); if (h.Shots < 4) continue; bool dodge = h.Dodge > .6f; var steps = new List<Rule?> { null };
@@ -200,7 +200,7 @@ public sealed class RivalMind
             if (end.Do == Act.ShootAhead) l.Add(new(About.Shells, $"{who} aim where they expect a dodge", c => Swap(c, k, r => r.Do == Act.ShootAhead, R(Act.ShootStraight)))); else if (end.Do == Act.ShootStraight && h.Ahead >= 0) l.Add(new(About.Shells, $"{who} aim straight", c => Swap(c, k, r => r.Do == Act.ShootStraight, R(Act.ShootAhead))));
             if (h.Dodge >= 0) { bool d = p.Reflexes.Count > 0; l.Add(new(About.Shells, d ? $"{who} jump away from shells" : $"{who} rarely dodge a shell", c => { var q = c.Packs[k].Clone(); q.Reflexes.Clear(); if (!d) q.Reflexes.Add(R(Act.Dodge, C(Cond.ShellComing))); return c with { Packs = new(c.Packs) { [k] = q } }; })); }
         }
-        if (seen.Values.Any(h => h.Shots >= 4)) { if (copy.Waits) l.Add(new(About.Coming, "you wait for them to come to you", c => c with { Waits = false })); else if (Came(seen) > .35f) l.Add(new(About.Coming, "you come out to meet them", c => c with { Waits = true })); }
+        if (seen.Values.Any(h => h.Shots >= 4)) { if (copy.Waits) l.Add(new(About.Coming, "you wait for them to come to you", c => c with { Waits = false })); else if (Came(seen) > Habit.Comes) l.Add(new(About.Coming, "you come out to meet them", c => c with { Waits = true })); }
         return l;
     }
 
