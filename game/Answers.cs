@@ -18,7 +18,7 @@ public static partial class Synth
         var t = new Take(told ? .42f : .46f, 400 + (int)who * 10 + (told ? 5 : 0) + i); float q = new[] { 1f, 1.045f, .96f }[i], late = new[] { 0, .012f, -.008f }[i]; Gear(t, who, told, q, late);
         if (told) foreach (var (at, g) in new[] { (.15f + late, .8f), (.255f + late * 2, .55f) }) t.Tone(at, 150 * q, 74, 44, 34, g, .001f, .35f).Hiss(at, 260, 1500, 75, g * .55f, .002f);
         // Heavy gear is low, and low sounds drown first.
-        return t.Drive(1.1f).Done(AnswerOf(who, told) + (i == 0 ? "" : i + 1), new[] { .15f, .14f, .145f }[i] * (who is UnitKind.Brawler or UnitKind.Lobber or UnitKind.Shieldbearer ? 1.2f : 1));
+        return t.Drive(1.1f).Done(AnswerOf(who, told) + (i == 0 ? "" : i + 1), new[] { .15f, .14f, .145f }[i] * (who is UnitKind.Brawler or UnitKind.Lobber or UnitKind.Shieldbearer or UnitKind.Keg ? 1.2f : 1));
     }
 
     static void Gear(Take t, UnitKind who, bool told, float q, float late)
@@ -37,14 +37,14 @@ public static partial class Synth
             case UnitKind.Shieldbearer: t.Ring(0, 610 * q, 15, .55f).Ring(0, 1430 * q, 20, .5f).Ring(0, 2760 * q, 16, .65f).Hiss(0, 1400, 5000, 180, .7f).Tone(0, 160, 96, 40, 34, .7f, .001f, .3f); if (!told) t.Ring(.18f + late, 575 * q, 13, .5f).Ring(.18f + late, 1360 * q, 18, .4f).Ring(.18f + late, 2610 * q, 17, .5f).Hiss(.18f + late, 1400, 5000, 200, .4f); break;
             // A pick on stone.
             case UnitKind.Worker: t.Ring(0, 1750 * q, 34, .6f).Tone(0, 520, 430, 40, 50, .5f, .0008f, .4f).Hiss(0, 1500, 5200, 200, .6f); if (!told) t.Ring(.15f + late, 1680 * q, 30, .45f).Tone(.15f + late, 480, 400, 40, 50, .4f, .0008f, .4f); break;
-            // A full barrel, slapped with a flat hand, and what is in it hisses a little.
-            case UnitKind.Keg: t.Tone(0, 178 * q, 132, 30, 17, 1f, .002f, .55f).Tone(0, 415 * q, 392 * q, 20, 20, .5f, .002f).Hiss(0, 500, 1800, 90, .5f).Hiss(told ? .03f : .12f, 2600, 6800, told ? 16 : 11, .55f, .03f); if (!told) t.Tone(.15f + late, 196 * q, 147, 30, 17, .7f, .002f, .55f); break;
+            // A full barrel, slapped with a flat hand: its hoops ring, and what is in it hisses a little.
+            case UnitKind.Keg: t.Tone(0, 178 * q, 132, 30, 17, 1f, .002f, .55f).Tone(0, 415 * q, 392 * q, 20, 20, .5f, .002f).Hiss(0, 500, 1800, 90, .5f).Ring(0, 2870 * q, 18, .8f).Hiss(told ? .03f : .12f, 2600, 6800, told ? 16 : 11, .55f, .03f); if (!told) t.Tone(.15f + late, 196 * q, 147, 30, 17, .7f, .002f, .55f).Ring(.15f + late, 3130 * q, 22, .6f); break;
             // A few links of chain run through the hand.
             case UnitKind.Harpooner: { int n = told ? 4 : 7; for (int k = 0; k < n; k++) t.Ring(k * (told ? .03f : .042f) + t.R(0, .008f), (1900 + 95 * k) * q, 44, .5f - .03f * k).Hiss(k * (told ? .03f : .042f), 1800, 6000, 260, .3f); if (told) t.Ring(.005f, 900 * q, 24, .3f); break; }
             // Two little glasses that touch.
             case UnitKind.Medic: t.Tone(0, 1174.7f * q, 1174.7f * q, 0, 15, .5f, .003f, .25f).Tone(0, 3240 * q, 3240 * q, 0, 34, .12f, .002f).Hiss(0, 1800, 5000, 240, .2f).Tone(0, 587.3f * q, 587.3f * q, 0, 18, .3f, .004f, .1f); t.Tone(.11f + late, (told ? 1174.7f : 1760) * q, (told ? 1174.7f : 1760) * q, 0, 13, .5f, .003f, .25f); break;
             // A switch, and a hum that comes up behind it.
-            case UnitKind.Jammer: t.Ring(0, 1900 * q, 90, .35f).Hiss(0, 1500, 5500, 230, .6f).Brass(.02f, told ? .2f : .36f, x => 220 * q * (1 + (told ? .02f : .5f) * Ease(x / .25f)), x => Ease(x / .05f) * (1 - Ease((x - (told ? .07f : .16f)) / .13f)), .5f, 5200, .85f, 58); break;
+            case UnitKind.Jammer: t.Ring(0, 2320 * q, 32, .6f).Hiss(0, 1500, 5500, 230, .6f).Brass(.02f, told ? .2f : .36f, x => 220 * q * (1 + (told ? .02f : .5f) * Ease(x / .25f)), x => Ease(x / .05f) * (1 - Ease((x - (told ? .07f : .16f)) / .13f)), .5f, 5200, .85f, 58); break;
         }
     }
 }
