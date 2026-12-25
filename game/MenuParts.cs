@@ -18,6 +18,16 @@ public static class MenuParts
     public static float Width(Font f, string s, int size) => f.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
     /// <summary>The largest size, up to a limit, at which a line fits.</summary>
     public static int Fit(Font f, string s, float wide, int most) { while (most > 20 && Width(f, s, most) > wide) most--; return most; }
+    /// <summary>For a button with a name on it that may be longer than the button: the letters get smaller until it fits. Only a very long one still ends in dots, and then pointing at the button shows all of it.</summary>
+    public static Button Fitted(this Button b, int least = 15)
+    {
+        int most = b.GetThemeFontSize("font_size"); string tip = b.TooltipText; b.ClipText = true; b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; b.Resized += Fit; return b;
+        void Fit()
+        {
+            float room = b.Size.X - b.GetThemeStylebox("normal").GetMinimumSize().X - (b.Icon == null ? 0 : b.Icon.GetWidth() + b.GetThemeConstant("h_separation")); var f = b.GetThemeFont("font"); int size = most; while (size > least && Width(f, b.Text, size) > room) size--;
+            b.AddThemeFontSizeOverride("font_size", size); b.TooltipText = Width(f, b.Text, size) > room ? $"{b.Text}\n{tip}".TrimEnd() : tip;
+        }
+    }
     /// <summary>Window pixels for one unit of the page. Very small marks have to be whole pixels, or they blur, run together or vanish on a smaller screen.</summary>
     public static float Px(CanvasItem c) => c.GetViewport().GetFinalTransform().Scale.X * c.GetGlobalTransformWithCanvas().Scale.X is var k and > 0 ? k : 1;
 
