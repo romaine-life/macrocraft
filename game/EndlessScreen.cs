@@ -142,10 +142,13 @@ public partial class EndlessBattle : BattleScreen
     protected override void BeforeStep() { if (_spent || TookOverAt != null || Over) return; _spent = true; Run.Begin(); Profile.Save(); }
     public override void _Process(double dt) { base._Process(dt); if (_end != null) _end.Visible = !Replaying && Over; }
 
+    /// <summary>This round will not be played again, so the way back leads to the run.</summary>
+    bool Done => Over && World.Winner == 0 || TookOverAt != null || Over && Run.Over;
+    public override string? AgainSays => Done ? "Back to the run" : null;
     /// <summary>After the round: on with the run. In the middle of it, starting over costs the try, so it asks.</summary>
     public override void Retry()
     {
-        if (!Started) return; if (Over && World.Winner == 0 || TookOverAt != null || Over && Run.Over) { Main.I.Show(new EndlessScreen()); return; } if (Over) { Main.I.Fight(Sc, true); return; }
+        if (!Started) return; if (Done) { Main.I.Show(new EndlessScreen()); return; } if (Over) { Main.I.Fight(Sc, true); return; }
         bool was = Paused; Paused = true; var ask = Modal.Ask(this, "Start this round over?", Run.Over ? "This was your last try, so the run would end here." : $"That costs the try. {Left} would be left.", Run.Over ? "End the run" : "Start over", "Keep fighting", () => { if (Run.Over) Main.I.Show(new EndlessScreen()); else Main.I.Fight(Sc, true); }); ask.Closed += () => Paused = was;
     }
     static string Left => Run.Tries == 1 ? "1 try" : $"{Run.Tries} tries";

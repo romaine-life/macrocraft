@@ -39,10 +39,10 @@ public partial class PackagesScreen : CanvasLayer
 
     // ------------------------------------------------------------------ the way forward
 
-    /// <summary>Whether something was changed that the fight in progress does not know yet.</summary>
-    bool Fresh => _changed && _battle is { Started: true, Sc.CanEdit: true };
+    /// <summary>Whether something was changed that the fight in progress does not know yet, and starting over is how it gets to know. A round that counts can't be started over.</summary>
+    bool Fresh => _changed && _battle is { Started: true, Sc.CanEdit: true, AgainSays: null };
     string Says => _battle == null ? "Open this fight in the lab" : Fresh ? "Start the fight over" : "Back to the fight";
-    void Forward() { if (_battle == null) { if (EveryFightCard.On) _every.InLab(); else if (_all != null) AllRoundCard.InLab(_all.Fight()); } else if (Fresh) { var s = _battle.Sc; Shut(); Main.I.Fight(s, true); } else Shut(); }
+    void Forward() { if (_battle == null) { if (EveryFightCard.On) _every.InLab(); else if (_all != null) AllRoundCard.InLab(_all.Fight()); } else if (Fresh) { var b = _battle; Shut(); b.Retry(); } else Shut(); }
 
     // ------------------------------------------------------------------ the package at work
 
@@ -90,7 +90,7 @@ public partial class PackagesScreen : CanvasLayer
         _keys.AddChild(Ui.Label(sc.Id == Matchup.Id ? $"Keys in {sc.Title.ToLowerInvariant()}" : "Your keys", 19)); var slots = Profile.SlotsFor(sc); for (int i = 0; i < 4; i++) { int k = i; var b = Ui.Btn($"{Game.Keys.Map.Cap("package" + (i + 1))}   {slots[i]?.Name ?? "empty"}", () => PackagePicker.Open(this, $"Package on {Game.Keys.Map.Cap("package" + (k + 1))}", Profile.Stays(sc, k), slots[k], p => { Profile.SetSlot(sc, k, p); _changed = true; Choose(p ?? _now); Note(); }), 18); if (slots[i] is { } on) { b.Icon = PackageFlag.Icon(on, 24, BattleScreen.SlotTint(i)); b.Alignment = HorizontalAlignment.Left; } b.CustomMinimumSize = new(210, 0); b.ClipText = true; b.TooltipText = $"This key is for {HomeKeys.For[k]}. {Profile.Stays(sc, k)}"; _keys.AddChild(b); }
         _keys.AddChild(_note = Ui.Label("", 18, Ui.Accent, true).Fill()); Note();
     }
-    void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }
+    void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : !_battle.Started ? "Ready when you close this." : _battle.AgainSays == null ? "Takes effect when you start the fight over." : "Takes effect from the next round."; }
 
     void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
