@@ -29,6 +29,17 @@ public class FeelOfASplitSquadTests
         var w = new SquadWatch(); var t = new Tuning(); w.See(Split(1), Squad, t); int i = 2; for (; i < 40; i++) w.See(Split(i, 5, 6, 7), Squad, t); Assert.True(w.State.Losing);
         int quiet = 0; while (w.State.Losing) { Assert.True(South(w.Fires[0])); Assert.True(South(w.State.Where)); w.See(Split(i++), Squad, t); quiet++; } Assert.True(quiet > SquadWatch.HitFor * World.Rate, "It stopped losing as soon as nobody was hit, so this proves nothing.");
     }
+    [Fact] public void InAWholeGameASquadIsCountedFromItsLastFightOn()
+    {
+        // Two fell in a fight, then nobody was hit for a while, and one new man came. In a whole game the old losses no longer show, in a short fight they do.
+        var ever = new HashSet<int>(Squad); var whole = new SquadWatch { Forgets = true }; var short_ = new SquadWatch(); var t = new Tuning(); int i = 1; void See(Frame f) { whole.See(f, ever, t); short_.See(f, ever, t); }
+        Frame Without(Frame f, params int[] gone) => new() { Tick = f.Tick, Units = f.Units.Where(u => !gone.Contains(u.Id)).ToArray(), Events = f.Events };
+        for (; i < 30; i++) See(Split(i, 6, 7)); See(Without(Split(i++, 5), 6, 7)); Assert.Equal((5, 7), (whole.State.Alive, whole.State.Size)); // still in the fight they fell in
+        for (int to = i + (int)(SquadWatch.FightOver * World.Rate) + 2; i < to; i++) See(Without(Split(i), 6, 7)); Assert.Equal((5, 5), (whole.State.Alive, whole.State.Size)); Assert.Equal(1, whole.State.Health, 3); Assert.Equal((5, 7), (short_.State.Alive, short_.State.Size));
+        // Losing is measured by who is there now. After a long game it used to take a whole army of losses before the game said so.
+        for (int id = 100; id < 160; id++) ever.Add(id); for (int id = 100; id < 160; id++) { var f = Split(i++); See(new() { Tick = f.Tick, Units = [.. f.Units.Take(5), new UnitFrame { Id = id, Kind = UnitKind.Rifle, Hp = 40, MaxHp = 40, Pos = new(11, 10) }], Events = [] }); }
+        for (int to = i + (int)(SquadWatch.FightOver * World.Rate) + 2; i < to; i++) See(Without(Split(i), 6, 7)); for (int n = 0; n < 12; n++) See(Without(Split(i++, 1), 6, 7)); Assert.True(whole.State.Losing); Assert.False(short_.State.Losing);
+    }
     [Fact] public void TheThickOfACrowdIsItsBiggestClump()
     {
         Assert.Empty(SquadWatch.Thick([])); Assert.Equal(new(3, 4), Assert.Single(SquadWatch.Thick([new(3, 4)])));

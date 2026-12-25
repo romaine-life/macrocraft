@@ -123,9 +123,11 @@ public partial class BattleScreen : Node3D
     }
 
     public float CardTop => _hud.CardTop;
-    void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = new(); w.See(Now, Groups.Ever(g), World.T); } }
+    /// <summary>In a whole game soldiers keep coming, so there each squad is counted from its last fight on.</summary>
+    SquadWatch Watch() => new() { Forgets = Sc.FullBase };
+    void Look() { foreach (int g in Groups.Keys) { if (!Watches.TryGetValue(g, out var w)) Watches[g] = w = Watch(); w.See(Now, Groups.Ever(g), World.T); } }
     /// <summary>The same for a moment that was not reached step by step: every squad's state has to be read from the seconds before it.</summary>
-    void LookBack(int at) { Watches.Clear(); foreach (int g in Groups.Keys) { var w = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) w.See(Rec.Frames[i], Groups.Ever(g), World.T); } }
+    void LookBack(int at) { Watches.Clear(); foreach (int g in Groups.Keys) { var w = Watches[g] = Watch(); for (int i = Math.Max(0, at - 120); i <= at; i++) w.See(Rec.Frames[i], Groups.Ever(g), World.T); } }
     /// <summary>Whether the player can see this place: it is in the window, and not behind the squads, the orders or the rules over them.</summary>
     public bool OnScreen(V2 p)
     {

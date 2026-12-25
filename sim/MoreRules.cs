@@ -247,7 +247,7 @@ public sealed partial class World
         Unit? best = null; float bs = float.MaxValue; var aiming = r.Do == Act.AimShared ? Aiming(u) : null;
         foreach (var e in _seen[u.Team])
         {
-            if (!e.Alive || (e.S.Building && !e.Fights)) continue; float s = Gap(u, e) - (e.Id == u.Target ? 0.35f : 0); if (s >= bs) continue;
+            if (!e.Alive || (e.S.Building && !e.Fights) || FullBase && TooFar(u, e)) continue; float s = Gap(u, e) - (e.Id == u.Target ? 0.35f : 0); if (s >= bs) continue;
             if (aiming != null ? aiming[e.Id] >= r.Value : !AttacksMy(u, e, r.Type)) continue;
             bs = s; best = e;
         }

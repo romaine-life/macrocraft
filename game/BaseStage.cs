@@ -49,7 +49,7 @@ public partial class BaseStage : Node3D
 
     public override void _Process(double d)
     {
-        float dt = (float)Math.Min(d, .1); bool change = _want || _view != null && _w.Time > Until; Cover = Mathf.MoveToward(Cover, change ? 1 : 0, dt * (change ? 8 : 3)); if (change && Cover >= 1 && Ground()) SetUp(); if (_view == null) return;
+        float dt = (float)Math.Min(d, .1); bool change = _want || _view != null && _w.Time > Until; Cover = Mathf.MoveToward(Cover, change ? 1 : 0, (float)d * (change ? 8 : 3)); if (change && Cover >= 1 && Ground()) SetUp(); if (_view == null) return;
         _acc += dt * Speed; for (int i = 0; _acc >= World.Dt && i < 40; i++) { _acc -= World.Dt; _w.Step(); _a = _b; _b = Frame.Of(_w); _view.Play(_b, false); } if (_w.Tick / 10 != _dealt) { _dealt = _w.Tick / 10; Tell(); }
         var (at, zoom) = Aim(); _view.Zoom = Mathf.Lerp(_view.Zoom, zoom, 1 - MathF.Exp(-dt * 1.2f)); Shift(); _view.Focus = _view.Focus.Lerp(new(at.X, at.Y), 1 - MathF.Exp(-dt * 1.2f)); _view.Draw(_a, _b, (float)(_acc / World.Dt), dt, true);
     }

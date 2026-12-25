@@ -85,6 +85,17 @@ public class BaseTests
         rifle.Hp = 0; for (int i = 0; i < 240; i++) { if (w.Get(scout.Id) != null && w.Units.FirstOrDefault(u => u.Hiding) is { } h) scout.Pos = scout.Prev = h.Pos + new Vector2(4, 0); w.Step(); } Assert.DoesNotContain(w.Units, u => u.Hiding);
     }
 
+    [Fact] public void AnArmyAtTheirDepotDoesNotTurnRoundForSomebodyFarAway()
+    {
+        // Both of these see a rifle by their own depot, at the other end of the map. The packages used to send the whole squad after it, and once the depot in front of them was out of sight they came back, over and over.
+        foreach (var pack in new[] { Packages.Kite(), Packages.Press() })
+        {
+            var w = Skirmish.Make(new BuildPlan()).Build(new Tuning(), 1); var depot = w.Units.First(u => u.Team == 1 && u.Kind == UnitKind.Depot); foreach (var u in w.Units) if (u.Kind == UnitKind.Worker) u.Hp = 0; w.Minerals[1] = 500;
+            var men = Enumerable.Range(0, 6).Select(i => { var u = w.Spawn(UnitKind.Rifle, 0, depot.Pos + new Vector2(-12, i - 3)); u.Package = pack; return u; }).ToList(); var spy = w.Spawn(UnitKind.Rifle, 1, w.Bases[0].Home + new Vector2(10, 0)); spy.Package = new() { Name = "Only stands" }; w.Issue(new(1, OrderKind.Hold, [spy.Id]));
+            w.Issue(new(0, OrderKind.Attack, men.Select(u => u.Id).ToArray(), depot.Pos)); float full = depot.Hp; for (int i = 0; i < 12 * 30; i++) w.Step(); Assert.True(w.Sees(0, spy)); Assert.True(depot.Hp < full * .9f, $"{pack.Name}: {depot.Hp:0} of {full:0} left"); Assert.All(men, u => Assert.True(Vector2.Distance(u.Pos, depot.Pos) < 14));
+        }
+    }
+
     // ---- nothing but workers
 
     [Theory, MemberData(nameof(Enemies))] public void SixWorkersSentAcrossAtTheStartDoNotWin(Level l, Opening o)

@@ -38,7 +38,8 @@ public sealed partial class World
         {
             float them = Might(foes); bool mob = foes.TrueForAll(e => e.Kind == UnitKind.Worker); var guard = Units.FindAll(u => u.Team == team && u.Ready && u.Fights && u.Kind != UnitKind.Worker && foes.Exists(e => Gap(u, e) < 9));
             var able = Units.Where(u => u.Team == team && u.Kind == UnitKind.Worker && u.Mission == null && !u.Scouting && (u.Fending || u.Hiding || (u.Job < (foes.Count < 5 ? 4 : 6) && u.Order.Kind == OrderKind.Idle)) && NearHome(u)).OrderBy(u => u.Fending ? 0 : 1).ThenBy(u => Vector2.DistanceSquared(Prey(u).Pos, u.Pos)).ToList();
-            bool already = able.Exists(u => u.Fending); if (Might(guard) < them * T.MilitiaEnough && (mob || Might(guard.Concat(able)) >= them * (already ? 1 : T.MilitiaOdds))) foreach (var u in able) { if (Might(guard.Concat(go)) >= them * T.MilitiaEnough) break; go.Add(u); }
+            // Nobody can run from other workers. Soldiers are worth it only while the workers win easily, and then more go, so that it is over before many have died.
+            float enough = mob ? T.MilitiaEnough : T.MilitiaEnough * 1.6f; bool already = able.Exists(u => u.Fending); if (Might(guard) < them * T.MilitiaEnough && (mob || Might(guard.Concat(able)) >= them * (already ? 1 : T.MilitiaOdds))) foreach (var u in able) { if (Might(guard.Concat(go)) >= them * enough) break; go.Add(u); }
         }
         foreach (var u in Units) if (u.Team == team && u.Fending && !go.Contains(u)) { u.Fending = false; u.Order = default; u.Job = 1; }
         foreach (var u in go) { var now = u.Order.Kind == OrderKind.AttackUnit ? foes.Find(e => e.Id == u.Order.Target) : null; if (now == null || Gap(u, now) > 1.5f) { var prey = Prey(u); if (prey != now) Apply(new(team, OrderKind.AttackUnit, [u.Id], prey.Pos, prey.Id)); } u.Fending = true; }

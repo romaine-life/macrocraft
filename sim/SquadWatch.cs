@@ -19,6 +19,11 @@ public sealed class SquadWatch
     public const float Window = 4, LosingLoss = 0.14f, LosingRatio = 1.4f, HitFor = 1.2f, StayLosing = 1.5f;
     readonly Queue<(int Tick, float Lost, float Dealt)> _recent = new(); float _lost, _dealt; int _hitAt = -999, _losingAt = -999, _tick = -1;
     public SquadState State;
+    /// <summary>For whole games, where soldiers keep coming: whoever fell before the last fight no longer counts, neither for the numbers nor for what counts as losing. In a short fight every loss goes on showing.</summary>
+    public bool Forgets;
+    /// <summary>For how many seconds nobody may be hit before a fight is over.</summary>
+    public const float FightOver = 8;
+    readonly HashSet<int> _here = new(), _now = new();
     /// <summary>The places where it is being hit, the worst first. A squad that is split can be hit in two at once. They stay for as long as it is called hit or losing.</summary>
     public IReadOnlyList<Vector2> Fires => _fires;
     List<Vector2> _fires = new(); readonly List<(int Unit, Vector2 At, int Tick)> _hits = new(); readonly List<Vector2> _at = new();
@@ -37,17 +42,18 @@ public sealed class SquadWatch
         float Worth(int id, float dmg) => _kinds.TryGetValue(id, out var k) ? dmg / t[k].Hp * t[k].Cost : 0;
         _recent.Enqueue((f.Tick, lost, dealt)); _lost += lost; _dealt += dealt;
         while (_recent.Count > 0 && f.Tick - _recent.Peek().Tick > Window * World.Rate) { var (_, l, d) = _recent.Dequeue(); _lost -= l; _dealt -= d; }
-        float hp = 0; int n = 0; _at.Clear();
+        float hp = 0; int n = 0; _at.Clear(); _now.Clear();
         foreach (var u in f.Units)
         {
-            _kinds[u.Id] = u.Kind; if (!ever.Contains(u.Id)) continue; hp += u.Hp; n++; _at.Add(u.Pos); _max[u.Id] = u.MaxHp;
+            _kinds[u.Id] = u.Kind; if (!ever.Contains(u.Id)) continue; hp += u.Hp; n++; _at.Add(u.Pos); _now.Add(u.Id); _max[u.Id] = u.MaxHp;
             for (int i = 0; i < _hits.Count; i++) if (_hits[i].Unit == u.Id) _hits[i] = _hits[i] with { At = u.Pos }; // The place of a hit goes along with whoever was hit.
         }
-        float full = 0, worth = 0; foreach (int id in ever) { full += _max.GetValueOrDefault(id); if (_kinds.TryGetValue(id, out var k)) worth += t[k].Cost; }
+        if (Forgets) { _here.IntersectWith(ever); if (f.Tick - _hitAt > FightOver * World.Rate) _here.Clear(); _here.UnionWith(_now); } var count = Forgets ? _here : ever;
+        float full = 0, worth = 0; foreach (int id in count) { full += _max.GetValueOrDefault(id); if (_kinds.TryGetValue(id, out var k)) worth += t[k].Cost; }
         if (worth > 0 && _lost > worth * LosingLoss && _lost > _dealt * LosingRatio) _losingAt = f.Tick;
         // The last second of being hit counts, not the last second of the fight, so a squad that is still losing can still be found.
         bool hit = n > 0 && f.Tick - _hitAt < HitFor * World.Rate, losing = n > 0 && f.Tick - _losingAt < StayLosing * World.Rate; _hits.RemoveAll(h => h.Tick < _hitAt - HitFor * World.Rate); _fires = hit || losing ? Thick(_hits.ConvertAll(h => h.At)) : None;
-        State = new() { Alive = n, Size = ever.Count, Health = full > 0 ? hp / full : 0, Where = _fires.Count > 0 ? _fires[0] : n > 0 ? Middle(_at) : State.Where, Hit = hit, Losing = losing };
+        State = new() { Alive = n, Size = count.Count, Health = full > 0 ? hp / full : 0, Where = _fires.Count > 0 ? _fires[0] : n > 0 ? Middle(_at) : State.Where, Hit = hit, Losing = losing };
     }
     static readonly List<Vector2> None = new();
     /// <summary>How close together men are one crowd, and how far off another crowd is a place of its own.</summary>

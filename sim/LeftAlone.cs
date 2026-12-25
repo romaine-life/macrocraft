@@ -54,8 +54,11 @@ public sealed partial class World
     static bool OwnLeash(Unit u) => !u.Jammed && u.Package is { } p && p[p.AloneLikeAttack ? Part.Attack : Part.LeftAlone].Exists(r => r.On && r.Do == Act.BackToSpot && r.When.Exists(c => c.Kind == Cond.FarFromSpot));
     /// <summary>Beyond the end of the leash: this far from its post an idle unit goes after nobody. Under fire it reaches as far as it sees.</summary>
     bool OffLeash(Unit u, Unit e) => u.Posted && u.Order.Kind == OrderKind.Idle && !OwnLeash(u) && Vector2.Distance(e.Pos, u.Post) - e.S.Radius is var d && d > Notices(u) + T.IdleChase && !(Stung(u) && d <= u.S.Sight);
-    /// <summary>Left alone, a unit has no interest in anybody who is off the leash, unless it can hit them from where it stands.</summary>
-    bool TooFar(Unit u, Unit e) => OffLeash(u, e) && !CanHit(u, e);
+    /// <summary>
+    /// Left alone, a unit has no interest in anybody who is off the leash, unless it can hit them from where it stands. In a whole game nobody has any in somebody at the other end of the map, whom only friends there can see:
+    /// armies in front of a depot kept turning round for one rifle by their own base, and coming back once the depot was out of sight.
+    /// </summary>
+    bool TooFar(Unit u, Unit e) => FullBase && Gap(u, e) > u.S.Sight + 2 || OffLeash(u, e) && !CanHit(u, e);
     /// <summary>
     /// What a package does with a unit nobody commands: its Attack rules once somebody is close enough, or a list of its own. Until then (<paramref name="far"/>)
     /// only the rules that look elsewhere are read: at its spot, its base, its friends and the other squads.

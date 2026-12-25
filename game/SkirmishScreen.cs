@@ -9,7 +9,10 @@ public partial class SkirmishScreen : Control
 
     static readonly Rect2 Picture = new(BasePages.X(3), MenuScreen.Top, BasePages.Across(6), MenuScreen.BodyTall);
     readonly BaseStage _stage = new(); readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore }, _left = new() { MouseFilter = MouseFilterEnum.Ignore }, _base = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly PanelContainer _right = new(); readonly VBoxContainer _words = new();
-    readonly Label _clock = Ui.Label("", 22), _doing = Ui.Label("", 18), _note = Ui.Label("", 17, new("b4bfc7")); readonly ColorRect _dark = new() { Color = Ui.Ink, MouseFilter = MouseFilterEnum.Ignore }; Scenario _sc = null!; Button _go = null!;
+    readonly Label _clock = Ui.Label("", 22), _doing = Ui.Label("", 18), _note = Ui.Label("", 17, new("b4bfc7")); readonly ColorRect _dark = new() { Color = Ui.Ink, MouseFilter = MouseFilterEnum.Ignore };
+    // Until the table is set, which takes a busy PC some seconds, the whole ground is shown large instead of nothing.
+    Control _far = null!, _near = null!; readonly Label _where = Ui.Label("The ground: both bases, and the minerals nobody has taken yet.", 18, new("b4bfc7"));
+    Scenario _sc = null!; Button _go = null!;
 
     public override void _Ready()
     {
@@ -18,13 +21,14 @@ public partial class SkirmishScreen : Control
         this.Full(); Theme = Ui.Theme; _stage.Middle = Picture.GetCenter() - new Vector2(MenuScreen.Wide, MenuScreen.Tall) / 2; AddChild(_stage); AddChild(_page.Middle());
         _page.With(_dark.At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), new MenuFrame(Picture, MenuScreen.Bar, MenuScreen.Base).Full(), _left, _right, _base);
         BasePages.Bar(_page, "Skirmish", "A whole game. You both start with a depot and six workers.", "Destroy every depot they have before they do it to you.", ("Build plans", Keys.Map.Cap("orders"), Plans, "Read and change what your base does by itself."), ("Packages", "F4", PackagesScreen.Toggle, "Read and change how your squads fight."), ("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."), ("Main menu", "Esc", Main.I.ShowMenu, ""));
-        _page.With(_clock.At(Picture.Position.X + 24, Picture.Position.Y + 16, 200, 30), new BaseMap(_sc).At(Picture.End.X - 24 - 250, Picture.End.Y - 24 - 160, 250, 160), _doing.At(Picture.Position.X + 24, Picture.End.Y - 70, Picture.Size.X - 320, 26), _note.At(Picture.Position.X + 24, Picture.End.Y - 43, Picture.Size.X - 320, 26));
+        const float big = 620; _far = new BaseMap(_sc).At(Picture.GetCenter().X - big / 2, Picture.GetCenter().Y - big * .32f - 16, big, big * .64f); _near = new BaseMap(_sc).At(Picture.End.X - 24 - 250, Picture.End.Y - 24 - 160, 250, 160);
+        _where.HorizontalAlignment = HorizontalAlignment.Center; _page.With(_far, _where.At(Picture.Position.X, Picture.GetCenter().Y + big * .32f, Picture.Size.X, 26), _clock.At(Picture.Position.X + 24, Picture.Position.Y + 16, 200, 30), _near, _doing.At(Picture.Position.X + 24, Picture.End.Y - 70, Picture.Size.X - 320, 26), _note.At(Picture.Position.X + 24, Picture.End.Y - 43, Picture.Size.X - 320, 26));
         _right.At(BasePages.X(9), MenuScreen.Top, BasePages.Across(3), MenuScreen.BodyTall); var pad = new MarginContainer(); foreach (var m in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + m, 14); pad.AddThemeConstantOverride("margin_top", 8); pad.AddThemeConstantOverride("margin_bottom", 12); _right.AddChild(pad); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 14); pad.AddChild(v);
         _words.SizeFlagsVertical = SizeFlags.ExpandFill; _words.AddThemeConstantOverride("separation", 0); _go = MenuParts.Go(Begin, 0, 86, () => ("Start", "Enter", true, 0)); _go.SetMeta("says", "Start"); v.With(_words, _go); Build(); AddChild(new OnKeys(Build));
     }
     void Begin() => Go(_level, _opening);
     void Plans() => PlanScreen.Open(_sc, Build);
-    public override void _Process(double d) { _clock.Text = _stage.Caption.Clock; _doing.Text = _stage.Caption.Doing; _dark.Color = Ui.Ink with { A = _stage.Cover }; _clock.Modulate = _doing.Modulate = new(1, 1, 1, 1 - _stage.Cover); _go.QueueRedraw(); }
+    public override void _Process(double d) { _clock.Text = _stage.Caption.Clock; _doing.Text = _stage.Caption.Doing; _dark.Color = Ui.Ink with { A = _stage.Cover }; _far.Modulate = _where.Modulate = new(1, 1, 1, _stage.Cover); _near.Modulate = _clock.Modulate = _doing.Modulate = _note.Modulate = new(1, 1, 1, 1 - _stage.Cover); _go.QueueRedraw(); }
 
     /// <summary>What an enemy of this kind sends at you.</summary>
     static readonly Dictionary<Level, List<UnitKind>> Sends = Enum.GetValues<Level>().ToDictionary(l => l, l => Skirmish.Enemy(l, Opening.Steady).Lines.Where(x => x.Do == PlanAct.Train && x.Make.IsSoldier()).Select(x => x.Make).Distinct().OrderBy(k => (int)k).ToList());
@@ -93,7 +97,7 @@ public partial class SkirmishScreen : Control
                 var at = P(d); int team = _s.Squads.FirstOrDefault(q => q.Kind == UnitKind.Depot && new System.Numerics.Vector2(q.X, q.Y) == d)?.Team ?? -1; var c = team == 0 ? Ui.Mine : team == 1 ? Ui.Theirs : Ui.Dim with { A = .8f };
                 if (team >= 0) { DrawRect(new(at - new Vector2(6, 6), new(12, 12)), c); Name(at + new Vector2(0, -12), team == 0 ? "You" : "Them", Colors.White); } else DrawArc(at, 6, 0, MathF.Tau, 24, c, 1.6f, true);
             }
-            DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
+            foreach (var r in new Rect2[] { new(0, 0, Size.X, 2), new(0, Size.Y - 2, Size.X, 2), new(0, 0, 2, Size.Y), new(Size.X - 2, 0, 2, Size.Y) }) DrawRect(r, Ui.Line);
         }
     }
 

@@ -134,7 +134,7 @@ public sealed partial class World
         string Away(Unit x, float limit = -1) => $"{D(Gap(u, x), limit)} away"; bool can;
         switch (r.Do)
         {
-            case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99, r.Type) is { } x && TooFar(u, x) ? "too far from the spot it guards" : "none in sight" : $"the nearest is {Away(e)}"); }
+            case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99, r.Type) is { } x && TooFar(u, x) ? OffLeash(u, x) ? "too far from the spot it guards" : "too far away" : "none in sight" : $"the nearest is {Away(e)}"); }
             case Act.AimWithSquad: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is yet" : $"most are on the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
             case Act.AimFarthest: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight" : $"the farthest is {Away(e)}"); }
             case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? _seen[u.Team].Exists(x => x.Alive && !x.S.Building && !TooFar(u, x) && x.LooksHp <= u.S.Damage && Gap(u, x) <= AimReach(u)) ? "a shield covers whoever is that hurt" : "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
@@ -169,7 +169,7 @@ public sealed partial class World
             case Act.BackToSpot: { float d = Vector2.Distance(u.Pos, u.Place); return new(d >= 0.7f, d < 0.7f ? "it's there" : $"it's {D(d)} away"); }
             case Act.GetInFront: return t == null ? new(false, "it has no target") : new(t.Vel.LengthSquared() >= 1, t.Vel.LengthSquared() >= 1 ? "it is" : "it isn't going anywhere");
             case Act.AimAttackers: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is" : $"by the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
-            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? "everyone is too far from the spot it guards" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {Aiming(u)[e.Id]} of the others on it"); }
+            case Act.AimShared: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } x && TooFar(u, x) ? OffLeash(u, x) ? "everyone is too far from the spot it guards" : "everyone is too far away" : "nobody in sight is free" : $"the nearest is {Away(e)}, with {Aiming(u)[e.Id]} of the others on it"); }
             case Act.AimNearBase: return new(HasBase(u.Team), HasBase(u.Team) ? "we do" : "we don't here");
             case Act.LowerField: can = u.Kind == UnitKind.Jammer && u.FieldWanted; return new(can, can ? "it is" : u.Kind != UnitKind.Jammer ? "it has no field" : "it's down already");
             case Act.BlowHorn: return AbleHorn(u);
