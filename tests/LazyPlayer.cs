@@ -190,7 +190,8 @@ public sealed class LazyPlayer
     /// <param name="on">The squad that has to carry it, by its place in <see cref="Squads"/>, or -1 for any.</param>
     /// <param name="swaps">Whether a package may be changed later on.</param>
     /// <param name="wide">How many fights to spend: 1 is the usual, about eight thousand, and .1 is about eight hundred, for a test.</param>
-    public List<Found> Search(int fresh = 40, int with = -1, int on = -1, bool swaps = true, float wide = 1)
+    /// <param name="enough">Stop looking once a plan wins this share of two dozen tries. Above 1: look on for the very best.</param>
+    public List<Found> Search(int fresh = 40, int with = -1, int on = -1, bool swaps = true, float wide = 1, float enough = .6f)
     {
         var dice = new Random(4711); int n = Squads.Length; int Many(int x) => Math.Max(5, (int)(x * wide)); _seen.Clear(); _usual = 0; var orders = Orders().ToList(); T Any<T>(IReadOnlyList<T> l) => l[dice.Next(l.Count)];
         // Nobody changes to the package that is there already.
@@ -228,8 +229,11 @@ public sealed class LazyPlayer
         Sift(Many(60), 4, 6); int finals = Math.Min(20, Many(60)); var top = Best(finals, 6).Select(y => y.P).ToList(); if (top.Count == 0) top = Best(finals).Select(y => y.P).ToList();
         var again = Fresh(top, fresh, 100000); var last = Fresh(again.Take(3).Select(f => f.Plan).ToList(), fresh * 3, 200000); return last.Concat(again.Skip(3)).ToList();
 
-        // Once somebody wins nearly every time, looking on would only find more of the same.
-        bool Sure() { var top = Best(6).Where(y => y.Won == y.Of).ToList(); if (top.Count > 0) Try(top.Where(y => y.Of < 10).Select(y => y.P), 8); return Best(12).Exists(y => y.Of >= 10 && y.Won >= y.Of * .95f); }
+        // Once somebody wins that often, the answer is known.
+        bool Sure()
+        {
+            if (enough > 1) return false; bool Good(Tally y) => y.Won >= y.Of * enough; var top = Best(6).Where(Good).ToList(); Try(top.Where(y => y.Of < 10).Select(y => y.P), 8); Try(top.Where(y => y.Of < 24 && Good(y)).Select(y => y.P), 14); return Best(12).Exists(y => y.Of >= 22 && Good(y));
+        }
         void Grow(int times) { for (int i = 0; i < times && !Sure(); i++) { var parents = Best(Math.Min(14, Many(60))); Try(parents.SelectMany(y => Enumerable.Range(0, Many(14)).Select(_ => Change(y))).Where(May), 2); Sift(Many(40), 2, 3); } }
         IEnumerable<(Cue Cue, float When, int Of)> Cues(float secs, float step)
         {
@@ -266,6 +270,21 @@ public sealed class LazyPlayer
 
     /// <summary>The plainest orders there are, the same single one for every squad. The packages come from <paramref name="packs"/>, squad by squad.</summary>
     public List<Plan> Plainest(params int[] packs) => PlainOrders().Select(o => new Plan(packs.Select(k => o with { Pack = k }).ToArray())).ToList();
+    /// <summary>The same key and the same order for everybody: every package, and none, with no order at all, an attack click at whoever is nearest, one straight ahead, and one at what the fight is about.</summary>
+    public List<Plan> Alike()
+    {
+        var orders = new List<Job> { new(-1, Told.Nothing), new(-1, Told.Attack) }; int ahead = Marks.FindIndex(m => m.Each != null), main = Marks.FindIndex(m => m.Ours); if (ahead >= 0) orders.Add(new(-1, Told.Attack, ahead)); if (S.HasObjective && main >= 0) orders.Add(new(-1, Told.Attack, main));
+        return Enumerable.Range(-1, Packs.Count + 1).SelectMany(k => orders.Select(o => new Plan(Enumerable.Repeat(o with { Pack = k }, Squads.Length).ToArray()))).ToList();
+    }
+    /// <summary>Which package every squad has in a worked answer, by its place in <see cref="Packs"/>. They go by their rules, because a changed package often keeps its name.</summary>
+    public int[] AsIn(Solutions.Step[] steps) => Squads.Select(g => steps.FirstOrDefault(x => (x.Group == g || x.Group == 0) && x.Package != null)?.Package is { } p ? Packs.FindIndex(q => Same(p, q)) : -1).ToArray();
+    /// <summary>The packages of a worked answer that nobody hands out: what the player writes themselves.</summary>
+    public static List<Package> Edited(IEnumerable<Solutions.Step> steps, List<Package> keys)
+    {
+        var l = new List<Package>(); foreach (var p in steps.Select(x => x.Package).OfType<Package>()) if (!keys.Concat(l).Any(q => Same(p, q))) l.Add(p); return l;
+    }
+    /// <summary>Whether two packages have the same rules, whatever they are called.</summary>
+    public static bool Same(Package a, Package b) { static string Rules(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); } return Rules(a) == Rules(b); }
     public List<Job> PlainOrders()
     {
         var l = new List<Job> { new(-1, Told.Nothing), new(-1, Told.Hold), new(-1, Told.Attack) }; for (int m = 0; m < Marks.Count; m++) if (Squads.Length == 1 || !Marks[m].Name.StartsWith("where squad")) l.Add(new(-1, Told.Attack, m)); return l;

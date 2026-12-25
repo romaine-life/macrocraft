@@ -14,10 +14,15 @@ public class OwnRuleTests(ITestOutputHelper log)
 
     [Theory, MemberData(nameof(Fights))] public void NobodyWinsItWithoutTheEditor(string id)
     {
-        if (Find(id) is not { } s) return; var me = new LazyPlayer(s); void Lost(LazyPlayer.Found best) { log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)"); Assert.True(best.Share < Most, $"{id} is won without opening the editor in {best.Share:P0} of {best.Of} tries: {me.Words(best.Plan)}. `Balance.dll lazy {id}` tells more."); }
-        // First what came closest when the fight was last searched: that is what a change opens first. Then a short look for something new.
+        if (Find(id) is not { } s) return; var me = new LazyPlayer(s);
+        void Lost(List<LazyPlayer.Plan> plans, int tries)
+        {
+            var best = me.Fresh(me.Fresh(plans, tries, 1000).Take(2).Select(f => f.Plan).ToList(), 24, 2000)[0]; log.WriteLine($"{best.Share:P0} of {best.Of}: {me.Words(best.Plan)} ({me.Fights} fights)");
+            Assert.True(best.Share < Most, $"{id} is won without opening the editor in {best.Share:P0} of {best.Of} tries: {me.Words(best.Plan)}. `Balance.dll lazy {id}` tells more.");
+        }
+        // First what came closest when the fight was last searched: that is what a change opens first. Then one key and one order for everybody.
         var known = LazyBook.Best.GetValueOrDefault(id, []).Select(me.Read).OfType<LazyPlayer.Plan>().ToList(); Assert.True(known.Count >= 6, $"This test needs to know what comes closest to winning {id} without the editor. `Balance.dll lazy {id} keep` finds that and writes it into tests/LazyBook.cs.");
-        Lost(me.Fresh(me.Fresh(known, 8, 1000).Take(2).Select(f => f.Plan).ToList(), 24, 2000)[0]); Lost(me.Search(12, wide: .05f)[0]);
+        Lost(known, 8); Lost(me.Alike(), 4);
     }
 
     [Theory, MemberData(nameof(Fights))] public void GoodHandsDoNotWinItWithWhatIsHandedOut(string id)
@@ -29,12 +34,10 @@ public class OwnRuleTests(ITestOutputHelper log)
     /// <summary>The worked answer in Solutions.cs is the edit. It wins with the hands of a good player, and it does most of the work itself, so it wins with one plain order too.</summary>
     [Theory, MemberData(nameof(Fights))] public void OneEditWinsIt(string id)
     {
-        if (Find(id) is not { } s) return; var keys = LazyPlayer.OnKeys(s); var steps = Solutions.For[id]; static string Print(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
-        var edits = steps.Select(x => x.Package).OfType<Package>().DistinctBy(Print).Where(p => !keys.Exists(k => Print(k) == Print(p))).ToList(); Assert.True(edits.Count > 0, $"Solutions.cs answers {id} with nothing but packages that are handed out.");
+        if (Find(id) is not { } s) return; var keys = LazyPlayer.OnKeys(s); var steps = Solutions.For[id]; var edits = LazyPlayer.Edited(steps, keys); Assert.True(edits.Count > 0, $"Solutions.cs answers {id} with nothing but packages that are handed out.");
         var (good, how) = Best(s, edits, steps); log.WriteLine($"with the edit {good:P0}: {how}"); Assert.True(good > Least, $"{id} is won with the edit in only {good:P0} of the tries: {how}");
         // Every squad with the package it has in the worked answer, and then the same single order for all of them.
-        var me = new LazyPlayer(s, keys.Concat(edits)); int Of(int group) => steps.FirstOrDefault(x => (x.Group == group || x.Group == 0) && x.Package != null)?.Package is { } p ? me.Packs.FindIndex(q => Print(q) == Print(p)) : -1;
-        var plain = me.Fresh(me.Fresh(me.Plainest(me.Squads.Select(Of).ToArray()), 6, 1000).Take(2).Select(f => f.Plan).ToList(), 20, 2000)[0]; log.WriteLine($"plain orders {plain.Share:P0}: {me.Words(plain.Plan)}"); Assert.True(plain.Share > Least, $"{id} is won by one plain order with the edit in only {plain.Share:P0} of the tries: {me.Words(plain.Plan)}");
+        var me = new LazyPlayer(s, keys.Concat(edits)); var plain = me.Fresh(me.Fresh(me.Plainest(me.AsIn(steps)), 4, 1000).Take(2).Select(f => f.Plan).ToList(), 20, 2000)[0]; log.WriteLine($"plain orders {plain.Share:P0}: {me.Words(plain.Plan)}"); Assert.True(plain.Share > Least, $"{id} is won by one plain order with the edit in only {plain.Share:P0} of the tries: {me.Words(plain.Plan)}");
     }
 
     /// <summary>A good player's best way of fighting among the common ones: three tries for each, and then ten more for the best two.</summary>

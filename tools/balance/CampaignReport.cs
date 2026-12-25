@@ -59,13 +59,15 @@ public static class CampaignReport
     /// <summary>The verdict on a fight that asks for a rule of the player's own. The rule is the worked answer in tests/Solutions.cs.</summary>
     static (bool Ok, string Why, string More) OwnRule(Scenario s, Tuning t, int seeds, Runner.Practised hand, Runner.Practised given, Runner.Practised casualGiven, Runner.Practised edited, Scenario offered)
     {
-        var keys = LazyPlayer.OnKeys(s); var edits = Solutions.For.GetValueOrDefault(s.Id, []).Select(x => x.Package).OfType<Package>().Where(p => !keys.Exists(k => string.Join("|", Genes.Words(k, "")) == string.Join("|", Genes.Words(p, "")))).ToList();
+        var keys = LazyPlayer.OnKeys(s); var steps = Solutions.For.GetValueOrDefault(s.Id, []); var edits = LazyPlayer.Edited(steps, keys);
         if (edits.Count == 0) return (false, "FAIL: tests/Solutions.cs has no edited package for it", $"{s.Id}: tests/Solutions.cs has no edited package for it.");
         var lazy = new LazyPlayer(s, keys); var best = lazy.Search(Math.Min(seeds, 40))[0]; var casual = Runner.Practise(offered, t, BotSkill.Casual, true, seeds, from: edited.Liked);
-        var plain = edits.Select(e => { var me = new LazyPlayer(s, keys.Append(e)); var f = me.Search(Math.Min(seeds, 40), keys.Count, swaps: false, wide: .5f)[0]; return (f.Share, Words: me.Words(f.Plan)); }).MaxBy(x => x.Share);
+        // The packages as in the worked answer and one plain order for everybody. Only if that is not enough, plain orders squad by squad.
+        var me = new LazyPlayer(s, keys.Concat(edits)); var plain = me.Fresh(me.Fresh(me.Plainest(me.AsIn(steps)), 10, 600000).Take(3).Select(f => f.Plan).ToList(), 40, 700000)[0]; string words = "the same plain order for everybody " + $"{plain.Share:P0}", how = me.Words(plain.Plan); float most = plain.Share;
+        if (most < LazyReport.WithEdit) { for (int i = 0; i < edits.Count; i++) { var f = me.Search(Math.Min(seeds, 40), keys.Count + i, swaps: false, wide: .5f, enough: .9f)[0]; if (f.Share > most) (most, how) = (f.Share, me.Words(f.Plan)); } words += $", plain orders squad by squad {most:P0}"; }
         var wrong = new List<string>(); if (hand.Wins >= HandMax) wrong.Add("won by hand"); if (best.Share >= HandMax) wrong.Add("won without the editor"); if (MathF.Max(given.Wins, casualGiven.Wins) >= HandMax) wrong.Add("won with what is handed out");
         if (edited.Wins <= PackageMin) wrong.Add("the edit does not win enough"); if (casual.Wins <= PackageMin) wrong.Add("the edit does not win enough for a casual player");
-        string more = $"{s.Id}\n  by hand {hand.Wins:P0}, with everything handed out {given.Wins:P0} (casual {casualGiven.Wins:P0})\n  without the editor {best.Share:P0}: {lazy.Words(best.Plan)}\n  with the edit: good {edited.Wins:P0}, casual {casual.Wins:P0}, plain orders {plain.Share:P0} (aim for about {LazyReport.WithEdit:P0}): {plain.Words}";
-        return (wrong.Count == 0, wrong.Count > 0 ? "FAIL: " + string.Join(", ", wrong) : plain.Share < LazyReport.WithEdit - .05f ? $"PASS, but plain orders win only {plain.Share:P0} with the edit" : "PASS", more);
+        string more = $"{s.Id}\n  by hand {hand.Wins:P0}, with everything handed out {given.Wins:P0} (casual {casualGiven.Wins:P0})\n  without the editor {best.Share:P0}: {lazy.Words(best.Plan)}\n  with the edit: good {edited.Wins:P0}, casual {casual.Wins:P0}, {words} (aim for about {LazyReport.WithEdit:P0}): {how}";
+        return (wrong.Count == 0, wrong.Count > 0 ? "FAIL: " + string.Join(", ", wrong) : plain.Share < LazyReport.WithEdit - .05f ? $"PASS, but one plain order for everybody wins only {plain.Share:P0} with the edit" : "PASS", more);
     }
 }
