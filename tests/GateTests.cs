@@ -8,6 +8,8 @@ public class GateTests
         var s = new Scenario { Width = 50, Height = 30, Gates = [new(0, 10, 2, 10)], LetPast = spare }; foreach (var q in squads) s.Squads.Add(q); return s.Build(new Tuning());
     }
     static void Run(World w, float seconds) { for (int i = 0; i < seconds * World.Rate && w.Winner < 0; i++) w.Step(); }
+    /// <summary>The world going on although the fight has been decided, as it does on screen.</summary>
+    static void GoOn(World w, float seconds) { Assert.True(w.Winner >= 0); for (int i = 0; i < seconds * World.Rate; i++) w.Step(); }
     /// <summary>Decoys cannot win a fight on their own, so somebody real has to be on the map.</summary>
     static Squad FarOff() => new(1, UnitKind.Rifle, 1, 48, 28);
     static Squad Bystander() => new(0, UnitKind.Rifle, 1, 45, 3);
@@ -62,10 +64,24 @@ public class GateTests
         Assert.True(one || w.GotAway[1] == 2); var s = Story.Of(rec, w.T, w.Winner); w.TellGoal(s); Assert.StartsWith("2 runners got through the gate, the last at 0:0", s.Lines[0]); Assert.Contains("away.", s.Lines[0]);
     }
 
+    [Fact] public void WhatHappensAfterTheEndDoesNotCount()
+    {
+        // Six of them, a little apart. The world goes on for a while after the second has lost the fight for us, and the rest walk through as well.
+        var w = Road(1, Bystander(), Raiders(1), new Squad(1, UnitKind.Runner, 1, 26, 15) { Attack = new(1, 15), Package = Packages.Raider() }, new Squad(1, UnitKind.Runner, 4, 32, 15) { Attack = new(1, 15), Package = Packages.Raider() }); var rec = new Recording(); rec.Add(w);
+        while (w.Winner < 0) { w.Step(); rec.Add(w); } int then = w.Through.Count; string line = w.GoalText(), told = Tell(); Assert.Equal($"{then} through the gate", line); Assert.InRange(then, 2, 5);
+        GoOn(w, 4); Assert.True(w.Through.Count > then, "nobody else came through"); Assert.Equal(line, w.GoalText()); Assert.Equal(told, Tell());
+        string Tell() { var s = Story.Of(rec, w.T, w.Winner); w.TellGoal(s); return s.Lines[0]; }
+    }
+
     [Fact] public void AShortClockIsOnScreenAndInTheStory()
     {
         var s = new Scenario { TimeLimit = 8, Squads = { new(0, UnitKind.Rifle, 2, 8, 15), new(1, UnitKind.Rifle, 2, 40, 15) { Package = new() } } }; var w = s.Build(new Tuning()); Assert.Equal("Beat them all before time runs out. 0:08 left", w.GoalText());
         var rec = new Recording(); rec.Add(w); while (w.Winner < 0) { w.Step(); rec.Add(w); } Assert.Equal(1, w.Winner); var t = Story.Of(rec, w.T, w.Winner); w.TellGoal(t); Assert.Contains("Time ran out", t.Lines[0]);
+        Assert.Equal("Time ran out", w.GoalText()); GoOn(w, 2); Assert.Equal("Time ran out", w.GoalText()); Assert.True(w.GoalAtRisk);
+        // Won with time to spare: the line says how much, and stays that way.
+        w = s.Build(new Tuning()); Run(w, 3); foreach (var u in w.Units) if (u.Team == 1) u.Hp = 0; w.Step(); Assert.Equal(0, w.Winner); Assert.Equal("All beaten with 0:05 to spare", w.GoalText()); GoOn(w, 4); Assert.Equal("All beaten with 0:05 to spare", w.GoalText()); Assert.False(w.GoalAtRisk);
+        // Beaten before the time was up: the clock had nothing to do with it.
+        w = s.Build(new Tuning()); Run(w, 3); foreach (var u in w.Units) if (u.Team == 0) u.Hp = 0; w.Step(); Assert.Equal(1, w.Winner); Assert.Equal("", w.GoalText());
         s.TimeLimit = 240; Assert.Equal("", s.Build(new Tuning()).GoalText());
     }
 

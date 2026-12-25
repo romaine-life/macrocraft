@@ -141,12 +141,12 @@ public sealed partial class World
             if (_runaways) { int left = Walking(1) + StillToCome(1, q => q.March != null); return $"{left} {(left == 1 ? g.One : g.Many)} left. {(spare <= 0 ? "No more may get away" : $"{spare} may still get away")}"; }
             if (_hasTargets) return $"Destroy the {g.One}. {Clock(TimeLimit - Time)} left";
         }
-        if (Protect != 0 && SurviveFor > 0) return $"Keep the {GetAny(Protect)?.S.Name.ToLowerInvariant() ?? "depot"} standing for {Clock(SurviveFor - Time)}";
-        return SurviveFor > 0 ? $"Hold out for {Clock(SurviveFor - Time)}" : HurryLine();
+        if (Protect != 0 && SurviveFor > 0) return $"Keep the {GetAny(Protect)?.S.Name.ToLowerInvariant() ?? "depot"} standing for {Clock(SurviveFor - Counted)}";
+        return SurviveFor > 0 ? $"Hold out for {Clock(SurviveFor - Counted)}" : HurryLine();
     }
 
     /// <summary>The goal is close to being lost, so its line should stand out.</summary>
-    public bool GoalAtRisk => Hurry && TimeLimit - Time < 8 || _goal is { } g && (g.Holds ? SpareSeconds < 8 || (!Held && Tick > 0) : g.Gates.Length > 0 || _runaways ? GotAway[1] >= g.LetPast && GotAway[1] > 0 : _hasTargets ? TimeLimit - Time < 15 : g.BringHome > 0 && Units.Any(u => u.Team == 0 && _march.ContainsKey(u.Id) && u.HpShare < .4f));
+    public bool GoalAtRisk => Hurry && Winner != 0 && TimeLimit - Counted < 8 || _goal is { } g && (g.Holds ? SpareSeconds < 8 || (!Held && Tick > 0) : g.Gates.Length > 0 || _runaways ? GotAway[1] >= g.LetPast && GotAway[1] > 0 : _hasTargets ? TimeLimit - Time < 15 : g.BringHome > 0 && Units.Any(u => u.Team == 0 && _march.ContainsKey(u.Id) && u.HpShare < .4f));
 
     /// <summary>Puts how the goal went first in the story of the fight, in place of the usual line about time running out.</summary>
     public void TellGoal(Story s)
