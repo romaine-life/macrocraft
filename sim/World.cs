@@ -159,6 +159,7 @@ public sealed partial class World
         foreach (var u in us)
         {
             if (u.S.Building) { if (c.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) u.Rally = c.Point; continue; }
+            u.Hiding = u.Scouting = false; // Whoever is told to do something is done running away and looking around.
             var o = new Order { Kind = c.Kind, Target = c.Target, Group = group, Loop = c.Loop, Spot = SpotOf(c), Point = c.Point };
             if (places.Length > 0) { o.Point = places[at++]; o.Spot = spot; if (walkers.Count > 1) o.Way = way; }
             var back = o; if (c.Loop) { back.Point = back.Spot = Leaves(u); back.Way = default; }

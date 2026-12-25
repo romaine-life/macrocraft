@@ -63,7 +63,7 @@ public sealed partial class World
     /// <summary>Reads the plan from the top. The first line that is due gets the money, or holds on to it until there is enough.</summary>
     void RunPlan(int team)
     {
-        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) { if (FullBase && Tick % 45 == 0) ComeBack(team); return; } if (s.States.Length != s.Plan.Lines.Count) s.States = new LineState[s.Plan.Lines.Count];
+        var s = Bases[team]; if (s.Plan == null || !s.PlanOn) { if (Tick % 45 == 0) ComeBack(team); return; } if (s.States.Length != s.Plan.Lines.Count) s.States = new LineState[s.Plan.Lines.Count];
         bool spent = false; int ordered = 0;
         for (int i = 0; i < s.Plan.Lines.Count; i++)
         {
@@ -80,10 +80,9 @@ public sealed partial class World
                 case PlanAct.March: case PlanAct.Raid: case PlanAct.BringHome: if ((ordered & 1 << l.Squad) == 0) { ordered |= 1 << l.Squad; SendSquad(team, l); } break;
             }
         }
-        if (!FullBase) return;
-        if (Tick % 45 == 0) ComeBack(team);
+        if (Tick % 45 == 0) ComeBack(team); if (!FullBase) return;
         // Someone has to finish what a dead or distracted worker left behind.
-        if (Tick % 30 == 0) foreach (var b in Units) if (b.Team == team && b.S.Building && !b.Ready && !Units.Any(w => w.Site == b.Id && w.Job == 5) && SpareWorker(team, b.Pos) is { } spare) { spare.Site = b.Id; spare.Job = 5; break; }
+        if (Tick % 30 == 0) foreach (var b in Units) if (b.Team == team && b.S.Building && !b.Ready && !Units.Any(w => w.Site == b.Id && w.Job == 5) && SpareWorker(team, b.Pos) is { } spare) { spare.Site = b.Id; spare.Job = 5; spare.ByHand = false; break; }
         if (Tick % 45 == 0) { KeepMarching(team); StandReady(team); }
     }
 
@@ -129,11 +128,11 @@ public sealed partial class World
     LineState Scout(int team, int line)
     {
         var s = Bases[team]; if (s.Scouted.Contains(line)) return LineState.Done; if (Tick - s.ScoutLeft < 90 * Rate) { s.Scouted.Add(line); return LineState.Done; } if (SpareWorker(team, s.Front) is not { } w) return LineState.Busy;
-        var them = Bases[1 - team].Home; var out_ = Dir(new Vector2(Map.Width, Map.Height) / 2 - them); s.Scouted.Add(line); s.ScoutLeft = Tick; Drop(w); w.Job = 0; w.Scouting = true; bool first = true;
+        var them = Bases[1 - team].Home; var out_ = Dir(new Vector2(Map.Width, Map.Height) / 2 - them); s.Scouted.Add(line); s.ScoutLeft = Tick; Drop(w); w.Job = 0; bool first = true;
         // To the edge of the main base first, since a rush shows there, then past the place where a second depot would go.
         var next = BaseSites.Where(p => Vector2.Distance(p, them) > 5).OrderBy(p => Walk(them, p)).FirstOrDefault(them);
         foreach (var p in new[] { them + out_ * 9, them + Rotate(out_, .9f) * 9, them + out_ * 9, next + Dir(new Vector2(Map.Width, Map.Height) / 2 - next) * 6, s.Home + Dir(s.Front - s.Home) * 3 }) { Apply(new(team, OrderKind.Move, [w.Id], Map.PushOut(p, w.S.Radius), Queue: !first)); first = false; }
-        return LineState.Active;
+        w.Scouting = true; return LineState.Active;
     }
 
     /// <summary>Workers with an enemy close by drop everything and run to the farthest corner of home.</summary>
@@ -141,7 +140,7 @@ public sealed partial class World
     {
         foreach (var w in Units)
         {
-            if (w.Team != team || w.Kind != UnitKind.Worker || w.Hiding || w.Order.Kind != OrderKind.Idle) continue; var foe = NearestSeen(w, 7, null, true); if (foe == null || foe.Kind == UnitKind.Worker) continue;
+            if (w.Team != team || w.Kind != UnitKind.Worker || w.Hiding || w.Order.Kind != OrderKind.Idle || (w.Job >= 4 && w.ByHand)) continue; var foe = NearestSeen(w, 7, null, true); if (foe == null || foe.Kind == UnitKind.Worker) continue;
             Unit? safe = null; foreach (var d in Units) if (d.Team == team && d.Kind == UnitKind.Depot && d.Ready && Vector2.Distance(d.Pos, foe.Pos) > 14 && (safe == null || Vector2.Distance(d.Pos, w.Pos) < Vector2.Distance(safe.Pos, w.Pos))) safe = d;
             var to = safe?.Pos ?? w.Pos + Away(w) * 9; if (w.Job >= 4) Drop(w); w.Job = 0; w.Hiding = true; w.Order = new() { Kind = OrderKind.Move, Point = Map.PushOut(to, w.S.Radius) };
         }

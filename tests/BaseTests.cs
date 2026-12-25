@@ -105,6 +105,24 @@ public class BaseTests
         foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1); Assert.Contains(w.Units, u => u.Hiding); w.Issue(new(0, OrderKind.Idle, [], StandingOn: false)); foe.Hp = 0; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);
     }
 
+    /// <summary>Six workers that have just run from a brawler at their minerals, with a plan that tells them to.</summary>
+    static (World W, Unit Foe, List<Unit> Hiding) Scared(float money = 0) { var w = Planned(money, new PlanLine(PlanAct.HideWorkers)); var foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 1.5f); var all = w.Units.Where(u => u.Hiding).ToList(); Assert.True(all.Count >= 4); return (w, foe, all); }
+    [Fact] public void WorkersComeOutOfHidingInAFightWithoutAWholeBaseToo()
+    {
+        var s = Campaign.All.First(x => x.Id == "home-fire"); var w = new Scenario { Width = s.Width, Height = s.Height, Minerals = s.Minerals, SurviveFor = 90, Economy = true, Squads = { new(0, UnitKind.Depot, 1, 8, 21), new(0, UnitKind.Worker, 6, 11, 21) } }.Build(new Tuning()); w.SetPlan(0, new() { Lines = { new(PlanAct.HideWorkers) } }); Assert.False(w.FullBase);
+        var foe = w.Spawn(UnitKind.Brawler, 1, w.MineralNodes[0] + new Vector2(2, 0)); Run(w, 3); Assert.Contains(w.Units, u => u.Hiding); foe.Hp = 0; w.MoreComing = true; Run(w, 12); Assert.DoesNotContain(w.Units, u => u.Hiding); Assert.DoesNotContain(w.Units, u => u.Team == 0 && u.IsIdleWorker);
+    }
+    [Fact] public void AHidingWorkerDoesWhatItIsTold()
+    {
+        var (w, foe, all) = Scared(150); var spot = new Vector2(13, 16); w.Issue(new(0, OrderKind.Move, [all[0].Id], spot)); w.Issue(new(0, OrderKind.Move, [all[1].Id], spot, Queue: true)); w.Issue(new(0, OrderKind.Idle, [all[2].Id], w.FindSpot(UnitKind.Barracks, 0, Macrocraft.Sim.Place.NearHome)!.Value, Build: UnitKind.Barracks)); w.Step(); foe.Hp = 0;
+        Run(w, 25); Assert.All(all.Take(2), u => Assert.True(Vector2.Distance(u.Pos, spot) < 3, u.Pos.ToString())); Run(w, 15); Assert.True(w.Has(UnitKind.Barracks, 0)); Assert.Empty(w.Bases[0].Plots); Assert.Equal(1, w.CountOf(UnitKind.Barracks, 0));
+    }
+    [Fact] public void AScoutThatIsToldToBuildAndThenSentElsewhereGivesTheMoneyBack()
+    {
+        var w = Planned(300, new PlanLine(PlanAct.Scout)); Run(w, 5); var u = w.Units.Single(x => x.Scouting); w.Issue(new(0, OrderKind.Idle, [u.Id], u.Pos + new Vector2(4, 0), Build: UnitKind.Tower)); w.Step(); Assert.Equal(1, w.CountOf(UnitKind.Tower, 0)); Assert.Equal(100, w.Bases[0].Spent);
+        w.Issue(new(0, OrderKind.Move, [u.Id], u.Pos + new Vector2(-6, 0))); Run(w, 1); Assert.Equal(0, w.CountOf(UnitKind.Tower, 0)); Assert.Equal(0, w.Bases[0].Spent);
+    }
+
     static IEnumerable<BuildPlan> Shipped() => Skirmish.ForPlayer().Concat(Enum.GetValues<Level>().SelectMany(l => Enum.GetValues<Opening>().Select(o => Skirmish.Enemy(l, o))));
     [Fact] public void PlansSurviveSaving() { foreach (var p in Shipped()) { var q = BuildPlan.FromJson(p.ToJson()); Assert.Equal(p.Name, q.Name); Assert.Equal(p.Lines.Select(PlanText.Describe), q.Lines.Select(PlanText.Describe)); } }
     [Fact] public void EveryPieceHasWords()

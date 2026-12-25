@@ -19,6 +19,8 @@ public sealed partial class Unit
 {
     // A worker's job: 0 none, 1 to the minerals, 2 mining, 3 carrying home, 4 on the way to build, 5 building.
     public int Node = -1, Site; public Plot? Plot; public bool Hiding, Scouting;
+    /// <summary>The building it is busy with was ordered by hand, so no line of a plan calls it away.</summary>
+    public bool ByHand;
     public bool IsIdleWorker => Kind == UnitKind.Worker && Job == 0 && Order.Kind == OrderKind.Idle && !Hiding;
     /// <summary>Seconds of work left before a building is finished. Zero means it is ready.</summary>
     public float BuildLeft; public bool Ready => BuildLeft <= 0;
@@ -119,7 +121,7 @@ public sealed partial class World
         if (c.Build is { } what)
         {
             Unit? w = null; float bd = float.MaxValue; foreach (int id in c.Units) if (Get(id) is { Kind: UnitKind.Worker } u && u.Team == c.Team) { float d = Vector2.Distance(u.Pos, c.Point) + (u.Job >= 4 ? 100 : 0); if (d < bd) { bd = d; w = u; } }
-            w ??= SpareWorker(c.Team, c.Point); if (w != null) StartPlot(w, what, c.Point); return true;
+            w ??= SpareWorker(c.Team, c.Point); if (w != null && StartPlot(w, what, c.Point)) w.ByHand = true; return true;
         }
         if (c.Cancel || c.Overtime || c.Learn != null)
         {
@@ -191,7 +193,7 @@ public sealed partial class World
     {
         if (!FullBase || !Buildings.Contains(k) || Minerals[w.Team] < T[k].Cost || !CanPlace(k, w.Team, at)) return false;
         if (k == UnitKind.Workshop && !Has(UnitKind.Barracks, w.Team)) return false;
-        Drop(w); Pay(w.Team, T[k].Cost); w.Plot = new() { Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(w.Plot); w.Order = default; w.Queue.Clear(); w.Job = 4; return true;
+        Drop(w); Pay(w.Team, T[k].Cost); w.Plot = new() { Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(w.Plot); w.Order = default; w.Queue.Clear(); w.Job = 4; w.Hiding = w.Scouting = w.ByHand = false; return true;
     }
     public bool Has(UnitKind k, int team) { foreach (var u in Units) if (u.Team == team && u.Kind == k && u.Ready) return true; return false; }
 
@@ -296,7 +298,7 @@ public sealed partial class World
     void PutToWork(Unit u, Vector2 at)
     {
         FindDepots(); for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { Drop(u); u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
-        foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { Drop(u); u.Order = default; u.Site = b.Id; u.Job = 5; return; }
+        foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { Drop(u); u.Order = default; u.Site = b.Id; u.Job = 5; u.ByHand = true; return; }
     }
 
     /// <summary>Every depot of both sides, finished or not, so that workers need not go through everybody to find theirs. Brought up to date before anyone asks.</summary>
