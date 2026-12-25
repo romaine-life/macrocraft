@@ -36,23 +36,24 @@ public static class MarkArt
     public static string Count(IReadOnlyList<Scenario> fights) { var (got, of) = Profile.MarkCount(fights); return of == 0 ? "" : $"{got} of {of} marks"; }
 }
 
-/// <summary>A row for each mark of a won fight, in the same two columns as the facts above it: "Win again", then its sign, its name and what it asks for. Once it is earned the row says "Won again" and has a tick.</summary>
-public partial class MasteryRows : VBoxContainer
+/// <summary>
+/// One row beside a won fight, in the same two columns as the facts above it: "Win again", and the next mark that is not earned yet. Never the whole list: one more thing to try is an invitation, and three are chores.
+/// Once all of them are earned it says "Won again" and names them, with a tick.
+/// </summary>
+public partial class MasteryRow : HBoxContainer
 {
-    public const string About = "Marks: other ways to win this fight. Each asks for a different skill, and stays yours once earned.";
+    public const string What = "Marks: other ways to win a fight, each for another skill.";
     /// <summary>Marks are for going back, so nothing is said of them before the first win.</summary>
     public static bool Any(Scenario s) => Profile.I.Won.Contains(s.Id) && Mastery.Of(s).Count > 0;
-    public MasteryRows(Scenario s)
+    static List<MarkGoal> Left(Scenario s) => Mastery.Of(s).Where(g => !Profile.Has(s, g.Mark)).ToList();
+    /// <summary>What to say while the mouse rests on it. A mark can be earned in any order, so the others are named here.</summary>
+    public static string About(Scenario s) { var more = Left(s).Skip(1).Select(g => Mastery.Name(g.Mark)).ToList(); return What + (more.Count == 0 ? " Once earned, they stay yours." : $" This fight also has {string.Join(" and ", more)}."); }
+    public MasteryRow(Scenario s)
     {
-        MouseFilter = MouseFilterEnum.Pass; AddThemeConstantOverride("separation", 5); foreach (var g in Mastery.Of(s))
-        {
-            bool got = Profile.Has(s, g.Mark); var l = Ui.Label(got ? "Won again" : "Win again", 17, MenuParts.Shut); l.CustomMinimumSize = new(92, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            var sign = new Control { CustomMinimumSize = new(21, 23), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore }; sign.Draw += () => MarkArt.Paint(sign, g.Mark, new(7, 13), 6.5f, got ? MarkArt.Lit : MenuParts.Shut);
-            var t = Ui.Label($"{Mastery.Name(g.Mark)}. {Mastery.Asks(g, s)}.", 17, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); var r = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass }; r.AddThemeConstantOverride("separation", 0); r.With(l, sign, t);
-            if (got) { var tick = new Control { CustomMinimumSize = new(18, 23), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore }; tick.Draw += () => IconBtn.Paint(tick, Glyph.Tick, new(10, 12), 5.5f, Ui.Good); r.AddChild(tick); }
-            AddChild(r);
-        }
+        MouseFilter = MouseFilterEnum.Pass; AddThemeConstantOverride("separation", 0); var left = Left(s); bool done = left.Count == 0; var l = Ui.Label(done ? "Won again" : "Win again", 17, MenuParts.Shut); l.CustomMinimumSize = new(92, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin; AddChild(l);
+        AddChild(Sign(c => { if (done) IconBtn.Paint(c, Glyph.Tick, new(8, 12), 5.5f, Ui.Good); else MarkArt.Paint(c, left[0].Mark, new(7, 13), 6.5f, MenuParts.Shut); })); var t = Ui.Label(done ? string.Join(", ", Mastery.Of(s).Select(g => Mastery.Name(g.Mark))) : $"{Mastery.Name(left[0].Mark)}. {Mastery.Asks(left[0], s)}.", 17, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); AddChild(t);
     }
+    static Control Sign(Action<Control> paint) { var c = new Control { CustomMinimumSize = new(21, 23), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore }; c.Draw += () => paint(c); return c; }
 }
 
 /// <summary>
@@ -62,7 +63,7 @@ public partial class MasteryRows : VBoxContainer
 public partial class MarkCard : Control
 {
     const float High = 34, First = .55f, Each = .32f, Fall = .16f; readonly BattleScreen _b; readonly List<MarkGoal> _all; readonly bool _new; float _t; int _landed;
-    MarkCard(BattleScreen b, List<MarkGoal> all) { _b = b; _all = all; _new = b.NewMarks.Count > 0; CustomMinimumSize = new(0, all.Count * (High + 4) - 4); MouseFilter = MouseFilterEnum.Pass; TooltipText = MasteryRows.About; }
+    MarkCard(BattleScreen b, List<MarkGoal> all) { _b = b; _all = all; _new = b.NewMarks.Count > 0; CustomMinimumSize = new(0, all.Count * (High + 4) - 4); MouseFilter = MouseFilterEnum.Pass; TooltipText = MasteryRow.What + " Once earned, they stay yours."; }
     /// <summary>The lines for this win, or null when there is nothing to say.</summary>
     public static MarkCard? Of(BattleScreen b)
     {

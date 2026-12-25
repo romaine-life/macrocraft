@@ -42,7 +42,7 @@ public partial class ChallengesScreen : FightRoom
     {
         if (_pick == s) return; _pick = s; _last = s.Id; Show(s); foreach (var (b, face, x) in _tiles) { MenuParts.Stand(b, x == s, false); face.QueueRedraw(); }
         Words.Clear(); var (state, tint) = Won(s) ? ("Won", Ui.Good) : Lost(s) ? ("Not won yet", Ui.Bad) : ("Not fought yet", Ui.Dim); Title(state, tint, $"Fight {Index(s) + 1} of {Challenges.All.Count}", s.Title, s.GoalName + "."); Tell(Profile.Spelled(s, s.Brief)); Rule();
-        Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); if (MasteryRows.Any(s)) { var marks = new MasteryRows(s); Explain(marks, () => MasteryRows.About); Words.AddChild(marks); } Armies(s);
+        Row("To win", ToWin(s)); Row("Packages", MenuText.OnKeys(s)); Row("Record", MenuText.Record(s)); if (MasteryRow.Any(s)) { var marks = new MasteryRow(s); Explain(marks, () => MasteryRow.About(s)); Words.AddChild(marks); } Armies(s);
     }
 
     /// <summary>What wins it, in one sentence.</summary>

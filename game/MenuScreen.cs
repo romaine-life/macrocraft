@@ -100,7 +100,7 @@ public partial class MenuScreen : Control
         Space(12); string about = Keys.Map.InWords(Profile.Spelled(s, s.Brief)); var brief = Ui.Label(about, Lines(19) > Lines(18) ? 18 : 19, null, true); int Lines(int size) => (int)MathF.Round(ThemeDB.FallbackFont.GetMultilineStringSize(about, HorizontalAlignment.Left, wide, size).Y / ThemeDB.FallbackFont.GetHeight(size)); brief.AddThemeConstantOverride("line_spacing", 0); _words.AddChild(brief); Space(16); _words.AddChild(new Hairline(Ui.Line)); Space(14);
         if (fresh) { Row("1", "Fight by hand. Losing is how you learn.", 24, 18, 10); Row("2", "Get a package: rules your squad follows.", 24, 18, 10); Row("3", "Fight again, with your hands free.", 24, 18, 10); }
         else { Row("To win", MenuText.Goal(s), 92); Row("Packages", MenuText.OnKeys(s), 92); Row("Record", MenuText.Record(s), 92); }
-        if (MasteryRows.Any(s)) { var marks = new MasteryRows(s); Explain(marks, () => MasteryRows.About); _words.AddChild(marks); }
+        if (MasteryRow.Any(s)) { var marks = new MasteryRow(s); Explain(marks, () => MasteryRow.About(s)); _words.AddChild(marks); }
         var who = new LineUp(s) { SizeFlagsVertical = SizeFlags.ExpandFill }; Explain(who, () => $"You: {MenuText.Everyone(s, 0)}.   Them: {MenuText.Everyone(s, 1)}."); _words.AddChild(who);
         _words.Modulate = new(1, 1, 1, .25f); CreateTween().TweenProperty(_words, "modulate:a", 1f, .12f);
 
