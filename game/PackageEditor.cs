@@ -13,6 +13,8 @@ public partial class PackageEditor : VBoxContainer
     /// <summary>A package that is not the player's was edited, so a copy took its place.</summary>
     public event Action<Package, Package>? Copied;
     public event Action<Package>? Deleted; public event Action<Package>? Duplicated;
+    /// <summary>Set where there is a fight to test in: tries every value of a number.</summary>
+    public Action<SweepAsk>? Sweeps;
     public string Empty = "Nothing chosen.";
     /// <summary>Leaves a line under every rule for how much it was used, so cards keep their height while a slider moves.</summary>
     public bool ShowsUse;
@@ -88,7 +90,7 @@ public partial class PackageEditor : VBoxContainer
     public void Rebuild()
     {
         Head(); _rules.Clear(); _cards.Clear(); if (P == null) { _rules.AddChild(Ui.Label(Empty, 19, Ui.Dim, true)); return; }
-        var key = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = $"[color=#{AimTint.ToHtml(false)}]Aim[/color] rules pick a target. [color=#{DoTint.ToHtml(false)}]Do[/color] rules act. Rules are read from the top, over and over, and the first Do rule that fits is the one the unit follows." }; key.AddThemeFontSizeOverride("normal_font_size", 17); key.AddThemeColorOverride("default_color", Ui.Dim); _rules.AddChild(key.Fill());
+        var key = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = $"[color=#{AimTint.ToHtml(false)}]Aim[/color] rules pick a target. [color=#{DoTint.ToHtml(false)}]Do[/color] rules act. Rules are read from the top, over and over, and the first Do rule that fits is the one the unit follows.{(Sweeps == null ? "" : " Right-click a number to try every value.")}" }; key.AddThemeFontSizeOverride("normal_font_size", 17); key.AddThemeColorOverride("default_color", Ui.Dim); _rules.AddChild(key.Fill());
         foreach (var part in Enum.GetValues<Part>()) Section(part);
     }
 
@@ -187,24 +189,28 @@ public partial class PackageEditor : VBoxContainer
             {
                 var (c, k) = when[n]; f.AddChild(Word(n == 0 ? "If" : "and"));
                 Sentence(f, RuleText.Conds[c.Kind], new("e6dfd0"), () => _e.PickCond(c.Kind, x => _e.Edit(p => { var fresh = RuleGuide.New(x); p[_part][_i].When[k] = fresh; }), () => _e.Edit(p => p[_part][_i].When.RemoveAt(k))), c.Value, c.Within, c.Type, true,
-                    (v, done) => _e.Edit(p => p[_part][_i].When[k].Value = v, done, false), (v, done) => _e.Edit(p => p[_part][_i].When[k].Within = v, done, false), t => _e.Edit(p => p[_part][_i].When[k].Type = t), "");
+                    (v, done) => _e.Edit(p => p[_part][_i].When[k].Value = v, done, false), (v, done) => _e.Edit(p => p[_part][_i].When[k].Within = v, done, false), t => _e.Edit(p => p[_part][_i].When[k].Type = t), "", k);
             }
             var more = new Button { Text = when.Count == 0 ? "+ if" : "+ and", FocusMode = FocusModeEnum.None, TooltipText = "Add a condition" }; Link(more, Ui.Dim); more.AddThemeFontSizeOverride("font_size", 16); more.Pressed += () => { Sfx.Play("click"); _e.PickCond(null, x => _e.Edit(p => p[_part][_i].When.Add(RuleGuide.New(x))), null); };
             string lead = when.Count > 0 ? "then" : r.IsAim ? "" : otherwise ? "Otherwise" : "Always"; if (when.Count > 0) f.AddChild(more); if (lead != "") f.AddChild(Word(lead));
             Sentence(f, RuleText.Acts[r.Do], _tint, () => _e.Pick(r.IsAim ? RuleGuide.Aims : RuleGuide.Actions, r.IsAim ? "Which target?" : "What should the unit do?", r.Do, a => _e.Edit(p => { var x = p[_part][_i]; var fresh = RuleGuide.New(a); x.Do = a; x.Value = fresh.Value; x.Type = fresh.Type; })), r.Value, 0, r.Type, false,
-                (v, done) => _e.Edit(p => p[_part][_i].Value = v, done, false), (_, _) => { }, t => _e.Edit(p => p[_part][_i].Type = t), r.IsAim && when.Count == 0 ? "cap" : ""); if (when.Count == 0) f.AddChild(more);
+                (v, done) => _e.Edit(p => p[_part][_i].Value = v, done, false), (_, _) => { }, t => _e.Edit(p => p[_part][_i].Type = t), r.IsAim && when.Count == 0 ? "cap" : "", -1); if (when.Count == 0) f.AddChild(more);
         }
 
         /// <summary>Lays out a phrase: its words open the list of choices, numbers are sliders, unit types open a list of kinds.</summary>
-        void Sentence(HFlowContainer f, RuleText.Info info, Color color, Action pick, float value, float within, UnitKind? type, bool any, Action<float, bool> setV, Action<float, bool> setW, Action<UnitKind?> setT, string how)
+        void Sentence(HFlowContainer f, RuleText.Info info, Color color, Action pick, float value, float within, UnitKind? type, bool any, Action<float, bool> setV, Action<float, bool> setW, Action<UnitKind?> setT, string how, int cond)
         {
+            void Ask(bool wide, float min, float max, float step, string unit)
+            {
+                var spot = new Sweep.Spot(_part, _i, cond, wide); _e.Sweeps!(new(spot, char.ToUpperInvariant(info.Text[0]) + info.Text[1..].Replace(wide ? "{w}" : "{v}", "___").Replace("{v}", NumberChip.Text(R.When.Count > cond && cond >= 0 ? R.When[cond].Value : R.Value)).Replace("{w}", NumberChip.Text(cond >= 0 ? R.When[cond].Within : 0)).Replace("{ts}", RuleText.TypeNames(type)).Replace("{t}", RuleText.TypeName(type)).Replace("{n}", RuleText.TypeNoun(type)), min, max, step, unit, spot.Get(_e.P!), v => _e.Edit(p => spot.Set(p, v))));
+            }
             string s = info.Text; if (how == "cap") s = char.ToUpperInvariant(s[0]) + s[1..];
             while (s.Length > 0)
             {
                 int at = s.IndexOf('{'); string words = (at < 0 ? s : s[..at]).Trim(); if (words != "") { var b = new Button { Text = words, FocusMode = FocusModeEnum.None, TooltipText = "Click to change" }; Link(b, color); b.Pressed += () => { Sfx.Play("click"); pick(); }; f.AddChild(b); } if (at < 0) break;
                 int end = s.IndexOf('}', at); string tag = s[(at + 1)..end]; s = s[(end + 1)..]; string unit = ""; if (s.StartsWith('%')) { unit = "%"; s = s[1..]; }
-                if (tag == "v") { var c = new NumberChip(value, info.Min, info.Max, info.Step, unit); c.Moved += setV; f.AddChild(c); }
-                else if (tag == "w") { var c = new NumberChip(within, 1, 14, .5f); c.Moved += setW; f.AddChild(c); }
+                if (tag == "v") { var c = new NumberChip(value, info.Min, info.Max, info.Step, unit); c.Moved += setV; if (_e.Sweeps != null) c.Sweep = () => Ask(false, info.Min, info.Max, info.Step, unit); f.AddChild(c); }
+                else if (tag == "w") { var c = new NumberChip(within, 1, 14, .5f); c.Moved += setW; if (_e.Sweeps != null) c.Sweep = () => Ask(true, 1, 14, .5f, ""); f.AddChild(c); }
                 else { var b = new Button { Text = tag == "ts" ? RuleText.TypeNames(type) : tag == "n" ? RuleText.TypeNoun(type) : RuleText.TypeName(type), FocusMode = FocusModeEnum.None, TooltipText = "Choose a kind of unit" }; b.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Ink, 4, 5, new("7a6a55"))); b.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Ink, 4, 5, Ui.Accent)); b.Pressed += () => { Sfx.Play("click"); Kinds(type, any, setT); }; f.AddChild(b); }
             }
         }

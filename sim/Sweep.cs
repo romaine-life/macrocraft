@@ -1,0 +1,63 @@
+namespace Macrocraft.Sim;
+
+/// <summary>Plays the same varied starts with one number of one rule set to each value in its range.</summary>
+public sealed class Sweep
+{
+    /// <summary>Which number: a rule's own (Cond is -1) or one of a condition's.</summary>
+    public readonly record struct Spot(Part Part, int Rule, int Cond = -1, bool Within = false)
+    {
+        public void Set(Package p, float v) { var r = p[Part][Rule]; if (Cond < 0) r.Value = v; else if (Within) r.When[Cond].Within = v; else r.When[Cond].Value = v; }
+        public float Get(Package p) { var r = p[Part][Rule]; return Cond < 0 ? r.Value : Within ? r.When[Cond].Within : r.When[Cond].Value; }
+    }
+    public readonly float[] Values; public readonly int Runs; readonly LabResult?[,] _r; readonly CancellationTokenSource _stop = new(); int _done; public Task Work { get; }
+    public int Done => Volatile.Read(ref _done); public int Total => Values.Length * Runs; public bool Finished => Work.IsCompletedSuccessfully; public Exception? Error => Work.IsFaulted ? Work.Exception?.GetBaseException() : null;
+
+    public Sweep(LabFight f, Tuning t, int[] squads, Spot spot, float[] values, int runs = 100)
+    {
+        Values = values; Runs = runs; _r = new LabResult?[values.Length, runs]; var tuning = t.Clone(); var fights = values.Select(v => { var x = f.Snapshot(); foreach (int s in squads) spot.Set(x.Packages[s]!, v); return x; }).ToArray(); var opt = new ParallelOptions { MaxDegreeOfParallelism = Batch.Threads, CancellationToken = _stop.Token };
+        // Start by start across all values, so the whole picture sharpens together.
+        Work = Task.Run(() => { for (int at = 0; at < Total; at += values.Length * 5) Parallel.For(at, Math.Min(Total, at + values.Length * 5), opt, i => { int v = i % values.Length, s = i / values.Length; _r[v, s] = fights[v].Run(tuning, (ulong)s + 1, null, _stop.Token); Interlocked.Increment(ref _done); }); });
+    }
+    public void Cancel() => _stop.Cancel();
+
+    /// <summary>Evenly spread values that fit the slider's steps, the present one among them.</summary>
+    public static float[] Range(float min, float max, float step, float now, int most = 13)
+    {
+        int steps = Math.Max(1, (int)MathF.Round((max - min) / step)), n = Math.Min(most, steps + 1); var v = Enumerable.Range(0, n).Select(i => MathF.Round(min + MathF.Round((float)i * steps / Math.Max(1, n - 1)) * step, 4)).ToList();
+        if (!v.Any(x => MathF.Abs(x - now) < step * .01f)) v.Add(now); return v.Distinct().Order().ToArray();
+    }
+
+    public IEnumerable<LabResult> At(int v) { for (int s = 0; s < Runs; s++) if (_r[v, s] is { } r) yield return r; }
+    public (float Rate, float Low, float High, int N) Pass(int v)
+    {
+        int n = 0, k = 0; foreach (var r in At(v)) { n++; if (r.Passed) k++; } if (n == 0) return (0, 0, 1, 0);
+        // Wilson's 95% range: sensible even near 0 and 100%.
+        float p = (float)k / n, z = 1.96f, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d, half = z * MathF.Sqrt(p * (1 - p) / n + z * z / (4f * n * n)) / d; return (p, MathF.Max(0, mid - half), MathF.Min(1, mid + half), n);
+    }
+    public float Health(int v) => At(v).Select(r => r.Health).DefaultIfEmpty(0).Average();
+
+    /// <summary>
+    /// Whether one value really did better than another. Both played the same starts, so only the starts where they came out differently count,
+    /// and those have to lean one way by more than luck would.
+    /// </summary>
+    public bool Beats(int a, int b)
+    {
+        int up = 0, down = 0; for (int s = 0; s < Runs; s++) if (_r[a, s] is { } x && _r[b, s] is { } y && x.Passed != y.Passed) { if (x.Passed) up++; else down++; }
+        return up - down > 2 * MathF.Sqrt(up + down) && up + down >= 5;
+    }
+    /// <summary>The value with the best rate, by health left when several tie.</summary>
+    public int Best => Enumerable.Range(0, Values.Length).MaxBy(v => (Pass(v).Rate, Health(v)));
+    /// <summary>Every value that cannot be told apart from the best one.</summary>
+    public int[] AsGood { get { int b = Best; return Enumerable.Range(0, Values.Length).Where(v => v == b || !Beats(b, v)).ToArray(); } }
+
+    /// <summary>What the runs support saying, and no more.</summary>
+    public string Verdict(float now, Func<float, string> say)
+    {
+        int b = Best; var good = AsGood; float top = Pass(b).Rate; int at = Array.FindIndex(Values, v => MathF.Abs(v - now) < .001f);
+        if (top <= .02f) return "Hardly any run goes well at any value, so this number isn't what's wrong.";
+        if (good.Length == Values.Length) return top >= .98f && Values.Select((_, i) => Pass(i).Rate).Min() >= .98f ? "Every value works here, so this number hardly matters in this fight." : "No value is clearly better than another. The differences here could be luck.";
+        // Say a range only when the good values sit next to each other.
+        bool run = good[^1] - good[0] == good.Length - 1; string which = good.Length == 1 ? $"{say(Values[b])} works best." : run ? $"Anything from {say(Values[good[0]])} to {say(Values[good[^1]])} works about equally well." : $"{say(Values[b])} did best, but {good.Length - 1} other {(good.Length == 2 ? "value is" : "values are")} too close to call.";
+        return which + (at < 0 ? "" : good.Contains(at) ? $" You have {say(now)}, which is as good as any." : $" You have {say(now)}, which is worse.");
+    }
+}

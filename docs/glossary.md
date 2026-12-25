@@ -30,3 +30,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Unattended**: a fight played with one attack order per squad and no hands after that. Squads that stand idle are sent at the next enemy they can see, or the next place enemies start.
 - **Hunt**: a search for one package that wins every fight when every unit has it, unattended.
 - **Champion**: one of the strongest packages a hunt has found. They are kept in `tools/balance/Champions.cs` and start every new hunt.
+- **Try every value** (lab): right-clicking a number plays the fight across its whole range and draws how well each value did.

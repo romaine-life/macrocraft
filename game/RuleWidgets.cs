@@ -6,7 +6,10 @@ public partial class NumberChip : Control
 {
     readonly float _min, _max, _step; readonly string _unit; bool _held, _over; public float Value { get; private set; }
     /// <summary>Raised on every change. The flag is false while still dragging.</summary>
-    public event Action<float, bool>? Moved; double _wheel; ulong _since;
+    public event Action<float, bool>? Moved; Action? _sweep;
+    /// <summary>What a right click does, if anything.</summary>
+    public Action? Sweep { get => _sweep; set { _sweep = value; TooltipText = value == null ? "Drag, or use the mouse wheel" : "Drag, or use the mouse wheel.\nRight-click to try every value."; } }
+    double _wheel; ulong _since;
     public NumberChip(float value, float min, float max, float step, string unit = "", float width = 92)
     {
         (_min, _max, _step, _unit) = (min, Math.Max(max, value), step, unit); Value = value; CustomMinimumSize = new(width, 34); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseDefaultCursorShape = CursorShape.Hsize; TooltipText = "Drag, or use the mouse wheel";
@@ -22,6 +25,7 @@ public partial class NumberChip : Control
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b: _held = b.Pressed; if (b.Pressed) At(b.Position.X, false); else To(Value, true); AcceptEvent(); break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } when _sweep != null && !_held: AcceptEvent(); Sfx.Play("click"); _sweep(); break;
             case InputEventMouseMotion m when _held: At(m.Position.X, false); AcceptEvent(); break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }: To(Value + _step, false); _wheel = .35; AcceptEvent(); break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }: To(Value - _step, false); _wheel = .35; AcceptEvent(); break;

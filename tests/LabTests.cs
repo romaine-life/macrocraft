@@ -116,4 +116,16 @@ public class LabTests(ITestOutputHelper log)
         for (int i = 0; i < 400 && w.Winner < 0; i++) { if (i == 20) w.Issue(new(0, OrderKind.Idle, mine, SetsPackage: true, Package: kite)); if (i == 30) w.Issue(new(0, OrderKind.Attack, mine, new(38, 16))); if (i == 200) w.Issue(new(0, OrderKind.Move, mine, new(6, 16))); w.Step(); rec.Add(w); }
         foreach (int at in new[] { 1, 40, 190, 230, rec.Frames.Count - 1 }) { var got = Moment.Of(sc, T.Clone(), w.Log, rec.Frames[at]); Assert.NotNull(got); SameMind(got!.Values, rec.Frames[at], "by hand"); }
     }
+
+    [Fact] public void ASweepFindsTheGoodRangeAndAdmitsLuck()
+    {
+        var d = Drills.All.First(x => x.Id == "step-back"); var p = d.Answer.Clone(); int at = p.Attack.FindIndex(r => r.Do == Act.BackAway); Assert.True(at >= 0); float now = p.Attack[at].Value;
+        var s = new Sweep(d.Fight(p), T, [0], new(Part.Attack, at), Sweep.Range(1, 14, .25f, now), 40); s.Work.Wait(); Assert.Equal(s.Total, s.Done); int mine = Array.IndexOf(s.Values, now); Assert.Contains(mine, s.AsGood); Assert.DoesNotContain(0, s.AsGood); Assert.False(s.Beats(mine, mine)); Assert.Contains("as good as any", s.Verdict(now, v => v.ToString()));
+        // The same runs as an ordinary test of that value.
+        var b = new Batch(d.Fight(p), T, 40); b.Work.Wait(); Assert.Equal(b.PassRate, s.Pass(mine).Rate, 4);
+        // A number that does nothing must not be given a winner.
+        var idle = d.Fight(p); idle.Packages[0]!.Attack.Add(new(Act.Spread) { Value = 2, On = false }); var z = new Sweep(idle, T, [0], new(Part.Attack, idle.Packages[0]!.Attack.Count - 1), Sweep.Range(1, 3, .25f, 2), 20); z.Work.Wait(); Assert.Equal(z.Values.Length, z.AsGood.Length); Assert.DoesNotContain("best", z.Verdict(2, v => v.ToString()));
+    }
+
+    [Fact] public void SweepValuesFitTheSlider() { var v = Sweep.Range(1, 14, .5f, 4.5f); Assert.Contains(4.5f, v); Assert.True(v.Length <= 14); Assert.Equal(1, v[0]); Assert.Equal(14, v[^1]); Assert.All(v, x => Assert.Equal(0, (x - 1) % .5f, 3)); Assert.Equal([0f, 1, 2], Sweep.Range(0, 2, 1, 1)); }
 }
