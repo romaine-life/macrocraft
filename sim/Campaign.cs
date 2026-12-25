@@ -90,7 +90,7 @@ public static class Campaign
     static Scenario ShortLeash() => new()
     {
         Id = "short-leash", Title = "Short leash", Width = 48, Height = 36, Table = TableTop.Desert, CanEdit = true, Walls = [new(0, 0, 48, 10.5f), new(0, 21.5f, 13, 14.5f), new(19, 21.5f, 29, 14.5f)], Gates = [new(0, 11, 2, 10)], LetPast = 1,
-        Brief = "Your guards have orders to hold the road, and decoys are dancing in front of them. They will fall for it with any package you know. Long leash can call them back, but one number in it is wrong.",
+        Brief = "Your guards have orders to hold the road, and decoys are dancing in front of them. Kite, Press and Encircle all fall for it. Long leash can call them back, but one number in it is wrong.",
         Hint = "Press F4 and open Long leash. Every number in it can be changed.",
         Nudge = "One line in Long leash says how far your guards may go. Press F4 and find it. Would you let them go that far?",
         Lesson = "Lower the number in \"I have strayed more than\". Your guards count from the last spot you sent them to, so don't send them up the road. No rule can see a gate: only you know what they are guarding.", Answers = [Fault.Rule, Fault.Chaser, Fault.Goal],
