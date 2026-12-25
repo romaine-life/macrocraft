@@ -15,7 +15,7 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 1. **Press Enter on the main menu.** The first fight starts with nothing but your hands: right-click to move, A and a click to attack. You will probably lose, and that is how it is meant to begin.
 2. **Go again with a package.** After the loss the game gives you Kite, and its key lights up. Press it, then attack. Your rifles now step back between shots by themselves.
 3. **Give each squad its own.** The second fight works the same way. In the third you have two squads: press 1 and a package key, then 2 and a package key. Press a number twice to look at that squad.
-4. **Open the Lab.** In the first drill, one number in a rule is wrong. Drag it and watch the hundred squares. Each one is a run of the fight.
+4. **Go to the Lab.** It opens with the fifth fight. If you can't wait, click it anyway and say so. In the first drill, one number in a rule is wrong. Drag it and watch the hundred squares: each one is a run of the fight.
 5. **When you lose, read the card, change one thing and go again.** The enemy will not change, so what you learned stays true.
 
 ## Keys that matter
@@ -36,6 +36,8 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 With a base, click a building and use Z X C V B to make things. Y, U and I start a build plan, and J stops it. Every key can be changed under Settings.
 
 ## What is in it
+
+The main menu starts with the campaign alone, and the other ways to play open as you go. Any of them can be opened early.
 
 - **Campaign**: twelve fights in three parts. First packages are handed to you, then you write the rules, then the enemy plays tricks on you.
 - **Skirmish**: whole games with bases, against three levels of enemy.

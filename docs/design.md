@@ -83,6 +83,8 @@ A drill gives one order at the start and none after it, so the result is the pac
 
 ## Other ways to play
 
+The main menu starts with the campaign alone. The lab and the rival open with the fifth fight, endless with the ninth, skirmish and the harder fights after the last. Any of them can be opened early. ("The main menu begins with one way to play, and the campaign opens the others.")
+
 - **Skirmish**: a whole game with bases. A build plan does for the base what a package does for a squad: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
 - **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their packages to beat you. See [rival.md](rival.md).
 - **Harder fights**: fifteen for after the campaign, each about something different.
@@ -91,7 +93,7 @@ A drill gives one order at the start and none after it, so the result is the pac
 
 ## Left out on purpose
 
-- Rule pieces for goals, gates and flags. They would hand the last decision to the package. ("No rule piece may ask about a gate, or about any other goal.")
+- Rule pieces for rings, gates and flags. They would hand the last decision to the package. ("No rule piece may ask about a gate, or about any other goal.")
 - Orders while the game is paused. You can look round and ask a unit why, but time to think is part of what you run out of. ("Pause stops the player too.")
 - A scripting language.
 - A build plan that attacks for you, and upgrades that everybody would buy in the same order.
