@@ -118,7 +118,7 @@ public sealed partial class Tuning
         G("Doctrine time (seconds)", 5, 120, 5, "DoctrineTime");
         G("Long barrels: extra reach", 0, 4, 0.1f, "LongBarrels");
         G("Heavy plates: extra health share", 0, 1, 0.05f, "HeavyPlates");
-        G("Quick loaders: extra reload speed", 0, 1, 0.05f, "QuickLoaders");
+        G("Fast reload: extra reload speed", 0, 1, 0.05f, "QuickLoaders");
         for (int i = own; i < list.Count; i++) list[i] = list[i] with { Group = "Base" };
         int endless = list.Count;
         G("Their first round is worth", 100, 2000, 10, "EndlessStart");

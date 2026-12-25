@@ -187,6 +187,19 @@ public class BaseTests
         Assert.True(w.Bases[0].MetKinds.GetValueOrDefault(UnitKind.Depot) > 0);
     }
 
+    [Fact] public void AnEarlyLookTellsWhatTheyAreUpTo()
+    {
+        var wrong = new List<string>();
+        foreach (var l in Enum.GetValues<Level>()) foreach (var o in Enum.GetValues<Opening>())
+        {
+            var w = Skirmish.Make(l, o).Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: Skirmish.ForPlayer()[0].Clone(), StandingOn: true)); var told = new HashSet<Tell>(); while (w.Time < 140) { w.Step(); told.UnionWith(w.Tells(0)); }
+            // A General has had a look as well. A greedy one puts up a tower at the sight of the first rifle, and then a tower is what there is to see.
+            bool growing = told.Overlaps([Tell.Growing, Tell.SecondDepot]) || l == Level.General && o == Opening.Greedy && told.Contains(Tell.Tower);
+            if (told.Contains(Tell.Coming) != (o == Opening.Rush) || growing != (o == Opening.Greedy)) wrong.Add($"{l} {o}: {string.Join(", ", told)}");
+        }
+        Assert.Empty(wrong);
+    }
+
     [Fact] public void ASaveFromBeforeSergeantsHadThatNameStillCounts()
     {
         Assert.Equal("Sergeant", Skirmish.Renamed("Captain")); Assert.Equal(Skirmish.Id(Level.Sergeant), Skirmish.Renamed("skirmish-captain")); foreach (var o in Enum.GetValues<Opening>()) Assert.Equal(Skirmish.Enemy(Level.Sergeant, o).Name, Skirmish.Renamed($"Captain's {o.ToString().ToLowerInvariant()}"));

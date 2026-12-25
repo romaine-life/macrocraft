@@ -264,15 +264,17 @@ public partial class BasePanel : Control
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
         if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
     }
-    readonly HashSet<string> _found = new();
-    /// <summary>What a building of theirs gives away, the first time somebody sees it.</summary>
+    readonly HashSet<Tell> _found = new();
+    /// <summary>What a look at their base gives away, each thing the first time somebody sees it.</summary>
     string? Found()
     {
-        var met = W.Bases[0].MetKinds; int Met(UnitKind k) => met.GetValueOrDefault(k); bool early = W.Time < 270;
-        if (Met(UnitKind.Depot) > 1 && _found.Add("depot")) return early ? "They have a second depot already, so few soldiers for now." : "They have a second depot.";
-        if (early && Met(UnitKind.Barracks) > 1 && Met(UnitKind.Depot) < 2 && _found.Add("barracks")) return "Two barracks and no second depot. They mean to attack early.";
-        if (Met(UnitKind.Tower) > 0 && _found.Add("tower")) return early ? "They have a tower. They will hardly come early, so this is a good time to grow." : "They have a tower.";
-        return Met(UnitKind.Workshop) > 0 && _found.Add("workshop") ? "They have a workshop. Lobbers will follow." : null;
+        bool early = W.Time < 270;
+        foreach (var t in W.Tells(0)) if (_found.Add(t)) return t switch
+        {
+            Tell.Growing => "No barracks yet. They are growing first, so few soldiers for now.", Tell.Coming => "Brawlers this early. They mean to attack soon.", Tell.TwoBarracks => "Two barracks and no second depot. They mean to attack early.",
+            Tell.SecondDepot => early ? "They have a second depot already, so few soldiers for now." : "They have a second depot.", Tell.Tower => early ? "They have a tower. They will hardly come early, so this is a good time to grow." : "They have a tower.", _ => "They have a workshop. Lobbers will follow.",
+        };
+        return null;
     }
 
     /// <summary>What the clock panel says about the base.</summary>

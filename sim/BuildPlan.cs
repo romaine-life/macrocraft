@@ -102,7 +102,7 @@ public static class PlanText
         [PlanAct.Overtime] = new("every building works overtime, once every {n} seconds", "", 10, 300, 5, 60),
         [PlanAct.Captain] = new("a captain with a flag leads squad {s} whenever it marches", "", 0, 0),
     };
-    public static string Name(Doctrine d) => d switch { Doctrine.LongBarrels => "Long barrels", Doctrine.HeavyPlates => "Heavy plates", _ => "Quick loaders" };
+    public static string Name(Doctrine d) => d switch { Doctrine.LongBarrels => "Long barrels", Doctrine.HeavyPlates => "Heavy plates", _ => "Fast reload" };
     public static string Help(Doctrine d, Tuning t) => d switch { Doctrine.LongBarrels => $"Rifles reach {Num(t.LongBarrels)} farther.", Doctrine.HeavyPlates => $"Brawlers and shieldbearers have {t.HeavyPlates * 100:0}% more health.", _ => $"Lobbers reload {t.QuickLoaders * 100:0}% faster." };
     public static string Name(Place p) => p switch { Place.NearHome => "near home", Place.Front => "out in front", Place.AtMinerals => "by the minerals", _ => "at my spot" };
     public static string Clock(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
