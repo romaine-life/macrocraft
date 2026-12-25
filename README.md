@@ -41,7 +41,7 @@ The main menu starts with the campaign alone, and the other ways to play open as
 
 - **Campaign**: twelve fights in three parts. First packages are handed to you, then you write the rules, then the enemy plays tricks on you.
 - **Skirmish**: whole games with bases, against three levels of enemy.
-- **Harder fights**: fifteen for after the campaign, each about something different.
+- **Harder fights**: seventeen for after the campaign, each about something different.
 - **Endless**: one army, round after round. The dead stay dead.
 - **Lab**: nineteen drills, any fight and any matchup, a hundred runs at a time.
 - **Your own fights**: draw one on a table and play it with one key. The game says whether it is too easy or too hard, and you can send it to somebody as one line of text. In the lab, and at the end of the harder fights.

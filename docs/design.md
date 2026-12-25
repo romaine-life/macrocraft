@@ -87,7 +87,7 @@ The menu starts with the campaign alone. The lab and the rival open with the fif
 
 - **Skirmish**: a whole game with bases. A build plan is a package for the base: "Train a rifle whenever we have 100 minerals, until we have 12." It never moves your army. Enemies differ in plans and packages, never in rules or money.
 - **Rival**: first to five rounds against somebody with the same army, who studies how you fight and rewrites their package to beat you. See [rival.md](rival.md).
-- **Harder fights**: fifteen, each about something different.
+- **Harder fights**: seventeen, each about something different.
 - **Your own fights**: drag squads, walls, gates and rings onto a table and play it. The game says whether it is fair and what would mend it. A fight can be sent to somebody as one line of text.
 - **Endless**: one army, round after round. The dead stay dead.
 
