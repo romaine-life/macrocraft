@@ -69,7 +69,7 @@ public partial class GuideScreen : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
-        if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k || KeyWalk.At != null && KeyWalk.Wants(k)) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
+        if (KeyWalk.Twice || Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k || KeyWalk.At != null && KeyWalk.Wants(k)) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
         // The other panels take its place instead of opening behind it.
         if (k.Keycode is Key.F1 or Key.F4) { Shut(); return; }
         // Tuning opens on top, so that a change shows here at once.

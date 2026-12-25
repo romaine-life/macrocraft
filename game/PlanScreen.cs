@@ -52,6 +52,6 @@ public partial class PlanScreen : CanvasLayer
             int k = i; bool on = slots[i]?.Name == _now?.Name, runs = slots[i]?.Name == Running && Running != null; var b = BasePages.Choice(slots[i]?.Name ?? "Empty", runs ? "Runs your base" : "", () => { if (_now == null) return; var p = Mine(_now); Profile.SetPlanKey(_sc, k, p); if (p != _now) Choose(p); else { List(); Keys(); } }, on, 262, Game.Keys.Map.Cap("plan" + (i + 1))); b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; b.TooltipText = "Puts the plan you're looking at on this key"; _keys.AddChild(b);
         }
     }
-    public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && GetViewport() is var v) { if (k.Keycode == Key.Escape || k.Keycode == Key.F3) { v.SetInputAsHandled(); Shut(); } else if (k.Keycode is Key.Enter or Key.KpEnter && KeyWalk.At == null && v.GuiGetFocusOwner() is not LineEdit) { v.SetInputAsHandled(); Use(); } } }
+    public override void _Input(InputEvent e) { if (!KeyWalk.Twice && Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && GetViewport() is var v) { if (k.Keycode == Key.Escape || k.Keycode == Key.F3) { v.SetInputAsHandled(); Shut(); } else if (k.Keycode is Key.Enter or Key.KpEnter && KeyWalk.At == null && v.GuiGetFocusOwner() is not LineEdit) { v.SetInputAsHandled(); Use(); } } }
     void Shut() { if (_open != this) return; PageTurn.Keep(); _open = null; GetTree().Paused = _was; Profile.Save(); BasePanel.Now?.PlansChanged(); Closed?.Invoke(); QueueFree(); }
 }

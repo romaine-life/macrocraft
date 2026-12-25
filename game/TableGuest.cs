@@ -255,7 +255,7 @@ public partial class TableGuest : Node3D
     /// <summary>Any key or click ends the opening at once. An order given with a key still counts; a click cannot, because nobody could have aimed it.</summary>
     public override void _Input(InputEvent e)
     {
-        if (_frozen || Main.I.Covered) return; bool key = e is InputEventKey { Pressed: true, Echo: false, Keycode: not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta) }, click = e is InputEventMouseButton { Pressed: true }; if (!key && !click) return;
+        if (_frozen || Main.I.Covered || KeyWalk.Twice) return; bool key = e is InputEventKey { Pressed: true, Echo: false, Keycode: not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta) }, click = e is InputEventMouseButton { Pressed: true }; if (!key && !click) return;
         // Afterwards the mouse belongs to the result, and a key brings the table back.
         if (_part is Part.Waiting or Part.Staying) { if (key) Leave(); return; } bool early = _part == Part.Opening || _t < Rise * .5f; Close();
         if (click && early || e is InputEventKey { Keycode: Key.Space or Key.Enter or Key.KpEnter or Key.Escape }) GetViewport().SetInputAsHandled();

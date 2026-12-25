@@ -10,7 +10,7 @@ public partial class KeyWalk : CanvasLayer
     static KeyWalk? _me; readonly Marks _marks = new(); readonly List<(Node Page, Control At)> _under = new(); Node? _page; Control? _at; Rect2 _last;
     /// <summary>What the keyboard is on, if anything. It is explained the same way as what the mouse is on.</summary>
     public static Control? At => _me?._at is { } c && Fine(c) ? c : null;
-    public override void _Ready() { _me = this; Layer = 120; ProcessMode = ProcessModeEnum.Always; AddChild(_marks.Full()); }
+    public override void _Ready() { _me = this; Layer = 120; ProcessMode = ProcessModeEnum.Always; AddChild(_marks.Full()); GetWindow().WindowInput += Note; }
 
     /// <summary>What the player is looking at: the card or panel on top, or else the page. Nothing in the middle of a fight, where the keys belong to the fight.</summary>
     static Node? Page()
@@ -66,12 +66,29 @@ public partial class KeyWalk : CanvasLayer
         var missed = all.Where(c => !got.Contains(c)).Select(Name).ToList(); return $"{page.GetType().Name}: {all.Count} to press, on {Name(At)}, Enter for {Name(Amber(page))}{(all.Count(c => c.HasMeta(MenuParts.Amber)) is > 1 and var n ? $" and {n - 1} more in amber" : "")}{(missed.Count > 0 ? $", arrows miss {string.Join(" ", missed.Take(12))}" : "")}";
     }
 
+    // ------------------------------------------------------------------ pressed twice
+
+    // The first press of a double one brings up a page, and the second must not answer it: the page would be gone before anybody had read a word, and whatever it asks would be decided.
+    readonly HashSet<Key> _now = new(), _brought = new(); (Node?, int) _top, _clicked; int _drawn; double _shownAt; static int _turns;
+    static double Clock => Time.GetTicksMsec() / 1000.0; static (Node?, int) Top => (Page() ?? Main.I.Current, _turns);
+    /// <summary>What is being pressed right now is the second press of a double one, on a page that the first has only just brought up. A page that listens in _Input asks this first; for all others it is held back here.</summary>
+    public static bool Twice { get; private set; }
+    /// <summary>A page has turned into another one without being exchanged for it.</summary>
+    public static void Turned() => _turns++;
+    /// <summary>Hears of every key and button before any page does.</summary>
+    void Note(InputEvent e)
+    {
+        Twice = false; if (e is InputEventMouseButton { Pressed: true } b) { Twice = b.DoubleClick && _clicked != Top; _clicked = Top; }
+        else if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter or Key.Space } k) { Twice = Top != _top ? _now.Contains(k.Keycode) : _brought.Contains(k.Keycode) && (_drawn < 2 || Clock - _shownAt < .4); _now.Add(k.Keycode); }
+    }
+    void SeePage() { if (Top != _top) { _top = Top; _drawn = 0; _brought.Clear(); _brought.UnionWith(_now); } _now.Clear(); if (_drawn < 2 && ++_drawn == 2) _shownAt = Clock; }
+
     // ------------------------------------------------------------------ keys
 
     /// <summary>Tab always starts here. The rest only counts once something is picked, so a page keeps its own keys until then.</summary>
     public override void _Input(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true } || e is InputEventMouseMotion m && m.Relative.LengthSquared() > 9) { Put(null); return; } if (e is not InputEventKey { Pressed: true } k || k.CtrlPressed || k.AltPressed || k.MetaPressed || Page() is not { } page) return; var view = GetViewport();
+        if (Twice) { GetViewport().SetInputAsHandled(); return; } if (e is InputEventMouseButton { Pressed: true } || e is InputEventMouseMotion m && m.Relative.LengthSquared() > 9) { Put(null); return; } if (e is not InputEventKey { Pressed: true } k || k.CtrlPressed || k.AltPressed || k.MetaPressed || Page() is not { } page) return; var view = GetViewport();
         if (k.Keycode is Key.Tab or Key.Backtab) { if (page is MenuScreen) return; view.SetInputAsHandled(); Step(page, k.ShiftPressed || k.Keycode == Key.Backtab ? -1 : 1); return; }
         if (At is not { } c) return; int x = k.Keycode == Key.Right ? 1 : k.Keycode == Key.Left ? -1 : 0, y = k.Keycode == Key.Down ? 1 : k.Keycode == Key.Up ? -1 : 0;
         if (c is LineEdit) { if (y != 0) { view.SetInputAsHandled(); Go(page, new(0, y)); } return; }
@@ -87,7 +104,7 @@ public partial class KeyWalk : CanvasLayer
 
     public override void _Process(double d)
     {
-        var page = Page(); if (page != _page)
+        SeePage(); var page = Page(); if (page != _page)
         {
             // A card opened from here comes back to here when it closes.
             if (_page != null && IsInstanceValid(_page) && At is { } left) _under.Add((_page, left)); _at = null; _page = page; _under.RemoveAll(u => !IsInstanceValid(u.Page)); int i = _under.FindLastIndex(u => u.Page == page); if (i >= 0) { var back = _under[i].At; _under.RemoveRange(i, _under.Count - i); Put(Fine(back) ? back : null, true); }
