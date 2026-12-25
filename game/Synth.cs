@@ -41,14 +41,15 @@ public static class Synth
     public static IEnumerable<Sound> All()
     {
         static string N(string s, int i) => i == 0 ? s : s + (i + 1);
-        for (int i = 0; i < 4; i++) { var t = new Take(.16f, 10 + i); yield return t.Hiss(0, 900, 6500, 75, .9f).Hiss(.004f, 250, 1800, 34, .5f).Tone(0, t.R(380, 450), 120, 55, 40, .7f).Drive(1.5f).Done(N("shot", i), .2f); }
-        for (int i = 0; i < 4; i++) { var t = new Take(.24f, 20 + i); yield return t.Hiss(0, 200, 2200, 48, .7f).Tone(0, t.R(210, 240), 88, 38, 21, 1f, .001f, .35f).Tone(0, t.R(420, 500), 380, 30, 55, .3f).Drive(1.5f).Done(N("melee", i), .24f); }
-        for (int i = 0; i < 3; i++) { var t = new Take(.15f, 30 + i); yield return t.Hiss(0, 1800, 7000, 40, .5f, .012f).Ring(.018f, t.R(1500, 1750), 48, .22f).Tone(.016f, 420, 240, 40, 55, .3f).Done(N("slash", i), .16f); }
-        for (int i = 0; i < 3; i++) { var t = new Take(.34f, 40 + i); yield return t.Hiss(0, 1200, 6000, 90, .6f).Ring(0, t.R(560, 640), 15, .36f).Tone(0, 210, 120, 40, 30, .7f).Drive(1.1f).Done(N("block", i), .18f); }
-        for (int i = 0; i < 3; i++) { var t = new Take(.42f, 50 + i); yield return t.Tone(0, t.R(210, 240), 52, 24, 10, 1.2f, .002f, .1f).Hiss(0, 120, 1500, 20, .7f).Hiss(.01f, 700, 3000, 45, .3f).Drive(1.6f).Done(N("lob", i), .26f); }
-        for (int i = 0; i < 3; i++) { var t = new Take(1.0f, 60 + i); t.Tone(0, t.R(130, 150), 38, 16, 5.5f, 1.3f, .002f, .12f).Hiss(0, 60, 900, 6.5f, 1.1f).Hiss(0, 900, 5000, 26, .8f); for (int k = 0; k < 7; k++) t.Hiss(t.R(.12f, .55f), 900, 3800, 70, t.R(.05f, .16f)); yield return t.Drive(1.7f).Done(N("boom", i), .32f); }
-        // A miniature knocked over: a wooden clack, and a second smaller one as it settles.
-        for (int i = 0; i < 3; i++) { var t = new Take(.42f, 70 + i); float f = t.R(270, 330); yield return t.Tone(0, 190, 80, 30, 20, .8f).Hiss(0, 300, 2400, 50, .5f).Tone(.13f, f, f * .93f, 20, 46, .6f, .001f, .3f).Hiss(.13f, 700, 3200, 130, .5f).Tone(.225f, f * 1.12f, f, 20, 60, .3f, .001f, .3f).Hiss(.225f, 700, 3200, 150, .25f).Done(N("death", i), .2f); }
+        // Weapons: a hard crack, a chest-level body under it, and a tail that is gone before the next one.
+        for (int i = 0; i < 4; i++) { var t = new Take(.18f, 10 + i); yield return t.Hiss(0, 1400, 7000, 85, 1.7f).Hiss(.002f, 350, 1900, 55, .75f).Tone(0, t.R(300, 340), 92, 62, 36, 1.0f, .0008f, .3f).Drive(1.25f).Done(N("shot", i), .2f); }
+        for (int i = 0; i < 4; i++) { var t = new Take(.26f, 20 + i); yield return t.Hiss(0, 600, 4200, 80, 1.1f).Tone(0, t.R(190, 215), 70, 34, 23, 1.05f, .001f, .4f).Hiss(.004f, 180, 1200, 34, .7f).Ring(.002f, t.R(520, 610), 36, .2f).Drive(1.4f).Done(N("melee", i), .24f); }
+        for (int i = 0; i < 3; i++) { var t = new Take(.16f, 30 + i); yield return t.Hiss(0, 1300, 5200, 44, .42f, .01f).Ring(.016f, t.R(1150, 1350), 60, .15f).Tone(.014f, 260, 95, 42, 34, .7f, .001f, .3f).Hiss(.014f, 250, 1500, 60, .35f).Done(N("slash", i), .16f); }
+        for (int i = 0; i < 3; i++) { var t = new Take(.34f, 40 + i); yield return t.Hiss(0, 1200, 5500, 90, 1f).Ring(0, t.R(430, 490), 17, .5f).Tone(0, 170, 82, 36, 26, .7f, .001f, .3f).Drive(1.15f).Done(N("block", i), .18f); }
+        for (int i = 0; i < 3; i++) { var t = new Take(.42f, 50 + i); yield return t.Tone(0, t.R(175, 195), 48, 26, 12f, 1.3f, .0015f, .3f).Hiss(0, 150, 1300, 28, 1f).Hiss(0, 1000, 4200, 60, .9f).Drive(1.5f).Done(N("lob", i), .26f); }
+        for (int i = 0; i < 3; i++) { var t = new Take(1.0f, 60 + i); t.Hiss(0, 700, 4200, 55, 1f).Tone(0, t.R(118, 134), 34, 15, 6.5f, 1.6f, .0015f, .18f).Hiss(0, 45, 520, 8, 1.3f).Hiss(.03f, 300, 1600, 16, .5f); for (int k = 0; k < 6; k++) t.Hiss(t.R(.14f, .5f), 500, 2400, 80, t.R(.05f, .14f)); yield return t.Drive(2f).Done(N("boom", i), .32f); }
+        // A body in armour going down: the blow, the fall, and one small settle.
+        for (int i = 0; i < 3; i++) { var t = new Take(.42f, 70 + i); float f = t.R(190, 230); yield return t.Hiss(0, 350, 3000, 60, 1f).Tone(0, 165, 66, 28, 22, .9f, .001f, .35f).Tone(.13f, f, f * .7f, 24, 38, .7f, .001f, .45f).Hiss(.13f, 500, 3200, 75, .7f).Ring(.135f, t.R(430, 500), 36, .16f).Tone(.225f, f * .9f, f * .7f, 24, 48, .3f, .001f, .4f).Hiss(.225f, 600, 3000, 110, .3f).Drive(1.2f).Done(N("death", i), .2f); }
         for (int i = 0; i < 2; i++) { var t = new Take(.28f, 80 + i); yield return t.Ring(0, 1050 + i * 130, 22, .3f).Hiss(0, 1500, 6000, 90, .4f).Tone(.05f, 1580, 1580, 0, 30, .14f).Done(N("mine", i), .14f); }
 
         // Special units: a fizzing fuse, a creaking rope, a throw, a bite of metal, a humming field, a soft chime.
@@ -60,13 +61,13 @@ public static class Synth
         yield return new Take(.6f, 117).Tone(0, 178, 60, 7, 6, .7f, .004f, .5f).Tone(0, 119, 41, 7, 6, .4f, .004f, .4f).Hiss(0, 300, 1200, 14, .2f).Done("fielddown", .18f);
         for (int i = 0; i < 2; i++) { var t = new Take(.6f, 118 + i); float f = i == 0 ? 659.3f : 784; yield return t.Tone(0, f, f, 0, 7, .3f, .02f, .15f).Tone(.07f, f * 1.5f, f * 1.5f, 0, 8, .22f, .02f, .1f).Tone(0, f / 4, f / 4, 0, 6, .3f, .03f, .3f).Hiss(0, 3500, 9000, 12, .12f, .03f).Done(N("mend", i), .1f); }
 
-        // Interface. The button is a heavy wooden key dropping into its frame.
-        yield return new Take(.19f, 90).Tone(0, 220, 112, 45, 28, 1.1f, .0012f, .3f).Tone(0, 390, 350, 30, 48, .5f).Hiss(0, 400, 2600, 95, .6f).Tone(.032f, 118, 78, 40, 36, .5f).Hiss(.032f, 700, 3000, 170, .25f).Drive(1.35f).Done("click", .24f);
-        yield return new Take(.05f, 91).Tone(0, 620, 540, 60, 110, .5f, .002f).Hiss(0, 500, 2400, 200, .25f, .0015f).Done("hover", .04f);
-        yield return new Take(.09f, 92).Tone(0, 300, 215, 50, 58, .8f, .001f, .2f).Hiss(0, 900, 3600, 170, .35f).Done("order", .13f);
+        // Interface. Quiet and low: a small steel latch, felt more than heard. The full thud is kept for swapping packages.
+        yield return new Take(.1f, 90).Tone(0, 200, 108, 50, 52, .9f, .001f, .35f).Tone(0, 390, 340, 30, 80, .4f).Hiss(0, 700, 3200, 170, .7f).Drive(1.1f).Done("click", .14f);
+        yield return new Take(.035f, 91).Tone(0, 340, 300, 60, 150, .5f, .002f).Hiss(0, 400, 1600, 220, .2f, .0015f).Done("hover", .02f);
+        yield return new Take(.09f, 92).Tone(0, 210, 128, 50, 52, .9f, .001f, .25f).Hiss(0, 700, 2600, 190, .3f).Done("order", .11f);
         // Swapping packages: a latch, a drop, then a fifth that says it took. Manual is the same latch falling open.
-        yield return new Take(.36f, 93).Hiss(0, 1500, 6000, 190, .5f).Ring(0, 900, 70, .16f).Tone(.045f, 205, 104, 42, 26, 1f, .0012f, .3f).Hiss(.045f, 400, 2400, 80, .4f).Tone(.06f, 392, 392, 0, 13, .2f, .006f, .25f).Tone(.115f, 587, 587, 0, 13, .2f, .006f, .25f).Drive(1.2f).Done("package", .23f);
-        yield return new Take(.32f, 94).Tone(0, 440, 440, 0, 16, .2f, .005f, .25f).Tone(.075f, 294, 294, 0, 14, .24f, .005f, .25f).Tone(.075f, 180, 92, 42, 26, .8f, .0012f, .3f).Hiss(.075f, 1200, 5000, 130, .35f).Drive(1.2f).Done("manual", .2f);
+        yield return new Take(.3f, 93).Hiss(0, 1200, 4600, 190, .7f).Ring(0, 620, 75, .2f).Tone(.04f, 185, 88, 40, 27, 1f, .0012f, .35f).Hiss(.04f, 350, 2400, 80, .7f).Tone(.055f, 294, 294, 0, 17, .2f, .006f, .3f).Tone(.1f, 440, 440, 0, 17, .19f, .006f, .25f).Drive(1.15f).Done("package", .21f);
+        yield return new Take(.28f, 94).Tone(0, 330, 330, 0, 20, .16f, .005f, .25f).Tone(.07f, 220, 220, 0, 18, .18f, .005f, .25f).Tone(.07f, 150, 66, 40, 25, 1f, .0012f, .3f).Hiss(.07f, 700, 3000, 150, .35f).Drive(1.3f).Done("manual", .18f);
         var win = new Take(2.3f, 95); float[] up = [196, 261.6f, 329.6f, 392]; for (int k = 0; k < 4; k++) { float at = k * .13f; win.Tone(at, up[k], up[k], 0, k == 3 ? 1.7f : 2.6f, .26f, .012f, .35f).Tone(at, up[k] * 1.004f, up[k] * 1.004f, 0, 2.4f, .16f, .012f, .3f); } win.Tone(0, 130, 98, 30, 9, .4f).Tone(.39f, 196, 130.8f, 30, 3.2f, .4f).Tone(.39f, 523.3f, 523.3f, 0, 2, .16f, .012f, .2f).Hiss(.39f, 200, 2400, 18, .3f); yield return win.Done("win", .22f);
         var lose = new Take(2.1f, 96); float[] down = [220, 207.7f, 164.8f]; for (int k = 0; k < 3; k++) lose.Tone(k * .26f, down[k], down[k], 0, k == 2 ? 1.8f : 3, .3f, .018f, .3f).Tone(k * .26f, down[k] / 2, down[k] / 2, 0, 2.4f, .25f, .018f); lose.Tone(0, 160, 110, 30, 8, .3f).Tone(.52f, 160, 82.4f, 24, 3.4f, .45f, .001f, .3f).Hiss(.52f, 80, 700, 9, .3f); yield return lose.Done("lose", .22f);
     }

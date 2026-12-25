@@ -4,14 +4,18 @@ namespace Macrocraft.Game;
 /// <summary>Shared colours and small builders for every screen.</summary>
 public static class Ui
 {
-    public static readonly Color Ink = new("14100d"), Panel = new("221b16"), Raised = new("40342a"), Line = new("66533d"), Text = new("f3ede1"), Dim = new("b5a893");
-    public static readonly Color Accent = new("f2c14e"), Mine = new("3f8fe0"), Theirs = new("dc5a34"), Good = new("7cc576"), Bad = new("e8694a");
+    /// <summary>Dark gunmetal, cool greys, and one accent. Amber means "this is on" or "look here" and nothing else.</summary>
+    public static readonly Color Ink = new("0a0d10"), Panel = new("12171c"), Raised = new("212a32"), Line = new("3d4b56"), Text = new("e8edf0"), Dim = new("9aa7b1");
+    public static readonly Color Accent = new("f0b545"), Mine = new("3f8fe0"), Theirs = new("dc5a34"), Good = new("7cc576"), Bad = new("e8694a");
+    /// <summary>Fills for things made outside the theme: switched on, under the mouse, set into a panel, and out of use.</summary>
+    public static readonly Color Lit = new("332c1c"), Hover = new("2c3842"), Inset = new("0d1115"), Quiet = new("71808b");
     static Theme? _theme;
 
     public static StyleBoxFlat Box(Color c, int pad = 12, int radius = 5, Color? border = null, int width = 1)
     {
         var b = new StyleBoxFlat { BgColor = c };
-        b.SetCornerRadiusAll(radius); b.SetContentMarginAll(pad);
+        b.SetCornerRadiusAll(radius >= 9 ? radius : Math.Min(radius, 2)); // round only where the shape is a pill
+        b.SetContentMarginAll(pad);
         if (border is { } bc) { b.BorderColor = bc; b.SetBorderWidthAll(width); }
         return b;
     }
@@ -25,42 +29,57 @@ public static class Ui
             t.SetColor("font_color", "Label", Text); t.SetColor("default_color", "RichTextLabel", Text);
             foreach (var cls in new[] { "Button", "OptionButton", "MenuButton" })
             {
-                t.SetStylebox("normal", cls, Key(Raised, Line, 0)); t.SetStylebox("hover", cls, Key(new("54442f"), Accent.Darkened(.15f), 0));
-                t.SetStylebox("pressed", cls, Key(new("2c231b"), Accent, 1)); t.SetStylebox("hover_pressed", cls, Key(new("2c231b"), Accent, 1)); t.SetStylebox("disabled", cls, Key(new("27201a"), new("3a3026"), 2));
-                t.SetStylebox("focus", cls, new StyleBoxEmpty()); t.SetColor("font_color", cls, Text); t.SetColor("font_disabled_color", cls, new("7d7263"));
+                t.SetStylebox("normal", cls, Key(Raised, Line, 0)); t.SetStylebox("hover", cls, Key(Hover, new("8499a8"), 0));
+                t.SetStylebox("pressed", cls, Key(Lit, Accent, 1)); t.SetStylebox("hover_pressed", cls, Key(Lit, Accent, 1)); t.SetStylebox("disabled", cls, Key(new("151a1f"), new("262f37"), 2));
+                t.SetStylebox("focus", cls, new StyleBoxEmpty()); t.SetColor("font_color", cls, Text); t.SetColor("font_disabled_color", cls, Quiet);
                 t.SetColor("font_hover_color", cls, Colors.White); t.SetColor("font_pressed_color", cls, Accent);
             }
-            var panel = Box(Panel with { A = .96f }, 14, 6, Line); panel.ShadowColor = new(0, 0, 0, .45f); panel.ShadowSize = 10; panel.ShadowOffset = new(0, 4); t.SetStylebox("panel", "PanelContainer", panel);
+            t.SetStylebox("panel", "PanelContainer", Plate());
             t.SetStylebox("normal", "LineEdit", Box(Ink, 8, 4, Line)); t.SetStylebox("focus", "LineEdit", Box(Ink, 8, 4, Accent));
-            t.SetStylebox("panel", "PopupMenu", Box(Panel, 8, 4, Line)); t.SetStylebox("hover", "PopupMenu", Box(Raised, 4, 3));
+            t.SetStylebox("panel", "PopupMenu", Box(Panel, 8, 4, Line)); t.SetStylebox("hover", "PopupMenu", Box(Hover, 4, 2));
             t.SetConstant("separation", "VBoxContainer", 8); t.SetConstant("separation", "HBoxContainer", 8);
             t.SetStylebox("slider", "HSlider", new StyleBoxFlat { BgColor = Ink, ContentMarginTop = 3, ContentMarginBottom = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 });
-            t.SetStylebox("grabber_area", "HSlider", new StyleBoxFlat { BgColor = new("8a7434") }); t.SetStylebox("grabber_area_highlight", "HSlider", new StyleBoxFlat { BgColor = Accent });
+            t.SetStylebox("grabber_area", "HSlider", new StyleBoxFlat { BgColor = Accent.Darkened(.35f) }); t.SetStylebox("grabber_area_highlight", "HSlider", new StyleBoxFlat { BgColor = Accent });
             return t;
         }
     }
     static readonly Dictionary<(Color, Color, int), StyleBoxTexture> Keys = new();
-    /// <summary>A button like a wooden key set in a frame. It stands on a dark lip, and pressing it drops the face and its label onto the frame.</summary>
+    /// <summary>A flat steel key with a hairline edge. The top edge catches the light; pressing it sinks the face one pixel and lights the edge.</summary>
     /// <param name="state">0 standing, 1 pressed, 2 out of use.</param>
     static StyleBoxTexture Key(Color face, Color border, int state)
     {
         if (Keys.TryGetValue((face, border, state), out var have)) return have;
-        const int n = 48, lip = 5; int top = state == 1 ? lip - 1 : 0, bottom = state == 0 ? lip : 1; using var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8); const float r = 6;
-        static float Edge(float x, float y, float x0, float y0, float x1, float y1) { float hx = (x1 - x0) / 2 - r, hy = (y1 - y0) / 2 - r, dx = MathF.Abs(x - (x0 + x1) / 2) - hx, dy = MathF.Abs(y - (y0 + y1) / 2) - hy; return new Vector2(MathF.Max(dx, 0), MathF.Max(dy, 0)).Length() + MathF.Min(0, MathF.Max(dx, dy)) - r; }
+        const int n = 32; using var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
         {
-            float px = x + .5f, py = y + .5f, outer = Edge(px, py, 0, 0, n, n), inner = Edge(px, py, 0, top, n, n - bottom); var c = new Color(.05f, .035f, .025f, Math.Clamp(.5f - outer, 0, 1));
-            float on = Math.Clamp(.5f - inner, 0, 1), rim = Math.Clamp(inner + 2, 0, 1), t = Math.Clamp((py - top) / (n - top - bottom), 0, 1);
-            var f = face.Lightened(state == 0 ? .09f * (1 - t) : 0).Darkened(state == 1 ? .25f * (1 - t) : .12f * t); if (state == 0 && inner > -3.2f && inner < -1.6f && py < 4) f = f.Lightened(.16f);
-            f = f.Lerp(border, rim); f.A = 1; img.SetPixel(x, y, c.Lerp(f, on) with { A = MathF.Max(c.A, on * c.A) });
+            int side = Math.Min(Math.Min(x, n - 1 - x), Math.Min(y, n - 1 - y)), corner = Math.Min(x, n - 1 - x) + Math.Min(y, n - 1 - y); float t = y / (n - 1f); Color c;
+            if (corner < 2) c = Colors.Transparent; else if (side == 0 || corner == 2) c = border.Lightened(state == 0 ? .16f * (1 - t) : 0).Darkened(state == 0 ? .25f * t : 0);
+            else if (y == 1) c = state == 0 ? face.Lightened(.13f) : face.Darkened(.45f); else c = state == 0 ? face.Lightened(.05f * (1 - t)).Darkened(.2f * t) : face.Darkened(.2f * (1 - t));
+            img.SetPixel(x, y, c);
         }
-        var b = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) }; b.SetTextureMarginAll(14); b.ContentMarginLeft = b.ContentMarginRight = 16; b.ContentMarginTop = 7 + (state == 1 ? 3 : 0); b.ContentMarginBottom = 11 - (state == 1 ? 3 : 0); return Keys[(face, border, state)] = b;
+        int drop = state == 1 ? 1 : 0; var b = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) }; b.SetTextureMarginAll(4); b.ContentMarginLeft = b.ContentMarginRight = 14; b.ContentMarginTop = 8 + drop; b.ContentMarginBottom = 9 - drop; return Keys[(face, border, state)] = b;
     }
+    /// <summary>The panel every screen sits on: a dark plate with a thin metal edge, brightest along the top.</summary>
+    static StyleBoxTexture Plate()
+    {
+        const int n = 48, sh = 8; using var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+        {
+            int dx = Math.Min(x, n - 1 - x) - sh, dy = Math.Min(y, n - 1 - y) - sh, side = Math.Min(dx, dy); float t = Math.Clamp((y - sh) / (n - 1f - sh * 2), 0, 1); Color c;
+            if (side < 0) { float d = new Vector2(Math.Min(dx, 0), Math.Min(dy, 0)).Length() / sh; c = new(0, 0, 0, .4f * MathF.Pow(Math.Max(0, 1 - d), 2)); }
+            else if (side == 0) c = Line.Lightened(.22f * (1 - t)); else if (side == 1) c = Ink with { A = .97f }; else c = Panel.Lightened(y - sh == 2 ? .06f : 0) with { A = .96f };
+            img.SetPixel(x, y, c);
+        }
+        var b = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(img) }; b.SetTextureMarginAll(sh + 4); b.SetExpandMarginAll(sh); b.SetContentMarginAll(14); return b;
+    }
+    static FontVariation? _heading;
+    /// <summary>Headings are set narrower and heavier than text, so size is not the only thing that ranks them.</summary>
+    public static Font Heading => _heading ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .35f, VariationTransform = new(new(.9f, 0), new(0, 1), Vector2.Zero), SpacingGlyph = -1 };
 
     public static Label Label(string s, int size = 18, Color? c = null, bool wrap = false)
     {
         var l = new Label { Text = s, MouseFilter = Control.MouseFilterEnum.Ignore };
-        l.AddThemeFontSizeOverride("font_size", size); if (c is { } col) l.AddThemeColorOverride("font_color", col);
+        l.AddThemeFontSizeOverride("font_size", size); if (size >= 22) l.AddThemeFontOverride("font", Heading); if (c is { } col) l.AddThemeColorOverride("font_color", col);
         if (wrap) l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l;
     }
     public static Button Btn(string s, Action a, int size = 18, string? tip = null)

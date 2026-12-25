@@ -51,3 +51,5 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 47. **Every miniature has a thin dark outline, green when selected, and a hurt unit's base ring empties.** In a 60-unit melee, kinds, selection and damage could not be told apart by colour alone.
 48. **"Why?" replays the fight up to that moment and asks the unit again.** Fights are exact, so nothing extra has to be recorded, and the answer comes from the same code that made the choice. A test compares every explanation with what the unit really did.
 49. **"What if" changes only your packages, and only from the chosen moment on.** Everything before it is what really happened, so any difference between the two views comes from the change.
+50. **Screens are dark gunmetal with hairline edges, and amber is the only accent.** Wooden keys and brown panels looked like a toy; one accent means amber always says "on" or "look here".
+51. **The heavy thud is kept for swapping packages; ordinary buttons only tick.** A thud on every click wears out, and the package swap is the moment that deserves it.

@@ -18,10 +18,10 @@ void fragment() {
 	c = mix(c, vec3(0.045, 0.034, 0.024), mud * 0.6); metal *= 1.0 - mud * 0.8; rough = mix(rough, 0.95, mud);
 	float hit = max(flash, 0.0), gone = max(-flash, 0.0);
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * 0.8 + 0.012, gone * 0.75);
-	ALBEDO = mix(c, vec3(1.0, 0.93, 0.8), hit * 0.35);
+	ALBEDO = mix(c, vec3(1.0, 0.93, 0.8), hit * 0.2);
 	ROUGHNESS = clamp(rough + g * 0.3, 0.08, 1.0);
 	METALLIC = metal * (1.0 - hit * 0.5);
 	SPECULAR = 0.45;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c * lamp * 3.2 * (1.0 - gone) + c * rim * 0.35 * (1.0 - gone) + vec3(1.0, 0.8, 0.55) * hit * 0.2;
+	EMISSION = c * lamp * 3.2 * (1.0 - gone) + c * rim * 0.35 * (1.0 - gone) + vec3(1.0, 0.8, 0.55) * hit * 0.1;
 }
