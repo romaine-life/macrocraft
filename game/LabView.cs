@@ -126,7 +126,7 @@ public partial class LabView : Control, IStage
 public partial class Timeline : Control
 {
     public Take? A, B; public int At; public event Action<int>? Sought; bool _held;
-    public Timeline() { CustomMinimumSize = new(300, 50); ClipContents = true; MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment. The wheel looks closer."; }
+    public Timeline() { CustomMinimumSize = new(300, 50); ClipContents = true; MouseDefaultCursorShape = CursorShape.PointingHand; TooltipText = "Blue is your share of the strength on the field. Click to go to that moment. Turn the wheel to look closer."; }
     public int Last => Math.Max(A?.Last ?? 0, B?.Last ?? 0);
 
     // The part of the run it shows. The wheel makes it shorter, ten seconds at least, and it turns the page when the run plays past its end.

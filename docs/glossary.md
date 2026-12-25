@@ -159,7 +159,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Amber button**: the one filled button on a page or card, for what most people want next. Enter presses it.
 - **Pause**: the clock and the player's hands stop together. Looking round, picking units and "Why?" go on working, and orders wait. The clock also stands still for **planning**, before the start and after taking over until it first runs, and there orders count.
 - **Mark** (lab; code: `OrderMark`): one of the orders you gave in the fight, on its squad's row under the timeline. Drag it to another moment, or leave it out with its cross. Several quick clicks that meant the same are one mark. With the mouse on it, rings on the ground show the squad and the place.
-- **Without your orders** (lab): how the same 100 starts go with the same packages when each squad gets one order to attack and nobody touches it after that.
+- **Without your orders** (lab): how the same 100 starts go without the player's hands: each squad keeps the first package it was given and is sent at whoever is nearest, again whenever it has nothing left to do. In a fight for time it stays where it starts, and at a gate it guards.
 - **From the lab** (in a fight; code: `LabNote`): the short list under the clock with the orders you moved in the lab and their new moments.
 - **Try every moment** (lab): right-clicking a mark plays the fight with that one order at every second and draws how well each moment did.
 - **Escapes** (your own fights): said of an enemy squad that runs past you to the end of its arrow and is gone there. The fight is lost when more get away than you allowed. In the code: `Errand.Escape`, `Squad.March`, `LetPast`.

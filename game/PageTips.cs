@@ -4,7 +4,7 @@ namespace Macrocraft.Game;
 /// <summary>What a button says when the mouse or the keyboard rests on it, on the same steel plate as the tips in a fight. It waits a moment; once one has shown, the next comes at once.</summary>
 public partial class PageTips : CanvasLayer
 {
-    const float Wait = .35f, Most = 440, Pad = 14; const int Size = 17; readonly Plate _plate = new(); Control? _on; string _text = ""; float _for, _warm; bool _done;
+    const float Wait = .35f, Most = 440, Pad = 14; const int Size = 17; readonly Plate _plate = new(); Control? _on; string _text = ""; float _for, _warm, _from; bool _done;
     public override void _Ready() { Layer = 121; ProcessMode = ProcessModeEnum.Always; AddChild(_plate); }
     // Once it has been pressed there is nothing more to explain.
     public override void _Input(InputEvent e) { if (e is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true }) { _done = true; _plate.Visible = false; } }
@@ -14,10 +14,10 @@ public partial class PageTips : CanvasLayer
 
     public override void _Process(double d)
     {
-        var view = GetViewport(); var mouse = view.GetMousePosition(); bool keys = KeyWalk.At != null; var now = Under(KeyWalk.At ?? view.GuiGetHoveredControl(), mouse);
+        var view = GetViewport(); var mouse = Main.Auto == null || AutoPlay.Real ? view.GetMousePosition() : AutoPlay.Mouse; bool keys = KeyWalk.At != null; var now = Under(KeyWalk.At ?? view.GuiGetHoveredControl(), mouse);
         if (now is not { } n) { _on = null; _done = false; _for = 0; _warm -= (float)d; _plate.Visible = false; return; }
         if (_on != n.C) { _on = n.C; _done = false; if (_warm <= 0) _for = 0; } if (_done && !keys) return; _for += (float)d; if (_for < Wait && _warm <= 0) return; _warm = .4f;
-        if (_plate.Visible && _text == n.Says) return; _text = n.Says; _plate.Say(_text, Most, Size, Pad); var r = n.C.GetGlobalRect(); var all = _plate.GetViewportRect().Size;
+        var r = n.C.GetGlobalRect(); if (_plate.Visible && _text == n.Says && (keys || r.Size.X <= 420 || MathF.Abs(mouse.X - _from) < 4)) return; _from = mouse.X; _text = n.Says; _plate.Say(_text, Most, Size, Pad); var all = _plate.GetViewportRect().Size;
         // Close by, but never over what it is about. Something large is explained where the mouse is.
         float x = r.Size.X > 420 && !keys ? mouse.X - 24 : r.Position.X, y = r.Size.Y > 110 && !keys ? mouse.Y + 26 : r.End.Y + 8; if (y + _plate.Size.Y > all.Y - 8) y = (r.Size.Y > 110 && !keys ? mouse.Y - 14 : r.Position.Y - 8) - _plate.Size.Y;
         _plate.Position = new(Math.Clamp(x, 8, MathF.Max(8, all.X - _plate.Size.X - 8)), MathF.Max(8, y)); _plate.Visible = true;

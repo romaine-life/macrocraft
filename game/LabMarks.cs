@@ -24,7 +24,7 @@ public partial class LabScreen
             _read = true; if (j.Exception != null) { GD.PushError(j.Exception.ToString()); return; } _marks = _rows.Marks = j.Result; _rows.Squads = Marked(); _rows.CustomMinimumSize = new(0, _rows.Squads.Length * MarkRows.Tall); _shelf.CustomMinimumSize = new(0, Math.Min(5, _rows.Squads.Length) * MarkRows.Tall); var keys = Profile.SlotsFor(Sc);
             foreach (var m in _marks.All) _rows.Caps[m.No] = m.Kind switch { MarkKind.Ability => Keys.Map.Cap("ability"), MarkKind.Package when m.Package == null => Keys.Map.Cap("manual"), MarkKind.Package when Array.FindIndex(keys, p => p?.Name == m.Package!.Name) is var at and >= 0 => Keys.Map.Cap("package" + (at + 1)), _ => "" }; Mark(); /* The first version is the fight as it was played. */ var spot = new OrderSpot(_va, _rows).Full(); _va.AddChild(spot); _va.MoveChild(spot, 1); // Over the ground, under the words of the units.
         }
-        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last), _time.First, _time.Span); Alone();
+        bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) Name(); if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last), _time.First, _time.Span); Alone();
     }
     /// <summary>Our squads, each with a name for its row. Where there are many, only those that were given an order.</summary>
     (int, string)[] Marked()
@@ -43,19 +43,29 @@ public partial class LabScreen
         int first = Math.Min(from < 0 ? int.MaxValue : from, tick < 0 ? int.MaxValue : tick); _lookFrom = first == int.MaxValue ? 0 : Math.Max(0, first - 2 * World.Rate); Sfx.Play("click"); Dirty(); if (_fork < 0) _replay = true;
     }
     /// <summary>The moments that were found here stand beside the next try.</summary>
-    void Noted() => LabNote.Keep(Sc, _marks is not { } all || !_fight.FollowsPlayer ? [] : _fight.Played!.Moves.Where(x => x.Value >= 0 && x.Value != all.All[x.Key].Given).Select(x => new LabNote.Line(x.Value * World.Dt, _rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name, Words(all.All[x.Key]))));
+    void Noted() { if (_marks != null) Name(true); LabNote.Keep(Sc, _marks is not { } all || !_fight.FollowsPlayer ? [] : _fight.Played!.Moves.Where(x => x.Value >= 0 && x.Value != all.All[x.Key].Given).Select(x => new LabNote.Line(x.Value * World.Dt, _rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name, Words(all.All[x.Key])))); }
     /// <summary>Which orders stood elsewhere in a version of this fight, a line for each.</summary>
     string Elsewhere(Version v) => _marks is not { } all || v.Orders is not { } to ? "" : string.Concat(to.Where(x => x.Value != all.All[x.Key].Given).OrderBy(x => x.Key).Take(8).Select(x => $"\n{_rows.Squads.First(s => s.Squad == all.All[x.Key].Squad).Name}: {Words(all.All[x.Key])} {(x.Value < 0 ? "left out" : $"at {OrderMarks.Clock(x.Value * World.Dt)}, not {OrderMarks.Clock(all.All[x.Key].Given * World.Dt)}")}"));
 
     /// <summary>The chart that numbers have, with seconds along the bottom.</summary>
     void EveryMoment(int no)
     {
-        if (_marks is not { } all) return; var m = all.All[no]; int at = all.At(no, _fight.Played!.Moves), was = at; if (at < 0) at = m.Given; float now = at * World.Dt; var seconds = OrderMarks.Moments(at, Math.Max(_fight.Played.End, _a?.Last ?? 0)); string who = _rows.Squads.First(s => s.Squad == m.Squad).Name;
-        SweepCard.Open(this, new(default, $"{who}: {Words(m)}, at {OrderMarks.Clock(now)}. Everything else you did stays as it is.", seconds[0], seconds[^1], 1, "", now, v => Put(no, v < 0 ? -1 : OrderMarks.Tick(v), was, true)) { Never = "left out", Title = "Try every moment", Each = "moment", Count = "every moment plays the same 100 starts, and stops after 25 if it is clearly no good", Say = OrderMarks.Clock, Verdict = s => all.Verdict(s, no, now) }, all.Try(_fight, Profile.Tuning, no, [-1, .. seconds]), false);
+        if (_marks is not { } all) return; var m = all.All[no]; int at = all.At(no, _fight.Played!.Moves), was = at; if (at < 0) at = m.Given; float now = was < 0 ? -1 : at * World.Dt; var seconds = OrderMarks.Moments(at, Math.Max(_fight.Played.End, _a?.Last ?? 0)); string who = _rows.Squads.First(s => s.Squad == m.Squad).Name;
+        SweepCard.Open(this, new(default, $"{who}: {Words(m)}, {(was < 0 ? "left out for now" : $"at {OrderMarks.Clock(now)}")}. Everything else you did stays as it is.", seconds[0], seconds[^1], 1, "", now, v => Put(no, v < 0 ? -1 : OrderMarks.Tick(v), was, true)) { Never = "left out", Title = "Try every moment", Each = "moment", Count = "every moment plays the same 100 starts, and stops after 25 if it is clearly no good", Say = OrderMarks.Clock, Verdict = s => all.Verdict(s, no, now) }, all.Try(_fight, Profile.Tuning, no, [-1, .. seconds]), false);
     }
     /// <summary>For scripted runs: every mark with its number, where it was and where it is now.</summary>
     string Told() => _marks is not { } all ? "" : $" hands='{_hands.Text}' marks: {string.Join("; ", all.All.Select(m => $"{m.No}: {_rows.Squads.First(q => q.Squad == m.Squad).Name}, {Words(m)}, {m.Given * World.Dt:0.0} s{(all.At(m.No, _fight.Played!.Moves) is var at && at != m.Given ? at < 0 ? " (left out)" : $" (now {at * World.Dt:0.0})" : "")}"))}";
-    string Words(OrderMark m) => _rows.Caps[m.No] is { Length: > 0 } k ? $"{k} {m.Words}" : m.Words;
+    string Words(OrderMark m) => _rows.Caps[m.No] is { Length: > 0 } k ? $"{k} {_rows.Said(m)}" : _rows.Said(m);
+    /// <summary>What a package key hands over by now. Changing one of the game's packages makes a copy with a name of its own, so a mark goes by the name its package has now, and by the key that one is on.</summary>
+    /// <param name="next">For the next try: with the keys as they are now that the packages from here are on them. A fight that hands out its own packages does not take ours.</param>
+    void Name(bool next = false)
+    {
+        Package?[]? keys = null; foreach (var m in _marks!.All)
+        {
+            if (m.Package is not { } was || _fight.SeatOf(m.Squad, was) is not (>= 0 and var at)) continue; var now = next && !Sc.CanEdit ? was : _fight.Packages[at]; string says = m.Words[..^was.Name.Length] + (now?.Name ?? "Manual"); if (!next && _rows.Said(m) == says) continue;
+            keys ??= Profile.SlotsFor(Sc); int k = now == null ? -1 : Array.FindIndex(keys, p => p?.Name == now.Name); if (k >= 0 || next) _rows.Caps[m.No] = k < 0 ? "" : Keys.Map.Cap("package" + (k + 1)); _rows.Names[m.No] = says; _rows.Renamed();
+        }
+    }
 
     /// <summary>The same hundred starts with the same packages and no hands. It runs once the score has settled, and again only when a package has changed: where the orders stand makes no difference to it.</summary>
     void Alone()
@@ -70,7 +80,7 @@ public partial class LabScreen
         void Wait() { _hands.Text = "Without your orders: ..."; _hands.AddThemeColorOverride("font_color", Ui.Dim); }
         if (_aloneTold || !ReferenceEquals(_aloneFor, t) || _alone is not { } b) return; if (b.Error is { } e) { GD.PushError(e.ToString()); _aloneTold = true; return; } if (!b.Finished) { Wait(); return; }
         _aloneTold = true; int pass = (int)MathF.Round(b.PassRate * 100); bool sure = b.Differs(t.B), worse = pass > t.Pass; _hands.Text = $"{(sure && worse ? "Better without" : "Without")} your orders: {pass}%{(sure ? "" : ", about the same")}"; _hands.AddThemeColorOverride("font_color", !sure ? Ui.Dim : worse ? Ui.Bad : Ui.Good);
-        _hands.TooltipText = $"The same 100 starts with the same packages and nobody's hands. {(Sc.SurviveFor > 0 ? "Your squads stay where they start." : "Each squad gets one order to attack, and no more.")}";
+        _hands.TooltipText = $"The same 100 starts without your hands. Each squad keeps the first package you gave it and {(Sc.SurviveFor > 0 ? "stays where it starts" : Sc.Gates.Length > 0 ? "guards its gate, or attacks whoever is nearest" : "attacks whoever is nearest, again and again")}.";
     }
 }
 
@@ -81,7 +91,7 @@ public partial class LabScreen
 public partial class MarkRows : Control
 {
     public const float Left = 122, Tall = 26; const float High = 21, Icon = 20, Push = 44; const int Type = 16;
-    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1; float _first, _span = 1;
+    public OrderMarks? Marks; public (int Squad, string Name)[] Squads = []; /* The key a package or an ability is on, or nothing. */ public readonly Dictionary<int, string> Caps = new(); /* What a mark says, where that is no longer what it said when it was given. */ public readonly Dictionary<int, string> Names = new(); public string Said(OrderMark m) => Names.GetValueOrDefault(m.No, m.Words); public void Renamed() { _drawn = null; QueueRedraw(); } IReadOnlyDictionary<int, int> _moves = new Dictionary<int, int>(); int _at, _last = 1; float _first, _span = 1;
     /// <summary>The mark, the tick it was moved to (below zero: left out), the one it came from, and whether the hand has let go.</summary>
     public event Action<int, int, int, bool>? Moved; public event Action<int>? Asked, Sought; /* The wheel: a place on the timeline, and how much shorter or longer the part of it that shows. */ public event Action<float, float>? Closer;
     int _over = -1, _held = -1, _from, _to; float _grab, _pressed; bool _dragged, _seeking, _cross; ulong _cut;
@@ -95,7 +105,7 @@ public partial class MarkRows : Control
     int Now(int no) => _held == no && _dragged ? _to : Marks!.At(no, _moves); int Row(int no) => Array.FindIndex(Squads, s => s.Squad == Marks!.All[no].Squad);
     // The colours an order's ring has on the ground in a fight.
     public static Color Tint(MarkKind k) => k switch { MarkKind.Package => Ui.Mine.Lightened(.25f), MarkKind.Move => Ui.Good, MarkKind.Stop or MarkKind.Hold => Ui.Dim, _ => Ui.Bad };
-    float Need(OrderMark m, bool lit = false) => 12 + (Caps[m.No] is { Length: > 0 } k ? Wide(k) + 13 : 0) + Wide(m.Words) + (lit ? Wide("left out") + 30 : 0);
+    float Need(OrderMark m, bool lit = false) => 12 + (Caps[m.No] is { Length: > 0 } k ? Wide(k) + 13 : 0) + Wide(Said(m)) + (lit ? Wide("left out") + 30 : 0);
 
     // ---------------------------------------------------------------- who stands where
 
@@ -155,7 +165,7 @@ public partial class MarkRows : Control
     }
     public override string _GetTooltip(Vector2 at)
     {
-        int no = Marks == null || _held >= 0 ? -1 : Hit(at); if (no < 0) return at.X < Left ? "" : Squads.Length > 5 ? "Ctrl and the wheel look closer." : "The wheel looks closer."; string was = OrderMarks.Clock(Marks!.All[no].Given * World.Dt); if (Now(no) < 0) return $"You gave this order at {was}. It is left out here. Click to put it back.";
+        int no = Marks == null || _held >= 0 ? -1 : Hit(at); if (no < 0) return at.X < Left ? "" : Squads.Length > 5 ? "Hold Ctrl and turn the wheel to look closer." : "Turn the wheel to look closer."; string was = OrderMarks.Clock(Marks!.All[no].Given * World.Dt); if (Now(no) < 0) return $"You gave this order at {was}. It is left out here. Click to put it back.";
         return (_cross ? "Leave this order out" : "Drag it to another moment.\nRight-click to try every moment.\nThe cross, or Delete, leaves it out.") + (Now(no) == Marks.All[no].Given ? "" : $"\nYou gave it at {was}. Drag it back there to undo.");
     }
     // A second click that comes right after the first is not a wish to have it back.
@@ -189,7 +199,7 @@ public partial class MarkRows : Control
         if (form == 1) { if (key == "") key = m.Kind switch { MarkKind.Attack => Keys.Map.Cap("attack"), MarkKind.Patrol => Keys.Map.Cap("patrol"), MarkKind.Stop => Keys.Map.Cap("stop"), MarkKind.Hold => Keys.Map.Cap("hold"), _ => "" }; if (key != "") { left = box.GetCenter().X - Wide(key) / 2; Put(key, c.Lightened(.45f) with { A = a }); } else Sign(m.Kind, box.GetCenter(), c.Lightened(.25f) with { A = a }); return; }
         if (lit) { Put(gone ? "left out" : OrderMarks.Clock(at * World.Dt), Ui.Accent); left += Wide("left out") - (gone ? 0 : Wide("left out") - Wide("00:00")) + 8; }
         if (key != "") { DrawRect(new(left - 2, box.Position.Y + 3, Wide(key) + 6, High - 6), c with { A = .3f * a }); left += 1; Put(key, c.Lightened(.55f) with { A = a }); left += Wide(key) + 8; }
-        Put(m.Words, Colors.White with { A = a < 1 ? .65f : 1 }); if (gone) DrawLine(new(left - 1, box.GetCenter().Y + .5f), new(left + Wide(m.Words) + 1, box.GetCenter().Y + .5f), Colors.White with { A = .6f }, 1.3f);
+        Put(Said(m), Colors.White with { A = a < 1 ? .65f : 1 }); if (gone) DrawLine(new(left - 1, box.GetCenter().Y + .5f), new(left + Wide(Said(m)) + 1, box.GetCenter().Y + .5f), Colors.White with { A = .6f }, 1.3f);
         else if (lit) { var o = new Vector2(box.End.X - 12, box.GetCenter().Y); var k = _cross && _held < 0 ? Ui.Bad.Lightened(.25f) : Ui.Dim; DrawLine(o - new Vector2(4, 4), o + new Vector2(4, 4), k, 1.8f, true); DrawLine(o - new Vector2(4, -4), o + new Vector2(4, -4), k, 1.8f, true); }
     }
     /// <summary>What an order without a key looks like where there is no room for words: an arrow for going somewhere, a ring for a click on somebody.</summary>

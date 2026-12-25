@@ -92,6 +92,16 @@ public class OrderMarkTests(ITestOutputHelper log)
         Assert.Equal(all.Total, all.Done); Assert.Equal(40, all.Pass(all.Best).N); Assert.Equal(40, all.Pass(Array.FindIndex(at, x => OrderMarks.Tick(x) == click.Given)).N); Assert.Contains(Enumerable.Range(0, at.Length), v => all.Pass(v).N < 40);
     }
 
+    [Fact] public void TheChartKnowsWhenAnOrderIsLeftOutNow()
+    {
+        var (f, _) = Play(Two(), w => [(1, Go(OrderKind.Attack, Of(w, 1), 30, 10)), (3, Go(OrderKind.Move, Of(w, 1), 8, 28))]); var m = OrderMarks.Of(f, T); Assert.Equal(90, m.All[1].Given); float[] at = [-1, 2, 3, 4];
+        string Says(float now, params int[] wins) { var s = new Sweep(at, Array.IndexOf(at, now), (v, seed, _) => { bool won = ((int)seed - 1) % 100 < wins[v]; return new(seed, won, won, 1, 1, 0, 1, 1, 10); }); s.Work.Wait(); return m.Verdict(s, 1, now); }
+        Assert.Equal("This click at 0:02 wins 90 of 100. You gave it at 0:03, which wins 20. Without it: 10%.", Says(3, 10, 90, 20, 30)); Assert.Equal("This click at 0:02 wins 90 of 100. It is left out now, which wins 10.", Says(-1, 10, 90, 20, 30));
+        Assert.Equal("Leaving this click out wins 90 of 100, more than giving it at any moment. You have it at 0:04, which wins 30.", Says(4, 90, 10, 20, 30)); Assert.Equal("Leaving this click out wins 90 of 100, more than giving it at any moment. It is left out now.", Says(-1, 90, 10, 20, 30));
+        // The fight may have been won, so this must not talk of losing it.
+        Assert.Equal("Hardly any run goes well at any moment, so the moment of this click isn't what decides the fight.", Says(3, 0, 1, 2, 0));
+    }
+
     [Fact] public void TheMomentsToTryAreWholeSecondsRoundItsOwn()
     {
         Assert.Equal([15, 45, 75, 105], OrderMarks.Moments(45, 110).Select(OrderMarks.Tick)); Assert.Equal([0, 30, 60], OrderMarks.Moments(0, 60).Select(OrderMarks.Tick)); var far = OrderMarks.Moments(60 * 30, 200 * 30); Assert.Equal(30, far.Length); Assert.Contains(60f, far); Assert.Equal(70, far[^1]); Assert.Equal("1:05", OrderMarks.Clock(65.9f));

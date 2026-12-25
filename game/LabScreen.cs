@@ -377,12 +377,14 @@ public partial class LabScreen : Control
         var r = _a!.Result; bool end = _at >= _a.Last, turn = !_play && _at == _a.Turn && !end, wait = _fork >= 0 && !_play && _a.Fork >= 0 && _shownPrint == _a.Before!.Fingerprint(), solved = end && r.Passed && _drill != null; _bannerBox.Visible = end || turn || wait;
         void Say(string big, Color c, string why, int size = 26) { if (_banner.Text != big) { _banner.Text = big; _banner.AddThemeColorOverride("font_color", c); _banner.AddThemeFontSizeOverride("font_size", size); } if (_because.Text != why) _because.Text = why; _because.Visible = why != ""; _solvedBtn.Visible = solved && HasNext && !_bare; }
         if (wait) Say("Change a rule. The rest plays out from here.", Ui.Text, ""); else if (solved) Say("Goal met", Ui.Good, Dependable(), 44); else if (end && r.Passed) Say("Won", Ui.Good, _a.Reason, 34);
-        else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : r.GateLost ? "Lost the gate" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : _a.Reason, 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.AtTurn == "" ? "" : _a.AtTurn + " ") + "Click a unit to see why it does what it does.");
+        else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : r.GateLost ? "Lost the gate" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : (_a.Reason + Mostly()).Trim(), 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.AtTurn == "" ? "" : _a.AtTurn + " ") + "Click a unit to see why it does what it does.");
         // Stands on the bottom edge of the picture, however tall its words make it.
         if (_bannerBox.Visible) { _bannerBox.ResetSize(); _bannerBox.Position = new((_va.Size.X - _bannerBox.Size.X) / 2, _va.Size.Y - _bannerBox.Size.Y - 14); }
         Light(); Score(); Piles(); History();
     }
 
+    /// <summary>The run on screen is one start of many. When it is lost although most are won, a change that helped looks as if it did nothing, so that is said.</summary>
+    string Mostly() => _drill != null || _fork >= 0 || _dirty || _running != null || _test is not { Pass: >= 50 } t || _shownPrint != _fight.Fingerprint() ? "" : $" But {t.Pass} of 100 varied starts win like this.";
     /// <summary>What the goal asked for and the run did not give.</summary>
     string Missed(LabResult r) { var g = _drill!.Goal; var l = new List<string>(); if (r.Left < g.KeepAlive) l.Add($"You had {r.Left} left and need {g.KeepAlive}."); if (g.Within > 0 && r.Seconds > g.Within) l.Add($"It took {r.Seconds:0.0} seconds and has to be under {g.Within:0}."); return string.Join(" ", l); }
     /// <summary>Whether the win was luck, from the varied runs.</summary>

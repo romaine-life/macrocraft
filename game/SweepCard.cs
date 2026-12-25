@@ -25,7 +25,7 @@ public partial class SweepCard : Control
     }
     string Go => _s.Values[_s.Best] < 0 && _q.Never != null ? "Leave it out" : $"Use {Say(_s.Values[_s.Best])}";
     /// <summary>What it says while the best and the one in use play again.</summary>
-    string Doubt() => $"{(_s.Values[_s.Best] < 0 && _q.Never != null ? "Leaving it out" : Say(_s.Values[_s.Best]))} did better than your {Say(_q.Now)} so far. Both are playing {_s.More} new starts, to see whether that was luck...";
+    string Doubt() => $"{(_s.Values[_s.Best] < 0 && _q.Never != null ? "Leaving it out" : Say(_s.Values[_s.Best]))} did better than {(_q.Now < 0 && _q.Never != null ? "leaving it out" : "your " + Say(_q.Now))} so far. Both are playing {_s.More} new starts, to see whether that was luck...";
     void Take(int i) { Sfx.Play("click"); _m.Close(); if (MathF.Abs(_s.Values[i] - _q.Now) > .001f) _q.Use(_s.Values[i]); }
     string Say(float v) => v < 0 && _q.Never != null ? _q.Never : _q.Say?.Invoke(v) ?? NumberChip.Text(v) + _q.Unit; string Verdict() => _q.Verdict?.Invoke(_s) ?? _s.Verdict(_q.Now, Say);
     float First => _q.Never == null ? L : L + 106; float X(float v) => v < 0 && _q.Never != null ? L + 34 : First + (Size.X - First - R) * (_q.Max <= _q.Min ? .5f : (v - _q.Min) / (Math.Max(_q.Max, _s.Values[^1]) - _q.Min)); float Y(float p) => T + (Size.Y - T - B) * (1 - p);

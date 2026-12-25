@@ -113,21 +113,22 @@ public sealed class OrderMarks
     /// <param name="seconds">The moments. One below zero stands for leaving the order out, and has to come first.</param>
     public Sweep Try(LabFight f, Tuning t, int no, float[] seconds, int runs = 100)
     {
-        int now = At(no, f.Played!.Moves); if (now < 0) now = All[no].Given;
-        return new(seconds.Select(s => { var x = f.Snapshot(); x.Give(this, new Dictionary<int, int>(f.Played.Moves) { [no] = s < 0 ? -1 : Tick(s) }); return x; }).ToArray(), t, seconds, runs, Array.FindIndex(seconds, s => Tick(s) == now), true);
+        int now = At(no, f.Played!.Moves);
+        return new(seconds.Select(s => { var x = f.Snapshot(); x.Give(this, new Dictionary<int, int>(f.Played.Moves) { [no] = s < 0 ? -1 : Tick(s) }); return x; }).ToArray(), t, seconds, runs, Array.FindIndex(seconds, s => s < 0 ? now < 0 : Tick(s) == now), true);
     }
 
     /// <summary>What trying every moment showed, and no more than that: when it wins, how that compares with when it was given, and with leaving it out.</summary>
+    /// <param name="now">The moment it is given at, in seconds. Below zero, it is left out now.</param>
     public string Verdict(Sweep s, int no, float now)
     {
         string what = All[no].IsKey ? "key" : "click"; int n = s.Values.Length, first = s.Values[0] < 0 ? 1 : 0, at = Array.FindIndex(s.Values, v => MathF.Abs(v - now) < .001f), best = Enumerable.Range(first, n - first).MaxBy(v => (s.Pass(v).Rate, s.Health(v))); var won = Enumerable.Range(0, n).Select(v => (int)MathF.Round(s.Pass(v).Rate * 100)).ToArray(); var good = s.AsGood;
-        string you = Tick(now) == All[no].Given ? "You gave it" : "You have it"; if (first == 1 && s.Beats(0, best)) return $"Leaving this {what} out wins {won[0]} of 100, more than giving it at any moment. {you} at {Clock(now)}{(at < 0 ? "" : $", which wins {won[at]}")}.";
-        if (won.Max() <= 2) return $"Hardly any run goes well at any moment, so the moment of this {what} isn't what lost the fight."; if (won.Min() >= 98) return first == 1 ? $"It goes well at any moment, and without this {what} too." : $"This {what} works at any moment here, so it hardly matters when you give it.";
+        bool gone = now < 0; string you = gone ? "It is left out now" : $"{(Tick(now) == All[no].Given ? "You gave it" : "You have it")} at {Clock(now)}"; if (first == 1 && s.Beats(0, best)) return $"Leaving this {what} out wins {won[0]} of 100, more than giving it at any moment. {you}{(at < 0 || gone ? "" : $", which wins {won[at]}")}.";
+        if (won.Max() <= 2) return $"Hardly any run goes well at any moment, so the moment of this {what} isn't what decides the fight."; if (won.Min() >= 98) return first == 1 ? $"It goes well at any moment, and without this {what} too." : $"This {what} works at any moment here, so it hardly matters when you give it.";
         if (won.Min() == won.Max()) return $"This {what} makes no difference here: any moment wins {won[0]} of 100{(first == 1 ? ", and so does leaving it out" : "")}.";
         if (good.Length == n) return "No moment is clearly better than another. The differences here could be luck.";
         // The best moment, with its neighbours for as long as they do about as well.
         int from = best, to = best; while (from > first && won[from - 1] >= won[best] - 5) from--; while (to < n - 1 && won[to + 1] >= won[best] - 5) to++;
         string when = from == to ? $"at {Clock(s.Values[from])}" : to == from + 1 ? $"at {Clock(s.Values[from])} or {Clock(s.Values[to])}" : $"from {Clock(s.Values[from])} to {Clock(s.Values[to])}";
-        return $"This {what} {when} wins {won[from..(to + 1)].Min()}{(from == to ? "" : " or more")} of 100." + (at < 0 ? "" : at >= from && at <= to ? $" {you} at {Clock(now)}, which is as good as any." : $" {you} at {Clock(now)}, which wins {won[at]}{(good.Contains(at) ? ". That could still be luck" : "")}.") + (first == 0 ? "" : $" Without it: {won[0]}%{(good.Contains(0) ? ", about as good" : "")}.");
+        return $"This {what} {when} wins {won[from..(to + 1)].Min()}{(from == to ? "" : " or more")} of 100." + (at < 0 ? "" : at >= from && at <= to ? $" {you}, which is as good as any." : $" {you}, which wins {won[at]}{(good.Contains(at) ? ". That could still be luck" : "")}.") + (first == 0 || gone ? "" : $" Without it: {won[0]}%{(good.Contains(0) ? ", about as good" : "")}.");
     }
 }
