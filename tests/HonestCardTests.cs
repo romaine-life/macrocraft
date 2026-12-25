@@ -30,6 +30,9 @@ public class HonestCardTests(ITestOutputHelper log)
         log.WriteLine($"{Game.Fights.Count} fights, and the one played most takes {most} of 120 games"); Assert.InRange(most, 1, 8);
     }
 
+    /// <summary>In these games somebody was killed by a shell or a fuse of a soldier who had already fallen. The cards count that, and were once called wrong for it.</summary>
+    [Theory, InlineData(331), InlineData(391), InlineData(524)] public void AShellCountsForWhoeverFiredItEvenAfterHisDeath(int seed) => Assert.Empty(new Check(Game.Play(seed)).All());
+
     [Fact] public void EveryCardIsTrueAndNamesWhatMattered()
     {
         int one = Env("SEED", -1), n = one >= 0 ? 1 : Env("CARDS", 120); var said = new string[n]; var wrong = new List<string>[n]; var missed = new List<string>[n]; int lost = 0, named = 0, told = 0, blamed = 0, believed = 0;
@@ -422,7 +425,8 @@ sealed class Check(Game g)
     }
     int There(int tag) { if (!_e.Tags.Contains(tag)) Bad(tag == 0 ? "there were no new units" : $"there is no squad {tag}"); return tag; }
     bool Mine(int id) => _e.All.TryGetValue(id, out var u) && u.Team == 0 && u.Kind.IsSoldier();
-    bool Is2(Who w, int at, int id) => Mine(id) && w.Tags.Contains(_e.All[id].Tag) && (w.Any || _e.See(at, id) is { } u && u.Package?.Name == w.Pack);
+    /// <summary>A shell can land and a fuse can burn down after whoever is to blame has fallen. It still counts for the package he had last.</summary>
+    bool Is2(Who w, int at, int id) => Mine(id) && w.Tags.Contains(_e.All[id].Tag) && (w.Any || _e.See(_e.All[id].DiedAt is >= 0 and var fell && fell < at ? fell : at, id) is { } u && u.Package?.Name == w.Pack);
     static readonly string[] Nth = ["first", "second", "third", "fourth", "fifth", "sixth"];
     string Name(int b) { var k = _e.Bands[b].Kinds.Select(x => x.Count == 1 ? RuleText.TypeNoun(x.Kind) : RuleText.TypeNames(x.Kind)).ToList(); return k.Count == 1 ? k[0] : string.Join(", ", k.SkipLast(1)) + " and " + k[^1]; }
     List<int> Met(Who w) => _e.Blows.Select(b => _e.All[b.On].Team == 1 && Mine(b.By) && w.Tags.Contains(_e.All[b.By].Tag) ? _e.All[b.On].Band : Mine(b.On) && w.Tags.Contains(_e.All[b.On].Tag) && _e.All.TryGetValue(b.By, out var by) ? by.Band : -1).Where(b => b >= 0).Distinct().ToList();
@@ -438,7 +442,7 @@ sealed class Check(Game g)
     void Losses(Who w, string foe, float a, float b)
     {
         int band = Band(foe, w); var (known, unsure) = Lost(w, band); if (a < known || a > known + unsure) Bad($"lost {known}{(unsure > 0 ? $" to {known + unsure}" : "")}, not {a}");
-        int killed = _e.All.Values.Count(u => u.Team == 1 && u.DiedAt >= 0 && u.Band >= 0 && (band < 0 || u.Band == band) && Is2(w, u.DiedAt, u.Killer)); Near("they lost", b, killed, 0);
+        int killed = _e.All.Values.Count(u => u.Team == 1 && u.DiedAt >= 0 && u.Band >= 0 && (band < 0 || u.Band == band) && u.HitAt.Count > 0 && Is2(w, u.HitAt[^1], u.Killer)); Near("they lost", b, killed, 0);
     }
     List<Eyes.Blow> Ours(Who w, int band) => _e.Blows.Where(b => _e.All[b.On].Team == 1 && (band < 0 || _e.All[b.On].Band == band) && Is2(w, b.At, b.By)).ToList();
     List<Eyes.Blow> On(Who w, int band) => _e.Blows.Where(b => Is2(w, b.At, b.On) && (band < 0 || _e.All.TryGetValue(b.By, out var by) && by.Band == band)).ToList();
