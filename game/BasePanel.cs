@@ -150,7 +150,7 @@ public partial class BasePanel : Control
     public static float Share(Unit u) => u.Ready ? 1 : 1 - u.BuildLeft / u.S.BuildTime;
     public static string About(UnitKind k) => k switch
     {
-        UnitKind.Depot => "Workers bring minerals here, and it feeds more people. Lose your last one and you lose.", UnitKind.Barracks => "Trains rifles, brawlers, shieldbearers, runners and medics.", UnitKind.Workshop => "Makes lobbers, kegs, harpooners and jammers, and can learn one lasting improvement. Needs a barracks.", UnitKind.Tower => "Shoots whatever comes close. Good for guarding workers.",
+        UnitKind.Depot => "Workers bring minerals here, and it feeds more people. Lose your last one and you lose.", UnitKind.Barracks => "Trains rifles, brawlers, shieldbearers, runners and medics.", UnitKind.Workshop => "Makes lobbers, kegs, harpooners and jammers, and can learn one lasting improvement. Needs a barracks.", UnitKind.Tower => "Shoots whatever comes close. Good for guarding workers. Can't go up close to an enemy's depot.",
         UnitKind.Worker => "Brings in minerals and puts up buildings.", UnitKind.Rifle => "Shoots from a distance. Reloads slowly if it stands still.", UnitKind.Brawler => "Tough up close. Hits harder when the target is surrounded.", UnitKind.Runner => "Fast. Deadly to anything running away, and to workers.",
         UnitKind.Shieldbearer => "Stops most of the damage from the front.", UnitKind.Lobber => "Lobs shells from far away. Slow and fragile.", UnitKind.Keg => "Rolls into a crowd and blows up.", UnitKind.Harpooner => "Hooks an enemy and drags it over.", UnitKind.Medic => "Mends one friend at a time, until its bandages run out.", UnitKind.Jammer => "Raises a field that switches off enemy packages.", _ => "",
     };
@@ -178,7 +178,7 @@ public partial class BasePanel : Control
     public bool Click(InputEventMouseButton b)
     {
         if (_placing is not { } k || b.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return false; if (b.ButtonIndex == MouseButton.Right) { Stop(); return true; } Aim();
-        if (!_fits) { Say(k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
+        if (!_fits) { Say(W.AtTheirDepot(k, 0, _at) ? "Towers can't go up this close to an enemy's depot." : k == UnitKind.Depot ? "It doesn't fit there. The rings show good places." : "It doesn't fit there."); Sfx.Play("manual", .6f); return true; }
         if (_spot is { } got) { got(_at); Stop(); Say("The plan will build there."); return true; }
         if (_b.Waits()) return true; if (Poor(W.T[k].Cost) is { } no) { Say(no); Sfx.Play("manual", .6f); return true; }
         if (!W.Units.Any(u => u.Team == 0 && u.Kind == UnitKind.Worker)) { Say("You have no worker left to build it."); Sfx.Play("manual", .6f); return true; }
@@ -272,7 +272,7 @@ public partial class BasePanel : Control
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
         // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
         foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
-        if (W.Bases[0].Refused is { Tick: > 0 } no && no.Tick != _refused) { _refused = no.Tick; s = $"There is no room for the {no.Kind.ToString().ToLowerInvariant()} after all. The money is back."; }
+        if (W.Bases[0].Refused is { Tick: > 0 } no && no.Tick != _refused) { _refused = no.Tick; s = no.Kind == UnitKind.Tower ? "The tower can't go up there: a depot of theirs is close by, or the place is taken. The money is back." : $"There is no room for the {no.Kind.ToString().ToLowerInvariant()} after all. The money is back."; }
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
         if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
     }

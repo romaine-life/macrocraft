@@ -7,15 +7,16 @@ public sealed partial class World
     /// <summary>Remembers who has been seen and whether the base is in danger.</summary>
     void Notice(int team)
     {
-        var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; s.MetAt[e.Id] = e.Pos; }
+        var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) Meet(s, e);
         float near = 11; foreach (var b in Units)
         {
             // A worker who is out looking, or far from home for any other reason, is not the base.
             if (b.Team != team || (!b.S.Building && (b.Kind != UnitKind.Worker || b.Scouting || !NearHome(b)))) continue; float reach = b.S.Building ? 11 : 5;
-            foreach (var e in _seen[team]) if (e.Alive && !e.S.Building && e.Fights && e.Kind != UnitKind.Worker) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
+            foreach (var e in _seen[team]) if (e.Alive && e.Fights && e.Kind != UnitKind.Worker) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
         }
         for (int i = 0; i < s.LookedAt.Length; i++) foreach (var u in Units) if (u.Team == team && Vector2.DistanceSquared(u.Pos, BaseSites[i]) < 64) { s.LookedAt[i] = Tick; break; }
     }
+    void Meet(Side s, Unit e) { if (!s.Met.ContainsKey(e.Id)) s.MetKinds[e.Looks] = s.MetKinds.GetValueOrDefault(e.Looks) + 1; s.Met[e.Id] = Tick; s.MetAt[e.Id] = e.Pos; }
     bool NearHome(Unit w) { foreach (var b in Units) if (b.Team == w.Team && b.S.Building && Vector2.DistanceSquared(b.Pos, w.Pos) < 14 * 14) return true; return false; }
     public bool UnderAttack(int team) => Tick - Bases[team].DangerTick < 5 * Rate;
     /// <summary>The half minute after an attack on the base has ended.</summary>

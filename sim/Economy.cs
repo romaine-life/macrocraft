@@ -185,12 +185,15 @@ public sealed partial class World
     /// <summary>Whether a building fits here: on open ground, clear of other buildings, with room to walk around it and to mine. A side goes by what it has seen, so a place that looks taken never gives away a building nobody has found. Whoever stands on the spot sees <paramref name="all"/> there is.</summary>
     public bool CanPlace(UnitKind k, int team, Vector2 p, bool all = false)
     {
-        float r = T[k].Radius; if (Map.Blocked(p, r + .5f)) return false;
+        float r = T[k].Radius; if (Map.Blocked(p, r + .5f) || AtTheirDepot(k, team, p, all)) return false;
         foreach (var u in Units) if (u.S.Building && (all || u.Team == team || Knows(team, u)) && Vector2.Distance(u.Pos, p) < u.S.Radius + r + 1.25f) return false;
         foreach (var q in Bases[team].Plots) if (Vector2.Distance(q.Pos, p) < T[q.Kind].Radius + r + 1.25f) return false;
         foreach (var m in MineralNodes) if (Vector2.Distance(m, p) < r + (k == UnitKind.Depot ? 2.6f : 1.3f)) return false;
         return true;
     }
+
+    /// <summary>Towers keep away from the enemy's depots. One worker with three of them won any game in two minutes, before anybody was there to be sent.</summary>
+    public bool AtTheirDepot(UnitKind k, int team, Vector2 p, bool all = false) { if (k == UnitKind.Tower) foreach (var u in Units) if (u.Team != team && u.Kind == UnitKind.Depot && (all || Knows(team, u)) && Vector2.Distance(u.Pos, p) < T.TowersKeepOff) return true; return false; }
 
     /// <summary>Pays for a building and sends a worker to put it up. One that is building already, or is told to wait its turn, gets to it after everything else it has to do.</summary>
     bool StartPlot(Unit w, UnitKind k, Vector2 at, bool byHand = false, bool after = false)
@@ -367,7 +370,12 @@ public sealed partial class World
         {
             if (u.Plot is not { } p) { Next(u); return; }
             if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
-            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos, true)) { Pay(u.Team, -p.Paid); Bases[u.Team].Refused = (Tick, p.Kind); Next(u); return; }
+            u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos, true))
+            {
+                // Whatever is in the way is known from now on, or a plan would send somebody here again and again.
+                foreach (var e in Units) if (e.Team != u.Team && e.S.Building && !Knows(u.Team, e) && Vector2.Distance(e.Pos, p.Pos) < MathF.Max(T.TowersKeepOff, 6)) Meet(Bases[u.Team], e);
+                Pay(u.Team, -p.Paid); Bases[u.Team].Refused = (Tick, p.Kind); Next(u); return;
+            }
             var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; if (Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind) is { } like) { b.Package = like.Package; b.Chosen = like.Chosen; }
             u.Site = b.Id; u.Job = 5; return;
         }

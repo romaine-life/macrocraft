@@ -47,7 +47,7 @@ public sealed partial class Tuning
     public float DodgeGuess = 2.1f;
     public float GameSpeed = 1f;
     // The base, in a whole game.
-    public float PeoplePerDepot = 26, BuildingToughness = 2.2f, OvertimeFor = 10, OvertimeRest = 30, OvertimePay = 1.5f;
+    public float PeoplePerDepot = 26, TowersKeepOff = 18, BuildingToughness = 2.2f, OvertimeFor = 10, OvertimeRest = 30, OvertimePay = 1.5f;
     public float DoctrineCost = 150, DoctrineTime = 30, LongBarrels = 1f, HeavyPlates = .3f, QuickLoaders = .35f;
     /// <summary>The slow, loaded walker some fights ask you to protect.</summary>
     public float PorterHp = 260, PorterSpeed = 1.15f;
@@ -109,6 +109,7 @@ public sealed partial class Tuning
         G("Darkness of unseen ground (0 is off)", 0, 1, 0.05f, "FogDark");
         int own = list.Count;
         G("People one depot feeds", 10, 60, 1, "PeoplePerDepot");
+        G("Towers keep this far from an enemy's depot", 0, 30, 1, "TowersKeepOff");
         G("Buildings are this many times tougher in a whole game", 0.5f, 6, 0.1f, "BuildingToughness");
         G("Overtime lasts (seconds)", 0, 30, 1, "OvertimeFor");
         G("From one overtime to the next (seconds)", 5, 90, 1, "OvertimeRest");

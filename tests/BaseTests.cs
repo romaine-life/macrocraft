@@ -44,6 +44,24 @@ public class BaseTests
     {
         var w = Empty(); var u = Worker(w); w.Issue(new(0, OrderKind.Move, [u.Id], Skirmish.Home + new Vector2(8, 4))); w.Issue(new(0, OrderKind.Move, [u.Id], w.MineralNodes[0], Queue: true)); Run(w, 12); Assert.InRange(u.Job, 1, 3); Assert.False(u.IsIdleWorker);
     }
+    // ---- towers at the enemy's door
+
+    static Vector2 Door(World w) => w.Bases[1].Home + new Vector2(-6, 5);
+    [Fact] public void NoTowerGoesUpBesideAnEnemysDepot()
+    {
+        // Nobody has seen the depot yet, so the order is taken. The worker sees it, and the money comes back.
+        var w = Skirmish.Make(new BuildPlan(), "test").Build(new Tuning(), 1); Assert.True(w.CanPlace(UnitKind.Tower, 0, Door(w))); w.Issue(new(0, OrderKind.Idle, [Worker(w).Id], Door(w), Build: UnitKind.Tower)); w.Step(); Assert.Single(w.Bases[0].Plots); Run(w, 45);
+        Assert.DoesNotContain(w.Units, u => u.Kind == UnitKind.Tower); Assert.Equal(0, w.Bases[0].Spent); Assert.Equal(UnitKind.Tower, w.Bases[0].Refused.Kind); Assert.True(w.Bases[0].Refused.Tick > 0); Assert.False(w.CanPlace(UnitKind.Tower, 0, Door(w))); Assert.True(w.CanPlace(UnitKind.Barracks, 0, Door(w)));
+        // From a little further off the depot is out of sight, but whoever has been turned away knows why, and is not sent again.
+        var off = w.Bases[1].Home + Vector2.Normalize(new(-6, 5)) * 15; w = Skirmish.Make(new BuildPlan(), "test").Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [Worker(w).Id], off, Build: UnitKind.Tower)); Run(w, 45); Assert.True(w.Bases[0].Refused.Tick > 0); Assert.False(w.CanPlace(UnitKind.Tower, 0, off)); Assert.Equal(0, w.Bases[0].Spent);
+        // At every place where a base can stand there is room for towers of one's own.
+        foreach (var s in w.BaseSites) Assert.All(w.BaseSites.Where(o => o != s), o => Assert.True(Vector2.Distance(s, o) > w.T.TowersKeepOff + 10));
+    }
+    [Fact] public void ATowerThatShootsAtABaseIsAnAttackOnIt()
+    {
+        var w = Skirmish.Make(new BuildPlan(), "test").Build(new Tuning(), 1); Run(w, 1); Assert.False(w.UnderAttack(1)); w.Spawn(UnitKind.Tower, 0, Door(w)); Run(w, 1); Assert.True(w.UnderAttack(1));
+    }
+
     [Fact] public void APlaceThatIsTakenGivesAwayNothingUntilSomebodyIsThere()
     {
         var w = Empty(400); var at = w.BaseSites.MinBy(s => Vector2.Distance(s, w.Bases[1].Home) is var d && d > 5 ? d : 999); w.Spawn(UnitKind.Depot, 1, at); w.Step(); Assert.True(w.CanPlace(UnitKind.Depot, 0, at)); Assert.False(w.CanPlace(UnitKind.Depot, 1, at)); Assert.False(w.CanPlace(UnitKind.Depot, 0, at, true));
