@@ -27,6 +27,17 @@ public class LabTests(ITestOutputHelper log)
     }
     static readonly string[] Followed = ["split", "dodge-or-hold", "stand-for-a-hound"];
 
+    [Fact] public void OneLuckyRunSolvesNothing()
+    {
+        var d = Drills.All.First(x => x.Id == "stand-for-a-hound"); var used = d.Fight(d.Answer).Packages; Assert.False(d.Solved(Drills.Enough - 1, used)); Assert.True(d.Solved(Drills.Enough, used)); Assert.Equal(80, Drills.Enough);
+    }
+
+    [Fact] public void TheNextDrillIsOneThatIsNotSolvedYet()
+    {
+        var all = Drills.All; Assert.Equal(all[1], Drills.After(all[0], new HashSet<string>())); Assert.Equal(all[2], Drills.After(all[0], new HashSet<string> { all[0].Id, all[1].Id }));
+        Assert.Equal(all[3], Drills.After(all[^1], all.Where((_, i) => i != 3).Select(x => x.Id).ToHashSet())); Assert.Null(Drills.After(all[^1], all.Select(x => x.Id).ToHashSet()));
+    }
+
     [Fact] public void ALossCanBeOpenedAgainExactly()
     {
         var f = Drills.All.First(d => d.Id == "focus").Fight(); var b = Many(f); var loss = b.Failures[0]; var rec = new Recording();

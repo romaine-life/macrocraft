@@ -23,6 +23,8 @@ public partial class AllRoundCard : VBoxContainer
     /// <summary>Another package, or the same one after a change.</summary>
     public void Take(Package p, UnitKind? kind) { bool same = ReferenceEquals(p, _p) || p.Name == _p.Name; _p = p; if (!same) _kind = Best(p, kind); if (IsInsideTree()) Start(); }
     public void Stop() => _t?.Cancel();
+    /// <summary>Closing the game with the table still playing: its last fights end before our code is gone.</summary>
+    public override void _ExitTree() { Stop(); try { _t?.Work.Wait(2000); } catch (AggregateException) { } }
     /// <summary>The fight of the row being shown.</summary>
     public Matchup Fight() => AllRound.Setup(_kind, _p, AllRound.Foes.FirstOrDefault(f => f.Id == Shown) ?? AllRound.Foes[0], Profile.Tuning);
 

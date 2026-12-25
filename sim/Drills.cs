@@ -20,6 +20,8 @@ public sealed record Drill(string Id, string Title, string Idea, string[] Hints,
         for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; return true;
         static string Rules(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
     }
+    /// <summary>Whether a package that met the goal from this many of the hundred starts has solved the drill.</summary>
+    public bool Solved(int pass, IReadOnlyList<Package?> used) => pass >= Drills.Enough && Counts(used);
     /// <summary>How many rules the answer needs. Fewer is something to brag about.</summary>
     public int Par => Size(Answer);
     static int Size(Package p) => Enum.GetValues<Part>().Sum(x => p[x].Count(r => r.On));
@@ -45,6 +47,10 @@ public static partial class Drills
 
     /// <summary>Share of varied runs a package must pass to count as dependable.</summary>
     public const float Sturdy = 0.8f;
+    /// <summary>The same share of the hundred starts the lab plays. One lucky run solves nothing.</summary>
+    public const int Enough = (int)(Sturdy * 100);
+    /// <summary>The next drill that isn't solved yet. After the last one it looks from the front again, and there is none once all are solved.</summary>
+    public static Drill? After(Drill d, ICollection<string> solved) { int at = All.ToList().IndexOf(d); return All.Skip(at + 1).Concat(All.Take(Math.Max(0, at))).FirstOrDefault(x => !solved.Contains(x.Id)); }
     /// <summary>What the drills are about, in the order they are best taken.</summary>
     public static readonly (string Title, string Note, string[] Ids)[] Chapters =
     [

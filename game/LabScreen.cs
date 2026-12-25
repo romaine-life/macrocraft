@@ -363,7 +363,7 @@ public partial class LabScreen : Control
     string _gift = "";
     void Drilled(Test t)
     {
-        if (_drill == null || !t.Fixed.Result.Passed || !_drill.Counts(t.B.Fight.Packages)) return;
+        if (_drill == null || !_drill.Solved(t.Pass, t.B.Fight.Packages)) return;
         var news = _drill.Prizes.Where(p => !Profile.Shelf.Has(p)).ToList(); bool first = Profile.I.DrillsDone.Add(_drill.Id); if (t.Pass > Profile.I.DrillBest.GetValueOrDefault(_drill.Id)) Profile.I.DrillBest[_drill.Id] = t.Pass; if (t.Pass >= Drills.Sturdy * 100 && _drill.Used(t.B.Fight.Packages) is var n && (!Profile.I.DrillRules.TryGetValue(_drill.Id, out int was) || n < was)) Profile.I.DrillRules[_drill.Id] = n; if (first) { Sfx.Play("win", .7f); if (news.Count > 0) _gift = $"\nNew in your packages: {string.Join(" and ", news.Select(p => p.Name))}."; } Profile.Save(); Seal();
     }
 
@@ -375,7 +375,7 @@ public partial class LabScreen : Control
     {
         // The end of the run, or the moment it turned, with one reason if anything stands out.
         var r = _a!.Result; bool end = _at >= _a.Last, turn = !_play && _at == _a.Turn && !end, wait = _fork >= 0 && !_play && _a.Fork >= 0 && _shownPrint == _a.Before!.Fingerprint(), solved = end && r.Passed && _drill != null; _bannerBox.Visible = end || turn || wait;
-        void Say(string big, Color c, string why, int size = 26) { if (_banner.Text != big) { _banner.Text = big; _banner.AddThemeColorOverride("font_color", c); _banner.AddThemeFontSizeOverride("font_size", size); } if (_because.Text != why) _because.Text = why; _because.Visible = why != ""; _solvedBtn.Visible = solved && HasNext && !_bare; }
+        void Say(string big, Color c, string why, int size = 26) { if (_banner.Text != big) { _banner.Text = big; _banner.AddThemeColorOverride("font_color", c); _banner.AddThemeFontSizeOverride("font_size", size); } if (_because.Text != why) _because.Text = why; _because.Visible = why != ""; _solvedBtn.Visible = solved && HasNext && !_bare && Profile.I.DrillsDone.Contains(_drill!.Id); }
         if (wait) Say("Change a rule. The rest plays out from here.", Ui.Text, ""); else if (solved) Say("Goal met", Ui.Good, Dependable(), 44); else if (end && r.Passed) Say("Won", Ui.Good, _a.Reason, 34);
         else if (end) Say(r.Won ? "Won, but missed the goal" : TimeUp(r) ? "Time ran out" : r.GateLost ? "Lost the gate" : "Lost", r.Won ? Ui.Accent : Ui.Bad, r.Won ? Missed(r) : (_a.Reason + Mostly()).Trim(), 34); else if (turn) Say(r.Won ? "This is where you pulled ahead" : "This is where it slipped away", Ui.Text, (_a.AtTurn == "" ? "" : _a.AtTurn + " ") + "Click a unit to see why it does what it does.");
         // Stands on the bottom edge of the picture, however tall its words make it.
@@ -387,10 +387,14 @@ public partial class LabScreen : Control
     string Mostly() => _drill != null || _fork >= 0 || _dirty || _running != null || _test is not { Pass: >= 50 } t || _shownPrint != _fight.Fingerprint() ? "" : $" But {t.Pass} of 100 varied starts win like this.";
     /// <summary>What the goal asked for and the run did not give.</summary>
     string Missed(LabResult r) { var g = _drill!.Goal; var l = new List<string>(); if (r.Left < g.KeepAlive) l.Add($"You had {r.Left} left and need {g.KeepAlive}."); if (g.Within > 0 && r.Seconds > g.Within) l.Add($"It took {r.Seconds:0.0} seconds and has to be under {g.Within:0}."); return string.Join(" ", l); }
+    /// <summary>One lucky run solves nothing, so the goal says what does and how far it is.</summary>
+    string ToSolve() => $" Solved when {Drills.Enough} of 100 starts meet it{(_test is { } t && t.Print == Print() ? $", now {t.Pass}" : "")}.";
     /// <summary>Whether the win was luck, from the varied runs.</summary>
-    string Dependable() => (_test is not { } t || t.Print != Print() ? "" : t.Pass >= Drills.Sturdy * 100 ? $"{t.Pass} of 100 varied starts make it too.{(_drill!.Knob == null && _drill.Counts(t.B.Fight.Packages) ? " " + _drill.Leaner(_drill.Used(t.B.Fight.Packages)) : "")}" : $"Only {t.Pass} of 100 varied starts make it, so there is more to find.") + (_bare ? "" : _gift);
-    bool HasNext => _drill != null && Drills.All.ToList().IndexOf(_drill) + 1 < Drills.All.Count;
-    void NextDrill() { int i = Drills.All.ToList().IndexOf(_drill!); if (i + 1 < Drills.All.Count) Main.I.Show(new LabScreen(Drills.All[i + 1])); }
+    string Dependable() => (_test is not { } t || t.Print != Print() ? "" : t.Pass >= Drills.Sturdy * 100 ? $"{t.Pass} of 100 varied starts make it too.{(_drill!.Knob == null && _drill.Counts(t.B.Fight.Packages) ? " " + _drill.Leaner(_drill.Used(t.B.Fight.Packages)) : "")}" : $"Only {t.Pass} of 100 varied starts make it, and it takes {Drills.Enough} to solve the drill.") + (_bare ? "" : _gift);
+    bool HasNext => After != null;
+    /// <summary>The next drill that isn't solved yet. After the last one it looks from the front again.</summary>
+    Drill? After => _drill == null ? null : Drills.After(_drill, Profile.I.DrillsDone);
+    void NextDrill() { if (After is { } d) Main.I.Show(new LabScreen(d)); }
     bool TimeUp(LabResult r) => !r.Won && r.Left > 0 && r.Seconds >= Sc.TimeLimit - .1f;
 
     void Light()
@@ -421,7 +425,7 @@ public partial class LabScreen : Control
         if (Two) { g.AddChild(new Control()); g.AddChild(Ui.Label(_fork >= 0 ? "Changed" : "Now", 17, Ui.Mine.Lightened(.4f))); var o = Ui.Label(_fork >= 0 ? "As it was" : _past != null ? "Before" : "Other", 17, Ui.Accent); o.ClipText = true; o.CustomMinimumSize = new(92, 0); g.AddChild(o); }
         Line("Result", x => x.Passed ? _drill != null ? "Goal met" : "Won" : x.Won ? "Won only" : TimeUp(x) ? "Time ran out" : x.GateLost ? "Lost the gate" : "Lost", x => x.Passed ? Ui.Good : x.Won ? Ui.Accent : Ui.Bad); Line("Yours left", x => $"{x.Left} of {x.Started}"); Line("Health left", x => $"{x.Health * 100:0}%"); Line("Theirs left", x => $"{x.EnemyLeft} of {x.EnemyStarted}"); Line("Time", x => $"{x.Seconds:0.0} s");
         if (stale) _score.AddChild(Ui.Label("Changed. Press R to watch.", 17, Ui.Accent, true)); else if (_seed > 0) _score.AddChild(new HBoxContainer().With(Ui.Btn("Back to the usual start", () => Rerun(0), 16)));
-        if (_drill != null) { bool met = _test is { } x && x.Print == Print() && x.Fixed.Result.Passed; _goal.Text = _bare ? char.ToUpperInvariant(GoalText(_drill)[0]) + GoalText(_drill)[1..] : $"{(met ? "Goal met" : "Goal")}: {GoalText(_drill)}"; _goal.AddThemeColorOverride("font_color", met ? Ui.Good : Ui.Accent); _nextBtn.Visible = HasNext && Profile.I.DrillsDone.Contains(_drill.Id); if (_less != null) _less.Visible = OnlyNumber(Ourselves); /* The small page has no room for more than the one number. */ if (_given != null) { _given.Visible = _gift != ""; _given.Text = _gift.Trim(); } }
+        if (_drill != null) { bool met = _test is { } x && x.Print == Print() && _drill.Solved(x.Pass, x.B.Fight.Packages); _goal.Text = _bare ? $"{char.ToUpperInvariant(GoalText(_drill)[0])}{GoalText(_drill)[1..].TrimEnd('.')}, from {Drills.Enough} of 100 starts." : $"{(met ? "Solved" : "Goal")}: {GoalText(_drill)}{(met ? "" : ToSolve())}"; _goal.AddThemeColorOverride("font_color", met ? Ui.Good : Ui.Accent); _nextBtn.Visible = HasNext && Profile.I.DrillsDone.Contains(_drill.Id); if (_less != null) _less.Visible = OnlyNumber(Ourselves); /* The small page has no room for more than the one number. */ if (_given != null) { _given.Visible = _gift != ""; _given.Text = _gift.Trim(); } }
         if (_test is not { } t) { _big.Text = _luck.Text = ""; return; } _luck.Text = t.B.GiveOrTake is > 0 and var give ? $"give or take {give}" : ""; _big.Text = $"{t.Pass}%"; _big.AddThemeColorOverride("font_color", t.Pass >= Drills.Sturdy * 100 ? Ui.Good : t.Pass >= 40 ? Ui.Accent : Ui.Bad);
         string verb = _bare ? "of them meet the goal" : _drill != null ? "met the goal" : "won"; var prev = _side && _testB != null ? _testB : _before?.T is { Ready: true } bt ? bt : null; string vs = _side && _testB != null ? Versus(_past) : _bare ? "before" : $"version {_before?.No}"; int d = prev == null ? 0 : t.Pass - prev.Pass;
         _bigSub.Text = verb; _bigSub.AddThemeColorOverride("font_color", Ui.Text); bool sure = prev != null && t.B.Differs(prev.B); _change.Text = prev == null ? "" : d == 0 ? $"The same as {vs}" : $"{Math.Abs(d)} {(d > 0 ? "more" : "fewer")} than {vs}{(sure ? "" : ", could be luck")}"; _change.AddThemeColorOverride("font_color", !sure ? Ui.Dim : d > 0 ? Ui.Good : Ui.Bad);
@@ -444,7 +448,7 @@ public partial class LabScreen : Control
         if (Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed || _bare && k.Keycode is not (Key.Enter or Key.R or Key.Space or Key.Escape)) return;
         switch (k.Keycode)
         {
-            case Key.Enter when _bare ? _nextBtn.Visible : _bannerBox.Visible && _solvedBtn.Visible: if (!k.Echo) NextDrill(); break; case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Leave(); break; default: return;
+            case Key.Enter when _bare ? _nextBtn.Visible : _bannerBox.Visible && _solvedBtn.Visible: if (!k.Echo) NextDrill(); break; case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.F: if (!k.Echo) WhatIf(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: if (_fork >= 0) WhatIf(); else Leave(); break; default: return;
         }
         GetViewport()?.SetInputAsHandled();
     }

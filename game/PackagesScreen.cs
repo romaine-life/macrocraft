@@ -94,6 +94,8 @@ public partial class PackagesScreen : CanvasLayer
     }
     void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : !_battle.Started ? "Ready when you close this." : _battle.AgainSays == null ? "Takes effect when you start the fight over." : "Takes effect from the next round."; }
 
+    /// <summary>The run being made for the picture ends before the page, or the game, is gone.</summary>
+    public override void _ExitTree() { try { _job?.Wait(2000); } catch (AggregateException) { } }
     void Shut() { PageTurn.Keep(); _all?.Stop(); _every.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); (Main.I.Current as RivalScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
 }
