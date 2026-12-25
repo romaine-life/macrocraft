@@ -1,4 +1,3 @@
-<!-- Sorted under headings at 10:50 PM. If git reports a conflict here, take this page and add your line under the heading where it belongs. -->
 # How the code is laid out
 
 - `sim/`: the battle, and everything else that can be worked out without a screen. Plain C# with no Godot in it, so the tests and tools can use all of it.
@@ -46,7 +45,7 @@
 | Holding a ring, which may move | `Spots` (one place, or several it visits in turn every `SpotEvery` seconds), `SpotSize`, `HoldFor` seconds in all, `TimeLimit`. It counts while `SpotShare` (half) of the units still alive stand in it |
 | Walking somebody home | on the squad: `March` (the route) and `Porter = true`; on the fight: `BringHome = 1`. `One` and `Many` name them |
 | Catching whoever runs | on enemy squads: `March`; on the fight: `LetPast`, `One`, `Many` |
-| Keeping a gate shut | `Gates` (one or more strips of ground, each with its corner and size), `LetPast`, and `SurviveFor` if it only has to hold for a while. Enemies who set foot on one are through. Send them there with `Attack` and the package `Raider`. A squad of yours that starts within 18 of it is taken to be its guard |
+| Keeping a gate shut | `Gates` (one or more strips of ground, each with its corner and size), `LetPast`, and `SurviveFor` if it only has to hold for a while. Enemies who set foot on one are through. Send them there with `Attack` and the package `Raider`. A squad of yours that starts within 18 of it is taken to be its guard. If one starts far away and has to come home first, put `Rally` at the gate |
 | Beating the clock | `TimeLimit` of 60 seconds or less. The line at the top counts down |
 | Burning one thing in time | on an enemy squad: `Target = true`; on the fight: `TimeLimit`, `One` |
 | Keeping one thing standing | on the squad: `Protect = true`; on the fight: `SurviveFor` |
