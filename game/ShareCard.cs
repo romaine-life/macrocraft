@@ -13,7 +13,7 @@ public static class ShareCard
     public static void Paste(Node host, Action<Package> got)
     {
         var m = new Modal("Paste a package", "Copy a package as text with the arrow next to its name, or get one from a friend, and paste the text here.", 860); Package? found = null; string start = Clip; if (ShareText.Read(start).Package == null) start = "";
-        var line = new LineEdit { PlaceholderText = "Kite [M1:...]", Text = start, ClearButtonEnabled = true, MaxLength = 4000 }.Fill(); var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 6); var keep = Ui.Btn("Keep it (Enter)", Keep, 19);
+        var line = new LineEdit { PlaceholderText = "Kite [M1:...]", Text = start, ClearButtonEnabled = true, MaxLength = 20000 }.Fill(); var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 6); var keep = Ui.Btn("Keep it (Enter)", Keep, 19);
         m.Body.AddChild(line); m.Tall(body); m.Body.AddChild(new HBoxContainer().With(keep, Ui.Btn("Cancel (Esc)", m.Close, 19))); line.TextChanged += _ => Look(); line.TextSubmitted += _ => { if (found != null) Keep(); }; m.On(host); Look(); line.GrabFocus(); line.CaretColumn = line.Text.Length;
         void Look()
         {

@@ -14,11 +14,12 @@ public static class MakerList
         void Go(Action a) { m.Close(); a(); on.Again(); }
         GridContainer Side(string name, int wide, float share) { var v = new VBoxContainer { SizeFlagsStretchRatio = share }.Fill(); v.AddThemeConstantOverride("separation", 8); v.AddChild(Skin.Cap(name)); var g = new GridContainer { Columns = wide }.Fill(); g.AddThemeConstantOverride("h_separation", 12); g.AddThemeConstantOverride("v_separation", 12); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); v.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 640), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad.With(g))); cols.AddChild(v); return g; }
         var mine = Side("Yours", 2, 1.02f); mine.AddChild(Card("New fight", "An empty table", null, () => Go(() => MakerScreen.Add(FightMaker.Empty())))); mine.AddChild(Card("Paste a fight", "From a line of text", null, () => { m.Close(); Paste(on); }));
-        for (int i = 0; i < Profile.I.Fights.Count; i++)
+        var shut = new List<string>(); for (int i = 0; i < Profile.I.Fights.Count; i++)
         {
-            int n = i; var (f, _) = FightText.Read(Profile.I.Fights[i]); if (f == null) continue; var c = Card(f.Title, f.GoalName, f, () => { if (n == Profile.I.FightOpen) m.Close(); else Go(() => MakerScreen.Turn(n)); }, n == Profile.I.FightOpen, 40); mine.AddChild(c);
+            int n = i; var (f, _) = FightText.Read(Profile.I.Fights[i]); if (f == null) { shut.Add($"\"{MakerScreen.NameOf(Profile.I.Fights[i])}\""); continue; } var c = Card(f.Title, f.GoalName, f, () => { if (n == Profile.I.FightOpen) m.Close(); else Go(() => MakerScreen.Turn(n)); }, n == Profile.I.FightOpen, 40); mine.AddChild(c);
             var bin = new IconBtn(Glyph.Trash, "Throw this fight away", () => Ask(on, m, n, f.Title), 34); bin.SetMeta("says", "Throw away"); c.AddChild(bin); bin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight); bin.OffsetLeft = -44; bin.OffsetTop = -44; bin.OffsetRight = -8; bin.OffsetBottom = -8;
         }
+        if (shut.Count > 0) { var note = Ui.Label($"{string.Join(" and ", shut)} can't be opened with this version of the game. {(shut.Count == 1 ? "It stays" : "They stay")} in your save.", 17, Ui.Dim, true).Fill(); note.CustomMinimumSize = new(200, 0); mine.AddChild(note); }
         var game = Side("Start from one of the game's", 3, 1.5f); foreach (var s in Campaign.All.Concat(Challenges.All)) game.AddChild(Card(s.Title, s.GoalName, s, () => Go(() => MakerScreen.Add(FightMaker.From(s))))); m.On(on);
     }
 

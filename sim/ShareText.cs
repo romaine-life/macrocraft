@@ -7,7 +7,9 @@ namespace Macrocraft.Sim;
 /// </summary>
 public static class ShareText
 {
-    const string Mark = "[M1:"; public const int NameLength = 28; const int MostRules = 40, MostConditions = 12;
+    const string Mark = "[M1:"; public const int NameLength = 28;
+    /// <summary>As many rules in one part, and as many conditions in one rule, as a byte can count. The editor stops there, so everything it makes can be shared, and nothing shorter is ever turned away.</summary>
+    public const int Most = 255;
 
     // A new piece goes at the end. One that is taken out of the game stays here, so that lines people have kept never change their meaning.
     static readonly string[] Conds = ("Always WeaponReady Reloading MovedSinceShot HealthBelow HealthAbove TargetedBy EnemyWithin NoEnemyWithin TargetWithin TargetBeyond TargetIs TargetHealthBelow TargetComingAtMe EnemiesSeen FewerEnemiesThan AlliesNear FewerAlliesThan WeOutnumber TheyOutnumber SurroundedOn ShellComing EnemyDodgedInARow EnemyHeldInARow EnemyLedInARow EnemyAimedStraightInARow Chance FightingFor NearWall AbilityReady TargetClear HookComing HooksSpent TargetCrowd FriendHurt MendingAbove EnemyNearSpot FarFromSpot EnemyNearBase FriendWithin FriendAttacked FewerOnTarget TheyBackedOff TheyChased SquadFighting NoSquadFighting EnemyCharging TargetWorn TargetPassing").Split(' ');
@@ -17,15 +19,18 @@ public static class ShareText
     public static int Number(Enum piece) => Array.IndexOf(piece is Cond ? Conds : piece is Act ? Acts : Kinds, piece.ToString());
     static T? Named<T>(string[] all, int n) where T : struct, Enum => n < all.Length && Enum.TryParse<T>(all[n], out var v) ? v : null;
 
+    /// <summary>Whether two packages go by one name and say the same. Fights, matchups and replays hold copies, so this is how a copy knows its original.</summary>
+    public static bool Same(Package a, Package b) => a.Name == b.Name && Write(a) == Write(b);
+
     public static string Write(Package p)
     {
         var b = new List<byte>(); var name = Encoding.UTF8.GetBytes(Clean(p.Name)); b.Add((byte)name.Length); b.AddRange(name);
         foreach (var part in Enum.GetValues<Part>())
         {
-            b.Add((byte)p[part].Count);
-            foreach (var r in p[part])
+            b.Add((byte)Math.Min(p[part].Count, Most));
+            foreach (var r in p[part].Take(Most))
             {
-                Piece(r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)r.When.Count); foreach (var c in r.When) Piece(c.Kind, c.Value, c.Within, c.Type, true);
+                Piece(r.Do, r.Value, 0, r.Type, r.On, r.For); b.Add((byte)Math.Min(r.When.Count, Most)); foreach (var c in r.When.Take(Most)) Piece(c.Kind, c.Value, c.Within, c.Type, true);
             }
         }
         // Left alone the same as Attack: one more number at the end. Text without it is a package with Left alone rules of its own.
@@ -55,10 +60,10 @@ public static class ShareText
             int n = Next(); if (i + n > end) return (null, cut); string name = Clean(Encoding.UTF8.GetString(b, i, n)); i += n; var p = new Package { Name = name == "" ? "Shared package" : name };
             foreach (var part in Enum.GetValues<Part>())
             {
-                int rules = Next(); if (rules > MostRules) return (null, cut);
+                int rules = Next();
                 for (int r = 0; r < rules; r++)
                 {
-                    var (kind, value, _, type, on, keep) = Piece(); if (Named<Act>(Acts, kind) is not { } a) return (null, kind < Acts.Length ? Gone : Newer); if (!Fine(type)) return (null, Newer); var rule = new Rule(a) { On = on, Value = a == Act.ShootAhead ? MathF.Min(value, 1) /* A guess that expects a jump back. No sentence has this number, but the rule needs it. */ : Fit(value, RuleText.Acts[a]), Type = Kind(type) }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; if (keep > 0 && RuleText.CanKeep(a)) rule.For = Fit(keep, RuleText.Keep); int conds = Next(); if (conds > MostConditions) return (null, cut);
+                    var (kind, value, _, type, on, keep) = Piece(); if (Named<Act>(Acts, kind) is not { } a) return (null, kind < Acts.Length ? Gone : Newer); if (!Fine(type)) return (null, Newer); var rule = new Rule(a) { On = on, Value = a == Act.ShootAhead ? MathF.Min(value, 1) /* A guess that expects a jump back. No sentence has this number, but the rule needs it. */ : Fit(value, RuleText.Acts[a]), Type = Kind(type) }; if (rule.Type == null && RuleText.Acts[a].Text.Contains("{ts}")) rule.Type = RuleGuide.New(a).Type; if (keep > 0 && RuleText.CanKeep(a)) rule.For = Fit(keep, RuleText.Keep); int conds = Next();
                     for (int c = 0; c < conds; c++) { var (ck, v, w, t, _, _) = Piece(); if (Named<Cond>(Conds, ck) is not { } cond) return (null, ck < Conds.Length ? Gone : Newer); if (!Fine(t)) return (null, Newer); var info = RuleText.Conds[cond]; rule.When.Add(new(cond, Fit(v, info), Kind(t), info.WithinDefault > 0 ? Math.Clamp(w, 1, 14) : 0)); }
                     if (part != Part.Reflexes || !rule.IsAim) p[part].Add(rule);
                 }

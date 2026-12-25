@@ -298,6 +298,33 @@ public class LabTests(ITestOutputHelper log)
         Assert.All(Packages.Starter(), p => Assert.InRange(ShareText.Write(p).Length, 10, 220));
     }
 
+    /// <summary>The game must be able to read whatever it writes, and nothing stops a player at forty rules.</summary>
+    [Fact] public void ALongPackageSurvivesBeingSharedToo()
+    {
+        foreach (int n in new[] { 40, 41, 255 })
+        {
+            var p = new Package { Name = "Long", Attack = Enumerable.Range(0, n).Select(i => new Rule(Act.BackAway, new Condition(Cond.EnemyWithin, 1 + i % 9)) { Value = 1 + i % 7 }).ToList(), AloneWithin = 6 }; p.Attack[0].When = Enumerable.Range(0, Math.Min(n, 255)).Select(i => new Condition(Cond.Reloading)).ToList();
+            var (back, problem) = ShareText.Read(ShareText.Write(p)); Assert.True(back != null, $"{n} rules: {problem}"); Assert.Equal(p.ToJson(), back!.ToJson());
+            var s = FightMaker.Fresh(); s.Given = [p]; var (fight, why) = FightText.Read(FightText.Write(s)); Assert.True(fight != null, $"{n} rules in a fight: {why}"); Assert.Equal(n, fight!.Given[0].Attack.Count);
+        }
+    }
+
+    /// <summary>Text can be spoiled and still carry the right sum, if somebody means to. Whatever comes out of it has to be a package like any other.</summary>
+    [Fact] public void SpoiledTextNeverBreaksAnything()
+    {
+        var rng = new Random(1); var good = Packages.IdeasShipped().Concat(Packages.Starter()).Select(p => Bytes(ShareText.Write(p))).ToList(); int read = 0; const int tries = 4000;
+        for (int i = 0; i < tries; i++)
+        {
+            byte[] b; if (i % 4 == 0) { b = new byte[rng.Next(4, 60)]; rng.NextBytes(b); if (i % 8 == 0) { b[0] = 1; b[1] = (byte)'x'; b[2] = (byte)rng.Next(4); } }
+            else { b = good[rng.Next(good.Count)][..^2]; for (int k = rng.Next(1, 4); k > 0; k--) b[rng.Next(b.Length)] = (byte)rng.Next(256); if (rng.Next(5) == 0) b = b[..rng.Next(4, b.Length)]; }
+            var (p, problem) = ShareText.Read(Text(b)); if (p == null) { Assert.EndsWith(".", problem); continue; }
+            read++; Assert.Equal(p.ToJson(), ShareText.Read(ShareText.Write(p)).Package?.ToJson()); foreach (var part in Enum.GetValues<Part>()) foreach (var r in p[part]) { Assert.NotEqual("", RuleText.Describe(r)); Assert.True(float.IsFinite(r.Value) && float.IsFinite(r.For)); }
+        }
+        log.WriteLine($"{read} of {tries} could be read"); Assert.InRange(read, tries / 20, tries); // Otherwise all of them stopped at the sum, and nothing behind it was tried.
+        static byte[] Bytes(string s) { string x = s[(s.IndexOf(':') + 1)..^1].Replace('-', '+').Replace('_', '/'); return Convert.FromBase64String(x.PadRight((x.Length + 3) / 4 * 4, '=')); }
+        static string Text(byte[] b) { int c = 0xffff; foreach (byte x in b) { c ^= x << 8; for (int k = 0; k < 8; k++) c = (c & 0x8000) != 0 ? (c << 1 ^ 0x1021) & 0xffff : c << 1 & 0xffff; } return "[M1:" + Convert.ToBase64String([.. b, (byte)(c >> 8), (byte)c]).TrimEnd('=').Replace('+', '-').Replace('/', '_') + "]"; }
+    }
+
     [Fact] public void BadTextIsRefusedInPlainWords()
     {
         string good = ShareText.Write(Packages.Kite());
@@ -308,7 +335,6 @@ public class LabTests(ITestOutputHelper log)
         Assert.Contains("newer", ShareText.Read(good.Replace("[M1:", "[M2:")).Problem);
         // Wrapped, quoted and padded text still works.
         Assert.NotNull(ShareText.Read("> try this one: " + good[..30] + "\r\n> " + good[30..] + "  thanks!").Package);
-        var rng = new Random(1); for (int i = 0; i < 3000; i++) { var b = new byte[rng.Next(0, 60)]; rng.NextBytes(b); ShareText.Read("[M1:" + Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_') + "]"); }
     }
 
     /// <summary>Text shared today must still mean the same tomorrow, so new pieces may only be added at the end of these lists.</summary>
