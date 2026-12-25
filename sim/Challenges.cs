@@ -198,7 +198,7 @@ public static class Challenges
         Id = "save-some", Title = "Save some", About = "Kegs, and none to waste", Width = 60, Height = 40, CanEdit = true, Walls = [new(27, 10, 4, 6), new(27, 24, 4, 6)],
         Brief = "Runners, in three packs, through the same gap. Your rifles can't stop even one pack. Your kegs can, but each goes off once.",
         Hint = "Your kegs are squads 2, 3 and 4. A squad on Manual waits until you send it.",
-        Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send one squad for each pack, early enough to meet it in the gap, well away from your rifles.",
+        Lesson = "Give every squad Roll in and they all go at the first pack, with nothing left for the next two. Send one squad for each pack, early enough to meet it in the gap, well away from your rifles.", Answers = [Fault.Package, Fault.Alone, Fault.Unused, Fault.Late],
         Given = { Packages.RollIn(), Packages.Press(), Packages.Kite() },
         Squads =
         {
@@ -214,7 +214,7 @@ public static class Challenges
         Id = "chase-me", Title = "Chase me", About = "They only want your medics", Width = 62, Height = 40, CanEdit = true, Walls = [new(14, 17, 4, 6), new(44, 17, 4, 6)],
         Brief = "Eighteen brawlers, far too many for eight rifles. But they only want your medics, and they'll walk past everyone else to get them.",
         Hint = "Medics are a little faster than brawlers. And whoever is busy chasing isn't hitting your rifles.",
-        Lesson = "Lead them a dance. Walk the medics round and round your rifles by hand, never straight into a corner, and let the rifles stand and shoot. The moment the last medic falls, they turn on the rifles.",
+        Lesson = "Lead them a dance. Walk the medics round and round your rifles by hand, never straight into a corner, while the rifles do the shooting. The moment the last medic falls, they turn on the rifles.", Answers = [Fault.Package, Fault.Alone, Fault.Walk],
         Given = { Packages.Press(), Packages.PatchUp(), Packages.Kite() },
         Squads =
         {
@@ -229,7 +229,7 @@ public static class Challenges
         Id = "the-flag", Title = "The one with the flag", About = "Take out their captain", Width = 98, Height = 40, CanEdit = true, Walls = [new(41, 12, 7, 3), new(41, 25, 7, 3)],
         Brief = "Twelve brawlers under a hound flag. There are too many to stand against, and if you give ground they charge. All of that hangs on one captain, and he keeps well behind them.",
         Hint = "When the captain falls, nobody blows the horn. F throws a hook at the mouse and drags over the first one it hits.",
-        Lesson = "Hide the harpooners behind the wall and let the brawlers walk past. The captain comes last, all alone. Pull him over, kill him, and backing off is safe again.",
+        Lesson = "Hide the harpooners behind the wall and let the brawlers walk past. The captain comes last, all alone. Pull him over, kill him, and backing off is safe again.", Answers = [Fault.Package, Fault.Far, Fault.Close, Fault.Chase, Fault.Aim],
         Given = { Packages.Kite(), Packages.HoldTheLine(), Packages.HookAndHaul() },
         Squads =
         {
