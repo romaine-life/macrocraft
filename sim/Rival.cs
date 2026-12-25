@@ -81,6 +81,9 @@ public sealed class RivalMatch
     [JsonIgnore] public RivalTrust? Best => Trust.MaxBy(t => t.Won);
     [JsonIgnore] public int Played => Rounds.Count; [JsonIgnore] public bool Over => You >= Goal || Them >= Goal; [JsonIgnore] public RivalPerson Person => Rivals.Get(Who);
 
+    /// <summary>A package goes by another name now, or the player's own copy has taken its place. Whoever was to start with it still does. True if that was anybody.</summary>
+    public bool Renamed(string old, string now) { var with = Yours.Where(y => y.Value == old).Select(y => y.Key).ToList(); foreach (var k in with) Yours[k] = now; return with.Count > 0; }
+
     public static RivalMatch Start(string who, int seed = 1, Tuning? t = null)
     {
         t ??= new(); var m = new RivalMatch { Who = who, Seed = seed, Goal = (int)t.RivalGoal, StageRounds = (int)t.RivalStage, RoundTime = t.RivalTime, BoredAt = (int)t.RivalBored, Pondering = true }; m.Arm(0); return m;

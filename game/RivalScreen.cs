@@ -56,31 +56,49 @@ public partial class RivalScreen : Control
     // ------------------------------------------------------------------ the fight
 
     /// <summary>The round to play now. A round that is already on the score sheet leads back to the match instead.</summary>
-    public static Node Battle(Scenario s) => _m == null || _m.Over || Thinking || s.Title != _m.Scenario().Title ? new RivalScreen() : new RivalBattle(_m.Scenario());
+    public static Node Battle(Scenario s) { if (Thinking || Next is not { } next || next.Varied != s.Varied) return new RivalScreen(); Defaults(); return new RivalBattle(next); }
+    /// <summary>One more round for them and the match is lost.</summary>
+    public static bool MatchPoint => _m is { Over: false } m && m.Them == m.Goal - 1;
+    /// <summary>The round that comes next in the match that is going on.</summary>
+    public static Scenario? Next => _m is { Over: false } m ? m.Scenario() : null;
 
     /// <summary>Who stands across the table in the next round, and what they say there.</summary>
     public static string Who => _m!.Who; public static string Greeting => TableTalk.Before(_m!, _line); public static string Round => $"{_m!.Seed} {_m.Played}";
 
     /// <summary>The package a kind of unit starts the round with.</summary>
     public static Package? Chosen(UnitKind k) => _m!.Yours.TryGetValue(k, out var n) && n != "" ? Profile.Available(_m.Scenario()).Find(p => p.Name == n) : null;
+    /// <summary>Everybody's package has to be there still, and on a key. A squad whose package has been thrown away gets the one everybody starts with.</summary>
     static void Defaults()
     {
-        foreach (var (k, _) in _m!.StageAt(_m.Played).Army) if (!_m.Yours.ContainsKey(k)) Choose(k, Profile.Yours(RivalMatch.First(k), _m.Scenario()));
+        foreach (var (k, _) in _m!.StageAt(_m.Played).Army) if (!_m.Yours.TryGetValue(k, out var n) || n != "") Choose(k, Chosen(k) ?? Profile.Yours(RivalMatch.First(k), _m.Scenario()));
+    }
+    /// <summary>What the squads go on with: the packages they had in a round, or whatever has taken their places on the keys since, which is usually the player's own edited copy.</summary>
+    static void Keep(RivalBattle b, IEnumerable<(UnitKind Kind, Package? P)> had)
+    {
+        var d = Profile.Keyed(b.Sc); Package?[] keys = [.. d.Keys, .. d.Spare]; foreach (var (k, p) in had.ToList()) _m!.Yours[k] = p == null ? "" : LastTry.Find(new(b.PlaceOf(p), p.Name), keys)?.Name ?? p.Name;
+    }
+    /// <summary>A round was left before it began. The squads keep what they were given there.</summary>
+    public static void Briefed(RivalBattle b)
+    {
+        if (Next?.Varied != b.Sc.Varied) return; Keep(b, b.World.StartGroups.Values.Select(g => g.Select(id => b.World.GetAny(id)!).ToList()).Select(us => (us[0].Kind, us.GroupBy(u => u.Package).MaxBy(x => x.Count())!.Key))); Defaults(); Save();
     }
     static void Choose(UnitKind k, Package? p) => _m!.Yours[k] = p?.Name ?? "";
     /// <summary>What these rounds are called wherever something is kept for a fight.</summary>
     public const string Place = "rival";
     /// <summary>What the squads start the round with, so that all of it can be on a key or a click away. It changes the player's keys for these rounds only.</summary>
     public static IEnumerable<Package> Starting() => _m == null ? [] : _m.StageAt(_m.Played).Army.Select(a => Chosen(a.Kind)).OfType<Package>().ToList();
-    /// <summary>The player changed one of the game's packages, and their own copy takes its place.</summary>
-    public static void Replaced(string old, string now) { if (_m == null) return; foreach (var (k, n) in _m.Yours.ToList()) if (n == old) _m.Yours[k] = now; Save(); }
+    /// <summary>The player changed one of the game's packages and their own copy takes its place, or a package goes by another name now. Whoever was to start with it still does, also in a match that has not been opened yet.</summary>
+    public static void Replaced(string old, string now)
+    {
+        if ((_m ?? RivalMatch.FromJson(Profile.I.Rival)) is not { Over: false } m || !m.Renamed(old, now)) return; Profile.I.Rival = m.ToJson(); Profile.Save();
+    }
 
     public static void Finished(RivalBattle b, int winner)
     {
         // Each squad starts the next round with what it used most in this one.
         var used = new Dictionary<UnitKind, Package?>();
-        foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, (int N, Package? P)>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = (n.GetValueOrDefault(name).N + 1, u.Package); } if (n.Count > 0) { var most = n.MaxBy(x => x.Value.N); _m!.Yours[kind] = most.Key; used[kind] = most.Value.P; } }
-        bool yours = _m!.Thought?.YourWay == true; _m.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); After(winner, yours); Ponder();
+        foreach (var g in b.World.StartGroups.Values) { var kind = b.World.GetAny(g[0])!.Kind; var ids = g.ToHashSet(); var n = new Dictionary<string, (int N, Package? P)>(); foreach (var f in b.Rec.Frames) foreach (var u in f.Units) if (ids.Contains(u.Id)) { string name = u.Package?.Name ?? ""; n[name] = (n.GetValueOrDefault(name).N + 1, u.Package); } if (n.Count > 0) used[kind] = n.MaxBy(x => x.Value.N).Value.P; }
+        Keep(b, used.Select(x => (x.Key, x.Value))); bool yours = _m!.Thought?.YourWay == true; _m.Finish(winner, RivalEyes.Habits(b.Rec, 0, b.World.T), used); Profile.I.LostTo.Add(b.Sc.Id); After(winner, yours); Ponder();
     }
     /// <summary>Writes down a match that has just ended, or what they say about the round.</summary>
     static void After(int winner, bool yours)
@@ -106,8 +124,10 @@ public partial class RivalScreen : Control
 
     public override void _Ready()
     {
-        this.Full(); Theme = Ui.Theme; Collect(); TakeFromLab(); Ponder(); Build();
+        this.Full(); Theme = Ui.Theme; Collect(); TakeFromLab(); if (Going) { Defaults(); Save(); } Ponder(); Build();
     }
+    /// <summary>The packages page was open over this one, and may have changed what the squads start with.</summary>
+    public void Reread() { if (_stage == null) return; Defaults(); Save(); Yours(); }
     /// <summary>Whatever the squads ended up with in the lab comes back to the match. One of the rival's own packages comes back as a copy that is yours.</summary>
     static void TakeFromLab()
     {
@@ -391,6 +411,7 @@ public partial class RivalBattle : BattleScreen
         _lead.Act(World); if (!_gaveUp && TookOverAt == null && _nerve.Gone(World)) { _gaveUp = true; World.TimeLimit = World.Time; } // the clock stops here, and whoever has more left takes the round
     }
     public override bool Remembers => false; // the army and its packages are picked for each round
+    public override void _ExitTree() { if (!Started) RivalScreen.Briefed(this); base._ExitTree(); }
     public override void _Process(double dt)
     {
         base._Process(dt); RivalScreen.Collect(); float left = Sc.TimeLimit - World.Time; _left.Text = Over || Replaying || left > 20 ? "" : $"{left:0} seconds left. {RivalFight.Judge(World, out _, true) switch { 0 => "As it stands, the round is yours.", 1 => $"As it stands, {Them} takes the round.", _ => "As it stands, nobody takes the round." }}"; if (_end != null) _end.Visible = !Replaying && Over;

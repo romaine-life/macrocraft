@@ -76,8 +76,8 @@ public sealed partial class Profile
 
     public static bool ByHand(Scenario s) => s.HandsFirst && !I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id);
 
-    /// <summary>Keeps a renamed package on the keys it was on.</summary>
-    public static void Renamed(string old, string now) { Hand.Renamed(old, now); foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; Save(); }
+    /// <summary>Keeps a renamed package on the keys it was on, and with the squads of a match.</summary>
+    public static void Renamed(string old, string now) { Hand.Renamed(old, now); foreach (var keys in I.Slots.Values) for (int i = 0; i < keys.Length; i++) if (keys[i] == old) keys[i] = now; foreach (var (d, p) in I.DrillPackage.ToList()) if (p == old) I.DrillPackage[d] = now; RivalScreen.Replaced(old, now); Save(); }
     /// <summary>What to try next in this fight, word for word as the result card said it, or nothing if the last try was not lost.</summary>
     public static string Advice(Scenario s) => I.Told.TryGetValue(s.Id, out var said) ? said : I.LostTo.Contains(s.Id) && !I.Won.Contains(s.Id) ? s.Lesson : "";
     /// <summary>Won, and not lost again since.</summary>

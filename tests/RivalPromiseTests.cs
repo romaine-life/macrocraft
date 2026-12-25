@@ -49,4 +49,21 @@ public class RivalPromiseTests(ITestOutputHelper log)
         }
         log.WriteLine($"came {saw[0].Came:0.00} and {saw[1].Came:0.00}, shots {saw[0].Shots} and {saw[1].Shots}"); Assert.True(saw[0].Shots > 0); Assert.InRange(saw[0].Came, .35f, 1); Assert.Equal(saw[0].Came, saw[1].Came, .02f);
     }
+
+    /// <summary>When nobody changes anything the next round is still another fight, while the same round is always the same one, also in a match that has been put away and picked up again.</summary>
+    [Fact] public void TheNextRoundIsNeverTheSameFightAgain()
+    {
+        foreach (var who in Rivals.All)
+        {
+            var m = At(who.Id, 2); foreach (var u in m.StageAt(m.Played).Army) m.Theirs[u.Kind] = RivalMatch.First(u.Kind); string End(RivalMatch x, int round) { var rec = new Recording(); RivalFight.Play(x.ScenarioAt(round), T, RivalMatch.First, x.Theirs.GetValueOrDefault, 0, rec: rec); var f = rec.Frames[^1]; return $"{rec.Frames.Count} frames, {string.Join(" ", f.Units.Select(u => $"{u.Id}:{u.Hp}"))}"; }
+            var ends = Enumerable.Range(m.Played, 3).Select(r => End(m, r)).ToList(); Assert.Equal(3, ends.Distinct().Count()); Assert.Equal(ends[1], End(RivalMatch.FromJson(m.ToJson())!, m.Played + 1));
+            for (int r = 0; r < 9; r++) { var w = m.ScenarioAt(r).Build(T); foreach (var a in w.Units) foreach (var b in w.Units) if (a.Id < b.Id) Assert.True(Vector2.Distance(a.Pos, b.Pos) > a.S.Radius + b.S.Radius, $"{who.Name}, round {r + 1}: two units stand in each other"); }
+        }
+    }
+
+    /// <summary>The page that edits packages makes a copy of one that comes with the game, and the player may give any of their own another name. A squad keeps its package through both.</summary>
+    [Fact] public void ASquadKeepsItsPackageUnderAnotherName()
+    {
+        var m = At("fen", 2); m.Yours[UnitKind.Rifle] = m.Yours[UnitKind.Medic] = "Kite"; m.Yours[UnitKind.Lobber] = "Press"; Assert.True(m.Renamed("Kite", "My kite")); Assert.Equal("My kite", m.Yours[UnitKind.Rifle]); Assert.Equal("My kite", m.Yours[UnitKind.Medic]); Assert.Equal("Press", m.Yours[UnitKind.Lobber]); Assert.False(m.Renamed("Kite", "Another"));
+    }
 }

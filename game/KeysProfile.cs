@@ -27,7 +27,9 @@ public sealed partial class Profile
     public static Package?[] SlotsFor(Scenario s) => Keyed(s).Keys;
     public static void SetSlot(Scenario s, int i, Package? p)
     {
-        if (s.Id == OwnMatchup) { var now = Keyed(s).Keys.Select(x => x?.Name ?? "").ToArray(); now[i] = p?.Name ?? ""; I.Slots[s.Id] = now; } else Hand.Put(s, i, p, Known(s)); Save();
+        if (s.Id == OwnMatchup) { var now = Keyed(s).Keys.Select(x => x?.Name ?? "").ToArray(); now[i] = p?.Name ?? ""; I.Slots[s.Id] = now; Save(); return; }
+        // In a match, whoever was to start with what was on this key starts with what is there now. Otherwise their package would be put back at once.
+        if (s.Id == RivalScreen.Place && Keyed(s).Keys[i] is { } was) RivalScreen.Replaced(was.Name, p?.Name ?? ""); Hand.Put(s, i, p, Known(s)); Save();
     }
 
     /// <summary>Puts packages that are about to be used on keys, each where it belongs. In a matchup of the player's own, only there.</summary>
