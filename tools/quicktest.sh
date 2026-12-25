@@ -5,8 +5,8 @@
 # "dotnet test tests" runs everything. TRX=/full/path.trx also writes down how long each test took.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-# Thinking rivals, drills and lab scores, stories of whole fights, random fights, searches and the simulated player: over nine tenths of the time.
-slow=(RivalTests RivalRoundTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests AbilityTests BotTests HonestCardTests)
+# Thinking rivals, drills and lab scores, stories of whole fights, captains, random fights, searches and the simulated player: over nine tenths of the time.
+slow=(RivalTests RivalRoundTests LabTests StoryTests RandomPlayTests LastChanceTests FairnessTests WhatIfTests AbilityTests BotTests HonestCardTests CaptainTests HandTests SameFightTests LastTryTests AimingInABigFight)
 t0=$SECONDS
 out=$(dotnet build tests -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; echo "The tests do not build"; exit 1; }
 quick=; more=; left=()
