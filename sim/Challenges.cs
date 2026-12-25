@@ -9,7 +9,7 @@ public static class Challenges
 {
     static readonly Lazy<List<Scenario>> _all = new(() => new() { FollowTheRing(), StopThief(), TheStopper(), YouKnowThisOne(), TheSlowWalk(), NobodyGetsPast(), BeforeTheBell(), MindTheCorners(), DeadAir(), TheWayOut(), FourGates(), TheBigOne() });
     public static IReadOnlyList<Scenario> All => _all.Value;
-    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome() });
+    static readonly Lazy<List<Scenario>> _drafts = new(() => new() { SaveSome(), ChaseMe() });
     /// <summary>Not good enough yet, so only the balance tool can see them.</summary>
     public static IReadOnlyList<Scenario> Drafts => _drafts.Value;
 
@@ -205,6 +205,21 @@ public static class Challenges
             new(0, UnitKind.Rifle, 6, 15, 20) { Group = 1, PerRow = 6 }, new(0, UnitKind.Keg, 3, 9, 14) { Group = 2, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 20) { Group = 3, PerRow = 3 }, new(0, UnitKind.Keg, 3, 9, 26) { Group = 4, PerRow = 3 },
             new(1, UnitKind.Runner, 8, 48, 20) { Attack = new(12, 20), Delay = 1.5f, Package = Packages.Chaser(), PerRow = 5 }, new(1, UnitKind.Runner, 8, 54, 20) { At = 13, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
             new(1, UnitKind.Runner, 10, 54, 20) { At = 26, Attack = new(12, 20), Package = Packages.Chaser(), PerRow = 5 },
+        },
+    };
+
+    /// <summary>The brawlers only want the medics, who are a little faster than they are. So the medics are worth more as bait than as medics.</summary>
+    static Scenario ChaseMe() => new()
+    {
+        Id = "chase-me", Title = "Chase me", About = "They only want your medics", Width = 62, Height = 40, CanEdit = true, Walls = [new(14, 17, 4, 6), new(44, 17, 4, 6)],
+        Brief = "Fourteen brawlers, far too many for eight rifles. But they only want your medics, and they'll walk past everyone else to get them.",
+        Hint = "Medics walk a little faster than brawlers. Nobody can be hit by someone who is busy chasing.",
+        Lesson = "Lead them a dance. Walk the medics round and round your rifles by hand, never straight into a corner, and let the rifles stand and shoot. The moment the last medic falls, they turn on the rifles.",
+        Given = { Packages.Press(), Packages.PatchUp(), Packages.Kite() },
+        Squads =
+        {
+            new(0, UnitKind.Rifle, 8, 31, 20) { Group = 1, PerRow = 4 }, new(0, UnitKind.Medic, 3, 31, 26) { Group = 2, PerRow = 3 },
+            new(1, UnitKind.Brawler, 14, 56, 20) { Attack = new(31, 24), Delay = 1, Package = Packages.MedicsFirst(), PerRow = 5 },
         },
     };
 
