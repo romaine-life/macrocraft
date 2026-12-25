@@ -2,7 +2,7 @@ using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
 /// <summary>The orders of a fight that was fought to its end, to try packages in it while the next try has not ended yet.</summary>
-public sealed record LastPlayed(Scenario Sc, (int Tick, Command Cmd)[] Log, int End, Tuning T);
+public sealed record LastPlayed(Scenario Sc, (int Tick, Command Cmd)[] Log, int End, Tuning T, bool Won);
 
 /// <summary>
 /// The fight the player came from, with the package that is open: the orders of the last try again, each at its moment, from a hundred slightly different starts. It says how many of them are won, how many
@@ -21,7 +21,7 @@ public partial class ThisFightCard : VBoxContainer
     public Action? Playable;
     readonly Label _big = Ui.Label("", 34), _then = Ui.Label("", 17, Ui.Dim), _how = Ui.Label("", 16, Ui.Dim, true), _cap = Skin.Cap("What you've tried"); readonly Control _bar = new() { CustomMinimumSize = new(0, 18), MouseFilter = MouseFilterEnum.Ignore }; readonly VBoxContainer _rows = new();
 
-    public ThisFightCard(BattleScreen b) { _b = b; SizeFlagsVertical = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 8); var last = b.Over ? new(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone()) : Last is { } l && Same(l.Sc, b.Sc) ? l : null; _idle = last is { Log.Length: 0 }; _of = _idle ? null : last; }
+    public ThisFightCard(BattleScreen b) { _b = b; SizeFlagsVertical = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 8); var last = b.Over ? new(b.Sc, b.World.Log.ToArray(), b.EndTick, b.World.T.Clone(), b.World.Winner == 0) : Last is { } l && Same(l.Sc, b.Sc) ? l : null; _idle = last is { Log.Length: 0 }; _of = _idle ? null : last; }
     /// <summary>A game with a base takes minutes, so there is no playing it a hundred times.</summary>
     public static bool Fits(BattleScreen? b) => b is { Sc.FullBase: false };
     static bool Same(Scenario a, Scenario b) => ReferenceEquals(a, b) || a.Id == b.Id && (Campaign.All.Contains(b) || Challenges.All.Contains(b));
@@ -54,7 +54,7 @@ public partial class ThisFightCard : VBoxContainer
     public void Took(Package old, Package now) { if (_f == null) return; for (int i = 0; i < _f.Packages.Length; i++) if (ReferenceEquals(_f.Packages[i], old)) _f.Packages[i] = now; if (ReferenceEquals(_p, old)) _p = now; }
     /// <summary>Shows this package, or the same one after a change.</summary>
     /// <param name="moving">A number is still being dragged, so this version is not written down.</param>
-    public void Take(Package p) { if (!ReferenceEquals(p, _p)) { _tried.Clear(); _before?.Cancel(); _before = null; } _p = p; if (_making == null) Play(); }
+    public void Take(Package p) { if (!ReferenceEquals(p, _p)) { _tried.Clear(); _before?.Cancel(); _before = null; } _p = p; Same(); if (_making == null) Play(); }
 
     void Play()
     {
@@ -64,9 +64,17 @@ public partial class ThisFightCard : VBoxContainer
     }
     static string RulesOf(Package p) { var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
 
+    /// <summary>The page may hold another copy of the very package that the squads had. They are the same if they have the same name.</summary>
+    void Same() { if (_f != null && _p != null) for (int i = 0; i < _f.Packages.Length; i++) if (_f.Packages[i]?.Name == _p.Name && _f.Scenario.Squads[Math.Max(0, _f.Seats[i].Squad)].Team == 0) _f.Packages[i] = _p; }
     public override void _Process(double dt)
     {
-        if (_making is { IsCompleted: true } m) { _making = null; if (m.IsFaulted) GD.PushError(m.Exception!.ToString()); else (_f, _was) = m.Result; if (Visible && _p != null) Play(); }
+        var m0 = _making; if (_making is { IsCompleted: true } m)
+        {
+            _making = null; if (m.IsFaulted) GD.PushError(m.Exception!.ToString());
+            // Squads that came with a package have it as it is now too, and not only those that were given one.
+            else { (_f, _was) = m.Result; for (int i = 0; i < _f.Packages.Length; i++) if (_f.Seats[i].Squad is >= 0 and var q && _f.Scenario.Squads[q].Team == 0 && _f.Packages[i] is { } x && _live.TryGetValue(x.Name, out var now)) _f.Packages[i] = now; Same(); }
+        }
+        if (m0 != _making) { if (Visible && _p != null) Play(); }
         if (!Visible || _t is not { } t) return; if (t.Error is { } e) { GD.PushError(e.ToString()); _t = null; return; } int done = t.Done + (_before?.Done ?? 0); if (done == _drawn) return; _drawn = done; if (t.Finished && !_noted) Note(t); Say(); _bar.QueueRedraw();
     }
     int Wins(Batch t) => t.Results.Count(r => r.Won);
@@ -75,10 +83,13 @@ public partial class ThisFightCard : VBoxContainer
         if (_t is not { } t) return; bool done = t.Finished, compared = _before is { Finished: true } b && !ReferenceEquals(b, t) && _tried.Count > 0; int now = Wins(t), was = _before is { Finished: true } x ? Wins(x) : -1; _big.Text = done ? $"Wins {now} of {t.Count}" : $"Playing {t.Done} of {t.Count}"; _big.AddThemeColorOverride("font_color", !done ? Ui.Dim : now >= EveryFight.Enough ? Ui.Good : Ui.Text);
         _then.Text = !done || !compared ? "" : $"was {was}"; _then.AddThemeColorOverride("font_color", now > was + 10 ? Ui.Good : now < was - 10 ? Ui.Bad : Ui.Dim);
         _how.Text = _of == null ? (_idle ? "You gave no orders in your last try. Here" : "You haven't fought this one to its end yet. Here") + $" every squad has {_p!.Name} and gets one attack order, from {t.Count} slightly different starts." : Used ? $"Your last try again: the same orders at the same moments, from {t.Count} slightly different starts." : $"Nobody had {_p!.Name} in your last try. Here everybody has it, with the orders you gave.";
+        // A narrow loss that wins most of the time looks like a mistake of the page, and so does the other way round.
+        if (_of is { } o && was >= 0 && Used && (o.Won ? was < 50 : was >= 50)) _how.Text += o.Won ? " You won it, but only just: most of these are lost." : " It was close: as you fought it, most of these are won.";
         _cap.Visible = _rows.Visible = _tried.Count > 1;
-        if (done && was >= 0 && Main.Auto != null && _said != (_said = $"{_p!.Name}: wins {now} of {t.Count}, was {was}, {(Used ? "used" : "not used")}")) GD.Print($"auto: this fight with {_said}");
+        if (done && was >= 0 && Main.Auto != null && _said != (_said = $"{_p!.Name}: wins {now} of {t.Count}, was {was}, {(Used ? "used" : "not used")}, just as it was: {(_of == null ? "never fought" : _exact)}")) GD.Print($"auto: this fight with {_said}");
     }
-    string _said = "";
+    /// <summary>For scripted runs: the last try given again from the very same start has to end as it did.</summary>
+    string _exact => _was!.Run(_of!.T).Won == _of.Won ? "the same end" : "ANOTHER END"; string _said = "";
     void PaintBar()
     {
         float w = _bar.Size.X, h = _bar.Size.Y; _bar.DrawRect(new(0, 3, w, h - 6), Ui.Inset); if (_t is not { } t || t.Done == 0) return; float now = Wins(t) / (float)t.Done; bool good = now * 100 >= EveryFight.Enough; _bar.DrawRect(new(0, 3, w * now, h - 6), (good ? Ui.Good : Ui.Accent).Darkened(t.Finished ? .15f : .4f));
