@@ -49,9 +49,14 @@ public sealed partial class Scenario
     public bool FullBase; public float NodeSize; public List<Vector2> Sites = new(); public BuildPlan? EnemyPlan;
     public List<Vector2> Minerals = new(); public List<StandingOrder> StandingOrders = new(); public Vector2? Rally;
 
+    /// <summary>Anything but zero: everybody starts a little out of line, always in the same way for the same number. That way a fight can come round again without being the same to the last hit point, and still be watched, taken over and opened in the lab.</summary>
+    public ulong Varied; /// <summary>How far out of line. There is .25 between units, so nobody stands in anybody.</summary>
+    public const float Loose = .12f;
+
     /// <param name="jitter">Zero gives the fixed fight. The lab uses small shifts to test how sturdy a package is.</param>
     public World Build(Tuning tuning, ulong seed = 1, float jitter = 0, Func<Squad, Package?>? pick = null)
     {
+        if (jitter == 0 && Varied != 0) (seed, jitter) = (Varied, Loose);
         var w = new World(new Map(Width, Height, Walls), tuning, seed) { SurviveFor = SurviveFor, TimeLimit = TimeLimit, NoFog = ClearDay };
         w.SetUpObjective(this); w.Schedule(Squads, jitter, pick);
         w.SetUpEconomy(this); if (EnemyPlan != null) w.SetPlan(1, EnemyPlan.Clone());
