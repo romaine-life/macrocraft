@@ -68,7 +68,9 @@ public partial class PackageEditor : VBoxContainer
         if (P == null || from.Count == 0) return; to.Add(_last); _last = from[^1]; from.RemoveAt(from.Count - 1); string was = P.Name; Overwrite(P, Package.FromJson(_last)); if (P.Name != was) Profile.Renamed(was, P.Name); Profile.Save(); Rebuild(); Changed?.Invoke();
     }
     /// <summary>Replaces the rules, as one step that can be undone.</summary>
-    public void Restore(Package other) => Edit(p => { string n = p.Name; Overwrite(p, other); p.Name = n; });
+    public void Restore(Package other) => Edit(p => Rewrite(p, other));
+    /// <summary>Gives a package the rules of another, under its own name.</summary>
+    public static void Rewrite(Package p, Package from) { string n = p.Name; Overwrite(p, from); p.Name = n; }
     static void Overwrite(Package p, Package from) { p.Name = from.Name; p.Note = from.Note; foreach (var part in Enum.GetValues<Part>()) { p[part].Clear(); p[part].AddRange(from[part].Select(r => r.Clone())); } p.AloneWithin = from.AloneWithin; }
     static string Mine(string n) => FreeName(n.StartsWith("My ") ? n : "My " + char.ToLowerInvariant(n[0]) + n[1..]);
     public static string FreeName(string want, Package? self = null)
