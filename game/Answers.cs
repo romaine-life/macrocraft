@@ -12,14 +12,13 @@ public static partial class Synth
     /// Soldiers do not talk here: they answer with what they carry, and each kind can be told by it. Picked, they get it ready. Given an order, they do it once, firmly, and set off:
     /// two boots on the ground come after it. Short and quiet, but each has a clear ring somewhere between 1 and 4 kHz, where a battle leaves room.
     /// </summary>
-    static IEnumerable<Sound> Answers()
+    static IEnumerable<Sound> Answers() => (from who in Speaks from told in new[] { false, true } from i in new[] { 0, 1, 2 } select (who, told, i)).AsParallel().AsOrdered().Select(x => Answer(x.who, x.told, x.i));
+    static Sound Answer(UnitKind who, bool told, int i)
     {
-        foreach (var who in Speaks) foreach (bool told in new[] { false, true }) for (int i = 0; i < 3; i++)
-        {
-            var t = new Take(told ? .42f : .46f, 400 + (int)who * 10 + (told ? 5 : 0) + i); float q = new[] { 1f, 1.045f, .96f }[i], late = new[] { 0, .012f, -.008f }[i]; Gear(t, who, told, q, late);
-            if (told) foreach (var (at, g) in new[] { (.15f + late, .8f), (.255f + late * 2, .55f) }) t.Tone(at, 150 * q, 74, 44, 34, g, .001f, .35f).Hiss(at, 260, 1500, 75, g * .55f, .002f);
-            yield return t.Drive(1.1f).Done(AnswerOf(who, told) + (i == 0 ? "" : i + 1), new[] { .15f, .14f, .145f }[i] * (who is UnitKind.Brawler or UnitKind.Lobber or UnitKind.Shieldbearer ? 1.2f : 1)); // Heavy gear is low, and low sounds drown first.
-        }
+        var t = new Take(told ? .42f : .46f, 400 + (int)who * 10 + (told ? 5 : 0) + i); float q = new[] { 1f, 1.045f, .96f }[i], late = new[] { 0, .012f, -.008f }[i]; Gear(t, who, told, q, late);
+        if (told) foreach (var (at, g) in new[] { (.15f + late, .8f), (.255f + late * 2, .55f) }) t.Tone(at, 150 * q, 74, 44, 34, g, .001f, .35f).Hiss(at, 260, 1500, 75, g * .55f, .002f);
+        // Heavy gear is low, and low sounds drown first.
+        return t.Drive(1.1f).Done(AnswerOf(who, told) + (i == 0 ? "" : i + 1), new[] { .15f, .14f, .145f }[i] * (who is UnitKind.Brawler or UnitKind.Lobber or UnitKind.Shieldbearer ? 1.2f : 1));
     }
 
     static void Gear(Take t, UnitKind who, bool told, float q, float late)

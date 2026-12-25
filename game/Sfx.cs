@@ -53,7 +53,7 @@ public static class Sfx
         // A big fight is squeezed a little, so it cannot overload the output. Godot takes 2.08 dB for every dB over the threshold and then applies the ratio: at anything over 1.9 more guns would come out quieter than fewer.
         AudioServer.AddBusEffect(f, new AudioEffectCompressor { Threshold = -20, Ratio = 1.3f, AttackUs = 2000, ReleaseMs = 140 });
         // The fight steps back for whatever asks the player to do something: a horn leaves him half a second to act on it, a warning says that he is needed elsewhere, a call says what he has just done.
-        StepsBack(f, "Over", -26, 1.6f, 260); StepsBack(f, "Alarm", -34, 1.2f, 200); StepsBack(f, "Call", -40, 1.3f, 160);
+        StepsBack(f, "Over", -29, 1.6f, 260); StepsBack(f, "Alarm", -34, 1.2f, 200); StepsBack(f, "Call", -40, 1.3f, 160);
         // A horn or a warning has done its work once a package is given, so it makes room for the call.
         StepsBack(over, "Call", -44, 1.5f, 160); StepsBack(alarm, "Call", -40, 1.15f, 160); StepsBack(music, "Fight", -44, 1.2f, 900);
     }
