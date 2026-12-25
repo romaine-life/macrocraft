@@ -30,7 +30,7 @@ public partial class SettingsPage : Sheet
         var b = Col(); Part(b, "Sound");
         b.AddChild(Slide("All sound", () => "", () => S.Loud, x => S.Loud = x, Usual.Loud, 0, 1)); b.AddChild(Slide("Music", () => "", () => Music.Volume, x => Music.Volume = x, .5f, 0, 1));
         b.AddChild(Slide("Battle", () => "Shots, blasts and horns.", () => Sfx.Volume, x => Sfx.Volume = x, .7f, 0, 1)); b.AddChild(Slide("Buttons and warnings", () => "Clicks, orders, and squads being hit.", () => S.Desk, x => S.Desk = x, Usual.Desk, 0, 1));
-        b.AddChild(Slide("Package calls", () => S.Calls > 0 ? "A horn says what a squad was just told to do." : "Off. A package key only makes its thud.", () => S.Calls, x => S.Calls = x, Usual.Calls, 0, 1, () => Calls.Blow(Macrocraft.Sim.Packages.Kite())));
+        b.AddChild(Slide("Package calls", () => S.Calls > 0 ? "Every package has a call of its own." : "Off. A package key only makes its thud.", () => S.Calls, x => S.Calls = x, Usual.Calls, 0, 1, () => Calls.Blow(Macrocraft.Sim.Packages.Kite())));
         Part(b, "Playing");
         b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
