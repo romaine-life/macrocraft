@@ -174,6 +174,15 @@ public class LastChanceTests
         try { new LastChance(new(s, new Tuning(), lost.Log, Packages.Starter())).Look(stop.Token); } catch (OperationCanceledException) { } Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
     }
 
+    [Fact]
+    public void ToldToStopBeforeItBeginsItLeavesAtOnceAndCanBeAskedAgain()
+    {
+        var s = Sleepers(); var lost = Play(s, w => { if (w.Tick == 0) w.Issue(Pack(Mine(w), Asleep)); }); OrderBook Book() => new(s, new Tuning(), lost.Log, [Awake]); using var stop = new CancellationTokenSource(); stop.Cancel();
+        var book = Book(); var look = new LastChance(book); Assert.Throws<OperationCanceledException>(() => look.Look(stop.Token)); Assert.Equal(-1, book.Winner); Assert.Equal(0, look.Fights);
+        // Whatever it had read by then must not count twice.
+        var c = look.Look(); var fresh = new LastChance(Book()).Look(); Assert.NotNull(c); Assert.NotNull(fresh); Assert.Equal((fresh.From, fresh.Last, fresh.Squad, fresh.HandsOff, fresh.Package?.Name), (c.From, c.Last, c.Squad, c.HandsOff, c.Package?.Name));
+    }
+
     /// <summary>In real fights, whichever way they go: whatever the search promises has to come true when the fight is played from the start, at any moment it was promised for.</summary>
     [Theory, InlineData("three-fronts"), InlineData("the-big-one"), InlineData("change-of-plan"), InlineData("habits"), InlineData("false-face"), InlineData("follow-the-ring")]
     public void PromisesComeTrueInRealFights(string id)
