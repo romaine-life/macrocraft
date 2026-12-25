@@ -5,7 +5,10 @@ namespace Macrocraft.Game;
 public sealed class LostFight(LastChance search, Package?[] slots, CancellationToken stop)
 {
     public readonly LastChance Search = search; /// <summary>The keys as they were in that fight. The promise is about these.</summary>
-    public readonly Package?[] Slots = slots; readonly Task<Chance?> _looking = Task.Run(() => search.Look(stop), stop);
+    public readonly Package?[] Slots = slots; readonly Task<Chance?> _looking = Start(search, stop);
+    // The game may be closed at any moment, and nothing of ours may still be running while the engine is taken apart. By then the search has been told to stop.
+    static Task? _last; static LostFight() => ((SceneTree)Engine.GetMainLoop()).Root.TreeExiting += () => { if (_last is { } t) Task.WaitAny([t], 1000); };
+    static Task<Chance?> Start(LastChance search, CancellationToken stop) { var t = Task.Run(() => search.Look(stop), stop); _last = t; return t; }
     public bool Looking => !_looking.IsCompleted; public void Wait() { try { _looking.Wait(20000); } catch (AggregateException) { } }
     public Chance? Found => _looking.IsCompletedSuccessfully ? _looking.Result : null; public bool None => _looking.IsCompletedSuccessfully && _looking.Result == null; public Exception? Wrong => _looking.Exception?.GetBaseException();
     /// <summary>How often the player has gone back to it, and whether the answer has been given away.</summary>
@@ -39,7 +42,8 @@ public partial class BattleScreen
     void StopLooking() { _stopLooking?.Cancel(); _stopLooking = null; }
 
     /// <summary>The last chance in one sentence, or null if there was none or nobody knows yet. The result and the replay say it in the same words.</summary>
-    public string? ChanceWords => Lost?.Found is { } c ? $"Last chance: {Hud.Clock(c.Last * World.Dt)}. One key press there{(c.HandsOff ? ", then hands off," : "")} still wins." : null;
+    public string? ChanceWords => Lost?.Found is { } c ? $"Last chance: {Hud.Clock(c.Last * World.Dt)}. {ChanceStill}" : null;
+    public string ChanceStill => $"One key press there{(Lost?.Found is { HandsOff: true } ? ", then hands off," : "")} still wins.";
     /// <summary>The replay starts this long before it, so that there is time to see what is coming.</summary>
     const int Before = 90; bool _going; /// <summary>The replay is in the seconds before it.</summary>
     public bool NearChance => Lost?.Found is { } c && ReplayAt >= c.Last - Before && ReplayAt <= c.Last;
@@ -115,12 +119,22 @@ public partial class ChanceLine : HBoxContainer
     {
         if (_b.Lost is not { } x) { Visible = false; _done = true; return; } if (x.Looking) return; _done = true;
         if (x.Wrong is { } e) { if (e is not System.OperationCanceledException) GD.PushError(e.ToString()); Visible = false; return; }
-        if (x.Found is not { } c) { Say("No single key press would have won this. " + (!_b.Sc.CanEdit ? "It takes more than one." : _b.Sc.HasObjective || _b.Sc.SurviveFor > 0 ? "Change where you fight, or change a rule." : "Try changing a rule."), Ui.Text, 19); return; }
-        string at = Hud.Clock(c.Last * World.Dt), hands = c.HandsOff ? " there, then hands off," : " there";
-        if (!_b.Trying) { Say(_b.ChanceWords!, Ui.Accent); Do("Take over there", () => _b.TryChance()); return; }
-        if (_b.World.Winner == 0) { Say(_b.Showing ? $"{(_b.TriedWith.Count > 0 ? _b.TriedWith[0].Words : "")} at {at}. Now it's your turn." : _b.TriedWith is [{ Cmd.SetsPackage: true } p] ? $"{(x.Shown ? "That's it" : "You found it")}: {p.Words}. Now win it from the start." : "You turned it around. Now win it from the start.", Ui.Good); if (_b.Showing) Do("Try it (Enter)", () => _b.TryChance()); return; }
-        Say($"Not yet. One key press{hands} still wins.", Ui.Accent); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
+        // Before there is an editor there are no rules to change, and no rule can read a captain's flag. Then it is up to the hands after all.
+        bool hands = !_b.Sc.CanEdit || _b.Sc.Squads.Any(q => q.Team == 1 && q.Captain != Flag.None);
+        if (x.Found is not { } c) { Say("No single key press would have won this.", Ui.Text, hands ? "It takes more than one." : _b.Sc.HasObjective || _b.Sc.SurviveFor > 0 ? "Change where you fight, or change a rule." : "Try changing a rule.", 19); return; }
+        string at = Hud.Clock(c.Last * World.Dt);
+        if (!_b.Trying) { Say($"Last chance: {at}.", Ui.Accent, _b.ChanceStill); Do("Take over there", () => _b.TryChance()); return; }
+        if (_b.World.Winner == 0)
+        {
+            string first = _b.TriedWith is [var f, ..] ? f.Words : ""; if (_b.Showing) { Say($"{first} at {at}.", Ui.Good, "Now it's your turn."); Do("Try it (Enter)", () => _b.TryChance()); return; }
+            Say(_b.TriedWith is [{ Cmd.SetsPackage: true }] ? $"{(x.Shown ? "That's it" : "You found it")}: {first}." : "You turned it around.", Ui.Good, "Now win it from the start."); return;
+        }
+        Say("Not yet.", Ui.Accent, _b.ChanceStill); Do("Try again (Enter)", () => _b.TryChance()); if (x.Tries >= 2) Do("Show me", () => _b.TryChance(true));
     }
-    void Say(string s, Color c, int size = 22) { var l = Ui.Label(s, size, c); l.SizeFlagsVertical = SizeFlags.ShrinkCenter; AddChild(l.Fill()); }
+    /// <summary>What matters most in colour, and the rest of the sentence after it.</summary>
+    void Say(string lead, Color c, string rest, int size = 22)
+    {
+        var both = new HBoxContainer(); both.AddThemeConstantOverride("separation", size / 4); foreach (var l in new[] { Ui.Label(lead, size, c), Ui.Label(rest, size) }) { l.SizeFlagsVertical = SizeFlags.ShrinkCenter; both.AddChild(l); } AddChild(both.Fill());
+    }
     void Do(string s, Action a) { var b = Ui.Btn(s, a, 20); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; AddChild(b); }
 }

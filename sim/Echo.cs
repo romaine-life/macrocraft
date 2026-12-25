@@ -35,13 +35,13 @@ public sealed class OrderBook
     }
 
     /// <summary>Plays the fight through once to see whom every order reached. False if it does not come out the way it was played, and then nothing learned from it can be trusted.</summary>
-    public bool Read()
+    public bool Read(CancellationToken stop = default)
     {
-        if (_read) return _end < 0 || End == _end; var w = Fight.Build(Tuning); int i = 0; Meet();
+        if (_read) return _end < 0 || End == _end; var w = Fight.Build(Tuning); int i = 0; Lines.Clear(); Meet();
         while (w.Winner < 0)
         {
             for (; i < Log.Count && Log[i].Tick <= w.Tick; i++) { var c = Log[i].Cmd; Lines.Add(new(Log[i].Tick, c, Whole(w, c), c.Target != 0 && w.GetAny(c.Target) is { } foe ? foe.Pos : c.Point)); w.Issue(c); }
-            w.Step(); if (_own && w.StartGroups.Values.Sum(g => g.Count) != _numbered.Count) Meet();
+            w.Step(); if ((w.Tick & 63) == 0) stop.ThrowIfCancellationRequested(); if (_own && w.StartGroups.Values.Sum(g => g.Count) != _numbered.Count) Meet();
         }
         Then.Read(w); End = w.Tick; Winner = w.Winner; _read = true; return _end < 0 || End == _end;
         // Some squads arrive later on.

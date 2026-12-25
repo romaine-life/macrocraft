@@ -47,10 +47,10 @@ public sealed class LastChance
 
     Chance? Find(CancellationToken stop, bool all)
     {
-        if (!Book.Read() || Book.Winner != 1) throw new InvalidOperationException("The fight did not come out the way it was played.");
+        if (!Book.Read(stop) || Book.Winner != 1) throw new InvalidOperationException("The fight did not come out the way it was played.");
         _stop = stop; var s = Book.Fight; _cap = (int)MathF.Min(s.TimeLimit, s.SurviveFor > 0 ? s.SurviveFor : Book.End * World.Dt + 60) * World.Rate + 2; List();
-        var w = s.Build(Book.Tuning); var echo = new Echo(Book, 0); while (w.Winner < 0) { if (w.Tick % Grid == 0) _at.Add(w.Fork(w.Map)); echo.Give(w); w.Step(); }
-        var jobs = new List<(int Tick, Try Try)>(); for (int i = _at.Count - 1; i >= 0; i--) foreach (var t in Worth(_at[i])) jobs.Add((i * Grid, t)); int next = -1;
+        var w = s.Build(Book.Tuning); var echo = new Echo(Book, 0); while (w.Winner < 0) { if (w.Tick % Grid == 0) { stop.ThrowIfCancellationRequested(); _at.Add(w.Fork(w.Map)); } echo.Give(w); w.Step(); }
+        var jobs = new List<(int Tick, Try Try)>(); for (int i = _at.Count - 1; i >= 0; i--) foreach (var t in Pressable(_at[i])) jobs.Add((i * Grid, t)); int next = -1;
         SideWork.For(Math.Min(SideWork.Threads, Threads), _ =>
         {
             var map = new Map(w.Map.Width, w.Map.Height, w.Map.Walls); int n;
@@ -71,7 +71,7 @@ public sealed class LastChance
         foreach (int? squad in Book.Squads.Keys.Order().Append(OrderBook.Loose).Select(x => (int?)x).Append(null)) { int hands = Book.LastHands(squad); foreach (bool off in new[] { false, true }) if (!off || hands >= 0) foreach (var p in packs) Tries.Add(new() { Squad = squad, Package = p, HandsOff = off, Until = off ? hands + 2 * Grid : int.MaxValue }); }
     }
     /// <summary>Which presses could make a difference at this moment: somebody has to be there, and two squads that are the same people count once.</summary>
-    IEnumerable<Try> Worth(World w)
+    IEnumerable<Try> Pressable(World w)
     {
         var now = new OrderBook.Names(); now.Read(w); var seen = new HashSet<string>(); int? squad = -99; bool ok = false;
         foreach (var t in Tries) { if (t.Squad != squad) { squad = t.Squad; var us = Book.Living(w, squad, now); ok = us.Count > 0 && seen.Add(string.Join(",", us.Select(u => u.Id).Order())); } if (ok && w.Tick <= t.Until) yield return t; }
