@@ -124,10 +124,13 @@ public partial class RivalScreen : Control
     static Control Trusted(RivalPerson who, RivalPast? past)
     {
         const int most = 4; var p = past?.Best?.Package ?? who.Opening(who.Main); var v = Col(2); v.CustomMinimumSize = new(0, 140); v.AddChild(Ui.Label("The package they trust most", 17, Ui.Accent)); v.AddChild(Ui.Label(past?.Best is { } b ? $"{p.Name}. It took {b.Won} {(b.Won == 1 ? "round" : "rounds")} off you last time." : $"{p.Name}, until they know you better.", 17, Ui.Dim, true));
-        var rules = p.Attack.Concat(p.Reflexes).ToList(); int show = rules.Count > most ? most - 1 : rules.Count; for (int i = 0; i < show; i++) v.AddChild(Ui.Label(Line(RuleText.Describe(rules[i]), i + 1, p.Reflexes.Contains(rules[i])), 17, Ui.Text.Darkened(.08f)).Also(l => { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; })); if (show < rules.Count) v.AddChild(Ui.Label($"and {rules.Count - show} more rules", 17, Ui.Quiet)); return v;
+        var rules = p.Attack.Concat(p.Reflexes).ToList(); int show = rules.Count > most ? most - 1 : rules.Count; for (int i = 0; i < show; i++) v.AddChild(Ui.Label(Line(RuleText.Describe(rules[i]), i + 1, p.Attack.Count, p.Reflexes.Contains(rules[i])), 17, Ui.Text.Darkened(.08f)).Also(l => { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; })); if (show < rules.Count) v.AddChild(Ui.Label($"and {rules.Count - show} more rules", 17, Ui.Quiet)); return v;
     }
     /// <summary>A rule as the pages show it: numbered in the order they are tried, with reflexes set apart.</summary>
-    static string Line(string text, int n, bool reflex) => reflex ? "Reflex: " + char.ToLowerInvariant(text[0]) + text[1..] : $"{n}.  {(n == 1 && text.StartsWith("Otherwise, ") ? "Always " + text[11..] : text)}";
+    static string Line(string text, int n, int of, bool reflex) => reflex ? Reflex(text) : $"{n}.  {(n == 1 ? First(text, of) : text)}";
+    static string Reflex(string text) => "Reflex: " + char.ToLowerInvariant(text[0]) + text[1..];
+    /// <summary>The first rule has nothing before it to be otherwise to.</summary>
+    static string First(string text, int of) => !text.StartsWith("Otherwise, ") ? text : of == 1 ? "Always " + text[11..] : RivalWords.Cap(text[11..]);
     static void Start(RivalPerson who) { New(who.Id); Main.I.Show(new RivalScreen()); }
     void Ask(RivalPerson who)
     {
@@ -193,7 +196,7 @@ public partial class RivalScreen : Control
         foreach (var l in lines)
         {
             var tint = l.Mark > 0 ? Ui.Good : Ui.Bad; var box = new PanelContainer(); var look = Ui.Box(l.Mark == 0 ? Colors.Transparent : tint.Darkened(.78f), 3, 0, tint, 0); if (l.Mark != 0) look.BorderWidthLeft = 4; box.AddThemeStyleboxOverride("panel", look);
-            var no = Ui.Label(l.Mark < 0 || l.Reflex ? "" : $"{++n}.", 17, Ui.Dim); no.CustomMinimumSize = new(24, 0); no.HorizontalAlignment = HorizontalAlignment.Right; var text = l.Text; if (l.Reflex) text = "Reflex: " + char.ToLowerInvariant(text[0]) + text[1..]; else if (n == 1 && text.StartsWith("Otherwise, ")) text = "Always " + text[11..];
+            var no = Ui.Label(l.Mark < 0 || l.Reflex ? "" : $"{++n}.", 17, Ui.Dim); no.CustomMinimumSize = new(24, 0); no.HorizontalAlignment = HorizontalAlignment.Right; var text = l.Text; if (l.Reflex) text = Reflex(text); else if (n <= 1) text = First(text, lines.Count(x => !x.Reflex && x.Mark >= 0));
             var r = Row(8).With(no, Ui.Label(text, 17, l.Mark == 0 ? Ui.Text.Darkened(.08f) : tint.Lightened(.3f), true).Fill()); if (l.Mark != 0) r.AddChild(Ui.Label(l.Mark > 0 ? "new " : "gone ", 16, tint)); v.AddChild(box.With(r));
         }
         return v;
