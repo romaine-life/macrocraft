@@ -37,4 +37,16 @@ public class RivalPromiseTests(ITestOutputHelper log)
             Assert.Equal(T[UnitKind.Rifle].Hp * tough, you.Hp, .01f); Assert.Equal(you.Hp, you.MaxHp, .01f); Assert.DoesNotContain(rec.Frames.Take(hurt), f => f.Units.Any(u => u.Team == 1 && u.Rule == 0));
         }
     }
+
+    /// <summary>Two rounds that look alike to the rival: two rifles walk out, and the other six are somewhere they can't see. Wherever that is, it makes no difference to what the rival thinks.</summary>
+    [Fact] public void WhatTheyNeverSawTeachesThemNothing()
+    {
+        var saw = new List<Habit>(); foreach (var to in new Vector2?[] { null, new(2, 2) })
+        {
+            var s = At("rusk", 0).Scenario(); var w = s.Build(T, 1, 0, q => RivalMatch.First(q.Kind)); var mine = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(); var away = mine.Skip(2).ToArray(); var them = new RivalLeader(1, s); var eyes = new Spectator(0, T); eyes.See(Glimpse.Of(w));
+            w.Issue(new(0, OrderKind.Attack, mine.Take(2).ToArray(), new(s.Width * .7f, s.Height / 2))); w.Issue(to is { } p ? new(0, OrderKind.Move, away, p) : new(0, OrderKind.Hold, away));
+            int seen = 0; while (w.Winner < 0 && !w.SeenBy(1).Any(u => away.Contains(u.Id))) { them.Act(w); w.Step(); if (w.SeenBy(1).Any(u => away.Contains(u.Id))) break; eyes.See(Glimpse.Of(w)); seen = Math.Max(seen, w.SeenBy(1).Count); } Assert.Equal(2, seen); saw.Add(eyes.Habits()[UnitKind.Rifle]);
+        }
+        log.WriteLine($"came {saw[0].Came:0.00} and {saw[1].Came:0.00}, shots {saw[0].Shots} and {saw[1].Shots}"); Assert.True(saw[0].Shots > 0); Assert.InRange(saw[0].Came, .35f, 1); Assert.Equal(saw[0].Came, saw[1].Came, .02f);
+    }
 }
