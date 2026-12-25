@@ -24,6 +24,8 @@ public partial class PackageEditor : VBoxContainer
     public IReadOnlyCollection<UnitKind>? Against;
     /// <summary>Leaves a line under every rule for how much it was used, so cards keep their height while a slider moves.</summary>
     public bool ShowsUse;
+    /// <summary>Shows only this rule, in large words, and its number as the one thing to change. Null shows the whole package.</summary>
+    public (Part Part, int Rule)? Lone;
     /// <summary>Offers to try the package against a range of enemies.</summary>
     public bool Tests;
 
@@ -56,7 +58,7 @@ public partial class PackageEditor : VBoxContainer
         if (!Owned(P)) { var old = P; P = old.Clone(); P.Name = Mine(old.Name); P.Note = $"Made from {old.Name}."; Profile.Mine.Add(P); _last = P.ToJson(); copied = true; change(P); Copied?.Invoke(old, P); }
         else change(P);
         if (done) Commit(); else Moving?.Invoke();
-        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied) Head(); } if (copied) Say($"The original is untouched. This is your copy, {P.Name}.");
+        if (rebuild) Rebuild(); else { foreach (var c in _cards.Values) c.Check(); if (copied && Lone == null) Head(); } if (copied && Lone == null) Say($"The original is untouched. This is your copy, {P.Name}.");
     }
     void Commit() { string now = P!.ToJson(); if (now != _last) { _undo.Add(_last); _redo.Clear(); _last = now; Profile.Save(); Changed?.Invoke(); } Buttons(); }
     public void Undo() => Step(_undo, _redo); public void Redo() => Step(_redo, _undo);
@@ -106,9 +108,20 @@ public partial class PackageEditor : VBoxContainer
 
     public void Rebuild()
     {
+        if (Lone is { } one && P != null && one.Rule < P[one.Part].Count) { _head.Clear(); _rules.Clear(); _cards.Clear(); Alone(one.Part, one.Rule); return; }
         Head(); _rules.Clear(); _cards.Clear(); if (P == null) { _rules.AddChild(Ui.Label(Empty, 19, Ui.Dim, true)); if (Choose != null) _rules.AddChild(new HBoxContainer().With(Ui.Btn("Choose a package", Choose, 20))); return; }
         var key = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore, Text = $"[color=#{AimTint.ToHtml(false)}]Aim[/color] rules pick a target. [color=#{DoTint.ToHtml(false)}][b]Do[/b][/color] rules act. Rules are read from the top, over and over, and the first Do rule that fits is the one the unit follows.{(Sweeps == null ? "" : " Right-click a number to try every value.")}" }; key.AddThemeFontSizeOverride("normal_font_size", 17); key.AddThemeFontSizeOverride("bold_font_size", 17); key.AddThemeColorOverride("default_color", Ui.Dim); _rules.AddChild(key.Fill());
         foreach (var part in Enum.GetValues<Part>()) Section(part);
+    }
+
+    /// <summary>One rule as a sentence that can be read from across the room, with its number to drag.</summary>
+    void Alone(Part part, int i)
+    {
+        // The sentence is written round a number that no rule has, and cut there.
+        const float mark = 777; var list = P![part].Select(x => x.Clone()).ToList(); var r = P[part][i]; var info = RuleText.Acts[r.Do]; list[i].Value = mark; string[] says = RuleText.Describe(list, i).Split(NumberChip.Text(mark), 2);
+        var f = new HFlowContainer().Fill(); f.AddThemeConstantOverride("h_separation", 9); f.AddThemeConstantOverride("v_separation", 6); _rules.AddChild(f);
+        void Words(string s) { foreach (string w in s.Split(' ', StringSplitOptions.RemoveEmptyEntries)) { if (w is "," or "." && f.GetChildCount() > 0) continue; var l = Ui.Label(w, 26); l.CustomMinimumSize = new(0, 52); l.VerticalAlignment = VerticalAlignment.Center; f.AddChild(l); } }
+        Words(says[0]); var chip = new NumberChip(r.Value, info.Min, info.Max, info.Step, "", 190) { Distance = info.Far }; chip.CustomMinimumSize = new(190, 52); chip.TooltipText = "Drag it"; chip.Moved += (v, done) => Edit(p => p[part][i].Value = v, done, false); f.AddChild(chip); if (says.Length > 1) Words(says[1]);
     }
 
     void Section(Part part)

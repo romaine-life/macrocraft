@@ -14,7 +14,11 @@ public readonly record struct Seat(int Squad, float From) { public bool Trained 
 
 /// <summary>How one lab fight went.</summary>
 /// <param name="GateLost">Lost because more of them got through the gate than may.</param>
-public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int Started, int EnemyLeft, int EnemyStarted, float Health, float Seconds, bool GateLost = false);
+public sealed record LabResult(ulong Seed, bool Won, bool Passed, int Left, int Started, int EnemyLeft, int EnemyStarted, float Health, float Seconds, bool GateLost = false)
+{
+    /// <summary>What went wrong, if it did.</summary>
+    public Mishap Mishap { get; init; }
+}
 
 /// <summary>What a drill asks for beyond winning.</summary>
 public sealed record Goal(int KeepAlive = 0, float Within = 0)
@@ -130,7 +134,8 @@ public sealed class LabRun
     /// <summary>Called when the player's log hands a package to a unit of a squad.</summary>
     internal Action<int, Package, int>? Handed;
 
-    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; _home = f.Scenario.Economy ? f.Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()) : -1; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); if (f.Plan != null) W.SetPlan(0, f.Suit(f.Plan)); Sort(); if (f.Across != null) SetOff(); }
+    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; _home = f.Scenario.Economy ? f.Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()) : -1; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); if (f.Plan != null) W.SetPlan(0, f.Suit(f.Plan)); Sort(); if (f.Across != null) SetOff(); _blame.See(W); }
+    readonly Blame _blame = new();
     void Sort()
     {
         // Whoever is new stands at the end of the list.
@@ -153,7 +158,7 @@ public sealed class LabRun
             if (_both) Lead(1);
         }
         if (W.Tick < _late.Length) foreach (int q in _late[W.Tick]) W.Issue(new(0, OrderKind.Attack, W.Units.Where(u => SquadOf.GetValueOrDefault(u.Id, -1) == q).Select(u => u.Id).ToArray(), Fight.Across!.Value));
-        W.Step(); Sort();
+        W.Step(); Sort(); _blame.See(W);
     }
     /// <summary>Gives the player's own orders again, each at its moment. A package that was handed over is taken from the fight, where it may have been changed.</summary>
     void Follow()
@@ -192,7 +197,7 @@ public sealed class LabRun
     public LabResult Result()
     {
         var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy); foreach (var u in mine) _mine.Add(u.Id);
-        return new(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost);
+        var r = new LabResult(Seed, W.Winner == 0, Fight.Goal.Met(W.Winner == 0, left, W.Time), left, _mine.Count, there, _enemies.Count, _mine.Count == 0 ? 0 : mine.Sum(u => u.HpShare) / _mine.Count, W.Time, W.GateLost); return r with { Mishap = _blame.Say(r, Fight.Goal, Fight.Scenario.TimeLimit) };
     }
     static bool Soldier(Unit u) => u.Kind.IsSoldier();
 

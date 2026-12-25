@@ -80,7 +80,7 @@ public partial class NumberChip : Control
         float k = _max <= _min ? 0 : (Value - _min) / (_max - _min), w = Size.X, h = Size.Y; bool hot = _over || _held;
         DrawStyleBox(Ui.Box(Ui.Ink, 0, 5, hot ? Ui.Accent : Ui.Line), new(0, 0, w, h)); float x = 6 + (w - 12) * k;
         DrawRect(new(6, h - 8, w - 12, 4), Ui.Line with { A = .7f }); DrawRect(new(6, h - 8, x - 6, 4), hot ? Ui.Accent : Ui.Quiet); DrawCircle(new(x, h - 6), hot ? 5 : 4, hot ? Ui.Accent : Ui.Text, true, -1, true);
-        var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, 18); var at = new Vector2((w - z.X) / 2, h / 2 + 3); DrawString(f, at, s, HorizontalAlignment.Left, -1, 18, Colors.White);
+        int px = h > 44 ? 28 : 18; var f = ThemeDB.FallbackFont; string s = Text(Value) + _unit; var z = f.GetStringSize(s, HorizontalAlignment.Left, -1, px); var at = new Vector2((w - z.X) / 2, h > 44 ? h / 2 + 5 : h / 2 + 3); DrawString(f, at, s, HorizontalAlignment.Left, -1, px, Colors.White);
     }
 }
 
@@ -146,11 +146,11 @@ public partial class Modal : CanvasLayer
     public override void _Input(InputEvent e) { if (Top == this && (Layer >= 100 || !TuningPanel.Showing) && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }
 
     /// <summary>One choice: what it is, and a line about it.</summary>
-    public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null, UnitKind? pic = null, int team = 0)
+    public static Button Choice(string text, string help, Action a, bool current = false, Color? tint = null, UnitKind? pic = null, int team = 0, bool fresh = false)
     {
         var b = new Button { FocusMode = Control.FocusModeEnum.None, Text = "" }; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 0); b.AddChild(v.Full()); v.OffsetLeft = 12; v.OffsetRight = -12; v.OffsetTop = 6; v.OffsetBottom = -6;
         if (pic is { } kind) { v.OffsetLeft = 62; v.Alignment = BoxContainer.AlignmentMode.Center; var face = Ui.Portrait(kind, team, 44); b.AddChild(face); face.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterLeft); face.OffsetLeft = 8; face.OffsetRight = 52; face.OffsetTop = -22; face.OffsetBottom = 22; }
-        var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
+        var t = Ui.Label(text, 18, current ? Ui.Accent : tint, true); if (fresh) v.AddChild(new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }.With(t.Fill(), MenuParts.Small("New", Ui.Accent, 14))); else v.AddChild(t); if (help != "") v.AddChild(Ui.Label(help, 16, Ui.Dim, true)); b.SetMeta("says", text);
         void Fit() => b.CustomMinimumSize = new(b.CustomMinimumSize.X, Math.Max(pic == null ? 0 : 58, v.GetCombinedMinimumSize().Y + 14)); v.MinimumSizeChanged += Fit; b.Ready += Fit; v.Resized += Fit;
         if (current) Skin.On(b); b.Pressed += () => { Sfx.Play("click"); a(); }; return b;
     }

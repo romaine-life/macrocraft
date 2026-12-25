@@ -4,9 +4,9 @@ namespace Macrocraft.Game;
 /// <summary>Cards for choosing a package, and for reading one without changing it.</summary>
 public static class PackagePicker
 {
-    /// <summary>Packages of enemies the player has met, one of each name, with the fight they came from.</summary>
+    /// <summary>Packages of enemies the player has met, one of each name, with the fight they came from. What is offered in lists is the shorter <see cref="Profile.Shelf"/>.</summary>
     public static List<(Package P, string From)> Enemies() => Campaign.All.Concat(Challenges.All).Where(Profile.Knows).SelectMany(s => s.Squads.Where(q => q.Team == 1 && q.Package != null).Select(q => (P: q.Package!, From: s.Title))).DistinctBy(x => x.P.Name).ToList();
-    public static List<Package> Shipped() => Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).DistinctBy(p => p.Name).ToList();
+    public static List<Package> Shipped() => Shelf.Shipped();
 
     public static void Open(Node host, string title, string? sub, Package? now, Action<Package?> got, IEnumerable<Package>? here = null, (string Text, string Help, Action? Go)? extra = null)
     {
@@ -16,11 +16,13 @@ public static class PackagePicker
             var outer = new VBoxContainer().Fill(); outer.AddChild(Skin.Cap(name)); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 6); var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); pad.AddChild(v);
             outer.AddChild(new ScrollContainer { CustomMinimumSize = new(0, 600), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(pad)); row.AddChild(outer); return v;
         }
-        Button One(Package p, string help) { var b = Modal.Choice(p.Name, help, () => Done(p), p.Name == now?.Name); b.TooltipText = Text(p); return b; }
+        Button One(Package p, string help, bool fresh = false) { var b = Modal.Choice(p.Name, help, () => { Profile.Seen(p); Done(p); }, p.Name == now?.Name, fresh: fresh); b.TooltipText = Text(p); if (fresh) b.MouseEntered += () => Profile.Seen(p); return b; }
         var mine = Col("Yours"); if (extra is { } x) { var b = Modal.Choice(x.Text, x.Help, () => { m.Close(); x.Go!(); }); mine.AddChild(b); if (x.Go == null) { b.Disabled = true; b.Modulate = new(1, 1, 1, .6f); } }
         mine.AddChild(Modal.Choice("+ New package", "Starts plain: aim at the nearest, then shoot.", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) } }; Profile.Mine.Add(p); Profile.Save(); Done(p); }, false, Ui.Good)); mine.AddChild(Modal.Choice("+ Paste a package", "From text that someone sent you.", () => ShareCard.Paste(host, Done), false, Ui.Good)); foreach (var p in Profile.Mine) mine.AddChild(One(p, p.Note));
-        var known = Enemies(); var ship = Col("From the game"); foreach (var p in (here ?? []).Concat(Shipped()).DistinctBy(p => p.Name).Where(p => known.All(k => k.P.Name != p.Name))) ship.AddChild(One(p, p.Note)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null));
-        var foes = Col("Learned from enemies"); foreach (var (p, from) in known) foes.AddChild(One(p, $"{p.Note} From {from}.")); if (known.Count == 0) foes.AddChild(Ui.Label("Finish a campaign fight, won or lost, and the packages its enemies used show up here.", 17, Ui.Dim, true));
+        // What belongs to the place this was opened from always stands here, and so does whatever is chosen now.
+        var shelf = Profile.Shelf; var foes = shelf.Foes(); var game = shelf.Game(); var near = (here ?? []).Concat(now != null && !Profile.Mine.Contains(now) ? [now] : []).DistinctBy(p => p.Name).Where(p => foes.All(k => k.P.Name != p.Name) && Profile.Mine.All(k => k.Name != p.Name)).ToList();
+        var ship = Col("From the game"); foreach (var p in near) ship.AddChild(One(p, p.Note)); foreach (var g in game.Where(g => near.All(p => p.Name != g.P.Name) && foes.All(k => k.P.Name != g.P.Name))) ship.AddChild(One(g.P, g.Says, g.New)); ship.AddChild(Modal.Choice("No package", "Units only do the obvious: walk up and fight.", () => Done(null), now == null)); if (shelf.MoreToFind() is not "" and var more) ship.AddChild(Ui.Label(more, 17, Ui.Dim, true));
+        var beaten = Col("Learned from enemies"); foreach (var f in foes) beaten.AddChild(One(f.P, f.Says, f.New)); if (foes.Count == 0) beaten.AddChild(Ui.Label("Win a fight, and the packages its enemies used are yours too.", 17, Ui.Dim, true));
         m.Body.AddChild(row); m.On(host);
     }
 

@@ -5,12 +5,17 @@ namespace Macrocraft.Sim;
 public sealed record Drill(string Id, string Title, string Idea, string[] Hints, Scenario Scenario, Goal Goal, Package Starter, Package Answer)
 {
     public LabFight Fight(Package? p = null) { var f = new LabFight(Scenario, Goal); for (int i = 0; i < f.Packages.Length; i++) if (Taught(i)) f.Packages[i] = p ?? Starter; return f; }
+    /// <summary>The rule whose number is the whole exercise, in the first drills. Their starting package has the rule already, with a bad number in it.</summary>
+    public (Part Part, int Rule)? Knob { get; init; }
     /// <summary>Friends that bring a package of their own are only there to help.</summary>
     bool Taught(int squad) => Scenario.Squads[squad] is { Team: 0, Package: null };
-    /// <summary>Whether a win with these packages solves the drill. Trying other enemies is welcome, but beating an easier one teaches nothing, and neither does taking over the answer.</summary>
+    /// <summary>
+    /// Whether a win with these packages solves the drill. Trying other enemies is welcome, but beating an easier one teaches nothing. A package that
+    /// comes out exactly like our answer counts, because nobody can read that answer or take it over before the drill is solved.
+    /// </summary>
     public bool Counts(IReadOnlyList<Package?> used)
     {
-        bool own = false; for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; else own |= Taught(i) && Rules(used[i]) != Rules(Answer); return own;
+        for (int i = 0; i < Scenario.Squads.Count; i++) if (Scenario.Squads[i].Team == 1 && Rules(used[i]) != Rules(Scenario.Squads[i].Package)) return false; return true;
         static string Rules(Package? p) { if (p == null) return ""; var c = p.Clone(); c.Name = c.Note = ""; return c.ToJson(); }
     }
     /// <summary>How many rules the answer needs. Fewer is something to brag about.</summary>
@@ -41,7 +46,7 @@ public static partial class Drills
     /// <summary>What the drills are about, in the order they are best taken.</summary>
     public static readonly (string Title, string Note, string[] Ids)[] Chapters =
     [
-        ("Distance", "How far to stand, and who gets to choose.", ["step-back", "catch-kiter", "cannot-outrun", "shield-wall"]),
+        ("Distance", "How far to stand, and who gets to choose.", ["step-back", "catch-kiter", "shield-wall", "cannot-outrun"]),
         ("Choosing", "Whom to shoot, whom to run from, and when to wait.", ["decoy", "focus", "fight-or-run", "wait-for-the-rest"]),
         ("Together", "Where everyone stands matters more than how hard they hit.", ["every-side", "split", "lead-them-on"]),
         ("Reading them", "Watch what they do, then do what beats it.", ["dodge-or-hold", "step-aside", "stand-for-a-hound", "back-from-a-ram"]),
@@ -52,23 +57,24 @@ public static partial class Drills
 
     static List<Drill> Make() =>
     [
-        new("step-back", "Step back between shots", "A rifle that stands still reloads slowly. Moving between shots fixes that and keeps the brawlers off you.",
-            ["What should a rifle do while its weapon is reloading?", "Add the Do rule \"back away\", then give it the condition \"my weapon is reloading\".", "Try a distance of about 4.5: too far for them to hit you, near enough to keep shooting."],
+        // The first three have their rule already, with a bad number in it, so the first thing anybody does here is drag.
+        new("step-back", "Step back between shots", "A rifle that stands still reloads slowly. Moving between shots fixes that and keeps the brawlers off you. Your rifles know this, but they wait far too long.",
+            ["The brawlers only hit what is right next to them. When should your rifles start to back off?", "A bigger number means they back off sooner.", "Try a distance of about 4.5: too far for them to hit you, near enough to keep shooting."],
             S("step-back", "Step back between shots", 40, 26, [], Us(UnitKind.Rifle, 8, 10, 13), Foe(UnitKind.Brawler, 5, 28, 13)), new(6, 30),
-            P("Stand and shoot", "Shoots the nearest enemy and never moves.", R(Act.AimNearest), R(Act.Shoot)),
-            P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))),
+            P("First steps", "Backs off while reloading, but only at the last moment.", R(Act.AimNearest), V(Act.BackAway, 1, C(Cond.Reloading)), R(Act.Shoot)),
+            P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot))) { Knob = (Part.Attack, 1) },
 
-        new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots. If you only shoot, they choose the distance. Close it while you reload.",
-            ["Your rifles have nothing to do while they reload.", "Add the Do rule \"close in\", then give it the condition \"my weapon is reloading\".", "Get close enough that they cannot slip out of range: about 2."],
-            S("catch-kiter", "Catch a unit that keeps backing off", 44, 26, [], Us(UnitKind.Rifle, 8, 9, 13), Foe(UnitKind.Rifle, 8, 28, 13, Packages.Kite())), new(2),
-            P("Stand and shoot", "Shoots the nearest enemy.", R(Act.AimNearest), R(Act.Shoot)),
-            P("Close in", "Steps forward while reloading.", R(Act.AimWeakest), V(Act.Chase, 2f, C(Cond.Reloading)), R(Act.Shoot))),
+        new("catch-kiter", "Catch a unit that keeps backing off", "These rifles back away between shots. If you only stand and shoot, they choose the distance and it drags on. Close in while you reload.",
+            ["Watch the gap between the two lines. Who decides how wide it is?", "Your rifles only close in on somebody farther away than this number, and nobody ever is. Bring it down.", "Their own number is 4.5: when you are closer than that, they give way. Get inside it, to about 4."],
+            S("catch-kiter", "Catch a unit that keeps backing off", 44, 26, [], Us(UnitKind.Rifle, 9, 12.5f, 13), Foe(UnitKind.Rifle, 8, 31.5f, 13, Packages.Kite())), new(4, 12),
+            P("Follow them", "Closes in while reloading, but only on somebody very far away.", R(Act.AimNearest), V(Act.Chase, 12, C(Cond.Reloading)), R(Act.Shoot)),
+            P("Close in", "Steps forward while reloading.", R(Act.AimNearest), V(Act.Chase, 4, C(Cond.Reloading)), R(Act.Shoot))) { Knob = (Part.Attack, 1) },
 
-        new("shield-wall", "Get around the shields", "A shield stops most of a shot from the front, but shieldbearers turn slowly. Backing off is not enough in a small arena.",
-            ["Blue sparks are blocked shots. Watch how many there are.", "Attack from behind: add the Do rule \"circle behind the target\".", "Now back away less, or you never get round. Click \"my weapon is reloading\" to remove it, then bring 4.5 down to about 1.5."],
+        new("shield-wall", "Get around the shields", "A shield stops most of a shot from the front, but shieldbearers turn slowly. Your rifles walk round behind them whenever they aren't backing away.",
+            ["Blue sparks are blocked shots. Watch how many there are.", "Your rifles hardly ever get round, because they are busy backing away. What was right against brawlers is far too much here.", "Bring the number down to about 1.5."],
             S("shield-wall", "Get around the shields", 26, 16, [], Us(UnitKind.Rifle, 8, 7, 8), Foe(UnitKind.Shieldbearer, 5, 18, 8) with { Attack = new(6, 8) }), new(6),
-            P("Step back", "Backs off while reloading.", R(Act.AimNearest), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot)),
-            P("Get around", "Circles behind before shooting.", R(Act.AimNearest), V(Act.BackAway, 1.5f), R(Act.Flank), R(Act.Shoot))),
+            P("Round the back", "Goes round behind them when it isn't backing away.", R(Act.AimNearest), V(Act.BackAway, 4.5f), R(Act.Flank), R(Act.Shoot)),
+            P("Get around", "Backs away only from what is right next to it, and circles behind.", R(Act.AimNearest), V(Act.BackAway, 1.5f), R(Act.Flank), R(Act.Shoot))) { Knob = (Part.Attack, 1) },
 
         new("dodge-or-hold", "Dodge or hold", "Two lobbers, one each. Theirs aims where you stand until you dodge twice, then it aims where you will dodge to.",
             ["Dodging is a reflex: it can interrupt anything else.", "If you dodge every shell, the third one lands where you dodged to.", "Above the dodge, add a reflex that holds still if their last shell was aimed ahead."],

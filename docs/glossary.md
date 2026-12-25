@@ -126,3 +126,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Is it fair?**: has the game play your fight many times and say whether it is too easy, too hard or about right, with a change that helps if there is one. In the code: `FightJudge`, whose answer is a `Ruling`.
 - **Tray**: the strip on the left of your own fights, with every unit of both sides and the wall, the gate and the ring. Things are dragged out of it onto the table, and back into it to be rid of them.
 - **Your own fights**: where you draw a fight on the real table, play it and share it as a line of text. In the code: `FightMaker`, `Maker...`.
+- **Shelf**: the packages you have been handed so far, which is what the package lists show: from fights you have reached, enemies you have beaten and drills you have solved.
+- **Reward** (of a drill): a package that no fight hands out. It comes with the answer when you solve the drill about its idea.
+- **More** and **Less** (lab): the first three drills show only the goal, one rule and a hundred squares. "More" shows the whole lab, and "Less" goes back.
+- **Pile**: failed runs that went wrong in the same way, as one line under the hundred squares.

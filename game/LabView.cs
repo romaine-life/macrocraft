@@ -144,16 +144,19 @@ public partial class Timeline : Control
 /// <summary>A hundred small squares, one per varied run. Red ones can be clicked to watch.</summary>
 public partial class RunGrid : Control
 {
-    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20, Sq = 17; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
-    public RunGrid() { CustomMinimumSize = new(Cols * Sq, 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
+    IReadOnlyList<LabResult> _r = []; int _over = -1; const int Cols = 20; readonly int Sq; public ulong Open; public event Action<ulong>? Clicked; public int Total = 100;
+    public RunGrid(int size = 17) { Sq = size; CustomMinimumSize = new(Cols * Sq, 5 * Sq); MouseExited += () => { _over = -1; QueueRedraw(); }; }
     static Color Good => Ui.Good.Darkened(.35f); static Color Half => Ui.Accent.Darkened(.3f); static Color Bad => Ui.Theirs.Darkened(.15f);
     /// <summary>What the colours of the squares mean.</summary>
     public static Control Key(bool goal)
     {
-        (string S, Color C)[] all = goal ? [("met the goal", Good), ("won, but missed it", Half), ("lost", Bad)] : [("won", Good), ("lost", Bad)]; var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6);
+        (string S, Color C)[] all = goal ? [("goal met", Good), ("won only", Half), ("lost", Bad)] : [("won", Good), ("lost", Bad)]; var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6);
         foreach (var (s, c) in all) { row.AddChild(new ColorRect { Color = c, CustomMinimumSize = new(11, 11), SizeFlagsVertical = SizeFlags.ShrinkCenter }); var l = Ui.Label(s, 15, Ui.Dim); l.CustomMinimumSize = new(l.GetMinimumSize().X + 10, 0); row.AddChild(l); } return row;
     }
     public void Show(IReadOnlyList<LabResult> r) { _r = r; QueueRedraw(); }
+    HashSet<ulong>? _lit;
+    /// <summary>Lights up some of the runs, by their start, and dims the others. Null lights them all.</summary>
+    public void Light(IReadOnlyList<ulong>? runs) { if (runs == null && _lit == null) return; _lit = runs == null ? null : [.. runs]; QueueRedraw(); }
     int Hit(Vector2 p) { int i = (int)(p.Y / Sq) * Cols + (int)(p.X / Sq); return p.X < 0 || p.X >= Cols * Sq || i < 0 || i >= _r.Count ? -1 : i; }
     public override void _GuiInput(InputEvent e)
     {
@@ -164,7 +167,7 @@ public partial class RunGrid : Control
     {
         for (int i = 0; i < Total; i++)
         {
-            var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - 3, Sq - 3); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Good : _r[i].Won ? Half : Bad; DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
+            int gap = Sq > 24 ? 5 : 3; var r = new Rect2(i % Cols * Sq + 1, i / Cols * Sq + 1, Sq - gap, Sq - gap); var c = i >= _r.Count ? Ui.Raised : _r[i].Passed ? Good : _r[i].Won ? Half : Bad; if (_lit != null && i < _r.Count && !_lit.Contains(_r[i].Seed)) c = c.Lerp(Ui.Raised, .8f); DrawRect(r, i == _over ? c.Lightened(.3f) : c); if (i < _r.Count && _r[i].Seed == Open) DrawRect(r.Grow(1), Colors.White, false, 2);
         }
     }
 }
