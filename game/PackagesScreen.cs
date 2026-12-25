@@ -72,15 +72,17 @@ public partial class PackagesScreen : CanvasLayer
     /// <summary>What the page shows at work while no package is chosen: units that only do the obvious. That is also what a new player finds here.</summary>
     static readonly Package Nothing = new() { Name = "No package" };
     void Choose(Package? p) { _now = p ?? Nothing; if (p == null) _edit.Empty = Profile.Mine.Count == 0 && Profile.Shelf.Game().Count == 0 ? "You have no packages yet. The first fights of the campaign hand you some, and so does every drill you solve in the lab.\n\nOn the right you see what units do without one: they walk up and fight, and nothing more." : "Choose a package on the left to read or change it."; Calls.Look(p); _edit.Show(p); List(); Keys(); Again(); }
+    /// <summary>The player clicked on it, so its call is blown as well.</summary>
+    void Pick(Package p) { Choose(p); Calls.Show(p); }
     void Names() { List(); Keys(); }
 
     void List()
     {
-        _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(PackageFlag.Choice(p, p.Name, EveryFightCard.Told(p) + help, () => { Choose(p); Calls.Show(p); }, ReferenceEquals(p, _now) || p.Name == _now?.Name));
+        _list.Clear(); void Group(string s) => _list.AddChild(Skin.Cap(s)); void One(Package p, string help) => _list.AddChild(PackageFlag.Choice(p, p.Name, EveryFightCard.Told(p) + help, () => Pick(p), ReferenceEquals(p, _now) || p.Name == _now?.Name));
         // What this fight uses comes first, so the package the player came to change is never out of sight.
         var here = _battle == null ? new List<Package>() : Profile.Keyed(_battle.Sc).InOrder.Concat(_battle.Sc.Given).DistinctBy(p => p.Name).ToList(); bool Rest(Package p) => here.All(h => h.Name != p.Name); if (here.Count > 0) { Group("In this fight"); foreach (var p in here) One(p, p.Note); }
-        Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) }, AloneWithin = Package.UsualAlone }; Profile.Mine.Add(p); Profile.Save(); Choose(p); }, false, Ui.Good)); _list.AddChild(Modal.Choice("+ Paste a package", "", () => ShareCard.Paste(this, p => Choose(p)), false, Ui.Good)); foreach (var p in Profile.Mine.Where(Rest)) One(p, p.Note);
-        void Shelved(string s, List<Shelf.Item> all, string none) { Group(s); foreach (var x in all.Where(x => Rest(x.P))) { var b = PackageFlag.Choice(x.P, x.P.Name, EveryFightCard.Told(x.P) + x.Says, () => { Profile.Seen(x.P); Choose(x.P); }, x.P.Name == _now?.Name, fresh: x.New && x.P.Name != _now?.Name); b.MouseEntered += () => Profile.Seen(x.P); _list.AddChild(b); } if (none != "") _list.AddChild(Ui.Label(none, 17, Ui.Dim, true)); }
+        Group("Yours"); _list.AddChild(Modal.Choice("+ New package", "", () => { var p = new Package { Name = PackageEditor.FreeName("New package"), Attack = { new(Act.AimNearest), new(Act.Shoot) }, AloneWithin = Package.UsualAlone }; Profile.Mine.Add(p); Profile.Save(); Pick(p); }, false, Ui.Good)); _list.AddChild(Modal.Choice("+ Paste a package", "", () => ShareCard.Paste(this, Pick), false, Ui.Good)); foreach (var p in Profile.Mine.Where(Rest)) One(p, p.Note);
+        void Shelved(string s, List<Shelf.Item> all, string none) { Group(s); foreach (var x in all.Where(x => Rest(x.P))) { var b = PackageFlag.Choice(x.P, x.P.Name, EveryFightCard.Told(x.P) + x.Says, () => { Profile.Seen(x.P); Pick(x.P); }, x.P.Name == _now?.Name, fresh: x.New && x.P.Name != _now?.Name); b.MouseEntered += () => Profile.Seen(x.P); _list.AddChild(b); } if (none != "") _list.AddChild(Ui.Label(none, 17, Ui.Dim, true)); }
         var shelf = Profile.Shelf; Shelved("From the game", shelf.Game(), shelf.MoreToFind()); var foes = shelf.Foes(); Shelved("Learned from enemies", foes, foes.Count > 0 ? "" : "Win a fight, and the packages its enemies used are yours too.");
     }
 
