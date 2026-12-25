@@ -1,0 +1,41 @@
+using System.Text.Json; using Godot; using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>What is kept between runs: progress, the player's packages, hotkey slots, tuning and settings.</summary>
+public sealed class Profile
+{
+    public HashSet<string> Won { get; set; } = new(); public HashSet<string> LostTo { get; set; } = new();
+    public Dictionary<string, float> Best { get; set; } = new();
+    public List<string> PackageJson { get; set; } = new();
+    /// <summary>Names of the packages on the four keys, per fight.</summary>
+    public Dictionary<string, string[]> Slots { get; set; } = new();
+    public string TuningJson { get; set; } = "{}"; public float Volume { get; set; } = .7f; public bool EdgeScroll { get; set; } = true; public bool UnlockAll { get; set; }
+
+    public static Profile I = new(); public static Tuning Tuning = new(); public static List<Package> Mine = new();
+    /// <summary>Scripted runs use their own save so they never touch the player's.</summary>
+    public static string Path = "user://save.json";
+
+    public static void Load()
+    {
+        try { if (FileAccess.FileExists(Path)) I = JsonSerializer.Deserialize<Profile>(FileAccess.GetFileAsString(Path)) ?? new(); }
+        catch (JsonException e) { GD.PushWarning("The save could not be read, keeping a copy: " + e.Message); DirAccess.CopyAbsolute(Path, Path + ".bad"); I = new(); }
+        Tuning = new(); Tuning.LoadJson(I.TuningJson); Mine = I.PackageJson.Select(Package.FromJson).ToList(); Sfx.Volume = I.Volume;
+    }
+    public static void Save()
+    {
+        I.TuningJson = Tuning.ToJson(); I.PackageJson = Mine.Select(p => p.ToJson()).ToList(); I.Volume = Sfx.Volume;
+        using var f = FileAccess.Open(Path, FileAccess.ModeFlags.Write); f?.StoreString(JsonSerializer.Serialize(I));
+    }
+
+    /// <summary>Packages on offer in a fight: the ones it gives you, then your own once editing is unlocked.</summary>
+    public static List<Package> Available(Scenario s) => s.CanEdit ? Mine.Concat(s.Given.Where(g => Mine.All(m => m.Name != g.Name))).ToList() : s.Given.ToList();
+
+    public static Package?[] SlotsFor(Scenario s)
+    {
+        var have = Available(s); var r = new Package?[4];
+        if (s.CanEdit && I.Slots.TryGetValue(s.Id, out var names)) for (int i = 0; i < 4; i++) r[i] = have.Find(p => p.Name == names[i]);
+        else for (int i = 0; i < 4 && i < s.Given.Count; i++) r[i] = have.Find(p => p.Name == s.Given[i].Name) ?? s.Given[i];
+        return r;
+    }
+    public static void SetSlot(Scenario s, int i, Package? p) { var cur = SlotsFor(s); cur[i] = p; I.Slots[s.Id] = cur.Select(x => x?.Name ?? "").ToArray(); Save(); }
+}

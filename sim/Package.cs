@@ -58,8 +58,6 @@ public sealed class Package
     public Package Clone() => new() { Name = Name, Note = Note, Attack = Copy(Attack), LeftAlone = Copy(LeftAlone), Reflexes = Copy(Reflexes) };
     static List<Rule> Copy(List<Rule> r) => r.Select(x => x.Clone()).ToList();
 
-    static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() }, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
-    // "On" is written even when false is the default for bool, so handle it explicitly.
     public string ToJson() => JsonSerializer.Serialize(this, OptAll);
     static readonly JsonSerializerOptions OptAll = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     public static Package FromJson(string s) => JsonSerializer.Deserialize<Package>(s, OptAll) ?? new();
@@ -137,6 +135,7 @@ public static class RuleText
     public static string Describe(Rule r)
     {
         var w = r.When.Where(c => c.Kind != Cond.Always).Select(Describe).ToList();
-        return w.Count == 0 ? "Otherwise, " + DescribeAct(r) : "If " + string.Join(" and ", w) + ", " + DescribeAct(r);
+        if (w.Count == 0) { var a = DescribeAct(r); return r.IsAim ? char.ToUpperInvariant(a[0]) + a[1..] : "Otherwise, " + a; }
+        return "If " + string.Join(" and ", w) + ", " + DescribeAct(r);
     }
 }
