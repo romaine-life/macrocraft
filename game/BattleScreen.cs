@@ -21,9 +21,6 @@ public partial class BattleScreen : Node3D
     public bool Handed;
     /// <summary>This fight has never been lost before, so the result only gives a push in the right direction, if the fight has one and the player hasn't found it by himself.</summary>
     bool _firstLoss;
-    /// <summary>What to try next, for the result and for the next try.</summary>
-    public string? Advice => Handed && Sc.Lesson != "" ? Rec.Named(Sc.Lesson) : Say(Story?.Advice);
-    string? Say(string? found) => found != null && _firstLoss && Sc.Nudge != "" && Story is not { Fooled: true } ? Rec.Named(Sc.Nudge) : found;
     /// <summary>Where the player took over from a replay, in seconds. A win from there is practice and is not counted.</summary>
     public float? TookOverAt;
     public Story? Story;

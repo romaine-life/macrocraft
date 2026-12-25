@@ -7,6 +7,9 @@ public partial class BattleScreen
     Task<Story>? _asking; CancellationTokenSource? _stopAsking;
     /// <summary>The reason is still being worked out.</summary>
     public bool Asking => _asking != null;
+    /// <summary>What to try next, for the result and for the next try.</summary>
+    public string? Advice => Handed && Sc.Lesson != "" ? Rec.Named(Sc.Lesson) : Say(Story?.Advice);
+    string? Say(string? found) => found != null && _firstLoss && Sc.Nudge != "" && Story is not { Fooled: true } ? Rec.Named(Sc.Nudge) : found;
 
     /// <summary>Called when a fight ends, once the plain facts are in.</summary>
     protected void Ask()
