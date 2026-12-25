@@ -34,7 +34,7 @@ public sealed partial class World
                 PlanCond.UnderAttack => UnderAttack(team), PlanCond.Quiet => !UnderAttack(team),
                 PlanCond.Waiting => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission == null) >= w.Value,
                 PlanCond.FewLeft => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission != null) < w.Value,
-                PlanCond.Stronger => Balance(team) >= w.Value, PlanCond.Dry => OreNear(team) * 100 < w.Value, PlanCond.BeatenOff => BeatenOff(team), PlanCond.Crowded => Room(team) - People(team) < w.Value, _ => true,
+                PlanCond.Stronger => Balance(team) is { } b && b >= w.Value, PlanCond.Outnumbered => Balance(team) is { } b && b * w.Value <= 1, PlanCond.Dry => OreNear(team) * 100 < w.Value, PlanCond.BeatenOff => BeatenOff(team), PlanCond.Crowded => Room(team) - People(team) < w.Value, _ => true,
             };
             if (!ok) return false;
         }
@@ -46,11 +46,11 @@ public sealed partial class World
         return all <= 0 ? 0 : have / all;
     }
     int Finished(int team, UnitKind? k) { int n = 0; foreach (var u in Units) if (u.Team == team && u.Ready && (k == null ? u.Kind.IsSoldier() : u.Kind == k)) n++; return n; }
-    /// <summary>Our army against what we have seen of theirs in the last minute.</summary>
-    float Balance(int team)
+    /// <summary>Our army against what we have seen of theirs in the last minute, or nothing if nobody has looked.</summary>
+    float? Balance(int team)
     {
         float us = 0, them = 0; var met = Bases[team].Met; foreach (var u in Units) if (u.Kind.IsSoldier()) { if (u.Team == team) us += u.S.Cost * u.HpShare; else if (met.TryGetValue(u.Id, out int t) && Tick - t < 60 * Rate) them += u.S.Cost; }
-        return them <= 0 ? 99 : us / them;
+        return them <= 0 ? null : us / them;
     }
     PlanLine? Joins(int team, UnitKind k)
     {

@@ -21,7 +21,7 @@ switch (args.FirstOrDefault())
         {
             if (every > 0 && w.Tick % every == 0) foreach (var u in w.Units) if (u.Team == 0 && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(0, OrderKind.Idle, [u.Id], Overtime: true));
             var worth = w.Units.Where(u => u.Kind.IsSoldier()).ToDictionary(u => u.Id, u => (u.Team, u.S.Cost)); w.Step(); foreach (var e in w.Events) { if (e.Kind == EvKind.Death && worth.TryGetValue(e.Unit, out var x)) lost[x.Team] += x.Cost; if (e.Kind == EvKind.Built && (e.Value > 0 || w.GetAny(e.Unit)!.Kind is UnitKind.Depot or UnitKind.Workshop)) Console.WriteLine($"      {PlanText.Clock(w.Time)} side {e.Other} finished {(e.Value > 0 ? "a doctrine" : w.GetAny(e.Unit)!.Kind)}"); }
-            if (w.Tick % 1800 == 0) for (int t = 0; t < 2; t++) { int N(UnitKind k) => w.Units.Count(u => u.Team == t && u.Kind == k); var army = w.Units.Where(u => u.Team == t && u.Kind.IsSoldier()).ToList(); Console.WriteLine($"{PlanText.Clock(w.Time),5} {t} mined {w.Bases[t].Mined,5:0} unspent {w.Minerals[t],4:0} fed {w.People(t),2}/{w.Room(t),2} workers {N(UnitKind.Worker),2} depots {N(UnitKind.Depot)} barracks {N(UnitKind.Barracks)} towers {N(UnitKind.Tower)}  army {army.Sum(u => u.S.Cost),4:0} ({string.Join(" ", army.GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => $"{g.Count()}{g.Key.ToString()[..2]}"))}), {army.Count(u => u.Mission != null)} out, lost {lost[t]:0}"); }
+            if (w.Tick % 1800 == 0) for (int t = 0; t < 2; t++) { int N(UnitKind k) => w.Units.Count(u => u.Team == t && u.Kind == k); var army = w.Units.Where(u => u.Team == t && u.Kind.IsSoldier()).ToList(); Console.WriteLine($"{PlanText.Clock(w.Time),5} {t} mined {w.Bases[t].Mined,5:0} unspent {w.Minerals[t],4:0} fed {w.People(t),2}/{w.Room(t),2} workers {N(UnitKind.Worker),2} depots {N(UnitKind.Depot)} barracks {N(UnitKind.Barracks)} towers {N(UnitKind.Tower)}  army {army.Sum(u => u.S.Cost),4:0} ({string.Join(" ", army.GroupBy(u => u.Kind).OrderBy(g => g.Key).Select(g => $"{g.Count()}{g.Key.ToString()[..2]}"))}), {army.Count(u => u.Mission != null)} out{(army.Any(u => u.Mission != null) ? $" near {army.Where(u => u.Mission != null).Average(u => u.Pos.X):0},{army.Where(u => u.Mission != null).Average(u => u.Pos.Y):0}" : "")}, lost {lost[t]:0}"); }
         }
         Console.WriteLine($"winner {w.Winner} at {PlanText.Clock(w.Time)}"); return 0;
     }
@@ -81,6 +81,25 @@ switch (args.FirstOrDefault())
         foreach (var (name, make, every) in people) { Console.WriteLine(name); foreach (var p in ours.Take(3)) { Console.Write($"  {p.Name,-7}"); foreach (var l in Enum.GetValues<Level>()) { if (!l.ToString().StartsWith(only)) continue; Console.Write($"  {l}:"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => make(p), () => Skirmish.Enemy(l, o), 0, every); Console.Write($" {won * 100 / n,3}% ({mins:0.0})"); } } Console.WriteLine(); } }
         Console.WriteLine("(against Rush, Greedy and Steady, in that order)"); return 0;
     }
+    case "tune":
+    {
+        // Small changes to a General's plans, each played against four make-believe people. The numbers are how often the General wins.
+        int n = args.Length > 1 ? int.Parse(args[1]) : 12; var which = args.Length > 2 ? args[2].Split(',') : ["Rush", "Greedy", "Steady"]; var foes = new[] { "me1-Steady", "me2-Steady", "me2-Rush", "me3-Steady" };
+        PlanWhen Seen(float k, UnitKind? t = null) => new(PlanCond.Seen, k, t); PlanWhen After(float s) => new(PlanCond.After, s); PlanWhen Early(float s) => new(PlanCond.Before, s); PlanWhen Have(float k, UnitKind? t = null) => new(PlanCond.Have, k, t); PlanWhen Waiting(int k) => new(PlanCond.Waiting, k);
+        PlanLine Train(UnitKind k, int up, params PlanWhen[] w) => new(PlanAct.Train, w) { Make = k, UpTo = up }; PlanLine Build(UnitKind k, int up, Place at, params PlanWhen[] w) => new(PlanAct.Build, w) { Make = k, UpTo = up, Where = at };
+        int Workshop(BuildPlan p) => p.Lines.FindIndex(l => l.Do == PlanAct.Build && l.Make == UnitKind.Workshop); int Orders(BuildPlan p) => p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do));
+        void Packs(BuildPlan p, Func<UnitKind, Package?> f) { foreach (var l in p.Lines) if (l.Do == PlanAct.SendNew) { l.Pack = f(l.Make); l.Package = l.Pack?.Name ?? ""; } }
+        var variants = new (string Name, Action<BuildPlan> Do)[]
+        {
+            ("as it is", p => { }), ("keeps up with what it sees", p => KeepUp(p)), ("and retreats", p => { KeepUp(p); Retreat(p); }), ("and strikes when stronger", p => { KeepUp(p); Retreat(p); Strike(p); }), ("strikes, no retreat", p => { KeepUp(p); Strike(p); }),
+            ("all, 6 before the depot", p => { KeepUp(p); Retreat(p); Strike(p); foreach (var l in p.Lines) if (l.Make == UnitKind.Depot && l.UpTo == 2) foreach (var w in l.When) if (w.Kind == PlanCond.Have) w.Value = 6; }), ("all, no third depot early", p => { KeepUp(p); Retreat(p); Strike(p); p.Lines.RemoveAll(l => l.Make == UnitKind.Depot && l.UpTo == 3 && l.When.Any(w => w.Kind == PlanCond.Have)); }),
+        };
+        void KeepUp(BuildPlan p) { p.Lines.Insert(2, Train(UnitKind.Rifle, 16, new PlanWhen(PlanCond.Outnumbered, 1), After(150))); foreach (int t in new[] { 175, 270, 365, 460 }) p.Lines.Insert(2, new(PlanAct.Scout, After(t))); }
+        void Retreat(BuildPlan p) => p.Lines.Insert(Orders(p), new(PlanAct.BringHome, new PlanWhen(PlanCond.Outnumbered, 2)) { Squad = 1 });
+        void Strike(BuildPlan p) => p.Lines.Insert(Orders(p) + 2, new(PlanAct.March, new PlanWhen(PlanCond.Stronger, 1.5f), Waiting(8)) { Squad = 1 });
+        foreach (var o in which.Select(Enum.Parse<Opening>)) { Console.WriteLine($"General's {o} against {string.Join(", ", foes)}"); foreach (var (name, change) in variants) { Console.Write($"  {name,-28}"); int sum = 0; foreach (var f in foes) { var (won, mins, _) = Play(n, () => { var p = Skirmish.Enemy(Level.General, o); change(p); return p; }, Someone(f), 0, -people[f[2] - '1'].Every); sum += won; Console.Write($" {won * 100 / n,3}%"); } Console.WriteLine($"   {sum * 100 / n / foes.Length,3}% in all"); } }
+        return 0;
+    }
     case "memory":
     {
         var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
@@ -96,7 +115,7 @@ switch (args.FirstOrDefault())
     {
         bool swap = i % 2 == 1; ulong seed = (ulong)i + 1; var t = new Tuning(); if (shake > 0) { var rng = new Random(i / 2 * 77 + 5); foreach (var u in t.Units) { u.Hp *= 1 + shake * (float)(rng.NextDouble() * 2 - 1); u.Damage *= 1 + shake * (float)(rng.NextDouble() * 2 - 1); } }
         if (pay > 0) t.OvertimePay = pay; var w = swap ? Skirmish.Versus(b(), a(), seed, .6f, t) : Skirmish.Versus(a(), b(), seed, .6f, t); // Nobody plays the same opening to the second twice, so each side starts with a little more or less money.
-        var luck = new Random(i * 31 + 7); for (int t2 = 0; t2 < 2; t2++) w.Minerals[t2] += luck.Next(0, 6) * 10; while (w.Winner < 0) { if (hands > 0 && w.Tick % hands == 0) foreach (var u in w.Units) if (u.Team == (swap ? 1 : 0) && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(u.Team, OrderKind.Idle, [u.Id], Overtime: true)); w.Step(); }
+        var luck = new Random(i * 31 + 7); for (int t2 = 0; t2 < 2; t2++) w.Minerals[t2] += luck.Next(0, 6) * 10; while (w.Winner < 0) { if (hands != 0 && w.Tick % Math.Abs(hands) == 0) foreach (var u in w.Units) if (u.Team == (swap ^ hands < 0 ? 1 : 0) && u.S.Building && (u.Making.Count > 0 || u.Kind == UnitKind.Depot) && u.OvertimeWait <= 0) w.Issue(new(u.Team, OrderKind.Idle, [u.Id], Overtime: true)); w.Step(); }
         lock (gate) { secs += w.Time; longest = Math.Max(longest, w.Time); if (w.Winner == (swap ? 1 : 0)) won++; }
     });
     return (won, secs / n / 60, longest / 60);

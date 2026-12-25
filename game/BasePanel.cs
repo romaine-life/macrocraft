@@ -32,6 +32,11 @@ public partial class BasePanel : Control
     public override void _ExitTree() { if (Now == this) Now = null; }
     static string Cap(string id) => Keys.Map.Cap(id);
     public void Say(string s) => _b.Say(s, 2.6f);
+    /// <summary>Goes through the selected kinds of building in the order they are listed, from the lit one.</summary>
+    bool NextKind(bool back)
+    {
+        var kinds = Order.Where(o => Mine().Any(u => u.Kind == o)).ToList(); if (Kind() is not { } now || kinds.Count < 2) return false; _b.Kind = kinds[(kinds.IndexOf(now) + (back ? kinds.Count - 1 : 1)) % kinds.Count]; _learning = false; return true;
+    }
 
     // ------------------------------------------------------------------ plans
 
@@ -167,6 +172,7 @@ public partial class BasePanel : Control
     public bool Press(InputEventKey k)
     {
         if (k.Keycode == Key.Escape) { if (!_menu && !_learning && _placing == null) return false; Stop(); return true; }
+        if (Live && Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Fight).Id == "kind" && NextKind(k.ShiftPressed)) return true;
         if (Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Base).Id is not { } id) return false;
         if (id == "orders") { Toggle(); return true; } if (!Live) return false; if (id.StartsWith("plan")) { Use(id[^1] - '1'); return true; } if (id == "idle") { NextIdle(); return true; }
         if (id == "build" && Full) { bool was = _menu; Stop(); _menu = !was; return true; }
@@ -189,7 +195,7 @@ public partial class BasePanel : Control
         bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
     }
 
-    World? _known; readonly HashSet<int> _up = new(); bool _learned; int _fullAt = -9999; readonly HashSet<int> _empty = new();
+    World? _known; readonly HashSet<int> _up = new(); bool _learned; int _fullAt = -9999, _dull = -1, _dullAt = -9999; readonly HashSet<int> _empty = new();
     /// <summary>Says once when something is finished, when the depots can feed no more, and when a patch runs out.</summary>
     void News()
     {
@@ -197,7 +203,9 @@ public partial class BasePanel : Control
         bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); } string? s = null;
         foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
         if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
-        if (W.People(0) >= W.Room(0) && Money > 150 && W.Tick - _fullAt > 45 * 30) { _fullAt = W.Tick; _b.Say("Your depots can't feed any more people. Build another one.", 3.5f); Sfx.Play("alert"); }
+        // Plenty of money, and not one building at work.
+        if (Money > 400 && W.People(0) < W.Room(0) && !W.Units.Any(u => u.Team == 0 && (u.Making.Count > 0 || u.Learning != null))) { if (_dull < 0) _dull = W.Tick; if (W.Tick - _dull > 10 * World.Rate && W.Tick - _dullAt > 75 * World.Rate) { _dullAt = W.Tick; _b.Say($"{Money:0} minerals and nobody in training. {Cap("squad5")} picks your base.", 3.5f); Sfx.Play("alert"); } } else _dull = -1;
+        if (W.People(0) >= W.Room(0) && Money > 150 && W.Tick - _fullAt > 45 * World.Rate) { _fullAt = W.Tick; _b.Say("Your depots can't feed any more people. Build another one.", 3.5f); Sfx.Play("alert"); }
     }
 
     /// <summary>What the clock panel says about the base.</summary>

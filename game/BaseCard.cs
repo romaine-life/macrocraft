@@ -67,7 +67,7 @@ public partial class BaseInfo : Drawn
         if (kind == UnitKind.Depot) { if (those.Count == 1) Note($"Feeds {W.T.PeoplePerDepot:0} people", Ui.Text); if (W.FullBase && those.Count == 1) Note($"{_p.MineralsNear(those[0]):0} minerals left beside it", Grid.Soft); return; }
         if (W.MadeBy(kind).Length == 0) return;
         var packs = those.Select(u => u.Package).Distinct(ReferenceEqualityComparer.Instance).Cast<Package?>().ToList(); string pk = packs.Count > 1 ? "different packages" : packs[0]?.Name ?? (those.Any(u => u.Chosen) || !W.FullBase ? "no package" : "one that suits them"), keys = string.Join(" ", Enumerable.Range(1, 4).Select(i => Keys.Map.Cap("package" + i)));
-        var line = _p.JoinLine(W.MadeBy(kind)); Note(line ?? $"New soldiers start with {pk}", packs.Count == 1 && line == null ? B.Tint(packs[0]) : Ui.Text); Note(line == null ? $"{keys} here changes that" : "The build plan decides that", Grid.Soft); Note("Right-click where they should gather", Grid.Soft, 4);
+        var line = _p.JoinLine(W.MadeBy(kind)); Note(line ?? $"New soldiers start with {pk}", packs.Count == 1 && line == null ? B.Tint(packs[0]) : Ui.Text); Note(line == null ? $"{keys} here changes that" : "and gives them their packages", Grid.Soft); Note("Right-click where they should gather", Grid.Soft, 4);
     }
 }
 

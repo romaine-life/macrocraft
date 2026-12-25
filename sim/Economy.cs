@@ -84,7 +84,7 @@ public sealed partial class World
             {
                 var tough = Enum.GetValues<UnitKind>().Select(k => { var x = T[k].Clone(); if (x.Building) x.Hp *= T.BuildingToughness; return x; }).ToArray(); Bases[t].Stats = tough;
                 foreach (var u in Units) if (u.Team == t) { u.S = tough[(int)u.Kind]; u.Hp = u.S.Hp; if (u.Kind == UnitKind.Depot) Bases[t].Home = u.Pos; }
-                Bases[t].Front = Map.PushOut(Bases[t].Home + Dir(new Vector2(Map.Width, Map.Height) / 2 - Bases[t].Home) * 8, 1);
+                Bases[t].Front = Map.PushOut(Bases[t].Home + Dir(new Vector2(Map.Width, Map.Height) / 2 - Bases[t].Home) * 11, 1);
             }
         }
         if (s.Minerals.Count > 0) foreach (var u in Units) if (u.Kind == UnitKind.Worker) u.Job = 1;
@@ -222,6 +222,8 @@ public sealed partial class World
         for (int ring = 0; ring < 14; ring++) for (int i = 0; i < Math.Max(1, ring * 6); i++)
         {
             var p = c + Rotate(new(1, 0), MathF.Atan2(toward.Y, toward.X) + i * MathF.Tau / Math.Max(1, ring * 6)) * ring * 1.1f; if (!CanPlace(k, team, p)) continue;
+            // The army gathers in front of the base, so that ground stays open.
+            if (where == Place.NearHome && FullBase && Vector2.Distance(p, s.Front) < T[k].Radius + 3.2f) continue;
             // Keep out of the way between a depot and its minerals.
             if (k != UnitKind.Tower && near.Any(m => ToLine(p, home, m) < T[k].Radius + .7f)) continue; if (!Map.Clear(home, p, .3f) && Walk(home, p) > 26) continue; return p;
         }

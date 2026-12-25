@@ -66,6 +66,8 @@ public static class Skirmish
     [
         Train(UnitKind.Shieldbearer, 2), Train(UnitKind.Lobber, 1), Train(UnitKind.Rifle, 9), Train(UnitKind.Medic, 1), Train(UnitKind.Brawler, 4), Train(UnitKind.Lobber, 2), Train(UnitKind.Rifle, 12),
         Train(UnitKind.Shieldbearer, 4), Train(UnitKind.Medic, 2), Train(UnitKind.Lobber, 4), Train(UnitKind.Rifle, 18), Train(UnitKind.Brawler, 8), Train(UnitKind.Rifle, 60),
+        // Nobody left to train because nobody more can be fed.
+        Build(UnitKind.Depot, 4, Place.NearHome, Crowded(3)),
     ];
     static readonly UnitKind[] Soldiers = [UnitKind.Rifle, UnitKind.Brawler, UnitKind.Shieldbearer, UnitKind.Lobber, UnitKind.Medic];
     /// <summary>When the army goes out: in force, straight after beating off an attack, or once the game has gone on long enough.</summary>
@@ -77,7 +79,7 @@ public static class Skirmish
         Name = "Rush", Note = "Few workers, soldiers at once. Win early or fall behind.",
         Lines =
         [
-            Worker(7), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Brawler, 2), Train(UnitKind.Rifle, 3), Train(UnitKind.Brawler, 3), Train(UnitKind.Rifle, 5), Build(UnitKind.Barracks, 2, Place.NearHome), Worker(10),
+            Worker(7), Build(UnitKind.Barracks, 1, Place.NearHome), Worker(9), Train(UnitKind.Worker, 12, Seen(1, UnitKind.Tower)), Train(UnitKind.Brawler, 2), Train(UnitKind.Rifle, 3), Train(UnitKind.Brawler, 3), Train(UnitKind.Rifle, 5), Build(UnitKind.Barracks, 2, Place.NearHome), Worker(10),
             Train(UnitKind.Brawler, 4, Early(240)), Train(UnitKind.Rifle, 9, Early(240)), Worker(12), Build(UnitKind.Depot, 2, Place.NearHome), Worker(18), Build(UnitKind.Workshop, 1, Place.NearHome), Learn(Doctrine.LongBarrels),
             Build(UnitKind.Depot, 3, Place.NearHome, Dry(35)), .. Army, .. Joining(pack), Squad(PlanAct.March, 1, Waiting(6), Early(300)), .. Orders(18),
         ],
@@ -137,15 +139,19 @@ public static class Skirmish
     static void Sharpen(BuildPlan p, Opening o)
     {
         // A greedy opening is in danger from the first soldier it sees. Others can wait for two.
-        var rush = o == Opening.Greedy ? new[] { Seen(1), Early(240) } : [Seen(2), Early(240)]; PlanWhen[] Rushed() => rush.Select(w => w.Clone()).ToArray();
-        var top = new List<PlanLine>(); if (o != Opening.Rush) { top.Add(new(PlanAct.Scout, After(o == Opening.Greedy ? 50 : 80))); top.Add(Build(UnitKind.Tower, 2, Place.AtMinerals, Rushed())); top.Add(Build(UnitKind.Barracks, 1, Place.NearHome, Rushed())); top.Add(Train(UnitKind.Rifle, 6, Rushed())); top.Add(Build(UnitKind.Tower, 3, Place.AtMinerals, Attacked, Early(300))); }
-        else top.Add(Build(UnitKind.Depot, 2, Place.NearHome, Seen(1, UnitKind.Tower), Have(4)));
+        PlanWhen[] Rushed() => [Seen(o == Opening.Greedy ? 1 : 2), Early(240)]; PlanWhen Towers() => Seen(1, UnitKind.Tower);
+        var top = new List<PlanLine> { Train(UnitKind.Rifle, 10, Attacked) }; top.Add(new(PlanAct.Scout, After(o switch { Opening.Greedy => 60, Opening.Steady => 75, _ => 80 })));
+        // Somebody who hides behind towers is not coming soon, so this is the moment to grow, and then to guard what has grown.
+        top.Add(Train(UnitKind.Worker, 12, Towers())); top.Add(Build(UnitKind.Depot, 2, Place.NearHome, Towers(), Have(3))); if (o == Opening.Rush) top.Add(Build(UnitKind.Tower, 2, Place.AtMinerals, Towers(), Have(2, UnitKind.Depot)));
+        if (o != Opening.Rush) top.AddRange([Build(UnitKind.Tower, 1, Place.AtMinerals, Rushed()), Build(UnitKind.Barracks, 1, Place.NearHome, Rushed()), Train(UnitKind.Rifle, 4, Rushed()), Build(UnitKind.Tower, 2, Place.AtMinerals, Rushed()), Train(UnitKind.Rifle, 6, Rushed()), Build(UnitKind.Tower, 3, Place.AtMinerals, Attacked, Early(300))]);
         top.Add(Train(UnitKind.Rifle, 8, Seen(2, UnitKind.Depot), Early(270)));
-        p.Lines.InsertRange(p.Lines[0].Do == PlanAct.HideWorkers ? 1 : 0, top);
+        if (p.Lines[0].Do != PlanAct.HideWorkers) p.Lines.Insert(0, new(PlanAct.HideWorkers)); p.Lines.InsertRange(1, top);
         int army = p.Lines.FindIndex(l => l.Do == PlanAct.Train && l.Make == UnitKind.Rifle && l.UpTo == 12); p.Lines.Insert(army, Train(UnitKind.Brawler, 6, Seen(3, UnitKind.Lobber)));
         int orders = p.Lines.FindIndex(l => PlanText.IsArmyOrder(l.Do)); var go = new List<PlanLine> { Squad(PlanAct.March, 1, Seen(2, UnitKind.Depot), Early(300), Waiting(6)) };
         if (o == Opening.Rush) go.Insert(0, Squad(PlanAct.BringHome, 1, Seen(1, UnitKind.Tower), Early(330)));
         p.Lines.InsertRange(orders, go);
+        // With an army at home, a third depot long before the first one runs dry.
+        if (o != Opening.Greedy) { int at = p.Lines.FindIndex(l => l.Do == PlanAct.Learn); p.Lines.InsertRange(at, [Build(UnitKind.Depot, 3, Place.NearHome, Have(12)), Train(UnitKind.Worker, 28, Have(3, UnitKind.Depot)), Build(UnitKind.Barracks, 4, Place.NearHome, Have(3, UnitKind.Depot))]); }
         // Late in the game, a few runners go after workers while the armies look at each other.
         p.Lines.Insert(army, Train(UnitKind.Runner, 5, After(420))); p.Lines.Add(Join(UnitKind.Runner, 2, Raider())); p.Lines.Add(Squad(PlanAct.Raid, 2, Waiting(5)));
     }
