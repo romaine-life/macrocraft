@@ -30,9 +30,13 @@ public sealed class Sweep
     public IEnumerable<LabResult> At(int v) { for (int s = 0; s < Runs; s++) if (_r[v, s] is { } r) yield return r; }
     public (float Rate, float Low, float High, int N) Pass(int v)
     {
-        int n = 0, k = 0; foreach (var r in At(v)) { n++; if (r.Passed) k++; } if (n == 0) return (0, 0, 1, 0);
+        int n = 0, k = 0; foreach (var r in At(v)) { n++; if (r.Passed) k++; } if (n == 0) return (0, 0, 1, 0); var (low, high) = Luck(k, n); return ((float)k / n, low, high, n);
+    }
+    /// <summary>Where the true rate most likely lies when this many of so many runs went well.</summary>
+    public static (float Low, float High) Luck(int k, int n)
+    {
         // Wilson's 95% range: sensible even near 0 and 100%.
-        float p = (float)k / n, z = 1.96f, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d, half = z * MathF.Sqrt(p * (1 - p) / n + z * z / (4f * n * n)) / d; return (p, MathF.Max(0, mid - half), MathF.Min(1, mid + half), n);
+        float p = (float)k / n, z = 1.96f, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d, half = z * MathF.Sqrt(p * (1 - p) / n + z * z / (4f * n * n)) / d; return (MathF.Max(0, mid - half), MathF.Min(1, mid + half));
     }
     public float Health(int v) => At(v).Select(r => r.Health).DefaultIfEmpty(0).Average();
 

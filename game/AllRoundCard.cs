@@ -14,7 +14,7 @@ public partial class AllRoundCard : VBoxContainer
 
     public static void Open(Node host, Package p, UnitKind? kind)
     {
-        var m = new Modal($"{p.Name}, against everyone", $"Every fight costs both sides about the same. {AllRound.Runs} varied starts each.", 1260); var c = new AllRoundCard(p, kind is { } k && Kinds.Contains(k) ? k : AllRound.For(p), m); m.Body.AddChild(c); m.Closed += () => c._t.Cancel(); m.On(host);
+        var m = new Modal($"{p.Name}, against everyone", $"Every fight costs both sides about the same. {AllRound.Runs} varied starts each, so give or take 15 points.", 1260); var c = new AllRoundCard(p, kind is { } k && Kinds.Contains(k) ? k : AllRound.For(p), m); m.Body.AddChild(c); m.Closed += () => c._t.Cancel(); m.On(host);
     }
     AllRoundCard(Package p, UnitKind kind, Modal m) { (_p, _kind, _m) = (p, kind, m); AddThemeConstantOverride("separation", 12); }
     /// <summary>For the side of a page.</summary>

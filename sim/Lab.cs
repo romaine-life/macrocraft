@@ -38,11 +38,17 @@ public sealed class LabFight
     /// <summary>How far units may start from their usual place, and how late a side may set off, in the varied runs.</summary>
     public const float Shift = 0.6f;
 
+    /// <summary>
+    /// Set where neither side may have an edge, as in the lab's own matchups: the place our side is sent to, which is theirs seen in a mirror. Our squads then set off
+    /// as late as theirs do, and squads of both sides that run out of things to do are sent on. A side that always set off first was first through a gap, one by one, and lost two fights of three to its own mirror image.
+    /// </summary>
+    public Vector2? Across;
+
     public LabFight(Scenario s, Goal? goal = null, LabOrder order = LabOrder.Attack)
     {
         Scenario = s; Goal = goal ?? new(); Order = order; Packages = s.Squads.Select(q => q.Package).ToArray(); Seats = s.Squads.Select((_, i) => new Seat(i, 0)).ToArray();
     }
-    LabFight(LabFight from, Package?[] ps) { Scenario = from.Scenario; Goal = from.Goal; Order = from.Order; Packages = ps; Seats = from.Seats; Played = from.Played; _plan = from._plan; _packs = from._packs; _seat = from._seat; _switched = from._switched; }
+    LabFight(LabFight from, Package?[] ps) { Scenario = from.Scenario; Goal = from.Goal; Order = from.Order; Packages = ps; Seats = from.Seats; Played = from.Played; _plan = from._plan; _packs = from._packs; _seat = from._seat; _switched = from._switched; Across = from.Across; }
     LabFight(Scenario s, Played played, List<Package?> ps, List<Seat> seats, Dictionary<(int, Package), int> seat, HashSet<int> switched) { Scenario = s; Goal = new(); Order = LabOrder.AsPlayed; Packages = ps.ToArray(); Seats = seats.ToArray(); Played = played; _seat = seat; _switched = switched; }
 
     /// <summary>
@@ -123,7 +129,7 @@ public sealed class LabRun
     /// <summary>Called when the player's log hands a package to a unit of a squad.</summary>
     internal Action<int, Package, int>? Handed;
 
-    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; _home = f.Scenario.Economy ? f.Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()) : -1; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); if (f.Plan != null) W.SetPlan(0, f.Suit(f.Plan)); Sort(); }
+    public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; _home = f.Scenario.Economy ? f.Scenario.Squads.FindIndex(q => q.Team == 0 && q.Kind.IsBuilding()) : -1; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); if (f.Plan != null) W.SetPlan(0, f.Suit(f.Plan)); Sort(); if (f.Across != null) SetOff(); }
     void Sort()
     {
         // Whoever is new stands at the end of the list.
@@ -143,7 +149,9 @@ public sealed class LabRun
             foreach (var u in W.Units) if (u.Team == 1 && u.Kind != UnitKind.Decoy) _enemies.Add(u.Id); else if (u.Team == 0 && Soldier(u)) _mine.Add(u.Id);
             // The player's own orders are the whole story until the fight they were given in was over.
             if (!Fight.FollowsPlayer) Lead(); else if (W.Tick >= Fight.Played!.End) { if (_told.Count == 0) _told.UnionWith(_mine); Lead(); }
+            if (_both) Lead(1);
         }
+        if (W.Tick < _late.Length) foreach (int q in _late[W.Tick]) W.Issue(new(0, OrderKind.Attack, W.Units.Where(u => SquadOf.GetValueOrDefault(u.Id, -1) == q).Select(u => u.Id).ToArray(), Fight.Across!.Value));
         W.Step(); Sort();
     }
     /// <summary>Gives the player's own orders again, each at its moment. A package that was handed over is taken from the fight, where it may have been changed.</summary>
@@ -191,20 +199,28 @@ public sealed class LabRun
     /// Stands in for a player who gives each squad one order and lets go: to attack the enemy nearest to that squad, and again whenever the squad has
     /// stood about for a second. An enemy that another squad is nearer to is left to that squad, so squads on separate roads each stay on their own. A squad with a gate behind it is told to attack from where it stands instead.
     /// </summary>
-    void Lead()
+    void Lead(int team = 0)
     {
-        var squads = W.Units.Where(u => u.Team == 0 && Soldier(u)).GroupBy(u => SquadOf.GetValueOrDefault(u.Id, -1)).ToList(); var mids = squads.ToDictionary(g => g.Key, g => Middle(g.Select(u => u.Pos)));
+        var squads = W.Units.Where(u => u.Team == team && Soldier(u)).GroupBy(u => SquadOf.GetValueOrDefault(u.Id, -1)).ToList(); var mids = squads.ToDictionary(g => g.Key, g => Middle(g.Select(u => u.Pos)));
         foreach (var g in squads)
         {
-            var us = g.ToList(); var to = us.Where(u => _told.Add(u.Id)).ToList(); if (Fight.Order == LabOrder.LeftAlone) continue;
+            var us = g.ToList(); var to = us.Where(u => _told.Add(u.Id)).ToList(); if (team == 0 && Fight.Order == LabOrder.LeftAlone) continue;
             bool busy = us.Any(u => u.Order.Kind != OrderKind.Idle || u.Phase != Phase.Ready || u.Reload > 0 || u.AttackersNow > 0 || u.Mending || u.Vel.LengthSquared() > 0.05f), again = false;
             if (busy) _quiet[g.Key] = 0; else if ((_quiet[g.Key] = _quiet.GetValueOrDefault(g.Key) + 1) > 2) { to = us; again = true; _quiet[g.Key] = 0; }
-            if (to.Count == 0 || W.MindPost(Fight.Scenario, to, W.Units.Where(u => u.Team == 1))) continue; var mid = mids[g.Key]; float Off(Unit u) => Vector2.DistanceSquared(u.Pos, mid);
-            var foes = W.Units.Where(u => u.Team == 1).OrderBy(Off).ToList(); var foe = foes.Find(u => mids.Values.All(m => Vector2.DistanceSquared(u.Pos, m) >= Off(u))) ?? foes.FirstOrDefault(); if (foe == null && again) continue;
+            if (to.Count == 0 || (team == 0 && W.MindPost(Fight.Scenario, to, W.Units.Where(u => u.Team == 1)))) continue; var mid = mids[g.Key]; float Off(Unit u) => Vector2.DistanceSquared(u.Pos, mid);
+            var foes = W.Units.Where(u => u.Team != team).OrderBy(Off).ToList(); var foe = foes.Find(u => mids.Values.All(m => Vector2.DistanceSquared(u.Pos, m) >= Off(u))) ?? foes.FirstOrDefault(); if (foe == null && again) continue;
             // With nobody there yet, look toward where the first of them will come from.
             var at = foe?.Pos ?? Fight.Scenario.Squads.Where(s => s.Team == 1).OrderBy(s => s.At).Select(s => new Vector2(s.X, s.Y)).Append(mid).First();
-            W.Issue(new(0, OrderKind.Attack, to.Select(u => u.Id).ToArray(), at));
+            W.Issue(new(team, OrderKind.Attack, to.Select(u => u.Id).ToArray(), at));
         }
+    }
+    /// <summary>For each of the first moments, which of our squads set off then, and whether theirs are sent on as ours are. Only where both sides are treated alike.</summary>
+    List<int>[] _late = []; bool _both;
+    /// <summary>Theirs are told by the scenario, a little late. Ours get their first order the same way.</summary>
+    void SetOff()
+    {
+        var squads = Fight.Scenario.Squads; _both = squads.Any(s => s.Team == 1 && s.Attack != null); foreach (var u in W.Units) _told.Add(u.Id); if (Fight.Order != LabOrder.Attack) return;
+        _late = Enumerable.Range(0, (int)(LabFight.Shift * World.Rate) + 1).Select(_ => new List<int>()).ToArray(); for (int q = 0; q < squads.Count; q++) if (squads[q].Team == 0) _late[(int)(W.Rand() * LabFight.Shift * World.Rate)].Add(q);
     }
     static Vector2 Middle(IEnumerable<Vector2> ps) { Vector2 m = default; int n = 0; foreach (var p in ps) { m += p; n++; } return n == 0 ? m : m / n; }
 }
@@ -231,6 +247,14 @@ public sealed class Batch
     public float PassRate => Avg(r => r.Passed ? 1 : 0); public float WinRate => Avg(r => r.Won ? 1 : 0);
     public float Left => Avg(r => r.Left); public float Seconds => Avg(r => r.Seconds);
     public List<LabResult> Failures => Results.Where(r => !r.Passed).ToList();
+    /// <summary>How far luck may have moved the rate, in points either way. Zero when every run ended alike: then the squares say it all.</summary>
+    public int GiveOrTake { get { int n = Results.Count, k = Results.Count(r => r.Passed); if (k == 0 || k == n) return 0; var (low, high) = Sweep.Luck(k, n); return (int)MathF.Round((high - low) * 50); } }
+    /// <summary>Whether these runs did better or worse than others of the same starts by more than luck would.</summary>
+    public bool Differs(Batch from)
+    {
+        var was = from.Results.ToDictionary(r => r.Seed, r => r.Passed); int up = 0, down = 0; foreach (var r in Results) if (was.TryGetValue(r.Seed, out bool w) && w != r.Passed) { if (r.Passed) up++; else down++; }
+        return Sweep.MoreThanLuck(up, down) || Sweep.MoreThanLuck(down, up);
+    }
     float Avg(Func<LabResult, float> f) { var r = Results; return r.Count == 0 ? 0 : r.Average(f); }
 }
 

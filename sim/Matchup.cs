@@ -43,7 +43,7 @@ public sealed class Matchup
         {
             if (flag == Flag.None) continue; int with = s.Squads.IndexOf(s.Squads.Where(q => q.Team == team).MaxBy(q => q.Count)!); for (int i = 0; i < s.Squads.Count; i++) if (s.Squads[i].Team == team) s.Squads[i] = s.Squads[i] with { Band = 1, Captain = i == with ? flag : Flag.None };
         }
-        return new(s, null, OurOrder);
+        return new(s, null, OurOrder) { Across = new(w - front + 3, h / 2) };
     }
     static readonly JsonSerializerOptions Opt = new() { Converters = { new JsonStringEnumConverter() } };
     public string ToJson() => JsonSerializer.Serialize(this, Opt);

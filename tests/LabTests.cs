@@ -241,6 +241,12 @@ public class LabTests(ITestOutputHelper log)
         var idle = d.Fight(p); idle.Packages[0]!.Attack.Add(new(Act.Spread) { Value = 2, On = false }); var z = new Sweep(idle, T, [0], new(Part.Attack, idle.Packages[0]!.Attack.Count - 1), Sweep.Range(1, 3, .25f, 2), 20); z.Work.Wait(); Assert.Equal(z.Values.Length, z.AsGood.Length); Assert.DoesNotContain("best", z.Verdict(2, v => v.ToString()));
     }
 
+    [Fact] public void TheScoreSaysHowSureItIs()
+    {
+        // A hundred runs of an even fight are easily ten points off. A sure win needs no such words, and the same package twice is never called better or worse.
+        var even = Many(new Matchup { Ours = { new() { Kind = UnitKind.Rifle, Count = 8 } }, Theirs = { new() { Kind = UnitKind.Rifle, Count = 8 } } }.Build()); Assert.InRange(even.GiveOrTake, 7, 11); Assert.False(even.Differs(Many(even.Fight)));
+        var d = Drills.All[0]; var good = Many(d.Fight(d.Answer)); var bad = Many(d.Fight(d.Starter)); Assert.Equal(0, bad.GiveOrTake); Assert.True(good.Differs(bad)); Assert.True(bad.Differs(good));
+    }
     [Fact] public void SweepValuesFitTheSlider() { var v = Sweep.Range(1, 14, .5f, 4.5f); Assert.Contains(4.5f, v); Assert.True(v.Length <= 14); Assert.Equal(1, v[0]); Assert.Equal(14, v[^1]); Assert.All(v, x => Assert.Equal(0, (x - 1) % .5f, 3)); Assert.Equal([0f, 1, 2], Sweep.Range(0, 2, 1, 1)); }
 
     [Fact] public void EveryPackageSurvivesBeingSharedAsText()

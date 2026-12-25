@@ -34,4 +34,27 @@ public class FairnessTests(ITestOutputHelper log)
         string[] what = ["red", "the right side", "being listed last"]; for (int f = 0; f < 3; f++) log.WriteLine($"{name}: {what[f]} wins {50 + sum[f] / Starts / 8 * 50:0.0}% (chance alone: 50 ± {Math.Sqrt(squares[f]) / Starts / 8 * 50:0.0})");
         for (int f = 0; f < 3; f++) Assert.True(Math.Abs(sum[f]) <= 3.5 * Math.Sqrt(Math.Max(1, squares[f])), $"{what[f]} is an advantage: {50 + sum[f] / Starts / 8 * 50:0.0}%");
     }
+
+    // ---------------------------------------------------------------- the lab's own matchups
+
+    static Matchup.Entry E(UnitKind k, int n, Package? p) => new() { Kind = k, Count = n, Package = p };
+    static readonly (string Name, Func<List<Matchup.Entry>> Army)[] Armies =
+    [
+        ("rifles", () => [E(UnitKind.Rifle, 8, null)]), ("rifles that back off", () => [E(UnitKind.Rifle, 8, Packages.Kite())]), ("brawlers that surround", () => [E(UnitKind.Brawler, 8, Packages.Encircle())]),
+        ("a mixed army", () => [E(UnitKind.Brawler, 4, Packages.Encircle()), E(UnitKind.Rifle, 6, Packages.Kite()), E(UnitKind.Lobber, 2, Packages.Gunner())]),
+    ];
+    public static IEnumerable<object[]> Grounds() => Enum.GetValues<Ground>().Select(g => new object[] { g });
+
+    /// <summary>The same army with the same packages on both sides wins every other fight, on every ground the lab offers.</summary>
+    [Theory, MemberData(nameof(Grounds))] public void AMatchupAgainstItselfIsEven(Ground g)
+    {
+        int runs = Starts * 4; var wrong = new List<string>();
+        foreach (var (name, army) in Armies)
+        {
+            var b = new Batch(new Matchup { Ours = army(), Theirs = army(), Ground = g }.Build(), T, runs); b.Work.Wait(); int open = b.Results.Count(r => r.Left > 0 && r.EnemyLeft > 0), won = b.Results.Count(r => r.Won), lost = b.Results.Count(r => !r.Won && r.EnemyLeft > 0) - open;
+            string say = $"{Matchup.GroundName(g)}, {name}: our side wins {100f * won / Math.Max(1, won + lost):0.0}% of {won + lost} (chance alone: 50 ± {50 / Math.Sqrt(Math.Max(1, won + lost)):0.0}), {open} out of time"; log.WriteLine(say);
+            if (Math.Abs(won - lost) > 3.5 * Math.Sqrt(won + lost) || open > runs / 50) wrong.Add(say);
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
 }
