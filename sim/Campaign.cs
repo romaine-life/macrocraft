@@ -166,9 +166,10 @@ public static class Campaign
             // The hands have the harpooners to look after, so the rifles on either side of them have to manage alone.
             new(0, UnitKind.Rifle, 6, 12, 9) { Group = 1, PerRow = 3 }, new(0, UnitKind.Harpooner, 4, 12.2f, 15) { Group = 2 }, new(0, UnitKind.Rifle, 6, 12, 21) { Group = 3, PerRow = 3 },
             // Near enough to be seen, and told apart, before the fight starts. They don't fire until somebody takes a few steps. The canvas in the middle is closest to the harpooners.
-            new(1, UnitKind.Decoy, 1, 22.4f, 7.65f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 23f, 9.75f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.4f, 11.85f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 23f, 13.95f) { Package = Packages.Canvas() },
-            new(1, UnitKind.Decoy, 1, 22.4f, 16.05f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 23f, 18.15f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.4f, 20.25f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 23f, 22.35f) { Package = Packages.Canvas() },
-            new(1, UnitKind.Brawler, 5, 26, 10) { PerRow = 5, Package = Packages.GunGuard() }, new(1, UnitKind.Brawler, 5, 26, 20) { PerRow = 5, Package = Packages.GunGuard() },
+            new(1, UnitKind.Decoy, 1, 22, 7.2f) { Package = Packages.Canvas() }, new(1, UnitKind.Lobber, 1, 22.6f, 9.15f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22, 11.1f) { Package = Packages.QuietGun() },
+            new(1, UnitKind.Decoy, 1, 22.6f, 13.05f) { Package = Packages.Canvas() }, new(1, UnitKind.Decoy, 1, 22, 15) { Package = Packages.Canvas() }, new(1, UnitKind.Decoy, 1, 22.6f, 16.95f) { Package = Packages.Canvas() },
+            new(1, UnitKind.Lobber, 1, 22, 18.9f) { Package = Packages.QuietGun() }, new(1, UnitKind.Lobber, 1, 22.6f, 20.85f) { Package = Packages.QuietGun() }, new(1, UnitKind.Decoy, 1, 22, 22.8f) { Package = Packages.Canvas() },
+            new(1, UnitKind.Brawler, 5, 26, 10) { PerRow = 5, Package = Packages.GunGuard() }, new(1, UnitKind.Brawler, 4, 26, 20) { Package = Packages.GunGuard() },
         },
     };
 

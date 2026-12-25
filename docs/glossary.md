@@ -220,3 +220,6 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Straight guns / guessing guns** (code: `Packages.Straight`, `Packages.Guesser`): lobbers that shell the spot you stand on, and lobbers that shell the spot you would jump back to. Jumping beats the first, walking on beats the second.
 - **Long gate**: a gate too long to look after from one spot (more than 16). Whoever guards it has to see where they are running and get there first.
 - **Marauder**: an enemy who fights everybody it sees, and walks on to the gate once nobody is left. Also the name of its package. A **raider** walks on much sooner.
+- **Quiet gun** (package of the enemy): a gunner that holds its fire until somebody comes within 8.5.
+- **Gun guard** (package of the enemy): waits by the guns and runs at whoever comes within 10.
+- **Canvas** (package of the enemy): a decoy that stands in a row of guns and does nothing. Every rule takes it for a badly hurt lobber that is shooting.
