@@ -138,7 +138,7 @@ public partial class BasePanel : Control
         if (kind != null && !build && !_learning)
         {
             if (Full && !raw && W.MadeBy(kind.Value).Length > 0) { float left = those.Max(u => u.OvertimeLeft), rest = those.Min(u => u.OvertimeWait); Extras.Add(new("overtime", left > 0 ? "Overtime!" : "Overtime", (kind == UnitKind.Depot ? $"For {W.T.OvertimeFor:0} seconds, minerals brought here count {W.T.OvertimePay:0.#} times and workers are trained twice as fast." : $"Trains twice as fast for {W.T.OvertimeFor:0} seconds.") + " Then it needs a rest. Only you can order this: no build plan can.", () => rest > 0 ? "It needs a rest first." : null, Overtime, On: left > 0, Share: rest > 0 ? 1 - rest / W.T.OvertimeRest : -1)); }
-            Extras.Add(new("cancel", "Cancel", raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.", () => those.Any(u => !u.Ready || u.Making.Count > 0 || u.Learning != null) ? null : "Nothing to cancel.", Cancel));
+            Extras.Add(new("cancel", "Cancel", raw ? "Take it down and get most of the money back." : "Takes back the last thing you ordered, for a full refund.", () => those.Any(u => Undoes(u, raw)) ? null : "Nothing to cancel.", Cancel));
         }
         int idle = Idle().Count; if (idle > 0) Extras.Add(new("idle", $"{idle} idle", "Go to the next worker with nothing to do.", () => null, NextIdle));
     }
@@ -156,7 +156,9 @@ public partial class BasePanel : Control
     };
 
     void Overtime() { var u = Of(Kind()).Where(x => x.OvertimeWait <= 0 && x.Ready).OrderByDescending(x => x.Making.Count).Select(x => x.Id).Take(1).ToArray(); if (u.Length > 0) { _b.Give(new(0, OrderKind.Idle, u, Overtime: true)); Sfx.Play("package"); } }
-    void Cancel() { var u = Of(Kind()).Where(x => !x.Ready || x.Making.Count > 0 || x.Learning != null).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) _b.Give(new(0, OrderKind.Idle, u, Cancel: true)); }
+    /// <summary>What the button takes back. A building that is going up only comes down when nothing finished is selected with it, as the button says.</summary>
+    static bool Undoes(Unit x, bool raw) => raw ? !x.Ready : x.Making.Count > 0 || x.Learning != null;
+    void Cancel() { var those = Of(Kind()); bool raw = those.All(x => !x.Ready); var u = those.Where(x => Undoes(x, raw)).OrderByDescending(x => x.Making.Count).Take(1).Select(x => x.Id).ToArray(); if (u.Length > 0) _b.Give(new(0, OrderKind.Idle, u, Cancel: true)); }
 
     // ------------------------------------------------------------------ placing
 
