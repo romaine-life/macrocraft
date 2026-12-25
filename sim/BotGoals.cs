@@ -11,6 +11,8 @@ public sealed partial class HumanBot
         var porter = Porter(); bool thieves = _s.Gate != null || _s.Routes.Any(r => r.Team == 1);
         foreach (var f in _v.Foes)
         {
+            // Painted canvas can't hurt the porter, and a person can see that it is canvas.
+            if (f.Kind == UnitKind.Decoy) continue;
             bool target = _w.IsTarget(f.Id), runs = _w.IsMarching(f.Id); float d = Vector2.Distance(Now(f), q.Mid);
             float s = target ? d - 100 : thieves ? _s.Gate is { } g ? Vector2.Distance(Now(f), g) + d * .3f : runs ? d : 999 : porter is { } p ? Vector2.Distance(Now(f), p) + d * .3f : 999;
             if (s < bs && s < 900) { bs = s; best = f; }
