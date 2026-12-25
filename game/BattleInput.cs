@@ -53,7 +53,7 @@ public partial class BattleScreen
         _grab = null; _dragFrom = null; Preview.Clear();
     }
     /// <summary>The player went to another window. A fight never goes on without them, and the click that brings them back is not an order.</summary>
-    void LookedAway() { if (Running && !Over && !Replaying && !GetTree().Paused) _hud.OpenMenu(); }
+    void LookedAway() => Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree() && Running && !Over && !Replaying && !GetTree().Paused) _hud.OpenMenu(); }).CallDeferred(); // Later, because a node takes no children while it is being told something.
     /// <summary>A card is open over the fight. It holds everything, as the panels that stop the whole game do.</summary>
     bool Covered => Modal.Top != null; bool _covered;
 
