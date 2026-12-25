@@ -1,6 +1,6 @@
 shader_type spatial;
 // Painted miniature: vertex colour is the paint, UV holds roughness and metal, alpha below 1 glows.
-instance uniform float flash = 0.0; // above 0: struck. Below 0: out of the fight.
+instance uniform float flash : instance_index(0) = 0.0; // above 0: struck. Below 0: out of the fight.
 uniform float wear = 0.0;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 op;

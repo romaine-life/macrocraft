@@ -93,7 +93,7 @@ public partial class SelectionPanel : Drawn
             var kind = k.Key; if (kinds.Count > 1) Spots.Add((new(x - 6, 6, w + 12, 30), _ => B.Kind = B.Kind == kind ? null : kind, "Package keys go to this kind only.")); x += w + 26;
         }
         if (kinds.Count > 1) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", 14, Ui.Dim, -1, HorizontalAlignment.Right);
-        var can = AbilityBar.Lines(us); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
+        var can = AbilityBar.Lines(us, B.Kind); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
         while (true) { per = Math.Max(1, (int)((wide + 5) / (size + 5))); if (MathF.Ceiling(us.Count / (float)per) * (size + 5) - 5 <= high || size <= 24) break; size -= 2; }
         for (int i = 0; i < us.Count; i++)
         {

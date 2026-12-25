@@ -1,7 +1,7 @@
 shader_type spatial;
 // A line of constant width around each miniature, drawn from the back of a slightly larger copy.
 render_mode unshaded, cull_front, shadows_disabled;
-instance uniform float mark = 0.0; // 1 when selected
+instance uniform float mark : instance_index(1) = 0.0; // 1 when selected
 varying flat float lit;
 vec3 unfold(vec2 f) { vec3 d = vec3(f.x, 1.0 - abs(f.x) - abs(f.y), f.y); float t = max(-d.y, 0.0); d.x += d.x >= 0.0 ? -t : t; d.z += d.z >= 0.0 ? -t : t; return normalize(d); }
 void vertex() {
