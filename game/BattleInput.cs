@@ -143,7 +143,7 @@ public partial class BattleScreen
         foreach (var g in World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && u.Order.Kind == OrderKind.Idle).GroupBy(u => u.Tag))
         {
             var mid = g.Aggregate(V2.Zero, (a, u) => a + u.Pos) / g.Count(); var foe = World.Units.Where(u => u.Team == 1).MinBy(u => V2.Distance(u.Pos, mid));
-            if (Sc.Economy) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), Sc.Rally!.Value)); else if (foe != null) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos));
+            if (Sc.Rally is { } rally) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), rally)); else if (foe != null) World.Issue(new(0, OrderKind.Attack, g.Select(u => u.Id).ToArray(), foe.Pos));
         }
     }
 

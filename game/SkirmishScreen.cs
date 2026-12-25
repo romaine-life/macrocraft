@@ -11,8 +11,27 @@ public partial class SkirmishScreen : Control
     {
         this.Full(); Theme = Ui.Theme; AddChild(new ColorRect { Color = Ui.Ink }.Full()); var pad = new MarginContainer(); foreach (var s in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + s, 60); pad.AddThemeConstantOverride("margin_top", 34); pad.AddThemeConstantOverride("margin_bottom", 34); AddChild(pad.Full());
         var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 22); pad.AddChild(page); var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 0); var home = Ui.Btn("Main menu", Main.I.ShowMenu, 18); home.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Skirmish", 46), Ui.Label("A whole game. You both start with a depot and six workers. Destroy every depot they have.", 20, Ui.Dim)), home)); _cols.AddThemeConstantOverride("separation", 40); _cols.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(_cols);
-        var go = Ui.Btn("Start", () => Go(_level, _opening), 28); go.CustomMinimumSize = new(240, 60); go.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; page.AddChild(go); Build();
+        page.AddChild(new HBoxContainer().With(words.With(Ui.Label("Skirmish", 46), Ui.Label("A whole game. You both start with a depot and six workers. Destroy every depot they have.", 20, Ui.Dim)), home)); _cols.AddThemeConstantOverride("separation", 40); page.AddChild(_cols);
+        var go = Ui.Btn("Start", () => Go(_level, _opening), 28); go.CustomMinimumSize = new(240, 64); go.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; var sc = Skirmish.Make(Level.Recruit, Opening.Steady);
+        var facts = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd }.Fill(); facts.AddThemeConstantOverride("separation", 8); foreach (string t in new[] { "Minerals run out, so sooner or later you need a depot beside a fresh patch.", $"Every depot feeds {Profile.Tuning.PeoplePerDepot:0} people. Workers count too.", "Your build plan runs the base, but only you can order overtime, and only you move the army." }) facts.AddChild(Ui.Label(t, 19, Ui.Dim, true)); facts.AddChild(new Control { CustomMinimumSize = new(0, 10) }); facts.AddChild(go);
+        var low = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End }; low.AddThemeConstantOverride("separation", 40); page.AddChild(low.With(facts, new BaseMap(sc) { SizeFlagsVertical = SizeFlags.ShrinkEnd })); Build();
+    }
+
+    /// <summary>The ground a skirmish is fought on: both bases, and the minerals nobody has taken yet.</summary>
+    sealed partial class BaseMap : Control
+    {
+        readonly Scenario _s; public BaseMap(Scenario s) { _s = s; CustomMinimumSize = new(500, 500 * s.Height / s.Width); MouseFilter = MouseFilterEnum.Ignore; }
+        public override void _Draw()
+        {
+            float k = Size.X / _s.Width; Vector2 P(System.Numerics.Vector2 p) => new Vector2(p.X, p.Y) * k; var font = Ui.Theme.DefaultFont ?? ThemeDB.FallbackFont; void Name(Vector2 at, string t, Color c) { var z = font.GetStringSize(t, HorizontalAlignment.Left, -1, 17); DrawString(font, at - new Vector2(z.X / 2, 0), t, HorizontalAlignment.Left, -1, 17, c); }
+            DrawRect(new(Vector2.Zero, Size), new("2f3a2c")); foreach (var w in _s.Walls) DrawRect(new(P(new(w.X, w.Y)), new Vector2(w.W, w.H) * k), new("6d6a60")); foreach (var m in _s.Minerals) DrawCircle(P(m), 3, new("7fd4e6"));
+            foreach (var d in _s.Sites)
+            {
+                var at = P(d); int team = _s.Squads.FirstOrDefault(q => q.Kind == UnitKind.Depot && new System.Numerics.Vector2(q.X, q.Y) == d)?.Team ?? -1; var c = team == 0 ? Ui.Mine : team == 1 ? Ui.Theirs : Ui.Dim with { A = .8f };
+                if (team >= 0) { DrawRect(new(at - new Vector2(9, 9), new(18, 18)), c); Name(at + new Vector2(0, 30), team == 0 ? "You" : "Them", Colors.White); } else DrawArc(at, 9, 0, MathF.Tau, 24, c, 2, true);
+            }
+            DrawRect(new(Vector2.Zero, Size), Ui.Line, false, 1);
+        }
     }
 
     /// <summary>The card at the end of a whole game: how both bases did, and what the enemy was up to.</summary>

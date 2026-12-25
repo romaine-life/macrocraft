@@ -111,6 +111,8 @@ public static class PlanText
     public static string Describe(PlanWhen w) => Conds[w.Kind].Text.Replace("{v}", Num(w.Value)).Replace("{time}", Clock(w.Value)).Replace("{ts}", Kinds(w.Type));
     public static string DescribeAct(PlanLine l) => Acts[l.Do].Text.Replace("{ts}", Kinds(l.Make)).Replace("{t}", Kind(l.Make)).Replace("{n}", Num(l.UpTo)).Replace("{d}", Name(l.Doctrine).ToLowerInvariant()).Replace("{w}", Name(l.Where)).Replace("{s}", l.Squad.ToString()).Replace("{p}", l.Package == "" ? "their building's package" : l.Package);
     public static string Describe(PlanLine l) { var a = DescribeAct(l); return l.When.Count == 0 ? char.ToUpperInvariant(a[0]) + a[1..] : "When " + string.Join(" and ", l.When.Select(Describe)) + ", " + a; }
-    public static string Say(LineState s) => s switch { LineState.Off => "off", LineState.NotYet => "not yet", LineState.Done => "done", LineState.Saving => "saving up", LineState.Busy => "building is busy", LineState.NoBuilding => "needs a building we don't have yet", LineState.Full => "needs another depot", LineState.Active => "on it", _ => "waiting its turn" };
+    /// <summary>The building a line cannot do without.</summary>
+    static string Lacks(PlanLine l) => l.Do == PlanAct.Learn || World.Trainable.SkipWhile(k => k != UnitKind.Lobber).Contains(l.Make) ? "a workshop" : l.Do == PlanAct.Build || l.Make != UnitKind.Worker ? "a barracks" : "a depot";
+    public static string Say(LineState s, PlanLine l) => s switch { LineState.Off => "off", LineState.NotYet => "not yet", LineState.Done => "done", LineState.Saving => "saving up", LineState.Busy => "building is busy", LineState.NoBuilding => "needs " + Lacks(l), LineState.Full => "needs another depot", LineState.Active => "on it", _ => "waiting its turn" };
     public static bool IsArmyOrder(PlanAct a) => a >= PlanAct.March;
 }

@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 public partial class PlanEditor : VBoxContainer
 {
     public BuildPlan? P { get; private set; } public event Action? Changed; public event Action<BuildPlan>? Copied, Deleted;
-    readonly VBoxContainer _head = new(), _lines = new(); ScrollContainer _scroll = null!; readonly List<Control> _cards = new(); readonly List<string> _undo = new(); string _last = "";
+    readonly VBoxContainer _head = new(), _lines = new(); readonly HFlowContainer _add = new(); ScrollContainer _scroll = null!; readonly List<Control> _cards = new(); readonly List<string> _undo = new(); string _last = "";
     /// <summary>Set when a fight with a table to point at is underneath.</summary>
     public Action<PlanLine>? AskSpot;
     public static readonly Color Tint = new("f2c14e"), Free = new("6fc7d6");
@@ -14,7 +14,7 @@ public partial class PlanEditor : VBoxContainer
     public override void _Ready()
     {
         this.AddThemeConstantOverride("separation", 10); AddChild(_head); _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(_scroll.Fill());
-        var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); _scroll.AddChild(pad.With(_lines.Fill())); _lines.AddThemeConstantOverride("separation", 6); Rebuild();
+        var pad = new MarginContainer().Fill(); pad.AddThemeConstantOverride("margin_right", 12); AddChild(_add); _scroll.AddChild(pad.With(_lines.Fill())); _lines.AddThemeConstantOverride("separation", 6); Rebuild();
     }
     IconBtn? _undoBtn;
     public void Show(BuildPlan? p) { P = p; _undo.Clear(); _last = p?.ToJson() ?? ""; if (IsInsideTree()) { Rebuild(); _scroll.ScrollVertical = 0; } }
@@ -31,7 +31,7 @@ public partial class PlanEditor : VBoxContainer
 
     void Rebuild()
     {
-        _head.Clear(); _lines.Clear(); _cards.Clear(); if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
+        _head.Clear(); _lines.Clear(); _add.Clear(); _cards.Clear(); if (P == null) return; bool mine = Owned(P); var row = new HBoxContainer(); _head.AddChild(row);
         if (mine)
         {
             var name = new LineEdit { Text = P.Name, MaxLength = 24, TooltipText = "Rename" }.Fill(); name.AddThemeFontSizeOverride("font_size", 22);
@@ -44,8 +44,10 @@ public partial class PlanEditor : VBoxContainer
         _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy.", 17, Ui.Dim, true));
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
         for (int i = 0; i < P.Lines.Count; i++) { var c = Card(i, P.Lines[i]); _cards.Add(c); _lines.AddChild(c); }
-        var add = new HFlowContainer(); _lines.AddChild(add); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => Edit(p => p.Lines.Add(New(act))), 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); add.AddChild(b); }
+        _add.AddChild(Word("Add a line:")); foreach (var a in Enum.GetValues<PlanAct>()) if (!PlanText.IsArmyOrder(a)) { var act = a; var b = Ui.Btn("+ " + a switch { PlanAct.Train => "Train", PlanAct.Build => "Build", PlanAct.Learn => "Learn", PlanAct.SendNew => "Sort new units into squads", PlanAct.Scout => "Send a scout", _ => "Save the workers" }, () => { Edit(p => p.Lines.Add(New(act))); ShowEnd(); }, 17, PlanText.Acts[a].Help); b.AddThemeColorOverride("font_color", Bought(a) ? Tint : Free); _add.AddChild(b); }
     }
+    /// <summary>New lines go to the end of the plan, which may be out of sight.</summary>
+    async void ShowEnd() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (IsInsideTree()) _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue; }
     static bool Bought(PlanAct a) => a is PlanAct.Train or PlanAct.Build or PlanAct.Learn;
     static PlanLine New(PlanAct a) => new(a) { Make = a == PlanAct.Build ? UnitKind.Barracks : UnitKind.Rifle, UpTo = a == PlanAct.Build ? 1 : 10 };
     static PlanWhen New(PlanCond c) => new(c, PlanText.Conds[c].Default);

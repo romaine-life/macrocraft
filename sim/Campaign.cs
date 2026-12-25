@@ -161,8 +161,8 @@ public static class Campaign
     {
         Id = "home-fire", Title = "Home fire", Width = 68, Height = 42, Table = TableTop.Dusk, CanEdit = true, Economy = true, Walls = [new(32, 0, 2, 14), new(32, 28, 2, 14)],
         Brief = "Your first base. Hold for three minutes. The waves keep growing, so your army has to grow too, and every second spent on the barracks is a second away from the front.",
-        Hint = "Click a barracks and press Z, X, C or V to train. F3 opens your standing orders, which train units for you. New units join with whatever package their barracks was given.",
-        Lesson = "Set standing orders early so money never sits idle, and give each barracks a package so reinforcements arrive ready to fight.",
+        Hint = "Click a barracks and press Z, X, C or V to train. F3 shows your build plan, which trains units for you. New units join with whatever package their barracks was given.",
+        Lesson = "Start a build plan early so money never sits idle, and give each barracks a package so reinforcements arrive ready to fight.",
         Given = { Packages.Kite(), Packages.Press(), Packages.Encircle(), Packages.Bombard() }, SurviveFor = 180, StartMinerals = 200, Rally = new(26, 21),
         Minerals = { new(3, 13), new(2.4f, 15.5f), new(2.2f, 18), new(2.2f, 24), new(2.4f, 26.5f), new(3, 29) },
         Squads =

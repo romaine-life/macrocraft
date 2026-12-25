@@ -67,7 +67,7 @@ public partial class BasePanel : Control
         int shown = 0; foreach (var (l, i) in _lines)
         {
             var s = i < st.Length ? st[i] : LineState.NotYet; bool quiet = Using!.Lines[i].Do is PlanAct.SendNew or PlanAct.HideWorkers; l.Visible = s is not (LineState.Done or LineState.Off) && !quiet && shown < 9; if (l.Visible) shown++; else continue;
-            l.Text = $"{PlanText.Describe(Using.Lines[i])}  ({PlanText.Say(s)})"; l.AddThemeColorOverride("font_color", s == LineState.Saving ? Ui.Accent : s == LineState.Active ? Ui.Good : s == LineState.Full ? Ui.Bad : Ui.Dim);
+            l.Text = PlanText.Describe(Using.Lines[i]) + (_b.Started ? $"  ({PlanText.Say(s, Using.Lines[i])})" : ""); l.AddThemeColorOverride("font_color", s == LineState.Saving ? Ui.Accent : s == LineState.Active ? Ui.Good : s == LineState.Full ? Ui.Bad : Ui.Dim);
         }
     }
 
