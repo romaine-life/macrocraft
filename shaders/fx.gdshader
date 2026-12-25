@@ -5,7 +5,12 @@ varying flat vec4 k;
 varying flat vec4 tint;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a); }
+void vertex() {
+	k = INSTANCE_CUSTOM; tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a);
+	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION = PROJECTION_MATRIX * at;
+	// A puff of smoke is a flat picture facing the camera. Its lower half dips under the table and would be cut off there in a straight line, so that half counts as nearer than it is.
+	if (int(k.x + 0.5) == 3) { at.z += max(0.0, MODELVIEW_MATRIX[3].y - at.y) * 0.95; vec4 near = PROJECTION_MATRIX * at; POSITION.z = near.z / near.w * POSITION.w; }
+}
 void fragment() {
 	vec2 p = clamp(UV, 0.0, 1.0) * 2.0 - 1.0; // edge pixels can extrapolate outside the quad
 	float r = length(p), w = fwidth(r) + 0.001, a = 0.0, hot = 0.0;
