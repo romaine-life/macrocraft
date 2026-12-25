@@ -37,11 +37,12 @@ public class ShownByHandTests
         var w = s.Build(T, 1, 0); var rec = new Recording(); rec.Add(w); while (w.Winner < 0) { if (at(w.Tick) is { } o && w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray() is { Length: > 0 } us) w.Issue(new(0, o.Kind, us, new(o.X, o.Y))); w.Step(); rec.Add(w); } return (w, rec);
     }
 
-    [Fact] public void ClumsyHandsAreUnderstood()
+    [Theory, InlineData(90, 29, 17), InlineData(78, 27, 15), InlineData(85, 31, 17), InlineData(96, 28, 15), InlineData(103, 30, 16), InlineData(81, 29, 16)]
+    public void ClumsyHandsAreUnderstood(int from, int every, int shoot)
     {
         // Back and forth with no eye for the weapon: half a second of shooting, not quite half a second of walking away. For more than half of the time between shots they still are not on their way back.
-        var d = D("step-back"); var x = Send(d.ByHand(), t => t < 90 ? null : (t - 90) % 29 == 0 ? (OrderKind.Attack, 24, 13) : (t - 90) % 29 == 17 ? (OrderKind.Move, 3, 13) : null);
-        var n = Write(x, d.Fight); Assert.InRange(n.Facts.Habit.Back, .05f, .5f); var r = Assert.Single(n.Package!.Attack, r => r.Do == Act.BackAway); Assert.Contains($"you pulled them back {n.Facts.Pulled} times", n.Rules.Select(q => q.Seen)); Assert.InRange(r.Value, 1, 6); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move); Assert.InRange(n.Facts.Pulled, 3, sent); // Once they stand where the clicks go, a click no longer pulls anybody back.
+        var d = D("step-back"); var x = Send(d.ByHand(), t => t < from ? null : (t - from) % every == 0 ? (OrderKind.Attack, 24, 13) : (t - from) % every == shoot ? (OrderKind.Move, 3, 13) : null);
+        var n = Write(x, d.Fight); int sent = x.W.Log.Count(l => l.Cmd.Kind == OrderKind.Move); Assert.True(n.Package!.Attack.Exists(r => r.Do == Act.BackAway), $"{n.Facts.Pulled} of {sent} counted, {n.Facts.Habit.Back:0.00} back: {string.Join(" ", n.Rules.Select(q => q.Says))} {n.Word}"); Assert.InRange(n.Facts.Habit.Back, .05f, .5f); var r = n.Package.Attack.First(r => r.Do == Act.BackAway); Assert.Contains($"you pulled them back {n.Facts.Pulled} times", n.Rules.Select(q => q.Seen)); Assert.InRange(r.Value, 1, 6); Assert.True(n.Facts.Pulled >= sent / 2 && n.Facts.Pulled <= sent, $"{n.Facts.Pulled} of {sent} counted");
         float mine = Meets(d, n.Package), before = Meets(d, d.Starter); Assert.True(mine > before + .2f, $"the copy meets the goal {mine:0%} of the time, the package it started with {before:0%}");
     }
 
@@ -126,7 +127,7 @@ public class ShownByHandTests
             {
                 var us = frames[tick].Units.Where(u => u.Team == 0 && c.Units.Contains(u.Id)).ToList(); if (us.Count == 0) continue; bool? now = null; var mid = new Vector2(us.Average(u => u.Pos.X), us.Average(u => u.Pos.Y));
                 var close = frames[tick].Units.Where(e => e.Team == 1 && us.Min(u => Gap(u, e)) < 8).ToList();
-                if (c.Kind == OrderKind.Move && close.Count > 0) { var (a, b) = (c.Point - mid, new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)) - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); now = cos < -.3f ? true : cos > .3f ? false : null; }
+                if (c.Kind == OrderKind.Move && close.Count > 0) { var foe = new Vector2(close.Average(e => e.Pos.X), close.Average(e => e.Pos.Y)); var (a, b) = (c.Point - mid, foe - mid); float cos = Vector2.Dot(a, b) / (a.Length() * b.Length()); bool mixed = b.Length() < 3; now = cos < -.3f || mixed && Vector2.Distance(c.Point, foe) > b.Length() + 2 ? true : cos > .3f ? false : null; }
                 if (now != null && (now != was.Away || tick - was.At > 12) && now == away) n++; was = (now, tick);
             }
             return n;

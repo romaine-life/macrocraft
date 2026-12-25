@@ -57,6 +57,8 @@ public static class MyHands
     const int Meant = 3;
     /// <summary>Orders only count with an enemy this close. Before that they are marching.</summary>
     const float Near = 8;
+    /// <summary>With the middle of both sides this close they are in among each other.</summary>
+    const float Mixed = 3;
     /// <summary>With fewer of their shots past the shields than this, they did not go round them.</summary>
     const float Round = .35f;
     /// <summary>Fewer shots than this say nothing about anybody. A lobber gets few in, but each takes seconds, and so does whatever it does meanwhile.</summary>
@@ -114,7 +116,12 @@ public static class MyHands
                 System.Numerics.Vector2 foe = default, mid = default; int n = 0; bool shields = false; foreach (var u in us) mid += u.Pos / us.Count;
                 foreach (var e in now) if (e.Team != 0 && t[e.Kind].Threat >= .3f && us.Any(u => System.Numerics.Vector2.Distance(u.Pos, e.Pos) - u.Radius - e.Radius < Near)) { foe += e.Pos; n++; shields |= t[e.Kind].FrontBlock > 0; }
                 static float Cos(System.Numerics.Vector2 a, System.Numerics.Vector2 b) => System.Numerics.Vector2.Dot(System.Numerics.Vector2.Normalize(a), System.Numerics.Vector2.Normalize(b));
-                if (n > 0 && foe / n is var there && System.Numerics.Vector2.Distance(there, mid) > .3f && c.Point != mid && c.Point != there) { float toward = Cos(c.Point - mid, there - mid); way = shields && Cos(c.Point - there, mid - there) < .5f ? 2 : toward < -.3f ? -1 : toward > .3f ? 1 : 0; }
+                if (n > 0 && foe / n is var there && c.Point != mid && c.Point != there)
+                {
+                    float apart = System.Numerics.Vector2.Distance(there, mid), toward = apart > .3f ? Cos(c.Point - mid, there - mid) : 0; way = shields && apart > .3f && Cos(c.Point - there, mid - there) < .5f ? 2 : toward < -.3f ? -1 : toward > .3f ? 1 : 0;
+                    // In the middle of a scuffle there is no side to step back to. Shooters who are sent well out of it are pulled back, whichever way that is.
+                    if (way != 2 && apart < Mixed && Shoots(who.Kind, t) && System.Numerics.Vector2.Distance(c.Point, there) > apart + 2) way = -1;
+                }
             }
             if (way != 0 && (way != last || tick - when > .4f * World.Rate)) { if (way == 2) f.Rounded++; else if (way < 0) f.Pulled++; else f.Pushed++; } (last, when) = (way, tick);
         }
