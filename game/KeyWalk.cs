@@ -38,20 +38,32 @@ public partial class KeyWalk : CanvasLayer
     {
         var all = All(page); if (all.Count == 0) return; var from = At ?? all.FirstOrDefault(c => c.HasFocus()); int i = from == null ? -1 : all.IndexOf(from); Put(i < 0 ? by > 0 ? all[0] : all[^1] : all[(i + by + all.Count) % all.Count]);
     }
-    /// <summary>The nearest thing in a direction. What lies straight ahead goes before what is nearer but off to the side.</summary>
     void Go(Node page, Vector2 way)
     {
-        if (At is not { } from) { Put(Amber(page) ?? All(page).FirstOrDefault()); return; } var a = from.GetGlobalRect(); Control? best = null; float least = float.MaxValue;
-        foreach (var c in All(page))
+        if (At is not { } from) { Put(Amber(page) ?? All(page).FirstOrDefault()); return; } if (Ahead(All(page), from, way) is { } to) Put(to);
+    }
+    /// <summary>The nearest thing in a direction. What lies straight ahead goes before what is nearer but off to the side.</summary>
+    static Control? Ahead(List<Control> all, Control from, Vector2 way)
+    {
+        var a = from.GetGlobalRect(); Control? best = null; float least = float.MaxValue; bool flat = way.X != 0;
+        foreach (var c in all)
         {
-            if (c == from) continue; var b = c.GetGlobalRect(); var d = b.GetCenter() - a.GetCenter(); if (d.Dot(way) <= 2) continue; bool flat = way.X != 0; float ahead = flat ? way.X > 0 ? b.Position.X - a.End.X : a.Position.X - b.End.X : way.Y > 0 ? b.Position.Y - a.End.Y : a.Position.Y - b.End.Y, side = flat ? MathF.Max(b.Position.Y - a.End.Y, a.Position.Y - b.End.Y) : MathF.Max(b.Position.X - a.End.X, a.Position.X - b.End.X);
+            if (c == from) continue; var b = c.GetGlobalRect(); var d = b.GetCenter() - a.GetCenter(); if (d.Dot(way) <= 2) continue; float ahead = flat ? way.X > 0 ? b.Position.X - a.End.X : a.Position.X - b.End.X : way.Y > 0 ? b.Position.Y - a.End.Y : a.Position.Y - b.End.Y, side = flat ? MathF.Max(b.Position.Y - a.End.Y, a.Position.Y - b.End.Y) : MathF.Max(b.Position.X - a.End.X, a.Position.X - b.End.X);
             if (ahead < -MathF.Min(flat ? a.Size.X : a.Size.Y, flat ? b.Size.X : b.Size.Y) * .5f) continue; float cost = MathF.Max(0, ahead) + 3 * MathF.Max(0, side) + .15f * MathF.Abs(flat ? d.Y : d.X); if (cost < least) (least, best) = (cost, c);
         }
-        if (best != null) Put(best);
+        return best;
     }
     static void Press(Control c)
     {
         if (c is not Button b) return; b.EmitSignal(Godot.BaseButton.SignalName.ButtonDown); b.EmitSignal(Godot.BaseButton.SignalName.ButtonUp); if (b.ToggleMode) { Sfx.Play("click"); b.ButtonPressed = !b.ButtonPressed; } b.EmitSignal(Godot.BaseButton.SignalName.Pressed);
+    }
+
+    /// <summary>For scripted runs: what has the keys now, what they are on, what Enter would press, and whether the arrow keys get everywhere from there.</summary>
+    public static string Where()
+    {
+        string Name(Control? c) => c == null ? "nothing" : c is Button b ? $"'{AutoPlay.Says(b)}'" : c.GetType().Name; if (Page() is not { } page) return $"{Main.I.Current.GetType().Name} has its own keys"; var all = All(page); var first = Amber(page) ?? all.FirstOrDefault(); var got = new HashSet<Control>(); var next = new Queue<Control>(); if (first != null) { got.Add(first); next.Enqueue(first); }
+        while (next.TryDequeue(out var c)) foreach (var way in new[] { Vector2.Left, Vector2.Right, Vector2.Up, Vector2.Down }) if (Ahead(all, c, way) is { } to && got.Add(to)) next.Enqueue(to);
+        var missed = all.Where(c => !got.Contains(c)).Select(Name).ToList(); return $"{page.GetType().Name}: {all.Count} to press, on {Name(At)}, Enter for {Name(Amber(page))}{(all.Count(c => c.HasMeta(MenuParts.Amber)) is > 1 and var n ? $" and {n - 1} more in amber" : "")}{(missed.Count > 0 ? $", arrows miss {string.Join(" ", missed.Take(12))}" : "")}";
     }
 
     // ------------------------------------------------------------------ keys

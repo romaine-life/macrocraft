@@ -149,7 +149,7 @@ public static class MatchupCard
 
     public static Control Pair(string? label, (string S, bool On, Action Go)[] opts)
     {
-        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) h.AddChild(Ui.Label(label, 18, Ui.Dim)); foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) Skin.On(b); h.AddChild(b); } return h;
+        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); if (label != null) { var l = Ui.Label(label, 18, Ui.Dim); l.CustomMinimumSize = new(82, 0); l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; h.AddChild(l); } foreach (var (s, on, go) in opts) { var b = Ui.Btn(s, go, 17); if (on) Skin.On(b); h.AddChild(b); } return h;
     }
     static void Kinds(Node host, UnitKind now, Action<UnitKind> got)
     {

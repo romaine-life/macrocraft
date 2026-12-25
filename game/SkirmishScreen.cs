@@ -36,7 +36,7 @@ public partial class SkirmishScreen : Control
         _left.Clear(); _base.Clear(); _words.Clear(); float across = BasePages.Across(3), at = MenuScreen.Top; var f = ThemeDB.FallbackFont;
 
         // Who you face.
-        _left.With(MenuParts.Small("Who you face", Ui.Accent).At(BasePages.X(0), at), Ui.Label("They all earn and pay just what you do. The better ones have better plans and packages.", 17, Ui.Dim, true).At(BasePages.X(0), at + 26, across, 50)); at += 86; float tall = (MenuScreen.Base - 16 - at - 16) / 3;
+        _left.With(Skin.Cap("Who you face").At(BasePages.X(0), at), Ui.Label("They all earn and pay just what you do. The better ones have better plans and packages.", 17, Ui.Dim, true).At(BasePages.X(0), at + 26, across, 50)); at += 86; float tall = (MenuScreen.Base - 16 - at - 16) / 3;
         foreach (var l in Enum.GetValues<Level>())
         {
             var (b, face) = MenuParts.Plate(l.ToString(), () => { _level = l; Build(); }, across, tall); MenuParts.Stand(b, l == _level, false); _left.AddChild(b.At(BasePages.X(0), at, across, tall)); at += tall + 8; bool won = Profile.I.Won.Contains(Skirmish.Id(l)); string best = !won ? Profile.I.LostTo.Contains(Skirmish.Id(l)) ? "Lost" : "" : Profile.I.Best.TryGetValue(Skirmish.Id(l), out float t) ? PlanText.Clock(t) : "Won";
@@ -48,7 +48,7 @@ public partial class SkirmishScreen : Control
         }
 
         // How they open.
-        float x = BasePages.X(0), y = MenuScreen.Base; var head = MenuParts.Small("How they open", Ui.Accent); _base.AddChild(head.At(x, y + 13)); float used = head.GetCombinedMinimumSize().X + 14; var sub = Ui.Label("Each opening has another it does badly against.", 17, Ui.Dim); _base.AddChild(sub.At(x + used, y + 12)); used += sub.GetCombinedMinimumSize().X + 14; _base.AddChild(new Hairline(Ui.Line).At(x + used, y + 25, BasePages.Across(12) - used, 2));
+        float x = BasePages.X(0), y = MenuScreen.Base; var head = Skin.Cap("How they open"); _base.AddChild(head.At(x, y + 13)); float used = head.GetCombinedMinimumSize().X + 14; var sub = Ui.Label("Each opening has another it does badly against.", 17, Ui.Dim); _base.AddChild(sub.At(x + used, y + 12)); used += sub.GetCombinedMinimumSize().X + 14; _base.AddChild(new Hairline(Ui.Line).At(x + used, y + 25, BasePages.Across(12) - used, 2));
         foreach (Opening? o in new Opening?[] { Opening.Rush, Opening.Greedy, Opening.Steady, null })
         {
             string name = o?.ToString() ?? "Surprise me"; const float high = 152; var (b, face) = MenuParts.Plate(name, () => { _opening = o; Build(); }, across, high); MenuParts.Stand(b, o == _opening, false); _base.AddChild(b.At(x, y + 48, across, high)); x += across + MenuScreen.Gap; bool on = o == _opening;

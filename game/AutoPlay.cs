@@ -83,6 +83,7 @@ public partial class AutoPlay : Node
             case "open": _wait = 999; Opens(arg); break; // open TEXT or open key K: presses it and reports how long the page it opens took.
             case "costs": _costs = arg != "off"; break;
             case "cut": Cut(); break;
+            case "where": GD.Print("auto: ", KeyWalk.Where()); break;
             case "twice": { var p = P(arg); Click(p, MouseButton.Left); _hand.Enqueue(() => { var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true, Position = Px(p), GlobalPosition = Px(p), ButtonMask = MouseButtonMask.Left }; Input.ParseInputEvent(e); }); _hand.Enqueue(() => Btn(p, MouseButton.Left, false)); _wait = .4; break; }
             case "hold": { var p = P(arg); _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, MouseButton.Left, true)); _wait = .1; break; }
             case "speed": Profile.Tuning.GameSpeed = F(arg); break;
@@ -125,15 +126,18 @@ public partial class AutoPlay : Node
         var was = Page(); string? key = what.StartsWith("key ") ? what[4..] : null; Button? b = null; if (key == null) { b = Named(what); if (b == null) { GD.PushError($"No button says '{what}'"); _wait = .2; return; } }
         // The mouse gets there and goes down first. What counts is the moment it lets go, which is when a button acts.
         var at = b?.GetGlobalRect().GetCenter() ?? default; if (b != null) { Motion(at); await Drawn(); await Drawn(); Btn(at, MouseButton.Left, true); } await Drawn(); await Drawn();
-        ulong from = Godot.Time.GetTicksUsec(), last = from, shown = 0; double worst = 0; int worstAt = 0, n = 0; if (b != null) Btn(at, MouseButton.Left, false); else Key(key!, true);
+        ulong from = Godot.Time.GetTicksUsec(), last = from, shown = 0; double worst = 0, busy = Work(), work = 0; int worstAt = 0, n = 0; if (b != null) Btn(at, MouseButton.Left, false); else Key(key!, true);
         while (n < 300)
         {
-            await Drawn(); ulong now = Godot.Time.GetTicksUsec(); if (shown == 0) { if (Page() != was || n >= 6) shown = now; } else { double ms = (now - last) / 1000.0; if (ms > worst) (worst, worstAt) = (ms, (int)((now - shown) / 1000)); if (now - shown > 1_000_000) break; } last = now; n++;
+            await Drawn(); ulong now = Godot.Time.GetTicksUsec(); if (shown == 0) { if (Page() != was || n >= 6) { shown = now; work = Work() - busy; } } else { double ms = (now - last) / 1000.0; if (ms > worst) (worst, worstAt) = (ms, (int)((now - shown) / 1000)); if (now - shown > 1_000_000) break; } last = now; n++;
         }
-        if (key != null) Key(key, false); GD.Print($"auto: {what}: {(Page() == was ? "no new page" : "on screen")} after {(shown - from) / 1000.0:0} ms; slowest frame in the second after it {worst:0} ms, {worstAt} ms in"); _wait = .2;
+        if (key != null) Key(key, false); GD.Print($"auto: {what}: {(Page() == was ? "no new page" : "on screen")} after {(shown - from) / 1000.0:0} ms, {work:0} of work; slowest frame in the second after it {worst:0} ms, {worstAt} ms in"); _wait = .2;
     }
-    /// <summary>Set by the step "costs": says what the slow parts of opening a page take.</summary>
-    static bool _costs; public static long Clock => System.Diagnostics.Stopwatch.GetTimestamp(); public static void Cost(string what, long from) { if (_costs) GD.Print($"auto:   {what} {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms"); }
+    /// <summary>Set by the step "costs": says what the slow parts of opening a page take, on the clock and in work done. When other programs are busy, only the work says anything about the game.</summary>
+    static bool _costs; public readonly record struct Moment(long At, double Work); public static Moment Clock => _costs ? new(System.Diagnostics.Stopwatch.GetTimestamp(), Work()) : default;
+    public static void Cost(string what, Moment from) { if (!_costs || from.At == 0) return; double all = System.Diagnostics.Stopwatch.GetElapsedTime(from.At).TotalMilliseconds, work = Work() - from.Work; if (all >= 3) GD.Print($"auto:   {what}: {all:0} ms, {work:0} of work"); }
+    /// <summary>How long this thread has been running on a processor, in milliseconds.</summary>
+    static double Work() { try { return double.Parse(System.IO.File.ReadAllText("/proc/thread-self/schedstat").Split(' ')[0], CultureInfo.InvariantCulture) / 1e6; } catch (System.IO.IOException) { return 0; } }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }
     static Vector2 World(string s) { var p = P(s); return Battle!.View.Screen(new V2(p.X, p.Y)); }
@@ -170,7 +174,7 @@ public partial class AutoPlay : Node
 
     // A card or panel that covers the screen is the only thing a player could click.
     Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<GuideScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
-    static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
+    public static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
     List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
     bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }
 

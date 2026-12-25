@@ -64,11 +64,21 @@ public static class UnitPicture
         // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.
         while (Waiting.Count > 0)
         {
-            var set = new List<((UnitKind, int, Flag, bool) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) { long t = AutoPlay.Clock; set.Add((w, Studio(w.Kind, w.Team, w.Flag, w.Whole))); AutoPlay.Cost($"studio for {w.Kind} {w.Team}", t); }
+            var set = new List<((UnitKind, int, Flag, bool) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) { var t = AutoPlay.Clock; set.Add((w, Studio(w.Kind, w.Team, w.Flag, w.Whole))); AutoPlay.Cost($"studio for {w.Kind} {w.Team}", t); }
             for (int i = 0; i < 2; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            long back = AutoPlay.Clock; foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); } AutoPlay.Cost($"{set.Count} pictures brought back", back);
+            var fetch = set.Select(x => (x.Key, x.V, Image: Fetch(x.V))).ToList();
+            foreach (var (key, v, coming) in fetch) { using var img = await coming; if (img == null || !GodotObject.IsInstanceValid(v)) return; var back = AutoPlay.Clock; img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); AutoPlay.Cost("a picture put to use", back); }
         }
         _busy = false;
+    }
+    /// <summary>Brings a picture back from the graphics card. Asked for and picked up a few frames later it costs nothing. Waiting for it would stop the game until the card has done everything else it was given.</summary>
+    static async System.Threading.Tasks.Task<Image?> Fetch(SubViewport v)
+    {
+        if (!GodotObject.IsInstanceValid(v)) return null; v.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled; byte[]? got = null;
+        if (RenderingServer.GetRenderingDevice() is { } card && RenderingServer.TextureGetRdTexture(v.GetTexture().GetRid()) is { IsValid: true } t && card.TextureGetFormat(t).Format == RenderingDevice.DataFormat.R8G8B8A8Unorm && card.TextureGetDataAsync(t, 0, Callable.From<byte[]>(d => got = d)) == Error.Ok)
+            for (int i = 0; i < 90 && got == null; i++) await Main.I.ToSignal(Main.I.GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (got is { Length: Side * Side * 4 }) return Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, got);
+        if (!GodotObject.IsInstanceValid(v)) return null; var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); return img;
     }
     static SubViewport Studio(UnitKind kind, int team, Flag flag, bool whole)
     {

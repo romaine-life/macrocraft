@@ -18,7 +18,7 @@ public partial class GuideScreen : CanvasLayer
     /// <summary>Opens it where it was left, or puts it away. With somebody selected in a fight it opens at that unit.</summary>
     public static void Toggle() { if (_open != null) _open.Shut(); else Open(Selected()); }
     /// <param name="page">A kind of unit, or "Table", "Captains" or "Ground".</param>
-    public static void Open(string? page = null) { if (page != null) _was = page; if (_open != null) { _open.Turn(_open.Find(_was)); return; } Main.I.AddChild(_open = new GuideScreen()); }
+    public static void Open(string? page = null) { if (page != null) _was = page; if (_open != null) { _open.Turn(_open.Find(_was)); return; } PageTurn.Keep(); Main.I.AddChild(_open = new GuideScreen()); }
     public static void Open(UnitKind k) => Open(k.IsSoldier() ? k.ToString() : null);
     static string? Selected() => Main.I.Current is BattleScreen b && b.Now.Units.Where(u => b.Sel.Contains(u.Id) && u.Kind.IsSoldier()).Select(u => (UnitKind?)u.Kind).FirstOrDefault() is { } k ? k.ToString() : null;
 
@@ -27,9 +27,9 @@ public partial class GuideScreen : CanvasLayer
         Layer = 45; ProcessMode = ProcessModeEnum.Always; _goOn = Main.I.Hold();
         foreach (var k in Strengths.Kinds) _all.Add(new(k.ToString(), GuideWords.Name(k), k, () => new GuideUnit(k)));
         _all.Add(new("Table", "Who beats whom", null, () => new GuideTable())); _all.Add(new("Captains", "Captains", null, () => new GuideCaptains())); _all.Add(new("Ground", "The ground", null, () => new GuideGround()));
-        var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(back.Full()); back.AddChild(_page); _page.SetAnchorsPreset(Control.LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
+        var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back)); back.AddChild(_page); _page.SetAnchorsPreset(Control.LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
         _page.With(_stand.At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), _behind.Full(), new MenuFrame(Picture, Bar, Base).Full(), _room.Full());
-        var name = Ui.Label("FIELD GUIDE", 34); name.AddThemeFontOverride("font", MenuParts.Mark); name.VerticalAlignment = VerticalAlignment.Center; _page.With(name.At(X(0), 0, Across(4), Bar - 2));
+        _page.With(MenuParts.Title("Field guide").At(X(0), 0, Across(4), Bar - 2));
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; _page.AddChild(row.At(X(12) - MenuScreen.Gap - 300 + 12, 0, 300, Bar - 2)); row.AddChild(MenuParts.Tool("Close", "Esc", Shut, "", () => false)); _line.HorizontalAlignment = HorizontalAlignment.Center; _page.AddChild(_line.At(X(0), Tall - 38, Across(12), 26));
         for (int i = 0; i < _all.Count; i++) Row(i); Turn(Find(_was));
     }
@@ -54,19 +54,19 @@ public partial class GuideScreen : CanvasLayer
     /// <summary>The line along the bottom: what the mouse is on, or else which keys work here.</summary>
     void Say(string? s) { _line.Text = s ?? _now?.Keys ?? ""; _line.AddThemeColorOverride("font_color", s != null ? Ui.Text : MenuParts.Shut); }
 
-    void Shut() { if (_goOn == null) return; _open = null; _goOn(); _goOn = null; Profile.Save(); QueueFree(); }
+    void Shut() { if (_goOn == null) return; PageTurn.Keep(); _open = null; _goOn(); _goOn = null; Profile.Save(); QueueFree(); }
     /// <summary>Closes the guide and goes somewhere else. In the middle of a fight it asks first, because one press of Enter is quickly made.</summary>
     void Leave(Action go)
     {
         var from = Main.I.Current; void Go() { Shut(); foreach (var p in from?.GetChildren().OfType<PausePanel>().ToList() ?? []) p.Close(); if (from is BattleScreen b) b.Depart(go); else go(); }
         // A round against a rival asks by itself.
         if (from is not BattleScreen { Started: true, Over: false, Replaying: false } || from is RivalBattle) { Go(); return; }
-        var box = new Modal("Leave this fight?", "It ends here, and nothing about it is kept.", 520); box.Body.AddChild(new HBoxContainer().With(Ui.Btn("Leave", () => { box.Close(); Go(); }, 20), Ui.Btn("Stay", box.Close, 20))); box.On(this);
+        Modal.Ask(this, "Leave this fight?", "It ends here, and nothing about it is kept.", "Leave", "Stay", Go);
     }
 
     public override void _Input(InputEvent e)
     {
-        if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
+        if (Modal.Top != null || TuningPanel.Showing || e is not InputEventKey { Pressed: true } k || KeyWalk.At != null && KeyWalk.Wants(k)) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter or Key.Space;
         // The other panels take its place instead of opening behind it.
         if (k.Keycode is Key.F1 or Key.F4) { Shut(); return; }
         switch (k.Keycode)

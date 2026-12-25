@@ -26,12 +26,24 @@ public static class Terrain
     /// <param name="gates">Places a road should lead to.</param>
     public static void Build(Node3D into, float w, float h, Wall[] walls, TableTop top = TableTop.Meadow, Vector2[]? gates = null)
     {
-        gates ??= []; string key = $"{top} {w} {h} {string.Join(' ', walls)} {string.Join(' ', gates)}"; int i = Kept.FindIndex(x => x.Key == key);
-        if (i < 0) { var n = new Node3D(); Make(n, w, h, walls, top, gates); Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } i = Kept.Count - 1; }
-        else { Kept.Add(Kept[i]); Kept.RemoveAt(i); i = Kept.Count - 1; }
-        into.AddChild(Kept[i].Made.Duplicate());
+        gates ??= []; while (!_gone) { Ready(w, h, walls, top, gates); lock (Kept) if (Find(Key(w, h, walls, top, gates))) { into.AddChild(Kept[^1].Made.Duplicate()); return; } }
     }
-    public static void Forget() { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); }
+    /// <summary>Makes sure that a table is built, on whatever thread this is called from. A page that knows what it will show calls it on another thread, so that showing it takes no time.</summary>
+    public static void Ready(float w, float h, Wall[] walls, TableTop top, Vector2[] gates)
+    {
+        string key = Key(w, h, walls, top, gates); lock (Kept) if (Find(key)) return;
+        lock (Making)
+        {
+            lock (Kept) if (_gone || Find(key)) return; var n = new Node3D(); Make(n, w, h, walls, top, gates);
+            lock (Kept) { Kept.Add((key, n)); if (Kept.Count > 14) { Kept[0].Made.Free(); Kept.RemoveAt(0); } }
+        }
+    }
+    static string Key(float w, float h, Wall[] walls, TableTop top, Vector2[] gates) => $"{top} {w} {h} {string.Join(' ', walls)} {string.Join(' ', gates)}";
+    /// <summary>Moves it to the end, so that the ones nobody has looked at for longest go first.</summary>
+    static bool Find(string key) { int i = Kept.FindIndex(x => x.Key == key); if (i < 0) return false; Kept.Add(Kept[i]); Kept.RemoveAt(i); return true; }
+    static readonly object Making = new(); static bool _gone;
+    /// <summary>The game is closing. A table still being built is waited for, since nothing of the engine may be touched after this.</summary>
+    public static void Forget() { bool mine = System.Threading.Monitor.TryEnter(Making, 2000); _gone = true; if (mine) System.Threading.Monitor.Exit(Making); lock (Kept) { foreach (var (_, n) in Kept) n.Free(); Kept.Clear(); } }
 
     static void Make(Node3D into, float w, float h, Wall[] walls, TableTop top, Vector2[] gates)
     {
@@ -108,11 +120,15 @@ public static class Terrain
     static readonly Dictionary<(int, TableTop), ArrayMesh> Bits = new();
     static ArrayMesh Tuft(int kind, TableTop top)
     {
-        if (Bits.TryGetValue((kind, top), out var have)) return have; var look = TableLook.Of(top); var s = new Sculpt(); var rng = new Random(kind + 5);
-        if (kind == 2) { s.Rock(new(.26f, .17f, .2f), new(0, .04f, 0), new(look.Stone, .95f, 0, 0, .3f), rng, 0, 6).Rock(new(.13f, .1f, .12f), new(.19f, .02f, .07f), new(look.Chip, .95f), rng, 40, 5); return Bits[(kind, top)] = s.Mesh(Models.Paint); }
+        lock (Bits) { if (Bits.TryGetValue((kind, top), out var have)) return have; return Bits[(kind, top)] = Grow(kind, top); }
+    }
+    static ArrayMesh Grow(int kind, TableTop top)
+    {
+        var look = TableLook.Of(top); var s = new Sculpt(); var rng = new Random(kind + 5);
+        if (kind == 2) { s.Rock(new(.26f, .17f, .2f), new(0, .04f, 0), new(look.Stone, .95f, 0, 0, .3f), rng, 0, 6).Rock(new(.13f, .1f, .12f), new(.19f, .02f, .07f), new(look.Chip, .95f), rng, 40, 5); return s.Mesh(Models.Paint); }
         var green = kind == 0 ? new P(look.Grass, 1, 0, 0, .3f) : new P(look.Straw, 1, 0, 0, .3f);
         for (int i = 0; i < 11; i++) { float an = i * 2.4f, d = .02f + .012f * i, lean = .05f + .05f * (float)rng.NextDouble(), l = .13f + .09f * (float)rng.NextDouble(); var o = new Vector3(MathF.Cos(an), 0, MathF.Sin(an)); s.Bar(o * d, o * (d + lean) + new Vector3(0, l, 0), .024f, .003f, green, 3); }
-        return Bits[(kind, top)] = s.Mesh(Models.Paint);
+        return s.Mesh(Models.Paint);
     }
 
     static void Scatter(Node3D into, float w, float h, Wall[] walls, List<Vector2[]> paths, FastNoiseLite n, int seed, TableTop top)

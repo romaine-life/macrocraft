@@ -27,7 +27,7 @@ public partial class TuningPanel : CanvasLayer
         var words = _find.Split(' ', StringSplitOptions.RemoveEmptyEntries); var show = all.Where(e => (!_onlyChanged || IsChanged(e)) && (words.Length > 0 ? words.All(w => (e.Group + " " + e.Label).Contains(w, StringComparison.OrdinalIgnoreCase)) : _onlyChanged || e.Group == _group)).ToList(); string last = "";
         foreach (var e in show) { if (e.Group != last) { last = e.Group; _rows.AddChild(Ui.Label(e.Group, 23)); } Row(e); } if (show.Count == 0) _rows.AddChild(Ui.Label(_onlyChanged ? "Nothing has been changed." : "Nothing matches that search.", 19, Ui.Dim)); Count();
     }
-    void Count() { int n = Profile.Tuning.Entries().Count(IsChanged); _count.Text = n == 0 ? "Nothing changed" : $"{n} changed"; _count.AddThemeColorOverride("font_color", n == 0 ? Ui.Dim : Ui.Accent); _reset.Disabled = n == 0; }
+    void Count() { int n = Profile.Tuning.Entries().Count(IsChanged); _count.Text = n == 0 ? "" : $"{n} changed"; _count.Visible = n > 0; _count.AddThemeColorOverride("font_color", n == 0 ? Ui.Dim : Ui.Accent); _reset.Disabled = n == 0; }
 
     void Row(TuningEntry e)
     {

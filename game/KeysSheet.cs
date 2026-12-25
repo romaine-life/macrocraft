@@ -11,7 +11,7 @@ public partial class KeysSheet : VBoxContainer
     {
         CustomMinimumSize = new(1500, 0); AddThemeConstantOverride("separation", 14); var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 40); var foot = new HBoxContainer { CustomMinimumSize = new(0, 48) }; foot.AddThemeConstantOverride("separation", 14); _note.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         this.With(cols, new HSeparator(), foot.With(_note.Fill(), _fix, Ui.Btn("Put every key back to normal", () => { Keys.Map.Changed.Clear(); Profile.Save(); _waiting = null; Show_(); }, 16)));
-        string[][] split = [["Orders", "Packages"], ["Squads"], ["View", "Choosing units"], ["Replay", "Fight"], ["Base", "Always the same"]];
+        string[][] split = [["Orders", "Packages"], ["Squads"], ["View", "Choosing units"], ["Replay", "Fight", "Always the same"], ["Base"]];
         foreach (var names in split)
         {
             var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 5); cols.AddChild(v);

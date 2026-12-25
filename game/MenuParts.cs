@@ -137,8 +137,13 @@ public static class MenuParts
         Color top = on ? new("f7c665") : new("1b2228"), low = on ? new("d8922a") : new("141a1f"), edge = on ? new("ffe2a4") : Ui.Line.Lerp(Ui.Bad, says.No); if (hot) { top = new("ffd884"); low = new("eaa63a"); } if (down) { top = new("c98a2c"); low = new("dc9a35"); }
         if (on && !down) { float a = hot ? .3f : .1f + .06f * MathF.Sin(Time.GetTicksMsec() * .0022f); for (int i = 1; i <= (big > 30 ? 7 : 3); i++) b.DrawPolyline([.. Shape(r.Grow(i * 1.5f), cut), Shape(r.Grow(i * 1.5f), cut)[0]], Ui.Accent with { A = a * (1 - i / 8f) }, 2, true); }
         var p = Shape(r, cut); b.DrawPolygon(p, p.Select(q => top.Lerp(low, (q.Y - r.Position.Y) / r.Size.Y)).ToArray()); b.DrawPolyline([.. p, p[0]], down ? new("8a5c18") : edge.Lerp(low, on ? .35f : 0), 1.4f, true); if (on && !down) b.DrawLine(new(r.Position.X + cut, r.Position.Y + 1.5f), new(r.End.X - 1, r.Position.Y + 1.5f), new("fff0c8"), 1.2f);
-        var ink = on ? new Color("1d1508") : Shut; var f = Ui.Heading; bool large = big > 30; int size = on ? big : Math.Min(big, 26), key = large ? 15 : 14; float mid = r.GetCenter().Y, wide = Width(f, says.Big, size), side = large ? 22 : 12, x = (b.Size.X - wide) / 2; if (on && says.Small != "") x = MathF.Min(x, r.End.X - side - (large ? 30 : 24) - Width(ThemeDB.FallbackFont, says.Small, key) - wide); // Long words make room for the key.
-        if (on) { b.DrawString(f, new(x, mid + size * .34f), says.Big, HorizontalAlignment.Left, -1, size, ink); if (says.Small != "") Cap(b, new(r.End.X - side, mid), says.Small, ink, key); }
+        var ink = on ? new Color("1d1508") : Shut; var f = Ui.Heading; bool large = big > 30; int size = on ? big : Math.Min(big, 26), key = large ? 15 : 14; float mid = r.GetCenter().Y, wide = Width(f, says.Big, size), side = large ? 22 : 12, x = (b.Size.X - wide) / 2, end = r.End.X - side;
+        if (on && says.Small != "")
+        {
+            // Long words make room for the key. On a short button the two sit in the middle together.
+            float cap = Width(ThemeDB.FallbackFont, says.Small, key), all = wide + 26 + cap; if (!large && b.Size.X < all * 1.9f) { x = (b.Size.X - all) / 2; end = x + all; } else x = MathF.Min(x, end - (large ? 30 : 24) - cap - wide);
+        }
+        if (on) { b.DrawString(f, new(x, mid + size * .34f), says.Big, HorizontalAlignment.Left, -1, size, ink); if (says.Small != "") Cap(b, new(end, mid), says.Small, ink, key); }
         else { b.DrawString(f, new(x, mid - 2), says.Big, HorizontalAlignment.Left, -1, size, ink); b.DrawString(ThemeDB.FallbackFont, new(0, mid + 22), says.Small, HorizontalAlignment.Center, b.Size.X, 17, ink); }
     }
 }

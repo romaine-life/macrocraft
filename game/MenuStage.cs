@@ -28,10 +28,11 @@ public partial class MenuStage : Node3D
     static List<int> Groups(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).Select(q => q.Group).Distinct().Order().ToList();
 
     /// <summary>Gets a fight ready on another thread, so the menu never stops for it: set up, and played to just before the two sides meet.</summary>
-    Task<World> Prepare(Scenario s, int squad, int run, Tuning tuning) => Task.Run(() =>
+    Task<World> Prepare(Scenario s, int squad, int run, Tuning tuning) { BattleView.Ready(); return Task.Run(() =>
     {
+        BattleView.Ready(s);
         var w = Make(s, run, tuning); Lead(w, s, true); for (int i = 0; i < 900 && w.Winner < 0 && Apart(w, squad) > (s.Economy ? 15 : 11.5f); i++) { w.Step(); Lead(w, s, i % 45 == 0); } return w;
-    });
+    }); }
     /// <summary>The fight itself, before anyone has moved. Called on another thread, and again for every showing.</summary>
     protected virtual World Make(Scenario s, int run, Tuning tuning) { var w = s.Build(tuning, 1, 0, q => q.Team == 0 ? Given(s, q) : q.Package); w.NoFog = true; if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 16 }])); return w; }
     /// <summary>Whoever gives the orders. Called for every step, and due every second and a half.</summary>
@@ -39,7 +40,7 @@ public partial class MenuStage : Node3D
 
     void SetUp(Scenario s, int squad, World w)
     {
-        long t = AutoPlay.Clock; if (_table != null) { RemoveChild(_table); _table.QueueFree(); } _runs = s == _now ? _runs + 1 : 1; _now = s; _again = false; _over = 0; _acc = 0; _w = w; _squad = squad; _in.Clear(); AddChild(_table = new Node3D());
+        var t = AutoPlay.Clock; if (_table != null) { RemoveChild(_table); _table.QueueFree(); } _runs = s == _now ? _runs + 1 : 1; _now = s; _again = false; _over = 0; _acc = 0; _w = w; _squad = squad; _in.Clear(); AddChild(_table = new Node3D());
         _a = _b = Frame.Of(_w); _table.AddChild(_view = new BattleView()); _view.SetUp(s); AutoPlay.Cost("the table in the picture", t); Watch(); var (at, zoom) = Aim(); _view.Zoom = zoom * 1.12f; _view.Focus = new(at.X, at.Y); Caption = Words(s); Shift(); // Starts a little far back and closes in.
         // A lamp hangs over whoever is being watched, and the room round it is darker than in a fight.
         foreach (var sun in _view.GetChildren().OfType<DirectionalLight3D>()) sun.LightEnergy *= .58f; _table.AddChild(_lamp = new SpotLight3D { SpotRange = 30, SpotAngle = 33, SpotAngleAttenuation = 1.1f, SpotAttenuation = .35f, LightEnergy = 5.5f, LightColor = new("ffdcae"), RotationDegrees = new(-76, 0, 0), Position = Over(at) }); AutoPlay.Cost("the whole picture", t);

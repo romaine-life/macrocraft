@@ -23,6 +23,9 @@ public partial class BattleView : Node3D
 
     /// <summary>How this table is painted and lit.</summary>
     public TableLook Look = TableLook.Of(TableTop.Meadow); Color Dust => Look.Dust;
+    static Vector2[] Roads(Scenario s) => GatesOf(s).Select(g => new Vector2(g.At.X + g.Size.X / 2, g.At.Y + g.Size.Y / 2)).ToArray();
+    /// <summary>Builds the ground of a fight ahead of time. Called on another thread, and once before that with nothing, for what every table shares.</summary>
+    public static void Ready(Scenario? s = null) { if (s != null) Terrain.Ready(s.Width, s.Height, s.Walls, s.Table, Roads(s)); else { _ = Terrain.Soft; _ = Models.Paint; } }
     public void SetUp(Scenario s)
     {
         _w = s.Width; _h = s.Height; Focus = new(_w / 2, _h / 2); Look = TableLook.Of(s.Table);
@@ -36,7 +39,7 @@ public partial class BattleView : Node3D
         // One hard lamp low over the table, and a cold light from behind that catches shoulders and barrels.
         var sun = new DirectionalLight3D { RotationDegrees = Look.SunAt, LightEnergy = Look.SunPower, LightColor = Look.Sun, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 75, ShadowBlur = .8f, LightAngularDistance = .5f, ShadowOpacity = .95f }; AddChild(sun);
         AddChild(new DirectionalLight3D { RotationDegrees = new(-28, 158, 0), LightEnergy = Look.RimPower, LightColor = Look.Rim, LightSpecular = .8f });
-        Terrain.Build(this, _w, _h, s.Walls, s.Table, GatesOf(s).Select(g => new Vector2(g.At.X + g.Size.X / 2, g.At.Y + g.Size.Y / 2)).ToArray()); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
+        var t = AutoPlay.Clock; Terrain.Build(this, _w, _h, s.Walls, s.Table, Roads(s)); AutoPlay.Cost("  the ground", t); PlaceGates(s); AddChild(_fx = new Effects()); AddChild(Fog = new FogView(_w, _h, s.Walls));
         for (int i = 0; i < s.Minerals.Count; i++) { var c = Models.Crystals(i); c.Position = W(s.Minerals[i]); c.RotationDegrees = new(0, i * 67, 0); AddChild(c); _ore.Add(c); }
         _minerals = s.Minerals;
         AddChild(Cam = new Camera3D { Near = 1, Far = 160 }); PlaceCamera(0); Cam.MakeCurrent(); AddChild(new Dresser(air, sun));

@@ -25,7 +25,7 @@ public partial class PlanScreen : CanvasLayer
 
     void List()
     {
-        _list.Clear(); const float side = 14 * 2 + 10 + 10; float wide = BasePages.Across(3) - side; void Group(string t) { if (_list.GetChildCount() > 0) _list.AddChild(new Control { CustomMinimumSize = new(0, 8) }); _list.AddChild(MenuParts.Small(t, Ui.Accent)); } void One(BuildPlan p) => _list.AddChild(BasePages.Choice(p.Name, p.Note, () => Choose(p), p.Name == _now?.Name, wide, OnKey(p) is >= 0 and var k ? Game.Keys.Map.Cap("plan" + (k + 1)) : "")); Group("Yours");
+        _list.Clear(); const float side = 14 * 2 + 10 + 10; float wide = BasePages.Across(3) - side; void Group(string t) { if (_list.GetChildCount() > 0) _list.AddChild(new Control { CustomMinimumSize = new(0, 8) }); _list.AddChild(Skin.Cap(t)); } void One(BuildPlan p) => _list.AddChild(BasePages.Choice(p.Name, p.Note, () => Choose(p), p.Name == _now?.Name, wide, OnKey(p) is >= 0 and var k ? Game.Keys.Map.Cap("plan" + (k + 1)) : "")); Group("Yours");
         _list.AddChild(BasePages.Choice("+ New plan", "", () => { var p = new BuildPlan { Name = PlanEditor.FreeName("New plan"), Lines = { new(PlanAct.Train) { Make = UnitKind.Worker, UpTo = 10 } } }; Profile.Plans.Add(p); Profile.Save(); Choose(p); }, false, wide, "", Ui.Good)); foreach (var p in Profile.Plans) One(p);
         Group("From the game"); foreach (var p in Profile.ShippedPlans) One(p); var foes = Profile.EnemyPlans(); if (foes.Count > 0) { Group("Learned from enemies"); foreach (var p in foes) One(p); }
     }
@@ -52,6 +52,6 @@ public partial class PlanScreen : CanvasLayer
             int k = i; bool on = slots[i]?.Name == _now?.Name, runs = slots[i]?.Name == Running && Running != null; var b = BasePages.Choice(slots[i]?.Name ?? "Empty", runs ? "Runs your base" : "", () => { if (_now == null) return; var p = Mine(_now); Profile.SetPlanKey(_sc, k, p); if (p != _now) Choose(p); else { List(); Keys(); } }, on, 262, Game.Keys.Map.Cap("plan" + (i + 1))); b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; b.TooltipText = "Puts the plan you're looking at on this key"; _keys.AddChild(b);
         }
     }
-    public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && GetViewport() is var v) { if (k.Keycode == Key.Escape || k.Keycode == Key.F3) { v.SetInputAsHandled(); Shut(); } else if (k.Keycode is Key.Enter or Key.KpEnter && v.GuiGetFocusOwner() is not LineEdit) { v.SetInputAsHandled(); Use(); } } }
+    public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && GetViewport() is var v) { if (k.Keycode == Key.Escape || k.Keycode == Key.F3) { v.SetInputAsHandled(); Shut(); } else if (k.Keycode is Key.Enter or Key.KpEnter && KeyWalk.At == null && v.GuiGetFocusOwner() is not LineEdit) { v.SetInputAsHandled(); Use(); } } }
     void Shut() { if (_open != this) return; PageTurn.Keep(); _open = null; GetTree().Paused = _was; Profile.Save(); BasePanel.Now?.PlansChanged(); Closed?.Invoke(); QueueFree(); }
 }

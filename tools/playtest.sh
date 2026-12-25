@@ -10,6 +10,7 @@
 #   SCREEN=3440x1440  how big the invisible screen is, for the steps "window max" and "window full"
 #   AT_ONCE=7  how many scripted games may run at the same time on this PC (9 with LOW=1); the rest wait their turn, and nobody starts while the graphics memory is nearly full
 #   LOW=1      low picture quality: half the graphics memory and less work. Use it whenever you check what happens, not how it looks
+#   SAY=200    print up to that many lines instead of 40
 #   FPS=60     frames a second. The default is 30, which is plenty for pictures and half the work; measure smoothness with 60 or more
 #   GPU=1      use the second graphics card. Here that is the small one inside the processor, which stands in for a weak PC
 set -uo pipefail
@@ -39,7 +40,7 @@ else
   fi
 fi
 [ -s "$log" ] || { echo "The game did not start"; exit 1; }
-grep -vE '^\s*$|Vulkan|Godot Engine|macrocraft: boot|dbind-WARNING' "$log" | head -40
+grep -vE '^\s*$|Vulkan|Godot Engine|macrocraft: boot|dbind-WARNING' "$log" | head -"${SAY:-40}"
 [ "$code" -eq 124 ] && echo "TIMED OUT"
 grep -qE 'ERROR|Exception' "$log" && exit 1
 exit "$code"
