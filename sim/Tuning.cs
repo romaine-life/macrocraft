@@ -48,6 +48,10 @@ public sealed partial class Tuning
     public float GameSpeed = 1f;
     // The base, in a whole game.
     public float PeoplePerDepot = 26, TowersKeepOff = 18, BuildingToughness = 2.2f, OvertimeFor = 10, OvertimeRest = 30, OvertimePay = 1.5f;
+    /// <summary>An enemy's workers fight for their base when all of them together are this many times as strong as whoever attacks it, and as many go as make them that much stronger.</summary>
+    public float MilitiaOdds = 1.3f, MilitiaEnough = 1.6f;
+    /// <summary>In a whole game an enemy gives up once everybody it has is worth less than this share of everybody you have, for this many seconds, and you have at least this much.</summary>
+    public float QuitBelow = 30, QuitAfter = 15, QuitTo = 600;
     public float DoctrineCost = 150, DoctrineTime = 30, LongBarrels = 1f, HeavyPlates = .3f, QuickLoaders = .35f;
     /// <summary>The slow, loaded walker some fights ask you to protect.</summary>
     public float PorterHp = 260, PorterSpeed = 1.15f;
@@ -114,6 +118,9 @@ public sealed partial class Tuning
         G("Overtime lasts (seconds)", 0, 30, 1, "OvertimeFor");
         G("From one overtime to the next (seconds)", 5, 90, 1, "OvertimeRest");
         G("Minerals brought in during overtime count this many times", 1, 4, 0.1f, "OvertimePay");
+        G("An enemy's workers fight if all are this many times as strong", 0.5f, 4, 0.1f, "MilitiaOdds");
+        G("And as many of them go as make this many times as strong", 1, 4, 0.1f, "MilitiaEnough");
+        G("They give up below this share of your strength (%)", 0, 60, 5, "QuitBelow"); G("After being that far behind for (seconds)", 5, 60, 5, "QuitAfter"); G("And only to somebody with at least this much", 0, 2000, 50, "QuitTo");
         G("Warn about minerals nobody spends from", 50, 2000, 25, "IdleMoney");
         G("Doctrine cost", 0, 500, 25, "DoctrineCost");
         G("Doctrine time (seconds)", 5, 120, 5, "DoctrineTime");

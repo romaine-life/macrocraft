@@ -7,12 +7,13 @@ public sealed partial class World
     /// <summary>Remembers who has been seen and whether the base is in danger.</summary>
     void Notice(int team)
     {
+        int dead = Bases[0].SoldiersLost + Bases[1].SoldiersLost; if (dead != _dead) { _dead = dead; LastBlood = Tick; }
         var s = Bases[team]; foreach (var e in _seen[team]) if (e.Alive) Meet(s, e);
         float near = 11; foreach (var b in Units)
         {
             // A worker who is out looking, or far from home for any other reason, is not the base.
             if (b.Team != team || (!b.S.Building && (b.Kind != UnitKind.Worker || b.Scouting || !NearHome(b)))) continue; float reach = b.S.Building ? 11 : 5;
-            foreach (var e in _seen[team]) if (e.Alive && e.Fights && e.Kind != UnitKind.Worker) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
+            foreach (var e in _seen[team]) if (e.Alive && e.Fights && (e.Kind != UnitKind.Worker || Strikes(e))) { float d = Gap(b, e); if (d < reach && d < near) { near = d; s.DangerTick = Tick; s.Danger = e.Pos; } }
         }
         for (int i = 0; i < s.LookedAt.Length; i++) foreach (var u in Units) if (u.Team == team && Vector2.DistanceSquared(u.Pos, BaseSites[i]) < 64) { s.LookedAt[i] = Tick; break; }
     }
@@ -34,7 +35,7 @@ public sealed partial class World
                 PlanCond.Minerals => Minerals[team] >= w.Value, PlanCond.After => Time >= w.Value, PlanCond.Before => Time < w.Value,
                 PlanCond.Have => Finished(team, w.Type) >= w.Value, PlanCond.HaveFewer => Finished(team, w.Type) < w.Value,
                 PlanCond.Seen => (w.Type is { } k ? s.MetKinds.GetValueOrDefault(k) : s.MetKinds.Sum(x => x.Key.IsSoldier() ? x.Value : 0)) >= w.Value,
-                PlanCond.UnderAttack => UnderAttack(team), PlanCond.Quiet => !UnderAttack(team),
+                PlanCond.UnderAttack => UnderAttack(team), PlanCond.Quiet => !UnderAttack(team), PlanCond.Mobbed => Mobbed(team),
                 PlanCond.Waiting => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission == null) >= w.Value,
                 PlanCond.FewLeft => Units.Count(u => u.Team == team && u.Squad == l.Squad && u.Mission != null) < w.Value,
                 PlanCond.Stronger => Balance(team) is { } b && b >= w.Value, PlanCond.Outnumbered => Balance(team) is { } b && b * w.Value <= 1, PlanCond.Dry => OreNear(team) * 100 < w.Value, PlanCond.BeatenOff => BeatenOff(team), PlanCond.Crowded => Room(team) - People(team) < w.Value, _ => true,
@@ -76,8 +77,11 @@ public sealed partial class World
                     s.States[i] = Buy(team, l, spent, out bool holds); spent |= holds; break;
                 }
                 case PlanAct.HideWorkers: Hide(team); break;
+                case PlanAct.HitBack: HitBack(team); break;
+                case PlanAct.GiveUp: s.GaveUp |= Beaten(team); break;
                 case PlanAct.Scout: s.States[i] = Scout(team, i); break;
                 case PlanAct.Overtime: if (Tick - s.OvertimeTick >= l.UpTo * Rate) { s.OvertimeTick = Tick; foreach (var b in Units) if (b.Team == team && b.S.Building && (b.Making.Count > 0 || b.Kind == UnitKind.Depot)) Overtime(b); } break;
+                case PlanAct.AllOut: ordered = ~0; s.States[i] = AllOut(team); break;
                 case PlanAct.March: case PlanAct.Raid: case PlanAct.BringHome: if ((ordered & 1 << l.Squad) == 0) { ordered |= 1 << l.Squad; SendSquad(team, l); } break;
             }
         }
@@ -88,7 +92,7 @@ public sealed partial class World
     }
 
     /// <summary>Workers who ran away go back to their minerals once it is quiet there, whether or not a plan still runs.</summary>
-    void ComeBack(int team) { foreach (var u in Units) if (u.Team == team && u.Hiding && NearestSeen(u, 11, null, true) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; } }
+    void ComeBack(int team) { foreach (var u in Units) if (u.Team == team && u.Hiding && Danger(u, 11) == null && (u.Node < 0 || !_seen[team].Any(e => e.Kind.IsSoldier() && Vector2.Distance(e.Pos, MineralNodes[u.Node]) < 9))) { u.Hiding = false; u.Order = default; u.Job = 1; } }
 
     /// <summary>In front of the only depot, or between all of them, a little toward the enemy.</summary>
     Vector2 Post(int team)
@@ -137,12 +141,14 @@ public sealed partial class World
         w.Scouting = true; return LineState.Active;
     }
 
+    /// <summary>The nearest enemy a worker should run from. Another worker is none, even if he stands in front of the soldiers.</summary>
+    Unit? Danger(Unit w, float within) { Unit? best = null; foreach (var e in _seen[w.Team]) if (e.Alive && e.Kind != UnitKind.Worker && e.S.Threat >= .3f && Gap(w, e) is var d && d < within) { within = d; best = e; } return best; }
     /// <summary>Workers with an enemy close by drop everything and run to the farthest corner of home.</summary>
     void Hide(int team)
     {
         foreach (var w in Units)
         {
-            if (w.Team != team || w.Kind != UnitKind.Worker || w.Hiding || w.Order.Kind != OrderKind.Idle || (w.Job >= 4 && w.ByHand)) continue; var foe = NearestSeen(w, 7, null, true); if (foe == null || foe.Kind == UnitKind.Worker) continue;
+            if (w.Team != team || w.Kind != UnitKind.Worker || w.Hiding || w.Mission != null || w.Order.Kind != OrderKind.Idle || (w.Job >= 4 && w.ByHand)) continue; if (Danger(w, 7) is not { } foe) continue;
             Unit? safe = null; foreach (var d in Units) if (d.Team == team && d.Kind == UnitKind.Depot && d.Ready && Vector2.Distance(d.Pos, foe.Pos) > 14 && (safe == null || Vector2.Distance(d.Pos, w.Pos) < Vector2.Distance(safe.Pos, w.Pos))) safe = d;
             var to = safe?.Pos ?? w.Pos + Away(w) * 9; if (w.Job >= 4) Drop(w); w.Job = 0; w.Hiding = true; w.Order = new() { Kind = OrderKind.Move, Point = Map.PushOut(to, w.S.Radius) };
         }
@@ -175,11 +181,12 @@ public sealed partial class World
     /// <summary>Squads that are out keep going: wait for the slow ones on the way, and find the next thing to break once there.</summary>
     void KeepMarching(int team)
     {
-        foreach (var g in Units.Where(u => u.Team == team && u.Mission != null).GroupBy(u => (u.Squad, u.Mission)).ToList())
+        foreach (var g in Units.Where(u => u.Team == team && u.Mission != null).GroupBy(u => (u.Squad, u.Mission, u.Wave)).ToList())
         {
             var all = g.ToList(); var mid = all.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / all.Count; var to = g.Key.Mission == PlanAct.Raid ? RaidSpot(team, mid) : MarchSpot(team, mid);
             bool busy = all.Any(u => NearestSeen(u, 9) != null); float far = 0; foreach (var u in all) far = MathF.Max(far, Vector2.Distance(u.Pos, mid));
-            if (!busy && far > 5 + MathF.Sqrt(all.Count)) { var slow = all.OrderByDescending(u => Vector2.Distance(u.Pos, to)).ThenBy(u => u.Id).First(); var ahead = all.Where(u => Vector2.Distance(u.Pos, to) < Vector2.Distance(slow.Pos, to) - 6).ToList(); if (ahead.Count > 0) { foreach (var u in ahead) { u.Order = default; u.Queue.Clear(); } all = all.Except(ahead).ToList(); } }
+            foreach (var u in all) { float d = Vector2.Distance(u.Pos, to); if (d < u.Closest - 1 || Vector2.Distance(u.ClosestTo, to) > 3) { u.Closest = d; u.ClosestTo = to; u.CloserAt = Tick; } }
+            if (!busy && far > 5 + MathF.Sqrt(all.Count) && all.Where(u => Tick - u.CloserAt < 12 * Rate).OrderByDescending(u => Vector2.Distance(u.Pos, to)).ThenBy(u => u.Id).FirstOrDefault() is { } slow) { var ahead = all.Where(u => Vector2.Distance(u.Pos, to) < Vector2.Distance(slow.Pos, to) - 6).ToList(); if (ahead.Count > 0) { foreach (var u in ahead) { u.Order = default; u.Queue.Clear(); } all = all.Except(ahead).ToList(); } }
             var go = all.Where(u => u.Order.Kind == OrderKind.Idle ? NearestSeen(u, 7) == null || busy && u.Fire == null : Vector2.Distance(u.Order.Point, to) > 6 && !busy).Select(u => u.Id).ToArray(); if (go.Length > 0) Apply(new(team, OrderKind.Attack, go, to));
         }
     }

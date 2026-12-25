@@ -231,3 +231,8 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Package strip** (code: `PackageStrip`, read by `PackageRuns`): the coloured bars under the timeline of a replay, one for every squad. The colour is that of the package's key.
 - **Rail**: the wooden edge of the table, with brass at its corners. In a fight the panels at the bottom of the screen are set into a piece of it (`TableRail`).
 - **Landmark**: the one big thing on the ground of a campaign fight that tells its field from the others, such as the fallen tree in Overrun. Only a picture: nobody has to walk around it.
+- **Everybody marches**: the last thing an enemy's plan does in a skirmish. From then on all its soldiers go for the nearest base, in groups, and nobody comes home to defend; from 13:30, or when it can train nobody else, its workers go too. In the code: `PlanAct.AllOut`, in `sim/LastPush.cs`.
+- **Packed** (of a recording): frames older than half a minute, kept as what changed from one to the next. Nobody can tell from outside.
+- **Give up** (skirmish): what an enemy does once everybody it has is worth less than 30% of everybody you have, for 15 seconds. The numbers are under F10, group Base. In the code: `PlanAct.GiveUp`, `World.Beaten`.
+- **Helpless** (in the code): a side that has nobody who can fight, nobody on the way and no money for a worker. It has lost, whatever still stands.
+- **Hit back** (in the code, `sim/HitBack.cs`): workers of an enemy leave the minerals to fight for their base, if together they are stronger than whoever attacks it.

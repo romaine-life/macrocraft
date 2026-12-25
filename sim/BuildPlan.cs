@@ -1,9 +1,9 @@
 using System.Numerics; using System.Text.Json; using System.Text.Json.Serialization;
 namespace Macrocraft.Sim;
 
-public enum PlanCond { Minerals, After, Before, Have, HaveFewer, Seen, UnderAttack, Quiet, Waiting, FewLeft, Stronger, Dry, BeatenOff, Crowded, Outnumbered }
-/// <summary>From March on, orders move whole squads. Only the enemy's plans have those: the player's army answers to the player.</summary>
-public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, Scout, March, Raid, BringHome, Overtime, Captain }
+public enum PlanCond { Minerals, After, Before, Have, HaveFewer, Seen, UnderAttack, Quiet, Waiting, FewLeft, Stronger, Dry, BeatenOff, Crowded, Outnumbered, Mobbed }
+/// <summary>From March on, lines do for an enemy what a player does by hand. Only the enemy's plans have those: the player's army answers to the player.</summary>
+public enum PlanAct { Train, Build, Learn, SendNew, HideWorkers, Scout, March, Raid, BringHome, Overtime, Captain, AllOut, HitBack, GiveUp }
 public enum Place { NearHome, Front, AtMinerals, Spot }
 /// <summary>A side can learn one of these and never another.</summary>
 public enum Doctrine { LongBarrels, HeavyPlates, QuickLoaders }
@@ -85,6 +85,7 @@ public static class PlanText
         [PlanCond.HaveFewer] = new("we have fewer than {v} {ts}", "Counts the ones that are finished.", 1, 60, 1, 6),
         [PlanCond.Seen] = new("we have seen {v} or more enemy {ts}", "You have to have looked. Scouting pays.", 1, 40, 1, 1),
         [PlanCond.UnderAttack] = new("our base is under attack", "Enemy soldiers in sight of our buildings.", 0, 0),
+        [PlanCond.Mobbed] = new("their workers attack us", "Enemy workers who came to fight, and not one who only looks around.", 0, 0),
         [PlanCond.Quiet] = new("our base is not under attack", "No enemy soldiers in sight of our buildings.", 0, 0),
         [PlanCond.Waiting] = new("{v} or more of the squad are waiting at home", "", 1, 60, 1, 8),
         [PlanCond.FewLeft] = new("fewer than {v} of the squad are left out there", "", 1, 60, 1, 4),
@@ -107,6 +108,9 @@ public static class PlanText
         [PlanAct.BringHome] = new("squad {s} comes home to defend", "", 0, 0),
         [PlanAct.Overtime] = new("every building works overtime, once every {n} seconds", "", 10, 300, 5, 60),
         [PlanAct.Captain] = new("a captain with a flag leads squad {s} whenever it marches", "", 0, 0),
+        [PlanAct.AllOut] = new("everybody marches on their nearest base, and nobody comes home", "", 0, 0),
+        [PlanAct.HitBack] = new("workers fight for the base when there are enough of them", "", 0, 0),
+        [PlanAct.GiveUp] = new("give up once hardly anybody is left", "", 0, 0),
     };
     public static string Name(Doctrine d) => d switch { Doctrine.LongBarrels => "Long barrels", Doctrine.HeavyPlates => "Heavy plates", _ => "Fast reload" };
     public static string Help(Doctrine d, Tuning t) => d switch { Doctrine.LongBarrels => $"Rifles reach {Num(t.LongBarrels)} farther.", Doctrine.HeavyPlates => $"Brawlers and shieldbearers have {t.HeavyPlates * 100:0}% more health.", _ => $"Lobbers reload {t.QuickLoaders * 100:0}% faster." };
@@ -121,6 +125,16 @@ public static class PlanText
     /// <summary>The building a line cannot do without.</summary>
     static string Lacks(PlanLine l) => l.Do == PlanAct.Learn || World.Trainable.SkipWhile(k => k != UnitKind.Lobber).Contains(l.Make) ? "a workshop" : l.Do == PlanAct.Build || l.Make != UnitKind.Worker ? "a barracks" : "a depot";
     public static string Say(LineState s, PlanLine l) => s switch { LineState.Off => "off", LineState.NotYet => "not yet", LineState.Done => "done", LineState.Saving => "saving up", LineState.Busy => "building is busy", LineState.NoBuilding => "needs " + Lacks(l), LineState.Full => "needs another depot", LineState.Active => "on it", LineState.NoPlace => "no good place left", LineState.NoWorker => "no worker is free", _ => "waiting its turn" };
+    /// <summary>What a plan does about somebody who trains brawlers this early, for the moment a scout reports them. Null if it does nothing about it.</summary>
+    public static string? Answer(BuildPlan p)
+    {
+        var what = new List<string>(); foreach (var l in p.Lines) if (l.On && l.Do is PlanAct.Train or PlanAct.Build && l.When.Any(w => w.Kind == PlanCond.Seen && (w.Type ?? UnitKind.Brawler) == UnitKind.Brawler)) { string s = l.Do == PlanAct.Build ? Kind(l.Make) : Kinds(l.Make); if (!what.Contains(s)) what.Add(s); }
+        if (what.Count > 0) return "Your plan answers with " + (what.Count == 1 ? what[0] : string.Join(", ", what[..^1]) + " and " + what[^1]) + ".";
+        // Or it was going to have soldiers before it grows anyway.
+        int First(Func<PlanLine, bool> f) { int i = p.Lines.FindIndex(l => l.On && l.When.Count == 0 && f(l)); return i < 0 ? 999 : i; }
+        int grows = First(l => l.Do == PlanAct.Build && l.Make == UnitKind.Depot); if (First(l => l.Do == PlanAct.Train && l.Make.IsSoldier()) >= grows) return null;
+        return First(l => l.Do == PlanAct.Build && l.Make == UnitKind.Tower) < grows ? "Your plan has a tower and soldiers coming." : "Your plan has soldiers coming.";
+    }
     /// <summary>What a player does by hand. Only an enemy's plan has these lines.</summary>
     public static bool IsArmyOrder(PlanAct a) => a >= PlanAct.March;
 }

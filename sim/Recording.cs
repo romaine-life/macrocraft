@@ -11,7 +11,7 @@ public struct ShellFrame { public Vector2 Src, Impact, VictimAt; public int Team
 /// <summary>Everything needed to draw one instant of a fight. The live game and the replay both draw from these.</summary>
 public sealed partial class Frame
 {
-    public int Tick; public UnitFrame[] Units = []; public ShellFrame[] Shells = []; public Ev[] Events = []; public int Winner = -1;
+    public int Tick; public ShellFrame[] Shells = []; public Ev[] Events = []; public int Winner = -1;
     /// <summary>Total fighting strength left on each side, counting units that got away.</summary>
     public float Strength0, Strength1;
     public bool[] Seen = []; public float Minerals;
@@ -39,10 +39,9 @@ public sealed partial class Frame
     }
 }
 
-public sealed class Recording
+public sealed partial class Recording
 {
     public readonly List<Frame> Frames = new();
-    public void Add(World w) => Frames.Add(Frame.Of(w));
 
     /// <summary>
     /// The frame where the fight turned: the last moment the losing side was still nearly as far ahead as it ever was,

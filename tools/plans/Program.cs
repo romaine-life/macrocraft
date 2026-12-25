@@ -8,7 +8,9 @@ Func<BuildPlan> Find(string n) => all.First(x => x.Name.StartsWith(n, StringComp
 // Make-believe people. The army lines stand in for their hands.
 var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
 BuildPlan Led(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
-var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => Led(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => Led(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => Led(p, Back(), Go(20)), 15), ("goes at once with 6, later with 16, overtime once a minute", p => Led(p, new PlanLine(PlanAct.March, Waiting(6), Early(300)) { Squad = 1 }, Back(), Go(16)), 1800) };
+var people = new (string Name, Func<BuildPlan, BuildPlan> Make, int Every)[] { ("sends 12 soldiers at a time, never looks back", p => Led(p, Go(12)), 0), ("defends, attacks with 16, overtime once a minute", p => Led(p, Back(), Go(16)), 1800), ("defends, attacks with 20, overtime whenever it can", p => Led(p, Back(), Go(20)), 15), ("goes at once with 6, later with 16, overtime once a minute", p => Led(p, new PlanLine(PlanAct.March, Waiting(6), Early(300)) { Squad = 1 }, Back(), Go(16)), 1800), ("stays at home until the game says to go", p => Led(p, Back()), 1800) };
+// They do what the game tells them: once it says that the big attack is broken, that nobody is left or that the last minerals are gone, they go with everything.
+void Listen(World w) { if (w.Tick % 30 == 0 && w.Bases[0].Plan is { } p && p.Lines[0].Do != PlanAct.AllOut && w.Finales().Any(f => f is not (Finale.Everything or Finale.TheirWorkers))) p.Lines.Insert(0, new(PlanAct.AllOut)); }
 // Somebody who looks: rifles hold the line against a hound, and step back from a ram. Everybody else keeps the package they came with.
 bool reads = args.Contains("read"); args = args.Where(x => x != "read").ToArray(); var stand = Packages.HoldTheLine(); var back = Packages.Kite();
 void Look(World w, int team)
@@ -24,6 +26,7 @@ void Packs(BuildPlan p, Func<UnitKind, Package?> f) { foreach (var l in p.Lines)
 var variants = new (string Name, Action<BuildPlan> Do)[]
 {
     ("as it is", _ => { }), ("no overtime", Rest), ("overtime 60", p => Often(p, 60)), ("overtime 90", p => Often(p, 90)), ("no captain", Plain), ("captain 4:00", p => { Plain(p); Flagged(p, 240); }),
+    ("usual packages", p => Packs(p, k => Packages.Usual(k, true))), ("no runners, harpooners or jammers", p => p.Lines.RemoveAll(l => l.Do is PlanAct.Train or PlanAct.SendNew && l.Make is UnitKind.Runner or UnitKind.Harpooner or UnitKind.Jammer)),
 };
 void Rest(BuildPlan p) => p.Lines.RemoveAll(l => l.Do == PlanAct.Overtime); void Plain(BuildPlan p) => p.Lines.RemoveAll(l => l.Do == PlanAct.Captain); void Often(BuildPlan p, int s) => p.Lines.First(l => l.Do == PlanAct.Overtime).UpTo = s;
 void Flagged(BuildPlan p, float after) => p.Lines.Add(new(PlanAct.Captain, After(after)) { Squad = 1 });
@@ -169,7 +172,21 @@ switch (args.FirstOrDefault())
         while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
         var clock = System.Diagnostics.Stopwatch.StartNew(); Story.Of(rec, w.T, w.Winner, w.Protect); Console.WriteLine($"working out how it went took {clock.ElapsedMilliseconds} ms"); return 0;
     }
-    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   stuck [runs]   memory"); return 1;
+    // "pairs 6 Greedy-General Greedy-Sergeant Greedy-General+1 Greedy-Sergeant": how often the first of each two wins.
+    case "pairs":
+    {
+        int n = int.Parse(args[1]); for (int i = 2; i + 1 < args.Length; i += 2) { var (won, mins, longest) = Play(n, Someone(args[i]), Someone(args[i + 1]), .1f, args[i].StartsWith("me") ? -people[args[i][2] - '1'].Every : 0); Console.WriteLine($"{args[i],-20} against {args[i + 1],-18} {won * 100 / n,3}%  ({mins:0.0}, longest {longest:0.0})"); }
+        return 0;
+    }
+    case "late":
+    {
+        // "late Rush-Sergeant Steady-Sergeant 1 900": who is where, and doing what, in a game that will not end.
+        var w = Skirmish.Versus(Someone(args[1])(), Someone(args[2])(), ulong.Parse(args[3]), .6f); var luck = new Random(int.Parse(args[3]) * 31 + 7); for (int t = 0; t < 2; t++) w.Minerals[t] += luck.Next(0, 6) * 10; while (w.Winner < 0 && w.Time < float.Parse(args[4])) w.Step();
+        Console.WriteLine($"{PlanText.Clock(w.Time)} winner {w.Winner}, all out {w.Bases[0].AllOut / World.Rate} and {w.Bases[1].AllOut / World.Rate}"); foreach (var u in w.Units.Where(u => u.Kind != UnitKind.Worker).OrderBy(u => u.Team).ThenBy(u => u.Kind)) Console.WriteLine($"{u.Team} {u.Kind,-12} hp {u.Hp:0} at {u.Pos.X:0.0},{u.Pos.Y:0.0} {u.Order.Kind} {u.Order.Point.X:0.0},{u.Order.Point.Y:0.0} {u.Mission} wave {u.Wave} fires {u.Fire != null}");
+        return 0;
+    }
+    case "fair": case "ladder": case "mirrors": case "people": case "tricks": return Whole.Report(args); case "trace": return Whole.Trace(args); case "quitting": return Whole.Quitting(args.Length > 1 ? int.Parse(args[1]) : 1);
+    default: Console.WriteLine("watch A B [seed]   table [runs] [level] [shake]   levels [runs] [shake]   packs [runs] [kind]   sets [runs]   hands [runs]   players [runs]   stuck [runs]   memory   late A B seed seconds\nfair|ladder|mirrors|people|tricks [runs] [only]: whether whole games are fair, how long they last, and what cheap tricks do"); return 1;
 }
 (int Won, float Mins, float Longest) Play(int n, Func<BuildPlan> a, Func<BuildPlan> b, float shake, int hands = 0, float pay = 0)
 {

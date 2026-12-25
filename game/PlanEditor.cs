@@ -41,7 +41,7 @@ public partial class PlanEditor : VBoxContainer
         }
         else row.AddChild(Ui.Label(P.Name, 36).Fill());
         row.AddChild(_undoBtn = new IconBtn(Glyph.Undo, "Undo", Undo, 38) { Disabled = _undo.Count == 0 }); row.AddChild(new IconBtn(Glyph.Copy, "Make a copy of this plan", () => { P = Copy(P!); _last = P.ToJson(); _undo.Clear(); Copied?.Invoke(P); Rebuild(); }, 38)); if (mine) row.AddChild(new IconBtn(Glyph.Trash, "Delete this plan", () => { var p = P!; Modal.Ask(this, $"Delete {p.Name}?", "This cannot be undone.", "Delete it", "Keep it", () => { Profile.Plans.Remove(p); Profile.Save(); Deleted?.Invoke(p); }); }, 38));
-        bool red = P.Lines.Any(l => PlanText.IsArmyOrder(l.Do)); _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy." + (red ? " The red lines move its army, so your copy goes without them." : ""), 17, Ui.Dim, true));
+        bool red = P.Lines.Any(l => PlanText.IsArmyOrder(l.Do)); _head.AddChild(Ui.Label(mine ? P.Note != "" ? P.Note : "Yours. Changes are saved as you make them." : P.Note + " Change anything and you get your own copy." + (red ? " What the red lines do is up to you, so your copy goes without them." : ""), 17, Ui.Dim, true));
         _lines.AddChild(Ui.Label("Read from the top, twice a second. The first line that is due gets the money. If there isn't enough yet, everything below it waits.", 17, Ui.Dim, true));
         // A change to somebody else's plan is made in the copy, where every line has the place it has here without the red ones.
         int at = 0, last = P.Lines.Count(l => !PlanText.IsArmyOrder(l.Do)) - 1; for (int i = 0; i < P.Lines.Count; i++) { var l = P.Lines[i]; var c = PlanText.IsArmyOrder(l.Do) ? Army(i + 1, l) : Card(mine ? i : at++, l, i + 1, mine ? P.Lines.Count - 1 : last); _cards.Add(c); _lines.AddChild(c); }
@@ -53,10 +53,10 @@ public partial class PlanEditor : VBoxContainer
     static PlanLine New(PlanAct a) => new(a) { Make = a == PlanAct.Build ? UnitKind.Barracks : UnitKind.Rifle, UpTo = a == PlanAct.Build ? 1 : 10 };
     static PlanWhen New(PlanCond c) => new(c, PlanText.Conds[c].Default);
 
-    /// <summary>A line that moves an enemy's army. There is nothing to change, since only enemies have those.</summary>
+    /// <summary>A line that does for an enemy what a player does by hand. There is nothing to change, since only enemies have those.</summary>
     static Control Army(int number, PlanLine l)
     {
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = "Only an enemy's plan moves its army. Yours answers to you." }; var st = Ui.Box(Ui.Raised, 8, 5, Ui.Theirs with { A = .8f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = "Only an enemy's plan does this. In your own games it is up to you." }; var st = Ui.Box(Ui.Raised, 8, 5, Ui.Theirs with { A = .8f }, 0); st.BorderWidthLeft = 5; box.AddThemeStyleboxOverride("panel", st);
         var row = new HBoxContainer(); box.AddChild(row); var num = Ui.Label($"{number}", 17, Ui.Theirs); num.CustomMinimumSize = new(26, 0); string s = PlanText.Describe(l); row.With(num, Ui.Label(s, 18, new("ffab8f"), true).Fill()); return box;
     }
 

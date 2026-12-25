@@ -10,6 +10,12 @@ public class BaseTests
     static int Count(World w, UnitKind k, int team = 0) => w.Units.Count(u => u.Team == team && u.Kind == k);
     static void Place(World w, UnitKind k) => w.Issue(new(0, OrderKind.Idle, [], w.FindSpot(k, 0, Macrocraft.Sim.Place.NearHome)!.Value, Build: k));
 
+    [Fact] public void ASideThatCanDoNothingAnyMoreHasLost()
+    {
+        World Alone(float money) { var w = Empty(money); foreach (var u in w.Units) if (u.Team == 0 && u.Kind == UnitKind.Worker) u.Hp = 0; return Run(w, 3); }
+        var gone = Alone(49); Assert.Equal(1, gone.Winner); Assert.True(gone.Has(UnitKind.Depot, 0)); Assert.Equal(-1, Alone(50).Winner); // enough for one more worker
+    }
+
     // ---- placing
 
     [Fact] public void ABuildingIsPaidForAtOnceAndPutUpByAWorker()
@@ -70,6 +76,38 @@ public class BaseTests
         w.Issue(new(0, OrderKind.Idle, [], Plan: Plan(new PlanLine(PlanAct.HideWorkers)), StandingOn: true)); for (int i = 0; i < 150; i++) { w.Step(); Assert.DoesNotContain(w.Units, u => u.Scouting); }
         // Another plan is another matter.
         var other = Plan(); other.Name = "Another"; w.Issue(new(0, OrderKind.Idle, [], Plan: other, StandingOn: true)); Run(w, 2); Assert.Equal(1, w.Units.Count(u => u.Scouting));
+    }
+
+    [Fact] public void WorkersRunFromSoldiersWhoeverStandsInFrontOfThem()
+    {
+        var w = Planned(0, new PlanLine(PlanAct.HideWorkers)); Run(w, 5); var at = Worker(w).Pos; var scout = w.Spawn(UnitKind.Worker, 1, at + new Vector2(1, 1)); var rifle = w.Spawn(UnitKind.Rifle, 1, at + new Vector2(4, 4)); rifle.Package = new() { Name = "Only stands" }; Run(w, 1.5f); Assert.Contains(w.Units, u => u.Hiding);
+        // The soldier has gone. That a worker of theirs still hangs around is no reason to stay away.
+        rifle.Hp = 0; for (int i = 0; i < 240; i++) { if (w.Get(scout.Id) != null && w.Units.FirstOrDefault(u => u.Hiding) is { } h) scout.Pos = scout.Prev = h.Pos + new Vector2(4, 0); w.Step(); } Assert.DoesNotContain(w.Units, u => u.Hiding);
+    }
+
+    // ---- nothing but workers
+
+    [Theory, MemberData(nameof(Enemies))] public void SixWorkersSentAcrossAtTheStartDoNotWin(Level l, Opening o)
+    {
+        // Everybody goes for their workers, then for whatever is left. New ones follow as soon as there is money.
+        var w = Skirmish.Make(l, o).Build(new Tuning(), 1); var them = w.Bases[1].Home; while (w.Winner < 0 && w.Time < 180)
+        {
+            w.Step(); if (w.Tick % 10 != 0) continue; if (w.Units.FirstOrDefault(u => u.Team == 0 && u.Kind == UnitKind.Depot) is { Making.Count: 0 } home && w.Minerals[0] >= 50) w.Issue(new(0, OrderKind.Idle, [home.Id], Train: UnitKind.Worker));
+            foreach (var u in w.Units.Where(u => u.Team == 0 && u.Kind == UnitKind.Worker).ToList())
+                if (Vector2.Distance(u.Pos, them) > 14) { if (u.Order.Kind != OrderKind.Move) w.Issue(new(0, OrderKind.Move, [u.Id], them)); }
+                else if (w.Units.Where(e => e.Team == 1).MinBy(e => Vector2.Distance(e.Pos, u.Pos) + (e.S.Building ? 99 : 0)) is { } prey && u.Order.Target != prey.Id) w.Issue(new(0, OrderKind.AttackUnit, [u.Id], prey.Pos, prey.Id));
+        }
+        if (w.Winner != 1) { Assert.NotEqual(0, w.Winner); Assert.True(w.CountOf(UnitKind.Worker, 1) >= 5, $"{w.CountOf(UnitKind.Worker, 1)} workers left"); } // Whoever has nobody left after this has lost already.
+    }
+    [Fact] public void WorkersWhoOnlyRunAboutInTheirBaseKeepNobodyBusy()
+    {
+        var w = Skirmish.Make(Level.Recruit, Opening.Greedy).Build(new Tuning(), 1); var at = w.Bases[1].Home; var us = Enumerable.Range(0, 2).Select(i => w.Spawn(UnitKind.Worker, 0, at + new Vector2(-6, i))).ToList();
+        for (int i = 0; i < 600; i++) { if (i % 60 == 0) w.Issue(new(0, OrderKind.Move, us.Select(u => u.Id).ToArray(), at + new Vector2(i % 120 == 0 ? -6 : -3, 6))); w.Step(); Assert.DoesNotContain(w.Units, u => u.Fending); }
+        // Three get chased, but only until it turns out that they do nothing.
+        us.Add(w.Spawn(UnitKind.Worker, 0, at + new Vector2(-6, 6))); Run(w, 2); Assert.Contains(w.Units, u => u.Fending); for (int i = 0; i < 900; i++) { if (i % 60 == 0) w.Issue(new(0, OrderKind.Move, us.Select(u => u.Id).ToArray(), at + new Vector2(i % 120 == 0 ? -6 : -3, 6))); w.Step(); if (i > 300) Assert.DoesNotContain(w.Units, u => u.Fending); } w.Units.First(u => u.Id == us[2].Id).Hp = 0; us.RemoveAt(2);
+        // One blow, and somebody comes. Once the two are gone, everybody goes back to work.
+        w.Issue(new(0, OrderKind.AttackUnit, us.Select(u => u.Id).ToArray(), at, w.Units.First(u => u.Team == 1 && u.Kind == UnitKind.Worker).Id)); Run(w, 12); Assert.Contains(w.Units, u => u.Fending); Assert.True(w.UnderAttack(1)); Run(w, 40);
+        Assert.DoesNotContain(w.Units, u => us.Contains(u)); Assert.DoesNotContain(w.Units, u => u.Fending); Assert.All(w.Units.Where(u => u.Team == 1 && u.Kind == UnitKind.Worker), u => Assert.True(u.Job > 0));
     }
 
     // ---- towers at the enemy's door

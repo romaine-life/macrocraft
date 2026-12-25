@@ -31,6 +31,10 @@ public sealed partial class Unit
     public bool Chosen;
     /// <summary>The squad a build plan put it in, and whether that squad's orders have it out fighting.</summary>
     public int Squad; public PlanAct? Mission;
+    /// <summary>Which of the last attacks it belongs to, counted by when they set out, so that the first does not wait for the next.</summary>
+    public int Wave;
+    /// <summary>How near it has come to where its squad is going, and when it last came nearer. Nobody waits for somebody who is stuck.</summary>
+    public float Closest; public int CloserAt; public Vector2 ClosestTo;
 }
 
 /// <summary>A building that has been paid for but not started: a worker is on its way, or has something else to do first.</summary>
@@ -51,8 +55,14 @@ public sealed class Side
     public int DangerTick = -99999; public Vector2 Danger; public int[] LookedAt = [];
     /// <summary>When a worker last left to look at the enemy, and when one last got there.</summary>
     public int ScoutLeft = -99999, ScoutSaw = -99999;
+    /// <summary>When it first sent everyone it had, and when the workers went after them. Below zero: not yet. And the most who were ever out there at once since then.</summary>
+    public int AllOut = -1, WorkersOut = -1, Sent;
     /// <summary>When a plan last called overtime.</summary>
     public int OvertimeTick = -99999;
+    /// <summary>Whether it gave up, and since when it has been far enough behind to do so.</summary>
+    public bool GaveUp; public int BeatenSince = -1;
+    /// <summary>When a crowd of their workers was last in the base, and when it came.</summary>
+    public int CrowdAt = -99999, CrowdCame = -99999;
     /// <summary>For the summary at the end.</summary>
     public float Mined, Spent; public int WorkersLost, SoldiersLost, UnitsMade;
     /// <summary>Whether new soldiers start with a package that suits them when nobody chose one.</summary>
@@ -209,7 +219,7 @@ public sealed partial class World
         if (!FullBase || !Buildings.Contains(k) || Minerals[w.Team] < T[k].Cost || !CanPlace(k, w.Team, at)) return false;
         if (k == UnitKind.Workshop && !Has(UnitKind.Barracks, w.Team)) return false; bool waits = ToDo(w) > 0 && (after || w.Job >= 4); if (!waits) Drop(w);
         Pay(w.Team, T[k].Cost); var p = new Plot { Id = ++_plots, Team = w.Team, Worker = w.Id, Kind = k, Pos = at, Paid = T[k].Cost }; Bases[w.Team].Plots.Add(p); w.ByHand = byHand; if (waits) { w.Queue.Add(new() { Kind = OrderKind.Build, Target = p.Id, Point = at, Spot = at, Group = _nextGroup++ }); return true; }
-        w.Plot = p; w.Order = default; w.Queue.Clear(); w.Job = 4; w.Hiding = w.Scouting = false; return true;
+        w.Plot = p; w.Order = default; w.Queue.Clear(); w.Job = 4; w.Hiding = w.Scouting = w.Fending = false; return true;
     }
     int _plots;
     /// <summary>How much a worker has to do before it could begin with something new. Mining can wait, and so can running away.</summary>
@@ -285,6 +295,7 @@ public sealed partial class World
             var u = Units[i];
             if (u.S.Building) { if (u.Alive) Produce(u); }
             else if (u.Job != 0) Work(u);
+            else if (u.Fending) { if (u.Order.Kind == OrderKind.Idle) { u.Fending = false; u.Job = 1; } }
             else if (u.Scouting) { if (u.Order.Kind == OrderKind.Idle) { u.Scouting = false; u.Job = 1; } else if (u.Queue.Count == 1 && Bases[u.Team].ScoutSaw < Bases[u.Team].ScoutLeft) Bases[u.Team].ScoutSaw = Tick; }
             else if (u.Plot != null || u.Site != 0) Drop(u);
         }
@@ -393,12 +404,12 @@ public sealed partial class World
         if (site.Ready) { Next(u); Events.Add(new(EvKind.Built, site.Pos, site.Pos, site.Id, site.Team, 0)); }
     }
 
-    /// <summary>With a full base, a side lives as long as one finished depot does.</summary>
+    /// <summary>With a full base, a side lives as long as one finished depot does, as long as there is anything it can still do, and as long as it does not give up.</summary>
     void JudgeBases()
     {
-        bool a = Has(UnitKind.Depot, 0), b = Has(UnitKind.Depot, 1);
-        if (!a) Winner = 1; else if (!b) Winner = 0;
-        else if (TimeLimit > 0 && Time >= TimeLimit) { float w0 = 0, w1 = 0; foreach (var u in Units) if (u.Team == 0) w0 += u.S.Cost; else w1 += u.S.Cost; Winner = w0 > w1 ? 0 : 1; }
+        if (!Has(UnitKind.Depot, 0)) Winner = 1; else if (!Has(UnitKind.Depot, 1)) Winner = 0; else if (Bases[1].GaveUp) Winner = 0; else if (Bases[0].GaveUp) Winner = 1;
+        else if (Tick % Rate == 0 && (Helpless(0), Helpless(1)) is (true, _) or (_, true)) Winner = !Helpless(1) || Helpless(0) && Worth(1) >= Worth(0) ? 1 : 0;
+        else if (TimeLimit > 0 && Time >= TimeLimit) Winner = Worth(0) > Worth(1) ? 0 : 1;
     }
 }
 
