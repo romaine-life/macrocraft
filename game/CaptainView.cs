@@ -95,7 +95,7 @@ public partial class BattleView
             var now = new Rect2(new Vector2(at.X, at.Y + f.Lift * step) - half - new Vector2(7, 7), half * 2 + new Vector2(14, 14)); bool hides = false; if (!f.Horn) foreach (var v in _views.Values) if (v.M.Root.Visible && v.F.Id != id && now.HasPoint(Px(v.At + new Vector3(0, .65f, 0)).P)) { hides = true; break; }
             f.Thin = Mathf.Lerp(f.Thin, hides ? 1 : 0, 1 - MathF.Exp(-dt * (hides ? 8 : 4)));
             var him = Px(f.Position + new Vector3(0, .65f, 0)).P; f.Away = MathF.Abs(him.X) > view.X / 2 || him.Y > view.Y / 2 || him.Y < 160 - view.Y / 2; f.Size = MathF.Min(1, view.Y * .185f / (f.Wide * k));
-            if (f.Horn) { var (g, gk) = Px(f.Ghost); var stay = new Vector2(Math.Clamp(g.X, 80 - view.X / 2, view.X / 2 - 80), Math.Clamp(g.Y, 210 - view.Y / 2, view.Y / 2 - 100)); f.Nudge = (cam.Basis.X * (stay.X - g.X) + cam.Basis.Y * (stay.Y - g.Y)) / gk; }
+            if (f.Horn) { var (g, gk) = Px(f.Ghost); var most = new Vector2(MathF.Max(0, view.X / 2 - 80), MathF.Max(0, view.Y / 2 - 100)); var stay = g.Clamp(new(-most.X, MathF.Min(0, 210 - view.Y / 2)), most); /* Not under the panels. The small picture on the result has no room for that. */ f.Nudge = (cam.Basis.X * (stay.X - g.X) + cam.Basis.Y * (stay.Y - g.Y)) / gk; }
         }
     }
 
