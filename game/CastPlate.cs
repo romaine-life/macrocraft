@@ -35,6 +35,7 @@ public partial class CastPlate : Control
         // The reason for the result comes first. They wait until it is there, because it is what they talk about, and then a moment longer.
         if (!_chosen && !_b.Asking) { _chosen = true; _line = _facts is { } f ? Cast.After(_in!.Value.Part, f.Because(_b.Story.Cause), _big, Profile.I.CastSaid) : null; }
         if (_line == null || _b.Replaying) { if (_plate != null) _plate.Visible = false; return; }
+        if (_b.Visited) return; // They are standing at the table themselves.
         if (_card == null || !IsInstanceValid(_card) || _card.IsQueuedForDeletion()) _card = Result(GetParent()); if (_card == null) return;
         // Never before the result itself, which may still be on its way in from the side.
         if (_card.GetGlobalRect().End.X <= Size.X + 2) _shown += dt; Beside(Math.Clamp((float)(_shown - .7) / .35f, 0, 1));

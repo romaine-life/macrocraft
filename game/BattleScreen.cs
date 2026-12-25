@@ -53,7 +53,7 @@ public partial class BattleScreen : Node3D
         Sel.UnionWith(Groups[Groups.Keys.OrderBy(g => (g + 9) % 10).FirstOrDefault(g => World.Units.Any(u => u.Kind.IsSoldier() && Groups[g].Contains(u.Id)), 1)]); Look(); // the first squad there is, with 0 as the tenth
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
-        FindMouse(); _cameWith = new[] { Key.Enter, Key.KpEnter, Key.Space }.Where(Input.IsKeyPressed).ToArray(); if (Again) Begin();
+        FindMouse(); _cameWith = new[] { Key.Enter, Key.KpEnter, Key.Space }.Where(Input.IsKeyPressed).ToArray(); Invite(); if (Again) Begin();
     }
     public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
@@ -156,7 +156,7 @@ public partial class BattleScreen : Node3D
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { Profile.Count(this, won); if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else _firstLoss = Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
-        LookForChance(); Settle(); Ask(); _hud.ShowEnd(won);
+        LookForChance(); Settle(); Ask(); _hud.ShowEnd(won); if (won && TookOverAt == null && !Trying) Farewell();
     }
     /// <summary>Escape on the result goes back to where the fight was chosen. A press meant for the fight that has just ended, or for its last blow, does not count.</summary>
     public void Back() { if (!Told || Time.GetTicksMsec() - _toldAt < 700) return; if (Home is { } home) home(); else Main.I.Leave(); }

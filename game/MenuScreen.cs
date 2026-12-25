@@ -91,7 +91,7 @@ public partial class MenuScreen : Control
 
     void Choose(Scenario s)
     {
-        bool same = _pick == s && _words.GetChildCount() > 0; _pick = s; if (_back != null && s != _back.Warm) _back.On = false; _stage.Show(_cover.Fight = Back ? _back!.Shown : s); Light(); if (same) return;
+        bool same = _pick == s && _words.GetChildCount() > 0; _pick = s; if (_back != null && s != _back.Warm) _back.On = false; _stage.Show(_cover.Fight = Back ? _back!.Shown : s); Light(); if (same) return; BattleScreen.Coming(s);
         int i = Index(s); bool won = Won(s), lost = Profile.I.LostTo.Contains(s.Id), fresh = MenuText.NewPlayer && i == 0; _words.Clear(); void Space(float h) => _words.AddChild(new Control { CustomMinimumSize = new(0, h) });
         var (state, tint) = !Open(i) ? ("Locked", MenuParts.Shut) : Back ? ("Welcome back", Ui.Accent) : won ? ("Won", Ui.Good) : fresh ? ("Start here", Ui.Accent) : i == _next ? (lost ? "Try again" : "Next fight", Ui.Accent) : Profile.Left(s) ? ("Still open", Ui.Accent) : lost ? ("Not won yet", Ui.Bad) : ("Not fought yet", Ui.Dim);
         _words.AddChild(new HBoxContainer().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"Fight {i + 1} of {Campaign.All.Count}", 17, Ui.Dim))); Space(4); float wide = Across(3) - 56; _words.AddChild(Ui.Label(s.Title, MenuParts.Fit(Ui.Heading, s.Title, wide, 46)));

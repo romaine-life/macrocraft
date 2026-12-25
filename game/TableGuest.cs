@@ -5,7 +5,7 @@ namespace Macrocraft.Game;
 /// <summary>
 /// Whoever you are up against, standing on the far side of the table. A fight against them opens low over your own miniatures, with them in the dark beyond the table,
 /// lit from behind, and a line of theirs. Then the view rises to where you play. After the last blow they lean in over the table if they won, and back into the dark if you did.
-/// <para>To put somebody there: <see cref="Expect"/> when it is known who comes, <see cref="Meet"/> at the end of a fight's _Ready, and <see cref="After"/> once it is decided.</para>
+/// <para>To put somebody there: <see cref="Expect"/> when it is known who comes, <see cref="Meet"/> at the end of a fight's _Ready, and <see cref="After"/> once it is decided. The commanders of the campaign come through CampaignGuest.cs.</para>
 /// </summary>
 public partial class TableGuest : Node3D
 {
@@ -57,10 +57,20 @@ public partial class TableGuest : Node3D
     {
         if (!Wanted || b.Again) return null; Expect(who); var g = new TableGuest(b, who, line, round != "" && round == _met); _met = round; b.View.AddChild(g); return g;
     }
+    /// <summary>The same for a commander of the campaign, whose line stands in the briefing as well and need not linger. This happens once in a whole campaign, so if the player was quicker than the figure, the page waits for it a moment.</summary>
+    public static TableGuest? Introduce(BattleScreen b, string who, string line)
+    {
+        if (!Wanted || b.Again) return null; Expect(who); try { _making?.Wait(1500); } catch (AggregateException) { return null; } var g = new TableGuest(b, who, line, _met == who) { _brief = true }; _met = who; b.View.AddChild(g); return g;
+    }
+    /// <summary>Somebody who may turn up once this fight is decided, and until then is not there. Even in a retry, because that is where most fights are won.</summary>
+    public static TableGuest? StandBy(BattleScreen b, string who) { if (!Wanted) return null; Expect(who); var g = new TableGuest(b, who, "", true) { _brief = true }; b.View.AddChild(g); return g; }
+    bool _brief;
+    /// <summary>They are at the table after a fight, or about to be.</summary>
+    public bool Here => _part is Part.Waiting or Part.Staying;
     static string _met = ""; readonly bool _seen;
     TableGuest(BattleScreen b, string who, string line, bool seen) { _b = b; _who = who; _line = line; _seen = seen; _tint = RivalPicture.Tint(who); }
 
-    public override void _Ready() { SetProcessInput(false); if (Build() && !_seen) Open(); }
+    public override void _Ready() { SetProcessInput(false); if (!Build()) return; if (_seen) Light(0, 0); else Open(); }
     public override void _ExitTree() { if (View != null && IsInstanceValid(View)) View.Steer = null; }
 
     // ------------------------------------------------------------------ the figure and its light
@@ -239,7 +249,7 @@ public partial class TableGuest : Node3D
         if (_part is Part.Waiting or Part.Staying && (_b.Replaying || !_b.Over)) { Leave(); return; } if (_part == Part.Waiting) { if (_b.LastBlow) _t = 0; else if (_t > .3f) Fall(); return; } // The last blow is seen out first.
         // Whoever moves the view wants to see the table.
         if (_part == Part.Staying) { if (_won == false && _t > 1.3f && View.Focus.DistanceTo(_left) > .4f) { _won = null; _t = 1.25f; } _left = View.Focus; Stay(_t, (float)Math.Min(d, .05)); return; }
-        if (_b.Started) { Close(); return; } if (_part == Part.Opening && _t >= Hold) { _part = Part.Rising; _t = 0; } if (_part == Part.Rising && _t >= Rise) { Close(); Echo(); return; } if (_part is Part.Opening or Part.Rising) Show_(_t);
+        if (_b.Started) { Close(); return; } if (_part == Part.Opening && _t >= Hold) { _part = Part.Rising; _t = 0; } if (_part == Part.Rising && _t >= Rise) { Close(); if (!_brief) Echo(); return; } if (_part is Part.Opening or Part.Rising) Show_(_t);
     }
 
     /// <summary>Any key or click ends the opening at once. An order given with a key still counts; a click cannot, because nobody could have aimed it.</summary>

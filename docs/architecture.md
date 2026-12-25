@@ -36,7 +36,7 @@
 
 - What a fight is: `sim/Scenario.cs` (map, squads, goal, what the player is given), `sim/Objectives.cs` (goals besides killing everyone, and the one line on screen), `sim/Gates.cs` (gates, squads that have one behind them, the clock), `sim/Waves.cs` (which wave this is, what the player may know about the next, and how much of the bar is still to come), `sim/TableTop.cs` (how the table looks).
 - Where they are: `sim/Campaign.cs` (the twelve), `sim/Challenges.cs` (the harder fights), `sim/Drills.cs` with `AbilityDrills.cs` and `CaptainDrills.cs`, `sim/GroundGuide.cs` (the four small ones in the field guide). The worked answers are in `tests/Solutions.cs` and `tests/ChallengeSolutions.cs`.
-- The commanders of the campaign: `sim/Cast.cs` (who commands which part, every line they say, and what they can tell from the field at the end), `game/CastPlate.cs` (their plate under the briefing and beside the result), `game/CastBadge.cs` (their face on the main menu). To change what they say, change only the first file.
+- The commanders of the campaign: `sim/Cast.cs` (who commands which part, every line they say, and what they can tell from the field at the end), `game/CastPlate.cs` (their plate under the briefing and beside the result), `game/CastBadge.cs` (their face on the main menu), `game/CampaignGuest.cs` (when they stand at the table themselves: at the first fight of their part, and once their last one is won). To change what they say, change only the first file.
 
 **Giving a fight a goal.** Set fields on the `Scenario`; the goal line, the marks, the end card and the simulated player follow by themselves.
 

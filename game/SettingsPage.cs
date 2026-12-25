@@ -35,7 +35,7 @@ public partial class SettingsPage : Sheet
         b.AddChild(Slide("Scroll speed", () => "How fast the view moves.", () => S.Scroll, x => S.Scroll = x, Usual.Scroll, .4f, 2)); b.AddChild(Flip("Scroll at the edge", () => "When the mouse touches the side.", () => Profile.I.EdgeScroll, x => Profile.I.EdgeScroll = x, true));
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
         b.AddChild(Flip("Hold a number to borrow a squad", () => S.Visits ? "Let go, and your old squad is back." : "Off. A number picks for good.", () => S.Visits, x => S.Visits = x, Usual.Visits));
-        b.AddChild(Flip("Rivals at the table", () => "They face you before a round and after it.", () => S.Guest, x => S.Guest = x, Usual.Guest));
+        b.AddChild(Flip("Rivals at the table", () => "They come to the table before and after a fight.", () => S.Guest, x => S.Guest = x, Usual.Guest));
         var keys = Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()), 17); keys.CustomMinimumSize = new(Knob, 0); b.AddChild(Row("Keys", () => "Every key can be a different one.", keys, null, null));
 
         _reset = Ui.Btn("Put everything back to normal", Reset, 17); _reset.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; page.AddChild(new HBoxContainer().With(_reset, new Control().Fill(), MenuParts.Go(Close, 230, 54, () => ("Done", "Esc", true, 0)).Also(b => b.SetMeta("says", "Done")))); Show_(); PageTurn.In(root);
