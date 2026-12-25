@@ -32,7 +32,7 @@ public class LastChanceTests
     static Scenario Find(string id) => id switch
     {
         "abilities" => new() { Width = 60, Height = 40, TimeLimit = 60, Squads = { new(0, UnitKind.Harpooner, 3, 14, 20) { Group = 1 }, new(0, UnitKind.Medic, 3, 12, 24) { Group = 2 }, new(0, UnitKind.Keg, 4, 16, 16) { Group = 3 }, new(1, UnitKind.Harpooner, 3, 40, 20) { Attack = new(14, 20), Package = Packages.Chaser() }, new(1, UnitKind.Jammer, 2, 42, 22) { Attack = new(14, 20) }, new(1, UnitKind.Lobber, 3, 44, 18) { Attack = new(14, 20), Package = Packages.Behind() } } },
-        "skirmish" => Skirmish.Make(Level.Captain, Opening.Rush),
+        "skirmish" => Skirmish.Make(Level.Sergeant, Opening.Rush),
         _ => Campaign.All.Concat(Challenges.All).First(s => s.Id == id),
     };
 

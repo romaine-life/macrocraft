@@ -14,9 +14,16 @@ public sealed partial class Profile
     public static List<BuildPlan> Plans = new(); static List<string> _unreadPlans = new(); public static readonly List<BuildPlan> ShippedPlans = Skirmish.ForPlayer();
     static void LoadPlans()
     {
+        RenameLevels();
         // A plan that cannot be read is kept in the save as it is, never thrown away.
         Plans = new(); _unreadPlans = new(); foreach (string s in I.PlanJson) try { Plans.Add(BuildPlan.FromJson(s)); } catch (JsonException) { _unreadPlans.Add(s); }
         if (_unreadPlans.Count > 0) GD.PushWarning($"{_unreadPlans.Count} saved build plans could not be read. They are kept in the save.");
+    }
+    /// <summary>Progress from before the middle kind of enemy got its present name. Plans the player copied keep the names they have.</summary>
+    static void RenameLevels()
+    {
+        HashSet<string> Set(HashSet<string> s) => s.Select(Skirmish.Renamed).ToHashSet(); Dictionary<string, T> Map<T>(Dictionary<string, T> d) { var n = new Dictionary<string, T>(); foreach (var (k, v) in d) n[Skirmish.Renamed(k)] = v; return n; }
+        I.SkirmishLevel = Skirmish.Renamed(I.SkirmishLevel); I.PlansSeen = Set(I.PlansSeen); I.Won = Set(I.Won); I.LostTo = Set(I.LostTo); I.Best = Map(I.Best); I.Slots = Map(I.Slots); I.Began = Map(I.Began); I.WavesSeen = Map(I.WavesSeen); I.Told = Map(I.Told);
     }
     static void SavePlans() => I.PlanJson = Plans.Select(p => p.ToJson()).Concat(_unreadPlans).ToList();
 

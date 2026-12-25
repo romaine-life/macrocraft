@@ -124,16 +124,22 @@ public class BaseTests
     }
     [Fact] public void TheSameGameTwiceIsTheSame()
     {
-        World Go() => Run(Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Rush), 3, .6f), 200); var (a, b) = (Go(), Go()); Assert.Equal(a.Minerals, b.Minerals); Assert.Equal(a.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)), b.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)));
+        World Go() => Run(Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Steady), Skirmish.Enemy(Level.Sergeant, Opening.Rush), 3, .6f), 200); var (a, b) = (Go(), Go()); Assert.Equal(a.Minerals, b.Minerals); Assert.Equal(a.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)), b.Units.Select(u => (u.Id, u.Kind, u.Pos, u.Hp)));
     }
-    [Fact] public void ARushAgainstNothingEndsTheGame() { var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Rush), new BuildPlan(), 1); Run(w, 600); Assert.Equal(0, w.Winner); Assert.False(w.Has(UnitKind.Depot, 1)); }
+    [Fact] public void ARushAgainstNothingEndsTheGame() { var w = Skirmish.Versus(Skirmish.Enemy(Level.Sergeant, Opening.Rush), new BuildPlan(), 1); Run(w, 600); Assert.Equal(0, w.Winner); Assert.False(w.Has(UnitKind.Depot, 1)); }
     [Fact] public void TheLastDepotDecides() { var w = Empty(); w.Units.First(u => u.Kind == UnitKind.Depot && u.Team == 0).Hp = 0; w.Step(); Assert.Equal(1, w.Winner); }
     [Fact] public void TakingOverAReplayOfAWholeGameLandsOnTheSameMoment()
     {
         // Somebody goes to scout: a plan that kept in mind by itself that they have left would not send them the second time.
         var plan = Skirmish.ForPlayer()[0].Clone(); plan.Lines.Insert(0, new(PlanAct.Scout, new PlanWhen(PlanCond.After, 30)));
-        var s = Skirmish.Make(Level.Captain, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: plan, StandingOn: true)); Run(w, 20); var early = w.Fork(); Run(w, 25); Assert.Contains(w.Units, u => u.Scouting); var out_ = Frame.Of(w); Run(w, 45); var later = Frame.Of(w); Run(w, 5);
+        var s = Skirmish.Make(Level.Sergeant, Opening.Greedy); var w = s.Build(new Tuning(), 1); w.Issue(new(0, OrderKind.Idle, [], Plan: plan, StandingOn: true)); Run(w, 20); var early = w.Fork(); Run(w, 25); Assert.Contains(w.Units, u => u.Scouting); var out_ = Frame.Of(w); Run(w, 45); var later = Frame.Of(w); Run(w, 5);
         foreach (var f in new[] { out_, later }) { var again = World.Rerun(s, w.T, w.Log, f.Tick); Assert.Equal(f.Units.Select(u => (u.Id, u.Pos)), again.Units.Select(u => (u.Id, u.Pos))); Assert.NotNull(Moment.Of(s, w.T, w.Log, f)); }
         Run(early, 25); Assert.Equal(out_.Units.Select(u => (u.Id, u.Pos)), early.Units.Select(u => (u.Id, u.Pos)));
+    }
+
+    [Fact] public void ASaveFromBeforeSergeantsHadThatNameStillCounts()
+    {
+        Assert.Equal("Sergeant", Skirmish.Renamed("Captain")); Assert.Equal(Skirmish.Id(Level.Sergeant), Skirmish.Renamed("skirmish-captain")); foreach (var o in Enum.GetValues<Opening>()) Assert.Equal(Skirmish.Enemy(Level.Sergeant, o).Name, Skirmish.Renamed($"Captain's {o.ToString().ToLowerInvariant()}"));
+        foreach (string s in new[] { "Recruit", "General", "skirmish-general", "home-fire", "", "General's rush", "My captain's rush" }) Assert.Equal(s, Skirmish.Renamed(s));
     }
 }

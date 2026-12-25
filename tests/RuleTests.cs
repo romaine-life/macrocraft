@@ -375,7 +375,7 @@ public class RuleTests
 
     [Fact] public void EditingAPackageDuringASkirmishChangesNeitherTheFightNorItsReplay()
     {
-        var mine = Packages.Kite(); mine.Name = "Mine"; var t = new Tuning(); var sc = Skirmish.Make(Level.Captain, Opening.Rush); var w = sc.Build(t.Clone()); string State(World x) => string.Join("\n", x.Units.Select(u => $"{u.Id} {u.Kind} {u.Pos} {u.Hp} {u.Package?.Attack.Count}"));
+        var mine = Packages.Kite(); mine.Name = "Mine"; var t = new Tuning(); var sc = Skirmish.Make(Level.Sergeant, Opening.Rush); var w = sc.Build(t.Clone()); string State(World x) => string.Join("\n", x.Units.Select(u => $"{u.Id} {u.Kind} {u.Pos} {u.Hp} {u.Package?.Attack.Count}"));
         var plan = Skirmish.ForPlayer()[0].Clone(); plan.Lines.RemoveAll(l => l.Do == PlanAct.SendNew); plan.Lines.Insert(0, new(PlanAct.SendNew) { Make = UnitKind.Rifle, Squad = 1, Package = "Mine" });
         w.Issue(new(0, OrderKind.Idle, [], Plan: plan.With([mine]), StandingOn: true)); while (w.Winner < 0 && w.Tick < 200 * World.Rate) w.Step();
         Assert.Contains(w.Units, u => u.Team == 0 && u.Package?.Name == "Mine"); string was = State(w); mine.Attack.Clear(); Assert.Equal(was, State(w)); Assert.Equal(was, State(World.Rerun(sc, t, w.Log, w.Tick)));

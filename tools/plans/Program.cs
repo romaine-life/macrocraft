@@ -4,7 +4,7 @@ using Macrocraft.Sim;
 System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 var opt = new ParallelOptions { MaxDegreeOfParallelism = 4 };
 var all = new List<(string Name, Func<BuildPlan> Make)>(); foreach (var o in Enum.GetValues<Opening>()) foreach (var l in Enum.GetValues<Level>()) { var (o1, l1) = (o, l); all.Add(($"{o}-{l}", () => Skirmish.Enemy(l1, o1))); }
-Func<BuildPlan> Find(string n) => all.First(x => x.Name.StartsWith(n, StringComparison.OrdinalIgnoreCase) && (n.Contains('-') || x.Name.EndsWith("Captain"))).Make;
+Func<BuildPlan> Find(string n) => all.First(x => x.Name.StartsWith(n, StringComparison.OrdinalIgnoreCase) && (n.Contains('-') || x.Name.EndsWith("Sergeant"))).Make;
 // Three make-believe people. The army lines stand in for their hands.
 var ours = Skirmish.ForPlayer(); PlanLine Go(int many) => new(PlanAct.March, new PlanWhen(PlanCond.Waiting, many)) { Squad = 1 }; PlanLine Back() => new(PlanAct.BringHome, new PlanWhen(PlanCond.UnderAttack)) { Squad = 1 };
 BuildPlan Led(BuildPlan p, params PlanLine[] army) { var c = p.Clone(); foreach (var l in c.Lines) if (l.Package != "") l.Pack = p.Lines.First(x => x.Make == l.Make && x.Do == PlanAct.SendNew).Pack; c.Lines.AddRange(army); return c; }
@@ -56,14 +56,14 @@ switch (args.FirstOrDefault())
     case "table":
     {
         // The third number shakes every unit's health and damage by up to that share, differently each game, to see what survives a change of numbers.
-        int n = args.Length > 1 ? int.Parse(args[1]) : 10; string only = args.Length > 2 ? args[2] : "Captain"; float shake = args.Length > 3 ? float.Parse(args[3]) : 0; var p = all.Where(x => x.Name.Contains(only)).ToList(); Console.WriteLine($"Share of {n} games won by the first, swapping sides, unit numbers shaken by {shake * 100:0}%. Minutes in brackets.");
+        int n = args.Length > 1 ? int.Parse(args[1]) : 10; string only = args.Length > 2 ? args[2] : "Sergeant"; float shake = args.Length > 3 ? float.Parse(args[3]) : 0; var p = all.Where(x => x.Name.Contains(only)).ToList(); Console.WriteLine($"Share of {n} games won by the first, swapping sides, unit numbers shaken by {shake * 100:0}%. Minutes in brackets.");
         for (int x = 0; x < p.Count; x++) for (int y = x + 1; y < p.Count; y++) { var (a, b) = (p[x], p[y]); var (won, mins, longest) = Play(n, a.Make, b.Make, shake); Console.WriteLine($"{a.Name,-16} against {b.Name,-16} {won * 100 / n,3}%  ({mins:0.0}, longest {longest:0.0})"); }
         return 0;
     }
     case "levels":
     {
         int n = args.Length > 1 ? int.Parse(args[1]) : 12; float shake = args.Length > 2 ? float.Parse(args[2]) : 0;
-        foreach (var (hi, lo) in new[] { (Level.Captain, Level.Recruit), (Level.General, Level.Captain) }.Where(x => args.Length < 4 || x.Item1.ToString() == args[3])) foreach (var a in Enum.GetValues<Opening>()) { Console.Write($"{hi} {a,-7} beats {lo}:"); foreach (var b in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(hi, a), () => Skirmish.Enemy(lo, b), shake); Console.Write($"  {b} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
+        foreach (var (hi, lo) in new[] { (Level.Sergeant, Level.Recruit), (Level.General, Level.Sergeant) }.Where(x => args.Length < 4 || x.Item1.ToString() == args[3])) foreach (var a in Enum.GetValues<Opening>()) { Console.Write($"{hi} {a,-7} beats {lo}:"); foreach (var b in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(hi, a), () => Skirmish.Enemy(lo, b), shake); Console.Write($"  {b} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
         return 0;
     }
     case "packs":
@@ -75,7 +75,7 @@ switch (args.FirstOrDefault())
     }
     case "sets":
     {
-        // Whole sets of packages against the Captain's, with the same plan on both sides.
+        // Whole sets of packages against the Sergeant's, with the same plan on both sides.
         int n = args.Length > 1 ? int.Parse(args[1]) : 8; Func<UnitKind, Package?> cap = k => Packages.Usual(k, true); Package? With(UnitKind k, params (UnitKind K, Package P)[] x) { foreach (var (kk, p) in x) if (kk == k) return p; return cap(k); }
         var sets = new (string Name, Func<UnitKind, Package?> F)[]
         {
@@ -89,7 +89,7 @@ switch (args.FirstOrDefault())
     {
         // The same plan on both sides. One side also has somebody ordering overtime: the moment it is possible, or only once a minute.
         int n = args.Length > 1 ? int.Parse(args[1]) : 12; float pay = args.Length > 2 ? float.Parse(args[2]) : new Tuning().OvertimePay;
-        foreach (var (name, every) in new[] { ("never missing a beat", 15), ("about once a minute", 1800) }) { Console.Write($"Overtime by hand, {name}, against the same plan without (deliveries x{pay}):"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(Level.Captain, o), () => Skirmish.Enemy(Level.Captain, o), .1f, every, pay); Console.Write($"  {o} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
+        foreach (var (name, every) in new[] { ("never missing a beat", 15), ("about once a minute", 1800) }) { Console.Write($"Overtime by hand, {name}, against the same plan without (deliveries x{pay}):"); foreach (var o in Enum.GetValues<Opening>()) { var (won, mins, _) = Play(n, () => Skirmish.Enemy(Level.Sergeant, o), () => Skirmish.Enemy(Level.Sergeant, o), .1f, every, pay); Console.Write($"  {o} {won * 100 / n}% ({mins:0.0})"); } Console.WriteLine(); }
         return 0;
     }
     case "players":
@@ -110,7 +110,7 @@ switch (args.FirstOrDefault())
     {
         // The same army marches on a base where the same army stands ready. Who is left, in minerals, for each pair of package sets.
         int n = args.Length > 1 ? int.Parse(args[1]) : 12; var army = new (UnitKind K, int N)[] { (UnitKind.Rifle, 9), (UnitKind.Brawler, 2), (UnitKind.Shieldbearer, 2), (UnitKind.Lobber, 1), (UnitKind.Medic, 1) };
-        var sets = new (string Name, Func<UnitKind, Package?> F)[] { ("player's", k => Packages.Usual(k, false)), ("Captain's", k => Packages.Usual(k, true)), ("General's", k => Skirmish.Enemy(Level.General, Opening.Steady).Lines.First(l => l.Do == PlanAct.SendNew && l.Make == k).Pack), ("none", _ => null) };
+        var sets = new (string Name, Func<UnitKind, Package?> F)[] { ("player's", k => Packages.Usual(k, false)), ("Sergeant's", k => Packages.Usual(k, true)), ("General's", k => Skirmish.Enemy(Level.General, Opening.Steady).Lines.First(l => l.Do == PlanAct.SendNew && l.Make == k).Pack), ("none", _ => null) };
         foreach (var (towers, where) in new[] { (0, Place.Front), (3, Place.AtMinerals), (2, Place.Front), (3, Place.Front) }) foreach (var (an, af) in sets.Take(3)) foreach (var (dn, df) in sets.Take(3))
         {
             float a = 0, d = 0; int broke = 0; var gate = new object(); Parallel.For(0, n, opt, i =>
@@ -127,7 +127,7 @@ switch (args.FirstOrDefault())
     }
     case "memory":
     {
-        var w = Skirmish.Versus(Skirmish.Enemy(Level.Captain, Opening.Steady), Skirmish.Enemy(Level.Captain, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
+        var w = Skirmish.Versus(Skirmish.Enemy(Level.Sergeant, Opening.Steady), Skirmish.Enemy(Level.Sergeant, Opening.Steady), 1, .6f); var rec = new Recording(); long before = GC.GetTotalMemory(true);
         while (w.Winner < 0 && w.Time < 900) { w.Step(); rec.Add(w); if (w.Tick % 5400 == 0) Console.WriteLine($"{PlanText.Clock(w.Time)}  {w.Units.Count} units  {(GC.GetTotalMemory(true) - before) / 1048576} MB recorded"); }
         return 0;
     }

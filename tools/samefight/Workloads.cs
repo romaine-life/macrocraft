@@ -35,7 +35,7 @@ public static class Workloads
     static void Watch() { var w = Army(75, false); var rec = new Recording(); for (int i = 0; i < 20 * World.Rate; i++) { w.Step(); rec.Add(w); } }
 
     /// <summary>Eight minutes of a whole game with two bases.</summary>
-    static void TwoBases() { var w = Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Greedy), Skirmish.Enemy(Level.Captain, Opening.Steady)); while (w.Winner < 0 && w.Tick < 8 * 60 * World.Rate) w.Step(); }
+    static void TwoBases() { var w = Skirmish.Versus(Skirmish.Enemy(Level.General, Opening.Greedy), Skirmish.Enemy(Level.Sergeant, Opening.Steady)); while (w.Winner < 0 && w.Tick < 8 * 60 * World.Rate) w.Step(); }
 
     static World Army(int each, bool walls)
     {

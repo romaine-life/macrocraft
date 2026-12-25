@@ -82,7 +82,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Skirmish**: a whole game against an enemy with a base of its own. It ends when one side has no depot left.
 - **Build plan**: what a base does by itself, as an ordered list of sentences. The first line that is due gets the money. Three plans sit on keys (Y, U, I) and can be swapped in a fight.
 - **Opening**: how a side starts a skirmish. **Rush** makes soldiers at once, **Greedy** puts up a second depot first, **Steady** guards itself first.
-- **Level**: how good a skirmish enemy is: **Recruit**, **Captain** or **General**.
+- **Level**: how good a skirmish enemy is: **Recruit**, **Sergeant** or **General**.
 - **Overtime**: ten seconds of double speed for a building, ordered by hand. At a depot, minerals brought in meanwhile count for more. Then it needs a rest.
 - **Doctrine**: a lasting improvement for the whole army, learned in a workshop. A side gets one per game.
 - **People** / **fed**: everyone who walks. Each depot feeds a fixed number of them, and nobody can be trained beyond that.

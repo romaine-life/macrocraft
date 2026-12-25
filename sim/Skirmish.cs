@@ -2,7 +2,7 @@ using System.Numerics;
 namespace Macrocraft.Sim;
 
 public enum Opening { Rush, Greedy, Steady }
-public enum Level { Recruit, Captain, General }
+public enum Level { Recruit, Sergeant, General }
 
 /// <summary>A whole game against an enemy with its own base. Enemies differ only in their plans and packages, never in their rules.</summary>
 public static class Skirmish
@@ -18,8 +18,10 @@ public static class Skirmish
     static readonly Wall[] HalfWalls = [new(0, 32, 11, 2), new(27, 45, 2, 19), new(28, 8, 2, 13), new(42, 21, 16, 2.5f)];
 
     public static string Id(Level l) => "skirmish-" + l.ToString().ToLowerInvariant();
+    /// <summary>Sergeants were called Captains until soldiers with a flag took that name. Saves from before then still say so.</summary>
+    public static string Renamed(string s) => s == "Captain" ? nameof(Level.Sergeant) : s == "skirmish-captain" ? Id(Level.Sergeant) : s.StartsWith("Captain's ") ? nameof(Level.Sergeant) + s["Captain".Length..] : s;
 
-    public static Scenario Make(Level level, Opening opening) { var s = Make(Enemy(level, opening), Id(level)); s.Table = level switch { Level.Recruit => TableTop.Meadow, Level.Captain => TableTop.Desert, _ => TableTop.Snow }; return s; }
+    public static Scenario Make(Level level, Opening opening) { var s = Make(Enemy(level, opening), Id(level)); s.Table = level switch { Level.Recruit => TableTop.Meadow, Level.Sergeant => TableTop.Desert, _ => TableTop.Snow }; return s; }
     public static Scenario Make(BuildPlan enemy, string id = "skirmish")
     {
         var s = new Scenario
@@ -111,10 +113,10 @@ public static class Skirmish
     /// <summary>What an enemy of this level opens with. Better enemies get better plans and packages, nothing else.</summary>
     public static BuildPlan Enemy(Level level, Opening o)
     {
-        var p = Of(o, level switch { Level.Recruit => _ => null, Level.Captain => k => Packages.Usual(k, true), _ => Best });
+        var p = Of(o, level switch { Level.Recruit => _ => null, Level.Sergeant => k => Packages.Usual(k, true), _ => Best });
         if (level == Level.Recruit) Dull(p, o); if (level == Level.General) Sharpen(p, o);
         // Each level brings something the one below never shows you.
-        if (level == Level.Captain) Specials(p, (UnitKind.Keg, 2, Packages.Usual(UnitKind.Keg, true))); if (level == Level.General) Specials(p, (UnitKind.Harpooner, 2, Packages.Usual(UnitKind.Harpooner, true)), (UnitKind.Jammer, 1, Packages.Usual(UnitKind.Jammer, true)));
+        if (level == Level.Sergeant) Specials(p, (UnitKind.Keg, 2, Packages.Usual(UnitKind.Keg, true))); if (level == Level.General) Specials(p, (UnitKind.Harpooner, 2, Packages.Usual(UnitKind.Harpooner, true)), (UnitKind.Jammer, 1, Packages.Usual(UnitKind.Jammer, true)));
         p.Name = $"{level}'s {o.ToString().ToLowerInvariant()}"; return p;
     }
     /// <summary>Adds units from the workshop once the army has its first two lobbers.</summary>
@@ -171,7 +173,7 @@ public static class Skirmish
         Name = "Raider", Note = "Goes for workers first.", Attack = { new(Act.AimType) { Type = UnitKind.Worker }, new(Act.AimWeakest), new(Act.Shoot) }, LeftAlone = { new(Act.AimWeakest), new(Act.Shoot, new Condition(Cond.EnemyWithin, 7)) },
     };
 
-    public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Captain => "Sound plans and simple packages.", _ => "Better packages. Sends a worker to look at your base and changes its plan." };
+    public static string Describe(Level l) => l switch { Level.Recruit => "Slow to grow, and attacks in small groups.", Level.Sergeant => "Sound plans and simple packages.", _ => "Better packages. Sends a worker to look at your base and changes its plan." };
     public static string Describe(Opening o) => o switch { Opening.Rush => "Soldiers at your door in under three minutes.", Opening.Greedy => "A second depot first. Weak early, strong late.", _ => "Guards itself, then grows, then comes in force." };
 
     static Package? Hand(UnitKind k) => Packages.Usual(k, false);
