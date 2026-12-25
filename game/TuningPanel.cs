@@ -30,7 +30,7 @@ public partial class TuningPanel : CanvasLayer
 
     void Row(TuningEntry e)
     {
-        var name = Ui.Label(e.Label, 18); name.CustomMinimumSize = new(320, 36); name.VerticalAlignment = VerticalAlignment.Center; var s = new HSlider { MinValue = e.Min, MaxValue = e.Max, Step = e.Step, Value = e.Get(), FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Scrollable = false }.Fill();
+        var name = Ui.Label(e.Label, 18); name.CustomMinimumSize = new(470, 36); name.VerticalAlignment = VerticalAlignment.Center; var s = new HSlider { MinValue = e.Min, MaxValue = e.Max, Step = e.Step, Value = e.Get(), FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Scrollable = false }.Fill();
         var v = Ui.Label("", 19); v.CustomMinimumSize = new(76, 0); v.HorizontalAlignment = HorizontalAlignment.Right; var d = Ui.Label($"normally {Num(e.Default)}", 16, Ui.Dim); d.CustomMinimumSize = new(140, 0); IconBtn r = null!; r = new IconBtn(Glyph.Undo, "Back to normal", () => { e.Set(e.Default); s.SetValueNoSignal(e.Default); Now(); Heads(); }, 34); _rows.AddChild(new HBoxContainer().With(name, s, v, d, r));
         void Now() { bool c = IsChanged(e); v.Text = Num(e.Get()); v.AddThemeColorOverride("font_color", c ? Ui.Accent : Ui.Text); name.AddThemeColorOverride("font_color", c ? Ui.Accent : Ui.Text); d.Modulate = new(1, 1, 1, c ? 1 : 0); r.Disabled = !c; r.Modulate = new(1, 1, 1, c ? 1 : 0); Count(); }
         s.ValueChanged += x => { e.Set((float)x); Now(); }; s.DragEnded += _ => Heads(); Now();
