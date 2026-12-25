@@ -9,7 +9,7 @@ public sealed record BaseButton(string Key, string Name, string Tip, Func<string
 public partial class BaseCard : Drawn
 {
     readonly BasePanel _p; readonly Portraits _faces;
-    public BaseCard(BattleScreen b, BasePanel p, Portraits faces) : base(b) { _p = p; _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+    public BaseCard(BattleScreen b, BasePanel p, Portraits faces) : base(b) { _p = p; _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall; }
 
     public override void _Draw()
     {
@@ -38,7 +38,7 @@ public partial class BaseCard : Drawn
 public partial class BaseInfo : Drawn
 {
     readonly BasePanel _p; readonly Portraits _faces;
-    public BaseInfo(BattleScreen b, BasePanel p, Portraits faces) : base(b) { _p = p; _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+    public BaseInfo(BattleScreen b, BasePanel p, Portraits faces) : base(b) { _p = p; _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall; }
 
     static string Say(int n, UnitKind k) => n == 1 ? k.ToString() : $"{n} {RuleText.TypeNames(k)}";
     public override void _Draw()

@@ -8,7 +8,7 @@ public partial class ReplayBar : PanelContainer
     public ReplayBar(BattleScreen b) => _b = b;
     public override void _Ready()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall;
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 7); _why = Ui.Label("", 17); _why.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _why.ClipText = true; AddChild(v.With(row, _why, new Timeline(_b) { SizeFlagsVertical = SizeFlags.ExpandFill }, new PackageStrip(_b)));
         row.With(new IconBtn(Glyph.StepBack, $"Step back ({Keys.Map.Cap("back")}). With Shift, a second at a time.", () => _b.Step(-3), 40), _play = Ui.Btn("Pause", _b.PlayPause, 16), new IconBtn(Glyph.StepOn, $"Step forward ({Keys.Map.Cap("on")}). With Shift, a second at a time.", () => _b.Step(3), 40)); _play.CustomMinimumSize = new(82, 0);
         foreach (var (s, t) in new[] { (.25f, "¼"), (.5f, "½"), (1f, "1"), (2f, "2"), (4f, "4") }) { var x = Ui.Btn(t, () => _b.SetSpeed(s), 16, "Speed"); row.AddChild(x); _speeds.Add((x, s)); }
@@ -54,7 +54,7 @@ public partial class ReplayActions : PanelContainer
     readonly BattleScreen _b; public ReplayActions(BattleScreen b) => _b = b;
     public override void _Ready()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall;
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 8); var row = new HBoxContainer(); var take = Ui.Btn($"Take over from here ({Keys.Map.Cap("takeover")})", _b.TakeOver, 20, "The fight goes back to this moment, paused, with everyone where they stand.");
         AddChild(v.With(take, Ui.Label("Play on from this moment. It's practice, so a win doesn't count.", 17, Grid.Soft, true), new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, row.With(Ui.Btn($"{_b.AgainSays ?? "Retry"} ({Keys.Map.Cap("restart")})", _b.Retry, 16).Fill(), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 16).Fill(), Ui.Btn("Leave", Main.I.Leave, 16).Fill())));
     }

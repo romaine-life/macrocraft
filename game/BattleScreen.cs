@@ -122,7 +122,7 @@ public partial class BattleScreen : Node3D
     public bool OnScreen(V2 p)
     {
         var v = GetViewport().GetVisibleRect().Size; var q = View.Screen(p); if (q.X < 20 || q.X > v.X - 20 || q.Y < 30) return false;
-        return q.Y < (q.X > v.X - Grid.Edge - Grid.CardWide ? _hud.CardTop : v.Y - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall);
+        return q.Y < (q.X > v.X - Grid.Edge - Grid.CardWide ? _hud.CardTop : v.Y - Grid.Shelf - Grid.TabTall);
     }
 
     /// <summary>Most of a squad was sent towards an enemy it could be fighting, has nothing in its package that shoots on the way, and is still walking. Backing off is not that, and walking on past them is.</summary>
@@ -211,7 +211,7 @@ public partial class BattleScreen : Node3D
     void OpenView()
     {
         var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
-        var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
+        var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Shelf - Grid.TabTall - 30);
         // A base to defend belongs in the picture too, when it fits. A long gate only does from a little farther away.
         var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : []; float near = Sc.Gates.Any(g => g.Long) ? 31 : 27;
         // On a clear day the enemy is in sight as well, so the view starts with both sides in it.

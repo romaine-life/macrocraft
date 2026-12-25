@@ -36,7 +36,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Hunt**: a search for one package that wins every fight when every unit has it, unattended.
 - **Champion**: one of the strongest packages a hunt has found. They are kept in `tools/balance/Champions.cs` and start every new hunt.
 - **Try every value** (lab): right-clicking a number plays the fight across its whole range and draws how well each value did.
-- **Fog**: how ground your side cannot see is drawn: dim, grey and misty. **Remembered ground** was seen earlier and keeps a little colour; ground nobody has been to is darker.
+- **Fog**: how ground your side cannot see is drawn: the same ground, only darker, with a thin mist over it. **Remembered ground** was seen earlier and keeps more of its colour; ground nobody has been to is darker.
 - **Package text**: a package as one line, such as "Kite [M1:...]", for copying to a friend and pasting back.
 - **Rival**: an opponent who fights with the same army as you, watches what your units do, and changes their packages after a round they did not win. A **match** is first to 5 **rounds**. In a **practice round** they try a package against the way they think you fight.
 - **Belief**: what a rival thinks you do, worked out from what your units were seen doing. It can be wrong.
@@ -185,7 +185,7 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Notch** (on a flag): the cut in its end. It means the package is one the player made.
 - **Flag bearer**: the soldier of a numbered squad who carries the flag of its package in a fight. It is only a picture; he fights like the others.
 - **Opening shot**: the second and a half before a round against a rival, at eye level behind your own pieces, with the rival beyond the table. Any key or click ends it.
-- **Rivals at the table** (in the settings): whoever you play against, as a dark figure on the far side of the table before a round and after it. In the code this is the **guest** (`TableGuest`).
+- **Rivals at the table** (in the settings): whoever you play against, as a dark figure on the far side of the table before a round and after it. In the campaign its three commanders come too: before the first fight of their part, and after the last of it is won. In the code this is the **guest** (`TableGuest`).
 - **Shield breaker**: the package fight 6 hands out for the runners. It goes for shieldbearers first, whoever else is about, and that is what is wrong with it.
 - **Nudge** (`Scenario.Nudge`): what the result says after the first loss of a fight, in place of the lesson. It points at the right place without giving the answer; the lesson comes with the second loss.
 - **Best try**: of all the tries at a fight that the player played to the end, the best one: a win before any loss, then more soldiers left, or a better count when it ended. The save keeps who fell when (`RaceTry`).
@@ -229,3 +229,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **What won it** (code: `WonBy`, `WonWith`): the first sentence on the card after a win. It names the change of package, the package, or the orders by hand without which the same fight is lost.
 - **Change of package** (code: `PackageChange`): one press of a package key that gave somebody another package after the first blow. Holding a key and letting go is one change, and so is hitting it twice. What a squad was given before the first blow is how it went in.
 - **Package strip** (code: `PackageStrip`, read by `PackageRuns`): the coloured bars under the timeline of a replay, one for every squad. The colour is that of the package's key.
+- **Rail**: the wooden edge of the table, with brass at its corners. In a fight the panels at the bottom of the screen are set into a piece of it (`TableRail`).

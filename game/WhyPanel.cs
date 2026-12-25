@@ -37,7 +37,7 @@ public partial class WhyPanel : PanelContainer
         // Not measured here: new words have no width yet, so they would count as one word to a line. The next frame has them laid out.
     }
     /// <summary>As tall as its words need, standing on the command card.</summary>
-    void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Edge + Grid.Tall + Grid.Gap; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); Top = Position.Y; }
+    void Fit() { var room = GetViewportRect().Size; const float w = Grid.CardWide, foot = Grid.Shelf; float h = Math.Min(room.Y - foot - 64, _v.GetCombinedMinimumSize().Y + 30); Position = new(room.X - w - Grid.Edge, room.Y - foot - h); Size = new(w, h); Top = Position.Y; }
 
     /// <summary>A whole explanation as text.</summary>
     public static void Tell(VBoxContainer v, Thinking th)

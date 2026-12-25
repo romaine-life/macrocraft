@@ -5,14 +5,14 @@ namespace Macrocraft.Game;
 public partial class Hud : Control
 {
     readonly BattleScreen _b; BriefPanel _brief = null!; Control? _end; readonly Portraits _faces = new(); Label _say = null!; float _sayFor;
-    TopBar _top = null!; SelectionPanel _sel = null!; CommandCard _card = null!; SquadTabs _tabs = null!; RulePanel _rules = null!; TipPanel _tip = null!; ReplayBar _replay = null!; ReplayActions _act = null!;
+    TopBar _top = null!; SelectionPanel _sel = null!; CommandCard _card = null!; SquadTabs _tabs = null!; RulePanel _rules = null!; TipPanel _tip = null!; ReplayBar _replay = null!; ReplayActions _act = null!; TableRail _rail = null!;
     public Hud(BattleScreen b) { _b = b; }
     public static string Clock(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
 
     public override void _Ready()
     {
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; AddChild(_faces);
-        this.With(_top = new(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), new Minimap(_b), _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
+        var map = new Minimap(_b); this.With(_rail = new(map), _top = new(_b), _tabs = new(_b), _sel = new(_b, _faces), _card = new(_b), _rules = new(_b), map, _replay = new(_b), _act = new(_b), _tip = new(_b, _tabs, _sel, _card));
         AddChild(new RaceMark(_b));
         _say = Ui.Label("", 20); AddChild(_say); /* Over the squads, and never under the rules beside them. */ _say.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); _say.OffsetLeft = Grid.MidLeft; _say.OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; _say.OffsetTop = -330; _say.OffsetBottom = -300; _say.HorizontalAlignment = HorizontalAlignment.Center; _say.AddThemeColorOverride("font_shadow_color", new(0, 0, 0, .9f)); _say.AddThemeConstantOverride("shadow_outline_size", 6); _say.Modulate = Colors.Transparent;
         AddChild(_brief = new(_b)); AddChild(new CastPlate(_b)); Refresh();
@@ -20,7 +20,7 @@ public partial class Hud : Control
 
     public void Refresh()
     {
-        _brief.Tick(0); _replay.Visible = _act.Visible = _b.Replaying; _card.Visible = _sel.Visible = !_b.Replaying && !_b.Over; _tabs.Visible = _b.Replaying || !_b.Over;
+        _brief.Tick(0); _replay.Visible = _act.Visible = _b.Replaying; _card.Visible = _sel.Visible = !_b.Replaying && !_b.Over; _tabs.Visible = _rail.Visible = _b.Replaying || !_b.Over;
         if (_end != null && (_b.Replaying || !_b.Over)) { _end.QueueFree(); _end = null; }
     }
 
@@ -47,7 +47,7 @@ public partial class Hud : Control
     }
 
     /// <summary>Where whatever stands on the right starts: the rules, one unit's reasons, a tip, or the orders if there is none of those.</summary>
-    public float CardTop => _rules.Visible ? _rules.GlobalPosition.Y : WhyPanel.Showing ? WhyPanel.Top : _tip.Visible && _tip.GetGlobalRect().End.X > Size.X - Grid.Edge - Grid.CardWide ? _tip.GlobalPosition.Y : Size.Y - Grid.Edge - Grid.Tall;
+    public float CardTop => _rules.Visible ? _rules.GlobalPosition.Y : WhyPanel.Showing ? WhyPanel.Top : _tip.Visible && _tip.GetGlobalRect().End.X > Size.X - Grid.Edge - Grid.CardWide ? _tip.GlobalPosition.Y : Size.Y - Grid.Shelf;
 
     public void OpenMenu() { if (_b.Over && !_b.Replaying) _b.Back(); else _b.AddChild(new PausePanel(_b)); }
 }

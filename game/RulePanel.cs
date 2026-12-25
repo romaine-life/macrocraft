@@ -8,7 +8,7 @@ namespace Macrocraft.Game;
 public partial class RulePanel : Drawn
 {
     const float Row = 30, Tall = 50; readonly Dictionary<(Part, int), float> _share = new(); Package? _was; Part _part;
-    public RulePanel(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetRight = -Grid.Edge; OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - 60; Visible = false; }
+    public RulePanel(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetRight = -Grid.Edge; OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetBottom = -Grid.Shelf; OffsetTop = OffsetBottom - 60; Visible = false; }
     // Only the arrow is solid. Orders and boxes go through everything else.
     public override bool _HasPoint(Vector2 p) => Arrow.HasPoint(p);
     Rect2 Arrow => new(Size.X - 38, 4, 34, 34); static bool Folded => Profile.I.Set.RulesFolded;

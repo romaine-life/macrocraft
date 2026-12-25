@@ -5,7 +5,9 @@ namespace Macrocraft.Game;
 /// <summary>The bottom of the screen in a fight: small map, squads over the selection, and the command card. All of it sits on one grid.</summary>
 public static class Grid
 {
-    public const float Edge = 14, Gap = 8, Tall = 176, MapWide = 300, Cell = 112, CardWide = Cell * 5 + 4 * 4 + 16, TabTall = 58;
+    public const float Edge = 14, Foot = 8, Gap = 8, Rail = 24, Tall = 176, MapWide = 300, Cell = 112, CardWide = Cell * 5 + 4 * 4 + 16, TabTall = 58;
+    /// <summary>How high the rail over the panels stands. The squads, the rules and the tips stand on it.</summary>
+    public const float Shelf = Foot + Tall + Rail;
     /// <summary>The smallest letters in a fight, and the colour they are set in. Anything smaller or dimmer is lost in a 1280 by 720 window.</summary>
     public const int Small = 16; public static readonly Color Soft = new("b4c0c9");
     public static float MidLeft => Edge + MapWide + Gap; public static float MidWide(float screen) => screen - MidLeft - Edge - CardWide - Gap;
@@ -71,7 +73,7 @@ public abstract partial class Drawn : Control
 /// <summary>One tab per numbered squad: how many are left, how healthy they are, what they are running, and whether they are in trouble.</summary>
 public partial class SquadTabs : Drawn
 {
-    public SquadTabs(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge - Grid.Tall - Grid.Gap; OffsetTop = OffsetBottom - Grid.TabTall; MouseFilter = MouseFilterEnum.Pass; }
+    public SquadTabs(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Shelf; OffsetTop = OffsetBottom - Grid.TabTall; MouseFilter = MouseFilterEnum.Pass; }
     // Only the tabs themselves are solid; the gaps between them are still the battlefield.
     public override bool _HasPoint(Vector2 p) => Spots.Any(s => s.R.HasPoint(p));
 
@@ -131,30 +133,38 @@ public partial class SelectionPanel : Drawn
 {
     readonly Portraits _faces; readonly List<UnitFrame> _us = new(); readonly List<(UnitKind Kind, int N)> _kinds = new();
     static readonly Comparison<UnitFrame> ByKind = (a, b) => a.Kind != b.Kind ? (int)a.Kind - (int)b.Kind : a.Id - b.Id;
-    public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+    public SelectionPanel(BattleScreen b, Portraits faces) : base(b) { _faces = faces; TextureFilter = TextureFilterEnum.LinearWithMipmaps; SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); OffsetLeft = Grid.MidLeft; OffsetRight = -Grid.Edge - Grid.CardWide - Grid.Gap; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall; }
 
     public override void _Draw()
     {
         Spots.Clear(); Back(new(Vector2.Zero, Size)); var us = _us; us.Clear(); foreach (var u in B.Now.Units) if (B.Sel.Contains(u.Id)) us.Add(u); us.Sort(ByKind);
         if (us.Count == 0) { Text(new(18, 34), "Nobody selected", 19, Ui.Text); Text(new(18, 60), "Drag a box around units, or press a squad's number.", Grid.Small, Grid.Soft); return; }
         if (us.Count == 1) { One(us[0]); return; }
-        var kinds = _kinds; kinds.Clear(); foreach (var u in us) if (kinds.Count > 0 && kinds[^1].Kind == u.Kind) kinds[^1] = (u.Kind, kinds[^1].N + 1); else kinds.Add((u.Kind, 1)); float x = 16;
+        var kinds = _kinds; kinds.Clear(); foreach (var u in us) if (kinds.Count > 0 && kinds[^1].Kind == u.Kind) kinds[^1] = (u.Kind, kinds[^1].N + 1); else kinds.Add((u.Kind, 1)); float x = 16, gap = kinds.Count > 7 ? 14 : 26; int letters = kinds.Count > 7 ? 16 : 19;
         // The heading doubles as the choice of kind that package keys go to.
         foreach (var (kind, many) in kinds)
         {
-            string s = $"{many} {(many == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}"; bool on = B.Kind == kind, off = B.Kind != null && !on; float w = Wide(s, 19); Text(new(x, 27), s, 19, on ? Ui.Accent : off ? Ui.Dim with { A = .7f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
-            var head = new Rect2(x - 6, 6, w + 12, 30); if (kinds.Count > 1) Spots.Add((head, _ => B.Kind = B.Kind == kind ? null : kind, !Over(head) ? null : new(char.ToUpperInvariant(RuleText.TypeNames(kind)[0]) + RuleText.TypeNames(kind)[1..] + " only", "Package keys go to this kind and leave the rest of the selection as it is. Click again for everyone.", Keys.Map.Cap("kind")))); x += w + 26;
+            string s = $"{many} {(many == 1 ? RuleText.TypeNoun(kind) : RuleText.TypeNames(kind))}"; bool on = B.Kind == kind, off = B.Kind != null && !on; float w = Wide(s, letters); Text(new(x, 27), s, letters, on ? Ui.Accent : off ? Ui.Dim with { A = .7f } : Ui.Text); if (on) DrawLine(new(x, 33), new(x + w, 33), Ui.Accent, 2);
+            var head = new Rect2(x - 6, 6, w + 12, 30); if (kinds.Count > 1) Spots.Add((head, _ => B.Kind = B.Kind == kind ? null : kind, !Over(head) ? null : new(char.ToUpperInvariant(RuleText.TypeNames(kind)[0]) + RuleText.TypeNames(kind)[1..] + " only", "Package keys go to this kind and leave the rest of the selection as it is. Click again for everyone.", Keys.Map.Cap("kind")))); x += w + gap;
         }
         if (B.Visiting is var back and >= 0) Text(new(Size.X - 16, 27), $"Let go of {Keys.Map.Cap("squad" + back)} to go back to your last selection", Grid.Small, Ui.Accent, -1, HorizontalAlignment.Right);
         else if (kinds.Count > 1 && x < Size.X - 260) Text(new(Size.X - 16, 27), B.Kind == null ? $"{Keys.Map.Cap("kind")}: one kind at a time" : "Package keys go to these only", Grid.Small, Grid.Soft, -1, HorizontalAlignment.Right);
-        var can = AbilityBar.Lines(us, B.Kind); float foot = Ability(can), top = 44, high = Size.Y - top - 12 - foot, wide = Size.X - 32, size = Math.Min(high, 84); int per;
-        while (true) { per = Math.Max(1, (int)((wide + 5) / (size + 5))); if (MathF.Ceiling(us.Count / (float)per) * (size + 5) - 5 <= high || size <= 24) break; size -= 2; }
+        var can = AbilityBar.Lines(us, B.Kind); float foot = Ability(can), top = 42; Lay(us, Size.X - 32, Size.Y - top - 10 - foot); var (per, size, tall) = _laid;
         for (int i = 0; i < us.Count; i++)
         {
-            var u = us[i]; var r = new Rect2(16 + i % per * (size + 5), top + i / per * (size + 5), size, size); if (r.End.Y > Size.Y - 6 - foot) break; float share = u.Hp / u.MaxHp; bool off = B.Kind is { } only && u.Kind != only;
-            DrawRect(r, new(0, 0, 0, .35f)); DrawTextureRect(_faces.Of(u.Kind, u.Team), r, false, new Color(1, 1, 1, off ? .35f : 1)); if (share < .35f) DrawRect(r, Ui.Bad with { A = .22f }); Bar(new(r.Position + new Vector2(0, size - 4), new(size, 4)), share, u.Team == 1 ? Ui.Theirs : HealthTint(share)); DrawRect(new(r.Position, new(size, 2)), u.Team == 0 && !u.Kind.IsBuilding() ? B.Tint(u.Package) : Ui.Line);
+            var u = us[i]; var r = new Rect2(16 + i % per * (size + 5), top + i / per * (tall + 5), size, tall); if (r.End.Y > Size.Y - 6 - foot) break; float share = u.Hp / u.MaxHp; bool off = B.Kind is { } only && u.Kind != only;
+            DrawRect(r, new(0, 0, 0, .35f)); var face = _faces.Of(u.Kind, u.Team); float side = face.GetWidth(), cut = side * size / tall; DrawTextureRectRegion(face, r, new((side - cut) / 2, 0, cut, side), new Color(1, 1, 1, off ? .35f : 1)); if (share < .35f) DrawRect(r, Ui.Bad with { A = .22f }); Bar(new(r.Position + new Vector2(0, tall - 4), new(size, 4)), share, u.Team == 1 ? Ui.Theirs : HealthTint(share)); DrawRect(new(r.Position, new(size, 2)), u.Team == 0 && !u.Kind.IsBuilding() ? B.Tint(u.Package) : Ui.Line);
             DrawRect(r, Over(r) ? Ui.Text : new(0, 0, 0, .8f), false, 1); int id = u.Id; Spots.Add((r, b => B.PickUnit(id, b.ShiftPressed, b.CtrlPressed), !Over(r) ? null : new($"{B.World.T[u.Kind].Name}, {MathF.Ceiling(u.Hp):0} of {u.MaxHp:0} health", (u.Kind.IsBuilding() || u.Team == 1 ? "" : u.Package == null ? "On Manual. " : $"Running {u.Package.Name}. ") + "Click to select only this one. Shift and click to leave it out. Ctrl and click for its kind.")));
         }
+    }
+
+    (int Per, float Wide, float Tall) _laid; readonly HashSet<int> _of = new(); Vector2 _in;
+    /// <summary>The pictures are as big as they fit, and a few of them stand taller than wide. While a squad only loses soldiers everybody keeps his size, until half of it is gone, so that nothing jumps about in a fight.</summary>
+    void Lay(List<UnitFrame> us, float wide, float high)
+    {
+        bool same = _in == new Vector2(wide, high) && us.Count * 2 > _of.Count; if (same) foreach (var u in us) if (!_of.Contains(u.Id)) { same = false; break; } if (same) return;
+        _of.Clear(); foreach (var u in us) _of.Add(u.Id); _in = new(wide, high); _laid = default;
+        for (int rows = 1; rows <= 6; rows++) { int per = (us.Count + rows - 1) / rows; float h = MathF.Floor((high + 5) / rows - 5), w = MathF.Floor(MathF.Min(h, (wide + 5) / per - 5)); h = MathF.Min(h, MathF.Floor(w * 1.35f)); if (w > 0 && w * h > _laid.Wide * _laid.Tall) _laid = (per, w, h); }
     }
 
     /// <summary>Along the bottom: what the ability key would do right now.</summary>
@@ -181,7 +191,7 @@ public partial class SelectionPanel : Drawn
 public partial class CommandCard : Drawn
 {
     readonly List<UnitFrame> _sel = new(), _army = new();
-    public CommandCard(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Edge; OffsetTop = -Grid.Edge - Grid.Tall; }
+    public CommandCard(BattleScreen b) : base(b) { SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); OffsetLeft = -Grid.Edge - Grid.CardWide; OffsetRight = -Grid.Edge; OffsetBottom = -Grid.Foot; OffsetTop = -Grid.Foot - Grid.Tall; }
 
     public override void _Draw()
     {
@@ -223,9 +233,9 @@ public partial class Minimap : Drawn
     readonly float _k; readonly Vector2 _off; bool _held; protected override bool EveryFrame => true;
     public Minimap(BattleScreen b) : base(b)
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft); float high = Grid.Tall + Grid.Gap + Grid.TabTall; OffsetLeft = Grid.Edge; OffsetRight = Grid.Edge + Grid.MapWide; OffsetBottom = -Grid.Edge; _k = Math.Min((Grid.MapWide - 12) / b.Sc.Width, (high - 12) / b.Sc.Height);
-        // Never lower than the panels beside it, taller only if the map is.
-        float h = Math.Max(Grid.Tall, b.Sc.Height * _k + 12); OffsetTop = -Grid.Edge - h; _off = new((Grid.MapWide - b.Sc.Width * _k) / 2, (h - b.Sc.Height * _k) / 2);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft); float high = Grid.Tall + Grid.Gap + Grid.TabTall; OffsetLeft = Grid.Edge; OffsetRight = Grid.Edge + Grid.MapWide; OffsetBottom = -Grid.Foot; _k = Math.Min((Grid.MapWide - 12) / b.Sc.Width, (high - 12) / b.Sc.Height);
+        // Never lower than the panels beside it, taller only if the map is, and then by enough to look meant.
+        if (b.Sc.Height * _k + 12 - Grid.Tall is > 0 and < 16) _k = (Grid.Tall - 12) / b.Sc.Height; float h = Math.Max(Grid.Tall, b.Sc.Height * _k + 12); OffsetTop = -Grid.Foot - h; _off = new((Grid.MapWide - b.Sc.Width * _k) / 2, (h - b.Sc.Height * _k) / 2);
     }
     V2 Ground(Vector2 p) => new(Math.Clamp((p.X - _off.X) / _k, 0, B.Sc.Width), Math.Clamp((p.Y - _off.Y) / _k, 0, B.Sc.Height)); public Vector2 Spot(V2 g) => P(g); Vector2 P(V2 g) => new(_off.X + g.X * _k, _off.Y + g.Y * _k);
     public override void _GuiInput(InputEvent e)

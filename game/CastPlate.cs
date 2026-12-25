@@ -69,7 +69,7 @@ public partial class CastPlate : Control
     {
         if (light <= 0 || _card == null) return;
         // The result stands at the right. A few words go along the bottom, beside the small map. The big one takes the left side above the map, so the place that decided the fight stays free between them.
-        float x = _big ? Grid.Edge : Grid.MidLeft, wide = Math.Min(_big ? 430 : 600, _card.GetGlobalRect().Position.X - Grid.Gap - x), low = Size.Y - Grid.Edge; if (_big) low = (GetParent().GetChildren().OfType<Minimap>().FirstOrDefault()?.GetGlobalRect().Position.Y ?? low) - Grid.Gap; if (_plate == null) AddChild(_plate = _big ? Large(_in!.Value.Part, _line!, wide) : Small(_in!.Value.Part, _line!, wide));
+        float x = _big ? Grid.Edge : Grid.MidLeft, wide = Math.Min(_big ? 430 : 600, _card.GetGlobalRect().Position.X - Grid.Gap - x), low = Size.Y - Grid.Foot; if (_big) low = (GetParent().GetChildren().OfType<Minimap>().FirstOrDefault()?.GetGlobalRect().Position.Y ?? low) - Grid.Gap; if (_plate == null) AddChild(_plate = _big ? Large(_in!.Value.Part, _line!, wide) : Small(_in!.Value.Part, _line!, wide));
         // Its picture takes whatever the words leave.
         _plate.Visible = wide >= Narrow; _plate.Size = new(wide, _big ? Math.Min(600, low - 66) : 0); _plate.Position = new(x, low - _plate.Size.Y); _plate.Modulate = new(1, 1, 1, light);
         if (!_heard && light > .5f && _plate.Visible) { _heard = true; Profile.I.CastSaid.Remove(_line!); Profile.I.CastSaid.Add(_line!); }

@@ -12,7 +12,7 @@ public partial class BattleScreen
     {
         if (_covered || !Started || Over && !Replaying) return; int at = Replaying ? ReplayAt : World.Tick;
         if (!Replaying) { if (at < _reached) _looks.Forget(at); _reached = at; } // The clock went back, so somebody took over from a replay.
-        var mid = new V2(View.Focus.X, View.Focus.Y); if (!_looks.Due(at, mid)) return; var z = GetViewport().GetVisibleRect().Size; float low = z.Y - Grid.Edge - Grid.Tall;
+        var mid = new V2(View.Focus.X, View.Focus.Y); if (!_looks.Due(at, mid)) return; var z = GetViewport().GetVisibleRect().Size; float low = z.Y - Grid.Shelf;
         _looks.See(at, mid, View.Ground(Vector2.Zero), View.Ground(new(z.X, 0)), View.Ground(new(z.X, low)), View.Ground(new(0, low)));
     }
 

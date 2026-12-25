@@ -27,7 +27,7 @@ public partial class TipPanel : Drawn
             if (p[part].All(r => !r.On)) continue; Put(RuleGuide.PartTitle(part), 16, B.Tint(p), 0, 6); bool first = true;
             foreach (var r in p[part]) if (r.On) { string s = RuleText.Describe(r); if (!r.IsAim && first && s.StartsWith("Otherwise, ")) s = "Always " + s[11..]; first &= r.IsAim; Put(s, 16, Grid.Soft, 12); }
         }
-        float high = 40 + _lines.Sum(l => l.Down) + 10, top = _from!.GlobalPosition.Y - Grid.Gap - (_from is SelectionPanel or BaseInfo ? Grid.TabTall + Grid.Gap : 0);
+        float high = 40 + _lines.Sum(l => l.Down) + 10, top = _from!.GlobalPosition.Y - Grid.Rail - (_from is SelectionPanel or BaseInfo ? Grid.TabTall + Grid.Gap : 0);
         Size = new(wide, high); GlobalPosition = new(card ? _from.GlobalPosition.X : Math.Clamp(_spot.Position.X, Grid.Edge, GetViewportRect().Size.X - wide - Grid.Edge), top - high);
     }
 
