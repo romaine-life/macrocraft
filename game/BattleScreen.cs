@@ -212,8 +212,6 @@ public partial class BattleScreen : Node3D
     {
         var all = World.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList(); var first = World.StartGroups.TryGetValue(1, out var g1) ? all.Where(u => g1.Contains(u.Id)).ToList() : all; if (first.Count == 0) first = World.Units.Where(u => u.Team == 0).ToList(); if (first.Count == 0) return;
         var v = GetViewport().GetVisibleRect().Size; var room = new Rect2(40, 80, v.X - 80 - Grid.CardWide, v.Y - 80 - Grid.Edge - Grid.Tall - Grid.Gap - Grid.TabTall - 30);
-        // A captain who is already in sight stands beside the briefing, not under it: his flag is what there is to read before the start.
-        V2? flag = Now.Units.Where((u, i) => u.Captain && u.Team == 1 && Now.Seen[i]).Select(u => (V2?)u.Pos).FirstOrDefault();
         // A base to defend belongs in the picture too, when it fits. A long gate only does from a little farther away.
         var home = Sc.Economy && World.Get(World.Protect) is { } depot ? all.Append(depot).ToList() : []; float near = Sc.Gates.Any(g => g.Long) ? 31 : 27;
         // On a clear day the enemy is in sight as well, so the view starts with both sides in it.
@@ -222,10 +220,37 @@ public partial class BattleScreen : Node3D
         {
             if (us.Count == 0) break; V2 lo = new(us.Min(u => u.Pos.X), us.Min(u => u.Pos.Y)), hi = new(us.Max(u => u.Pos.X), us.Max(u => u.Pos.Y));
             View.Zoom = View.ZoomTo = zoom; View.Focus = new(lo.X, lo.Y); View.PlaceCamera(0); var spot = new Vector2(v.X * .36f, room.GetCenter().Y); var g = View.Ground(spot); var mid = (lo + hi) / 2; View.Focus += new Vector2(mid.X - g.X, mid.Y - g.Y); View.PlaceCamera(0);
-            if (flag is { } f && View.Screen(f) is var at && at.X > room.End.X - 130) { View.Focus += new Vector2(f.X - View.Ground(new(room.End.X - 130, at.Y)).X, 0); View.PlaceCamera(0); }
-            if (us.All(u => room.HasPoint(View.Screen(u.Pos)) && room.HasPoint(View.Screen(u.Pos, 1.2f)))) return;
+            if (us.All(u => room.HasPoint(View.Screen(u.Pos)) && room.HasPoint(View.Screen(u.Pos, 1.2f)))) { Uncover(room, near); return; }
         }
-        var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = near;
+        var c = first.Aggregate(V2.Zero, (a, u) => a + u.Pos) / first.Count; View.Focus = new(c.X + 7, c.Y); View.Zoom = View.ZoomTo = near; View.PlaceCamera(0); Uncover(room, near);
+    }
+
+    /// <summary>Everybody of theirs who can be seen before the start. Some fights ask the player to look at them closely.</summary>
+    public IEnumerable<UnitFrame> InSight => Now.Units.Where((u, i) => u.Team == 1 && Now.Seen[i]);
+    /// <summary>What somebody takes up on the screen: himself and his gun, and for a captain his flag as well.</summary>
+    public Rect2 Space(in UnitFrame u)
+    {
+        float r = u.Radius + .5f; Vector2 a = View.Screen(u.Pos - new V2(r, 0)), b = View.Screen(u.Pos + new V2(u.Captain ? 3.3f : r, 0)), top = View.Screen(u.Pos, u.Captain ? 5 : 1.4f); return new(a.X, top.Y, b.X - a.X, a.Y - top.Y + 8);
+    }
+
+    /// <summary>
+    /// Moves the view so that nobody of theirs who is already in sight stands under the briefing, as long as the player's own squads stay in the picture too.
+    /// Where they are too many for that, at least the captains do: their flags are what there is to read before the start. A view that shows them all stays as it is.
+    /// </summary>
+    void Uncover(Rect2 room, float near)
+    {
+        room = room.GrowIndividual(0, 0, 14, 0); bool Shown(List<UnitFrame> who) => who.All(u => room.Encloses(Space(u))); var ours = Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).ToList();
+        foreach (var them in new[] { InSight.ToList(), InSight.Where(u => u.Captain).ToList() })
+        {
+            if (Shown(them)) return; var (was, zoomed) = (View.Focus, View.Zoom); var both = ours.Concat(them).ToList();
+            for (float zoom = near; zoom <= 34; zoom += .5f)
+            {
+                View.Focus = was; View.Zoom = View.ZoomTo = zoom; View.PlaceCamera(0);
+                for (int i = 0; i < 3; i++) { var all = both.Select(u => Space(u)).Aggregate((a, b) => a.Merge(b)); View.Focus += (all.GetCenter() - room.GetCenter()) / View.PixelsPerUnit * new Vector2(1, 1.2f); View.PlaceCamera(0); }
+                if (Shown(both)) return;
+            }
+            View.Focus = was; View.Zoom = View.ZoomTo = zoomed; View.PlaceCamera(0);
+        }
     }
 
     /// <summary>Scripted games have no hand on the mouse, so there the edges only work when a script asks for them.</summary>
