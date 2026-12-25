@@ -211,6 +211,18 @@ public class LabTests(ITestOutputHelper log)
         }
     }
 
+    [Fact] public void ChangingAPackageLearnedFromAnEnemyChangesNothingAboutThem()
+    {
+        // What the player learned from an enemy is the very object that this enemy fights with.
+        foreach (var s in Campaign.All)
+            foreach (var theirs in s.Squads.Where(q => q.Team == 1).Select(q => q.Package).OfType<Package>())
+            {
+                var f = new LabFight(s, null, LabOrder.Attack); var before = f.Packages.ToArray(); Assert.Empty(f.Ours(theirs)); f.Replace(theirs, Packages.Kite()); Assert.Equal(before, f.Packages);
+                // Once a squad of ours has it too, only that one is meant.
+                int at = s.Squads.FindIndex(q => q.Team == 0); f.Packages[at] = theirs; Assert.Equal([at], f.Ours(theirs)); var mine = Packages.Kite(); f.Replace(theirs, mine); Assert.Equal([at], f.Ours(mine)); before[at] = mine; Assert.Equal(before, f.Packages);
+            }
+    }
+
     [Fact] public void InTheLabABaseTrainsByItsStandingOrders()
     {
         var sc = Campaign.All.First(s => s.Id == "home-fire"); LabFight Fight(BuildPlan? plan) { var f = new LabFight(sc, null, LabOrder.LeftAlone) { Plan = plan }; for (int i = 0; i < f.Packages.Length; i++) if (sc.Squads[i].Team == 0) f.Packages[i] = Packages.Kite(); return f; }

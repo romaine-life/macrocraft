@@ -245,7 +245,7 @@ public class MoreRuleTests(ITestOutputHelper log)
         // The other squad is alive but nowhere near a fight. An attack order alone does not end the wait. A lobber that shells them from out of reach does.
         var w = Field(80); w.NoFog = true; Us(w, 5, 5).Tag = 2; var us = Enumerable.Range(0, 6).Select(i => Us(w, 20, 17 + i, UnitKind.Brawler, Packages.SecondWave())).ToArray(); foreach (var u in us) u.Tag = 1;
         var gun = Foe(w, 60, 20, UnitKind.Lobber); w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), new(60, 20))); Run(w, 5); Assert.InRange(Mid(us).X, 19.5f, 20.5f); Assert.All(us, u => Assert.Equal(1, u.RuleIndex));
-        gun.Pos = new(31, 20); gun.Package = Do(R(Act.ShootInRange), R(Act.HoldStill)); Run(w, 7); Assert.True(us.Any(u => u.Hp < u.S.Hp)); Assert.False(gun.Alive, $"the lobber is still alive, and they are at {Mid(us)}");
+        gun.Pos = new(31, 20); gun.Package = Do(R(Act.ShootInRange), R(Act.HoldStill)); Run(w, 7); Assert.Contains(us, u => u.Hp < u.S.Hp); Assert.False(gun.Alive, $"the lobber is still alive, and they are at {Mid(us)}");
     }
 
     [Fact] public void NobodyWaitsForASquadThatIsGone()

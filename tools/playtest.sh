@@ -18,7 +18,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${NOBUILD:-}" ]; then
-  out=$(nice -n 10 dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
+  # A compiler server of its own: the one for everybody on this PC keeps the priority of whoever built first.
+  out=$(nice -n 10 env SharedCompilationId=macrocraft-low dotnet build macrocraft.csproj -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; exit 1; }
+  grep ': warning ' <<<"$out" | sed 's/ \[.*//' | sort -u | sed 's/^/PLEASE REPAIR: /' # Main has none, so these are new.
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; log=$tmp/log
 game=(timeout "${2:-45}" env TMPDIR="$tmp" godot --path . --log-file "$tmp/godot.log" --disable-vsync --max-fps "${FPS:-30}" --resolution "${WINDOW:=1600x900}"); screen=${SCREEN:-$((${WINDOW%x*} + 160))x$((${WINDOW#*x} + 140))}

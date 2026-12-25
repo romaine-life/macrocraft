@@ -108,6 +108,10 @@ public sealed class LabFight
         for (int i = 0; i < Scenario.Squads.Count; i++)
             if (Scenario.Squads[i] is { Team: 0, Package: null } q && (q.Kind.IsSoldier() || q.Kind == UnitKind.Barracks)) { var kind = q.Kind.IsSoldier() ? q.Kind : UnitKind.Rifle; Packages[i] = keys.MaxBy(p => Fit(p, kind)); }
     }
+    /// <summary>The player's own places that have this package. An enemy may well use the very same one, and is never meant.</summary>
+    public int[] Ours(Package p) => Enumerable.Range(0, Packages.Length).Where(i => ReferenceEquals(Packages[i], p) && Scenario.Squads[Seats[i].Squad].Team == 0).ToArray();
+    /// <summary>Puts a package where the player's own squads had another.</summary>
+    public void Replace(Package old, Package now) { foreach (int i in Ours(old)) Packages[i] = now; }
     /// <summary>The same fight with other packages, in the order of <see cref="Packages"/>.</summary>
     public LabFight With(Package?[] ps) => new(this, ps);
     public LabFight With(Package?[] ps, BuildPlan? plan) { var f = new LabFight(this, ps); f.Plan = plan; return f; }

@@ -14,7 +14,8 @@ long=(PickTargetTests.TheCardNamesTheRunners WhileAwayTests.WhatItSaysIsTrue Cha
   OverrunTests.KiteWins StopRunningTests.OnePackage StopRunningTests.StandingFirst LeftAloneTests.OneEditIsEnough EndlessTests.EveryRoundIsSound WatcherTests.TheLossStory BetTests.OnePackageForEverybody BetTests.TheRightPackage BetTests.ChangingBoth
   LineTests.TheLineOnTheCard LineTests.NothingIsShown RivalPromiseTests.TheNextRound BaseTests.TheSameGameTwice BaseTests.ARushIsAtTheDoor WhyNumbersTests.ADistanceNever LastWinTests.AWinComesOut OwnRuleTests.ItFindsWhatANewcomerFound)
 t0=$SECONDS
-out=$(dotnet build tests -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; echo "The tests do not build"; exit 1; }
+out=$(env SharedCompilationId=macrocraft-low dotnet build tests -m:2 -v q -nologo 2>&1) || { grep -E 'error' <<<"$out" | sort -u | sed 's/\[.*//'; echo "The tests do not build"; exit 1; }
+grep ': warning ' <<<"$out" | sed 's/ \[.*//' | sort -u | sed 's/^/PLEASE REPAIR: /' # Main has none, so these are new.
 quick=; more=; left=()
 shopt -s nocasematch # as the filter does
 one=0

@@ -10,7 +10,12 @@ public partial class ResultCard : Control
     /// <summary>How wide the words are.</summary>
     public const float Wide = 500;
     const float Top = 58; readonly BattleScreen _b; readonly PanelContainer _box; float _in, _y = -1;
-    public ResultCard(BattleScreen b, PanelContainer box) { _b = b; _box = box; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; box.Position = new(9999, 0); AddChild(box); }
+    public ResultCard(BattleScreen b, PanelContainer box)
+    {
+        _b = b; _box = box; MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; box.Position = new(9999, 0); AddChild(box);
+        // New words get their size after this frame's _Process, and right after that they are drawn.
+        box.Resized += () => { if (_in > 0) _Process(0); };
+    }
     public static ResultCard Of(BattleScreen b, Control words) { var box = new PanelContainer(); box.AddThemeStyleboxOverride("panel", Skin.Plate(22)); return new(b, box.With(words)); }
 
     /// <summary>The middle of the table left free beside the card.</summary>

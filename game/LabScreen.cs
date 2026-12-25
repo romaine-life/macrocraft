@@ -204,7 +204,7 @@ public partial class LabScreen : Control
         bool here = _edit.Reread(); if (!ReferenceEquals(_edit.P, _fight.Packages[_sel])) { _edit.Show(_fight.Packages[_sel]); here = true; } Squads(); if (!here && (_running ?? _test)?.Print == Print()) return; Dirty(); if (_fork < 0) Rerun(_seed);
     }
     /// <summary>A package of the game's that our squads run was changed on that screen, which made a copy of the player's own. They run the copy from now on, as if it had been changed here.</summary>
-    public void Took(Package old, Package now) { for (int i = 0; i < _fight.Packages.Length; i++) if (At(i).Team == 0 && ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; }
+    public void Took(Package old, Package now) => _fight.Replace(old, now);
     /// <summary>A package was deleted, here or there. Whoever ran it has none.</summary>
     public void Gone(Package p) { for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], p)) _fight.Packages[i] = null; Pick(_sel); NewLine(); Dirty(); }
     void Swapped(Package old, Package now) { for (int i = 0; i < _fight.Packages.Length; i++) if (ReferenceEquals(_fight.Packages[i], old)) _fight.Packages[i] = now; Squads(); }

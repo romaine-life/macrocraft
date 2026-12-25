@@ -38,20 +38,18 @@ public partial class ThisFightCard : VBoxContainer
     public void Stop() { _t?.Cancel(); _before?.Cancel(); _ask = -1; }
 
     /// <summary>Whether the package that is open was used in that try.</summary>
-    bool Used => _f != null && _f.Packages.Any(p => ReferenceEquals(p, _p));
+    bool Used => _f != null && _p != null && _f.Ours(_p).Length > 0;
     /// <summary>The fight with the package that is open. Where nobody had it in the last try, or there was none yet, everybody has it.</summary>
     public LabFight? Set()
     {
         if (_p == null || _making != null) return null; if (_f == null) return EveryFight.Setup(_b.Sc, _p); if (Used) return _f; var s = _f.Scenario;
         return _f.With(_f.Packages.Select((p, i) => _f.Seats[i] is { Squad: var q } && s.Squads[q] is { Team: 0 } us && (us.Kind.IsSoldier() || us.Kind == UnitKind.Barracks) ? _p : p).ToArray());
     }
-    /// <summary>The places in it that the package is in.</summary>
-    public int[] Places(LabFight f) => Enumerable.Range(0, f.Packages.Length).Where(i => ReferenceEquals(f.Packages[i], _p)).ToArray();
     /// <summary>What the picture shows, in words.</summary>
     public string Caption => _of == null ? $"{_p?.Name} in {_b.Sc.Title}" : "The same orders again";
 
     /// <summary>Changing one of the game's own packages has just made a copy, which stands wherever the original did.</summary>
-    public void Took(Package old, Package now) { if (_f == null) return; for (int i = 0; i < _f.Packages.Length; i++) if (ReferenceEquals(_f.Packages[i], old)) _f.Packages[i] = now; if (ReferenceEquals(_p, old)) _p = now; }
+    public void Took(Package old, Package now) { _f?.Replace(old, now); if (ReferenceEquals(_p, old)) _p = now; }
     /// <summary>Shows this package, or the same one after a change.</summary>
     /// <param name="moving">A number is still being dragged, so this version is not written down.</param>
     public void Take(Package p) { if (!ReferenceEquals(p, _p)) { _tried.Clear(); _before?.Cancel(); _before = null; } _p = p; Same(); if (_making == null) Play(); }
