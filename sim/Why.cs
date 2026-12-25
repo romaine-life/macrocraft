@@ -64,6 +64,8 @@ public sealed partial class World
         }
         finally { u.Feet = feet; (u.Order, u.Target, u.MoveTo, u.Fire, u.Aim, u.AwayDir, u.AwayTick) = (order, target, moveTo, fire, aim, away, awayTick); u.Queue.Clear(); u.Queue.AddRange(queue); (u.Package, u.RuleIndex, u.AimIndex, u.RulePart, u.Keeping) = (pack, ruleAt, aimAt, wasPart, keeping); (u.HookAim, u.HookDir, u.Phase, u.MendId, u.MendFor, u.FieldWanted, u.Fuse) = (hookAim, hookDir, phase, mend, mendFor, field, fuse); Events.RemoveRange(events, Events.Count - events); }
     }
+    /// <summary>For a unit that finished an order in the very step being explained, with a change of package waiting behind it.</summary>
+    internal static Thinking Switched(Unit u) { var w = new Thinking { Unit = u.Id, Team = u.Team, Kind = u.Kind, Package = u.Package, Doing = $"That order is done, so it switches to {(u.Package == null ? "no package, as you asked" : "the package you had waiting")}." }; Skip(w, u.Package); return w; }
     static void Skip(Thinking w, Package? p) { if (p != null) foreach (var x in Enum.GetValues<Part>()) w.Rules[(int)x] = p[x].Select(r => new RuleTruth(r.On ? Verdict.Unread : Verdict.Off, [], r.On ? "" : "Turned off.")).ToArray(); }
 
     /// <summary>The same walk down the list as <see cref="Run"/>, keeping notes. True if a rule was followed.</summary>

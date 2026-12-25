@@ -118,7 +118,7 @@ public sealed class LabFight
 public sealed class LabRun
 {
     public readonly LabFight Fight; public readonly ulong Seed; public readonly World W; readonly HashSet<int> _told = new(), _mine = new(), _enemies = new(); readonly Dictionary<int, int> _quiet = new(); readonly Queue<int> _placed = new(); int _known, _next; readonly int _home;
-    /// <summary>Which of the scenario's squads each unit came with, and which of the fight's packages it is running. A trained unit belongs with the building that made it.</summary>
+    /// <summary>Which of the scenario's squads each unit came with, and which of the fight's packages it was handed last. A trained unit belongs with the building that made it. A package that waits behind an order is not the one in use yet: see <see cref="Runs"/>.</summary>
     public readonly Dictionary<int, int> SquadOf = new(), SeatOf = new(); public bool Over => W.Winner >= 0;
     /// <summary>Called when the player's log hands a package to a unit of a squad.</summary>
     internal Action<int, Package, int>? Handed;
@@ -157,12 +157,29 @@ public sealed class LabRun
             foreach (var g in c.Units.GroupBy(id => Handed != null ? -1 : Fight.SeatOf(SquadOf.GetValueOrDefault(id, -1), p))) { foreach (int id in g) SeatOf[id] = g.Key; W.Issue(c with { Units = g.ToArray(), Package = g.Key < 0 ? p : Fight.Packages[g.Key] }); }
         }
     }
-    /// <summary>Hands every squad a different package from here on.</summary>
+    /// <summary>Which of the fight's packages a unit runs at this moment, or minus one for none of them. Every place has a package of its own, so the package tells; without one, a unit may still be in a place that is empty.</summary>
+    int Runs(Unit u) => u.Package is { } p ? PlaceOf(p) : SeatOf.GetValueOrDefault(u.Id, -1) is var s && s >= 0 && Fight.Packages[s] == null ? s : -1;
+    int PlaceOf(Package? p) => p == null ? -1 : Array.FindIndex(Fight.Packages, x => ReferenceEquals(x, p));
+    /// <summary>
+    /// Puts other packages in the places of this fight from here on: with whoever runs the old one now, whoever has it waiting behind an order, and whoever
+    /// is still to be trained with it. A rule that says the same as before goes on undisturbed, so only what really changed can make a difference.
+    /// </summary>
     public void Swap(Package?[] now)
     {
-        foreach (var u in W.Units) if (SeatOf.TryGetValue(u.Id, out int s) && s >= 0) { u.Package = now[s]; u.RuleIndex = u.AimIndex = -1; }
-        for (int i = 0; i < now.Length; i++) Fight.Packages[i] = now[i];
+        foreach (var u in W.Units)
+        {
+            if (Runs(u) is var s && s >= 0 && s < now.Length) { Trade(u, now[s]); SeatOf[u.Id] = s; }
+            for (int i = 0; i < u.Queue.Count; i++) if (u.Queue[i].Kind == OrderKind.Swap && PlaceOf(u.Queue[i].Package) is var k && k >= 0 && k < now.Length) u.Queue[i] = u.Queue[i] with { Package = now[k] };
+        }
+        foreach (var l in W.Bases[0].Plan?.Lines ?? []) if (PlaceOf(l.Pack) is var k && k >= 0 && k < now.Length) l.Pack = now[k];
+        for (int i = 0; i < Math.Min(now.Length, Fight.Packages.Length); i++) Fight.Packages[i] = now[i];
     }
+    static void Trade(Unit u, Package? p)
+    {
+        int Now(Part part, int i) => u.Package is not { } was || p == null || i < 0 || i >= was[part].Count ? -1 : i < p[part].Count && Says(p[part][i]) == Says(was[part][i]) ? i : p[part].FindIndex(r => Says(r) == Says(was[part][i]));
+        (u.RuleIndex, u.AimIndex) = (Now(u.RulePart, u.RuleIndex), Now(u.RulePart, u.AimIndex)); if (u.Keeping != null) { u.KeepIndex = Now(u.KeepPart, u.KeepIndex); u.Keeping = u.KeepIndex < 0 ? null : p![u.KeepPart][u.KeepIndex]; } u.Package = p;
+    }
+    static string Says(Rule r) => new Package { Attack = { r } }.ToJson();
     public LabResult Result()
     {
         var mine = W.Units.Where(u => u.Team == 0 && Soldier(u)).ToList(); int left = mine.Count, there = W.Units.Count(u => u.Team == 1 && u.Kind != UnitKind.Decoy); foreach (var u in mine) _mine.Add(u.Id);
@@ -236,21 +253,26 @@ public static class RuleUse
 public static class Moment
 {
     /// <param name="frame">Which recorded frame to explain. Its decisions were made in the step that led to it.</param>
-    /// <param name="now">Packages to judge that moment by, one per squad, or null for the ones that were really in use.</param>
+    /// <param name="now">Packages to judge that moment by, one for each place in the fight, or null for the ones that were really in use.</param>
     public static Dictionary<int, Thinking> Of(LabFight f, Tuning t, ulong seed, int frame, Package?[]? now = null, int swapAt = -1, Package?[]? swap = null, CancellationToken stop = default)
     {
         var r = new LabRun(f.Snapshot(), t, seed); frame = Math.Max(1, frame);
         while (r.W.Tick < frame - 1 && !r.Over) { if ((r.W.Tick & 63) == 0) stop.ThrowIfCancellationRequested(); if (r.W.Tick == swapAt && swap != null) r.Swap(swap); r.Step(); }
-        if (r.W.Tick == swapAt && swap != null) r.Swap(swap);
-        return Listen(r.W, r.Step, u => now != null && r.SeatOf.TryGetValue(u.Id, out int s) && s >= 0 ? now[s] : u.Package);
+        if (r.W.Tick == swapAt && swap != null) r.Swap(swap); if (now != null) r.Swap(now);
+        return Listen(r.W, r.Step);
     }
     /// <summary>The same for a fight that was played by hand, from its list of orders.</summary>
-    public static Dictionary<int, Thinking>? Of(Scenario sc, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Frame shown, Func<Unit, Package?>? now = null)
+    public static Dictionary<int, Thinking>? Of(Scenario sc, Tuning t, IReadOnlyList<(int Tick, Command Cmd)> log, Frame shown)
     {
         var w = sc.Build(t); int at = 0; void Next() { while (at < log.Count && log[at].Tick <= w.Tick) w.Issue(log[at++].Cmd); w.Step(); }
-        int frame = Math.Max(1, shown.Tick); while (w.Tick < frame - 1) Next(); var got = Listen(w, Next, now ?? (u => u.Package));
+        int frame = Math.Max(1, shown.Tick); while (w.Tick < frame - 1) Next(); var got = Listen(w, Next);
         // Say nothing rather than something wrong if the replay did not come out the same.
         if (shown.Tick == 0) return got; if (w.Units.Count != shown.Units.Length) return null; for (int i = 0; i < w.Units.Count; i++) if (w.Units[i].Id != shown.Units[i].Id || Vector2.DistanceSquared(w.Units[i].Pos, shown.Units[i].Pos) > 1e-6f) return null; return got;
     }
-    static Dictionary<int, Thinking> Listen(World w, Action step, Func<Unit, Package?> with) { var d = new Dictionary<int, Thinking>(); w.Watching = (u, near) => d[u.Id] = w.Think(u, near, with(u)); step(); w.Watching = null; return d; }
+    static Dictionary<int, Thinking> Listen(World w, Action step)
+    {
+        var d = new Dictionary<int, Thinking>(); w.Watching = (u, near) => d[u.Id] = w.Think(u, near, u.Package); step(); w.Watching = null;
+        // Whoever finished an order in this very step has the package that waited behind it by now, and has not read that one yet.
+        foreach (var u in w.Units) if (d.TryGetValue(u.Id, out var th) && !ReferenceEquals(th.Package, u.Package)) d[u.Id] = World.Switched(u); return d;
+    }
 }
