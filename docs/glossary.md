@@ -241,3 +241,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Volley** (code: `Sfx.Volley`): all sounds of one step of a fight. They are spread over the step, and a few of each kind stand for all of them.
 - **Instrument** (of a call, code: `Pipe`): the field horn, bugle, reed or whistle a call is blown on. It tells the job of the package.
 - **Listen**: the page with every sound by itself, reached from the sound part of the settings. A **mark** there says that the player finds a sound good or bad; the marks are kept in `sound-marks.txt`, next to the save.
+- **Tremble**: turning round many times a second because two rules pull in opposite ways, as at the end of a leash. Whoever trembles is **held** (code: `Steady`): drawn standing, although he moves to and fro in the fight itself

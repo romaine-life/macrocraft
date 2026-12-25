@@ -60,7 +60,7 @@
 
 ## A fight on screen
 
-- The page: `game/BattleScreen.cs` (the clock, the camera, the orders), `BattleInput.cs` (mouse and keys), `BattleView.cs` (the table in 3D, drawn from recorded frames), `Stage.cs` (`IStage`: anywhere a fight is on show, a battle, a run in the lab or the picture on a menu page).
+- The page: `game/BattleScreen.cs` (the clock, the camera, the orders), `BattleInput.cs` (mouse and keys), `BattleView.cs` (the table in 3D, drawn from recorded frames; `sim/Steady.cs` says where a soldier is drawn whom two rules pull to and fro), `Stage.cs` (`IStage`: anywhere a fight is on show, a battle, a run in the lab or the picture on a menu page).
 - Around it: `Hud.cs` (puts it together, and the bar at the top), `Console.cs` (the bottom of the screen, all on one `Grid`), `TableRail.cs` with `shaders/rail.gdshader` (the wood and brass it is set into), `Overlay.cs` (what is drawn flat over the table: health, orders, labels, distances, squads in trouble), `SpotRings.cs` (the distance of the rule being read), `GoalMarks.cs` (goals on the ground and the small map), `MouseNote.cs` (a few words beside the mouse: hooks left, the squad you go back to), `TipPanel.cs`, `RulePanel.cs` (the rules in force), `WhyPanel.cs` ("Why?" on pause and in a replay), `ReplayBar.cs`, `PausePanel.cs` (the menu on Escape).
 - Without Godot, in `sim/`: `ControlGroups.cs` (squad numbers, and what they were at every moment of the fight; next kind, tap or hold), `SquadWatch.cs` (is a squad being hit or losing), `KeyMap.cs` (who has which key, clashes, and the player's own keys in texts), `KeyHints.cs` (when a quicker key is worth naming, once), `EdgePush.cs` (when a mouse at the edge moves the view).
 
