@@ -25,11 +25,14 @@ public partial class MenuStage : Node3D
     static List<int> Groups(Scenario s) => s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).Select(q => q.Group).Distinct().Order().ToList();
 
     /// <summary>Gets a fight ready on another thread, so the menu never stops for it: set up, and played to just before the two sides meet.</summary>
-    static Task<World> Prepare(Scenario s, int squad, Tuning tuning) => Task.Run(() =>
+    Task<World> Prepare(Scenario s, int squad, int run, Tuning tuning) => Task.Run(() =>
     {
-        var w = s.Build(tuning, 1, 0, q => q.Team == 0 ? Given(s, q) : q.Package); w.NoFog = true; if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 16 }]));
-        Command(w, s); for (int i = 0; i < 900 && w.Winner < 0 && Apart(w, squad) > (s.Economy ? 15 : 11.5f); i++) { w.Step(); if (i % 45 == 0) Command(w, s); } return w;
+        var w = Make(s, run, tuning); Lead(w, s, true); for (int i = 0; i < 900 && w.Winner < 0 && Apart(w, squad) > (s.Economy ? 15 : 11.5f); i++) { w.Step(); Lead(w, s, i % 45 == 0); } return w;
     });
+    /// <summary>The fight itself, before anyone has moved. Called on another thread, and again for every showing.</summary>
+    protected virtual World Make(Scenario s, int run, Tuning tuning) { var w = s.Build(tuning, 1, 0, q => q.Team == 0 ? Given(s, q) : q.Package); w.NoFog = true; if (s.Economy) w.Issue(new(0, OrderKind.Idle, [], Standing: [new() { Make = UnitKind.Rifle, AtMinerals = 50, UpTo = 16 }])); return w; }
+    /// <summary>Whoever gives the orders. Called for every step, and due every second and a half.</summary>
+    protected virtual void Lead(World w, Scenario s, bool due) { if (due) Command(w, s); }
 
     void SetUp(Scenario s, int squad, World w)
     {
@@ -88,7 +91,7 @@ public partial class MenuStage : Node3D
     /// <summary>Puts the middle of the view in the middle of the picture instead of the middle of the screen.</summary>
     void Shift() { float unit = 2 * MathF.Tan(Mathf.DegToRad(_view.Cam.Fov / 2)) * _view.Zoom * 1.026f / 1080; _view.Cam.HOffset = -Middle.X * unit; _view.Cam.VOffset = Middle.Y * unit; }
 
-    static (string, string) Words(Scenario s)
+    protected virtual (string, string) Words(Scenario s)
     {
         var squads = s.Squads.Where(q => q.Team == 0 && q.Kind.IsSoldier()).ToList(); var runs = squads.Select(q => Given(s, q)).OfType<Package>().DistinctBy(p => p.Name).ToList(); var kinds = squads.Select(q => q.Kind).Distinct().ToList(); string who = kinds.Count == 1 ? RuleText.TypeNames(kinds[0]) : "squads"; bool later = Profile.ByHand(s);
         int roads = s.Economy ? 1 : squads.Select(q => (int)(q.Y / 15)).Distinct().Count(); string road = roads > 1 && s.Walls.Length > 0 ? $"This is one of {MenuText.Number(roads)} roads." : "";
@@ -100,9 +103,9 @@ public partial class MenuStage : Node3D
     {
         float dt = (float)Math.Min(d, .1); _wait -= dt; _settle -= dt; bool change = _want != null && (_want != _now || _again); Cover = Mathf.MoveToward(Cover, change ? 1 : 0, dt * (change ? 9 : 3));
         // On maps with several roads each showing follows a different squad.
-        if (change && _wait <= 0 && _making?.S != _want) { var g = Groups(_want!); int squad = g.Count > 0 ? g[(_want == _now ? _runs : 0) % g.Count] : 0; _making = (_want!, squad, Prepare(_want!, squad, Profile.Tuning.Clone())); }
+        if (change && _wait <= 0 && _making?.S != _want) { var g = Groups(_want!); int run = _want == _now ? _runs : 0, squad = g.Count > 0 ? g[run % g.Count] : 0; _making = (_want!, squad, Prepare(_want!, squad, run, Profile.Tuning.Clone())); }
         if (change && _settle <= 0 && Cover >= 1 && _making is { } m && m.S == _want && m.Work.IsCompleted) { _making = null; SetUp(m.S, m.Squad, m.Work.Result); }
-        if (_now == null) return; _acc += dt * .85f; while (_acc >= World.Dt) { _acc -= World.Dt; if (_w.Tick % 45 == 0) Command(_w, _now); _w.Step(); _a = _b; _b = Frame.Of(_w); _view.Play(_b, false); Watch(); }
+        if (_now == null) return; _acc += dt * .85f; while (_acc >= World.Dt) { _acc -= World.Dt; Lead(_w, _now, _w.Tick % 45 == 0); _w.Step(); _a = _b; _b = Frame.Of(_w); _view.Play(_b, false); Watch(); }
         var (at, zoom) = Aim(); float t = Time.GetTicksMsec() / 1000f; at += new V2(MathF.Sin(t * .21f) * .5f, MathF.Cos(t * .17f) * .3f); _view.Zoom = Mathf.Lerp(_view.Zoom, zoom, 1 - MathF.Exp(-dt * (zoom > _view.Zoom ? 2.4f : .5f))); Shift(); _view.Focus = _view.Focus.Lerp(new(at.X, at.Y), 1 - MathF.Exp(-dt * 1.5f)); _lamp.Position = Over(new(_view.Focus.X, _view.Focus.Y)); _view.Draw(_a, _b, (float)(_acc / World.Dt), dt, true);
         if (_w.Winner >= 0 && (_over += dt) > 2.6f) _again = true;
     }

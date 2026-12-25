@@ -23,6 +23,14 @@ Only what a spectator could: where your units were, how they moved, what they sh
 
 From that they form beliefs ("your rifles back away until about 4.5 apart between shots"), and the newest round counts for most. The beliefs are shown to you. They can be wrong, and making them wrong is a way to win.
 
+You are only said to wait for them if your army had several seconds to set out and stayed put until the two sides could see each other. Setting out a little late, as everyone does who has to look round and click first, is not waiting.
+
+## Between two rounds
+
+The page stands on the main menu's grid, with its steel frame. On the left is what they changed, their packages, and what they think you do. On the right are your squads, with the rules they start with, to be read against theirs. Along the bottom is the match so far, and what is still to come.
+
+The picture in the middle is a rival practising: their packages in red, and you in blue the way they think you fight, with nobody steering. These are the practice rounds they counted before they settled on a change, one after another. After a round they won there was nothing to think about, so they only take another look at you, and the picture starts when that is done. While they think, the plan of the next fight stands in the frame with what they are doing under it.
+
 ## How they think
 
 `RivalMind`, after a round they did not win:
@@ -31,7 +39,7 @@ From that they form beliefs ("your rifles back away until about 4.5 apart betwee
 2. **Respect you.** If that copy loses to the army you just beat, it is too weak, so it gets extra health until it wins. That covers your hands. If they were the ones who won, it gets less health until it loses.
 3. **Try ideas.** Every idea is one readable change: a new target, a new distance, a rule added or dropped. They try up to 48 at a time: always the ones they enjoy, and of the rest whatever comes to mind. Each gets two fights against the copy, the better ones four more, and the best few twelve more. If none is enough they build a second change on the closest ones, and if that fails too they may throw everything out and start over in their own style. They only change units that have already fought, because a change to something you never met could not be read as one.
 4. **Check it.** The chosen change is played 24 more times with it and without it, then 40 more times each, on starts it was not chosen for. If it does not help, it is dropped.
-5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. If several qualify, the one that has to do with the change is told. If none does, they say so.
+5. **Explain it.** Each belief is switched off in turn. If the change stops paying off without a certain habit of yours, that habit is the reason given. If several qualify, the one that has to do with the change is told. If none does, the change is told without a reason.
 
 The sentence is made from the two packages, never written by hand, so every number in it is the number in the rule.
 

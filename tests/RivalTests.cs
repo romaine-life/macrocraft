@@ -56,6 +56,23 @@ public class RivalTests(ITestOutputHelper log)
         Assert.True(far.Back > on.Back + .2f, $"{far.Back} {on.Back}"); Assert.True(on.Forward > far.Forward + .2f, $"{on.Forward} {far.Forward}"); Assert.True(far.Weakest > on.Weakest); Assert.True(Habit.Apart(far, on) > 1); Assert.Equal(0, Habit.Apart(on, on));
     }
 
+    /// <summary>A round in which the player gives the first order only after so many seconds.</summary>
+    static Dictionary<UnitKind, Habit> Saw(RivalMatch m, Func<UnitKind, Package?> yours, float after)
+    {
+        var s = m.Scenario(); var w = s.Build(T, 1, 0, q => q.Team == 0 ? yours(q.Kind) : m.Theirs.GetValueOrDefault(q.Kind)); var a = new RivalLeader(0, s); var b = new RivalLeader(1, s); var eyes = new Spectator(0, T); eyes.See(Glimpse.Of(w));
+        while (w.Winner < 0) { if (w.Time >= after) a.Act(w); b.Act(w); w.Step(); eyes.See(Glimpse.Of(w)); } return eyes.Habits();
+    }
+    /// <summary>A player needs a moment to look round and give the order. That is not the same as standing there until they arrive.</summary>
+    [Fact] public void OnlyAnArmyThatStaysPutIsSaidToWait()
+    {
+        foreach (var who in Names) for (int stage = 0; stage < 3; stage++) foreach (float after in new[] { 0, 1.5f, 3, 99 })
+        {
+            var m = RivalMatch.Start(who); for (int i = 0; i < stage * m.StageRounds; i++) m.Finish(-1, new()); var saw = Saw(m, RivalMatch.First, after); log.WriteLine($"{who} stage {stage + 1}, first order after {after} s: {string.Join(", ", saw.Select(x => $"{x.Key} {x.Value.Came:0.00}"))}");
+            if (after == 99) Assert.All(saw.Values, h => Assert.Contains(h.Came, stage == 0 ? new[] { 0f } : [0, .5f])); else Assert.All(saw.Values, h => Assert.InRange(h.Came, .35f, .65f)); if (stage > 0 || after is 0 or 1.5f) continue;
+            m.Finish(0, saw); var t = new RivalMind(m, T).Study(); Assert.Equal(after == 99, t.Waits); Assert.Equal(after == 99, t.Beliefs.Contains("You wait for them to come to you."));
+        }
+    }
+
     [Fact] public void BothSidesGetTheSameArmyOnEveryStage()
     {
         foreach (var who in Rivals.All) for (int r = 0; r < 12; r++)

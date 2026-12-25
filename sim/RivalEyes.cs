@@ -28,7 +28,7 @@ public sealed class Habit
     public float BackTo { get; set; }
     public float Nearest { get; set; } = -1; public float Weakest { get; set; } = -1; public float Together { get; set; } = -1;
     public float Dodge { get; set; } = -1; public float Ahead { get; set; } = -1;
-    /// <summary>Of the ground covered before the sides met, how much was covered by this side.</summary>
+    /// <summary>Whether it goes to meet the other side: its share of the ground covered from when it set out until the two could see each other, and 0 if it had time to and stayed put. A late start is not waiting.</summary>
     public float Came { get; set; } = .5f;
 
     static float Mix(float old, float now, float k) => old < 0 ? now : now < 0 ? old : old + (now - old) * k;
@@ -64,7 +64,7 @@ public sealed class Spectator(int team, Tuning t)
 {
     sealed class Count { public int Shots, Back, Forward, Still, Pick, Near, Weak, Mates, Same, Shells, Dodged, Lobs, Lead; public readonly List<float> Gaps = new(); }
     readonly Dictionary<UnitKind, Count> _n = new(); readonly Dictionary<int, int> _fired = new(); readonly Dictionary<int, (int At, int Tick, UnitKind Kind)> _aim = new(); readonly List<(int Victim, Vector2 From, int Lands, UnitKind Kind)> _flying = new();
-    Glimpse? _first, _last; int _i = -1; bool _met; float _mine, _theirs; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
+    Glimpse? _first, _last; int _i = -1; bool _met; float _came = .5f; (float Mine, float Theirs)? _out; Count Of(UnitKind k) => _n.TryGetValue(k, out var c) ? c : _n[k] = new();
     static float Gap(in Dot a, in Dot b) => Vector2.Distance(a.Pos, b.Pos) - a.Radius - b.Radius;
     static int Find(Dot[] all, int id) { for (int i = 0; i < all.Length; i++) if (all[i].Id == id) return i; return -1; }
 
@@ -98,19 +98,22 @@ public sealed class Spectator(int team, Tuning t)
 
     public Dictionary<UnitKind, Habit> Habits()
     {
-        float came = _mine + _theirs < 2 ? .5f : _mine / (_mine + _theirs); var all = _first == null ? [] : _first.Units.Where(u => u.Team == team).Select(u => u.Kind).Distinct();
+        var all = _first == null ? [] : _first.Units.Where(u => u.Team == team).Select(u => u.Kind).Distinct();
         return all.ToDictionary(k => k, k =>
         {
             var c = Of(k); float moments = MathF.Max(1, c.Back + c.Forward + c.Still); c.Gaps.Sort(); float Share(int a, int of) => of < 3 ? -1 : (float)a / of;
-            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Came = came };
+            return new Habit { Shots = c.Shots, Back = c.Back / moments, Forward = c.Forward / moments, Still = c.Still / moments, BackTo = c.Gaps.Count == 0 ? 0 : c.Gaps[(int)(c.Gaps.Count * .8f)], Nearest = Share(c.Near, c.Pick), Weakest = Share(c.Weak, c.Pick), Together = Share(c.Same, c.Mates), Dodge = Share(c.Dodged, c.Shells), Ahead = Share(c.Lead, c.Lobs), Came = _came };
         });
     }
 
-    /// <summary>How far each side's middle had moved when the two first came near each other.</summary>
+    /// <summary>Until the two sides can see each other: notices when this one sets out, and how far each has gone since.</summary>
     void Meet(Glimpse m)
     {
-        foreach (var a in m.Units) { if (a.Team == team) foreach (var b in m.Units) if (b.Team != team && Gap(a, b) < 9) { _met = true; break; } if (_met) break; } if (!_met) return;
-        Vector2 Mid(Glimpse g, bool mine) { Vector2 s = default; int n = 0; foreach (var u in g.Units) if (u.Team == team == mine) { s += u.Pos; n++; } return n == 0 ? s : s / n; }
-        _mine = Vector2.Distance(Mid(m, true), Mid(_first!, true)); _theirs = Vector2.Distance(Mid(m, false), Mid(_first!, false));
+        Vector2 Mid(Glimpse g, bool ours) { Vector2 s = default; int n = 0; foreach (var u in g.Units) if (u.Team == team == ours) { s += u.Pos; n++; } return n == 0 ? s : s / n; }
+        Vector2 a = Mid(_first!, true), b = Mid(_first!, false), way = b - a; if (way.Length() < 1) { _met = true; return; } way = Vector2.Normalize(way); float mine = Vector2.Dot(Mid(m, true) - a, way), theirs = Vector2.Dot(b - Mid(m, false), way);
+        foreach (var u in m.Units) { if (u.Team == team) foreach (var e in m.Units) if (e.Team != team && Vector2.Distance(u.Pos, e.Pos) < MathF.Max(t[u.Kind].Sight, t[e.Kind].Sight)) { _met = true; break; } if (_met) break; }
+        if (_out == null && mine > .4f) _out = (mine, theirs); if (!_met) return;
+        // Whoever is in view within a few seconds has left no time to look round and give an order, so standing there says nothing yet.
+        if (_out is not { } o) { if (m.Tick - _first!.Tick >= 3.5f * World.Rate) _came = 0; return; } float x = MathF.Max(0, mine - o.Mine), y = MathF.Max(0, theirs - o.Theirs); _came = x + y < 1 ? .5f : x / (x + y);
     }
 }
