@@ -15,7 +15,7 @@ You need the .NET build of [Godot 4.7](https://godotengine.org/), on the path as
 1. **Press Enter on the main menu.** The first fight starts with nothing but your hands: right-click to move, A and a click to attack. You will probably lose, and that is how it is meant to begin.
 2. **Go again with a package.** After the loss the game gives you Kite, and its key lights up. Press it, then attack. Your rifles now step back between shots by themselves.
 3. **Give each squad its own.** The second fight works the same way. In the third you have two squads: press 1 and a package key, then 2 and a package key. Press a number twice to look at that squad.
-4. **Go to the Lab.** It opens with the fifth fight. If you can't wait, click it anyway and say so. In the first drill, one number in a rule is wrong. Drag it and watch the hundred squares: each one is a run of the fight.
+4. **Go to the Lab.** It opens with the fifth fight. If you can't wait, click it anyway and say so. In the first drill, one number in a rule is wrong. Drag it and watch the hundred squares: each one is a run of the fight. Or press "Show it by hand", and the game writes down what you do as a package.
 5. **When you lose, read the card, change one thing and go again.** The enemy will not change, so what you learned stays true.
 
 ## Keys that matter

@@ -79,7 +79,7 @@ The same orders always give the same fight, so a loss can be explained. The resu
 
 The lab is where packages are made. Each drill teaches one idea and starts with a package that is not good enough. The first three show only one rule, one number and a hundred squares. Any fight can be opened there, and any two armies you choose.
 
-A drill gives one order at the start and none after it, so the result is the package's doing. A fight you have just played opens with your own orders, and each can be moved to another moment or left out. After every change the lab plays a hundred starts that differ a little. You can try every value of a number, see what each rule is worth, and ask a unit why it did something.
+A drill gives one order at the start and none after it, so the result is the package's doing. A fight you have just played opens with your own orders, and each can be moved to another moment or left out. After every change the lab plays a hundred starts that differ a little. You can try every value of a number, see what each rule is worth, and ask a unit why it did something. If you know what a squad should do and not how to say it, lead it by hand at half speed: the lab writes down what you did as a package, mistakes included.
 
 ## Other ways to play
 

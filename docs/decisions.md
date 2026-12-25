@@ -157,7 +157,7 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 153. **After a change the new run plays by itself.** The score had already changed, but the picture still showed the old fight, so a solved drill looked like a failure. Meeting the goal says so in large letters, with the next drill beside it.
 154. **A run says why it slipped away, not just when.** The reason is taken from the recording, in the same words as after a real fight.
 155. **When the enemy is known, the pickers first offer only what can matter against it.** Forty choices at once stopped newcomers. Everything else is one press away.
-156. **Any drill can be fought by hand, with the two results side by side.** Feeling how much there is to do explains a package better than reading about one.
+156. **Any drill can be fought by hand, with the two results side by side.** Feeling how much there is to do explains a package better than reading about one. Overturned in part by: ""By hand" in a drill is now "Show it by hand", at half speed, with a switch for full speed (the - and = keys)."
 157. **A drill opens with the package you left it with.** Coming back to a half-solved drill used to throw the work away.
 158. **In the lab a base trains by its standing orders, and they can be changed there.** Without them a base fight in the lab was only its opening squads, so its score said nothing about the real fight.
 159. **Drills are grouped by the idea they teach, and each shows who is in it.** Sixteen in a row looked like a list to get through, not something to pick from.
