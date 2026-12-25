@@ -9,7 +9,7 @@ public partial class LabHome : Control
 {
     const float Wide = MenuScreen.Wide, Tall = MenuScreen.Tall, Edge = MenuScreen.Edge, Gap = MenuScreen.Gap, Cell = MenuScreen.Cell, Bar = MenuScreen.Bar, Top = MenuScreen.Top, Base = 846, Floor = Base - 16;
     static float X(int col) => Edge + col * (Cell + Gap); static float Across(int cols) => cols * (Cell + Gap) - Gap;
-    static readonly Rect2 Picture = new(X(8), Top, Across(4), 296); static readonly Color Soft = new("b4bfc7");
+    static readonly Rect2 Picture = new(X(8), Top, Across(4), 262); static readonly Color Soft = new("b4bfc7");
 
     /// <summary>Something to open: a drill, or a fight from elsewhere in the game.</summary>
     sealed record Item(Scenario S, Drill? D, int No, int Of, string From) { public void Open() { _was = S.Id; Main.I.Show(D != null ? new LabScreen(D) : LabScreen.ForCampaign(S)); } }
@@ -17,7 +17,7 @@ public partial class LabHome : Control
     /// <summary>What was opened last, so coming back does not lose the player's place.</summary>
     static string? _was;
 
-    readonly MenuStage _stage = new(); readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore }, _cover = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly List<Tile> _tiles = new(); readonly VBoxContainer _words = new(); Label _caption = null!; Button _go = null!; Item _pick = null!, _shown = null!; Item? _over; float _wait; float _drawn = -1;
+    readonly MenuStage _stage = new(); readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore }, _cover = new() { MouseFilter = MouseFilterEnum.Ignore }; readonly List<Tile> _tiles = new(); readonly VBoxContainer _words = new(); Label _caption = null!, _about = null!; readonly List<Label> _rows = new(); PanelContainer _card = null!; float _room; int _settle; Button _go = null!; Item _pick = null!, _shown = null!; Item? _over; float _wait; float _drawn = -1;
 
     static int Best(Drill d) => Profile.I.DrillBest.GetValueOrDefault(d.Id); static bool Done(Drill d) => Profile.I.DrillsDone.Contains(d.Id); static bool Sure(Drill d) => Done(d) && Best(d) >= Drills.Sturdy * 100;
     /// <summary>The drill to take next: the first not solved, or else the first that only works by luck.</summary>
@@ -89,28 +89,35 @@ public partial class LabHome : Control
     void BuildDetail()
     {
         const float own = 62; float top = Picture.End.Y + 14; var card = new PanelContainer(); var pad = new MarginContainer(); foreach (var m in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + m, 12); pad.AddThemeConstantOverride("margin_top", 2); pad.AddThemeConstantOverride("margin_bottom", 8); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 10); _words.SizeFlagsVertical = SizeFlags.ExpandFill; _words.AddThemeConstantOverride("separation", 0);
-        var go = _go = MenuParts.Go(() => _shown.Open(), 0, 72, () => (_shown.D is not { } d ? "Open" : Done(d) ? "Open again" : Profile.I.DrillPackage.ContainsKey(d.Id) ? "Carry on" : "Start", "Enter", true, 0)); go.SetMeta("says", "Start"); _page.AddChild(card.At(X(8), top, Across(4), Floor - own - 12 - top)); card.With(pad.With(v.With(_words, go)));
+        var go = _go = MenuParts.Go(() => _shown.Open(), 0, 72, () => (_shown.D is not { } d ? "Open" : Done(d) ? "Open again" : Profile.I.DrillPackage.ContainsKey(d.Id) ? "Carry on" : "Start", "Enter", true, 0)); go.SetMeta("says", "Start"); _page.AddChild((_card = card).At(X(8), top, Across(4), _room = Floor - own - 12 - top)); card.With(pad.With(v.With(_words, go)));
         Own("Your own matchup", "Any units, any packages", () => MatchupCard.Open(this), X(8)); Own("Your own fights", "Draw one, play it, share it", () => MakerScreen.Open(() => new LabHome()), X(10));
         void Own(string name, string about, Action open, float x) { var (b, face) = MenuParts.Plate(name, open, Across(2), own); _page.AddChild(b.At(x, Floor - own, Across(2), own)); face.With(Ui.Label(name, 22).At(16, 5), Ui.Label(about, 17, Ui.Dim.Lightened(.12f)).At(16, 32)); face.Draw += () => { var o = new Vector2(Across(2) - 22 + (b.IsHovered() ? 4 : 0), own / 2 - 9); face.DrawPolyline([o + new Vector2(-4, -8), o + new Vector2(4, 0), o + new Vector2(-4, 8)], b.IsHovered() ? Ui.Accent : Ui.Quiet, 2, true); }; }
         _page.AddChild((_caption = Ui.Label("", 17)).At(Picture.Position.X + 18, Picture.End.Y - 34, Picture.Size.X - 36, 26)); _caption.ClipText = true; _caption.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
     }
 
+    /// <summary>Long words never push the card over the keys below it: the button gets lower first, then the text shorter, and at last the rows.</summary>
+    void Settle()
+    {
+        bool Over() => _card.GetCombinedMinimumSize().Y > _room; if (Over()) _go.CustomMinimumSize = new(0, 56);
+        while (Over() && _about.MaxLinesVisible > 2) _about.MaxLinesVisible--; for (int i = _rows.Count - 1; i >= 0 && Over(); i--) _rows[i].MaxLinesVisible = 1;
+    }
+
     /// <summary>Shows one thing in the picture and in words.</summary>
     void Present(Item it)
     {
-        if (_shown == it) return; var old = _shown; _shown = it; foreach (var t in _tiles) if (t.It == it || t.It == old) t.Face.QueueRedraw(); foreach (var t in _tiles) MenuParts.Stand(t.B, t.It == it, false); _stage.Show(it.S); _words.Clear(); void Space(float h) => _words.AddChild(new Control { CustomMinimumSize = new(0, h) }); float wide = Across(4) - 60;
+        if (_shown == it) return; var old = _shown; _shown = it; foreach (var t in _tiles) if (t.It == it || t.It == old) t.Face.QueueRedraw(); foreach (var t in _tiles) MenuParts.Stand(t.B, t.It == it, false); _stage.Show(it.S); _words.Clear(); _rows.Clear(); _go.CustomMinimumSize = new(0, 72); _settle = 2; void Space(float h) => _words.AddChild(new Control { CustomMinimumSize = new(0, h) }); float wide = Across(4) - 60;
         var (state, tint) = it.D is not { } x ? (it.From, Ui.Dim) : Sure(x) ? ("Dependable", Ui.Good) : Done(x) ? ("Goal met", Ui.Good) : x == Next ? (Drills.All.Any(Done) ? "Next drill" : "Start here", Ui.Accent) : ("Not solved yet", Ui.Dim);
         _words.AddChild(new HBoxContainer().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"{(it.D != null ? "Drill " : "")}{it.No} of {it.Of}", 17, Ui.Dim))); _words.AddChild(Ui.Label(it.S.Title, MenuParts.Fit(Ui.Heading, it.S.Title, wide, 34))); Space(4);
-        var about = Ui.Label(Macrocraft.Game.Keys.Map.InWords(it.D?.Idea ?? it.S.Brief), 18, null, true); about.AddThemeConstantOverride("line_spacing", 0); about.MaxLinesVisible = 4; about.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; _words.AddChild(about); Space(8); _words.AddChild(new Hairline(Ui.Line)); Space(7);
+        var about = _about = Ui.Label(Macrocraft.Game.Keys.Map.InWords(it.D?.Idea ?? it.S.Brief), 18, null, true); about.AddThemeConstantOverride("line_spacing", 0); about.MaxLinesVisible = 4; about.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; _words.AddChild(about); Space(8); _words.AddChild(new Hairline(Ui.Line)); Space(7);
         if (it.D is { } d) { string goal = LabScreen.GoalText(d); Row("Goal", char.ToUpperInvariant(goal[0]) + goal[1..]); Row("Score", !Done(d) ? "Not met yet." : $"{Best(d)} of 100 varied starts meet it{(Profile.I.DrillRules.TryGetValue(d.Id, out int n) ? $", with {n} {(n == 1 ? "rule" : "rules")}" : "")}.{(Sure(d) ? "" : $" Aim for {Drills.Sturdy * 100:0}.")}"); Row("Prize", $"{(d.Prizes.Length > 1 ? "The packages" : "The package")} {string.Join(" and ", d.Prizes.Select(p => p.Name))}{(Done(d) ? ", now yours" : "")}."); }
         else { Row("Yours", MenuText.Everyone(it.S, 0) + "."); Row("Theirs", Profile.Knows(it.S) ? MenuText.Everyone(it.S, 1) + ". You can read their packages." : MenuText.Everyone(it.S, 1) + "."); }
         _caption.Text = ""; _words.Modulate = new(1, 1, 1, .35f); CreateTween().TweenProperty(_words, "modulate:a", 1f, .1f);
-        void Row(string name, string what) { var l = Ui.Label(name, 17, MenuParts.Shut); l.CustomMinimumSize = new(74, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin; var t = Ui.Label(what, 17, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); t.MaxLinesVisible = 2; t.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; var r = new HBoxContainer(); r.AddThemeConstantOverride("separation", 0); _words.AddChild(r.With(l, t)); Space(4); }
+        void Row(string name, string what) { var l = Ui.Label(name, 17, MenuParts.Shut); l.CustomMinimumSize = new(74, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin; var t = Ui.Label(what, 17, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); t.MaxLinesVisible = 2; t.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; var r = new HBoxContainer(); r.AddThemeConstantOverride("separation", 0); _rows.Add(t); _words.AddChild(r.With(l, t)); Space(4); }
     }
 
     public override void _Process(double dt)
     {
-        if ((_wait -= (float)dt) <= 0) Present(_over ?? _pick); if (_drawn != _stage.Cover) { _drawn = _stage.Cover; _cover.Visible = _drawn > 0; _cover.QueueRedraw(); }
+        if ((_wait -= (float)dt) <= 0) Present(_over ?? _pick); if (_settle > 0 && --_settle == 0) Settle(); if (_drawn != _stage.Cover) { _drawn = _stage.Cover; _cover.Visible = _drawn > 0; _cover.QueueRedraw(); }
         // Drills are shown without any package, so the picture gives nothing away and shows the trouble.
         string say = _drawn > .5f ? "" : _shown.D != null ? "Without a package it goes like this." : _stage.Caption.Main; if (_caption.Text != say) _caption.Text = say; _go.QueueRedraw();
     }
