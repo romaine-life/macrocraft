@@ -62,7 +62,7 @@ public sealed partial class World
     bool Weigh(Thinking w, Unit u, Package p, Part part, bool read, bool aiming, bool late = false)
     {
         var rules = p[part]; var notes = w.Rules[(int)part] = new RuleTruth[rules.Count]; bool told = u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) != null; Unit? target = told ? Get(u.Order.Target) : null; bool aimed = told, done = false;
-        target ??= Get(u.Target) is { } k && k.Team != u.Team && _seen[u.Team].Contains(k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
+        target ??= Get(u.Target) is { } k && k.Team != u.Team && Sees(u, k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
         if (read && target != null) Note(w, u, target);
         for (int i = 0; i < rules.Count; i++)
         {
@@ -109,7 +109,7 @@ public sealed partial class World
             case Cond.TargetWithin: case Cond.TargetBeyond: return $"it's {Away(t!)}";
             case Cond.AbilityReady: return u.AbilityLeft > 0 ? $"ready in {u.AbilityLeft:0.0} seconds" : "it's ready";
             case Cond.TargetClear: return Holds(u, c, t) ? "the way is clear" : "something is in the way";
-            case Cond.TargetCrowd: return $"{Crowd(u, t!, c.Within)} now";
+            case Cond.TargetCrowd: return $"{Crowd(u.Team, t!, c.Within)} now";
             case Cond.HookComing: return Holds(u, c, t) ? "it would be hit where it stands" : "none right now";
             case Cond.HooksSpent: { int all = _seen[u.Team].Count(e => e.Kind == UnitKind.Harpooner), set = _seen[u.Team].Count(e => e.Kind == UnitKind.Harpooner && e.AbilityLeft <= 0); return all == 0 ? "no harpooners in sight" : $"{set} of {all} could throw now"; }
             case Cond.FriendHurt: { var f = Patient(u, c.Within, true); return f == null ? "nobody hurt that near" : $"the worst off is at {f.HpShare * 100:0}%"; }

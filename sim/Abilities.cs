@@ -105,9 +105,10 @@ public sealed partial class World
             if (u.Fuse > 0 && u.Alive && (u.Fuse -= Dt) <= 0) Blow(u);
             if (u.Kind == UnitKind.Medic) StepMend(u); else if (u.Kind == UnitKind.Jammer) StepField(u);
         }
+        bool field = false; foreach (var u in Units) { u.Jammed = false; field |= u.Field >= 1; } if (!field) return;
         foreach (var u in Units)
         {
-            u.Jammed = false; if (u.Package == null || u.Kind == UnitKind.Jammer) continue;
+            if (u.Package == null || u.Kind == UnitKind.Jammer) continue;
             foreach (var j in Units) if (j.Field >= 1 && j.Alive && Vector2.DistanceSquared(j.Pos, u.Pos) <= j.S.Reach * j.S.Reach) { u.Jammed = true; break; }
         }
     }
@@ -235,12 +236,15 @@ public sealed partial class World
         bool InWay(Vector2 a, Vector2 d, float len) { var r = u.Pos - a; float along = Vector2.Dot(r, d); return along > -0.2f && along < len + wide && MathF.Abs(r.X * d.Y - r.Y * d.X) < wide; }
     }
 
-    int Crowd(Unit u, Unit t, float within) { int n = 0; foreach (var e in _seen[u.Team]) if (e != t && e.Alive && Vector2.DistanceSquared(e.Pos, t.Pos) <= within * within) n++; return n; }
+    int Crowd(int team, Unit t, float within)
+    {
+        int n = 0; var seen = _seen[team]; foreach (int k in (_deciding ? _foes[team] : _foes[team].Fill(seen)).Near(t.Pos, MathF.Abs(within))) if (seen[k] is var e && e != t && e.Alive && Vector2.DistanceSquared(e.Pos, t.Pos) <= within * within) n++; return n;
+    }
 
     Unit? PickCrowd(Unit u)
     {
         Unit? best = null; float bs = float.MinValue; float size = u.S.Splash > 0 ? u.S.Splash : 2;
-        foreach (var e in _seen[u.Team]) { if (!e.Alive || e.S.Building) continue; float s = Crowd(u, e, size) * 2 - Gap(u, e) * 0.4f + (e.Id == u.Target ? 0.8f : 0); if (s > bs) { bs = s; best = e; } }
+        var seen = _seen[u.Team]; for (int i = 0; i < seen.Count; i++) { var e = seen[i]; if (!e.Alive || e.S.Building) continue; float s = CrowdAt(u.Team, i, size) * 2 - Gap(u, e) * 0.4f + (e.Id == u.Target ? 0.8f : 0); if (s > bs) { bs = s; best = e; } }
         return best;
     }
 
@@ -258,7 +262,7 @@ public sealed partial class World
             }
             case Cond.HookComing: return HookAtMe(u, out _, out _);
             case Cond.HooksSpent: { bool any = false; foreach (var e in _seen[u.Team]) if (e.Kind == UnitKind.Harpooner && e.Alive) { any = true; if (e.AbilityLeft <= 0) return false; } return any; }
-            case Cond.TargetCrowd: return t != null && Crowd(u, t, c.Within) >= v;
+            case Cond.TargetCrowd: return t != null && Crowd(u.Team, t, c.Within) >= v;
             case Cond.FriendHurt: foreach (var f in Units) if (CanMend(u, f) && f.HpShare * 100 < v && Gap(u, f) <= c.Within) return true; return false;
             case Cond.MendingAbove: return u.Mending && Get(u.MendId) is { } m && m.HpShare * 100 > v;
         }

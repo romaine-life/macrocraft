@@ -98,6 +98,8 @@ public sealed class LabRun
     public LabRun(LabFight f, Tuning t, ulong seed) { Fight = f; Seed = seed; W = f.Build(t, seed, s => _placed.Enqueue(f.Scenario.Squads.FindIndex(x => ReferenceEquals(x, s)))); Sort(); }
     void Sort()
     {
+        // Whoever is new stands at the end of the list.
+        if (W.Units.Count == 0 || W.Units[^1].Id <= _known) return;
         // Squads arrive before anything is trained, in the order they were placed.
         foreach (var u in W.Units) if (u.Id > _known)
         {

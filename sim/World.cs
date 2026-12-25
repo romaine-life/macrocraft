@@ -25,6 +25,8 @@ public sealed partial class Unit
     /// <summary>The rule in force this instant, for the inspector. Index -1 means built-in behaviour.</summary>
     public Part RulePart; public int RuleIndex = -1; public int AimIndex = -1;
     public int Tag;
+    /// <summary>The last look around at which the other side saw this unit.</summary>
+    internal int LastSeen;
     // This tick's decision.
     public Vector2? MoveTo; public Unit? Fire; public bool Straight; public Vector2 AwayDir; public int AwayTick = -99;
     public readonly List<(float Angle, int Tick, int From)> MeleeFrom = new();
@@ -56,7 +58,10 @@ public sealed partial class World
     public readonly Memory[] Mem = { new(), new() };
     readonly List<Command> _pending = new();
     readonly List<Unit>[] _seen = { new(), new() };
-    readonly Dictionary<int, Unit> _byId = new();
+    /// <summary>Everyone who ever took part, by number, dead or alive. The first is number 1.</summary>
+    readonly List<Unit?> _byId = new();
+    /// <summary>For a unit that left the field alive: nobody finds it by its number any more.</summary>
+    void Forget(Unit u) { _byId[u.Id - 1] = null; u.LastSeen = 0; }
     int _nextId = 1, _nextGroup = 1; ulong _rng;
     public int Tick; public float Time => Tick * Dt;
     public int Winner = -1;
@@ -75,10 +80,10 @@ public sealed partial class World
     public Unit Spawn(UnitKind kind, int team, Vector2 pos, Package? pkg = null, float facing = 0)
     {
         var u = new Unit { Id = _nextId++, Team = team, Kind = kind, S = StatsFor(kind, team), Pos = Map.PushOut(pos, T[kind].Radius), Facing = facing, Hp = StatsFor(kind, team).Hp, Package = pkg, Coin = Rand() };
-        u.Prev = u.Start = u.Rally = u.Pos; Units.Add(u); _byId[u.Id] = u; return u;
+        u.Prev = u.Start = u.Rally = u.Pos; Units.Add(u); _byId.Add(u); return u;
     }
-    public Unit? Get(int id) => id != 0 && _byId.TryGetValue(id, out var u) && u.Alive ? u : null;
-    public Unit? GetAny(int id) => _byId.GetValueOrDefault(id);
+    public Unit? Get(int id) => GetAny(id) is { Alive: true } u ? u : null;
+    public Unit? GetAny(int id) => (uint)(id - 1) < (uint)_byId.Count ? _byId[id - 1] : null;
     public IReadOnlyList<Unit> SeenBy(int team) => _seen[team];
     public void Issue(Command c) => _pending.Add(c);
 
@@ -93,7 +98,7 @@ public sealed partial class World
         if (Tick % 3 == 0) Look();
         foreach (var u in Units) u.AttackersNow = 0;
         foreach (var u in Units) if (u.Phase == Phase.Windup || u.Fire != null) { var t = Get(u.Target); if (t != null && Gap(u, t) <= u.S.Range + 0.5f) t.AttackersNow++; }
-        foreach (var u in Units) { u.MoveTo = null; u.Fire = null; if (!u.S.Building) Decide(u); }
+        Deciding(true); foreach (var u in Units) { u.MoveTo = null; u.Fire = null; if (!u.S.Building) Decide(u); } Deciding(false);
         StepEconomy();
         StepAbilities();
         foreach (var u in Units) Weapon(u);
@@ -163,25 +168,31 @@ public sealed partial class World
 
     void Look()
     {
-        _seen[0].Clear(); _seen[1].Clear();
+        _seen[0].Clear(); _seen[1].Clear(); _look++; _eyes[0].FillEyes(Units, 0, NoFog); _eyes[1].FillEyes(Units, 1, NoFog);
         foreach (var e in Units)
         {
-            foreach (var u in Units)
+            foreach (int k in _eyes[1 - e.Team].Near(e.Pos, 0))
             {
-                if (u.Team == e.Team) continue;
+                var u = Units[k]; if (u.Team == e.Team) continue;
                 float d2 = Vector2.DistanceSquared(u.Pos, e.Pos);
-                if (NoFog || (d2 <= u.S.Sight * u.S.Sight && (Map.Walls.Length == 0 || Map.Clear(u.Pos, e.Pos, 0)))) { _seen[u.Team].Add(e); break; }
+                if (NoFog || (d2 <= u.S.Sight * u.S.Sight && (Map.Walls.Length == 0 || Map.Clear(u.Pos, e.Pos, 0)))) { _seen[u.Team].Add(e); e.LastSeen = _look; break; }
             }
         }
     }
 
+    /// <summary>Whether a unit's side sees this enemy. The same as looking for it in <see cref="SeenBy"/>, without the search.</summary>
+    bool Sees(Unit u, Unit e) => Sees(u.Team, e);
+    public bool Sees(int team, Unit e) => e.Team != team && e.LastSeen == _look;
+    int _look = 1;
+
     Unit? NearestSeen(Unit u, float within, UnitKind? type = null, bool threatsOnly = false)
     {
-        Unit? best = null; float bd = within;
-        foreach (var e in _seen[u.Team])
+        Unit? best = null; float bd = within; var seen = _seen[u.Team]; var gaps = Gaps(u);
+        for (int i = 0; i < gaps.Length; i++)
         {
+            if (!(gaps[i] <= bd)) continue; var e = seen[i];
             if (!e.Alive || (type != null && e.Looks != type) || (threatsOnly && e.S.Threat < 0.3f)) continue;
-            float d = Gap(u, e); if (d <= bd) { bd = d; best = e; }
+            bd = gaps[i]; best = e;
         }
         return best;
     }
@@ -190,7 +201,7 @@ public sealed partial class World
 
     void Weapon(Unit u)
     {
-        if (u.Incoming.Count > 0) { u.Incoming.RemoveAll(s => s.Lands <= Tick); u.Shell = Pressing(u); }
+        if (u.Incoming.Count > 0) { ForgetLanded(u); u.Shell = Pressing(u); }
         if (u.Reload > 0)
             u.Reload -= Dt * (u.S.PlantedReload < 1 && u.MovedSinceShot < T.RecoilClearDistance ? u.S.PlantedReload : 1);
         if (u.Phase != Phase.Ready)
@@ -214,8 +225,15 @@ public sealed partial class World
         }
     }
 
+    void ForgetLanded(Unit u) { foreach (var s in u.Incoming) if (s.Lands <= Tick) { u.Incoming.RemoveAll(x => x.Lands <= Tick); return; } }
+
     /// <summary>The shell to worry about: the next to land among those the unit still stands under, or else the next to land.</summary>
-    static Shell? Pressing(Unit u) => u.Incoming.OrderBy(s => UnderShell(u, s) ? 0 : 1).ThenBy(s => s.Lands).FirstOrDefault();
+    static Shell? Pressing(Unit u)
+    {
+        Shell? best = null; bool under = false;
+        foreach (var s in u.Incoming) { bool us = UnderShell(u, s); if (best == null || (us && !under) || (us == under && s.Lands < best.Lands)) { best = s; under = us; } }
+        return best;
+    }
     static bool UnderShell(Unit u, Shell s) => Vector2.Distance(u.Pos, s.VictimAt) <= s.Splash + u.S.Radius + 0.2f;
 
     bool CanHit(Unit u, Unit t)
@@ -319,6 +337,7 @@ public sealed partial class World
     {
         // Everyone steps at once: a unit sees where the others stood, not where those listed before it have already gone.
         foreach (var u in Units) u.Prev = u.Pos;
+        _moving.Fill(Units);
         foreach (var u in Units)
         {
             u.Vel = default;
@@ -329,9 +348,9 @@ public sealed partial class World
             var dir = d / dist;
             // Slide around anyone standing in the way instead of leaning on them.
             Vector2 side = default;
-            foreach (var o in Units)
+            foreach (int k in _moving.Near(u.Pos, u.S.Radius + 0.45f))
             {
-                if (o == u || (o.MoveTo != null && o.Team == u.Team) || (u.Fire == null && o.Id == u.Target && u.Order.Kind != OrderKind.Move)) continue;
+                var o = Units[k]; if (o == u || (o.MoveTo != null && o.Team == u.Team) || (u.Fire == null && o.Id == u.Target && u.Order.Kind != OrderKind.Move)) continue;
                 var r = o.Prev - u.Pos; float reach = u.S.Radius + o.S.Radius + 0.45f;
                 if (r.LengthSquared() > reach * reach) continue;
                 float ahead = Vector2.Dot(r, dir); if (ahead <= 0.05f || ahead > dist + 0.2f) continue;
@@ -347,22 +366,26 @@ public sealed partial class World
         // Pushing apart depends a little on who is pushed first, so the list is read backwards every other time.
         int last = Units.Count - 1;
         for (int it = 0; it < 3; it++)
+        {
+            bool back = ((Tick + it) & 1) != 0, pushed = false; _moving.Fill(Units, back);
             for (int i = 0; i <= last; i++)
-                for (int j = i + 1; j <= last; j++)
+                for (int j = _moving.Touching(i, i + 1); j <= last; j = _moving.Touching(i, j + 1))
                 {
-                    bool back = ((Tick + it) & 1) != 0; var a = Units[back ? last - i : i]; var b = Units[back ? last - j : j]; float min = a.S.Radius + b.S.Radius; var d = b.Pos - a.Pos;
+                    var a = Units[back ? last - i : i]; var b = Units[back ? last - j : j]; float min = a.S.Radius + b.S.Radius; var d = b.Pos - a.Pos;
                     if (MathF.Abs(d.X) >= min || MathF.Abs(d.Y) >= min) continue;
                     float l2 = d.LengthSquared(); if (l2 >= min * min) continue;
                     if (Ghost(a) && Ghost(b) && a.Team == b.Team) continue;
                     float l = MathF.Sqrt(l2); var n = l < 1e-4f ? new Vector2(1, 0) : d / l;
                     float wa = Weight(a), wb = Weight(b), push = (min - l) * 0.8f;
-                    a.Pos -= n * push * (wb / (wa + wb)); b.Pos += n * push * (wa / (wa + wb));
+                    a.Pos -= n * push * (wb / (wa + wb)); b.Pos += n * push * (wa / (wa + wb)); _moving.Put(i, a.Pos); _moving.Put(j, b.Pos); pushed = true;
                 }
+            if (!pushed) break; // everyone stands clear, so another round would change nothing
+        }
         foreach (var u in Units)
         {
             u.Pos = Map.PushOut(u.Pos, u.S.Radius);
             u.MovedSinceShot += Vector2.Distance(u.Pos, u.Prev);
-            u.MeleeFrom.RemoveAll(m => Tick - m.Tick > 45);
+            if (u.MeleeFrom.Count > 0) u.MeleeFrom.RemoveAll(m => Tick - m.Tick > 45);
         }
     }
     // Workers hauling minerals pass through each other, as in every good RTS.

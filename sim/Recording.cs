@@ -21,12 +21,11 @@ public sealed partial class Frame
     public static Frame Of(World w)
     {
         var f = new Frame { Tick = w.Tick, Minerals = w.Minerals[0], Ore = w.OreShares(), Units = new UnitFrame[w.Units.Count], Shells = new ShellFrame[w.Shells.Count], Events = w.Events.ToArray(), Winner = w.Winner, Seen = new bool[w.Units.Count] };
-        var seen = new HashSet<int>(w.SeenBy(0).Select(u => u.Id));
         for (int i = 0; i < f.Units.Length; i++)
         {
             var u = w.Units[i];
             f.Units[i] = new() { Id = u.Id, Team = u.Team, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Facing = u.Facing, Hp = u.Hp, MaxHp = u.S.Hp, Radius = u.S.Radius, Sight = u.S.Sight, Reload = u.Reload / u.S.Cooldown, Phase = u.Phase, Target = u.Target, Order = u.Order.Kind, OrderPoint = u.Order.Point, Package = u.Package, Part = u.RulePart, Rule = u.RuleIndex, Aim = u.AimIndex, ShellComing = u.Shell != null, Sides = w.Sides(u), Tag = u.Tag, Carrying = u.Carry > 0, Making = u.Making.Count, MakingKind = u.Making.Count > 0 ? u.Making[0] : default, MakeShare = u.Making.Count > 0 ? 1 - u.MakeLeft / w.T[u.Making[0]].BuildTime : 0 };
-            f.Units[i].Fill(u, w); f.Units[i].FillBase(u); f.Seen[i] = u.Team == 0 || seen.Contains(u.Id) || w.Knows(0, u);
+            f.Units[i].Fill(u, w); f.Units[i].FillBase(u); f.Seen[i] = u.Team == 0 || w.Sees(0, u) || w.Knows(0, u);
             if (u.Fights && !u.S.Building) { if (u.Team == 0) f.Strength0 += u.S.Cost * u.HpShare; else f.Strength1 += u.S.Cost * u.HpShare; }
         }
         for (int i = 0; i < f.Shells.Length; i++)

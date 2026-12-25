@@ -156,7 +156,7 @@ public sealed partial class HumanBot
     void Group(View v)
     {
         foreach (var q in _squads.Values) { q.Us.Clear(); q.Mid = default; q.Share = 0; }
-        foreach (var m in v.Mine)
+        foreach (ref readonly var m in Each(v.Mine))
         {
             if (m.Kind == UnitKind.Worker || (m.Kind.IsBuilding() && !_s.Economy)) continue;
             int key = m.Kind.IsBuilding() ? 8000 + (int)m.Kind : m.Id == _w.Protect ? 9900 + (int)m.Kind : KeyOf(m.Tag, m.Kind, _p.Merge);
@@ -238,7 +238,7 @@ public sealed partial class HumanBot
     float NeedFromMinimap(Squad q)
     {
         if (q.Kind.IsBuilding()) return Produce(q)?.Priority ?? 0;
-        float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (var f in _v.Foes) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
+        float since = (_w.Tick - q.LookedAt) * World.Dt, d = float.MaxValue; foreach (ref readonly var f in Each(_v.Foes)) d = MathF.Min(d, Vector2.Distance(f.Pos, q.Mid));
         bool minded = q.Pkg >= 0; if (Use(q) is { } u && u.First >= 0 && q.Pkg < 0) return 4;
         if (d < 11) return (minded ? 1.2f : 3f) + MathF.Min(1.5f, since * .3f);
         return !q.Ordered && !_p.Wait ? 2.5f : MathF.Min(1.2f, since * .12f);
@@ -256,10 +256,10 @@ public sealed partial class HumanBot
         // The nearest enemy to any of the squad, and the nearest one that has to touch us to hurt us.
         // Gaps go a little below zero when bodies touch, so never compare one with a limit of zero.
         float near = float.MaxValue, melee = float.MaxValue, share = q.Share / q.Us.Count; Sight nf = default, mf = default; int inReach = 0;
-        foreach (var u in q.Us)
+        foreach (ref readonly var u in Each(q.Us))
         {
             bool reach = false;
-            foreach (var f in _v.Foes)
+            foreach (ref readonly var f in Each(_v.Foes))
             {
                 if (f.Kind.IsBuilding() && _v.Foes.Count > 1 && near < 99) continue;
                 float g = Vector2.Distance(Now(u), Now(f)) - s.Radius - Stats(f.Kind).Radius; if (g + (Stats(f.Kind).Damage <= 0 ? 6 : 0) < near) { near = g; nf = f; }
@@ -326,15 +326,17 @@ public sealed partial class HumanBot
         return Strike(q, 2.2f, nf, _p.Focus != FocusOn.Nearest, n => q.NextAt = n + Around(.9f));
     }
 
-    static bool Idle(Squad q) { int n = 0; foreach (var u in q.Us) if (u.Idle) n++; return n * 2 >= q.Us.Count; }
-    float Strength(List<Sight> side, Vector2 at) { float s = 0; foreach (var u in side) if (u.Kind.IsSoldier() && Vector2.Distance(u.Pos, at) < 11) s += Stats(u.Kind).Cost * u.Share; return s; }
+    /// <summary>Goes through a list without copying what is on it.</summary>
+    static ReadOnlySpan<Sight> Each(List<Sight> l) => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(l);
+    static bool Idle(Squad q) { int n = 0; foreach (ref readonly var u in Each(q.Us)) if (u.Idle) n++; return n * 2 >= q.Us.Count; }
+    float Strength(List<Sight> side, Vector2 at) { float s = 0; foreach (ref readonly var u in Each(side)) if (u.Kind.IsSoldier() && Vector2.Distance(u.Pos, at) < 11) s += Stats(u.Kind).Cost * u.Share; return s; }
 
     Want Go(Squad q, float pri, Vector2 to, Action<int> done) => new(pri, new(0, OrderKind.Move, Ids(q), _w.Map.Clamp(Slip(to), .5f)), n => { q.Attacking = false; done(n); });
 
     Want? Strike(Squad q, float pri, in Sight nearest, bool pick, Action<int> done)
     {
         var s = Stats(q.Kind); int id = 0; float bs = float.MaxValue; var ids = Ids(q);
-        if (pick) foreach (var f in _v.Foes)
+        if (pick) foreach (ref readonly var f in Each(_v.Foes))
         {
             float d = Vector2.Distance(Now(f), q.Mid); if (d > s.Range + (Shooter(q.Kind) ? 2.5f : 5) || f.Kind.IsBuilding()) continue;
             if (Stats(f.Kind).Damage <= 0) d += 20;
@@ -369,7 +371,7 @@ public sealed partial class HumanBot
         var army = q.Mid; if (_p.Together) { Vector2 m = default; int n = 0; foreach (var o in _squads.Values) if (o.Key < 8000) { m += o.Mid * o.Us.Count; n += o.Us.Count; } if (n > 0) army = m / n; }
         // Anything on the minimap first, then the places it is known to start from.
         Vector2? goal = null; float bd = float.MaxValue;
-        foreach (var f in _v.Foes) { float d = Vector2.Distance(f.Pos, army) + (f.Kind.IsBuilding() ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
+        foreach (ref readonly var f in Each(_v.Foes)) { float d = Vector2.Distance(f.Pos, army) + (f.Kind.IsBuilding() ? 40 : 0); if (d < bd) { bd = d; goal = Now(f); } }
         if (_p.Wait)
         {
             if (goal != null && bd < 16) { }
@@ -400,7 +402,7 @@ public sealed partial class HumanBot
             float a = i * MathF.Tau / 16; var dir = new Vector2(MathF.Cos(a), MathF.Sin(a)); var p = q.Mid + dir * 2;
             if (_w.Map.Blocked(p, .8f) || !_w.Map.Clear(q.Mid, p, .4f)) continue;
             float near = float.MaxValue, sum = 0; int n = 0;
-            foreach (var f in _v.Foes) { if (Stats(f.Kind).Damage <= 0) continue; float d = Vector2.Distance(p, Now(f)); if (d > 14) continue; near = MathF.Min(near, d); sum += d; n++; }
+            foreach (ref readonly var f in Each(_v.Foes)) { if (Stats(f.Kind).Damage <= 0) continue; float d = Vector2.Distance(p, Now(f)); if (d > 14) continue; near = MathF.Min(near, d); sum += d; n++; }
             if (n == 0) break;
             float s = near + sum / n * .5f + Vector2.Dot(dir, going) * .5f; if (_w.Map.Blocked(q.Mid + dir * 5, .8f)) s -= 1.4f;
             if (s > bs) { bs = s; best = q.Mid + dir * far; }

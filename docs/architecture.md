@@ -21,8 +21,12 @@
 
 `play.sh` starts the game.
 - `shaders/`: `mini` (every solid thing), `ground`, `wood`, `fx` (every flat effect, one shape per number).
+- What makes the battle fast: `sim/Ways.cs` (ways round walls, shared by all fights on the same ground) and `sim/Positions.cs` (where everyone stands, measured eight at a time, and what a unit measured kept while units decide).
+- `tools/samefight`: proves that a change meant to be faster changed nothing else. `tools/samefight/check.sh` plays about 3,000 fights with the old and the new `sim/` and compares everything at every tick, bit for bit. `dotnet run -c Release --project tools/samefight -- time` measures the work people wait for.
 - `tools/sfxcheck`: measures each sound and each piece of music (key, chords, whether the tune stands out, loudness, how loops join); `dotnet run --project tools/sfxcheck [folder]` also writes them as .wav files. `-- mix FILE.wav` measures a recording of the whole game, made with the `hear FILE` and `hear` steps of `tools/playtest.sh`.
 - Rival: `sim/RivalEyes.cs` (what a spectator could see of a recording), `sim/RivalMind.cs` (copying the player, trying ideas, checking and explaining them), `sim/RivalWords.cs` (the difference between two packages as a sentence), `sim/Rival.cs` (the cast, the match, the rounds), `sim/SideWork.cs` (many small fights on half the PC's threads, at low priority), `game/RivalScreen.cs` (all screens). `dotnet run -c Release --project tools/balance -- rival show` plays whole matches and prints every thought.
+
+**Nobody moves while units decide.** `World.Step` lets every unit decide first (`Brain.cs`) and moves them afterwards, and `Gaps`, `Around`, `CrowdAt` and `SideOf` in `sim/Positions.cs` count on that: between `Deciding(true)` and `Deciding(false)` they measure once and remember. A rule that moved, hurt or added a unit while it decides would make them wrong; do that in a later part of the step. Outside that time they measure afresh, so they can be used anywhere.
 
 **Fog and who sees what.** `Frame.Seen` says which units the player's side sees; `Vision` says which ground. `BattleView.OnlySeen = true` makes a replay show only what the player's side could see at the time. `BattleView.ShowsAll` tells overlays and picking whether hidden units are on screen. `BattleView.Fog.Map` is a picture of the whole map to draw over a minimap: `DrawTextureRect(view.Fog.Map, rect, false, Colors.Black)`.
 

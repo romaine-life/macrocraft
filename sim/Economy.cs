@@ -235,7 +235,7 @@ public sealed partial class World
     {
         if (MineralNodes.Count == 0) return;
         if (Tick % 15 == 0) for (int t = 0; t < 2; t++) { if (FullBase) Notice(t); RunPlan(t); }
-        Array.Clear(_miner); Array.Clear(_crowd);
+        Array.Clear(_miner); Array.Clear(_crowd); FindDepots();
         foreach (var u in Units) if (u.Node >= 0 && u.Job is 1 or 2 or 3 && u.Node >= 0) { _crowd[u.Team, u.Node]++; if (u.Job == 2) _miner[u.Node] = u.Id; }
         for (int i = 0; i < Units.Count; i++)
         {
@@ -274,9 +274,13 @@ public sealed partial class World
     /// <summary>Sending a worker to minerals, or to a building that is not finished, puts it to work there.</summary>
     void PutToWork(Unit u, Vector2 at)
     {
-        for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { Drop(u); u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
+        FindDepots(); for (int i = 0; i < MineralNodes.Count; i++) if (Vector2.Distance(MineralNodes[i], at) < 1.6f) { Drop(u); u.Order = default; u.Node = PickNode(u, MineralNodes[i]); u.Job = u.Carry > 0 ? 3 : 1; return; }
         foreach (var b in Units) if (b.Team == u.Team && b.S.Building && !b.Ready && Vector2.Distance(b.Pos, at) < b.S.Radius + .3f) { Drop(u); u.Order = default; u.Site = b.Id; u.Job = 5; return; }
     }
+
+    /// <summary>Every depot of both sides, finished or not, so that workers need not go through everybody to find theirs. Brought up to date before anyone asks.</summary>
+    readonly List<Unit> _depots = new();
+    void FindDepots() { _depots.Clear(); foreach (var u in Units) if (u.Kind == UnitKind.Depot) _depots.Add(u); }
 
     /// <summary>The least crowded patch, preferring ones close by and near a depot of ours.</summary>
     int PickNode(Unit u, Vector2 from)
@@ -284,7 +288,7 @@ public sealed partial class World
         int best = -1; float bs = float.MaxValue;
         for (int i = 0; i < MineralNodes.Count; i++)
         {
-            if (NodeSize > 0 && NodeLeft[i] <= 0) continue; float home = float.MaxValue; foreach (var b in Units) if (b.Team == u.Team && b.Kind == UnitKind.Depot && b.Ready) home = MathF.Min(home, Vector2.Distance(b.Pos, MineralNodes[i]));
+            if (NodeSize > 0 && NodeLeft[i] <= 0) continue; float home = float.MaxValue; foreach (var b in _depots) if (b.Team == u.Team && b.Ready) home = MathF.Min(home, Vector2.Distance(b.Pos, MineralNodes[i]));
             float s = _crowd[u.Team, i] + Vector2.Distance(from, MineralNodes[i]) / 12 + (home > 11 ? 5 + home / 10 : 0); if (s < bs) { bs = s; best = i; }
         }
         if (best >= 0) _crowd[u.Team, best]++; return best;
@@ -306,7 +310,7 @@ public sealed partial class World
         }
         else
         {
-            Unit? home = null; foreach (var b in Units) if (b.Team == u.Team && b.Kind == UnitKind.Depot && b.Ready && (home == null || Gap(u, b) < Gap(u, home))) home = b;
+            Unit? home = null; foreach (var b in _depots) if (b.Team == u.Team && b.Ready && (home == null || Gap(u, b) < Gap(u, home))) home = b;
             if (home == null) return;
             if (Gap(u, home) > 0.25f) { u.MoveTo = home.Pos; return; }
             Minerals[u.Team] += u.Carry; Bases[u.Team].Mined += u.Carry; Events.Add(new(EvKind.Mined, u.Pos, home.Pos, u.Id, home.Id, u.Carry)); u.Carry = 0; u.Job = 1;
@@ -322,7 +326,7 @@ public sealed partial class World
             if (u.Plot is not { } p) { u.Job = 1; return; }
             if (Vector2.Distance(u.Pos, p.Pos) > T[p.Kind].Radius + u.S.Radius + .35f) { u.MoveTo = p.Pos; return; }
             u.Plot = null; Bases[u.Team].Plots.Remove(p); if (!CanPlace(p.Kind, u.Team, p.Pos)) { Pay(u.Team, -p.Paid); u.Job = 1; return; }
-            var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; b.Package = Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind)?.Package;
+            var b = Spawn(p.Kind, u.Team, p.Pos, null, u.Team == 0 ? 0 : MathF.PI); if (p.Kind == UnitKind.Depot) _depots.Add(b); b.BuildLeft = T[p.Kind].BuildTime; b.Hp = b.S.Hp * .1f; b.Rally = p.Kind == UnitKind.Depot ? p.Pos : Bases[u.Team].Front; b.Package = Units.FirstOrDefault(x => x != b && x.Team == u.Team && x.Kind == p.Kind)?.Package;
             u.Site = b.Id; u.Job = 5; return;
         }
         if (Get(u.Site) is not { } site || site.Ready) { u.Site = 0; u.Job = 1; return; }

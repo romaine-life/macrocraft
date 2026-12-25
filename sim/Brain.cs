@@ -40,7 +40,7 @@ public sealed partial class World
             {
                 var t = Get(u.Order.Target);
                 if (t == null) { Finish(u); break; }
-                if (_seen[u.Team].Contains(t)) Engage(u, t); else u.MoveTo = t.Pos;
+                if (Sees(u, t)) Engage(u, t); else u.MoveTo = t.Pos;
                 break;
             }
             case OrderKind.Attack:
@@ -65,21 +65,21 @@ public sealed partial class World
         if (d < 0.12f) { Finish(u); return; }
         // Close enough, and leaning on a squadmate who already stopped: call it arrived.
         if (d < 2.6f)
-            foreach (var o in Units)
-                if (o != u && o.Team == u.Team && o.Order.Kind == OrderKind.Idle && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Order.Point) < d) { Finish(u); return; }
+            foreach (int k in Around(u, 0.08f))
+                if (Units[k] is var o && o != u && o.Team == u.Team && o.Order.Kind == OrderKind.Idle && o.MoveTo == null && Gap(u, o) < 0.08f && Vector2.Distance(o.Pos, u.Order.Point) < d) { Finish(u); return; }
         if (Settled(u, d)) { Finish(u); return; }
         u.MoveTo = u.Order.Point;
     }
 
     /// <summary>Without a package, a unit sticks to a target it can reach.</summary>
-    Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && _seen[u.Team].Contains(t) && !t.S.Building ? t : null; }
+    Unit? Keep(Unit u) { var t = Get(u.Target); return t != null && t.Team != u.Team && Gap(u, t) <= u.S.Range + 1.5f && Sees(u, t) && !t.S.Building ? t : null; }
 
     Unit? PickDefault(Unit u, float within)
     {
-        Unit? best = null; float bs = float.MaxValue;
-        foreach (var e in _seen[u.Team])
+        Unit? best = null; float bs = float.MaxValue; var seen = _seen[u.Team]; var gaps = Gaps(u);
+        for (int i = 0; i < gaps.Length; i++)
         {
-            if (!e.Alive) continue; float d = Gap(u, e); if (d > within) continue;
+            float d = gaps[i]; if (d > within) continue; var e = seen[i]; if (!e.Alive) continue;
             float s = d + (e.S.Building && !e.Fights ? 30 : 0) + (e.Fights || e.Kind == UnitKind.Decoy ? 0 : 3); if (s < bs) { bs = s; best = e; }
         }
         return best;
@@ -102,7 +102,7 @@ public sealed partial class World
     {
         Unit? target = u.Order.Kind == OrderKind.AttackUnit ? Get(u.Order.Target) : null;
         bool aimed = target != null;
-        target ??= Get(u.Target) is { } k && k.Team != u.Team && _seen[u.Team].Contains(k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
+        target ??= Get(u.Target) is { } k && k.Team != u.Team && Sees(u, k) && Gap(u, k) < u.S.Sight + 2 ? k : NearestSeen(u, 99, null, true) ?? NearestSeen(u, 99);
         for (int i = 0; i < rules.Count; i++)
         {
             var r = rules[i]; if (!r.On) continue;
@@ -126,16 +126,16 @@ public sealed partial class World
     int Count(Unit u, float within, UnitKind? type, bool friends)
     {
         int n = 0;
-        if (friends) { foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) <= within) n++; }
-        else foreach (var o in _seen[u.Team]) if (o.Alive && (type == null || o.Looks == type) && Gap(u, o) <= within) n++;
+        if (friends) { foreach (int k in Around(u, within)) if (Units[k] is var o && o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) <= within) n++; return n; }
+        var seen = _seen[u.Team]; var gaps = Gaps(u); for (int i = 0; i < gaps.Length; i++) if (gaps[i] <= within && seen[i] is var o && o.Alive && (type == null || o.Looks == type)) n++;
         return n;
     }
 
     float Ratio(Unit u, float within)
     {
         float us = 0, them = 0;
-        foreach (var o in Units) if (o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) <= within) us += o.S.Cost * o.HpShare;
-        foreach (var o in _seen[u.Team]) if (o.Alive && !o.S.Building && Gap(u, o) <= within) them += (o.Kind == UnitKind.Decoy ? T[UnitKind.Lobber].Cost : o.S.Cost) * o.LooksHpShare;
+        foreach (int k in Around(u, within)) if (Units[k] is var o && o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) <= within) us += o.S.Cost * o.HpShare;
+        var seen = _seen[u.Team]; var gaps = Gaps(u); for (int i = 0; i < gaps.Length; i++) if (gaps[i] <= within && seen[i] is var o && o.Alive && !o.S.Building) them += (o.Kind == UnitKind.Decoy ? T[UnitKind.Lobber].Cost : o.S.Cost) * o.LooksHpShare;
         return them <= 0 ? 99 : us / them;
     }
 
@@ -182,19 +182,18 @@ public sealed partial class World
         if (r.Do == Act.AimCrowd) return PickCrowd(u);
         if (r.Do == Act.AimWithSquad)
         {
-            Unit? top = null; int tn = 0;
-            foreach (var e in _seen[u.Team])
+            Unit? top = null; int tn = 0; var those = _seen[u.Team]; var gap = Gaps(u); var hunters = Hunters(u, 10);
+            for (int i = 0; i < gap.Length; i++)
             {
-                if (!e.Alive || Gap(u, e) > u.S.Range + 2) continue; int n = 0;
-                foreach (var o in Units) if (o.Team == u.Team && o.Target == e.Id && Gap(u, o) < 10) n++;
+                if (gap[i] > u.S.Range + 2) continue; var e = those[i]; if (!e.Alive) continue; int n = hunters[e.Id];
                 if (n > tn || (n == tn && top != null && e.Id < top.Id)) { tn = n; top = e; }
             }
-            return tn > 0 ? top : null;
+            WipeHunters(u, 10); return tn > 0 ? top : null;
         }
-        Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f;
-        foreach (var e in _seen[u.Team])
+        Unit? best = null; float bs = float.MaxValue; float reach = MathF.Max(u.S.Range, 1.5f) + 1f; var seen = _seen[u.Team]; var gaps = Gaps(u);
+        for (int i = 0; i < gaps.Length; i++)
         {
-            if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind)) continue; float d = Gap(u, e), s;
+            var e = seen[i]; if (!e.Alive || (e.S.Building && !e.Fights && r.Type != e.Kind)) continue; float d = gaps[i], s;
             // Prefer what can be hit now; only look farther when nothing is in reach.
             float far = d > reach ? 100 + d * 10 : 0;
             switch (r.Do)
@@ -232,7 +231,7 @@ public sealed partial class World
             case Act.BackToSquad:
             {
                 Vector2 m = default; int n = 0;
-                foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) < 14) { m += o.Pos; n++; }
+                foreach (int k in Around(u, 14)) if (Units[k] is var o && o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) < 14) { m += o.Pos; n++; }
                 if (n == 0) return false; m /= n;
                 // Aim for the far side of the squad from the enemy.
                 var e = NearestSeen(u, 14); if (e != null) m += Dir(m - e.Pos) * 2.5f;
@@ -249,7 +248,7 @@ public sealed partial class World
                 for (int k = 0; k < 16; k++)
                 {
                     float a = (k % 8 + 1) / 2 * 0.6f * ((k & 1) == 0 ? 1 : -1); var dd = Rotate(dir, a); var to = u.Pos + dd * 1.8f;
-                    if (Map.Blocked(to, u.S.Radius) || (k < 8 && u.Incoming.Exists(o => o != s && Vector2.Distance(to, o.VictimAt) < o.Splash + u.S.Radius))) continue;
+                    if (Map.Blocked(to, u.S.Radius) || (k < 8 && IntoAnother(u, s, to))) continue;
                     u.MoveTo = u.Pos + dd * 2; return true;
                 }
                 return false;
@@ -265,7 +264,7 @@ public sealed partial class World
             case Act.Spread:
             {
                 Unit? c = null; float bd = r.Value;
-                foreach (var o in Units) if (o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } }
+                foreach (int k in Around(u, r.Value)) if (Units[k] is var o && o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } }
                 if (c == null) return false; var dir = Dir(u.Pos - c.Pos); if (dir == default) dir = Rotate(new(1, 0), u.Id);
                 if (Map.Blocked(u.Pos + dir * 0.6f, u.S.Radius)) return false;
                 u.MoveTo = u.Pos + dir; return true;
@@ -282,6 +281,11 @@ public sealed partial class World
         return DoMore(u, r, t);
     }
 
+    /// <summary>Whether another shell than this one is about to land there.</summary>
+    static bool IntoAnother(Unit u, Shell s, Vector2 to) { foreach (var o in u.Incoming) if (o != s && Vector2.Distance(to, o.VictimAt) < o.Splash + u.S.Radius) return true; return false; }
+
+    /// <summary>Sixteen directions all the way round.</summary>
+    static readonly Vector2[] Compass = Enumerable.Range(0, 16).Select(k => Rotate(new(1, 0), k * MathF.Tau / 16)).ToArray();
     static Vector2 Rotate(Vector2 v, float a) { float c = MathF.Cos(a), s = MathF.Sin(a); return new(v.X * c - v.Y * s, v.X * s + v.Y * c); }
 
     /// <summary>A step around the target toward the given side of it, keeping just outside its body.</summary>
@@ -294,11 +298,12 @@ public sealed partial class World
         return Map.Clamp(t.Pos + new Vector2(MathF.Cos(now), MathF.Sin(now)) * ring + t.Vel * 0.2f, u.S.Radius);
     }
 
+    readonly List<(float A, Unit U)> _mates = new();
     bool TakeSide(Unit u, Unit? t)
     {
         if (t == null) return false;
-        var mates = new List<(float A, Unit U)>();
-        foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) < 7) mates.Add((MathF.Atan2(o.Pos.Y - t.Pos.Y, o.Pos.X - t.Pos.X), o));
+        var mates = _mates; mates.Clear();
+        foreach (var o in Units) if (o.Team == u.Team && o.S.Range < 2 && (o == u || o.Target == t.Id) && Gap(o, t) < 7) mates.Add((SideOf(t, o), o));
         if (mates.Count == 0) return false;
         // Whoever is closest keeps its place and the others fan out from it in order, to whichever side of it they already are.
         var first = mates[0]; float bd = float.MaxValue; foreach (var m in mates) { float g = Gap(m.U, t); if (g < bd) { bd = g; first = m; } }
@@ -317,16 +322,17 @@ public sealed partial class World
         Span<Vector2> foes = stackalloc Vector2[8]; int n = 0;
         Span<float> gaps = stackalloc float[8]; room = MathF.Max(9, room);
         // Only the nearest eight matter, wherever they are in the list.
-        foreach (var e in _seen[u.Team])
+        var seen = _seen[u.Team]; var all = Gaps(u);
+        for (int i = 0; i < all.Length; i++)
         {
-            float g; if (!e.Alive || e.S.Threat < 0.3f || (g = Gap(u, e)) > room || (n == 8 && g >= gaps[7])) continue;
+            float g = all[i]; if (g > room || (n == 8 && g >= gaps[7]) || seen[i] is not { Alive: true } e || e.S.Threat < 0.3f) continue;
             int at = n < 8 ? n++ : 7; for (; at > 0 && gaps[at - 1] > g; at--) { gaps[at] = gaps[at - 1]; foes[at] = foes[at - 1]; } gaps[at] = g; foes[at] = e.Pos + e.Vel * 0.3f;
         }
         if (n == 0) return default;
         Vector2 best = default; float bs = float.MinValue, step = MathF.Max(1.2f, u.S.Speed * 0.6f);
         for (int k = 0; k < 16; k++)
         {
-            var dir = Rotate(new(1, 0), k * MathF.Tau / 16); var p = u.Pos + dir * step;
+            var dir = Compass[k]; var p = u.Pos + dir * step;
             if (Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f)) continue;
             float near = float.MaxValue, sum = 0; for (int i = 0; i < n; i++) { float d = Vector2.Distance(p, foes[i]); near = MathF.Min(near, d); sum += d; }
             float s = near + sum / n * 0.4f + Vector2.Dot(dir, u.AwayDir) * 0.35f;
