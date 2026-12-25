@@ -311,7 +311,7 @@ public partial class LabScreen : Control
         if (_thoughts == null) return; bool known = u.Team == 0 || Known; var th = known ? _thoughts.GetValueOrDefault(u.Id) : null; if (th != null && _fight.Packages[_sel] != null && _a.SeatOf(u) == _sel) _edit.Explain(th); else _edit.Explain(null);
         string show = $"{_thinkKey}/{u.Id}"; if (show == _whyKey) return; _whyKey = show; _why.Clear(); _whyBox.Visible = true; bool changed = _shownPrint != _fight.Fingerprint() || (_a.Fork >= 0 && _at <= _a.Fork && _a.Before!.Fingerprint() != _shownPrint);
         _why.AddChild(new HBoxContainer().With(Ui.Label($"This {u.Kind.ToString().ToLowerInvariant()}, {Math.Max(1, u.Hp):0} of {u.MaxHp:0} health", 18, (u.Team == 0 ? Ui.Mine : Ui.Theirs).Lightened(.4f)).Fill(), new IconBtn(Glyph.Close, "Stop looking at this unit", () => _va.Picked = 0, 26)));
-        _why.AddChild(Ui.Label(!known ? "You can read its package once you've finished this fight, won or lost." : th == null ? "It wasn't here yet." : (changed ? "With your change: " : "") + th.Doing, 17, Ui.Accent, true)); if (th is { TargetIs: not "", Follow: >= 0 }) _why.AddChild(Ui.Label($"Aiming at the {th.TargetIs}.", 16, Ui.Dim, true));
+        _why.AddChild(Ui.Label(!known ? "You can read its package once you've finished this fight, won or lost." : th == null ? "It wasn't here yet." : (changed ? "With your change: " : "") + th.Doing, 17, Ui.Accent, true)); if (th is { TargetIs: not "", Follow: >= 0 }) _why.AddChild(Ui.Label($"Aiming at the {th.TargetIs}.", 16, Ui.Dim, true)); if (FlagWords.Note(_va.Now!, u, _a.Tuning) is { } note) _why.AddChild(Ui.Label(note, 16, Ui.Dim, true));
     }
 
     void Collect()

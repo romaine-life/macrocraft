@@ -35,9 +35,9 @@ public sealed class Take
 /// <summary>A window onto a lab run, with its own small 3D world, so two can play next to each other.</summary>
 public partial class LabView : Control, IStage
 {
-    readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks;
+    readonly SubViewport _port = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, HandleInputLocally = false }; BattleView? _view; Scenario? _for; readonly Marks _marks; readonly FlagWords _words;
     public Take? Take; public int At; public bool Labels = true, EnemyLabels = true, Sound; Frame? _prev, _now; float _zoom = 1; bool _snap = true; public int Picked, Near = -1, Edits = -1;
-    Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; bool IStage.AtRisk => Take?.Goal[At].Risk ?? false; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
+    Scenario IStage.Sc => _for!; Frame IStage.Now => _now!; BattleView IStage.View => _view!; int IStage.Guarded => Take?.Guarded ?? 0; bool IStage.AtRisk => Take?.Goal[At].Risk ?? false; int IStage.Pointed => Main.Auto == null && GetViewport().GuiGetHoveredControl() != this ? 0 : Under(GetLocalMousePosition()); bool IStage.Chosen(int id) => id == Picked; GoalMarks? _aims; readonly PanelContainer _goalBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false }; readonly Label _goal = Ui.Label("", 18);
     /// <summary>A distance to keep drawn on the ground, faintly, even while nobody touches its number.</summary>
     public float? Far;
     /// <summary>The player clicked a unit, or empty ground (zero).</summary>
@@ -45,7 +45,7 @@ public partial class LabView : Control, IStage
 
     public LabView()
     {
-        ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new Marks(this)).Full()); _goalBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 10, 3)); AddChild(_goalBox.With(_goal)); _goalBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop); _goalBox.GrowHorizontal = GrowDirection.Both; _goalBox.OffsetTop = _goalBox.OffsetBottom = 50;
+        ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new Marks(this)).Full()); AddChild(_words = new FlagWords(this, 44, 8, 16)); _goalBox.AddThemeStyleboxOverride("panel", Ui.Box(new(.05f, .07f, .08f, .8f), 10, 3)); AddChild(_goalBox.With(_goal)); _goalBox.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop); _goalBox.GrowHorizontal = GrowDirection.Both; _goalBox.OffsetTop = _goalBox.OffsetBottom = 50;
     }
 
     public void Load(Take t)
@@ -73,13 +73,16 @@ public partial class LabView : Control, IStage
         _view!.Focus = _view.Focus.Lerp(c, s); _view.Zoom = Mathf.Lerp(_view.Zoom, z, s);
     }
 
+    /// <summary>The unit nearest to a place on this view, or zero.</summary>
+    int Under(Vector2 at) { int best = 0; float bd = 36; if (_now != null && _view != null) foreach (var u in _now.Units) { float d = _view.Screen(u.Pos, .5f).DistanceTo(at); if (d < bd) { bd = d; best = u.Id; } } return best; }
+
     public override void _GuiInput(InputEvent e)
     {
         if (e is not InputEventMouseButton { Pressed: true } b) return;
         if (b.ButtonIndex == MouseButton.WheelUp) _zoom = Math.Max(.4f, _zoom * .9f); else if (b.ButtonIndex == MouseButton.WheelDown) _zoom = Math.Min(1.8f, _zoom * 1.1f);
         else if (b.ButtonIndex == MouseButton.Left && _now != null && _view != null)
         {
-            int best = 0; float bd = 36; foreach (var u in _now.Units) { float d = _view.Screen(u.Pos, .5f).DistanceTo(b.Position); if (d < bd) { bd = d; best = u.Id; } } Clicked?.Invoke(best);
+            Clicked?.Invoke(Under(b.Position));
         }
         else return; AcceptEvent();
     }
@@ -108,7 +111,7 @@ public partial class LabView : Control, IStage
                 if (!_v.Labels || !new Rect2(Vector2.Zero, Size).Grow(12).HasPoint(p) || (u.Team == 1 && !_v.EnemyLabels)) continue;
                 string s = Words.Doing(u, _v.Take!.Tuning); if (s == "") continue; bool hot = u.Id == _v.Picked; var t = hot ? null : tags.Find(x => !x.Hot && x.Team == u.Team && x.S == s && x.Mid.DistanceTo(p) < 120); if (t == null) tags.Add(t = new() { S = s, Team = u.Team, Hot = hot }); t.N++; t.Sum += p; t.Top = Math.Min(t.Top, p.Y);
             }
-            var placed = new List<Rect2>(); if (_v._goalBox.Visible) placed.Add(new Rect2(_v._goalBox.Position, _v._goalBox.Size).Grow(3));
+            var placed = new List<Rect2>(_v._words.Plates); if (_v._goalBox.Visible) placed.Add(new Rect2(_v._goalBox.Position, _v._goalBox.Size).Grow(3));
             foreach (var t in tags.OrderByDescending(t => t.Hot).ThenBy(t => t.Top))
             {
                 string s = t.N > 1 ? $"{t.S}  ×{t.N}" : t.S; var z = font.GetStringSize(s, HorizontalAlignment.Left, -1, 15); var r = new Rect2(t.Mid.X - z.X / 2 - 6, t.Top - 28, z.X + 12, 21); r.Position = new(Math.Clamp(r.Position.X, 4, Math.Max(4, Size.X - r.Size.X - 4)), Math.Max(44, r.Position.Y));

@@ -50,6 +50,18 @@ public partial class BattleView
         Arrange(dt); for (int i = _lost.Count - 1; i >= 0; i--) { var (f, at, t) = _lost[i]; t += dt; if (t > 5.6f) { f.QueueFree(); _lost.RemoveAt(i); continue; } f.Down = MathF.Min(1, t / .55f); f.Step(at - new Vector3(0, MathF.Max(0, t - 5) * .9f, 0), dt, 0, false, false); _lost[i] = (f, at, t); }
     }
 
+    /// <summary>Where a captain's flag is on screen, or null while it isn't on show.</summary>
+    public Rect2? FlagAt(int captain)
+    {
+        foreach (var (f, id) in _flags) if (id == captain)
+        {
+            var mid = f.Rest + f.Way * f.Lift; var p = Cam.UnprojectPosition(mid); float k = p.DistanceTo(Cam.UnprojectPosition(mid + Cam.GlobalBasis.X)); var half = f.Half * k; var r = new Rect2(p - half, half * 2); if (!f.Horn || f.Away) return r;
+            // His animal in the air counts too where it hangs level with the flag, as it does near the top of the screen.
+            var g = Cam.UnprojectPosition(f.Ghost + f.Nudge); float w = f.Wide * f.Size * k * .6f; return MathF.Abs(g.Y - p.Y) > half.Y + w * .7f ? r : new(MathF.Min(r.Position.X, g.X - w), r.Position.Y, MathF.Max(r.End.X, g.X + w) - MathF.Min(r.Position.X, g.X - w), r.Size.Y);
+        }
+        return null;
+    }
+
     readonly List<(Banner B, int Captain)> _flags = new(); readonly List<(Vector2 At, Vector2 Half)> _hung = new();
     /// <summary>
     /// Keeps the flags readable and out of the way: none leaves the top of the screen, none covers another, and the cloth lets show whoever stands behind it.

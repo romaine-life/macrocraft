@@ -11,13 +11,14 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class AutoPlay : Node
 {
-    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); double _wait; /* Set while a script pretends to go to another window; scripted games ignore the real thing. */ public bool Leaving; public static BattleScreen? Battle; int _errors, _patience;
+    readonly Queue<string> _steps; readonly Queue<Action> _hand = new(); int _after; double _wait; /* Set while a script pretends to go to another window; scripted games ignore the real thing. */ public bool Leaving; public static BattleScreen? Battle; int _errors, _patience;
     // Here and not in a static constructor: every fight touches this class, and a player's lab should get all the processors it can.
     public AutoPlay(string script) { Batch.Threads = 4; _steps = new(script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); ProcessPriority = 100; ProcessMode = ProcessModeEnum.Always; }
 
     public override void _Process(double dt)
     {
         if (_hand.Count > 0) { _hand.Dequeue()(); return; } // The mouse moves, presses and lets go over several frames, as a hand would.
+        if (_after != 0 && Battle is { } on && IsInstanceValid(on) && Array.Find(on.Now.Units, u => u.Id == _after) is { Id: > 0 } prey) Motion(on.View.Screen(prey.Pos));
         if (_wait > 0) { _wait -= dt; return; }
         if (_steps.Count == 0) return;
         var s = _steps.Dequeue(); int sp = s.IndexOf(' '); string op = sp < 0 ? s : s[..sp], arg = sp < 0 ? "" : s[(sp + 1)..].Trim();
@@ -103,6 +104,8 @@ public partial class AutoPlay : Node
             case "say": GD.Print("auto: ", Main.I.Current is LabScreen lab ? lab.Report() : Main.I.Current is RivalScreen ? RivalScreen.Report() : Battle != null && IsInstanceValid(Battle) ? Battle.Report() + (arg == "view" ? $" view={Battle.View.Focus.X:0.0},{Battle.View.Focus.Y:0.0}" : "") : "no battle"); break;
             case "forget": SaveFile.Forget(Profile.File); break; // Drops the save of a run started with SAVE.
             case "quit": if (!OS.GetCmdlineUserArgs().Contains("--save")) { Profile.Gone = true; SaveFile.Forget(Profile.File); } GetTree().Quit(); break;
+            case "point": _after = arg == "off" ? 0 : Battle!.Now.Units.Where(x => x.Team == 1).OrderBy(x => x.Captain ? 0 : 1).ElementAt(int.Parse(arg)).Id; _wait = .15; break; // The mouse stays on one enemy until "point off". 0 is their captain.
+            case "horn": if (Battle is { Over: false } b0 && b0.Now.Horns.All(h => h.Raise <= 0)) { _steps.Enqueue("horn"); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Until a captain raises his horn.
             default: GD.PushError("Unknown step " + s); break;
         }
     }

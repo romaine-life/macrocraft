@@ -12,6 +12,9 @@ public interface IStage
     int Guarded { get; }
     /// <summary>The goal of the fight is close to being lost at the moment on screen.</summary>
     bool AtRisk { get; }
+    /// <summary>The unit under the mouse, or zero, and whether a unit is selected.</summary>
+    int Pointed => 0;
+    bool Chosen(int id) => false;
 }
 
-public partial class BattleScreen : IStage { Scenario IStage.Sc => Sc; Frame IStage.Now => Now; BattleView IStage.View => View; int IStage.Guarded => World.Protect; bool IStage.AtRisk => World.GoalAtRisk && Started && !Replaying; }
+public partial class BattleScreen : IStage { Scenario IStage.Sc => Sc; Frame IStage.Now => Now; BattleView IStage.View => View; int IStage.Guarded => World.Protect; bool IStage.AtRisk => World.GoalAtRisk && Started && !Replaying; int IStage.Pointed => Hovered; bool IStage.Chosen(int id) => Sel.Contains(id); }
