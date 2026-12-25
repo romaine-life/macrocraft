@@ -49,14 +49,24 @@ public static class UnitPicture
         return row;
     }
 
+    /// <summary>Takes the pictures nobody has asked for yet, one at a time and never during a fight. Then a page or a pick that needs them has them at once.</summary>
+    public static async void Ahead()
+    {
+        async System.Threading.Tasks.Task Rest(double s) => await Main.I.ToSignal(Main.I.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+        await Rest(.6); foreach (bool whole in new[] { true, false }) foreach (var kind in Enum.GetValues<UnitKind>().Where(k => k.IsSoldier())) for (int team = 0; team < 2; team++)
+        {
+            while (_busy || Main.I.Current is BattleScreen { Over: false }) await Rest(.1); if (All.ContainsKey((kind, team, Flag.None, whole))) continue; Get((kind, team, Flag.None, whole)); await Rest(.05);
+        }
+    }
+
     static async void Shoot()
     {
         // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.
         while (Waiting.Count > 0)
         {
-            var set = new List<((UnitKind, int, Flag, bool) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team, w.Flag, w.Whole)));
+            var set = new List<((UnitKind, int, Flag, bool) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) { long t = AutoPlay.Clock; set.Add((w, Studio(w.Kind, w.Team, w.Flag, w.Whole))); AutoPlay.Cost($"studio for {w.Kind} {w.Team}", t); }
             for (int i = 0; i < 2; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); }
+            long back = AutoPlay.Clock; foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); } AutoPlay.Cost($"{set.Count} pictures brought back", back);
         }
         _busy = false;
     }

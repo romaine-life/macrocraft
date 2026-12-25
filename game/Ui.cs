@@ -45,7 +45,7 @@ public static class Ui
             t.SetConstant("separation", "VBoxContainer", 8); t.SetConstant("separation", "HBoxContainer", 8);
             t.SetStylebox("slider", "HSlider", new StyleBoxFlat { BgColor = Ink, ContentMarginTop = 3, ContentMarginBottom = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 });
             t.SetStylebox("grabber_area", "HSlider", new StyleBoxFlat { BgColor = Accent.Darkened(.35f) }); t.SetStylebox("grabber_area_highlight", "HSlider", new StyleBoxFlat { BgColor = Accent });
-            return t;
+            Dress.Up(t); return t;
         }
     }
     static readonly Dictionary<(Color, Color, int), StyleBoxTexture> Keys = new();
@@ -87,8 +87,11 @@ public static class Ui
         l.AddThemeFontSizeOverride("font_size", size); if (size >= 22) l.AddThemeFontOverride("font", Heading); if (c is { } col) l.AddThemeColorOverride("font_color", col);
         if (wrap) l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l;
     }
+    static readonly System.Text.RegularExpressions.Regex Keyed = new(@"^(.*\S) \((Enter|Esc|Space|Tab|F\d\d?|\S|[^()]{2,12})\)$", System.Text.RegularExpressions.RegexOptions.Compiled);
+    /// <summary>A button. When its words end in a key, such as "Retry (R)", that key is drawn as a small cap. Whatever Enter does is the main thing on a page, so that button is the amber one.</summary>
     public static Button Btn(string s, Action a, int size = 18, string? tip = null)
     {
+        if (Keyed.Match(s) is { Success: true } m && m.Groups[2].Value is var k && (k.Length == 1 || k is "Enter" or "Esc" or "Space" or "Tab" || k[0] == 'F' && char.IsDigit(k[^1]) || Macrocraft.Sim.KeyMap.Actions.Any(x => Macrocraft.Game.Keys.Map.Cap(x.Id) == k))) return k == "Enter" ? MenuParts.GoSmall(m.Groups[1].Value, a, k, tip, Math.Max(42, size * 2 + 5)) : MenuParts.Keyed(m.Groups[1].Value, k, a, size, tip);
         var b = new Button { Text = s, FocusMode = Control.FocusModeEnum.None, TooltipText = tip ?? "" };
         b.AddThemeFontSizeOverride("font_size", size); b.ButtonDown += () => Sfx.Play("click"); b.Pressed += a; b.MouseEntered += () => { if (!b.Disabled) Sfx.Play("hover"); }; return b;
     }

@@ -9,9 +9,9 @@ public partial class PausePanel : CanvasLayer
 
     public override void _Ready()
     {
-        _goOn = Main.I.Hold(); var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); root.AddChild(new ColorRect { Color = new(0, 0, 0, .45f) }.Full()); var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid));
-        var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), Ui.Btn("Carry on (Esc)", Close)); if (_b.Started) v.AddChild(Ui.Btn($"{_b.AgainSays ?? (_b.Over ? "Retry" : "Start over")} ({Keys.Map.Cap("restart")})", Again));
-        v.With(Ui.Btn("Field guide (F9)", GuideScreen.Toggle), Ui.Btn("Packages (F4)", PackagesScreen.Toggle), Ui.Btn("Tuning (F10)", TuningPanel.Toggle), _b.World.FullBase ? Ui.Btn("Build plans", () => PlanScreen.Open()) : Ui.Btn("Open in lab", () => Go(() => Main.I.Show(LabScreen.FromBattle(_b)))), Ui.Btn("Controls (F1)", () => Main.I.OpenSheet(Sheet.Controls())), Ui.Btn("Settings", () => Main.I.OpenSheet(Sheet.Settings())), Ui.Btn("Leave", () => Go(Main.I.Leave))); mid.AddChild(new PanelContainer().With(v));
+        _goOn = Main.I.Hold(); var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); root.AddChild(new ColorRect { Color = new(.03f, .04f, .05f, .6f) }.Full()); var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid));
+        var v = new VBoxContainer { CustomMinimumSize = new(300, 0) }; v.With(Ui.Label("Paused", 28), MenuParts.GoSmall("Carry on", Close, "Esc")); if (_b.Started) v.AddChild(Ui.Btn($"{_b.AgainSays ?? (_b.Over ? "Retry" : "Start over")} ({Keys.Map.Cap("restart")})", Again));
+        v.With(Ui.Btn("Field guide (F9)", GuideScreen.Toggle), Ui.Btn("Packages (F4)", PackagesScreen.Toggle), Ui.Btn("Tuning (F10)", TuningPanel.Toggle), _b.World.FullBase ? Ui.Btn("Build plans", () => PlanScreen.Open()) : Ui.Btn("Open in lab", () => Go(() => Main.I.Show(LabScreen.FromBattle(_b)))), Ui.Btn("Controls (F1)", () => Main.I.OpenSheet(Sheet.Controls())), Ui.Btn("Settings", () => Main.I.OpenSheet(Sheet.Settings())), Ui.Btn("Leave", () => Go(Main.I.Leave))); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); mid.AddChild(card.With(v)); PageTurn.In(root);
     }
 
     public void Close() { if (_goOn == null) return; _goOn(); _goOn = null; QueueFree(); }
@@ -22,7 +22,7 @@ public partial class PausePanel : CanvasLayer
     public override void _Input(InputEvent e)
     {
         // A panel opened from here has the keys until it closes.
-        if (_goOn == null || Main.I.Covered || e is not InputEventKey { Pressed: true, Echo: false } k) return; GetViewport().SetInputAsHandled();
+        if (_goOn == null || Main.I.Covered || e is not InputEventKey { Pressed: true, Echo: false } k || KeyWalk.Wants(k)) return; GetViewport().SetInputAsHandled();
         string? id = Keys.Map.Find(Keys.Name(k), k.CtrlPressed, k.ShiftPressed, k.AltPressed, KeyWhen.Both).Id;
         if (k.Keycode == Key.Escape) Close(); else if (id == "pause") { Close(); _b.Paused = false; } else if (id == "restart" && _b.Started) Again(); else Main.I.OpenPanel(k);
     }

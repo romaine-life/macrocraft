@@ -10,14 +10,14 @@ public partial class KeysSheet : VBoxContainer
     public override void _Ready()
     {
         CustomMinimumSize = new(1500, 0); AddThemeConstantOverride("separation", 14); var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 40); var foot = new HBoxContainer { CustomMinimumSize = new(0, 48) }; foot.AddThemeConstantOverride("separation", 14); _note.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        this.With(cols, new HSeparator(), foot.With(_note.Fill(), _fix, Ui.Btn("Put every key back", () => { Keys.Map.Changed.Clear(); Profile.Save(); _waiting = null; Show_(); }, 16)));
+        this.With(cols, new HSeparator(), foot.With(_note.Fill(), _fix, Ui.Btn("Put every key back to normal", () => { Keys.Map.Changed.Clear(); Profile.Save(); _waiting = null; Show_(); }, 16)));
         string[][] split = [["Orders", "Packages"], ["Squads"], ["View", "Choosing units"], ["Replay", "Fight"], ["Base", "Always the same"]];
         foreach (var names in split)
         {
             var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 5); cols.AddChild(v);
             foreach (string name in names)
             {
-                v.AddChild(Ui.Label(name, 19, Ui.Accent)); foreach (var a in KeyMap.Actions.Where(a => a.Group == name))
+                v.AddChild(Skin.Cap(name)); foreach (var a in KeyMap.Actions.Where(a => a.Group == name))
                 {
                     var b = Ui.Btn("", () => { _waiting = a.Id; Show_(); }, 16, a.Fixed ? "This one can't be changed." : ""); b.CustomMinimumSize = new(84, 0); b.Disabled = a.Fixed; _keys[a.Id] = b; v.AddChild(new HBoxContainer().With(Ui.Label(a.Label, 16).Fill(), b));
                 }

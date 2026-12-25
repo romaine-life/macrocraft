@@ -22,6 +22,11 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+; Tips are our own (game/PageTips.cs), so the engine's never show.
+timers/tooltip_delay_sec=1000000.0
+
 [dotnet]
 
 project/assembly_name="macrocraft"

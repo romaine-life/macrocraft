@@ -26,7 +26,12 @@ public sealed partial class World
 {
     /// <summary>Called for each unit just before it makes up its mind. Used to explain a replay; it must not change anything.</summary>
     public Action<Unit, Unit?>? Watching;
-    static string D(float v) => MathF.Max(0, v).ToString(v < 3 ? "0.##" : "0.#", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>A distance, with one decimal. Rounding never takes it across the limit it is held against, so what is said cannot contradict the rule.</summary>
+    internal static string D(float v, float limit = -1)
+    {
+        v = MathF.Max(0, v); float r = MathF.Round(v, 1); if (limit >= 0 && (v < limit ? r >= limit : v > limit && r <= limit)) r = v < limit ? MathF.Ceiling(limit * 10 - .001f) / 10 - .1f : MathF.Floor(limit * 10 + .001f) / 10 + .1f;
+        return MathF.Max(0, r).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
     static string N(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Works out what a unit would do this instant with a package, its own or another, and leaves the unit exactly as it was.</summary>
@@ -125,15 +130,15 @@ public sealed partial class World
     /// <summary>Whether something an action needs is true right now, and the live value behind it. Kept in step with <see cref="Do"/> by a test.</summary>
     CondTruth Able(Unit u, Rule r, RuleText.Need need, Unit? t)
     {
-        string Away(Unit x) => $"{D(Gap(u, x))} away"; bool can;
+        string Away(Unit x, float limit = -1) => $"{D(Gap(u, x), limit)} away"; bool can;
         switch (r.Do)
         {
             case Act.AimType: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99, r.Type) is { } x && TooFar(u, x) ? "too far from the spot it guards" : "none in sight" : $"the nearest is {Away(e)}"); }
             case Act.AimWithSquad: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody is yet" : $"most are on the {e.Looks.ToString().ToLowerInvariant()} {Away(e)}"); }
             case Act.AimFarthest: { var e = PickAim(u, r); return new(e != null, e == null ? NearestSeen(u, 99) is { } n ? $"the nearest is {Away(n)}" : "none in sight" : $"the farthest is {Away(e)}"); }
             case Act.AimFinishable: { var e = PickAim(u, r); return new(e != null, e == null ? "nobody in range is that hurt" : $"the {e.Looks.ToString().ToLowerInvariant()} has {MathF.Ceiling(e.LooksHp):0} health left"); }
-            case Act.Chase: return t == null ? new(false, "it has no target") : new(Gap(u, t) > MathF.Max(0.05f, r.Value), $"it's {Away(t)}");
-            case Act.BackAway: { var e = NearestSeen(u, 99, null, true); return new(e != null && Gap(u, e) <= r.Value, e == null ? "none in sight" : $"the nearest is {Away(e)}"); }
+            case Act.Chase: return t == null ? new(false, "it has no target") : new(Gap(u, t) > MathF.Max(0.05f, r.Value), $"it's {Away(t, MathF.Max(0.05f, r.Value))}");
+            case Act.BackAway: { var e = NearestSeen(u, 99, null, true); return new(e != null && Gap(u, e) <= r.Value, e == null ? "none in sight" : $"the nearest is {Away(e, r.Value)}"); }
             case Act.BackToSquad:
             {
                 Vector2 m = default; int n = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && Gap(u, o) < 14) { m += o.Pos; n++; }
@@ -144,15 +149,15 @@ public sealed partial class World
             case Act.Regroup:
             {
                 int n = 1; float far = 0; foreach (var o in Units) if (o != u && o.Team == u.Team && !o.S.Building && o.Kind != UnitKind.Worker && Gap(u, o) < 14) { n++; far = MathF.Max(far, Gap(u, o)); }
-                float room = 1.2f + 0.8f * MathF.Sqrt(n); return n < 2 ? new(false, "there is nobody to wait for") : new(far >= room, $"the farthest friend is {D(far)} away, and up to {N(MathF.Round(room, 1))} is close enough");
+                float room = 1.2f + 0.8f * MathF.Sqrt(n); return n < 2 ? new(false, "there is nobody to wait for") : new(far >= room, $"the farthest friend is {D(far, room)} away, and up to {N(MathF.Round(room, 1))} is close enough");
             }
-            case Act.Spread: { Unit? c = null; float bd = float.MaxValue; foreach (var o in Units) if (o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } } return new(c != null && bd < r.Value, c == null ? "there is nobody else" : $"the nearest is {Away(c)}"); }
+            case Act.Spread: { Unit? c = null; float bd = float.MaxValue; foreach (var o in Units) if (o != u && o.Team == u.Team) { float d = Gap(u, o); if (d < bd) { bd = d; c = o; } } return new(c != null && bd < r.Value, c == null ? "there is nobody else" : $"the nearest is {Away(c, r.Value)}"); }
             case Act.Flank: { if (t == null) return new(false, "it has no target"); can = Vector2.Dot(new(MathF.Cos(t.Facing), MathF.Sin(t.Facing)), Dir(u.Pos - t.Pos)) >= -0.25f; return new(can, can ? "it's in front or beside it" : "it's behind it now"); }
             case Act.Continue: can = u.Order.Kind is not (OrderKind.Idle or OrderKind.Hold); return new(can, can ? "it does" : u.Order.Kind == OrderKind.Hold ? "it was told to hold" : "it has none");
             case Act.Sidestep: can = HookAtMe(u, out _, out _); return new(can, can ? "it would be hit where it stands" : "none right now");
             case Act.ThrowHook: case Act.ThrowHookAhead:
                 if (need.Said == Cond.AbilityReady) return new(u.Kind == UnitKind.Harpooner && u.AbilityLeft <= 0, u.Kind != UnitKind.Harpooner ? "it has no hook" : u.AbilityLeft > 0 ? $"ready in {u.AbilityLeft:0.0} seconds" : "it's ready");
-                return t == null ? new(false, "it has no target") : new(Gap(u, t) <= u.S.Reach - 0.3f, $"it's {Away(t)}, and the hook reaches {N(MathF.Max(0, u.S.Reach - 0.3f))}");
+                return t == null ? new(false, "it has no target") : new(Gap(u, t) <= u.S.Reach - 0.3f, $"it's {Away(t, u.S.Reach - 0.3f)}, and the hook reaches {N(MathF.Max(0, u.S.Reach - 0.3f))}");
             case Act.MendWorst: case Act.MendNearest: case Act.MendType:
             { if (u.Kind != UnitKind.Medic) return new(false, "only medics can mend"); var f = Patient(u, MendSearch, r.Do != Act.MendNearest, r.Do == Act.MendType ? r.Type : null); return new(f != null, f == null ? "nobody is" : $"a {f.Kind.ToString().ToLowerInvariant()} is at {f.HpShare * 100:0}%"); }
             case Act.MendSame: { var f = Get(u.MendId); can = u.Kind == UnitKind.Medic && CanMend(u, f); return new(can, can ? $"it's at {f!.HpShare * 100:0}%" : "it isn't mending anyone who needs it"); }
@@ -173,19 +178,19 @@ public sealed partial class World
     /// <summary>The live value a condition looks at.</summary>
     string Now(Unit u, Condition c, Unit? t)
     {
-        string Row(int n) => n == 0 ? "none so far" : $"{n} in a row so far"; string Away(Unit x) => $"{D(Gap(u, x))} away";
+        string Row(int n) => n == 0 ? "none so far" : $"{n} in a row so far"; string Away(Unit x, float limit = -1) => $"{D(Gap(u, x), limit)} away";
         switch (c.Kind)
         {
             case Cond.WeaponReady: case Cond.Reloading: return u.Reload <= 0 ? "ready to fire" : $"{MathF.Max(.1f, u.Reload):0.0} seconds of reloading left";
-            case Cond.MovedSinceShot: return u.MovedSinceShot > 50 ? "hasn't fired yet" : $"moved {N(u.MovedSinceShot)}, needs {N(T.RecoilClearDistance)}";
+            case Cond.MovedSinceShot: return u.MovedSinceShot > 50 ? "hasn't fired yet" : $"moved {D(u.MovedSinceShot, T.RecoilClearDistance)}, needs {N(T.RecoilClearDistance)}";
             case Cond.HealthBelow: case Cond.HealthAbove: return $"it's at {u.HpShare * 100:0}%";
             case Cond.TargetedBy: return $"{u.AttackersNow} now";
-            case Cond.EnemyWithin: case Cond.NoEnemyWithin: return NearestSeen(u, 99, c.Type) is { } e ? $"the nearest is {Away(e)}" : "none in sight";
+            case Cond.EnemyWithin: case Cond.NoEnemyWithin: return NearestSeen(u, 99, c.Type) is { } e ? $"the nearest is {Away(e, c.Value)}" : "none in sight";
         }
         if (t == null && c.Kind is Cond.TargetWithin or Cond.TargetBeyond or Cond.TargetIs or Cond.TargetHealthBelow or Cond.TargetComingAtMe or Cond.SurroundedOn or Cond.TargetClear or Cond.TargetCrowd) return "it has no target";
         switch (c.Kind)
         {
-            case Cond.TargetWithin: case Cond.TargetBeyond: return $"it's {Away(t!)}";
+            case Cond.TargetWithin: case Cond.TargetBeyond: return $"it's {Away(t!, c.Value)}";
             case Cond.AbilityReady: return u.AbilityLeft > 0 ? $"ready in {u.AbilityLeft:0.0} seconds" : "it's ready";
             case Cond.TargetClear: return Holds(u, c, t) ? "the way is clear" : "something is in the way";
             case Cond.TargetCrowd: return $"{Crowd(u.Team, t!, c.Within)} now";
@@ -199,7 +204,7 @@ public sealed partial class World
             case Cond.SurroundedOn: { int n = Sides(t!); return n == 1 ? "from 1 side or none" : $"from {n} sides"; }
             case Cond.EnemiesSeen: case Cond.FewerEnemiesThan: return $"{Count(u, c.Within, c.Type, false)} now";
             case Cond.AlliesNear: case Cond.FewerAlliesThan: return $"{Count(u, c.Within, c.Type, true)} now";
-            case Cond.WeOutnumber: case Cond.TheyOutnumber: { float r = Ratio(u, c.Within); return r >= 99 ? "no enemies that near" : c.Kind == Cond.WeOutnumber ? $"we are {N(r)} times as strong" : r <= .01f ? "we have nothing that near" : $"they are {N(1 / r)} times as strong"; }
+            case Cond.WeOutnumber: case Cond.TheyOutnumber: { float r = Ratio(u, c.Within); return r >= 99 ? "no enemies that near" : c.Kind == Cond.WeOutnumber ? $"we are {D(r, c.Value)} times as strong" : r <= .01f ? "we have nothing that near" : $"they are {D(1 / r, c.Value)} times as strong"; }
             case Cond.ShellComing: return u.Shell is { } s ? $"it lands in {MathF.Max(0, (s.Lands - Tick) * Dt):0.0} seconds" : "none right now";
             case Cond.EnemyDodgedInARow: return Row(Mem[u.Team].Dodged); case Cond.EnemyHeldInARow: return Row(Mem[u.Team].Held); case Cond.EnemyLedInARow: return Row(Mem[u.Team].Led); case Cond.EnemyAimedStraightInARow: return Row(Mem[u.Team].Straight);
             case Cond.Chance: return $"it rolled {u.Coin * 100:0.#}, and needs less than {N(c.Value)}";

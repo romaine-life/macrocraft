@@ -4,17 +4,19 @@ namespace Macrocraft.Game;
 public partial class Main : Node
 {
     public static Main I = null!; public static AutoPlay? Auto; Node? _screen, _held; public Node? Current => _screen;
+    /// <summary>What lies over every page: the keyboard's marks, tips, and the fade from one page to the next. Kept apart from the panels a player opens.</summary>
+    public readonly Node Shared = new() { ProcessMode = ProcessModeEnum.Always };
 
     public override void _Ready()
     {
         I = this; var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--play");
         if (at >= 0 && at + 1 < args.Length) Profile.Path = $"user://auto-{(Array.IndexOf(args, "--save") is var keep and >= 0 ? args[keep + 1] : OS.GetProcessId())}.json";
-        Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
+        AddChild(Shared.With(new KeyWalk(), new PageTips())); Profile.Load(); if (at >= 0 && !args.Contains("--fresh")) foreach (var s in Campaign.All.Where(s => s.HandsFirst)) Profile.I.LostTo.Add(s.Id); Sfx.Init(this); Warm.Up(); GetWindow().MinSize = new(1100, 640);
         if (at >= 0 && at + 1 < args.Length) AddChild(Auto = new AutoPlay(args[at + 1]));
         Options.Start(this);
-        ShowMenu(); Callable.From(SaveCards.AtStart).CallDeferred();
+        ShowMenu(); UnitPicture.Ahead(); Callable.From(SaveCards.AtStart).CallDeferred();
     }
-    public void Show(Node n) { if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); }
+    public void Show(Node n) { long t = AutoPlay.Clock; if (_held != null && n is not BattleScreen { Again: true }) PageTurn.Keep(); if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); AutoPlay.Cost($"{n.GetType().Name} built in", t); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
     public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is GuideFight ? GuideFight.Back() : _screen is MakerBattle ? new MakerScreen() : _screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());

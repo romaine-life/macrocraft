@@ -100,7 +100,7 @@ public partial class EndlessScreen : FightRoom
 
     void GiveUp()
     {
-        var ask = new Modal("Give up this run?", $"You've beaten {Rounds(Run!.Beaten)}. Your army goes home, and you start over from round 1.", 520); ask.Body.AddChild(new HBoxContainer().With(Ui.Btn("Give up", () => { ask.Close(); Profile.I.Endless!.Tries = 0; Profile.Save(); Again(); }, 20), Ui.Btn("Keep going", ask.Close, 20))); ask.On(this);
+        Modal.Ask(this, "Give up this run?", $"You've beaten {Rounds(Run!.Beaten)}. Your army goes home, and you start over from round 1.", "Give up", "Keep going", () => { Profile.I.Endless!.Tries = 0; Profile.Save(); Again(); });
     }
 
     // ------------------------------------------------------------------ the rounds along the bottom
@@ -146,8 +146,7 @@ public partial class EndlessBattle : BattleScreen
     public override void Retry()
     {
         if (!Started) return; if (Over && World.Winner == 0 || TookOverAt != null || Over && Run.Over) { Main.I.Show(new EndlessScreen()); return; } if (Over) { Main.I.Fight(Sc, true); return; }
-        bool was = Paused; Paused = true; var ask = new Modal("Start this round over?", Run.Over ? "This was your last try, so the run would end here." : $"That costs the try. {Left} would be left.", 520); bool gone = false; ask.Closed += () => { if (!gone) Paused = was; };
-        ask.Body.AddChild(new HBoxContainer().With(Ui.Btn(Run.Over ? "End the run" : "Start over", () => { gone = true; ask.Close(); if (Run.Over) Main.I.Show(new EndlessScreen()); else Main.I.Fight(Sc, true); }, 20), Ui.Btn("Keep fighting", ask.Close, 20))); ask.On(this);
+        bool was = Paused; Paused = true; var ask = Modal.Ask(this, "Start this round over?", Run.Over ? "This was your last try, so the run would end here." : $"That costs the try. {Left} would be left.", Run.Over ? "End the run" : "Start over", "Keep fighting", () => { if (Run.Over) Main.I.Show(new EndlessScreen()); else Main.I.Fight(Sc, true); }); ask.Closed += () => Paused = was;
     }
     static string Left => Run.Tries == 1 ? "1 try" : $"{Run.Tries} tries";
 
@@ -155,12 +154,11 @@ public partial class EndlessBattle : BattleScreen
     {
         bool won = World.Winner == 0, real = TookOverAt == null, best = false; int had = Run.Army.Sum(a => a.Count); Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story);
         if (real && won) { Run.Win(World); best = Run.Beaten > Profile.I.EndlessBest; if (best) Profile.I.EndlessBest = Run.Beaten; } Profile.Save(); Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree();
-        int left = World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12); var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); head.AddChild(Ui.Label(won ? "Won" : "Lost", 44, won ? Ui.Good : Ui.Bad));
-        var facts = Ui.Label($"{Sc.Title}   {Hud.Clock(World.Time)}   {left} of your {had} left", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
+        int left = World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()); var v = EndCard.Column(); v.AddChild(EndCard.Head(won ? "Won" : "Lost", won ? Ui.Good : Ui.Bad, $"{Sc.Title}   {Hud.Clock(World.Time)}   {left} of your {had} left"));
         v.AddChild(new WhyLines(this)); if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
         string note = !real ? "You took over partway, so this one was practice and changes nothing." : won ? (best ? $"Your best run yet: {EndlessScreen.Rounds(Run.Beaten)}. " : "") + (left < had ? $"{had - left} won't be coming along to the next round." : "Everybody lives to see the next round.") : Run.Over ? $"That was your last try. The run ends with {EndlessScreen.Rounds(Run.Beaten)} beaten." : $"{Left} left. The same enemies come again, and your army is back as it was before this round.";
         v.With(new HSeparator(), Ui.Label(note, 18, won && best && real ? Ui.Accent : Ui.Dim, true)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-        row.AddChild(Ui.Btn(!real ? "Back to the run (Enter)" : won ? "Go on (Enter)" : Run.Over ? "See the run (Enter)" : "Try again (Enter)", Retry, 20)); if (real && !won && !Run.Over) row.With(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20)); row.With(Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(this)), 20), Ui.Btn("Leave", Main.I.Leave, 20)); v.AddChild(row);
-        var m = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); _layer.AddChild(m.Full()); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .97f }, 24, 0, Ui.Line)); m.AddChild(box.With(v)); _end = m;
+        row.AddChild(Ui.Btn(!real ? "Back to the run (Enter)" : won ? "Carry on (Enter)" : Run.Over ? "See the run (Enter)" : "Retry (Enter)", Retry, 20)); if (real && !won && !Run.Over) row.With(Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 20)); row.With(Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(this)), 20), Ui.Btn("Leave", Main.I.Leave, 20)); v.AddChild(row);
+        _end = EndCard.Put(_layer, v);
     }
 }

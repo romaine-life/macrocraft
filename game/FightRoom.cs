@@ -34,8 +34,7 @@ public abstract partial class FightRoom : Control
         this.Full(); Theme = Ui.Theme; var pic = Picture; _stage.Middle = pic.GetCenter() - new Vector2(0, 30) - new Vector2(Wide, Tall) / 2; // A little high, clear of the words along the bottom.
         AddChild(_stage); AddChild(_page); _page.SetAnchorsPreset(LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
         var right = new PanelContainer(); _page.With((_cover = new(_stage)).At(pic.Position.X, pic.Position.Y, pic.Size.X, pic.Size.Y), new MenuFrame(pic, Bar, Base).Full(), Left, right, Strip);
-        var name = Ui.Label("", 36); name.AddThemeFontOverride("font", Ui.Heading); name.VerticalAlignment = VerticalAlignment.Center; name.Text = Heading.Name;
-        _page.With(name.At(Edge, 0, Across(3), Bar - 2), (_about = Ui.Label("", 19, Colors.White)).At(X(3), 10), (_count = Ui.Label("", 18, new("c3ccd3"))).At(X(3), 37));
+        _page.With(MenuParts.Title(Heading.Name).At(Edge, 0, Across(3), Bar - 2), (_about = Ui.Label("", 19, Colors.White)).At(X(3), 10), (_count = Ui.Label("", 18, new("c3ccd3"))).At(X(3), 37));
         var tools = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; tools.AddThemeConstantOverride("separation", 2); _page.AddChild(tools.At(X(12) - Gap - 700 + 12, 0, 700, Bar - 2));
         tools.With(MenuParts.Tool("Packages", "F4", PackagesScreen.Toggle, "", () => false), MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool("Main menu", "Esc", Main.I.ShowMenu, "", () => false));
         right.At(X(9), Top, Across(3), BodyTall); var v = Inside(right, 16); Words.SizeFlagsVertical = SizeFlags.ExpandFill; Words.AddThemeConstantOverride("separation", 0); v.With(Words, _go = MenuParts.Go(() => Enter(), 0, 86, () => (Verb, "Enter", true, 0)));
@@ -72,7 +71,7 @@ public abstract partial class FightRoom : Control
         Words.AddChild(new HBoxContainer().With(MenuParts.Small(state, tint).Fill(), Ui.Label(aside, 17, Ui.Dim))); Space(4); Words.AddChild(Ui.Label(title, MenuParts.Fit(Ui.Heading, title, WordsWide, 46)));
         if (about != "") Words.AddChild(Ui.Label(about, MenuParts.Fit(ThemeDB.FallbackFont, about, WordsWide, 20), MenuParts.Steel.Lightened(.25f))); Space(12);
     }
-    protected void Tell(string text, int size = 18, Color? c = null) { var l = Ui.Label(text, size, c, true); l.AddThemeConstantOverride("line_spacing", 0); Words.AddChild(l); }
+    protected void Tell(string text, int size = 18, Color? c = null) { var l = Ui.Label(Macrocraft.Game.Keys.Map.InWords(text), size, c, true); l.AddThemeConstantOverride("line_spacing", 0); Words.AddChild(l); }
     /// <summary>One fact: its name in a column of its own, then what there is to say.</summary>
     protected void Row(string name, string what, float room = 92, Color? tint = null, float below = 6)
     {

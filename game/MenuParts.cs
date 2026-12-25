@@ -11,6 +11,8 @@ public static class MenuParts
     public static Font Mark => _mark ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .55f, VariationTransform = new(new(.94f, 0), new(0, 1), Vector2.Zero), SpacingGlyph = 7 };
     public static readonly Color Steel = new("8499a8"), /* Words on a key that is out of reach. */ Shut = new("8d9aa5");
 
+    /// <summary>The name of a page, at the left end of the bar along its top.</summary>
+    public static Label Title(string s, int size = 34) { var l = Ui.Label(s.ToUpperInvariant(), size); l.AddThemeFontOverride("font", Mark); l.VerticalAlignment = VerticalAlignment.Center; return l; }
     public static Label Small(string s, Color c, int size = 16) { var l = Ui.Label(s.ToUpperInvariant(), size, c); l.AddThemeFontOverride("font", Caps); return l; }
     public static T At<T>(this T c, float x, float y, float w = 0, float h = 0) where T : Control { c.Position = new(x, y); if (w > 0) c.Size = new(w, h); return c; }
     public static float Width(Font f, string s, int size) => f.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
@@ -34,6 +36,16 @@ public static class MenuParts
     public static void Cap(CanvasItem c, Vector2 right, string key, Color ink, int size = 14)
     {
         var f = ThemeDB.FallbackFont; float w = Width(f, key, size) + 14, h = size + 9; var r = new Rect2(right.X - w, right.Y - h / 2, w, h); c.DrawRect(r, ink with { A = .1f }); c.DrawRect(r, ink with { A = .6f }, false); c.DrawString(f, new(r.Position.X + 7, r.Position.Y + h / 2 + size * .36f), key, HorizontalAlignment.Left, -1, size, ink);
+    }
+
+    /// <summary>Words with keys in them: whatever stands between ‹ and › is drawn as a key.</summary>
+    public static Control WithKeys(string s, int size = 18, Color? ink = null)
+    {
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 6); foreach (var part in s.Split('‹')) { int end = part.IndexOf('›'); if (end >= 0) row.AddChild(KeyCap(part[..end])); var rest = part[(end + 1)..].Trim(); if (rest != "") row.AddChild(Ui.Label(rest, size, ink)); } return row;
+    }
+    public static Control KeyCap(string key, int size = 15)
+    {
+        float w = Width(ThemeDB.FallbackFont, key, size) + 14; var c = new Control { CustomMinimumSize = new(w, size + 13), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; c.Draw += () => Cap(c, new(w, c.Size.Y / 2), key, Ui.Text, size); return c;
     }
 
     /// <summary>A quiet word along the top, with the key that does the same.</summary>
@@ -95,13 +107,23 @@ public static class MenuParts
 
     public static void Padlock(CanvasItem c, Vector2 o, Color k) { c.DrawRect(new(o.X - 5, o.Y - 1, 10, 8), k); c.DrawArc(new(o.X, o.Y - 1), 3.4f, MathF.PI, MathF.Tau, 12, k, 1.6f, true); }
 
+    /// <summary>A plain key that says which key on the keyboard does the same.</summary>
+    public static Button Keyed(string says, string key, Action go, int size = 18, string? tip = null)
+    {
+        var f = ThemeDB.FallbackFont; const int small = 14; float a = Width(f, says, size), all = a + 12 + Width(f, key, small) + 14; var b = Ui.Btn("", go, size, tip); b.SetMeta("says", $"{says} ({key})"); b.CustomMinimumSize = new(all + 28, f.GetHeight(size) + 17);
+        b.Draw += () => { bool down = b.ButtonPressed, off = b.Disabled; float x = (b.Size.X - all) / 2, y = b.Size.Y / 2 + (down ? 1 : 0); b.DrawString(f, new(x, y + size * .36f), says, HorizontalAlignment.Left, -1, size, off ? Ui.Quiet : down ? Ui.Accent : b.IsHovered() ? Colors.White : b.GetThemeColor("font_color")); Cap(b, new(x + all, y), key, off ? Ui.Line : Ui.Dim, small); }; return b;
+    }
+
     // ------------------------------------------------------------------ the one big button
+
+    /// <summary>Marks the amber button of a page, so that Enter can find it.</summary>
+    public const string Amber = "amber";
 
     /// <summary>The way in. Nothing else on the screen is filled with amber.</summary>
     /// <param name="size">How big the words are. The menu's own is the biggest.</param>
     public static Button Go(Action go, float w, float h, Func<(string Big, string Small, bool Ready, float No)> says, int size = 38)
     {
-        var b = Ui.Btn("", go, 18); b.SetMeta("says", "Fight"); b.CustomMinimumSize = new(w, h); Bare(b); b.Draw += () => Paint(b, says(), size); return b;
+        var b = Ui.Btn("", go, 18); b.SetMeta("says", "Fight"); b.SetMeta(Amber, true); b.CustomMinimumSize = new(w, h); Bare(b); b.Draw += () => Paint(b, says(), size); return b;
     }
     /// <summary>The same for the middle of a page: as wide as its words.</summary>
     public static Button GoSmall(string says, Action go, string key = "", string? tip = null, float h = 42)

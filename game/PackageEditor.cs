@@ -101,7 +101,7 @@ public partial class PackageEditor : VBoxContainer
     }
     void AskDelete()
     {
-        if (P == null) return; var p = P; var m = new Modal($"Delete {p.Name}?", "This cannot be undone.", 460); m.Body.AddChild(new HBoxContainer().With(Ui.Btn("Delete it", () => { m.Close(); Profile.Mine.Remove(p); Profile.Save(); Deleted?.Invoke(p); }, 20), Ui.Btn("Keep it", m.Close, 20))); m.On(this);
+        if (P == null) return; var p = P; Modal.Ask(this, $"Delete {p.Name}?", "This cannot be undone.", "Delete it", "Keep it", () => { Profile.Mine.Remove(p); Profile.Save(); Deleted?.Invoke(p); });
     }
 
     // ------------------------------------------------------------------ rules

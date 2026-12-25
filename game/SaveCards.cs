@@ -39,6 +39,6 @@ public static class SaveCards
     static void Card(string title, string words, string file, params (string Text, Action? Go)[] all)
     {
         var m = new Modal(title, words, 640); m.Body.AddChild(Ui.Label(file, 16, Ui.Text, true)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-        foreach (var (text, go) in all) row.AddChild(Ui.Btn(text, () => { m.Close(); go?.Invoke(); }, 19)); m.Body.AddChild(row); m.On(Main.I);
+        foreach (var (text, go) in all) row.AddChild(Ui.Btn(row.GetChildCount() == 0 ? $"{text} (Enter)" : text, () => { m.Close(); go?.Invoke(); }, 19)); m.Body.AddChild(row); m.On(Main.I);
     }
 }

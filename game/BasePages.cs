@@ -12,7 +12,7 @@ public static class BasePages
     /// <summary>The bar along the top: the name of the page, what it is for, and quiet words on the right that lead elsewhere.</summary>
     public static void Bar(Control page, string title, string first, string second, params (string Name, string Key, Action Go, string Tip)[] tools)
     {
-        var name = Ui.Label(title.ToUpperInvariant(), 34); name.AddThemeFontOverride("font", MenuParts.Mark); name.VerticalAlignment = VerticalAlignment.Center; page.With(name.At(MenuScreen.Edge, 0, Across(3), MenuScreen.Bar - 2), Ui.Label(first, 19, Colors.White).At(X(3), 10), Ui.Label(second, 18, new("c3ccd3")).At(X(3), 37));
+        page.With(MenuParts.Title(title).At(MenuScreen.Edge, 0, Across(3), MenuScreen.Bar - 2), Ui.Label(first, 19, Colors.White).At(X(3), 10), Ui.Label(second, 18, new("c3ccd3")).At(X(3), 37));
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); page.AddChild(row.At(X(12) - MenuScreen.Gap - 700 + 12, 0, 700, MenuScreen.Bar - 2)); foreach (var t in tools) row.AddChild(MenuParts.Tool(t.Name, t.Key, t.Go, t.Tip, () => false));
     }
 

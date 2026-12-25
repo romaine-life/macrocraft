@@ -80,6 +80,8 @@ public partial class AutoPlay : Node
             case "won": for (int i = 0; i < int.Parse(arg); i++) { var f = Campaign.All[i]; Profile.I.Won.Add(f.Id); Profile.I.Best[f.Id] = 31 + i * 37 % 90; } Main.I.ShowMenu(); _wait = .3; break;
             case "away": { var d = TimeSpan.FromDays(F(arg)); Profile.I.LastFight -= d; if (Profile.I.LastWin is { } w) w.At -= d; Main.I.ShowMenu(); _wait = .3; break; } // As if the last fight had been that many days ago.
             case "modes": { int n = int.Parse(arg); if (Mode.All.Count > n) Mode.All.RemoveRange(n, Mode.All.Count - n); for (int i = 0; Mode.All.Count < n; i++) Mode.All.Add(Mode.All[i] with { Name = "More of " + Mode.All[i].Name }); Main.I.ShowMenu(); _wait = .3; break; }
+            case "open": _wait = 999; Opens(arg); break; // open TEXT or open key K: presses it and reports how long the page it opens took.
+            case "costs": _costs = arg != "off"; break;
             case "cut": Cut(); break;
             case "twice": { var p = P(arg); Click(p, MouseButton.Left); _hand.Enqueue(() => { var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true, Position = Px(p), GlobalPosition = Px(p), ButtonMask = MouseButtonMask.Left }; Input.ParseInputEvent(e); }); _hand.Enqueue(() => Btn(p, MouseButton.Left, false)); _wait = .4; break; }
             case "hold": { var p = P(arg); _hand.Enqueue(() => Motion(p)); _hand.Enqueue(() => Btn(p, MouseButton.Left, true)); _wait = .1; break; }
@@ -116,6 +118,22 @@ public partial class AutoPlay : Node
         // Only now may the script go on, or two timings would run through each other.
         _wait = .2;
     }
+    /// <summary>Presses a button or a key and reports how long until what it opens is on screen, and the longest any frame took in the second after that.</summary>
+    async void Opens(string what)
+    {
+        static Node? Page() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<CanvasLayer>().LastOrDefault(c => !c.IsQueuedForDeletion()) ?? Main.I.Current; async System.Threading.Tasks.Task Drawn() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        var was = Page(); string? key = what.StartsWith("key ") ? what[4..] : null; Button? b = null; if (key == null) { b = Named(what); if (b == null) { GD.PushError($"No button says '{what}'"); _wait = .2; return; } }
+        // The mouse gets there and goes down first. What counts is the moment it lets go, which is when a button acts.
+        var at = b?.GetGlobalRect().GetCenter() ?? default; if (b != null) { Motion(at); await Drawn(); await Drawn(); Btn(at, MouseButton.Left, true); } await Drawn(); await Drawn();
+        ulong from = Godot.Time.GetTicksUsec(), last = from, shown = 0; double worst = 0; int worstAt = 0, n = 0; if (b != null) Btn(at, MouseButton.Left, false); else Key(key!, true);
+        while (n < 300)
+        {
+            await Drawn(); ulong now = Godot.Time.GetTicksUsec(); if (shown == 0) { if (Page() != was || n >= 6) shown = now; } else { double ms = (now - last) / 1000.0; if (ms > worst) (worst, worstAt) = (ms, (int)((now - shown) / 1000)); if (now - shown > 1_000_000) break; } last = now; n++;
+        }
+        if (key != null) Key(key, false); GD.Print($"auto: {what}: {(Page() == was ? "no new page" : "on screen")} after {(shown - from) / 1000.0:0} ms; slowest frame in the second after it {worst:0} ms, {worstAt} ms in"); _wait = .2;
+    }
+    /// <summary>Set by the step "costs": says what the slow parts of opening a page take.</summary>
+    static bool _costs; public static long Clock => System.Diagnostics.Stopwatch.GetTimestamp(); public static void Cost(string what, long from) { if (_costs) GD.Print($"auto:   {what} {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms"); }
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     static Vector2 P(string s) { var a = s.Split(','); return new(F(a[0]), F(a[1])); }
     static Vector2 World(string s) { var p = P(s); return Battle!.View.Screen(new V2(p.X, p.Y)); }
@@ -154,15 +172,19 @@ public partial class AutoPlay : Node
     Node TopLayer() => Modal.Top ?? (Node?)Main.I.GetChildren().OfType<TuningPanel>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<GuideScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<PackagesScreen>().FirstOrDefault(x => !x.IsQueuedForDeletion()) ?? Main.I.GetChildren().OfType<Sheet>().LastOrDefault(x => !x.IsQueuedForDeletion()) ?? (Node)GetTree().Root;
     static string Says(Button b) => b.HasMeta("says") ? b.GetMeta("says").AsString() : b.Text;
     List<T> All<T>() where T : Control { var r = new List<T>(); void Find(Node n) { if (n is T t && t.IsVisibleInTree()) r.Add(t); foreach (var c in n.GetChildren()) Find(c); } Find(TopLayer()); return r; }
-    bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && b.Text.Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }
+    bool Has(string text) { bool Find(Node n) => (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase)) || n.GetChildren().Any(Find); return Find(GetTree().Root); }
 
     /// <summary>Clicks the visible button whose label contains the text.</summary>
     void Press(string text)
     {
         // "a|b" presses whichever is there.
         if (text.Contains('|')) { text = text.Split('|').FirstOrDefault(Has) ?? text; }
-        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (Says(b).Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !Says(hit).Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
-        Find(TopLayer()); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
+        var hit = Named(text); if (hit == null) { GD.PushError($"No button says '{text}'"); return; }
         Click(hit.GetGlobalRect().GetCenter(), MouseButton.Left);
+    }
+    Button? Named(string text)
+    {
+        Button? hit = null; void Find(Node n) { if (n is Button b && b.IsVisibleInTree() && !b.Disabled && Says(b).Contains(text, StringComparison.OrdinalIgnoreCase) && (hit == null || (Says(b).Trim().Equals(text, StringComparison.OrdinalIgnoreCase) && !Says(hit).Trim().Equals(text, StringComparison.OrdinalIgnoreCase)))) hit = b; foreach (var c in n.GetChildren()) Find(c); }
+        Find(TopLayer()); return hit;
     }
 }

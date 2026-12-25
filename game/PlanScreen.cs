@@ -6,7 +6,7 @@ public partial class PlanScreen : CanvasLayer
 {
     static PlanScreen? _open; readonly PlanEditor _edit = new(); readonly VBoxContainer _list = new(); readonly HBoxContainer _keys = new(); Button _go = null!; bool _was; BattleScreen? _battle; BuildPlan? _now; readonly Scenario? _sc; public Action? Closed;
     PlanScreen(Scenario? s) => _sc = s;
-    public static void Open(Scenario? s = null, Action? closed = null) { if (_open != null) return; Main.I.AddChild(_open = new PlanScreen(s ?? (Main.I.Current as BattleScreen)?.Sc) { Closed = closed }); }
+    public static void Open(Scenario? s = null, Action? closed = null) { if (_open != null) return; PageTurn.Keep(); Main.I.AddChild(_open = new PlanScreen(s ?? (Main.I.Current as BattleScreen)?.Sc) { Closed = closed }); }
 
     public override void _Ready()
     {
@@ -53,5 +53,5 @@ public partial class PlanScreen : CanvasLayer
         }
     }
     public override void _Input(InputEvent e) { if (Modal.Top == null && e is InputEventKey { Pressed: true, Echo: false } k && GetViewport() is var v) { if (k.Keycode == Key.Escape || k.Keycode == Key.F3) { v.SetInputAsHandled(); Shut(); } else if (k.Keycode is Key.Enter or Key.KpEnter && v.GuiGetFocusOwner() is not LineEdit) { v.SetInputAsHandled(); Use(); } } }
-    void Shut() { if (_open != this) return; _open = null; GetTree().Paused = _was; Profile.Save(); BasePanel.Now?.PlansChanged(); Closed?.Invoke(); QueueFree(); }
+    void Shut() { if (_open != this) return; PageTurn.Keep(); _open = null; GetTree().Paused = _was; Profile.Save(); BasePanel.Now?.PlansChanged(); Closed?.Invoke(); QueueFree(); }
 }

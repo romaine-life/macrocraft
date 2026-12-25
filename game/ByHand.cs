@@ -21,13 +21,13 @@ public partial class ByHand : BattleScreen
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner); int left = World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), started = Rec.Frames[0].Units.Count(u => u.Team == 0 && u.Kind.IsSoldier()), foes = Rec.Frames[0].Units.Count(u => u.Team == 1 && u.Kind.IsSoldier());
         var mine = new LabResult(0, won, _d.Goal.Met(won, left, World.Time), left, started, World.Units.Count(u => u.Team == 1 && u.Kind.IsSoldier()), foes, 0, World.Time); var theirs = _d.Fight(_p).Run(World.T, 0); if (TookOverAt == null && (!Best.TryGetValue(_d.Id, out var top) || Better(mine, top))) Best[_d.Id] = mine;
-        Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree(); var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
-        var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); head.AddChild(Ui.Label(mine.Passed ? "Goal met" : won ? "Won, but missed the goal" : "Lost", 40, mine.Passed ? Ui.Good : won ? Ui.Accent : Ui.Bad)); var goal = Ui.Label("Goal: " + LabScreen.GoalText(_d), 18, Ui.Dim).Fill(); goal.HorizontalAlignment = HorizontalAlignment.Right; goal.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; v.AddChild(head.With(goal));
+        Sfx.Play(won ? "win" : "lose"); Settle(); Ask(); _end?.QueueFree(); var v = EndCard.Column();
+        v.AddChild(EndCard.Head(mine.Passed ? "Goal met" : won ? "Won, but missed the goal" : "Lost", mine.Passed ? Ui.Good : won ? Ui.Accent : Ui.Bad, "Goal: " + LabScreen.GoalText(_d)));
         var g = new GridContainer { Columns = 5 }; g.AddThemeConstantOverride("h_separation", 34); g.AddThemeConstantOverride("v_separation", 6); void Row(string who, LabResult r, Color c) { g.AddChild(Ui.Label(who, 21, c)); g.AddChild(Ui.Label(r.Passed ? "Goal met" : r.Won ? "Won only" : "Lost", 21, r.Passed ? Ui.Good : r.Won ? Ui.Accent : Ui.Bad)); g.AddChild(Ui.Label($"{r.Left} of {r.Started} left", 21)); g.AddChild(Ui.Label($"{r.EnemyLeft} of theirs left", 21)); g.AddChild(Ui.Label($"{r.Seconds:0.0} s", 21)); }
         Row("You, by hand", mine, Ui.Text); if (Best.TryGetValue(_d.Id, out var best) && !ReferenceEquals(best, mine)) Row("Your best by hand", best, Ui.Dim); Row(_p.Name + ", by itself", theirs, Ui.Text); v.AddChild(g);
         v.With(new HSeparator(), Ui.Label(Verdict(mine, theirs), 19, null, true)); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-        v.AddChild(row.With(MenuParts.GoSmall("Back to the drill", Main.I.Leave), Ui.Btn($"Try again ({Keys.Map.Cap("restart")})", Retry, 20), Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20)));
-        var m = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); _layer.AddChild(m.Full()); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel with { A = .97f }, 24, 0, Ui.Line)); m.AddChild(box.With(v)); _end = m;
+        v.AddChild(row.With(Ui.Btn("Back to the drill (Enter)", Main.I.Leave, 20), Ui.Btn($"Retry ({Keys.Map.Cap("restart")})", Retry, 20), Ui.Btn(won ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (!won) GoToTurn(); }, 20)));
+        _end = EndCard.Put(_layer, v);
     }
 
     string Verdict(LabResult me, LabResult it) =>

@@ -13,14 +13,14 @@ public partial class PackagesScreen : CanvasLayer
     readonly LabView _view = new(); readonly Label _caption = Ui.Label("", 17), _force = Ui.Label("", 17, Ui.Dim); readonly VBoxContainer _side = new(); AllRoundCard? _all; Button _go = null!; Task<Take>? _job; Take? _take; double _acc; float _hold, _ask = -1; int _from; bool _score;
     /// <summary>Puts it away if it is open.</summary>
     public static new void Hide() { if (_open != null) _open.Shut(); }
-    public static void Toggle() { if (_open != null) _open.Shut(); else Main.I.AddChild(_open = new PackagesScreen()); }
+    public static void Toggle() { if (_open != null) _open.Shut(); else { PageTurn.Keep(); Main.I.AddChild(_open = new PackagesScreen()); } }
     /// <summary>Opens it at one of the player's own packages.</summary>
     public static void Open(string name) { if (_open == null) Toggle(); if (Profile.Mine.Find(p => p.Name == name) is { } p) _open!.Choose(p); }
 
     public override void _Ready()
     {
         Layer = 40; ProcessMode = ProcessModeEnum.Always; _was = GetTree().Paused; GetTree().Paused = true; _battle = Main.I.Current as BattleScreen; var back = new ColorRect { Color = Ui.Ink, Theme = Ui.Theme }; AddChild(new Page(back));
-        var about = new VBoxContainer(); about.AddThemeConstantOverride("separation", 0); about.With(Ui.Label("What your units do without being told.", 19, Colors.White), Ui.Label("Rules for when you say attack, for when they are left alone, and reflexes that always work.", 18, new("c3ccd3"))); back.AddChild(new PageBar(Bar, "Packages", Edge, Edge, [about], MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool(_battle != null ? "Back to the fight" : "Close", "F4", Shut, "", () => false)));
+        var about = new VBoxContainer(); about.AddThemeConstantOverride("separation", 0); about.With(Ui.Label("What your units do without being told.", 19, Colors.White), Ui.Label("Rules for when you say attack, for when they are left alone, and reflexes that always work.", 18, new("c3ccd3"))); back.AddChild(new PageBar(Bar, "Packages", Edge, Edge, [about], MenuParts.Tool("Tuning", "F10", TuningPanel.Toggle, "", () => false), MenuParts.Tool(_battle != null ? "Back to the fight" : "Close", "Esc", Shut, "", () => false)));
         var page = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(page); page.SetAnchorsPreset(Control.LayoutPreset.Center); page.OffsetLeft = -MenuScreen.Wide / 2; page.OffsetRight = MenuScreen.Wide / 2; page.OffsetTop = -MenuScreen.Tall / 2; page.OffsetBottom = MenuScreen.Tall / 2; float top = MenuScreen.Top;
         if (_battle != null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Skin.Plate(9)); page.AddChild(p.At(X(0), top, Across(12), 60)); p.AddChild(_keys = new HBoxContainer()); _keys.AddThemeConstantOverride("separation", 12); top += 72; }
         var room = new MarginContainer().Fill(); room.AddThemeConstantOverride("margin_right", 12); _list.AddThemeConstantOverride("separation", 6); page.AddChild(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(room.With(_list.Fill())).At(X(0), top, Across(3), Floor - top));
@@ -80,6 +80,6 @@ public partial class PackagesScreen : CanvasLayer
     }
     void Note() { _go.SetMeta("says", Says); _go.QueueRedraw(); if (_battle is not { Sc.CanEdit: true }) return; _note.Text = !_changed ? "" : _battle.Started ? "Takes effect when you start the fight over." : "Ready when you close this."; }
 
-    void Shut() { _all?.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
+    void Shut() { PageTurn.Keep(); _all?.Stop(); _open = null; GetTree().Paused = _was; Profile.Save(); if (_battle is { Started: false } b && _changed && IsInstanceValid(b)) Main.I.Fight(b.Sc); (Main.I.Current as LabScreen)?.Reread(); QueueFree(); }
     public override void _Input(InputEvent e) { if (Modal.Top == null && !TuningPanel.Showing && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.F4 }) { GetViewport().SetInputAsHandled(); Shut(); } }
 }

@@ -19,11 +19,11 @@ public partial class BriefPanel : MarginContainer
     {
         // To the right, because squads start on the left.
         this.Full(); MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("margin_right", (int)Grid.Edge); AddThemeConstantOverride("margin_top", _b.Waves.Any && _b.World.GoalText() != "" ? 120 : 90); /* Clear of the lines under the balance bar. */ foreach (var p in new[] { _full, _small }) { p.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; p.SizeFlagsVertical = SizeFlags.ShrinkBegin; AddChild(p); }
-        var v = Column(12); v.With(Ui.Label(_b.Sc.Title, 34), Ui.Label(_b.Sc.Brief, 19, null, true)); if (_advice) v.AddChild(Advice(19)); else if (_tip != "") v.AddChild(Ui.Label(_tip, 17, Ui.Dim, true));
+        var v = Column(12); v.With(Ui.Label(_b.Sc.Title, 34), Ui.Label(Keys.Map.InWords(_b.Sc.Brief), 19, null, true)); if (_advice) v.AddChild(Advice(19)); else if (_tip != "") v.AddChild(Ui.Label(_tip, 17, Ui.Dim, true));
         // What the fight is about may lie outside the picture, so the whole ground is shown small. Once you have been here you know where they come from.
         if (_b.Sc.HasObjective) v.AddChild(new MapPicture(_b.Sc) { CustomMinimumSize = new(0, 190), Them = Profile.Knows(_b.Sc) });
         var squads = BriefSquads.Any(_b) ? new BriefSquads(_b) : null; if (squads != null) v.AddChild(squads);
-        if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(squads != null ? new BriefStart(squads, _b.Begin) : Ui.Btn("Start (Space)", _b.Begin, 22)); _full.AddChild(v);
+        if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(squads != null ? new BriefStart(squads, _b.Begin) : MenuParts.GoSmall("Start", _b.Begin, "Space", null, 50)); _full.AddChild(v);
         var s = Column(4); s.AddChild(_advice ? Advice(21) : Ui.Label(_tip, 19, null, true)); _small.AddChild(s); _small.MouseFilter = s.MouseFilter = MouseFilterEnum.Ignore; Tick(0);
         static VBoxContainer Column(int gap) { var c = new VBoxContainer { CustomMinimumSize = new(560, 0) }; c.AddThemeConstantOverride("separation", gap); return c; }
     }

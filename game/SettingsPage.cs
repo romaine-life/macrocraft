@@ -11,9 +11,9 @@ public partial class SettingsPage : Sheet
 
     public override void _Ready()
     {
-        var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); var dim = new ColorRect { Color = new(0, 0, 0, .5f) }; root.AddChild(dim.Full()); dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
-        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid)); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(26)); mid.AddChild(card);
-        var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); card.AddChild(page); page.AddChild(new HBoxContainer().With(Ui.Label("Settings", 30).Fill(), new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
+        var root = new Control { Theme = Ui.Theme }; AddChild(root.Full()); var dim = new ColorRect { Color = new(.03f, .04f, .05f, .72f) }; root.AddChild(dim.Full()); dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
+        var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; root.AddChild(new Page(mid)); var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Skin.Plate(24)); mid.AddChild(card);
+        var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); card.AddChild(page); page.AddChild(Modal.Head("Settings", null, Close));
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 56); page.AddChild(cols); VBoxContainer Col() { var v = new VBoxContainer { CustomMinimumSize = new(Column, 0) }; v.AddThemeConstantOverride("separation", 9); cols.AddChild(v); return v; }
 
         var a = Col(); Part(a, "Picture");
@@ -36,7 +36,7 @@ public partial class SettingsPage : Sheet
         b.AddChild(Flip("Pause when you leave", () => "A fight waits until you are back.", () => S.PauseAway, x => S.PauseAway = x, Usual.PauseAway));
         var keys = Ui.Btn("Change keys", () => Main.I.OpenSheet(KeysSheet.Open()), 17); keys.CustomMinimumSize = new(Knob, 0); b.AddChild(Row("Keys", () => "Every key can be a different one.", keys, null, null));
 
-        _reset = Ui.Btn("Put everything back to normal", Reset, 17); _reset.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; page.AddChild(new HBoxContainer().With(_reset, new Control().Fill(), MenuParts.Go(Close, 230, 54, () => ("Done", "Esc", true, 0)))); Show_();
+        _reset = Ui.Btn("Put everything back to normal", Reset, 17); _reset.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; page.AddChild(new HBoxContainer().With(_reset, new Control().Fill(), MenuParts.Go(Close, 230, 54, () => ("Done", "Esc", true, 0)))); Show_(); PageTurn.In(root);
     }
 
     // ------------------------------------------------------------------ the parts of a row
@@ -78,7 +78,7 @@ public partial class SettingsPage : Sheet
     void TryCover(Cover to)
     {
         var was = Options.Shown; if (to == was) return; if (to == Cover.Window) { Options.Keep(to); return; } Options.Put(to); var m = new Modal("Keep this?", null, 440); bool keep = false; var left = new Countdown(10, n => $"It goes back by itself in {n} second{(n == 1 ? "" : "s")}.", m.Close);
-        m.Body.With(left, new HBoxContainer().With(Ui.Btn("Go back", m.Close).Fill(), Ui.Btn("Keep it", () => { keep = true; m.Close(); }).Fill())); m.Closed += () => { if (keep) Options.Keep(to); else Options.Put(was); if (IsInstanceValid(this) && IsInsideTree()) Show_(); }; m.On(this);
+        m.Body.With(left, new HBoxContainer().With(Ui.Btn("Keep it (Enter)", () => { keep = true; m.Close(); }).Fill(), Ui.Btn("Go back (Esc)", m.Close).Fill())); m.Closed += () => { if (keep) Options.Keep(to); else Options.Put(was); if (IsInstanceValid(this) && IsInsideTree()) Show_(); }; m.On(this);
     }
     static string Speed() => $"{Engine.GetFramesPerSecond():0} frames a second right now.";
     public override void _Process(double dt) { if ((_next -= dt) > 0) return; _next = .5; if (_speed != null) _speed.Text = Speed(); Show_(); }

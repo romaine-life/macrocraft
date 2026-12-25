@@ -10,7 +10,7 @@ public static class Skin
     public static T On<T>(T b) where T : Button { b.AddThemeStyleboxOverride("normal", Ui.Theme.GetStylebox("pressed", "Button")); b.AddThemeColorOverride("font_color", Ui.Accent); return b; }
     static FontVariation? _strong;
     /// <summary>The title of a pane: small, spaced capitals, so it names the pane without competing with what is in it.</summary>
-    public static Label Cap(string s) => MenuParts.Small(s, Ui.Dim, 15);
+    public static Label Cap(string s) => MenuParts.Small(s, MenuParts.Steel, 17);
     /// <summary>The same letters, heavier: what a rule does, as against when.</summary>
     public static Font Strong => _strong ??= new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .55f };
 }
@@ -21,7 +21,7 @@ public partial class PageBar : Control
     readonly HBoxContainer _row = new();
     public PageBar(float tall, string name, float left, float right, Control[] about, params Button[] tools)
     {
-        CustomMinimumSize = new(0, tall); SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetBottom = tall; var mark = Ui.Label(name.ToUpperInvariant(), tall > 70 ? 34 : 26); mark.AddThemeFontOverride("font", MenuParts.Mark); mark.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddThemeConstantOverride("separation", 2);
+        CustomMinimumSize = new(0, tall); SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); OffsetBottom = tall; var mark = MenuParts.Title(name, tall > 70 ? 34 : 26); mark.SizeFlagsVertical = SizeFlags.ShrinkCenter; /* What the page is about starts under the fourth column, as on the main menu. */ if (tall > 70) mark.CustomMinimumSize = new(3 * (MenuScreen.Cell + MenuScreen.Gap) - 24, 0); _row.AddThemeConstantOverride("separation", 2);
         AddChild(_row.Full()); _row.OffsetLeft = left; _row.OffsetRight = -right + 12; _row.OffsetBottom = -2; _row.With(mark, new Control { CustomMinimumSize = new(20, 0) }); foreach (var a in about) { a.SizeFlagsVertical = SizeFlags.ShrinkCenter; _row.AddChild(a); } _row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill()); _row.With(tools); MouseFilter = MouseFilterEnum.Ignore;
     }
     public override void _Draw() { Color a = new("1a2127"), b = new("0f1418"); float w = Size.X, h = Size.Y; DrawPolygon([new(0, 0), new(w, 0), new(w, h), new(0, h)], [a, a, b, b]); DrawLine(new(0, h - .5f), new(w, h - .5f), Ui.Line); DrawLine(new(0, h + .5f), new(w, h + .5f), new(0, 0, 0, .5f)); }
@@ -58,6 +58,8 @@ public partial class NumberChip : Control
     }
     public static string Text(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     public void Show(float v) { Value = v; QueueRedraw(); }
+    /// <summary>One step up or down, for the keyboard. A run of them counts as one change.</summary>
+    public void Nudge(int by) { To(Value + _step * by, false); _wheel = .35; }
     void To(float v, bool done) { v = Math.Clamp(_min + MathF.Round((v - _min) / _step) * _step, _min, _max); if (MathF.Abs(v - Value) < _step * .01f && !done) return; Value = MathF.Round(v, 4); QueueRedraw(); Moved?.Invoke(Value, done); }
     public override void _GuiInput(InputEvent e)
     {
@@ -132,7 +134,17 @@ public partial class Modal : CanvasLayer
     {
         Layer = 60 + Open.Count; ProcessMode = ProcessModeEnum.Always; var back = new ColorRect { Color = new(.03f, .04f, .05f, .72f), Theme = Ui.Theme }; AddChild(back.Full()); back.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
         var mid = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; back.AddChild(new Page(mid)); mid.AddChild(_card); _card.AddThemeStyleboxOverride("panel", Skin.Plate(22)); _card.CustomMinimumSize = new(width, 0); _card.AddChild(Body); Body.AddThemeConstantOverride("separation", 12);
-        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); Body.AddChild(new HBoxContainer().With(words, new IconBtn(Glyph.Close, "Close (Escape)", Close, 40)));
+        Body.AddChild(Head(title, sub, Close));
+    }
+    /// <summary>The top of every card: what it is, a line about it, and the cross that closes it.</summary>
+    public static HBoxContainer Head(string title, string? sub, Action close, string key = "Esc")
+    {
+        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 2); words.AddChild(Ui.Label(title, 28)); if (sub != null) words.AddChild(Ui.Label(sub, 18, Ui.Dim, true)); return new HBoxContainer().With(words, new IconBtn(Glyph.Close, $"Close ({key})", close, 40) { SizeFlagsVertical = Control.SizeFlags.ShrinkBegin });
+    }
+    /// <summary>Asks before something that cannot be taken back. The amber button and Enter go ahead; the other one and Escape do not.</summary>
+    public static Modal Ask(Node host, string title, string about, string yes, string no, Action then)
+    {
+        var m = new Modal(title, about, 500); m.Body.AddChild(new HBoxContainer().With(MenuParts.GoSmall(yes, () => { m.Close(); then(); }, "Enter", null, 45), Ui.Btn($"{no} (Esc)", m.Close, 20))); return m.On(host);
     }
     /// <summary>Adds something that may be taller than the screen: it takes the room it needs, and scrolls when that is too much.</summary>
     public void Tall(Control c)
@@ -140,7 +152,7 @@ public partial class Modal : CanvasLayer
         var s = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; var pad = new MarginContainer().Fill(); pad.AddChild(c.Fill()); s.AddChild(pad); Body.AddChild(s);
         void Fit() { if (!IsInstanceValid(s)) return; float need = c.GetCombinedMinimumSize().Y + 2, room = (s.IsInsideTree() ? s.GetViewportRect().Size.Y : 1080) - 260; pad.AddThemeConstantOverride("margin_right", need > room ? 14 : 0); s.CustomMinimumSize = new(0, Math.Min(need, room)); } c.MinimumSizeChanged += Fit; c.Resized += Fit; s.Ready += Fit;
     }
-    public Modal On(Node host) { if (TuningPanel.Showing) Layer = 100 + Open.Count; Open.Add(this); host.GetTree().Root.AddChild(this); return this; }
+    public Modal On(Node host) { if (TuningPanel.Showing) Layer = 100 + Open.Count; Open.Add(this); host.GetTree().Root.AddChild(this); PageTurn.In(GetChild<Control>(0)); return this; }
     public void Close() { if (_done) return; _done = true; Open.Remove(this); QueueFree(); Closed?.Invoke(); }
     public override void _ExitTree() => Open.Remove(this);
     public override void _Input(InputEvent e) { if (Top == this && (Layer >= 100 || !TuningPanel.Showing) && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Close(); } }

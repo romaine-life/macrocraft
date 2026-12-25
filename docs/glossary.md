@@ -151,3 +151,7 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Awake** (of a unit left alone): somebody has come close enough for it to act, or has hit it. How close is the one number in "The same as Attack, once an enemy is within 6".
 - **Separate rules**: a Left alone list of its own, for the few packages that do something else when nobody commands them, such as Bulwark.
 - **Come looking**: when nobody on either side has moved or fired for eight seconds, the enemies who came to attack set out for your nearest unit.
+- **Retry**: the same fight again after it is over. **Start over**: the same in the middle of it. **Play again**: a whole skirmish or a whole match against a rival once more.
+- **Leave**: out of a fight, back to the page it was chosen on. **Main menu**: from any page to the first one.
+- **Carry on**: go on with whatever was interrupted: a paused fight, a match, a run.
+- **Amber button**: the one filled button on a page or card, for what most people want next. Enter presses it.

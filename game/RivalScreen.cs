@@ -110,18 +110,18 @@ public partial class RivalScreen : Control
     void Cast()
     {
         // The frame's window is behind the middle card: here it only paints the bar and the room.
-        const float low = MenuScreen.Tall - 40; float top = MenuScreen.Top; var page = Page(); page.With(new MenuFrame(new(900, 500, 100, 100), MenuScreen.Bar, MenuScreen.Tall + 40).Full(), Middle(Ui.Label("Rival", 34)).At(MenuScreen.Edge, 0, Across(2), MenuScreen.Bar - 2), Ui.Label("The same army on both sides. They watch how you fight, then rewrite their packages to beat you.", 19, Colors.White).At(X(1), 10), Ui.Label($"Read what they changed, and answer it. First to {Profile.Tuning.RivalGoal:0} rounds.", 18, new("c3ccd3")).At(X(1), 37));
+        const float low = MenuScreen.Tall - 40; float top = MenuScreen.Top; var page = Page(); page.With(new MenuFrame(new(900, 500, 100, 100), MenuScreen.Bar, MenuScreen.Tall + 40).Full(), MenuParts.Title("Rival").At(MenuScreen.Edge, 0, Across(2), MenuScreen.Bar - 2), Ui.Label("The same army on both sides. They watch how you fight, then rewrite their packages to beat you.", 19, Colors.White).At(X(3), 10), Ui.Label($"Read what they changed, and answer it. First to {Profile.Tuning.RivalGoal:0} rounds.", 18, new("c3ccd3")).At(X(3), 37));
         var tools = Row(2); tools.Alignment = BoxContainer.AlignmentMode.End; page.AddChild(tools.With(MenuParts.Tool("Main menu", "Esc", Main.I.ShowMenu, "", () => false)).At(X(9), 0, Across(3) + 12, MenuScreen.Bar - 2));
-        if (_m is { Over: false } m) { page.AddChild(new PanelContainer().With(Row(20).With(new Control { CustomMinimumSize = new(8, 0) }, RivalPicture.Framed(m.Who, new(64, 64), true), Middle(Ui.Label($"Your match against {m.Person.Name} is still going: {Score(m)}.", 23)).Fill(), _go = MenuParts.Go(() => Main.I.Show(new RivalScreen()), 330, 66, () => ("Carry on", "Enter", true, 0)))).At(X(0), top, Across(12), 94)); top += 110; }
+        if (_m is { Over: false } m) { page.AddChild(new PanelContainer().With(Row(20).With(new Control { CustomMinimumSize = new(8, 0) }, RivalPicture.Framed(m.Who, new(64, 64), true), Middle(Ui.Label($"Your match against {m.Person.Name} is still going: {Score(m)}.", 23)).Fill(), _go = MenuParts.Go(() => Main.I.Show(new RivalScreen()), 330, 66, () => ("Carry on", "Enter", true, 0)), _plain = Ui.Btn("Carry on", () => Main.I.Show(new RivalScreen()), 23))).At(X(0), top, Across(12), 94)); _plain.CustomMinimumSize = new(330, 66); top += 110; }
         _cards.Clear(); _texts.Clear(); _carry = _go; for (int i = 0; i < Rivals.All.Length; i++) page.AddChild(Card(Rivals.All[i]).At(X(i * 4), top, Across(4), low - top)); Mark(_carry == null ? 0 : -1);
         var keys = Ui.Label("Left and Right pick a rival   ·   Enter plays   ·   Esc goes to the main menu", 17, MenuParts.Shut); keys.HorizontalAlignment = HorizontalAlignment.Center; page.AddChild(keys.At(X(0), low + 6, Across(12), 26));
     }
-    readonly List<(PanelContainer Box, Button Play, string Name)> _cards = new(); readonly List<Control> _texts = new(); Button? _carry; int _mark;
+    readonly List<(PanelContainer Box, Button Go, Button Play)> _cards = new(); readonly List<Control> _texts = new(); Button? _carry, _plain; int _mark;
     /// <summary>Moves the mark that the Enter key follows: onto one of the rivals, or with -1 onto the match that is still going.</summary>
     void Mark(int i)
     {
-        if (_cards.Count == 0) return; _mark = Math.Clamp(i, _carry == null ? 0 : -1, _cards.Count - 1); _go = _mark < 0 ? _carry : _cards[_mark].Play;
-        for (int j = 0; j < _cards.Count; j++) { bool on = j == _mark; _cards[j].Box.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 1, 6, on ? Ui.Accent : Ui.Line, on ? 2 : 1)); _cards[j].Play.Text = on ? $"Play {_cards[j].Name} (Enter)" : $"Play {_cards[j].Name}"; }
+        if (_cards.Count == 0) return; _mark = Math.Clamp(i, _carry == null ? 0 : -1, _cards.Count - 1); _go = _mark < 0 ? _carry : _cards[_mark].Go; if (_carry != null) { _carry.Visible = _mark < 0; _plain!.Visible = _mark >= 0; }
+        for (int j = 0; j < _cards.Count; j++) { bool on = j == _mark; _cards[j].Box.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 1, 6, on ? Ui.Accent : Ui.Line, on ? 2 : 1)); _cards[j].Go.Visible = on; _cards[j].Play.Visible = !on; }
     }
     /// <summary>Their picture with the name on it, how they fight, what both sides bring, and the package they trust most. The picture takes whatever height is left.</summary>
     Control Card(RivalPerson who)
@@ -129,9 +129,11 @@ public partial class RivalScreen : Control
         var card = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; card.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 1, 6, Ui.Line)); var all = Col(0); card.AddChild(all);
         var photo = Captioned(who.Id, Col(-4).With(Ui.Label(who.Name, 44), Ui.Label(who.Title, 20, RivalPicture.Tint(who.Id).Lightened(.2f)))); photo.SizeFlagsVertical = SizeFlags.ExpandFill; all.AddChild(photo);
         var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 18); pad.AddThemeConstantOverride("margin_top", 14); all.AddChild(pad); var v = Col(10); pad.AddChild(v);
-        int won = Profile.I.RivalWins.GetValueOrDefault(who.Id), lost = Profile.I.RivalLosses.GetValueOrDefault(who.Id); var past = RivalPast.FromJson(Profile.I.RivalPast.GetValueOrDefault(who.Id, "")); var play = Ui.Btn($"Play {who.Name}", () => Ask(who), 23); play.CustomMinimumSize = new(0, 54); _cards.Add((card, play, who.Name)); _texts.Add(pad);
+        int won = Profile.I.RivalWins.GetValueOrDefault(who.Id), lost = Profile.I.RivalLosses.GetValueOrDefault(who.Id); var past = RivalPast.FromJson(Profile.I.RivalPast.GetValueOrDefault(who.Id, "")); var play = Ui.Btn($"Play {who.Name}", () => Ask(who), 23); play.CustomMinimumSize = new(0, 54);
+        // The marked one has the amber button. The two are never seen together.
+        var go = MenuParts.Go(() => Ask(who), 0, 54, () => ($"Play {who.Name}", "Enter", true, 0), 26); go.SetMeta("says", $"Play {who.Name}"); go.Visible = false; _cards.Add((card, go, play)); _texts.Add(pad);
         v.With(Ui.Label(who.About, 19, null, true), Ui.Label(who.Tell, 19, Ui.Dim, true), Coming(who), Trusted(who, past));
-        v.With(Ui.Label(won + lost == 0 ? "You haven't played them yet." : $"Matches: you won {won}, they won {lost}.{(past == null ? "" : $" The last one ended {past.You} to {past.Them}.")}", 17, Ui.Dim), play); return card;
+        v.With(Ui.Label(won + lost == 0 ? "You haven't played them yet." : $"Matches: you won {won}, they won {lost}.{(past == null ? "" : $" The last one ended {past.You} to {past.Them}.")}", 17, Ui.Dim), go, play); return card;
     }
     /// <summary>Their picture with words over its darkened lower edge.</summary>
     static Control Captioned(string who, VBoxContainer words)
@@ -140,12 +142,12 @@ public partial class RivalScreen : Control
     }
     static Control Coming(RivalPerson who)
     {
-        var v = Col(2); v.CustomMinimumSize = new(0, 196); v.AddChild(Ui.Label("Both sides bring", 17, Ui.Accent)); var faces = Row(8); foreach (var k in who.Stages.SelectMany(s => s.Army).Select(a => a.Kind).Distinct()) faces.AddChild(Ui.Portrait(k, 0, 56).Also(p => p.TooltipText = RivalWords.Cap(RuleText.TypeNames(k)))); v.With(faces, Gap(4)); for (int i = 0; i < who.Stages.Length; i++) v.AddChild(Ui.Label(i == 0 ? $"{RivalWords.Army(who.Stages[0])}." : $"From round {i * (int)Profile.Tuning.RivalStage + 1}{(who.Stages[i].News.Contains("in place of") ? ":" : " also")} {who.Stages[i].News}.", 17, Ui.Dim, true)); return v;
+        var v = Col(2); v.CustomMinimumSize = new(0, 196); v.AddChild(Skin.Cap("Both sides bring")); var faces = Row(8); foreach (var k in who.Stages.SelectMany(s => s.Army).Select(a => a.Kind).Distinct()) faces.AddChild(Ui.Portrait(k, 0, 56).Also(p => p.TooltipText = RivalWords.Cap(RuleText.TypeNames(k)))); v.With(faces, Gap(4)); for (int i = 0; i < who.Stages.Length; i++) v.AddChild(Ui.Label(i == 0 ? $"{RivalWords.Army(who.Stages[0])}." : $"From round {i * (int)Profile.Tuning.RivalStage + 1}{(who.Stages[i].News.Contains("in place of") ? ":" : " also")} {who.Stages[i].News}.", 17, Ui.Dim, true)); return v;
     }
     /// <summary>What they start from until you have played them, and after that whatever beat you most often last time.</summary>
     static Control Trusted(RivalPerson who, RivalPast? past)
     {
-        const int most = 4; var p = past?.Best?.Package ?? who.Opening(who.Main); var v = Col(2); v.CustomMinimumSize = new(0, 164); v.AddChild(Ui.Label("The package they trust most", 17, Ui.Accent)); v.AddChild(Ui.Label(past?.Best is { } b ? $"{p.Name}. They took {b.Won} {(b.Won == 1 ? "round" : "rounds")} off you last time." : $"{p.Name}, or close to it. They warm up first.", 17, Ui.Dim, true));
+        const int most = 4; var p = past?.Best?.Package ?? who.Opening(who.Main); var v = Col(2); v.CustomMinimumSize = new(0, 164); v.AddChild(Skin.Cap("The package they trust most")); v.AddChild(Ui.Label(past?.Best is { } b ? $"{p.Name}. They took {b.Won} {(b.Won == 1 ? "round" : "rounds")} off you last time." : $"{p.Name}, or close to it. They warm up first.", 17, Ui.Dim, true));
         var rules = p.Attack.Concat(p.Reflexes).ToList(); int show = rules.Count > most ? most - 1 : rules.Count; for (int i = 0; i < show; i++) v.AddChild(Ui.Label(Line(RuleText.Describe(rules[i]), i + 1, p.Attack.Count, p.Reflexes.Contains(rules[i])), 17, Ui.Text.Darkened(.08f), true)); if (show < rules.Count) v.AddChild(Ui.Label($"and {rules.Count - show} more rules", 17, Ui.Quiet)); return v;
     }
     /// <summary>A rule as the pages show it: numbered in the order they are tried, with reflexes set apart.</summary>
@@ -157,7 +159,7 @@ public partial class RivalScreen : Control
     void Ask(RivalPerson who)
     {
         if (_m is not { Over: false, Played: > 0 } m) { Start(who); return; }
-        var ask = new Modal("Start a new match?", $"The match against {m.Person.Name} ({Score(m)}) will be dropped.", 520); ask.Body.AddChild(Row().With(Ui.Btn($"Play {who.Name}", () => { ask.Close(); Start(who); }, 20), Ui.Btn("Keep the old one", ask.Close, 20))); ask.On(this);
+        Modal.Ask(this, "Start a new match?", $"The match against {m.Person.Name} ({Score(m)}) will be dropped.", $"Play {who.Name}", "Keep the old one", () => Start(who));
     }
     /// <summary>Straight into a match against one of them. A match with them that is still going is carried on, and dropping one with somebody else is asked about first.</summary>
     public static void Meet(string who)
@@ -237,7 +239,7 @@ public partial class RivalScreen : Control
             if (Chosen(k) is { } p) foreach (var (rule, i) in p.Attack.Concat(p.Reflexes).Select((r, i) => (r, i))) one.AddChild(Ui.Label(Line(RuleText.Describe(rule), i + 1, p.Attack.Count, i >= p.Attack.Count), 17, Soft, true)); else one.AddChild(Ui.Label("They only do what you tell them.", 17, Soft, true));
         }
         v.AddChild(Scroll(squads));
-        var ways = Row(10).With(Ui.Btn("Edit packages", PackagesScreen.Toggle, 18, "Every rule of your own packages (F4).").Fill()); if (m.Played > 0) ways.AddChild(Ui.Btn("Practise in the lab", Practise, 18, Thinking ? "As soon as they have made up their mind." : "Your packages against theirs, a hundred times over.").Fill().Also(b => b.Disabled = Thinking)); v.AddChild(ways);
+        var ways = Row(10).With(Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 18, "Every rule of your own packages.").Fill()); if (m.Played > 0) ways.AddChild(Ui.Btn("Practise in the lab", Practise, 18, Thinking ? "As soon as they have made up their mind." : "Your packages against theirs, a hundred times over.").Fill().Also(b => b.Disabled = Thinking)); v.AddChild(ways);
         if (m.Coming is { } next) v.AddChild(Ui.Label($"After this round both sides get {next.News}.", 18, Ui.Accent, true));
         _go = MenuParts.Go(() => { if (!Thinking) Main.I.Fight(_m!.Scenario()); }, 0, 86, () => Thinking ? ($"{who.Name} is {(_m!.Played == 0 ? "getting ready" : "thinking")}", Doing, false, 0) : ($"Fight round {_m!.Played + 1}", "Enter", true, 0)); _go.Disabled = Thinking; v.AddChild(_go);
     }
@@ -355,16 +357,14 @@ public partial class RivalBattle : BattleScreen
     public override void Depart(Action go) { if (Free) go(); else GiveUp("Leave this round?", "Leave", go); }
     void GiveUp(string ask, string yes, Action go)
     {
-        bool was = Paused, gone = false; Paused = true; var box = new Modal(ask, $"{Them} takes it, and the next move is yours.", 520); box.Closed += () => { if (!gone) Paused = was; };
-        box.Body.AddChild(new HBoxContainer().With(Ui.Btn(yes, () => { gone = true; box.Close(); RivalScreen.Finished(this, 1); go(); }, 20), Ui.Btn("Keep fighting", box.Close, 20))); box.On(this);
+        bool was = Paused; Paused = true; Modal.Ask(this, ask, $"{Them} takes it, and the next move is yours.", yes, "Keep fighting", () => { RivalScreen.Finished(this, 1); go(); }).Closed += () => Paused = was;
     }
 
     protected override void End()
     {
         int who = RivalFight.Judge(World); bool real = TookOverAt == null; Story = Story.Of(Rec, World.T, who == 0 ? 0 : 1); if (real) RivalScreen.Finished(this, who); bool over = real && !RivalScreen.Going; Sfx.Play(who == 0 ? "win" : "lose"); Settle(); _end?.QueueFree();
-        int mine = World.Units.Count(u => u.Team == 0), theirs = World.Units.Count(u => u.Team == 1); if (mine == 0 || theirs == 0) Ask(); var v = new VBoxContainer { CustomMinimumSize = new(900, 0) }; v.AddThemeConstantOverride("separation", 12);
-        var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 18); head.AddChild(Ui.Label(who == 0 ? "Your round" : who == 1 ? $"{Them}'s round" : "Level", 44, who == 0 ? Ui.Good : who == 1 ? Ui.Bad : Ui.Accent));
-        var facts = Ui.Label($"{Sc.Title}   {Hud.Clock(World.Time)}   {(mine == 0 ? "nobody left" : $"{mine} of yours left")}, {(theirs == 0 ? "none of theirs" : $"{theirs} of theirs")}", 17, Ui.Dim).Fill(); facts.HorizontalAlignment = HorizontalAlignment.Right; facts.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; v.AddChild(head.With(facts));
+        int mine = World.Units.Count(u => u.Team == 0), theirs = World.Units.Count(u => u.Team == 1); if (mine == 0 || theirs == 0) Ask(); var v = EndCard.Column();
+        v.AddChild(EndCard.Head(who == 0 ? "Your round" : who == 1 ? $"{Them}'s round" : "Level", who == 0 ? Ui.Good : who == 1 ? Ui.Bad : Ui.Accent, $"{Sc.Title}   {Hud.Clock(World.Time)}   {(mine == 0 ? "nobody left" : $"{mine} of yours left")}, {(theirs == 0 ? "none of theirs" : $"{theirs} of theirs")}"));
         if (_gaveUp) v.AddChild(Ui.Label($"{Them} gave up. {RivalWords.Cap(RivalWords.List(World.Units.Where(u => u.Team == 1).GroupBy(u => u.Kind).Select(g => g.Count() == 1 ? $"one {RuleText.TypeNoun(g.Key)}" : $"{g.Count()} {RuleText.TypeNames(g.Key)}").ToList()))} couldn't have turned it round.", 21, null, true));
         else if (RivalFight.BothStand(World)) v.AddChild(Ui.Label("Time ran out, so whoever had more left takes it." + (who < 0 ? " It was too close to call, and nobody scores." : ""), 21, null, true));
         else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 21, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 21, null, true));
@@ -372,8 +372,8 @@ public partial class RivalBattle : BattleScreen
         if (real && who != 0 && World.Log.All(x => x.Cmd.Team != 0 || x.Cmd.Kind is OrderKind.Idle or OrderKind.Swap)) v.AddChild(Ui.Label("You gave no orders, so your squads only followed the Left alone part of their packages. Send them in with an attack order and they follow the Attack part.", 21, null, true));
         if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story) { CustomMinimumSize = new(0, 30 + Story.Squads.Count * 30) });
         v.With(new HSeparator(), Ui.Label(!real ? "You took over partway, so this one was practice and changes nothing." : over ? who == 0 ? "That settles it. The match is yours." : $"That settles it. The match goes to {Them}." : who == 1 ? RivalScreen.Thinking ? "The next move is yours." : "What they did worked, so they stay as they are. The next move is yours." : $"{Them} is already working on an answer.", 18, Ui.Dim, true));
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); v.AddChild(row.With(Ui.Btn(over ? "How the match went (Enter)" : "Carry on (Enter)", Retry, 20), Ui.Btn(who == 0 ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (who != 0) GoToTurn(); }, 20)));
-        var m = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = Ui.Theme }; m.AddThemeConstantOverride("margin_bottom", (int)Grid.Edge); _layer.AddChild(m.Full()); var box = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; box.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, 24, 0, Ui.Line)); m.AddChild(box.With(v)); _end = m;
+        v.AddChild(EndCard.Keys(MenuParts.GoSmall(over ? "How the match went" : "Carry on", Retry, "Enter"), Ui.Btn(who == 0 ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (who != 0) GoToTurn(); }, 20)));
+        _end = EndCard.Put(_layer, v);
     }
 }
 
