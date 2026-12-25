@@ -17,7 +17,7 @@ public partial class LabScreen : Control
     static Button[] Free(Button b) { b.Free(); return []; }
     bool _near, _drawnPlay; Button _nearBtn = null!;
     readonly PackageEditor _edit = new() { ShowsUse = true }; readonly HFlowContainer _squads = new(); readonly Label _shared = Ui.Label("", 16, Ui.Dim, true); Label _hint = null!, _labelA = null!, _labelB = null!, _clock = null!, _banner = null!, _stale = null!; PanelContainer _bannerBox = null!; Control _wrapB = null!; Timeline _time = null!; IconBtn _playBtn = null!; Button _sideBtn = null!; readonly HBoxContainer _speeds = new();
-    readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
+    readonly VBoxContainer _score = new(), _history = new(); RunGrid _grid = null!; Button _nextLoss = null!; Label _big = null!, _bigSub = null!, _bigMore = null!; int _hintAt = -1; string _scoreKey = "", _historyKey = "", _lightKey = "";
 
     public LabScreen(Drill d) : this(d.Fight()) { _drill = d; }
     public LabScreen(LabFight f) { _fight = f; _sel = Math.Max(0, f.Scenario.Squads.FindIndex(s => s.Team == 0 && s.Kind.IsSoldier())); }
@@ -103,7 +103,7 @@ public partial class LabScreen : Control
     {
         var row = new HBoxContainer { CustomMinimumSize = new(0, 236) }; row.AddThemeConstantOverride("separation", 10); PanelContainer Box(Control c, float w) { var p = new PanelContainer { CustomMinimumSize = new(w, 0) }; p.AddThemeStyleboxOverride("panel", Pane); p.AddChild(c); row.AddChild(p); return p; }
         _score.AddThemeConstantOverride("separation", 5); _history.AddThemeConstantOverride("separation", 4); Box(_score, 306); var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 18); Box(h, 0).Fill(); _big = Ui.Label("", 44); _bigSub = Ui.Label("", 18, null, true); _bigMore = Ui.Label("", 17, Ui.Dim, true); var v = new VBoxContainer().Fill(); v.AddThemeConstantOverride("separation", 2); h.AddChild(v.With(Ui.Label("100 varied runs", 19, Ui.Accent), _big, _bigSub, _bigMore));
-        _grid = new RunGrid(); _grid.Clicked += Open; var g = new VBoxContainer(); g.AddThemeConstantOverride("separation", 5); _stale = Ui.Label("Everyone starts a little out of place, a different way each time. Click a square to watch that run.", 16, Ui.Dim, true); _stale.CustomMinimumSize = new(340, 0); h.AddChild(g.With(_stale, _grid)); Box(_history, 246); return row;
+        _grid = new RunGrid(); _grid.Clicked += Open; var g = new VBoxContainer(); g.AddThemeConstantOverride("separation", 5); _stale = Ui.Label("Everyone starts a little out of place, a different way each time. Click a square to watch that run.", 16, Ui.Dim, true); _stale.CustomMinimumSize = new(340, 0); _nextLoss = Ui.Btn("", NextLoss, 16, "Opens a run that went wrong, paused where it turned"); _nextLoss.Visible = false; h.AddChild(g.With(_stale, _grid, _nextLoss)); Box(_history, 246); return row;
     }
 
     // ------------------------------------------------------------------ squads and packages
@@ -205,7 +205,7 @@ public partial class LabScreen : Control
         }
         if (_running is { Ready: true } t)
         {
-            _test = t; _running = null; _grid.Show(t.B.Results);
+            _test = t; _running = null; _grid.Show(t.B.Results); int bad = t.B.Results.Count(r => !r.Passed); _nextLoss.Visible = bad > 0; _nextLoss.Text = bad == 1 ? "See the one that failed (L)" : $"See why it failed: {bad} runs (L)";
             Drilled(t); _scoreKey = _historyKey = "";
         }
         if (_runningB is { Ready: true } u) { _testB = u; _runningB = null; _scoreKey = ""; }
@@ -261,12 +261,15 @@ public partial class LabScreen : Control
     }
     void NextDrill() { int i = Drills.All.ToList().IndexOf(_drill!); if (i + 1 < Drills.All.Count) { var b = Ui.Btn("Next drill", () => Main.I.Show(new LabScreen(Drills.All[i + 1])), 18); b.AddThemeColorOverride("font_color", Ui.Good); _history.AddChild(b); } }
 
+    /// <summary>The next failed run after the one on screen, going round.</summary>
+    void NextLoss() { if (_test?.B.Results.Where(r => !r.Passed).OrderBy(r => r.Seed).ToList() is not { Count: > 0 } bad) return; Open((bad.Find(r => r.Seed > _seed) ?? bad[0]).Seed); }
+
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (Modal.Top != null || e is not InputEventKey { Pressed: true } k || k.CtrlPressed) return;
         switch (k.Keycode)
         {
-            case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Main.I.Show(new LabHome()); break; default: return;
+            case Key.R or Key.Enter: if (!k.Echo) Rerun(_seed); break; case Key.Space: if (!k.Echo) TogglePlay(); break; case Key.T: Turn(); break; case Key.L: if (!k.Echo) NextLoss(); break; case Key.C: if (!k.Echo) Compare(!_side); break; case Key.Left: Nudge(-3); break; case Key.Right: Nudge(3); break; case Key.Escape: Main.I.Show(new LabHome()); break; default: return;
         }
         GetViewport()?.SetInputAsHandled();
     }
