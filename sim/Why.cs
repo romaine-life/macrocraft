@@ -143,6 +143,7 @@ public sealed partial class World
             case Cond.FightingFor: return $"{u.EngagedFor:0.0} seconds so far";
             case Cond.NearWall: return NearestSeen(u, 14) == null ? "no enemy to back away from" : Holds(u, c, t) ? "there is one" : "it's clear behind";
         }
+        if (c.Kind is Cond.EnemyCharging or Cond.TargetWorn) return NowHorns(u, c, t);
         return NowWords(u, c, t);
     }
 }

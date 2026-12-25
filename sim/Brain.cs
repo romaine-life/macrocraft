@@ -183,7 +183,7 @@ public sealed partial class World
             case Cond.FightingFor: return u.EngagedFor >= v;
             case Cond.NearWall: { var e = NearestSeen(u, 14); if (e == null) return false; var p = u.Pos + Dir(u.Pos - e.Pos) * v; return Map.Blocked(p, u.S.Radius) || !Map.Clear(u.Pos, p, u.S.Radius * 0.9f); }
         }
-        return HoldsMore(u, c, t) || HoldsWords(u, c, t);
+        return HoldsMore(u, c, t) || HoldsWords(u, c, t) || HoldsHorns(u, c, t);
     }
 
     Unit? PickAim(Unit u, Rule r)

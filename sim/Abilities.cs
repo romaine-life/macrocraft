@@ -208,7 +208,7 @@ public sealed partial class World
         if (u.Field >= 1) return; u.Field += Dt / MathF.Max(Dt, u.S.Prepare); if (u.Field >= 1) { u.Field = 1; Events.Add(new(EvKind.FieldUp, u.Pos, u.Pos, u.Id, 0, u.S.Reach)); }
     }
 
-    float Pace(Unit u) => u.Field > 0 ? u.S.Speed * T.FieldWalk : u.S.Speed;
+    float Pace(Unit u) => (u.Field > 0 ? u.S.Speed * T.FieldWalk : u.S.Speed) * Vigour(u);
 
     // ---------------------------------------------------------------- built-in behaviour, when no rule applies
 

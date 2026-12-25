@@ -10,7 +10,7 @@ public struct Order { public OrderKind Kind; public Vector2 Point; /* What was c
 /// <summary>An instruction from a player. The command log plus the scenario is a full replay.</summary>
 public sealed record Command(int Team, OrderKind Kind, int[] Units, Vector2 Point = default, int Target = 0, bool Queue = false, bool SetsPackage = false, Package? Package = null, UnitKind? Train = null, List<StandingOrder>? Standing = null, bool? StandingOn = null, bool Loop = false, BuildPlan? Plan = null, UnitKind? Build = null, bool Cancel = false, bool Overtime = false, Doctrine? Learn = null, int Group = 0);
 
-public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built }
+public enum EvKind { Shot, Hit, Blocked, ShellFired, ShellLanded, Death, Melee, PackageSet, Spawn, Mined, Blast, FuseLit, HookAimed, HookThrown, Hooked, HookMissed, FieldUp, FieldDown, MendStart, Built, HornRaised, HornBlown }
 public readonly record struct Ev(EvKind Kind, Vector2 A, Vector2 B, int Unit, int Other, float Value);
 
 public sealed partial class Unit
@@ -101,6 +101,7 @@ public sealed partial class World
         Deciding(true); foreach (var u in Units) { u.MoveTo = null; u.Fire = null; if (!u.S.Building) Decide(u); } Deciding(false);
         StepEconomy();
         StepAbilities();
+        StepCaptains();
         foreach (var u in Units) Weapon(u);
         Move();
         LandShells();
@@ -214,7 +215,7 @@ public sealed partial class World
     {
         if (u.Incoming.Count > 0) { ForgetLanded(u); u.Shell = Pressing(u); }
         if (u.Reload > 0)
-            u.Reload -= Dt * (u.S.PlantedReload < 1 && u.MovedSinceShot < T.RecoilClearDistance ? u.S.PlantedReload : 1);
+            u.Reload -= Dt * Hands(u) * (u.S.PlantedReload < 1 && u.MovedSinceShot < T.RecoilClearDistance ? u.S.PlantedReload : 1);
         if (u.Phase != Phase.Ready)
         {
             u.PhaseLeft -= Dt;
@@ -298,7 +299,7 @@ public sealed partial class World
         t.MeleeFrom.Add((ang, Tick, u.Id));
         Events.Add(new(EvKind.Melee, u.Pos, t.Pos, u.Id, t.Id, 0));
         bool front = t.S.FrontBlock > 0 && Shielded(t, u.Pos);
-        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * (u.S.ChaseBonus > 0 && Fleeing(t, u) ? 1 + u.S.ChaseBonus : 1), front);
+        Hurt(t, u, u.S.Damage * (1 + u.S.SurroundBonus * (Sides(t) - 1)) * (front ? 1 - t.S.FrontBlock : 1) * (ChaseHurt(u) > 0 && Fleeing(t, u) ? 1 + ChaseHurt(u) : 1), front);
     }
 
     /// <summary>Drops blows older than a second and a half, and any from this one attacker, who is about to strike again.</summary>
@@ -318,7 +319,7 @@ public sealed partial class World
 
     void Hurt(Unit t, Unit? by, float dmg, bool blocked)
     {
-        if (!t.Alive) return;
+        if (!t.Alive) return; if (t.Charge > 0) dmg *= 1 - T.ChargeGuard;
         t.Hp -= dmg; DamageBy[by?.Team ?? 1 - t.Team] += dmg; Struck(t, by);
         Events.Add(new(blocked ? EvKind.Blocked : EvKind.Hit, t.Pos, by?.Pos ?? t.Pos, t.Id, by?.Id ?? 0, dmg));
     }
@@ -355,8 +356,8 @@ public sealed partial class World
         foreach (var u in Units)
         {
             u.Vel = default;
-            if (u.S.HitsOnTheRun && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Vector2.Distance(u.Pos, prey.Prev) - u.S.Radius - prey.S.Radius > 0.05f && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) u.MoveTo = prey.Prev;
-            if (u.MoveTo is not { } to || (u.Phase == Phase.Windup && !u.S.HitsOnTheRun) || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
+            if (OnTheRun(u) && u.Phase != Phase.Ready && Get(u.Target) is { } prey && Vector2.Distance(u.Pos, prey.Prev) - u.S.Radius - prey.S.Radius > 0.05f && u.Order.Kind is not (OrderKind.Move or OrderKind.Hold)) u.MoveTo = prey.Prev;
+            if (u.MoveTo is not { } to || (u.Phase == Phase.Windup && !OnTheRun(u)) || u.S.Speed <= 0) { if (u.S.FrontBlock > 0 && u.Phase != Phase.Windup) FaceThreat(u); continue; }
             var next = Map.Next(u.Pos, to, u.S.Radius); var d = next - u.Pos; float dist = d.Length();
             if (dist < 0.02f) continue;
             var dir = d / dist;

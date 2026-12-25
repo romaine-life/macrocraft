@@ -72,7 +72,7 @@ public sealed partial class World
             u.Tag = s.Group; u.Arrived = _arrivals; ids.Add(u.Id); if (s.Protect) Protect = u.Id; Enlist(u, s);
             Events.Add(new(EvKind.Spawn, u.Pos, u.Pos, u.Id, s.Team, 0));
         }
-        _arrivals++;
+        _arrivals++; GiveHorn(s, ids);
         if (s.Group > 0) { if (!StartGroups.TryGetValue(s.Group, out var g)) StartGroups[s.Group] = g = new(); g.AddRange(ids); }
         if (s.Attack != null) _waves.Add((Tick + (int)((s.Delay + (_jitter > 0 ? Rand() * _jitter : 0)) * Rate), s, ids.ToArray()));
     }

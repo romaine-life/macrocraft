@@ -343,7 +343,7 @@ public class RuleTests
     [Fact] public void EveryPieceIsCoveredHere()
     {
         // This only reminds whoever adds a piece to add its test, above or in MoreRuleTests.
-        Assert.Equal(46, Enum.GetValues<Cond>().Length); Assert.Equal(38, Enum.GetValues<Act>().Length);
+        Assert.Equal(48, Enum.GetValues<Cond>().Length); Assert.Equal(38, Enum.GetValues<Act>().Length);
     }
 
     [Theory, MemberData(nameof(LabTests.DrillIds), MemberType = typeof(LabTests))] public void ADrillIsSolvedWithYourOwnPackageAgainstItsOwnEnemy(string id)

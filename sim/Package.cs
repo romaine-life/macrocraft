@@ -10,7 +10,9 @@ public enum Cond
     ShellComing, EnemyDodgedInARow, EnemyHeldInARow, EnemyLedInARow, EnemyAimedStraightInARow, Chance, FightingFor, NearWall,
     AbilityReady, TargetClear, HookComing, HooksSpent, TargetCrowd, FriendHurt, MendingAbove,
     // Places, friends, habits and squads. What they mean is in Words.cs.
-    EnemyNearSpot, FarFromSpot, EnemyNearBase, FriendWithin, FriendAttacked, FewerOnTarget, TheyBackedOff, TheyChased, SquadFighting, NoSquadFighting
+    EnemyNearSpot, FarFromSpot, EnemyNearBase, FriendWithin, FriendAttacked, FewerOnTarget, TheyBackedOff, TheyChased, SquadFighting, NoSquadFighting,
+    // What anyone can see of a captain's charge. There is no piece for his flag, and there never may be.
+    EnemyCharging, TargetWorn
 }
 
 public enum Act
@@ -131,6 +133,8 @@ public static class RuleText
         [Cond.TheyChased] = new("they have chased us {v} times in a row", 1, 6, 1, 3),
         [Cond.SquadFighting] = new("another of my squads has been fighting for {v} seconds", 0.5f, 20, 0.5f, 2),
         [Cond.NoSquadFighting] = new("no other squad of mine is fighting"),
+        [Cond.EnemyCharging] = new("a charging enemy is within {v}", 0.5f, 14, 0.25f, 8),
+        [Cond.TargetWorn] = new("my target is worn out from charging"),
     };
 
     public static readonly Dictionary<Act, Info> Acts = new()

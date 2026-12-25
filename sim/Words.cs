@@ -38,6 +38,6 @@ public static class Words
     public static IEnumerable<float> Distances(Rule r)
     {
         if (r.Do is Act.BackAway or Act.Chase && r.Value > 0) yield return r.Value;
-        foreach (var c in r.When) if (c.Kind is Cond.EnemyWithin or Cond.NoEnemyWithin or Cond.TargetWithin or Cond.TargetBeyond or Cond.FriendWithin or Cond.FriendAttacked) yield return c.Value;
+        foreach (var c in r.When) if (c.Kind is Cond.EnemyWithin or Cond.NoEnemyWithin or Cond.TargetWithin or Cond.TargetBeyond or Cond.FriendWithin or Cond.FriendAttacked or Cond.EnemyCharging) yield return c.Value;
     }
 }

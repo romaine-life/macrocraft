@@ -25,7 +25,7 @@ public sealed partial class Frame
         {
             var u = w.Units[i];
             f.Units[i] = new() { Id = u.Id, Team = u.Team, Kind = u.Kind, Pos = u.Pos, Vel = u.Vel, Facing = u.Facing, Hp = u.Hp, MaxHp = u.S.Hp, Radius = u.S.Radius, Sight = u.S.Sight, Reload = u.Reload / u.S.Cooldown, Phase = u.Phase, Target = u.Target, Order = u.Order.Kind, OrderPoint = u.Order.Point, Package = u.Package, Part = u.RulePart, Rule = u.RuleIndex, Aim = u.AimIndex, ShellComing = u.Shell != null, Sides = w.Sides(u), Tag = u.Tag, Kept = u.Keeping != null ? MathF.Max(0, u.KeepLeft) : 0, Spot = u.Spot, Carrying = u.Carry > 0, Making = u.Making.Count, MakingKind = u.Making.Count > 0 ? u.Making[0] : default, MakeShare = u.Making.Count > 0 ? 1 - u.MakeLeft / w.T[u.Making[0]].BuildTime : 0 };
-            f.Units[i].Fill(u, w); f.Units[i].FillBase(u); f.Seen[i] = u.Team == 0 || w.Sees(0, u) || w.Knows(0, u);
+            f.Units[i].Fill(u, w); f.Units[i].FillBase(u); f.Units[i].FillHorn(u, w); f.Seen[i] = u.Team == 0 || w.Sees(0, u) || w.Knows(0, u);
             if (u.Fights && !u.S.Building) { if (u.Team == 0) f.Strength0 += u.S.Cost * u.HpShare; else f.Strength1 += u.S.Cost * u.HpShare; }
         }
         for (int i = 0; i < f.Shells.Length; i++)
@@ -33,7 +33,7 @@ public sealed partial class Frame
             var s = w.Shells[i];
             f.Shells[i] = new() { Src = s.Src, Impact = s.Impact, VictimAt = s.VictimAt, Team = s.Team, Fired = s.Fired, Lands = s.Lands, Splash = s.Splash, Revealed = s.Team == 0 || (s.Lands - w.Tick) * World.Dt <= w.T.ShellReveal };
         }
-        f.AddHooks(w); return f;
+        f.AddHooks(w); f.AddHorns(w); return f;
     }
 }
 
