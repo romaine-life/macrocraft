@@ -184,7 +184,7 @@ public static class RuleText
         [Cond.TheyBackedOff] = new("they have backed away {v} times in a row", 1, 6, 1, 3),
         [Cond.TheyChased] = new("they have chased us {v} times in a row", 1, 6, 1, 3),
         [Cond.SquadFighting] = new("another of my squads has been fighting for {v} seconds", 0.5f, 20, 0.5f, 2),
-        [Cond.NoSquadFighting] = new("no other squad of mine is fighting"),
+        [Cond.NoSquadFighting] = new("another of my squads has yet to start the fight"),
         [Cond.EnemyCharging] = new("a charging enemy is within {v}", 0.5f, 14, 0.25f, 8),
         [Cond.TargetWorn] = new("my target is worn out or resting"),
         [Cond.TargetPassing] = new("my target is heading past me"),

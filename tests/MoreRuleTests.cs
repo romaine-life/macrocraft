@@ -233,8 +233,38 @@ public class MoreRuleTests(ITestOutputHelper log)
     {
         var w = Field(); w.NoFog = true; var a = Us(w, 20, 10); var b = Us(w, 20, 30); a.Tag = 1; b.Tag = 2; a.Hp = 9999; var f = Foe(w, 23, 10, UnitKind.Brawler, Packages.Chaser()); f.Hp = 9999;
         Assert.True(Fits(w, b, Cond.NoSquadFighting)); Assert.False(Fits(w, b, Cond.SquadFighting, .5f)); Run(w, 2);
-        Assert.False(Fits(w, b, Cond.NoSquadFighting)); Assert.True(Fits(w, b, Cond.SquadFighting, 1)); Assert.False(Fits(w, b, Cond.SquadFighting, 5)); Assert.True(Fits(w, a, Cond.NoSquadFighting)); // its own fight does not count
-        Run(w, 4); Assert.True(Fits(w, b, Cond.SquadFighting, 5)); f.Hp = 0; Run(w, 1); Assert.False(Fits(w, b, Cond.NoSquadFighting)); Run(w, 2); Assert.True(Fits(w, b, Cond.NoSquadFighting));
+        Assert.False(Fits(w, b, Cond.NoSquadFighting)); Assert.True(Fits(w, b, Cond.SquadFighting, 1)); Assert.False(Fits(w, b, Cond.SquadFighting, 5)); Assert.False(Fits(w, a, Cond.SquadFighting, .5f)); // its own fight does not count
+        Run(w, 4); Assert.True(Fits(w, b, Cond.SquadFighting, 5)); f.Hp = 0; Run(w, 1); Assert.True(Fits(w, b, Cond.SquadFighting, 5)); Run(w, 2); Assert.False(Fits(w, b, Cond.SquadFighting, .5f));
+        Assert.False(Fits(w, b, Cond.NoSquadFighting)); Run(w, 4); Assert.True(Fits(w, b, Cond.NoSquadFighting)); // a pause does not send it back to waiting, but a fight that is over does
+    }
+
+    static Vector2 Mid(IEnumerable<Unit> us) => us.Aggregate(Vector2.Zero, (a, u) => a + u.Pos) / us.Count();
+
+    [Fact] public void WhoeverLiesInWaitComesOutWhenItIsAttacked()
+    {
+        // The other squad is alive but nowhere near a fight. An attack order alone does not end the wait. A lobber that shells them from out of reach does.
+        var w = Field(80); w.NoFog = true; Us(w, 5, 5).Tag = 2; var us = Enumerable.Range(0, 6).Select(i => Us(w, 20, 17 + i, UnitKind.Brawler, Packages.SecondWave())).ToArray(); foreach (var u in us) u.Tag = 1;
+        var gun = Foe(w, 60, 20, UnitKind.Lobber); w.Issue(new(0, OrderKind.Attack, us.Select(u => u.Id).ToArray(), new(60, 20))); Run(w, 5); Assert.InRange(Mid(us).X, 19.5f, 20.5f); Assert.All(us, u => Assert.Equal(1, u.RuleIndex));
+        gun.Pos = new(31, 20); gun.Package = Do(R(Act.ShootInRange), R(Act.HoldStill)); Run(w, 7); Assert.True(us.Any(u => u.Hp < u.S.Hp)); Assert.False(gun.Alive, $"the lobber is still alive, and they are at {Mid(us)}");
+    }
+
+    [Fact] public void NobodyWaitsForASquadThatIsGone()
+    {
+        // With no other squad they go at once. Medics cannot start a fight, so they are nobody to wait for either.
+        foreach (UnitKind? other in new UnitKind?[] { null, UnitKind.Medic, UnitKind.Rifle })
+        {
+            var w = Field(80); w.NoFog = true; var o = other is { } k ? Us(w, 5, 5, k) : null; if (o != null) o.Tag = 2; var u = Us(w, 20, 20, UnitKind.Brawler, Packages.SecondWave()); u.Tag = 1; Foe(w, 50, 20); Send(w, u, OrderKind.Attack, new(50, 20)); Run(w, 3);
+            if (other != UnitKind.Rifle) { Assert.True(u.Pos.X > 26, $"{other}"); continue; }
+            Assert.InRange(u.Pos.X, 19.8f, 20.2f); o!.Hp = 0; Run(w, 2); Assert.True(u.Pos.X > 24); // it stops waiting the moment the other squad is dead
+        }
+    }
+
+    [Fact] public void ThePanelIsRightInTheStepAnOrderEnds()
+    {
+        // Its target dies and a move is next.
+        var w = Field(); var u = Us(w, 20, 20, p: Do(R(Act.Shoot))); var f = Foe(w, 24, 20); f.Hp = 9999; Foe(w, 20, 31).Hp = 9999; Send(w, u, OrderKind.AttackUnit, default, f.Id); w.Step(); w.Issue(new(0, OrderKind.Move, [u.Id], new(45, 20), Queue: true));
+        Thinking? said = null; w.Watching = (x, near) => { if (x == u) said = w.Think(x, near, x.Package); }; bool moved = false;
+        for (int i = 0; i < 4 * World.Rate; i++) { if (i == 40) f.Hp = 0; w.Step(); moved |= u.Order.Kind == OrderKind.Move; Assert.True(u.RuleIndex == said!.Follow, $"at {w.Time:0.00}: the panel says {said.Follow} \"{said.Doing}\", it followed {u.RuleIndex}"); } Assert.True(moved);
     }
 
     [Fact] public void SquadsAreTheGroupsThePlayerMade()

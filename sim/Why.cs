@@ -54,7 +54,7 @@ public sealed partial class World
             if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit)
             {
                 if (near != null && !settled && u.Order.Kind == OrderKind.AttackUnit && Get(u.Order.Target) == null) { Finish(u); if (!ReferenceEquals(u.Package, pack)) { w.Doing = "Its target is gone, so it switches to the package you had waiting."; Skip(w, p); return w; } }
-                if (u.Order.Kind != OrderKind.Idle) part = Part.Attack;
+                if (u.Order.Kind is OrderKind.Attack or OrderKind.AttackUnit) part = Part.Attack; // otherwise a move or a stop was waiting behind that target
             }
             else if (u.Order.Kind == OrderKind.Idle && u.Job == 0)
             {

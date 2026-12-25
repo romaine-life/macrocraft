@@ -249,3 +249,4 @@ Every term of the game and of these pages stands here once, under the name the g
 - **Rule of your own** (of a fight, code: `Scenario.OwnRule`): the fight is lost with everything the player has been handed and won by one thing they write themselves. Fights 5 to 8 are meant to be like that.
 - **Lazy player** (code: `LazyPlayer`): a simulated player who never opens the package editor. They hand packages round, give each squad one plain order and change one package later on. `Balance.dll lazy` tries everything of that kind and tells what does best.
 - **Edit** (code: `Edits`): a package with one change in it, written on one line, such as "Long leash; 20 -> 6". For the balance tool and for tests.
+- **Yet to start the fight** (in rules, of my squads): another of your squads could fight, and none of them has met the enemy yet, this one included.

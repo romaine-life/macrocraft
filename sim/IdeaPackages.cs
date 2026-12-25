@@ -24,8 +24,11 @@ public static partial class Packages
     public static Package CatchBreath() => P("Catch your breath", "When hurt and pressed, gets out and stays out for a few seconds.", 14,
         R(Act.AimNearest), Keep(3, V(Act.BackAway, 8, C(Cond.HealthBelow, 50), C(Cond.EnemyWithin, 2.5f))), V(Act.BackAway, 4.5f, C(Cond.Reloading)), R(Act.Shoot));
 
-    /// <summary>The second squad waits until the first is fighting, then goes round the side. It has to lie in wait close by: coming from afar, it is too late.</summary>
-    public static Package SecondWave() => P("Second wave", "Lies in wait until another of your squads is fighting, then goes round behind the enemy. Put it close by.", 14,
+    /// <summary>
+    /// The second squad leaves the first move to the others, then goes round the side. It has to lie in wait close by: coming from afar, it is too late.
+    /// Attacked itself, or with no other squad left, it goes at once.
+    /// </summary>
+    public static Package SecondWave() => P("Second wave", "Told to attack, it waits until your other squads fight or somebody hits it, then goes round behind the enemy. Put it close by.", 14,
         R(Act.AimNearest), R(Act.HoldStill, C(Cond.NoSquadFighting), C(Cond.NoEnemyWithin, 5)), R(Act.Shoot, C(Cond.TargetWithin, 1.5f)), R(Act.Flank), R(Act.Shoot));
 
     /// <summary>Kill whoever is hitting my lobbers. The rest is Kite.</summary>

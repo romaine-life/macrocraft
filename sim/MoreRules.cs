@@ -18,12 +18,14 @@ public sealed partial class Tuning
     public float HabitForget = 12f;
     /// <summary>A squad still counts as fighting this long after the last hit, and so does a friend who was hit.</summary>
     public float FightLull = 2f;
+    /// <summary>A squad that waits for another to start the fight begins to wait again once none of ours has hit anybody or been hit for this long.</summary>
+    public float StartLull = 6f;
     /// <summary>How far ahead of a target a unit thinks when it wants to get in its way.</summary>
     public float CutOffLook = 2f;
     void AddRuleEntries(Action<string, float, float, float, string> add)
     {
         add("Moving this far counts as backing off or chasing", 0.4f, 4, 0.1f, "HabitStep"); add("It only counts with somebody this near", 2, 16, 0.5f, "HabitNear"); add("In one go, it counts again after every", 1, 10, 0.5f, "HabitAgain"); add("Standing this long breaks a row of back-offs", 0.5f, 8, 0.5f, "HabitStay");
-        add("Habits are forgotten after (seconds)", 2, 60, 1, "HabitForget"); add("A fight is over this long after the last hit", 0.5f, 8, 0.5f, "FightLull"); add("How far ahead to cut a target off (seconds)", 0, 5, 0.1f, "CutOffLook");
+        add("Habits are forgotten after (seconds)", 2, 60, 1, "HabitForget"); add("A fight is over this long after the last hit", 0.5f, 8, 0.5f, "FightLull"); add("Whoever waits for others to start waits again after", 1, 30, 1, "StartLull"); add("How far ahead to cut a target off (seconds)", 0, 5, 0.1f, "CutOffLook");
     }
 }
 
@@ -112,6 +114,19 @@ public sealed partial class World
     {
         float best = -1; foreach (var (k, f) in _fights) if (k.Team == u.Team && k.Squad != u.SquadKey && Tick - f.Last <= T.FightLull * Rate) best = MathF.Max(best, (Tick - f.Since) * Dt); return best;
     }
+
+    /// <summary>
+    /// The squad that this unit could still leave the first move to, or zero. There is none once any of ours is in a fight, its own squad too, so whoever
+    /// lies in wait comes out when it is attacked itself. And nobody waits for a squad that is dead, or that has nobody to fight with.
+    /// </summary>
+    int YetToStart(Unit u)
+    {
+        if (Started(u.Team) != 0) return 0; int own = u.SquadKey;
+        foreach (var o in Units) if (o.Team == u.Team && o.Alive && (o.Fights || o.Kind == UnitKind.Decoy) && !o.S.Building && o.Kind != UnitKind.Worker && o.SquadKey != own) return o.SquadKey; return 0;
+    }
+    /// <summary>A squad of this side that has hit somebody or been hit lately, or zero.</summary>
+    int Started(int team) { foreach (var (k, f) in _fights) if (k.Team == team && Tick - f.Last <= T.StartLull * Rate) return k.Squad; return 0; }
+    static string SquadName(int key) => key is > 0 and <= 10 ? $"squad {key % 10}" : "another squad";
 
     // ---------------------------------------------------------------- habits
 
@@ -215,7 +230,7 @@ public sealed partial class World
             case Cond.TheyBackedOff: return Habit(u, false) >= v;
             case Cond.TheyChased: return Habit(u, true) >= v;
             case Cond.SquadFighting: return OthersFight(u) >= v;
-            case Cond.NoSquadFighting: return OthersFight(u) < 0;
+            case Cond.NoSquadFighting: return YetToStart(u) != 0;
             case Cond.TargetPassing: return t != null && PassesBy(u, t);
         }
         return false;
@@ -235,7 +250,7 @@ public sealed partial class World
             case Cond.TheyBackedOff: return Row(Habit(u, false));
             case Cond.TheyChased: return Row(Habit(u, true));
             case Cond.SquadFighting: { float s = OthersFight(u); return s < 0 ? "none is" : $"for {s:0.0} seconds so far"; }
-            case Cond.NoSquadFighting: return OthersFight(u) < 0 ? "none is" : "one is";
+            case Cond.NoSquadFighting: return Started(u.Team) is var by && by == u.SquadKey ? "we are in it already" : by != 0 ? $"{SquadName(by)} is in it already" : YetToStart(u) is var o && o != 0 ? $"{SquadName(o)} hasn't met the enemy yet" : "there is no other squad";
             case Cond.TargetPassing: return t == null ? "it has no target" : PassesBy(u, t) ? "it is" : t.Vel.LengthSquared() <= 1 ? "it's standing still" : "it's coming this way";
         }
         return "";

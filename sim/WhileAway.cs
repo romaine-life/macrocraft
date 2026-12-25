@@ -322,7 +322,7 @@ public static class AwayWords
             Cond.ShellComing => "shells were coming in", Cond.EnemyDodgedInARow => "they kept dodging", Cond.EnemyHeldInARow => "they had stopped dodging", Cond.EnemyLedInARow => "their shells were aimed ahead of it", Cond.EnemyAimedStraightInARow => "their shells were aimed straight at it",
             Cond.FightingFor => $"the fight had gone on for {n} seconds", Cond.NearWall => "there was a wall behind it", Cond.HookComing => "a hook was coming", Cond.HooksSpent => "their hooks were all thrown", Cond.TargetCrowd => "they stood close together",
             Cond.FriendHurt => "a friend was hurt", Cond.MendingAbove => "the first one was well enough again", Cond.EnemyNearSpot => many + " came near its post", Cond.FarFromSpot => "it had strayed too far", Cond.EnemyNearBase => many + " came near the base",
-            Cond.FriendWithin => friend + " was close by", Cond.FriendAttacked => friend + " was under attack", Cond.TheyBackedOff => "they kept backing away", Cond.TheyChased => "they kept chasing", Cond.SquadFighting => "another squad was fighting", Cond.NoSquadFighting => "no other squad was fighting",
+            Cond.FriendWithin => friend + " was close by", Cond.FriendAttacked => friend + " was under attack", Cond.TheyBackedOff => "they kept backing away", Cond.TheyChased => "they kept chasing", Cond.SquadFighting => "another squad was fighting", Cond.NoSquadFighting => "the other squads had yet to start",
             Cond.EnemyCharging => "they charged", Cond.TargetWorn => "they were worn out from charging", Cond.TargetPassing => "they were running past it", _ => null
         };
     }
