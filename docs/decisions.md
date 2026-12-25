@@ -224,3 +224,4 @@ Design and technical calls, newest last, each with its reason. Overrule any of t
 220. **He stands still while he blows.** That marks him out in the crowd for a second, for whoever wants to shoot him, and the horn dies with him.
 221. **Between rounds you watch the rival practise.** The picture plays the very practice rounds their change was judged by, against the way they think you fight. "It studied you" is something to see, and a wrong idea of you shows at a glance.
 222. **A late start is not waiting.** Rivals used to compare how far each side had walked, and called everyone patient who took two seconds to click. Now an army waits only if it had several seconds to set out and stayed put until the sides could see each other. When there was no time to tell, nothing is said.
+223. **A rival's change without a reason is told without one.** "No single habit of yours explains it" was honest, but there was nothing a player could do with it.
