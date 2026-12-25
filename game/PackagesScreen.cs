@@ -14,6 +14,8 @@ public partial class PackagesScreen : CanvasLayer
     /// <summary>Puts it away if it is open.</summary>
     public static new void Hide() { if (_open != null) _open.Shut(); }
     public static void Toggle() { if (_open != null) _open.Shut(); else Main.I.AddChild(_open = new PackagesScreen()); }
+    /// <summary>Opens it at one of the player's own packages.</summary>
+    public static void Open(string name) { if (_open == null) Toggle(); if (Profile.Mine.Find(p => p.Name == name) is { } p) _open!.Choose(p); }
 
     public override void _Ready()
     {

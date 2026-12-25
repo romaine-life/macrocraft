@@ -41,4 +41,11 @@ public static class UnitGuide
     {
         var usual = Packages.Usual(k, false); var all = Packages.Starter().Concat(Campaign.All.SelectMany(s => s.Given)).Prepend(usual).OfType<Package>().DistinctBy(p => p.Name).ToList(); return Of(k, new Tuning()).Packs.Prepend(usual?.Name ?? "").Distinct().Select(n => all.Find(p => p.Name == n)).OfType<Package>().ToList();
     }
+
+    /// <summary>Which of the player's own packages belong on a unit's page: copies of those that stand there, and otherwise whatever fits this kind best.</summary>
+    public static List<Package> Yours(UnitKind k, IEnumerable<Package> mine)
+    {
+        static bool Copy(Package p, List<Package> of) => of.Any(q => p.Name == q.Name || p.Name.StartsWith(q.Name + " ")); var pages = Strengths.Kinds.ToDictionary(x => x, x => Packs(x));
+        return mine.Where(p => p.Attack.Count > 0 && (pages.Values.Any(l => Copy(p, l)) ? Copy(p, pages[k]) : AllRound.For(p) == k)).ToList();
+    }
 }

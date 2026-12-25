@@ -24,6 +24,12 @@ public class GuideTests
         var stopped = new StrengthRun(UnitKind.Rifle, Packages.Press(), t); stopped.Cancel(); Assert.ThrowsAny<Exception>(() => stopped.Work.Wait(5000)); Assert.False(stopped.Finished);
     }
 
+    [Fact] public void A_players_own_packages_stand_on_the_pages_they_belong_to()
+    {
+        static Package Copy(Package p, string name) { var c = p.Clone(); c.Name = name; return c; } var mine = new List<Package> { Copy(Packages.Kite(), "Kite 2"), Copy(Packages.Usual(UnitKind.Medic, false)!, "Patch up 2"), Copy(Packages.Encircle(), "Round them"), new() { Name = "Nothing yet" } };
+        Assert.Contains(mine[0], UnitGuide.Yours(UnitKind.Rifle, mine)); Assert.Equal([mine[1]], UnitGuide.Yours(UnitKind.Medic, mine)); Assert.Single(Strengths.Kinds, k => UnitGuide.Yours(k, mine).Contains(mine[2])); Assert.DoesNotContain(Strengths.Kinds, k => UnitGuide.Yours(k, mine).Contains(mine[3]));
+    }
+
     [Fact] public void Every_soldier_has_a_page_with_words_and_packages_that_exist()
     {
         var t = new Tuning(); foreach (var k in Strengths.Kinds)

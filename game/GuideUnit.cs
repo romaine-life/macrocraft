@@ -15,9 +15,9 @@ public partial class GuideUnit : GuidePage
         var v = Words(); Head(v, "Next to the others"); v.AddChild(new GuideBars(_k, Say) { CustomMinimumSize = new(0, 122) }); Space(v, 14); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
         bool active = AbilityBar.Active([_k]) != null; Head(v, active ? "Its ability" : "What sets it apart"); var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; title.AddThemeConstantOverride("separation", 10); if (active) title.AddChild(Key(Game.Keys.Map.Cap("ability"))); title.AddChild(Ui.Label(_w.Trick, 20)); v.AddChild(title); Space(v, 2); var what = Ui.Label(_w.What, 18, new("c9d2d9"), true); what.AddThemeConstantOverride("line_spacing", 0); v.AddChild(what); Space(v, 14);
         Head(v, "By hand"); foreach (var line in _w.Hand) { Point(v, Game.Keys.Map.InWords(line)); Space(v, 2); } Space(v, 12); v.AddChild(new Hairline(Ui.Line)); Space(v, 12);
-        var packs = UnitGuide.Packs(_k); Head(v, packs.Count == 1 ? "Its package" : "Packages for it"); var row = new HFlowContainer(); row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6); v.AddChild(row); foreach (var x in packs) { var b = Ui.Btn(x.Name, () => Choose(x), 17); row.AddChild(b); _keys.Add((b, x)); } Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
+        var have = Profile.Shelf.Game().Concat(Profile.Shelf.Foes()).Select(x => x.P.Name).ToHashSet(); /* The usual one is what the numbers were measured with, so it always stands here. The others come as they are handed out. */ var packs = UnitGuide.Packs(_k).Where((p, i) => i == 0 || have.Contains(p.Name)).ToList(); Head(v, packs.Count == 1 ? "Its package" : "Packages for it"); _chips.AddThemeConstantOverride("h_separation", 6); _chips.AddThemeConstantOverride("v_separation", 6); v.AddChild(_chips); foreach (var x in packs) Chip(x); if (packs.Count < UnitGuide.Packs(_k).Count) { var more = Ui.Label($" {UnitGuide.Packs(_k).Count - packs.Count} more to find", 17, Ui.Dim); more.SizeFlagsVertical = SizeFlags.ShrinkCenter; more.MouseFilter = MouseFilterEnum.Pass; more.TooltipText = "Fights hand them out, and so does every drill you solve."; _chips.AddChild(more); } Yours(); Space(v, 8); _note.AddThemeConstantOverride("line_spacing", 0); v.AddChild(_note);
         Space(v, 8); v.AddChild(_rules); Space(v, 10); _keep = Ui.Btn("Keep a copy", Keep, 17); v.AddChild(new HBoxContainer().With(Ui.Btn("Read its rules", () => PackagePicker.Read(this, _pack), 17), _keep));
-        Row(); var go = Go("Try it in the lab", X(10), Across(2)); _under = go.Under; Choose(packs[0]); Face(_picked is { } was && was != _k ? was : Closest());
+        Row(); var go = Go("Try it in the lab", X(10), Across(2)); _under = go.Under; Choose(_keys.Select(q => q.P).FirstOrDefault(p => p.Name == _chosen) ?? packs[0]); Face(_picked is { } was && was != _k ? was : Closest());
     }
 
     static Control Key(string cap) { var p = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore }; var box = Ui.Box(new(1, 1, 1, .07f), 0, 2, MenuParts.Steel); box.ContentMarginLeft = box.ContentMarginRight = 9; box.ContentMarginTop = 1; box.ContentMarginBottom = 2; p.AddThemeStyleboxOverride("panel", box); return p.With(Ui.Label(cap, 18, Colors.White)); }
@@ -31,7 +31,7 @@ public partial class GuideUnit : GuidePage
     int? Wins(UnitKind k) => _run != null ? _run.Wins(k) : Strengths.Of(_k, k)?.All.Wins;
     void Measure()
     {
-        _run?.Cancel(); _run = null; _seen = -1; _changed = Changed; if (_changed || _pack.Name != Packages.Usual(_k, false)?.Name)
+        _run?.Cancel(); _run = null; _seen = -1; _changed = Changed; if (_changed || Own(_pack) || _pack.Name != Packages.Usual(_k, false)?.Name)
         {
             _run = new(_k, _pack, Profile.Tuning); Going.RemoveAll(t => t.IsCompleted); Going.Add(_run.Work);
             // The game may be closed at any moment. Nothing of ours may still be running while the engine is taken apart.
@@ -49,11 +49,23 @@ public partial class GuideUnit : GuidePage
 
     // ------------------------------------------------------------------ packages
 
+    readonly HFlowContainer _chips = new(); Label? _yours; static string? _chosen;
+    void Chip(Package x) { var b = Ui.Btn(x.Name, () => Choose(x), 17); _chips.AddChild(b); _keys.Add((b, x)); }
+    /// <summary>The player's own packages for this unit, the newest ones, after those of the game.</summary>
+    void Yours()
+    {
+        foreach (var x in UnitGuide.Yours(_k, Profile.Mine).TakeLast(3)) if (!_keys.Any(q => ReferenceEquals(q.P, x))) { if (_yours == null) { _yours = Ui.Label(" Yours", 17, Ui.Dim); _yours.SizeFlagsVertical = SizeFlags.ShrinkCenter; _chips.AddChild(_yours); } Chip(x); }
+    }
+    static bool Own(Package p) => Profile.Mine.Any(q => ReferenceEquals(q, p));
     void Choose(Package p)
     {
-        _pack = p; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; _rules.Show(p); bool had = Profile.Mine.Any(q => q.Name == p.Name); _keep.Text = "Keep a copy"; _keep.Disabled = false; _keep.TooltipText = had ? "You already have one with this name. The copy gets a new one." : "Puts it among your own packages, to use or change."; Measure(); foreach (var (_, face, _) in _tiles) face.QueueRedraw(); Under();
+        _pack = p; _chosen = p.Name; foreach (var (b, x) in _keys) { MenuParts.Stand(b, x == p, false); b.AddThemeColorOverride("font_color", x == p ? Ui.Accent : Ui.Text); } _note.Text = p.Note; _rules.Show(p); _keep.Text = Own(p) ? "Change it" : "Keep a copy"; _keep.TooltipText = Own(p) ? "Opens it among your packages." : "Puts it among your own packages, to use or change."; Measure(); foreach (var (_, face, _) in _tiles) face.QueueRedraw(); Under();
     }
-    void Keep() { var c = _pack.Clone(); c.Name = PackageEditor.FreeName(_pack.Name); Profile.Mine.Add(c); Profile.Save(); _keep.Text = $"Kept as “{c.Name}”"; _keep.Disabled = true; Say($"“{c.Name}” is among your own packages now. F4 opens them."); }
+    void Keep()
+    {
+        if (Own(_pack)) { string name = _pack.Name; GuideScreen.Toggle(); PackagesScreen.Open(name); return; }
+        var c = _pack.Clone(); c.Name = PackageEditor.FreeName(_pack.Name); Profile.Mine.Add(c); Profile.Save(); Yours(); Choose(c); Say($"“{c.Name}” is yours now. Change it, come back, and see what that did to its results.");
+    }
 
     // ------------------------------------------------------------------ against the others
 
