@@ -34,7 +34,7 @@ public partial class ListenSheet : VBoxContainer
     readonly List<Item> _all = new(); readonly Label _now = Ui.Label("", 18), _where = Ui.Label("", 17, Ui.Dim), _count = Ui.Label("", 18, Ui.Dim); int _on = -1; string _note = "";
     /// <summary>The ten seconds of battle: what the fight sounds like, worked out on the side, and what the player would hear on top of it.</summary>
     System.Threading.Tasks.Task<List<BattleMix.Moment>>? _making; double _t = -1; int _next; readonly Queue<(float At, Action Do)> _extra = new();
-    const float Wide = 292, Tall = 30, Who = 104;
+    const float Wide = 292, Tall = 30, Who = 112;
     public static Sheet Open() => new("Listen", new ListenSheet());
 
     public override void _Ready()
@@ -52,7 +52,9 @@ public partial class ListenSheet : VBoxContainer
             string name = GuideWords.Name(g.Key); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 2); var who = Ui.Label(name, 17); who.CustomMinimumSize = new(Who, 0); d.AddChild(row.With(who)); foreach (var s in g) { bool told = s.Name.StartsWith("go"); Add(row, s.Name, "Squads answer", $"{name}, {(told ? "sent off" : "picked")}", () => One(s), told ? "Sent off" : "Picked"); }
         }
         Head(d, "Orders"); foreach (var s in Synth.List.Where(s => s.On == SoundGroup.Orders && Speaker(s.Name) == null)) Add(d, s.Name, "Orders", s.Says, () => One(s));
-        var e = Col(); Head(e, "Package calls"); foreach (var (name, p) in Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).Select(p => (p.Name, P: (Package?)p)).Append(("Manual", null))) Add(e, "call-" + name.ToLowerInvariant().Replace(' ', '-'), "Package calls", name, () => Calls.Show(p));
+        void Call(VBoxContainer v, string name, Package? p) => Add(v, "call-" + name.ToLowerInvariant().Replace(' ', '-'), "Package calls", name, () => Calls.Show(p));
+        var known = Packages.Starter().Append(Packages.Guard()).Append(Packages.LongLeash()).Append(Packages.TimidKite()).ToList(); Head(d, "More package calls"); foreach (var p in Shelf.Shipped().Where(p => known.All(k => k.Name != p.Name))) Call(d, p.Name, p);
+        var e = Col(); Head(e, "Package calls"); foreach (var p in known) Call(e, p.Name, p); Call(e, "Manual", null);
         _where.Text = $"Your marks are kept in {SoundMarks.File}. When you are done, just say \"read my marks\"."; AddChild(new Hairline(Ui.Line)); AddChild(new HBoxContainer { CustomMinimumSize = new(0, 28) }.With(_now.Fill(), _count)); AddChild(_where);
         Sfx.Listen(true); Music.Quiet = true; TreeExiting += () => { Sfx.Listen(false); Music.Listen(null); Music.Quiet = false; }; _making = System.Threading.Tasks.Task.Run(BattleMix.Make); Show_();
     }
