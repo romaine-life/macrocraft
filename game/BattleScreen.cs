@@ -50,12 +50,11 @@ public partial class BattleScreen : Node3D
 
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     public virtual void Retry() => Main.I.Fight(Sc, true);
-    /// <summary>The fight after this one, once this one has been won from the start.</summary>
-    public Scenario? Next { get { var all = ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All; int at = all.ToList().FindIndex(x => x.Id == Sc.Id); return at >= 0 && at + 1 < all.Count && World.Winner == 0 && TookOverAt == null ? all[at + 1] : null; } }
-    /// <summary>The last fight of the campaign has just been won, so there is nothing after it.</summary>
-    public bool WonLast => World.Winner == 0 && TookOverAt == null && Campaign.All.Count > 0 && Campaign.All[^1].Id == Sc.Id;
+    /// <summary>Once this fight has been won from the start: the one after it in its list, or that it was the last.</summary>
+    (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : at + 1 < all.Count ? (all[at + 1], false) : (null, true); } }
+    public Scenario? Next => After.Next; public bool WonLast => After.Last;
     /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
-    public void GoOn() { if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.ShowMenu(); else Retry(); }
+    public void GoOn() { if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else Retry(); }
     /// <summary>Whether another try starts with the packages of the last one. Not where the start is chosen somewhere else.</summary>
     public virtual bool Remembers => !Sc.FullBase;
     bool Running => Started && !Paused && !Covered;
@@ -111,7 +110,7 @@ public partial class BattleScreen : Node3D
     protected virtual void BeforeStep() { }
     protected virtual void End()
     {
-        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
+        bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); if (!won && Sc.Lesson != "") Story.Advice = Sc.Lesson; Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
         if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
         Settle(); _hud.ShowEnd(won);
     }

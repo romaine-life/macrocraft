@@ -18,7 +18,7 @@ public partial class BriefPanel : MarginContainer
     public override void _Ready()
     {
         // To the right, because squads start on the left.
-        this.Full(); MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("margin_right", (int)Grid.Edge); AddThemeConstantOverride("margin_top", 90); foreach (var p in new[] { _full, _small }) { p.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; p.SizeFlagsVertical = SizeFlags.ShrinkBegin; AddChild(p); }
+        this.Full(); MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("margin_right", (int)Grid.Edge); AddThemeConstantOverride("margin_top", _b.Waves.Any && _b.World.GoalText() != "" ? 120 : 90); /* Clear of the lines under the balance bar. */ foreach (var p in new[] { _full, _small }) { p.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; p.SizeFlagsVertical = SizeFlags.ShrinkBegin; AddChild(p); }
         var v = Column(12); v.With(Ui.Label(_b.Sc.Title, 34), Ui.Label(_b.Sc.Brief, 19, null, true)); if (_advice) v.AddChild(Advice(19)); else if (_tip != "") v.AddChild(Ui.Label(_tip, 17, Ui.Dim, true));
         if (_b.Sc.CanEdit) v.AddChild(Ui.Btn("Edit packages and pick your keys (F4)", PackagesScreen.Toggle, 18)); v.AddChild(Ui.Btn("Start (Space)", _b.Begin, 22)); _full.AddChild(v);
         var s = Column(4); s.AddChild(_advice ? Advice(21) : Ui.Label(_tip, 19, null, true)); _small.AddChild(s); _small.MouseFilter = s.MouseFilter = MouseFilterEnum.Ignore; Tick(0);

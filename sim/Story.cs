@@ -15,6 +15,8 @@ public sealed class SquadStory
 public sealed class Story
 {
     public List<string> Lines = new(); public List<SquadStory> Squads = new(); public int TurnedAt, Lost, Killed; public bool Won;
+    /// <summary>What to try next. The result card says it, and the next try repeats it beside the fight.</summary>
+    public string? Advice;
 
     sealed class Track
     {

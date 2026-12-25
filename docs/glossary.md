@@ -55,3 +55,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Patrol**: going back and forth between two places, attacking on the way.
 - **Reach**: how far a unit's weapon goes, measured from the edge of one unit to the edge of the other, like every distance in a rule.
 - **Table**: the painted ground a fight is played on, with its light: meadow, snow, desert or dusk. Looks only.
+- **Wave**: enemies who turn up together, at most three seconds apart. The bar at the top counts the ones still to come as stripes, and the line under it says which wave this is.
+- **Advice**: what the result card says to try next. The next try repeats it in amber beside the fight.

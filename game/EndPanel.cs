@@ -16,7 +16,7 @@ public partial class EndPanel : PanelContainer
         string? note = _b.TookOverAt is { } t ? (_won ? $"You took over at {Hud.Clock(t)}, so this one was practice. Now win it from the start." : $"You took over at {Hud.Clock(t)}. The way out may have been earlier.") : !_won && _b.Sc.Lesson != "" ? _b.Sc.Lesson : null; if (note != null) v.With(new HSeparator(), Ui.Label(note, 18, Ui.Dim, true));
         if (_b.Handed) v.AddChild(Ui.Label($"New package: {_b.Sc.Given[0].Name}", 24, Ui.Accent));
         // Enter does whatever comes first here, and the retry key works in either case.
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.WonLast ? "Back to the menu (Enter)" : "Next fight (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.WonLast ? "Leave (Enter)" : "Next fight (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20));
         row.With( Ui.Btn(_won ? "Watch replay" : "See where it turned", () => { if (_won) _b.StartReplay(0); else { _b.StartReplay(0); _b.GoToTurn(); } }, 20), Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20)); if (!_b.WonLast) row.AddChild(Ui.Btn("Leave", Main.I.Leave, 20)); pad.AddChild(v.With(row));
     }
 
