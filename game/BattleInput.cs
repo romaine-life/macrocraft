@@ -128,19 +128,25 @@ public partial class BattleScreen
         else if (Under(b, 1) is { } foe) { Sel.Clear(); Sel.Add(foe); Kind = null; return; }
         else { if (Replaying) { Sel.Clear(); Follow = 0; } return; }
         if (got.Count == 0) return;
-        Kind = null; if (!shift) Sel.Clear(); else Sel.RemoveWhere(x => World.Get(x) is not { Team: 0 }); Sel.UnionWith(got);
+        Kind = null; if (!shift) Sel.Clear(); else Sel.RemoveWhere(x => World.Get(x) is not { Team: 0 }); Sel.UnionWith(got); Answer(false);
+    }
+    /// <summary>Whoever is selected answers with what he carries. Of several kinds the one there are most of speaks.</summary>
+    /// <param name="told">They have been given an order, and not only been picked.</param>
+    void Answer(bool told)
+    {
+        if (Replaying || Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id) && (Kind == null || u.Kind == Kind)).GroupBy(u => u.Kind).MaxBy(g => g.Count()) is not { } most) return; Sfx.Answer(most.Key, told, most.Count());
     }
 
     /// <summary>For the cards in the selection panel.</summary>
     public void PickUnit(int id, bool shift, bool ctrl)
     {
         var kind = Now.Units.FirstOrDefault(u => u.Id == id).Kind; var same = Now.Units.Where(u => u.Kind == kind && Sel.Contains(u.Id)).Select(u => u.Id).ToList();
-        if (shift) Sel.ExceptWith(ctrl ? same : [id]); else { Sel.Clear(); Sel.UnionWith(ctrl ? same : [id]); } Kind = null;
+        if (shift) Sel.ExceptWith(ctrl ? same : [id]); else { Sel.Clear(); Sel.UnionWith(ctrl ? same : [id]); } Kind = null; if (!shift) Answer(false);
         if (Replaying) { Follow = id; Watching = true; }
     }
     public void PickSquad(int g, bool look, bool add = false)
     {
-        IReadOnlySet<int> ids = g < 0 ? Loose().ToHashSet() : Groups[g]; if (ids.Count == 0) return; if (!add) Sel.Clear(); Sel.UnionWith(ids); Kind = null; Aim = Cursor.None; if (look) CenterOn(ids); if (Replaying && !look) { Watching = false; CenterOn(ids); }
+        IReadOnlySet<int> ids = g < 0 ? Loose().ToHashSet() : Groups[g]; if (ids.Count == 0) return; if (!add) Sel.Clear(); Sel.UnionWith(ids); Kind = null; Aim = Cursor.None; if (look) CenterOn(ids); else Answer(false); if (Replaying && !look) { Watching = false; CenterOn(ids); }
     }
     /// <summary>Soldiers without a squad number: reinforcements, usually.</summary>
     public IEnumerable<int> Loose() => Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier() && !Groups.Any(u.Id)).Select(u => u.Id);
@@ -164,7 +170,7 @@ public partial class BattleScreen
     void Order(OrderKind k, V2 at, int target, bool queue, bool loop = false)
     {
         if (Replaying || Over || Waits()) return; var ids = Own(); if (ids.Length == 0) { Nobody(); return; } if (!Started) Begin(); _acted = true;
-        Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, loop ? Overlay.Patrol : k == OrderKind.Move ? Ui.Good : Ui.Bad); Sfx.Play("order", .6f);
+        Give(new(0, k, ids, at, target, queue, Loop: loop)); Stamp(); if (k is OrderKind.Move or OrderKind.Attack or OrderKind.AttackUnit) View.Ping(at, loop ? Overlay.Patrol : k == OrderKind.Move ? Ui.Good : Ui.Bad); Answer(true);
     }
     void Nobody() { _hud.Say("Nobody is selected."); }
     /// <summary>An order that needs no place: stop or hold.</summary>
@@ -210,8 +216,8 @@ public partial class BattleScreen
             case "stop": Aim = Cursor.None; OrderNow(OrderKind.Idle); break; case "hold": Aim = Cursor.None; OrderNow(OrderKind.Hold); break;
             case "ability": UseAbility(); break;
             case "rules": ShowRules = !ShowRules; break;
-            case "army": Sel.Clear(); Kind = null; Aim = Cursor.None; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); break;
-            case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); break;
+            case "army": Sel.Clear(); Kind = null; Aim = Cursor.None; foreach (var u in Now.Units) if (u.Team == 0 && u.Kind.IsSoldier()) Sel.Add(u.Id); Answer(false); break;
+            case "kind": Kind = KindCycle.Next(Now.Units.Where(u => u.Team == 0 && Sel.Contains(u.Id)).Select(u => u.Kind), Kind, k.ShiftPressed); Answer(false); break;
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
             case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;

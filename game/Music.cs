@@ -11,9 +11,11 @@ public partial class Music : Node
     public static float Volume = .5f;
     static Music? _it;
 
-    sealed class Track { public AudioStreamPlayer P = null!; public float Now, Want, Up = .5f, Down = .8f, Level = 1; }
+    sealed class Track { public AudioStreamPlayer P = null!; public float Now, Want, Up = .5f, Down = .8f, Level = 1; /* Where it begins, in seconds. */ public Func<double> From = () => 0; }
     readonly Track _menu = new() { Up = .35f, Down = .9f }, _battle = new() { Up = .9f, Down = 1.4f }, _room = new() { Up = .3f, Down = .5f }; AudioStreamPlayer _phrase = null!; readonly Dictionary<string, AudioStreamWav> _ready = new();
     readonly System.Collections.Concurrent.ConcurrentQueue<(string Name, AudioStreamWav Sound)> _written = new(); System.Threading.Thread? _writer; AudioStreamSynchronized? _layers;
+    /// <summary>The part of the battle music the next fight begins with. Two further each time: no two fights in a row begin alike, and none with what was playing when the last one ended.</summary>
+    int _part = new Random().Next(Score.Begins.Length);
     float _busy, _hard, _heat, _best0, _hush, _since, _dip, _dipFor; readonly Queue<(float T, float S)> _strength = new(); float _clock; readonly float[] _layer = new float[2];
 
     /// <summary>How hard the fight is right now, from 0 to 1.</summary>
@@ -21,23 +23,41 @@ public partial class Music : Node
 
     public override void _Ready()
     {
-        _it = this; ProcessMode = ProcessModeEnum.Always; AudioStreamPlayer New() { var p = new AudioStreamPlayer { VolumeDb = -80 }; AddChild(p); return p; }
-        _menu.P = New(); _battle.P = New(); _room.P = New(); _phrase = New();
-        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready. Handing 20 MB over to the mixer is done there too: it would cost a frame.
+        _it = this; ProcessMode = ProcessModeEnum.Always; AudioStreamPlayer New() { var p = new AudioStreamPlayer { VolumeDb = -80, Bus = "Music" }; AddChild(p); return p; }
+        _battle.From = () => { double at = Score.Begins[_part]; _part = (_part + 2) % Score.Begins.Length; return at; }; _menu.P = New(); _battle.P = New(); _room.P = New(); _phrase = New(); _try = New();
+        // Writing a few minutes of music takes a moment, so it is done on the side and each piece starts when it is ready. Handing 50 MB over to the mixer is done there too: it would cost a frame.
         Score.Stop = false; _writer = new(() =>
         {
             foreach (var p in Score.All())
             {
-                if (Score.Stop) return; var d = new byte[p.L.Length * 4]; for (int i = 0; i < p.L.Length; i++) { short l = (short)(p.L[i] * 32767), r = (short)(p.R[i] * 32767); int o = i * 4; d[o] = (byte)l; d[o + 1] = (byte)(l >> 8); d[o + 2] = (byte)r; d[o + 3] = (byte)(r >> 8); }
-                _written.Enqueue((p.Name, new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = p.L.Length }));
+                // Three minutes of battle music in three layers would take 100 MB. It has next to nothing above 8 kHz, so half as many samples hold it just as well.
+                if (Score.Stop) return; bool half = p.Name.StartsWith("battle"); float[] left = half ? Halved(p.L) : p.L, right = half ? Halved(p.R) : p.R; var d = new byte[left.Length * 4]; for (int i = 0; i < left.Length; i++) { short l = (short)(left[i] * 32767), r = (short)(right[i] * 32767); int o = i * 4; d[o] = (byte)l; d[o + 1] = (byte)(l >> 8); d[o + 2] = (byte)r; d[o + 3] = (byte)(r >> 8); }
+                _written.Enqueue((p.Name, new() { Data = d, Format = AudioStreamWav.FormatEnum.Format16Bits, Stereo = true, MixRate = half ? Score.Hz / 2 : Score.Hz, LoopMode = p.Loops ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled, LoopBegin = 0, LoopEnd = left.Length }));
             }
         }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "music" }; _writer.Start();
     }
+    /// <summary>A loop with every second sample left out, after taking away what fewer samples cannot hold.</summary>
+    static float[] Halved(float[] x) { int n = x.Length; float At(int i) => x[(i + n) % n]; var r = new float[n / 2]; for (int i = 0; i < r.Length; i++) { int j = i * 2; r[i] = .5f * x[j] + .28125f * (At(j - 1) + At(j + 1)) - .03125f * (At(j - 3) + At(j + 3)); } return r; }
     public override void _ExitTree()
     {
         Score.Stop = true; _writer?.Join(1500); if (_it == this) _it = null;
         // The mixer lets go of a sound a moment after it is stopped, and there is no next frame to do it in. Fight sounds still ringing are let go here too.
-        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase }) p.Stream = null; _ready.Clear(); _written.Clear(); _layers = null;
+        foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase, _try }) p.Stop(); Sfx.Hush(); OS.DelayMsec(120); foreach (var p in new[] { _menu.P, _battle.P, _room.P, _phrase, _try }) p.Stream = null; _ready.Clear(); _written.Clear(); _layers = null;
+    }
+
+    // ------------------------------------------------------------------ the Listen page
+
+    /// <summary>Set while a page is open on which single sounds are listened to: no music behind them.</summary>
+    public static bool Quiet;
+    /// <summary>Every piece by itself, under the name a player would give it.</summary>
+    public static IEnumerable<(string Id, string Says)> Pieces { get { yield return ("menu", "Menu"); for (int i = 0; i < Score.Begins.Length; i++) yield return ("battle" + (i + 1), "Battle, part " + (i + 1)); yield return ("won", "A win"); yield return ("lost", "A loss"); yield return ("room", "The room around the table"); } }
+    AudioStreamPlayer _try = null!; double _tryLeft;
+    /// <summary>Plays one piece from its start, a part of the battle with drums and brass. "mix" is the battle as it goes on under a fight. Null stops it.</summary>
+    public static void Listen(string? piece)
+    {
+        if (_it is not { } m) return; m._try.Stop(); m._tryLeft = 0; if (piece == null) return; bool battle = piece == "mix" || piece.StartsWith("battle"); AudioStream? s = null;
+        if (!battle) s = m._ready.GetValueOrDefault(piece); else if (m._layers != null) { var all = new AudioStreamSynchronized { StreamCount = 3 }; for (int i = 0; i < 3; i++) all.SetSyncStream(i, m._ready["battle" + (i + 1)]); s = all; } if (s == null) return;
+        double from = !battle || piece == "mix" ? 0 : Score.Begins[piece[^1] - '1']; m._try.Stream = s; m._try.VolumeDb = Mathf.LinearToDb(MathF.Max(1e-4f, piece == "room" ? Sfx.Volume : Volume * (piece is "won" or "lost" ? 1.25f : 1))); m._try.Play((float)from); m._tryLeft = battle ? Score.Begins[1] : 40;
     }
 
     void Take()
@@ -51,12 +71,15 @@ public partial class Music : Node
     {
         if (_it is not { } m) return; float n = 0; foreach (var e in f.Events) n += e.Kind switch { EvKind.Hit => 1, EvKind.Shot or EvKind.Melee or EvKind.Blocked => .5f, EvKind.ShellLanded or EvKind.Blast or EvKind.Hooked => 3, EvKind.Death => 5, _ => 0 };
         // It steps back while a horn is up, so nothing covers the horn, and comes in hard with the charge.
-        foreach (var e in f.Events) if (e.Kind == EvKind.HornRaised) m._dipFor = 1.1f; else if (e.Kind == EvKind.HornBlown) { n += 60; m._hard = MathF.Max(m._hard, .8f); }
+        foreach (var e in f.Events) if (e.Kind == EvKind.HornRaised) StepBack(1.1f); else if (e.Kind == EvKind.HornBlown) { n += 60; m._hard = MathF.Max(m._hard, .8f); }
         const float dt = World.Dt; m._clock += dt; m._busy += (n / dt - m._busy) * dt / 1.4f; m._best0 = MathF.Max(m._best0, f.Strength0);
         // Hard means outnumbered, or losing a lot quickly. A walkover stays calm however loud it is.
         m._strength.Enqueue((m._clock, f.Strength0)); while (m._strength.Count > 0 && m._clock - m._strength.Peek().T > 4) m._strength.Dequeue(); float lost = m._best0 > 0 ? MathF.Max(0, m._strength.Peek().S - f.Strength0) / m._best0 : 0, share = f.Strength0 + f.Strength1 > 0 ? f.Strength0 / (f.Strength0 + f.Strength1) : .5f;
         m._hard += (Math.Clamp((.62f - share) * 2.4f + lost * 1.8f, 0, 1) - m._hard) * dt / 1.2f; m._since = 0;
     }
+
+    /// <summary>Something wants to be heard for so many seconds: a horn, a warning, a call.</summary>
+    public static void StepBack(float secs) { if (_it is { } m) m._dipFor = MathF.Max(m._dipFor, secs); }
 
     /// <returns>False if there is no phrase to play yet, so something else should.</returns>
     public static bool Phrase(bool won)
@@ -73,6 +96,7 @@ public partial class Music : Node
         float want = (1 - MathF.Exp(-_busy / 26)) * (.45f + .55f * _hard); _heat = Mathf.MoveToward(_heat, want, dt * (want > _heat ? .55f : .13f));
         bool fight = b is { Over: false }, last = b is { LastBlow: true }, talk = b is { Told: true };
         _battle.Want = !fight ? 0 : !b!.Started ? .55f : b.Paused ? .4f : 1; _menu.Want = fight || last ? 0 : talk ? (_hush > 0 ? 0 : .45f) : Main.I.Current is LabScreen ? .55f : 1; _room.Want = fight && b!.Started ? .5f : 1;
+        if (Quiet) _menu.Want = _battle.Want = _room.Want = 0; if (_tryLeft > 0 && (_tryLeft -= d) <= 0) _try.Stop();
         // The last blow and the phrase after it need silence around them.
         if (last || _hush > 5 && b is { Over: true }) _battle.Now = Mathf.MoveToward(_battle.Now, 0, dt * (last ? 6 : 2));
         _dipFor = MathF.Max(0, _dipFor - dt); _dip = Mathf.MoveToward(_dip, _dipFor > 0 ? 1 : 0, dt * (_dipFor > 0 ? 12 : .9f)); Fade(_menu, dt, Volume); Fade(_battle, dt, Volume * (1 - .6f * _dip)); Fade(_room, dt, Sfx.Volume);
@@ -82,6 +106,6 @@ public partial class Music : Node
     static void Fade(Track t, float dt, float volume)
     {
         if (t.P.Stream == null) return; t.Now = Mathf.MoveToward(t.Now, t.Want, dt * (t.Want > t.Now ? t.Up : t.Down)); float g = t.Now * t.Now * volume * t.Level; bool on = g > .0008f;
-        if (on && !t.P.Playing) t.P.Play(); else if (!on && t.P.Playing && t.Want <= 0) t.P.Stop(); if (on) t.P.VolumeDb = Mathf.LinearToDb(g);
+        if (on && !t.P.Playing) t.P.Play((float)t.From()); else if (!on && t.P.Playing && t.Want <= 0) t.P.Stop(); if (on) t.P.VolumeDb = Mathf.LinearToDb(g);
     }
 }

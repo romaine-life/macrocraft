@@ -14,7 +14,7 @@ public partial class Calls : Node
     /// <summary>On, and the game as a whole is not silent either.</summary>
     public static bool Heard => On && Profile.I.Set.Loud > 0;
     /// <summary>The setting at its highest is still under the quietest warning, and far under a captain's horn.</summary>
-    internal const float Most = .38f; const float HornSide = .8f, DrumSide = .45f, Gone = .03f, Fall = .06f; const int Voices = 3;
+    internal const float Most = .43f; const float HornSide = .8f, DrumSide = .45f, Gone = .03f, Fall = .06f; const int Voices = 3;
 
     sealed class Voice
     {
@@ -28,12 +28,7 @@ public partial class Calls : Node
     public override void _Ready()
     {
         _it = this; ProcessMode = ProcessModeEnum.Always;
-        if (AudioServer.GetBusIndex("Call") < 0)
-        {
-            // Buses are worked out from the last to the first, and one can only listen to those that come after it. So this one goes just before the horns: while a captain's horn or an alarm sounds, calls step back.
-            int at = Math.Max(1, AudioServer.GetBusIndex("Over")); AudioServer.AddBus(at); AudioServer.SetBusName(at, "Call"); AudioServer.SetBusSend(at, "Master"); AudioServer.AddBusEffect(at, new AudioEffectCompressor { Sidechain = "Over", Threshold = -36, Ratio = 1.5f, AttackUs = 3000, ReleaseMs = 260 });
-        }
-        for (int i = 0; i < Voices; i++) { var v = _all[i] = new(); Put(v.Horn, "Call" + i, "Call", v.HornPan); Put(v.Drum, "Beat" + i, "Master", v.DrumPan); }
+        for (int i = 0; i < Voices; i++) { var v = _all[i] = new(); Put(v.Horn, "Call" + i, "Call", v.HornPan); Put(v.Drum, "Beat" + i, "Desk", v.DrumPan); }
         foreach (var s in Synth.Strokes()) (s.Name.StartsWith("stroke") ? _drum : _loose).Add(Wav(s.Data));
     }
     void Put(AudioStreamPlayer p, string bus, string to, AudioEffectPanner pan)
@@ -77,6 +72,10 @@ public partial class Calls : Node
         if (_it is not { } c) return; foreach (var v in c._all) if (v.Going && v.Key != null && (key == null || v.Key == key)) { v.Key = null; if (v.Wav != null) v.Wav.LoopMode = AudioStreamWav.LoopModeEnum.Disabled; if (v.T >= HoldToBorrow<object>.HoldFor) v.Falling = true; c.Note("off", v, ""); }
     }
 
+    /// <summary>A warning that comes while a call has just begun waits for it: each takes about half a second, and of two at once neither is understood. False when it can be given now.</summary>
+    internal static bool First(string warning, float gain) { if (_it is not { } c || c._waited > Patience || !c.Blowing) return false; c._warning = (warning, gain); return true; }
+    const float Patience = .6f; (string Name, float Gain)? _warning; float _waited; bool Blowing => _all.Any(v => v.Going && v.Cut < 0 && v.T < PackageCall.Ends);
+
     // ---------------------------------------------------------------- making it sound
 
     /// <summary>The next voice, moved to the side where the squad is. Whatever was still being blown is cut off.</summary>
@@ -88,7 +87,7 @@ public partial class Calls : Node
     void Start(PackageCall call, Func<float>? side, string? key, float gain, bool stroke = true)
     {
         var v = Take(side); if (stroke) Beat(v, call.Broken, gain); var w = v.Wav = Ready(call); w.LoopMode = key != null && w.LoopEnd > 0 ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
-        v.Key = key; v.T = 0; v.Gain = gain; v.Left = 1; v.Cut = -1; v.Falling = false; v.Going = true; v.Horn.Stream = w; v.Horn.PitchScale = 1; v.Horn.VolumeDb = Db(v); v.Horn.Play(); Note("on", v, call.Key);
+        v.Key = key; v.T = 0; v.Gain = gain; v.Left = 1; v.Cut = -1; v.Falling = false; v.Going = true; v.Horn.Stream = w; v.Horn.PitchScale = 1; v.Horn.VolumeDb = Db(v); v.Horn.Play(); Music.StepBack(.6f); if (stroke) Sfx.StepAside(); Note("on", v, call.Key);
     }
     void Beat(Voice v, bool loose, float gain)
     {
@@ -105,7 +104,7 @@ public partial class Calls : Node
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta; var b = Main.I.Current as BattleScreen; foreach (var v in _all)
+        float dt = (float)delta; var b = Main.I.Current as BattleScreen; if (_warning is { } w && ((_waited += dt) > Patience || !Blowing)) { _warning = null; Sfx.Play(w.Name, w.Gain); } if (_warning == null) _waited = 0; foreach (var v in _all)
         {
             if (!v.Going) continue; v.T += dt; if (v.Cut >= 0 && (v.Cut += dt) > Gone || !v.Horn.Playing) { v.Horn.Stop(); v.Going = false; v.Key = null; continue; } if (v.Cut >= 0) continue;
             // A note never outlives the finger that holds it, whatever became of the key.

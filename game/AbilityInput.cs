@@ -22,7 +22,7 @@ public partial class BattleScreen
         int free = ids.Count(id => World.Get(id) is { } u && (kind == UnitKind.Harpooner ? u.AbilityLeft <= 0 && !u.Helpless : kind == UnitKind.Keg && u.Fuse <= 0 && !World.OnItsWay(u.Order.Kind))) - (_asked.Tick == World.Tick ? _asked.N : 0);
         if (kind == UnitKind.Harpooner && free <= 0) { No("No hook is ready yet."); return; }
         if (!Started) Begin(); if (Running) _asked = (World.Tick, 1 + (_asked.Tick == World.Tick ? _asked.N : 0));
-        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Play("order", .5f);
+        _acted = true; Give(new(0, OrderKind.Ability, ids, at, friend)); Stamp(); if (kind == UnitKind.Keg) View.Ping(at, Ui.Bad); else if (friend != 0 && World.Get(friend) is { } f) View.Ping(f.Pos, Models.Healing); Sfx.Answer(kind.Value, true, 1);
         // One press spends one of them, and how many are left matters most while the next one is being aimed.
         if (ids.Length > 1 && free > 0) _note.Say(kind == UnitKind.Keg ? free == 1 ? "The last keg" : $"{free - 1} more to send" : free == 1 ? "The last hook" : $"{free - 1} more ready");
     }

@@ -86,7 +86,7 @@ public partial class MakerScreen : Control
         if (Modal.Top != null) return; if (FightMaker.Missing(D.Now) is { } no) { Tell(no); Sfx.Play("error"); return; } Remember(); Keep(); Out = FightMaker.Copy(D.Now); MakerBattle.Begin(Out);
     }
     /// <summary>The same fight in the lab, with this page as the way back.</summary>
-    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); return; } Remember(); Keep(); Out = FightMaker.Copy(D.Now); MakerBattle.Deal(Out); Main.I.Show(LabScreen.ForCampaign(Out)); }
+    void Lab() { if (FightMaker.Missing(D.Now) is { } no) { Tell(no); Sfx.Play("error"); return; } Remember(); Keep(); Out = FightMaker.Copy(D.Now); MakerBattle.Deal(Out); Main.I.Show(LabScreen.ForCampaign(Out)); }
     void Remember() { D.Focus = _view.Focus; D.Zoom = _view.ZoomTo; }
 
     public override void _Ready()

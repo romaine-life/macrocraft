@@ -97,7 +97,7 @@ public partial class BattleView
         // Wood flies inward, away from whoever broke through, and the alarm is heard wherever the player is looking.
         for (int i = 0; i < 22; i++) _fx.Chip(at + new Vector3(_fx.R(-.9f, .9f), _fx.R(-.6f, .7f), _fx.R(-.9f, .9f)), -g.Front * _fx.R(-1.5f, 4.5f) + new Vector3(_fx.R(-2.2f, 2.2f), _fx.R(1.5f, 5.5f), _fx.R(-2.2f, 2.2f)), i % 3 == 0 ? new("e2bf8a") : i % 3 == 1 ? new("8a5f38") : new("5a3e26"), _fx.R(.07f, .19f), _fx.R(.6f, 1.1f));
         for (int i = 0; i < 7; i++) _fx.Smoke(g.Door + new Vector3(_fx.R(-.8f, .8f), .2f, _fx.R(-.8f, .8f)), -g.Front * _fx.R(0, 2) + new Vector3(0, _fx.R(.4f, 1.4f), 0), Dust with { A = .5f }, .3f, _fx.R(.9f, 1.4f), _fx.R(.6f, 1));
-        if (near) _shake = MathF.Max(_shake, .55f); if (_loud) Sfx.Play("gate", near ? .95f : .75f, 1, pan * .7f); return seen || !gone;
+        if (near) _shake = MathF.Max(_shake, .55f); if (_loud) Sfx.Play("gate", near ? .95f : .75f, 1, pan); return seen || !gone;
     }
     /// <summary>The gate an enemy has just reached.</summary>
     GateView? GateBy(UnitView v) { if (v.F.Team != 1) return null; var p = new V2(v.At.X, v.At.Z); GateView? g = null; foreach (var x in _gates) if (x.Off(p) < 1.6f && (g == null || x.Off(p) < g.Off(p))) g = x; return g; }

@@ -230,7 +230,7 @@ public partial class BasePanel : Control
         _b.Rec.Pack(); /* a whole game is long, and its recording should not be */ Visible = !_b.Replaying; if (_b.Replaying) { Stop(); CardUp = InfoUp = false; return; } Settle(); Aim(); DrawCard(); DrawPlan(); Watch(); _planBox.Visible = !_b.Over; if (_planBox.Size != _planBox.GetCombinedMinimumSize()) _planBox.ResetSize(); _marks.QueueRedraw(); if (!Full) return;
         // New soldiers join the squad the plan sorted them into, and new buildings join the base's number.
         foreach (var u in W.Units) if (u.Team == 0 && (u.Squad > 0 || u.S.Building && u.Kind != UnitKind.Tower) && _placed.Add(u.Id)) _b.Groups.Add(u.S.Building ? 5 : u.Squad, [u.Id]);
-        bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("alert"); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
+        bool hit = W.UnderAttack(0); if (hit && !_danger && Live && !_b.OnScreen(W.Bases[0].Danger)) { _b.Alert = W.Bases[0].Danger; _b.Say($"Your base is under attack. {Cap("alert")} to look.", 4); Sfx.Play("besieged", .85f); } _danger = hit; _seen.Visible = !_b.Over; if (Live) News();
     }
 
     /// <summary>Why minerals are lying about, once they have been for a moment.</summary>
@@ -238,7 +238,7 @@ public partial class BasePanel : Control
     void Watch()
     {
         var now = Live && _b.Started ? W.Unspent(0) : Slack.None; if (now != _slack || W.Tick < _slackAt) { _slack = now; _slackAt = W.Tick; } var was = Lazy; Lazy = _slack == Slack.None || W.Tick - _slackAt >= 1.5f * World.Rate ? _slack : Lazy;
-        if (Lazy != Slack.None && (was == Slack.None && W.Tick - _rang > 5 * World.Rate || W.Tick - _rang > 25 * World.Rate || W.Tick < _rang)) { _rang = W.Tick; Sfx.Play("alert"); } _purse.QueueRedraw();
+        if (Lazy != Slack.None && (was == Slack.None && W.Tick - _rang > 5 * World.Rate || W.Tick - _rang > 25 * World.Rate || W.Tick < _rang)) { _rang = W.Tick; Sfx.Play("notice", .6f); } _purse.QueueRedraw();
     }
     /// <summary>What is wrong and which key puts it right.</summary>
     string Trouble() => Lazy switch
@@ -279,14 +279,14 @@ public partial class BasePanel : Control
     void News()
     {
         // Taking over a replay swaps the whole world, and what was finished long ago is no news.
-        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); _led.Clear(); _found.Clear(); _ending.Clear(); _ending.UnionWith(W.Finales()); while (Found() != null) { } } string? s = null;
-        foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) s = "A depot has run out of minerals. Its workers move to the nearest patch."; }
+        bool quiet = !ReferenceEquals(_known, W); _known = W; if (quiet) { _up.Clear(); _empty.Clear(); _led.Clear(); _found.Clear(); _ending.Clear(); _ending.UnionWith(W.Finales()); while (Found() != null) { } } string? s = null; bool bad = false;
+        foreach (var u in W.Units) if (u.Team == 0 && u.S.Building && u.Ready) { if (_up.Add(u.Id)) s = $"{u.S.Name} finished."; if (u.Kind == UnitKind.Depot && MineralsNear(u) < 1 && W.MineralNodes.Any(m => V2.Distance(m, u.Pos) < 10) && _empty.Add(u.Id)) (s, bad) = ("A depot has run out of minerals. Its workers move to the nearest patch.", true); }
         // An enemy captain has come into view. What a flag means is said once for each, and after that it is up to the player to look.
-        foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("alert"); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
-        if (W.Bases[0].Refused is { Tick: > 0 } no && no.Tick != _refused) { _refused = no.Tick; s = no.Kind == UnitKind.Tower ? "The tower can't go up there: a depot of theirs is close by, or the place is taken. The money is back." : $"There is no room for the {no.Kind.ToString().ToLowerInvariant()} after all. The money is back."; }
-        if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play("mend", 2); return; }
-        if (!quiet && Full && Ending() is { } end) { _b.Say(end, 6); Sfx.Play("alert"); return; }
-        if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("mend", 2); }
+        foreach (var h in W.Horns) if (h.Team == 1 && W.Get(h.Captain) is { } c && W.Sees(0, c) && _led.Add(c.Id) && !quiet) { _b.Say(_flags.Add(h.Flag) ? $"A captain leads them. His flag is the {Flags.Name(h.Flag).ToLowerInvariant()}: he {Flags.Says(h.Flag).Split(": ")[1]}" : "Another captain leads them. Look at his flag.", 5); Sfx.Play("notice", .9f); if (!_b.OnScreen(c.Pos)) _b.Alert = c.Pos; return; }
+        if (W.Bases[0].Refused is { Tick: > 0 } no && no.Tick != _refused) { _refused = no.Tick; bad = true; s = no.Kind == UnitKind.Tower ? "The tower can't go up there: a depot of theirs is close by, or the place is taken. The money is back." : $"There is no room for the {no.Kind.ToString().ToLowerInvariant()} after all. The money is back."; }
+        if (W.Bases[0].Doctrine.HasValue != _learned) { _learned = !_learned; if (W.Bases[0].Doctrine is { } d) s = $"{PlanText.Name(d)} learned. {PlanText.Help(d, W.T)}"; } if (W.Units.Any(u => u.Team == 0 && u.Scouting) != _looking) { _looking = !_looking; if (_looking) s ??= "A worker sets out to look at their base."; } if (s != null && !quiet) { _b.Say(s, 3.2f); Sfx.Play(bad ? "badnews" : "built"); return; }
+        if (!quiet && Full && Ending() is { } end) { _b.Say(end, 6); Sfx.Play("notice", .9f); return; }
+        if (!quiet && Full && Found() is { } about) { _b.Say(about, 5); Sfx.Play("notice", .6f); }
     }
     /// <summary>What the plan in charge does about an early attack, or what would help if it does nothing.</summary>
     string Ready() { const string help = "A tower and a few rifles at home would help."; return !W.Bases[0].PlanOn || W.Bases[0].Plan is not { } p ? help : PlanText.Answer(p) ?? "Your plan has no answer to that. " + help; }

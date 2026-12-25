@@ -1,5 +1,9 @@
 namespace Macrocraft.Sim;
 
+/// <summary>What a call is blown on. It tells the job before the first note is over: a field horn for packages that keep their distance, a bugle for those that close in,
+/// a reed for those that hold their ground or keep to a place, and a whistle for those about a tool: kegs, hooks, beams, fields and the charge.</summary>
+public enum Pipe { Horn, Bugle, Reed, Whistle }
+
 /// <summary>
 /// The call that goes with a package: up to three notes on a small field horn, made from what the package does (<see cref="PackageSign"/>), so that a switch
 /// can be heard without looking. A call that falls steps back, one that rises closes in, one that turns goes round, one steady note stands, and manual breaks off.
@@ -23,8 +27,9 @@ public sealed record PackageCall
     public bool Apart { get; init; }
     /// <summary>The low horn: 0 is silent, 1 blows from the start, 2 comes in late, for a squad that seldom goes home or only from far away.</summary>
     public int Place { get; init; }
+    public Pipe On { get; init; }
     /// <summary>Two calls with the same key sound the same.</summary>
-    public string Key => (Broken ? "x" : Apart ? "a" : "") + (Place > 0 ? "p" + Place : "") + string.Join('.', Notes);
+    public string Key => (On switch { Pipe.Bugle => "b", Pipe.Reed => "r", Pipe.Whistle => "w", _ => "" }) + (Broken ? "x" : Apart ? "a" : "") + (Place > 0 ? "p" + Place : "") + string.Join('.', Notes);
 
     /// <summary>When each note starts and how long it lasts, in seconds.</summary>
     public (float At, float Len)[] Beats
@@ -42,7 +47,7 @@ public sealed record PackageCall
         var s = PackageSign.Of(p); if (p == null || s.Main <= Sign.Nothing) return new() { Notes = [A4, D5], Broken = true };
         // A package about a place moves like any other, over the low horn.
         var way = s.Main != Sign.Place ? s.Main : s.Around ? Sign.Around : s.In > 0 ? Sign.In : s.Back > 0 ? Sign.Back : Sign.Stands;
-        return new() { Notes = Tune(p, s, way), Apart = s.Apart, Place = s.Place == 1 && Seldom(p) ? 2 : s.Place };
+        return new() { Notes = Tune(p, s, way), Apart = s.Apart, Place = s.Place == 1 && Seldom(p) ? 2 : s.Place, On = s.Main == Sign.Place ? Pipe.Reed : way switch { Sign.In => Pipe.Bugle, Sign.Stands => Pipe.Reed, Sign.Keg or Sign.Hook or Sign.Beam or Sign.Field or Sign.Horn => Pipe.Whistle, _ => Pipe.Horn } };
     }
 
     static int[] Tune(Package p, PackageSign s, Sign way)

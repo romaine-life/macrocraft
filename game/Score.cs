@@ -128,7 +128,7 @@ public static class Score
 
     static readonly int[] Dm = [2, 5, 9], Bb = [10, 2, 5], F = [5, 9, 0], C = [0, 4, 7], Gm = [7, 10, 2], BbM = [10, 2, 5, 9], Asus = [9, 2, 4], A = [9, 1, 4], D = [2, 6, 9];
 
-    public static IEnumerable<Piece> All() { yield return TableRoom(); yield return Menu(); foreach (var p in Battle()) yield return p; yield return Won(); yield return Lost(); }
+    public static IEnumerable<Piece> All() { yield return TableRoom(); yield return Menu(); yield return Pulse(); yield return Drums(); yield return BrassLayer(); yield return Won(); yield return Lost(); }
 
     /// <summary>The menu: slow strings, a horn tune that climbs by step, and a few plucked notes. The second half leaves the tune out.</summary>
     static Piece Menu()
@@ -157,46 +157,84 @@ public static class Score
         return r.Done("menu", .085f, bar, chords) with { Tune = tune.Select(x => (x.B * bar + x.T * beat, x.Len * beat, x.N)).ToArray() };
     }
 
+    // ------------------------------------------------------------------ the battle
+
+    const double BattleBeat = 60 / 104.0, BattleBar = BattleBeat * 4; const int PartBars = 16;
+    /// <summary>One part of the battle music: eight chords of two bars each, how the low strings run, where the drums and the brass land, and a tune of its own.</summary>
+    /// <param name="Run">The steps of the low strings over two bars, in eighths. 15 is the third above the octave.</param>
+    /// <param name="Lean">The eighths they lean on.</param>
+    /// <param name="Beats">The big drum: which eighths of a bar, and how hard.</param>
+    /// <param name="Taps">The small drums between them.</param>
+    /// <param name="Holds">The brass: from which beat of two bars, for how many beats, how loud.</param>
+    sealed record Part((int[] Name, float Root, float[] Mid)[] Chords, int[][] Run, int[] Lean, (int I, float G)[] Beats, int[] Taps, (double T, double Len, float G)[] Holds, (int B, double T, double Len, float N)[] Tune);
+    static readonly (int[], float, float[]) dm = (Dm, 38, [53, 57, 62]), dm2 = (Dm, 38, [50, 53, 57]), bb = (Bb, 34, [50, 53, 58]), c = (C, 36, [52, 55, 60]), gm = (Gm, 43, [50, 55, 58]), a = (A, 33, [49, 52, 57]), f = (F, 41, [53, 57, 60]);
+
     /// <summary>
-    /// The battle, in three layers of the same length that are always playing together: a pulse, then drums, then brass.
-    /// The game fades the upper two in as the fight gets harder.
+    /// Five parts, three minutes and five seconds in all. Each ends on a chord that leads into the next, the last one into the first, and every fight begins with another one
+    /// (<see cref="Music"/>): the march with the tune of the menu; a long line that climbs; a dark one with half the drums; a rise in three steps; and short calls that answer each other.
     /// </summary>
-    static IEnumerable<Piece> Battle()
+    static readonly Part[] Parts =
+    [
+        new([dm, dm2, bb, c, dm, dm2, gm, a], [[0, 0, 7, 0, 12, 0, 15, 12], [0, 0, 7, 12, 15, 12, 7, 0]], [0, 3, 6], [(0, 1), (3, .72f), (6, .82f)], [2, 5, 7], [(0, 1.35, 1), (1.5, 1.35, .8f), (3, .8, .9f), (4, 3.2, 1)],
+            [(0, 0, 1.5, 57), (0, 1.5, 1.5, 62), (0, 3, 1, 64), (1, 0, 4, 65), (2, 0, 1.5, 65), (2, 1.5, 1.5, 64), (2, 3, 1, 62), (3, 0, 4, 57), (4, 0, 1.5, 58), (4, 1.5, 1.5, 62), (4, 3, 1, 65), (5, 0, 4, 70), (6, 0, 1.5, 67), (6, 1.5, 1.5, 64), (6, 3, 1, 62), (7, 0, 4, 60),
+             (8, 0, 1.5, 57), (8, 1.5, 1.5, 62), (8, 3, 1, 64), (9, 0, 4, 65), (10, 0, 1.5, 69), (10, 1.5, 1.5, 67), (10, 3, 1, 65), (11, 0, 4, 62), (12, 0, 1.5, 62), (12, 1.5, 1.5, 67), (12, 3, 1, 69), (13, 0, 4, 70), (14, 0, 1.5, 69), (14, 1.5, 1.5, 67), (14, 3, 1, 64), (15, 0, 4, 61)]),
+        new([dm, f, c, gm, bb, f, gm, a], [[0, 7, 12, 7, 15, 7, 12, 7], [0, 7, 12, 15, 12, 7, 12, 7]], [0, 4], [(0, 1), (4, .7f), (7, .45f)], [2, 6], [(0, 3.4, 1), (4, 1.35, .8f), (5.5, 1.35, .8f), (7, .8, .9f)],
+            [(0, 0, 3, 69), (0, 3, 1, 67), (1, 0, 4, 65), (2, 0, 3, 69), (2, 3, 1, 72), (3, 0, 4, 69), (4, 0, 3, 67), (4, 3, 1, 64), (5, 0, 4, 60), (6, 0, 3, 62), (6, 3, 1, 67), (7, 0, 4, 70), (8, 0, 3, 70), (8, 3, 1, 69), (9, 0, 4, 65), (10, 0, 3, 69), (10, 3, 1, 67), (11, 0, 4, 60),
+             (12, 0, 2, 62), (12, 2, 2, 67), (13, 0, 4, 70), (14, 0, 2, 69), (14, 2, 2, 64), (15, 0, 4, 61)]),
+        new([dm2, gm, dm2, a, bb, gm, a, a], [[0, 0, 0, 7, 0, 0, 7, 0], [0, 0, 0, 7, 12, 7, 0, 0]], [0, 3, 6], [(0, 1), (5, .55f)], [3, 7], [(0, 6.4, .95f), (7, .8, .7f)],
+            [(0, 0, 4, 57), (1, 0, 3, 62), (1, 3, 1, 60), (2, 0, 4, 58), (3, 0, 3, 62), (3, 3, 1, 60), (4, 0, 4, 57), (5, 0, 4, 65), (6, 0, 4, 64), (7, 0, 4, 61), (8, 0, 4, 62), (9, 0, 2, 65), (9, 2, 2, 58), (10, 0, 4, 55), (11, 0, 2, 58), (11, 2, 2, 62), (12, 0, 4, 57), (13, 0, 2, 61), (13, 2, 2, 64), (14, 0, 4, 69), (15, 0, 4, 61)]),
+        new([bb, c, dm, dm2, bb, c, a, dm], [[0, 7, 12, 15, 12, 7, 12, 15], [12, 7, 0, 7, 12, 15, 12, 7]], [0, 3, 6], [(0, 1), (3, .8f), (4, .5f), (6, .85f)], [1, 5, 7], [(0, 1.85, 1), (2, 1.85, .85f), (4, 1.85, .95f), (6, 1.85, 1)],
+            [(0, 0, 1.5, 58), (0, 1.5, 2.5, 65), (1, 0, 4, 62), (2, 0, 1.5, 60), (2, 1.5, 2.5, 67), (3, 0, 4, 64), (4, 0, 1.5, 62), (4, 1.5, 2.5, 69), (5, 0, 4, 65), (6, 0, 1.5, 69), (6, 1.5, 1.5, 67), (6, 3, 1, 65), (7, 0, 4, 62), (8, 0, 1.5, 62), (8, 1.5, 2.5, 70), (9, 0, 4, 65), (10, 0, 1.5, 64), (10, 1.5, 2.5, 72), (11, 0, 4, 67),
+             (12, 0, 1.5, 69), (12, 1.5, 1.5, 67), (12, 3, 1, 64), (13, 0, 4, 61), (14, 0, 1.5, 65), (14, 1.5, 1.5, 64), (14, 3, 1, 61), (15, 0, 4, 62)]),
+        new([gm, dm, bb, f, gm, dm2, a, dm], [[0, 12, 7, 12, 0, 12, 7, 15], [0, 12, 7, 12, 15, 12, 7, 0]], [0, 3, 6], [(0, 1), (2, .5f), (3, .72f), (6, .82f)], [4, 5, 7], [(0, .8, 1), (1.5, .8, .9f), (3, .8, .9f), (4, .8, 1), (5.5, .8, .9f), (6.5, 1.3, 1)],
+            [(0, 0, .5, 62), (0, .5, .5, 62), (0, 1, 2, 67), (0, 3, 1, 70), (1, 0, 3, 67), (2, 0, .5, 62), (2, .5, .5, 62), (2, 1, 2, 65), (2, 3, 1, 69), (3, 0, 3, 65), (4, 0, .5, 65), (4, .5, .5, 65), (4, 1, 2, 70), (4, 3, 1, 69), (5, 0, 3, 65), (6, 0, .5, 60), (6, .5, .5, 60), (6, 1, 2, 65), (6, 3, 1, 69), (7, 0, 3, 72),
+             (8, 0, .5, 62), (8, .5, .5, 62), (8, 1, 2, 70), (8, 3, 1, 69), (9, 0, 3, 67), (10, 0, .5, 62), (10, .5, .5, 62), (10, 1, 2, 69), (10, 3, 1, 67), (11, 0, 3, 65), (12, 0, .5, 64), (12, .5, .5, 64), (12, 1, 2, 69), (12, 3, 1, 67), (13, 0, 3, 64), (14, 0, 1.5, 65), (14, 1.5, 1.5, 64), (14, 3, 1, 61), (15, 0, 4, 62)]),
+    ];
+    /// <summary>When each part of the battle music begins, in seconds.</summary>
+    public static double[] Begins => [.. Enumerable.Range(0, Parts.Length).Select(i => i * PartBars * BattleBar)];
+    static int[][] BattleChords() => [.. Parts.SelectMany(p => Enumerable.Range(0, PartBars).Select(b => p.Chords[b / 2].Name))];
+    static IEnumerable<(Part P, int B, double At)> Bars() => Parts.SelectMany((p, i) => Enumerable.Range(0, PartBars).Select(b => (p, b, (i * PartBars + b) * BattleBar)));
+
+    // The battle has three layers of the same length that are always playing together: a pulse, then drums, then brass. The game fades the upper two in as the fight gets harder.
+
+    /// <summary>Low strings that push forward without being loud. Chord notes only, so the harmony is clear even when this plays alone.</summary>
+    static Piece Pulse()
     {
-        const double beat = 60 / 104.0, bar = beat * 4, half = beat / 2; const int bars = 16; double secs = bar * bars;
-        int[][] names = [Dm, Dm, Bb, C, Dm, Dm, Gm, A]; float[] root = [38, 38, 34, 36, 38, 38, 43, 33]; float[][] mid = [[53, 57, 62], [50, 53, 57], [50, 53, 58], [52, 55, 60], [53, 57, 62], [50, 53, 57], [50, 55, 58], [49, 52, 57]]; var chords = Enumerable.Range(0, bars).Select(b => names[b / 2]).ToArray();
-
-        // Low strings in threes across the beat (3+3+2), which pushes forward without being loud.
-        var p = new Reel(secs, true, 21); // Chord notes only, so the harmony is clear even when this plays alone.
-        int[][] shape = [[0, 0, 7, 0, 12, 0, 15, 12], [0, 0, 7, 12, 15, 12, 7, 0]];
-        for (int b = 0; b < bars; b++)
+        const double beat = BattleBeat, bar = BattleBar, half = beat / 2; var p = new Reel(Parts.Length * PartBars * bar, true, 21);
+        foreach (var (part, b, at) in Bars())
         {
-            float o = root[b / 2] + (root[b / 2] < 38 ? 12 : 0); bool major = names[b / 2] == Bb || names[b / 2] == C || names[b / 2] == A; for (int i = 0; i < 8; i++) { bool strong = i is 0 or 3 or 6; int step = shape[b % 2][i]; if (step == 15 && major) step = 16; p.Bow(b * bar + i * half + p.Rand(-.004f, .004f), half * .42, o + step, strong ? .26f : .16f, strong ? 0 : (i % 2 == 0 ? .35f : -.35f), .012f, .09f, strong ? .7f : .45f, .3f); }
-            if (b % 2 == 0) { p.Bow(b * bar, bar * 2 - .15, root[b / 2], .07f, 0, .5f, .7f, .5f, .3f); foreach (float n in mid[b / 2]) p.Bow(b * bar, bar * 2 - .15, n, .05f, (n - 57) / 9, .7f, .8f, .25f, .6f); } if (b % 4 == 0) p.Drum(b * bar, .16f, 100, 54, 3.6f, .2f, 0, .5f);
+            var (name, root, mid) = part.Chords[b / 2]; float o = root + (root < 38 ? 12 : 0); bool major = (name[1] - name[0] + 12) % 12 == 4; var run = part.Run[b % 2];
+            for (int i = 0; i < 8; i++) { bool strong = part.Lean.Contains(i); int step = run[i]; if (step == 15 && major) step = 16; p.Bow(at + i * half + p.Rand(-.004f, .004f), half * .42, o + step, strong ? .26f : .16f, strong ? 0 : (i % 2 == 0 ? .35f : -.35f), .012f, .09f, strong ? .7f : .45f, .3f); }
+            if (b % 2 == 0) { p.Bow(at, bar * 2 - .15, root, .07f, 0, .5f, .7f, .5f, .3f); foreach (float n in mid) p.Bow(at, bar * 2 - .15, n, .05f, (n - 57) / 9, .7f, .8f, .25f, .6f); } if (b % 4 == 0) p.Drum(at, .16f, 100, 54, 3.6f, .2f, 0, .5f);
         }
-        yield return p.Done("battle1", .06f, bar, chords, .22f);
-
-        var d = new Reel(secs, true, 22);
-        for (int b = 0; b < bars; b++)
+        return p.Done("battle1", .06f, bar, BattleChords(), .22f);
+    }
+    static Piece Drums()
+    {
+        const double beat = BattleBeat, bar = BattleBar, half = beat / 2; var d = new Reel(Parts.Length * PartBars * bar, true, 22);
+        foreach (var (part, b, at) in Bars())
         {
-            bool turn = b % 4 == 3; foreach (var (i, g) in new[] { (0, 1f), (3, .72f), (6, .82f) }) d.Drum(b * bar + i * half, .48f * g, 128, 64, 6.5f, .75f, i == 0 ? 0 : i == 3 ? -.25f : .25f);
-            foreach (int i in new[] { 2, 5, 7 }) d.Drum(b * bar + i * half + d.Rand(-.005f, .005f), .19f, 240, 150, 12, 1f, i == 5 ? .5f : -.5f, .25f);
-            if (turn) for (int i = 0; i < 6; i++) d.Drum(b * bar + (5 + i * .5) * half, .16f + .05f * i, 250 - i * 14, 150 - i * 8, 10, .9f, -.5f + i * .2f, .3f);
-            for (int i = 0; i < 16; i++) d.Tick(b * bar + i * half / 2 + d.Rand(-.003f, .003f), (i % 4 == 2 ? .17f : .09f) * d.Rand(.8f, 1.15f), i % 2 == 0 ? .35f : -.35f, i % 4 == 2 ? 42 : 85);
+            bool turn = b % 4 == 3; foreach (var (i, g) in part.Beats) d.Drum(at + i * half, .48f * g, 128, 64, 6.5f, .75f, i == 0 ? 0 : i % 2 == 1 ? -.25f : .25f);
+            foreach (int i in part.Taps) d.Drum(at + i * half + d.Rand(-.005f, .005f), .19f, 240, 150, 12, 1f, i == 5 ? .5f : -.5f, .25f);
+            if (turn) for (int i = 0; i < 6; i++) d.Drum(at + (5 + i * .5) * half, .16f + .05f * i, 250 - i * 14, 150 - i * 8, 10, .9f, -.5f + i * .2f, .3f);
+            for (int i = 0; i < 16; i++) d.Tick(at + i * half / 2 + d.Rand(-.003f, .003f), (i % 4 == 2 ? .17f : .09f) * d.Rand(.8f, 1.15f), i % 2 == 0 ? .35f : -.35f, i % 4 == 2 ? 42 : 85);
         }
-        yield return d.Done("battle2", .075f, bar, chords, .22f);
-
-        // Brass holds the chord and leans on the threes; the horn plays the menu's tune, squared up for marching.
-        var h = new Reel(secs, true, 23);
-        for (int k = 0; k < 8; k++)
+        return d.Done("battle2", .075f, bar, BattleChords(), .22f);
+    }
+    /// <summary>Brass holds the chord and leans on the beats of its part; a horn plays the tune.</summary>
+    static Piece BrassLayer()
+    {
+        const double beat = BattleBeat, bar = BattleBar; var h = new Reel(Parts.Length * PartBars * bar, true, 23); var tune = new List<(double, double, float)>();
+        for (int q = 0; q < Parts.Length; q++)
         {
-            double at = k * 2 * bar; float low = root[k] + (root[k] < 36 ? 12 : 0); foreach (float n in mid[k]) h.Bow(at, bar * 2 - .1, n + 12, .05f, n % 2 == 0 ? .6f : -.6f, .35f, .5f, .6f, .4f);
-            foreach (var (t, len, g) in new[] { (0.0, 1.35, 1f), (1.5, 1.35, .8f), (3.0, .8, .9f), (4.0, 3.2, 1f) }) foreach (float n in new[] { low, low + 7, low + 12 }) h.Horn(at + t * beat, len * beat, n, .125f * g, n == low ? 0 : n > low + 9 ? .3f : -.3f, .035f, .16f, .85f, .4f);
+            double from = q * PartBars * bar; for (int k = 0; k < PartBars / 2; k++)
+            {
+                double at = from + k * 2 * bar; var (_, root, mid) = Parts[q].Chords[k]; float low = root + (root < 36 ? 12 : 0); foreach (float n in mid) h.Bow(at, bar * 2 - .1, n + 12, .05f, n % 2 == 0 ? .6f : -.6f, .35f, .5f, .6f, .4f);
+                foreach (var (t, len, g) in Parts[q].Holds) foreach (float n in new[] { low, low + 7, low + 12 }) h.Horn(at + t * beat, len * beat, n, .125f * g, n == low ? 0 : n > low + 9 ? .3f : -.3f, .035f, .16f, .85f, .4f);
+            }
+            foreach (var (b, t, len, n) in Parts[q].Tune) { h.Horn(from + b * bar + t * beat, len * beat * .92, n, n < 65 ? .47f : .43f, -.1f, .035f, .14f, n < 65 ? .3f : .62f, .35f); /* Low notes are blown softer, or their own octave would cover them. */ tune.Add((from + b * bar + t * beat, len * beat, n)); }
         }
-        (int B, double T, double Len, float N)[] tune = [(0, 0, 1.5, 57), (0, 1.5, 1.5, 62), (0, 3, 1, 64), (1, 0, 4, 65), (2, 0, 1.5, 65), (2, 1.5, 1.5, 64), (2, 3, 1, 62), (3, 0, 4, 57), (4, 0, 1.5, 58), (4, 1.5, 1.5, 62), (4, 3, 1, 65), (5, 0, 4, 70), (6, 0, 1.5, 67), (6, 1.5, 1.5, 64), (6, 3, 1, 62), (7, 0, 4, 60),
-            (8, 0, 1.5, 57), (8, 1.5, 1.5, 62), (8, 3, 1, 64), (9, 0, 4, 65), (10, 0, 1.5, 69), (10, 1.5, 1.5, 67), (10, 3, 1, 65), (11, 0, 4, 62), (12, 0, 1.5, 62), (12, 1.5, 1.5, 67), (12, 3, 1, 69), (13, 0, 4, 70), (14, 0, 1.5, 69), (14, 1.5, 1.5, 67), (14, 3, 1, 64), (15, 0, 4, 61)];
-        foreach (var (b, t, len, n) in tune) h.Horn(b * bar + t * beat, len * beat * .92, n, .42f, -.1f, .035f, .14f, .7f, .35f);
-        yield return h.Done("battle3", .075f, bar, chords, .26f) with { Tune = tune.Select(x => (x.B * bar + x.T * beat, x.Len * beat, x.N)).ToArray() };
+        return h.Done("battle3", .075f, bar, BattleChords(), .26f) with { Tune = [.. tune] };
     }
 
     /// <summary>The tune's first four notes, turned to the major and arriving.</summary>

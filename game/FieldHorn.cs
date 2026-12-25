@@ -23,8 +23,8 @@ public static class FieldHorn
             double best = 1e9; for (int n = Hz * 45 / 1000; n <= Hz * 66 / 1000; n++) { double off = Math.Max(Cents(pitch[^1], n), c.Place > 0 ? Cents(low, n) : 0); if (off < best - 1e-9) { best = off; round = n; } }
             pitch[^1] = Whole(pitch[^1], round); if (c.Place > 0) low = Whole(low, round);
         }
-        var d = new float[(int)((end + .036f) * Hz)]; Horn(d, beats, pitch, stop, end, .30f, 3000, c.Apart, 7);
-        if (c.Place > 0) { float at = c.Place == 1 ? PackageCall.First : PackageCall.Late; Horn(d, [(at, PackageCall.Ends - at)], [low], stop, end, .25f, 2100, false, 9); }
+        var d = new float[(int)((end + .036f) * Hz)]; Horn(d, beats, pitch, stop, end, .30f, c.On, c.Apart, 7);
+        if (c.Place > 0) { float at = c.Place == 1 ? PackageCall.First : PackageCall.Late; Horn(d, [(at, PackageCall.Ends - at)], [low], stop, end, .25f, null, false, 9); }
         Near(d);
         int w = Hz / 10; double sum = 0, most = 0; for (int i = 0; i < d.Length; i++) { sum += d[i] * (double)d[i]; if (i >= w) sum -= d[i - w] * (double)d[i - w]; most = Math.Max(most, sum); } float g = Level / (float)Math.Sqrt(most / w); for (int i = 0; i < d.Length; i++) d[i] *= g;
         for (int i = 1; i < k; i++) Tap(d, beats[i].At, i == k - 1 ? .20f : .14f, 20 + i); int fade = (int)(.004f * Hz); for (int i = 0; i < fade; i++) d[^(i + 1)] *= i / (float)fade;
@@ -34,15 +34,15 @@ public static class FieldHorn
     static double Cents(double f, int n) => Math.Abs(1200 * Math.Log2(Whole(f, n) / f));
 
     /// <summary>One horn, blown without a break through all its notes. Each is tongued: a short dip, a small slide up into the pitch, a bright start that settles.</summary>
-    static void Horn(float[] d, (float At, float Len)[] notes, double[] pitch, float stop, float end, float gain, float bright, bool apart, int seed)
+    static void Horn(float[] d, (float At, float Len)[] notes, double[] pitch, float stop, float end, float gain, Pipe? on, bool apart, int seed)
     {
         const int block = 32; var r = new Random(seed); double ph = 0; float air = 0; Span<float> now = stackalloc float[24], step = stackalloc float[24]; int from = (int)(notes[0].At * Hz), last = Math.Min(d.Length, (int)(end * Hz)), n = 0;
         for (int i = from; i < last; i++)
         {
             float t = i / (float)Hz; while (n + 1 < notes.Length && t >= notes[n + 1].At) n++; float x = t - notes[n].At; double f = pitch[n] * (1 - .02f * (1 - Ease(x / .024f)));
-            if ((i - from) % block == 0) { float b = Breath(t + block / (float)Hz, notes, stop, end, apart); for (int k = 0; k < now.Length; k++) step[k] = (Part(k + 1, f, b, bright) - now[k]) / block; }
+            if ((i - from) % block == 0) { float b = Breath(t + block / (float)Hz, notes, stop, end, apart); for (int k = 0; k < now.Length; k++) step[k] = (Part(k + 1, f, b, on) - now[k]) / block; }
             ph += Math.Tau * f / Hz; double c = Math.Cos(ph) * 2, s0 = 0, s1 = Math.Sin(ph), sum = 0; for (int k = 0; k < now.Length; k++) { now[k] += step[k]; sum += s1 * now[k]; double q = c * s1 - s0; s0 = s1; s1 = q; }
-            air += ((float)r.NextDouble() * 2 - 1 - air) * .22f; d[i] += ((float)sum + air * .22f * (1 - Ease(x / .05f)) * Ease(x / .006f)) * gain;
+            air += ((float)r.NextDouble() * 2 - 1 - air) * .22f; d[i] += ((float)sum + air * (on == Pipe.Whistle ? .5f : .22f) * (1 - Ease(x / .05f)) * Ease(x / .006f)) * gain;
         }
     }
     /// <summary>How hard the horn is blown at a moment, from 0 to 1. Nothing moves any more 80 ms into a note, so the last one can go round.</summary>
@@ -54,9 +54,20 @@ public static class FieldHorn
         return t <= stop ? b : b * (1 - Ease((t - stop) / (end - stop)));
     }
     /// <summary>How strong one overtone is. Harder blowing brings out the high ones, and the bell carries what lies round 1300 Hz.</summary>
-    static float Part(int k, double f, float b, float bright)
+    /// <param name="on">Null for the low horn under a call.</param>
+    static float Part(int k, double f, float b, Pipe? on)
     {
-        double at = f * k; if (at > 9000 || b <= 0) return 0; double cut = bright * (.16 + b * b), far = Math.Log2(at / 1300) / .75; return b * (float)(Math.Exp(-(at - f) / cut) / Math.Sqrt(k) * (.6 + .9 * Math.Exp(-far * far)));
+        double at = f * k; if (at > 9000 || b <= 0) return 0; double hard = .16 + b * b; double Near(double hz, double wide) { double far = Math.Log2(at / hz) / wide; return Math.Exp(-far * far); }
+        return b * (float)(on switch
+        {
+            Pipe.Bugle => Math.Exp(-(at - f) / (4600 * hard)) / Math.Pow(k, .42) * (.6 + 1.15 * Near(2200, .75)),
+            // A reed has its odd overtones, and hardly any of the even ones.
+            Pipe.Reed => Math.Exp(-(at - f) / (4200 * hard)) / Math.Sqrt(k) * (k % 2 == 0 ? .22 : 1) * (.6 + 1.1 * Near(1900, .8)),
+            // A whistle is almost one pure tone; blown this hard the octave and the fifth above it come along.
+            Pipe.Whistle => k switch { 1 => 1.1, 2 => .75, 3 => .42, 4 => .3, 5 => .1, _ => 0 },
+            Pipe.Horn => Math.Exp(-(at - f) / (3300 * hard)) / Math.Sqrt(k) * (.6 + .9 * Near(1300, .75)),
+            _ => Math.Exp(-(at - f) / (2100 * hard)) / Math.Sqrt(k) * (.6 + .9 * Near(1300, .75)),
+        });
     }
     /// <summary>The ground and a wall close by answer a moment later. Without that a horn sounds as if it were blown inside your head.</summary>
     static void Near(float[] d) { var dry = (float[])d.Clone(); foreach (var (late, g) in new[] { (577, .20f), (957, .14f), (1513, .09f) }) for (int i = late; i < d.Length; i++) d[i] += dry[i - late] * g; }

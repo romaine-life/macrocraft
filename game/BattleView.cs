@@ -8,7 +8,7 @@ public partial class BattleView : Node3D
     public Camera3D Cam = null!; public Vector2 Focus; public float Zoom = 21, ZoomTo = 21;
     readonly Dictionary<int, UnitView> _views = new(); readonly List<Fallen> _fallen = new(); readonly List<(V2 P, Color C, float T)> _pings = new();
     readonly Dictionary<int, UnitFrame> _old = new(), _before = new(); readonly HashSet<int> _live = new(); readonly List<int> _gone = new();
-    float _w, _h, _shake, _shotGain; public HashSet<int> Selected = new(), Preview = new(); public int Hovered; /* How far past the edge of the table the camera may go. */ public float Slack; public bool HoverHostile; public Func<Package?, Color>? PackageTint; Effects _fx = null!; bool _jumped, _loud;
+    float _w, _h, _shake; public HashSet<int> Selected = new(), Preview = new(); public int Hovered; /* How far past the edge of the table the camera may go. */ public float Slack; public bool HoverHostile; public Func<Package?, Color>? PackageTint; Effects _fx = null!; bool _jumped, _loud;
 
     sealed class UnitView
     {
@@ -153,7 +153,7 @@ public partial class BattleView : Node3D
         }
         bool jumped = _jumped; _jumped = false; _gone.Clear(); foreach (int id in _views.Keys) if (!_live.Contains(id)) _gone.Add(id); foreach (int id in _gone) { var v = _views[id]; Lower(v); if (jumped || !(b.Winner >= 0 && !_ended ? Stay(v) : SlipThrough(v))) v.M.Root.QueueFree(); _views.Remove(id); } _ended = b.Winner >= 0;
         Topple(dt); DrawChalk(b.Tick); DrawShells(b, k); DrawAbilities(b, k); DrawCaptains(b, dt); DrawReach(b, real); DrawGates(b, dt); DrawEnding(dt); for (int i = _pings.Count - 1; i >= 0; i--) { var (p, c, t) = _pings[i]; _fx.Flat(Shape.Ring, W(p, .05f), .95f - .75f * t, c with { A = 1 - t * t }, .22f, .5f, 1.6f); _fx.Flat(Shape.Glow, W(p, .05f), .5f, c with { A = .6f * (1 - t) }, 0, 1, 1); t += real / .4f; if (t >= 1) _pings.RemoveAt(i); else _pings[i] = (p, c, t); }
-        _fx.End(dt); _shotGain = MathF.Min(1, _shotGain + dt * 5);
+        _fx.End(dt);
     }
 
     static void Pose(UnitView v, in UnitFrame f, bool moving, float dt)
@@ -187,8 +187,10 @@ public partial class BattleView : Node3D
         }
     }
 
-    bool OnScreen(V2 p, out float pan) { var v = GetViewport().GetVisibleRect(); var q = Screen(p); pan = Math.Clamp(q.X / v.Size.X * 2 - 1, -1, 1) * .7f; return v.Grow(60).HasPoint(q); }
-    void Say(string s, V2 at, float gain, float pitch = 1) { bool near = OnScreen(at, out float pan); Sfx.Play(s, gain * (near ? 1 : .35f), pitch, pan); }
+    bool OnScreen(V2 p, out float pan) { var v = GetViewport().GetVisibleRect(); var q = Screen(p); pan = Math.Clamp(q.X / v.Size.X * 2 - 1, -1, 1); return v.Grow(60).HasPoint(q); }
+    /// <summary>A sound of the fight. What is out of sight is quieter and duller, and the closer the camera the louder everything is.</summary>
+    void Say(string s, V2 at, float gain, float pitch = 1, float late = 0) { bool near = OnScreen(at, out float pan); Sfx.Among(s, gain * Math.Clamp(MathF.Pow(21 / MathF.Max(1, Zoom), .4f), .8f, 1.25f), pitch, pan, near, late); }
+    void Say(in Ev e, UnitKind by, int team, UnitKind from = UnitKind.Rifle, float wide = .4f) { if (FightSound.Of(e.Kind, by, team, from, wide) is { } c) Say(c.Name, e.Kind == EvKind.MendStart ? e.B : e.A, c.Gain, c.Pitch, c.Late); }
 
     public void Play(Frame f, bool sound)
     {
@@ -200,30 +202,30 @@ public partial class BattleView : Node3D
             {
                 _views.TryGetValue(e.Unit, out var v); var a = W(e.A, .82f); var b = W(e.B, .72f); var d = b - a; float len = d.Length(); if (len < .1f) break; d /= len; int team = v?.F.Team ?? 0; var c = team == 0 ? new Color("bfe2ff") : new Color("ffd0a0");
                 a += d * MathF.Min(.85f, len * .4f); _fx.Beam(a, b - d * .25f, c, .045f, .085f, 2.2f); _fx.Glow(a, new("ffdf9e"), .42f, .055f, 2.6f, Shape.Star); if (v != null) v.Kick = 1; _fx.GroundLight(new(a.X, .03f, a.Z), new("ffae5a"), 1.15f, .07f, .5f); if (_fx.R() < .5f) _fx.Smoke(a, d * .6f + new Vector3(0, .5f, 0), new(.5f, .5f, .5f, .22f), .07f, .24f, .45f);
-                if (sound) { Say("shot", e.A, .22f + .2f * _shotGain, team == 0 ? 1 : .88f); _shotGain *= .6f; } break;
+                if (sound) Say(e, v?.F.Kind ?? UnitKind.Rifle, team); break;
             }
             case EvKind.Melee:
             {
                 if (!_views.TryGetValue(e.Unit, out var v)) break; v.Kick = 1; bool heavy = v.F.Kind is UnitKind.Brawler or UnitKind.Shieldbearer; var d = e.B - e.A;
-                _fx.Arc(W(e.A, .75f), MathF.Atan2(d.Y, d.X), new("fff4e0"), v.F.Radius + (heavy ? .75f : .5f), heavy ? 1.1f : .8f, .13f, heavy ? 1.3f : .9f); if (sound) Say(heavy ? "melee" : "slash", e.A, heavy ? .5f : .3f); break;
+                _fx.Arc(W(e.A, .75f), MathF.Atan2(d.Y, d.X), new("fff4e0"), v.F.Radius + (heavy ? .75f : .5f), heavy ? 1.1f : .8f, .13f, heavy ? 1.3f : .9f); if (sound) Say(e, v.F.Kind, v.F.Team); break;
             }
             case EvKind.Hit:
             {
                 if (_views.TryGetValue(e.Unit, out var v)) { v.Flash = 1; if ((e.A - e.B).LengthSquared() > .01f) v.Push = W(e.A - e.B).Normalized(); } var push = v?.Push ?? Vector3.Right; var at = W(e.A, .75f) - push * .2f; _fx.Glow(at, new("fff0d0"), .3f, .08f, 1.8f, Shape.Star);
-                for (int i = 0; i < 2; i++) _fx.Chip(at, push * _fx.R(.5f, 2) + new Vector3(_fx.R(-1, 1), _fx.R(1.5f, 3), _fx.R(-1, 1)), v?.F.Team == 0 ? Ui.Mine : Ui.Theirs, .07f, .35f); break;
+                for (int i = 0; i < 2; i++) _fx.Chip(at, push * _fx.R(.5f, 2) + new Vector3(_fx.R(-1, 1), _fx.R(1.5f, 3), _fx.R(-1, 1)), v?.F.Team == 0 ? Ui.Mine : Ui.Theirs, .07f, .35f); if (sound && v != null && _views.TryGetValue(e.Other, out var from)) Say(e, v.F.Kind, v.F.Team, from.F.Kind); break;
             }
             case EvKind.Blocked:
             {
                 var d = e.B - e.A; if (d.LengthSquared() < .01f) break; var n = d / d.Length(); float r = _views.TryGetValue(e.Unit, out var v) ? v.F.Radius : .5f; var at = W(e.A + n * (r + .1f), .8f);
-                _fx.Arc(W(e.A, .7f), MathF.Atan2(d.Y, d.X), new("a8dcff"), r + .3f, .75f, .16f, 1.7f); _fx.Glow(at, new("d8f0ff"), .32f, .08f, 2, Shape.Star); for (int i = 0; i < 2; i++) _fx.Chip(at, W(n) * _fx.R(1, 3) + new Vector3(_fx.R(-1.5f, 1.5f), _fx.R(1, 3), _fx.R(-1.5f, 1.5f)), new("ffe7a0"), .045f, .3f); if (sound) Say("block", e.A, .32f); break;
+                _fx.Arc(W(e.A, .7f), MathF.Atan2(d.Y, d.X), new("a8dcff"), r + .3f, .75f, .16f, 1.7f); _fx.Glow(at, new("d8f0ff"), .32f, .08f, 2, Shape.Star); for (int i = 0; i < 2; i++) _fx.Chip(at, W(n) * _fx.R(1, 3) + new Vector3(_fx.R(-1.5f, 1.5f), _fx.R(1, 3), _fx.R(-1.5f, 1.5f)), new("ffe7a0"), .045f, .3f); if (sound) Say(e, UnitKind.Shieldbearer, 0); break;
             }
             case EvKind.ShellFired:
             {
                 if (_views.TryGetValue(e.Unit, out var v)) v.Kick = 1.5f; var d = W(e.B - e.A).Normalized(); var at = W(e.A, 1.15f) + d * .5f; _fx.Glow(at, Fire, .85f, .1f, 2.6f, Shape.Star); _fx.GroundLight(new(at.X, .03f, at.Z), new("ffa04a"), 1.7f, .1f, .45f); _fx.Smoke(W(e.A, .1f), -d * 1.2f, Dust with { A = .4f }, .25f, .7f, .6f);
-                for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.42f, .4f, .38f, .45f), .16f, .5f, _fx.R(.6f, 1.1f)); if (sound) Say("lob", e.A, .55f); break;
+                for (int i = 0; i < 4; i++) _fx.Smoke(at, d * _fx.R(.5f, 2.5f) + new Vector3(_fx.R(-.6f, .6f), _fx.R(.5f, 1.8f), _fx.R(-.6f, .6f)), new(.42f, .4f, .38f, .45f), .16f, .5f, _fx.R(.6f, 1.1f)); if (sound) Say(e, UnitKind.Lobber, v?.F.Team ?? 0); break;
             }
-            case EvKind.Mined: if (OnScreen(e.A, out _)) { for (int i = 0; i < 3; i++) _fx.Chip(W(e.A, .5f), new(_fx.R(-1.5f, 1.5f), _fx.R(1.5f, 3), _fx.R(-1.5f, 1.5f)), new("58d6dc"), .07f, .5f); if (sound) Say("mine", e.A, .14f); } break;
-            case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say("boom", e.A, .75f); break;
+            case EvKind.Mined: if (OnScreen(e.A, out _)) { for (int i = 0; i < 3; i++) _fx.Chip(W(e.A, .5f), new(_fx.R(-1.5f, 1.5f), _fx.R(1.5f, 3), _fx.R(-1.5f, 1.5f)), new("58d6dc"), .07f, .5f); if (sound) Say(e, UnitKind.Worker, 0); } break;
+            case EvKind.ShellLanded: Explode(e.A, e.Value); if (sound) Say(e, UnitKind.Lobber, 0); break;
             case EvKind.Death:
             {
                 if (!_views.Remove(e.Unit, out var v)) break; if (v.Lead != null) { Lower(v); if (sound && v.M.Root.Visible) Say("flagdown", e.A, .8f); } if (!v.M.Root.Visible && !_deciding) { if (LeavesNothing(v.F.Kind)) v.M.Root.QueueFree(); else Hide(v); break; } v.M.Root.Visible = true; var c = v.F.Team == 0 ? Ui.Mine : Ui.Theirs; bool big = v.F.Kind.IsBuilding();
@@ -233,9 +235,10 @@ public partial class BattleView : Node3D
                 for (int i = 0; i < n; i++) _fx.Chip(chest, new Vector3(_fx.R(-1.6f, 1.6f), _fx.R(1.5f, 4.2f), _fx.R(-1.6f, 1.6f)) + v.Push * _fx.R(1, 4), i % 3 == 0 ? c : i % 3 == 1 ? new("2a2c2f") : new("5a5d60"), _fx.R(.06f, .13f), _fx.R(.5f, 1f));
                 for (int i = 0; i < (big ? 16 : 3); i++) _fx.Smoke(v.At + new Vector3(0, .2f, 0), v.Push * _fx.R(0, 1.5f) + new Vector3(_fx.R(-1, 1), _fx.R(.2f, .8f), _fx.R(-1, 1)), new(.12f, .11f, .1f, .5f), .2f, big ? 1.6f : .55f, big ? 1.4f : .7f);
                 _fx.Glow(chest, new("ffb870"), .55f, .09f, 1.8f, Shape.Star); _fx.Scorch(new(v.At.X, .02f, v.At.Z), v.F.Radius * 1.3f, 5); if (big) Explode(e.A, 2.6f);
-                if (sound) Say("death", e.A, .5f, v.F.Radius > .42f ? .85f : 1.05f); break;
+                if (sound) Say(e, v.F.Kind, v.F.Team, wide: v.F.Radius); break;
             }
         }
+        if (sound) Sfx.Volley();
     }
 
     /// <summary>Something happened where the player's side cannot see: no sound, no light, no shaking. Only marks that would still be there later, and the part of a shot that comes into view.</summary>

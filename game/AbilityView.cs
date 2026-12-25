@@ -82,16 +82,16 @@ public partial class BattleView
         _views.TryGetValue(e.Unit, out var v);
         switch (e.Kind)
         {
-            case EvKind.Blast: if (v != null) v.M.Root.Visible = false; Explode(e.A, e.Value); for (int i = 0; i < 8; i++) _fx.Chip(W(e.A, .4f), new(_fx.R(-6, 6), _fx.R(3, 8), _fx.R(-6, 6)), i % 2 == 0 ? new("a5321f") : new("8a5c36"), _fx.R(.12f, .22f), _fx.R(.6f, 1.1f)); if (sound) Say("boom", e.A, .8f, 1.18f); break;
-            case EvKind.FuseLit: if (sound) Say("fuse", e.A, .5f); break;
-            case EvKind.HookAimed: if (sound) Say("creak", e.A, .45f); break;
-            case EvKind.HookThrown: if (v != null) v.Kick = 1; for (int i = 0; i < 3; i++) _fx.Smoke(W(e.A, .5f), W(e.B - e.A).Normalized() * _fx.R(1, 3), Dust with { A = .4f }, .1f, .35f, .4f); if (sound) Say("throw", e.A, .55f); break;
-            case EvKind.Hooked: if (v != null) { v.Flash = 1; v.Push = W(e.B - e.A).Normalized(); } _fx.Glow(W(e.A, .8f), new("eaf4ff"), .8f, .14f, 2.4f, Shape.Star); _fx.Ring(W(e.A, .06f), new("eaf4ff"), .3f, 1.1f, .2f); if (sound) Say("hooked", e.A, .65f); break;
-            case EvKind.HookMissed: for (int i = 0; i < 5; i++) _fx.Chip(W(e.A, .15f), new(_fx.R(-1.5f, 1.5f), _fx.R(1, 3), _fx.R(-1.5f, 1.5f)), Dust, _fx.R(.05f, .1f), .5f); if (sound) Say("melee", e.A, .2f, 1.4f); break;
-            case EvKind.FieldUp: _fx.Ring(W(e.A, .07f), Models.Violet, e.Value * .2f, e.Value * 1.04f, .35f, .08f, 1.8f); _fx.Light(W(e.A, 1.5f), 2); if (sound) Say("fieldup", e.A, .6f); break;
-            case EvKind.FieldDown: _fx.Ring(W(e.A, .07f), Models.Violet, e.Value, e.Value * .1f, .3f, .05f, 1.2f); if (sound) Say("fielddown", e.A, .5f); break;
-            case EvKind.MendOut: _fx.Ring(W(e.A, .07f), Models.Healing, 1.1f, .15f, .35f, .05f, 1.2f); if (sound) Say("spent", e.A, .3f); break;
-            case EvKind.MendStart: _fx.Glow(W(e.B, .8f), Models.Healing, .55f, .25f, 1.4f); if (sound) Say("mend", e.B, .22f); break;
+            case EvKind.Blast: if (v != null) v.M.Root.Visible = false; Explode(e.A, e.Value); for (int i = 0; i < 8; i++) _fx.Chip(W(e.A, .4f), new(_fx.R(-6, 6), _fx.R(3, 8), _fx.R(-6, 6)), i % 2 == 0 ? new("a5321f") : new("8a5c36"), _fx.R(.12f, .22f), _fx.R(.6f, 1.1f)); if (sound) Say(e, UnitKind.Keg, 0); break;
+            case EvKind.FuseLit: if (sound) Say(e, UnitKind.Keg, 0); break;
+            case EvKind.HookAimed: if (sound) Say(e, UnitKind.Harpooner, 0); break;
+            case EvKind.HookThrown: if (v != null) v.Kick = 1; for (int i = 0; i < 3; i++) _fx.Smoke(W(e.A, .5f), W(e.B - e.A).Normalized() * _fx.R(1, 3), Dust with { A = .4f }, .1f, .35f, .4f); if (sound) Say(e, UnitKind.Harpooner, 0); break;
+            case EvKind.Hooked: if (v != null) { v.Flash = 1; v.Push = W(e.B - e.A).Normalized(); } _fx.Glow(W(e.A, .8f), new("eaf4ff"), .8f, .14f, 2.4f, Shape.Star); _fx.Ring(W(e.A, .06f), new("eaf4ff"), .3f, 1.1f, .2f); if (sound) Say(e, UnitKind.Harpooner, 0); break;
+            case EvKind.HookMissed: for (int i = 0; i < 5; i++) _fx.Chip(W(e.A, .15f), new(_fx.R(-1.5f, 1.5f), _fx.R(1, 3), _fx.R(-1.5f, 1.5f)), Dust, _fx.R(.05f, .1f), .5f); if (sound) Say(e, UnitKind.Harpooner, 0); break;
+            case EvKind.FieldUp: _fx.Ring(W(e.A, .07f), Models.Violet, e.Value * .2f, e.Value * 1.04f, .35f, .08f, 1.8f); _fx.Light(W(e.A, 1.5f), 2); if (sound) Say(e, UnitKind.Jammer, 0); break;
+            case EvKind.FieldDown: _fx.Ring(W(e.A, .07f), Models.Violet, e.Value, e.Value * .1f, .3f, .05f, 1.2f); if (sound) Say(e, UnitKind.Jammer, 0); break;
+            case EvKind.MendOut: _fx.Ring(W(e.A, .07f), Models.Healing, 1.1f, .15f, .35f, .05f, 1.2f); if (sound) Say(e, UnitKind.Medic, 0); break;
+            case EvKind.MendStart: _fx.Glow(W(e.B, .8f), Models.Healing, .55f, .25f, 1.4f); if (sound) Say(e, UnitKind.Medic, 0); break;
         }
     }
 }

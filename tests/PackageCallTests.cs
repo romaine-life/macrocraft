@@ -24,6 +24,16 @@ public class PackageCallTests
         int Rise(float v) => Of(new() { Attack = { new Rule(Act.Chase, new Condition(Cond.Reloading)) { Value = v }, new Rule(Act.Shoot) } }).Notes is var n ? n[^1] - n[0] : 0; Assert.True(Rise(4) < Rise(2) && Rise(2) < Rise(.5f));
     }
 
+    [Fact] public void TheInstrumentTellsTheJobBeforeTheFirstNoteIsOver()
+    {
+        foreach (var p in Everybody)
+        {
+            var s = PackageSign.Of(p); if (s.Main == Sign.Nothing || Of(p).Broken) continue;
+            var on = s.Main switch { Sign.In => Pipe.Bugle, Sign.Stands or Sign.Place => Pipe.Reed, Sign.Back or Sign.Around => Pipe.Horn, _ => Pipe.Whistle }; Assert.True(Of(p).On == on, $"{p.Name} ({s.Main}) is blown on the {Of(p).On}");
+        }
+        Assert.True(Given.Select(p => Of(p).On).Distinct().Count() >= 3, "what the player starts with is blown on fewer than three instruments"); Assert.NotEqual(Of(Packages.Press()).On, Of(Packages.Guard()).On);
+    }
+
     [Fact] public void ManualBreaksOffAndNothingElseDoes()
     {
         var m = Of(null); Assert.True(m.Broken); Assert.True(m.Beats[^1].At + m.Beats[^1].Len < .2f); Assert.True(Of(new()).Broken); foreach (var p in Given) Assert.False(Of(p).Broken, p.Name);
