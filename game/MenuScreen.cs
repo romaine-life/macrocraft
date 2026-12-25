@@ -1,66 +1,187 @@
 using Godot; using Macrocraft.Sim;
 namespace Macrocraft.Game;
 
-/// <summary>Main menu: the campaign down the left, with a battle playing itself out on the table behind it.</summary>
+/// <summary>
+/// The main menu, laid out as a command room: a live fight in the middle, ways to play on the left, the chosen fight on the right,
+/// and the campaign along the bottom. Twelve columns, one for each fight, and everything stands on them.
+/// </summary>
 public partial class MenuScreen : Control
 {
-    World _w = null!; BattleView _view = null!; Frame _a = null!, _b = null!; double _acc; float _over; int _demo; Label _title = null!, _text = null!, _record = null!; Button _go = null!; Scenario _pick = null!; readonly List<(Button B, Scenario S)> _rows = new(); Node3D? _stage;
+    public const float Wide = 1920, Tall = 1080, Edge = 56, Gap = 16, Cell = 136, Bar = 76, Top = 96, Base = 836, BodyTall = Base - 16 - Top;
+    static float X(int col) => Edge + col * (Cell + Gap); static float Across(int cols) => cols * (Cell + Gap) - Gap;
+    static readonly Rect2 Picture = new(X(3), Top, Across(6), BodyTall);
+
+    readonly MenuStage _stage = new(); readonly Control _page = Plain(), _left = Plain(), _base = Plain(); readonly PanelContainer _right = new(); readonly VBoxContainer _words = new();
+    readonly List<(Button B, Control Face, Scenario S, Label[] Words)> _tiles = new(); readonly List<(Button B, Control Face, Action Go)> _doors = new(); readonly List<(Button B, Action Go)> _tools = new();
+    Label _caption = null!, _more = null!; readonly Label _line = Ui.Label("", 17); Button _go = null!; Button? _unlock; Scenario _pick = null!; int _next, _door, _tool = -1; float _no; string _said = ""; MenuScore _score = null!; MenuCover _cover = null!; Modal? _ask; Action? _yes;
+    /// <summary>The fight last gone into from here, so coming back does not lose the player's place.</summary>
+    static string? _was;
+    static Control Plain() => new() { MouseFilter = MouseFilterEnum.Ignore };
 
     /// <summary>A fight opens once the one before it has been won, or straight away if everything is unlocked.</summary>
     public static bool Open(int i) => i == 0 || Profile.I.UnlockAll || Profile.I.Won.Contains(Campaign.All[i].Id) || Profile.I.Won.Contains(Campaign.All[i - 1].Id);
+    static bool Won(Scenario s) => Profile.I.Won.Contains(s.Id);
+    static int Index(Scenario s) { for (int i = 0; i < Campaign.All.Count; i++) if (Campaign.All[i] == s) return i; return 0; }
+    /// <summary>The first fight that is open and not won yet.</summary>
+    static int Next() { for (int i = 0; i < Campaign.All.Count; i++) if (Open(i) && !Won(Campaign.All[i])) return i; return Campaign.All.Count - 1; }
 
     public override void _Ready()
     {
-        this.Full(); Theme = Ui.Theme; Demo();
-        var shade = new TextureRect { Texture = new GradientTexture2D { Width = 256, Height = 4, Gradient = new Gradient { Colors = [Ui.Ink with { A = .97f }, Ui.Ink with { A = .9f }, Ui.Ink with { A = .12f }], Offsets = [0, .42f, .8f] } }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore }; AddChild(shade.Full());
-        var margin = new MarginContainer(); foreach (var m in new[] { "margin_left", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(m, 56); AddChild(margin.Full());
-        var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 36); margin.AddChild(cols);
-        var left = new VBoxContainer { CustomMinimumSize = new(430, 0) }; left.AddThemeConstantOverride("separation", 5); cols.AddChild(left);
-        left.AddChild(Ui.Label("Macrocraft", 62)); left.AddChild(Ui.Label("Write how your army fights. Then be somewhere else.", 18, Ui.Dim)); left.AddChild(new Control { CustomMinimumSize = new(0, 14) });
-        int next = 0; for (int i = 0; i < Campaign.All.Count; i++) if (Open(i)) next = i;
-        for (int i = 0; i < Campaign.All.Count; i++)
+        this.Full(); Theme = Ui.Theme; _next = Next(); var all = Campaign.All; _pick = all.FirstOrDefault(s => s.Id == _was && !Won(s)) ?? all[_next];
+        _stage.Middle = Picture.GetCenter() - new Vector2(0, 30) - new Vector2(Wide, Tall) / 2; // A little high, clear of the words along the bottom.
+        AddChild(_stage); AddChild(_page); _page.SetAnchorsPreset(LayoutPreset.Center); _page.OffsetLeft = -Wide / 2; _page.OffsetRight = Wide / 2; _page.OffsetTop = -Tall / 2; _page.OffsetBottom = Tall / 2;
+        _page.With((_cover = new(_stage)).At(Picture.Position.X, Picture.Position.Y, Picture.Size.X, Picture.Size.Y), new MenuFrame(Picture, Bar, Base).Full(), _left, _right, _base);
+        BuildBar(); BuildDoors(); BuildCampaign(); BuildDetail();
+        _page.With((_caption = Ui.Label("", 18)).At(Picture.Position.X + 24, Picture.End.Y - 70, Picture.Size.X - 48, 26), (_more = Ui.Label("", 17, new("b4bfc7"))).At(Picture.Position.X + 24, Picture.End.Y - 43, Picture.Size.X - 48, 26), (_score = new(_stage)).At(Picture.Position.X, Picture.Position.Y + 8, Picture.Size.X, 36)); Choose(_pick); Arrive();
+    }
+
+    // ------------------------------------------------------------------ building it
+
+    void BuildBar()
+    {
+        var name = Ui.Label("MACROCRAFT", 34); name.AddThemeFontOverride("font", MenuParts.Mark); name.VerticalAlignment = VerticalAlignment.Center;
+        _page.With(name.At(Edge, 0, Across(3), Bar - 2), Ui.Label("A real-time strategy game that needs more hands than you have.", 19, Colors.White).At(Picture.Position.X, 10), Ui.Label("Write rules, and your squads fight by them while you look away.", 18, new("c3ccd3")).At(Picture.Position.X, 37));
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; row.AddThemeConstantOverride("separation", 2); _page.AddChild(row.At(X(12) - Gap - 900 + 12, 0, 900, Bar - 2));
+        if (!Profile.I.UnlockAll && Campaign.All.Count(Won) < Campaign.All.Count - 1) _unlock = Tool("Unlock every fight", "", Unlock, "Open the whole campaign without winning in order.");
+        Tool("Packages", "F4", PackagesScreen.Toggle, "Read and edit your packages."); Tool("Tuning", "F10", TuningPanel.Toggle, "Every number in the game."); Tool("Controls", "F1", () => Main.I.OpenSheet(Sheet.Controls()), "Every key and what it does."); Tool("Settings", "", () => Main.I.OpenSheet(Sheet.Settings()), "Sound, full screen and your own keys."); Tool("Quit", "", Leave, "Your progress is saved.");
+        Button Tool(string name, string key, Action go, string about) { Button b = null!; b = MenuParts.Tool(name, key, go, "", () => _tool >= 0 && _tools[_tool].B == b); Explain(b, () => about); row.AddChild(b); _tools.Add((b, go)); return b; }
+    }
+
+    readonly List<(Button B, Rect2 At)> _keys = new();
+    /// <summary>Puts a key's edges on whole pixels of the window. Otherwise its thin border comes and goes on small screens.</summary>
+    void Crisp(Button b, float x, float y) { _keys.Add((b, new(x, y, b.Size))); Fit(b, _keys[^1].At); }
+    void Fit(Button b, Rect2 r) { float k = MenuParts.Px(this); float On(float v) => MathF.Round(v * k) / k; var a = new Vector2(On(r.Position.X), On(r.Position.Y)); var z = new Vector2(On(r.End.X), On(r.End.Y)); b.CustomMinimumSize = z - a; b.Position = a; b.Size = z - a; }
+    /// <summary>The window has changed size: every thin line has to find its pixels again.</summary>
+    void Refit() { foreach (var (b, at) in _keys) Fit(b, at); foreach (var t in _tiles) t.Face.QueueRedraw(); }
+    public override void _EnterTree() => GetViewport().SizeChanged += Refit;
+    public override void _ExitTree() => GetViewport().SizeChanged -= Refit;
+
+    void BuildDoors()
+    {
+        const float side = 24, name = 38, pad = 6, gap = 8, most = 176; int n = Campaign.All.Count, many = Mode.All.Count; var font = ThemeDB.FallbackFont; float full = Across(3) - side * 2, tall = MathF.Min(most, (BodyTall - many * gap) / (many + 1));
+        // The largest words at which every explanation fits its key, in two lines if that can be done. The campaign takes what is left, so the column always ends level with the picture.
+        int Lines(string help, int size, float wide) => (int)MathF.Round(font.GetMultilineStringSize(help, HorizontalAlignment.Left, wide, size).Y / font.GetHeight(size)); bool Fits(int size, int rows) => Mode.All.Max(m => Lines(m.Help, size, full)) is var need && need <= rows && name + need * font.GetHeight(size) + pad * 2 <= tall;
+        int text = new[] { 2, 3, 9 }.SelectMany(rows => new[] { 18, 17, 16, 15, 14 }.Where(size => (rows > 2 || size > 15) && Fits(size, rows))).Append(14).First();
+        float at = Top; Door("Campaign", "", () => { Turn(0); Choose(Campaign.All[_next]); }, BodyTall - many * (tall + gap), true); foreach (var m in Mode.All) Door(m.Name, m.Help, () => Main.I.Show(m.Open()), tall, false);
+
+        void Door(string title, string help, Action go, float high, bool home)
         {
-            var s = Campaign.All[i]; bool open = Open(i), won = Profile.I.Won.Contains(s.Id);
-            var b = Ui.Btn($"{i + 1}   {s.Title}", () => Pick(s), 20); b.Alignment = HorizontalAlignment.Left; b.Disabled = !open; b.CustomMinimumSize = new(0, 46);
-            if (won) { var tick = Ui.Label("Won", 15, Ui.Good); b.AddChild(tick); tick.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); tick.GrowHorizontal = GrowDirection.Begin; tick.OffsetRight = -14; tick.OffsetLeft = -14; }
-            left.AddChild(b); _rows.Add((b, s));
+            int i = _doors.Count; var (b, face) = MenuParts.Plate(title, go, Across(3), high); _left.AddChild(b); Crisp(b, X(0), at); at += high + gap; _doors.Add((b, face, go)); float top = MathF.Min(18, (tall - name - Math.Max(home ? 2 : 1, Mode.All.Max(m => Lines(m.Help, text, full))) * font.GetHeight(text)) / 2);
+            // Even lines, so no word is left alone on the last one.
+            int rows = home ? 1 : Lines(help, text, full), fit = Math.Max(1, (int)((high - top - name - 6) / font.GetHeight(text))); float wide = full; if (!home) while (rows > 1 && wide > 180 && Lines(help, text, wide - 14) == rows) wide -= 6; if (rows > fit) Explain(b, () => help);
+            var h = Ui.Label(help, text, Ui.Dim.Lightened(.12f), !home); h.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; h.AddThemeConstantOverride("line_spacing", 0); if (!home) h.MaxLinesVisible = fit; face.With(Ui.Label(title, 27).At(side, top), h.At(side, top + name, wide, home ? 26 : high - top - name));
+            face.Draw += () =>
+            {
+                var z = face.Size; bool here = _door == i && _tool < 0, hot = b.IsHovered(); float y = top + name / 2 + 1;
+                if (home)
+                {
+                    // Not lit like the others when chosen: this is where the menu starts, and Fight has to be the first thing seen.
+                    int won = Campaign.All.Count(Won); h.Text = won == n ? $"All {n} fights won. Go back and beat your times." : won == 0 ? $"{n} fights. Each one teaches you something." : $"{won} of {n} won. Next: {Campaign.All[_next].Title}."; face.DrawRect(new(1, 1, 4, z.Y - 2), here ? Ui.Accent : Ui.Line);
+                    void Strip(int from, int to, float at) { float w = (z.X - side * 2 - (to - from - 1) * 4) / (to - from); for (int k = from; k < to; k++) face.DrawRect(new(side + (k - from) * (w + 4), at, w, 4), Won(Campaign.All[k]) ? new("aebbc4") : k == _next ? Ui.Accent : new("37434d")); }
+                    if (n != 12 || z.Y < 300) { Strip(0, n, z.Y - 22); return; }
+                    // With only one or two other ways to play there is room for the three parts of the campaign.
+                    for (int p = 0; p < 3; p++) { var (from, part) = MenuText.Parts[p]; float down = z.Y - 22 - (2 - p) * MathF.Min(88, (z.Y - 150) / 3); Strip(from, from + 4, down); string done = $"{Enumerable.Range(from, 4).Count(k => Won(Campaign.All[k]))} of 4"; face.DrawString(font, new(side, down - 14), part, HorizontalAlignment.Left, -1, 17, new("b4bfc7")); face.DrawString(font, new(z.X - side - MenuParts.Width(font, done, 17), down - 14), done, HorizontalAlignment.Left, -1, 17, Ui.Dim); }
+                    return;
+                }
+                if (here) MenuParts.Cap(face, new(z.X - side, y), "Enter", Ui.Accent); else { var o = new Vector2(z.X - side - 6 + (hot ? 4 : 0), y); face.DrawPolyline([o + new Vector2(-4, -8), o + new Vector2(4, 0), o + new Vector2(-4, 8)], hot ? Ui.Accent : Ui.Quiet, 2, true); }
+            };
         }
-        left.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); var tools = new HBoxContainer(); left.AddChild(tools); foreach (var t in Tools()) tools.AddChild(t);
-        var right = new VBoxContainer { CustomMinimumSize = new(400, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter }; right.AddThemeConstantOverride("separation", 14); cols.AddChild(right);
-        right.With(_title = Ui.Label("", 38), _text = Ui.Label("", 20, null, true), _record = Ui.Label("", 17, Ui.Dim, true), _go = Ui.Btn("Fight", () => Main.I.Fight(_pick), 26)); _go.CustomMinimumSize = new(200, 58); _go.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        Pick(Campaign.All[next]);
     }
 
-    IEnumerable<Button> Tools()
+    void BuildCampaign()
     {
-        if (!Profile.I.UnlockAll && Campaign.All.Count(s => Profile.I.Won.Contains(s.Id)) < Campaign.All.Count - 1) yield return Ui.Btn("Unlock every fight", () => { Profile.I.UnlockAll = true; Profile.Save(); Main.I.ShowMenu(); }, 18, "Open the whole campaign without winning in order.");
-        foreach (var m in Mode.All) yield return Ui.Btn(m.Name, () => Main.I.Show(m.Open()), 18, m.Help);
-        yield return Ui.Btn("Packages", PackagesScreen.Toggle, 18, "Read and edit your packages (F4)."); yield return Ui.Btn("Tuning", TuningPanel.Toggle, 18, "Every number in the game (F10).");
-        yield return Ui.Btn("Controls", () => Main.I.OpenSheet(Sheet.Controls())); yield return Ui.Btn("Settings", () => Main.I.OpenSheet(Sheet.Settings()));
-        yield return Ui.Btn("Quit", () => { Profile.Save(); GetTree().Quit(); });
+        var all = Campaign.All; int n = all.Count; float w = (Across(12) - (n - 1) * Gap) / n; const float y = Base + 48, h = 152; var f = ThemeDB.FallbackFont;
+        if (n == 12) foreach (var (from, name) in MenuText.Parts) { var l = Ui.Label(name, 17, new("b4bfc7")); _base.AddChild(l.At(X(from), Base + 14)); float left = l.GetCombinedMinimumSize().X + 14; _base.AddChild(new Hairline(Ui.Line).At(X(from) + left, Base + 27, Across(4) - left, 2)); }
+        for (int i = 0; i < n; i++)
+        {
+            int k = i; var s = all[i]; var (b, face) = MenuParts.Plate(s.Title, () => { Turn(0); Choose(s); }, w, h); _base.AddChild(b); Crisp(b, Edge + i * (w + Gap), y); b.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left } && _pick == s) Enter(); };
+            Explain(b, () => $"{s.Title}. {MenuText.Hard(s)}" + (Open(k) ? "" : $" Opens when you win “{all[k - 1].Title}”."));
+            var title = Ui.Label(s.Title, 17, null, true); title.AddThemeConstantOverride("line_spacing", -2); var number = Ui.Label($"{i + 1}", 20); face.With(title.At(12, 97, w - 18, 48), number.At(12, 4)); _tiles.Add((b, face, s, [title, number]));
+            face.Draw += () =>
+            {
+                bool on = _pick == s, open = Open(k); MenuParts.Plan(face, new(10, 34, w - 20, 58), s, open || on ? 1 : .55f); var r = new Vector2(w - 12, 19);
+                if (Won(s)) { string t = MenuText.Best(s) is { Length: > 0 } best ? best : "Won"; float wide = MenuParts.Width(f, t, 16); face.DrawString(f, new(r.X - wide, 24), t, HorizontalAlignment.Left, -1, 16, Ui.Text); IconBtn.Paint(face, Glyph.Tick, new(r.X - wide - 12, 18), 5.5f, Ui.Good); }
+                else if (!open) MenuParts.Padlock(face, new(r.X - 5, 17), on ? Ui.Text : Ui.Quiet);
+                else { string t = k == _next ? "Next" : Profile.I.LostTo.Contains(s.Id) ? "Lost" : ""; face.DrawString(f, new(r.X - MenuParts.Width(f, t, 16), 24), t, HorizontalAlignment.Left, -1, 16, k == _next ? Ui.Accent : Ui.Bad); }
+                if (on) face.DrawRect(new(1, -1, w - 2, 4), Ui.Accent);
+            };
+        }
+        _line.HorizontalAlignment = HorizontalAlignment.Center; _base.AddChild(_line.At(X(0), Tall - 38, Across(12), 26)); Say(null);
+    }
+    /// <summary>The line along the bottom: what the mouse is on, or else which keys work here.</summary>
+    void Say(string? s) { _line.Text = s ?? "Arrow keys choose   ·   Enter starts   ·   Esc quits"; _line.AddThemeColorOverride("font_color", s != null ? Ui.Text : MenuParts.Shut); }
+    void Explain(Control c, Func<string> about) { c.MouseEntered += () => Say(about()); c.MouseExited += () => Say(null); }
+
+    void BuildDetail()
+    {
+        _right.At(X(9), Top, Across(3), BodyTall); var pad = new MarginContainer(); foreach (var m in new[] { "left", "right" }) pad.AddThemeConstantOverride("margin_" + m, 14); pad.AddThemeConstantOverride("margin_top", 8); pad.AddThemeConstantOverride("margin_bottom", 12); _right.AddChild(pad); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 16); pad.AddChild(v);
+        _words.SizeFlagsVertical = SizeFlags.ExpandFill; _words.AddThemeConstantOverride("separation", 0); _go = MenuParts.Go(Enter, 0, 86, () => { int i = Index(_pick); return Open(i) ? (Won(_pick) ? "Fight again" : "Fight", _door == 0 && _tool < 0 ? "Enter" : "", true, 0) : ("Locked", $"Win “{Campaign.All[i - 1].Title}” first", false, _no); }); v.With(_words, _go);
     }
 
-    void Pick(Scenario s)
-    {
-        _pick = s; _title.Text = s.Title; _text.Text = s.Brief;
-        _record.Text = Profile.I.Best.TryGetValue(s.Id, out var t) ? $"Won. Fastest: {t:0} seconds." : Profile.I.LostTo.Contains(s.Id) ? "Lost so far. The enemy will be exactly the same." : s.CanEdit ? "You can use any of your own packages here." : "You'll be given what you need.";
-        foreach (var (b, x) in _rows) if (x == s) b.AddThemeColorOverride("font_color", Ui.Accent); else b.RemoveThemeColorOverride("font_color");
-    }
+    // ------------------------------------------------------------------ choosing
 
-    void Demo()
+    void Choose(Scenario s)
     {
-        if (_stage != null) { RemoveChild(_stage); _stage.QueueFree(); } AddChild(_stage = new Node3D()); MoveChild(_stage, 0);
-        // Fights that show off a package at work, one after another.
-        var shows = new (string Id, Package P)[] { ("overrun", Packages.Kite()), ("ring", Packages.Encircle()), ("the-bet", Packages.Sidestep()), ("short-leash", Packages.Kite()) }; var (id, p) = shows[_demo++ % shows.Length];
-        var s = Campaign.All.First(x => x.Id == id); _w = s.Build(Profile.Tuning.Clone(), 1, 0, q => q.Team == 0 ? p : q.Package); _w.NoFog = true;
-        _w.Issue(new(0, OrderKind.Attack, _w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(), new(s.Width * .7f, s.Height / 2))); _stage.AddChild(_view = new BattleView()); _view.SetUp(s); _view.Zoom = 23; _view.Focus = new(s.Width * .3f - 5.5f, s.Height / 2); _a = _b = Frame.Of(_w); _over = 0;
+        bool same = _pick == s && _words.GetChildCount() > 0; _pick = s; _cover.Fight = s; _stage.Show(s); Light(); if (same) return;
+        int i = Index(s); bool won = Won(s), lost = Profile.I.LostTo.Contains(s.Id), fresh = MenuText.NewPlayer && i == 0; _words.Clear(); void Space(float h) => _words.AddChild(new Control { CustomMinimumSize = new(0, h) });
+        var (state, tint) = !Open(i) ? ("Locked", MenuParts.Shut) : won ? ("Won", Ui.Good) : fresh ? ("Start here", Ui.Accent) : i == _next ? (lost ? "Try again" : "Next fight", Ui.Accent) : lost ? ("Not won yet", Ui.Bad) : ("Not tried yet", Ui.Dim);
+        _words.AddChild(new HBoxContainer().With(MenuParts.Small(state, tint).Fill(), Ui.Label($"Fight {i + 1} of {Campaign.All.Count}", 17, Ui.Dim))); Space(4); float wide = Across(3) - 56; _words.AddChild(Ui.Label(s.Title, MenuParts.Fit(Ui.Heading, s.Title, wide, 46)));
+        if (MenuText.Hard(s) is { Length: > 0 } hard) _words.AddChild(Ui.Label(hard, MenuParts.Fit(ThemeDB.FallbackFont, hard, wide, 20), MenuParts.Steel.Lightened(.25f))); Space(12); var brief = Ui.Label(s.Brief, Lines(19) > Lines(18) ? 18 : 19, null, true); int Lines(int size) => (int)MathF.Round(ThemeDB.FallbackFont.GetMultilineStringSize(s.Brief, HorizontalAlignment.Left, wide, size).Y / ThemeDB.FallbackFont.GetHeight(size)); brief.AddThemeConstantOverride("line_spacing", 0); _words.AddChild(brief); Space(16); _words.AddChild(new Hairline(Ui.Line)); Space(14);
+        if (fresh) { Row("1", "Fight by hand. Losing is how you learn.", 24, 18, 10); Row("2", "Get a package: rules your squad follows.", 24, 18, 10); Row("3", "Fight again, with your hands free.", 24, 18, 10); }
+        else { Row("To win", MenuText.Goal(s), 92); Row("Packages", MenuText.OnKeys(s), 92); Row("Record", MenuText.Record(s), 92); }
+        var who = new LineUp(s) { SizeFlagsVertical = SizeFlags.ExpandFill }; Explain(who, () => $"You: {MenuText.Everyone(s, 0)}.   Them: {MenuText.Everyone(s, 1)}."); _words.AddChild(who);
+        _words.Modulate = new(1, 1, 1, .25f); CreateTween().TweenProperty(_words, "modulate:a", 1f, .12f);
+
+        void Row(string name, string what, float room, int size = 17, float below = 5) { var l = Ui.Label(name, size, room < 40 ? Ui.Accent : MenuParts.Shut); l.CustomMinimumSize = new(room, 0); l.SizeFlagsVertical = SizeFlags.ShrinkBegin; var t = Ui.Label(what, size, null, true).Fill(); t.AddThemeConstantOverride("line_spacing", 0); var r = new HBoxContainer(); r.AddThemeConstantOverride("separation", 0); _words.AddChild(r.With(l, t)); Space(below); }
+    }
+    /// <summary>Shows which fight is chosen and which can be reached.</summary>
+    void Light() { foreach (var (b, face, x, words) in _tiles) { bool here = x == _pick, reach = Open(Index(x)); MenuParts.Stand(b, here, !reach); face.QueueRedraw(); foreach (var l in words) l.AddThemeColorOverride("font_color", here || reach ? Ui.Text : MenuParts.Shut); } _go.Disabled = !Open(Index(_pick)); }
+
+    void Enter() { if (!Open(Index(_pick))) { _no = 1; return; } _was = _pick.Id; Main.I.Fight(_pick); }
+
+    /// <summary>Asks before something that cannot be taken back. Enter agrees and Esc does not.</summary>
+    void Ask(string title, string about, string yes, string no, Action then)
+    {
+        var m = _ask = new Modal(title, about, 460); _yes = () => { m.Close(); then(); }; m.Closed += () => { _ask = null; _yes = null; }; m.Body.AddChild(new HBoxContainer().With(Ui.Btn($"{yes} (Enter)", _yes, 19), Ui.Btn($"{no} (Esc)", m.Close, 19))); m.On(this);
+    }
+    void Leave() => Ask("Quit the game?", "Your progress is saved.", "Quit", "Stay", () => { Profile.Save(); GetTree().Quit(); });
+    void Unlock() => Ask("Open every fight?", "Each one builds on the one before, so in order is easier. Once they are open they stay open.", "Open them all", "Not yet", () =>
+    {
+        Profile.I.UnlockAll = true; Profile.Save(); if (_unlock != null) { _tools.RemoveAll(t => t.B == _unlock); _unlock.QueueFree(); _unlock = null; } Turn(0); var s = _pick; _words.Clear(); Choose(s);
+    });
+
+    /// <summary>Moves the keyboard among the ways to play, where 0 is the campaign, or along the tools at the top.</summary>
+    void Turn(int door, int tool = -1) { _door = door; _tool = tool; for (int i = 0; i < _doors.Count; i++) { MenuParts.Stand(_doors[i].B, i > 0 && i == door && tool < 0, false); _doors[i].Face.QueueRedraw(); } foreach (var (b, _) in _tools) b.QueueRedraw(); }
+
+    /// <summary>The frame slides the last few pixels into place. It can be used while it does.</summary>
+    void Arrive()
+    {
+        Turn(0); var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        void From(Control c, Vector2 by) { var to = c.Position; c.Position = to + by; c.Modulate = new(1, 1, 1, 0); t.TweenProperty(c, "position", to, .3f); t.TweenProperty(c, "modulate:a", 1f, .2f); } From(_left, new(-28, 0)); From(_right, new(28, 0)); From(_base, new(0, 24));
     }
 
     public override void _Process(double d)
     {
-        float dt = (float)Math.Min(d, .1); _acc += dt * .8f; while (_acc >= World.Dt) { _acc -= World.Dt; _w.Step(); _a = _b; _b = Frame.Of(_w); _view.Play(_b, false); }
-        // Frame the action to the right of the menu.
-        var c = _b.Units.Length > 0 ? _b.Units.Aggregate(System.Numerics.Vector2.Zero, (x, u) => x + u.Pos) / _b.Units.Length : default; _view.Focus = _view.Focus.Lerp(new(c.X - 5.5f, c.Y), Math.Min(1, dt * 1.5f)); _view.Draw(_a, _b, (float)(_acc / World.Dt), dt, true);
-        if (_w.Winner >= 0 && (_over += dt) > 3) Demo();
+        _no = Mathf.MoveToward(_no, 0, (float)d * 2.5f); if (_said != _stage.Caption.Main + _stage.Caption.More) { (_caption.Text, _more.Text) = _stage.Caption; _said = _caption.Text + _more.Text; _caption.Position = new(_caption.Position.X, Picture.End.Y - (_more.Text == "" ? 45 : 70)); } _caption.Modulate = _more.Modulate = _score.Modulate = new(1, 1, 1, Math.Clamp(1 - _stage.Cover * 2, 0, 1)); _go.QueueRedraw();
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true } k) return; var view = GetViewport(); bool enter = k.Keycode is Key.Enter or Key.KpEnter; // Going somewhere else takes this screen off the viewport.
+        if (Modal.Top is { } top) { if (top == _ask && enter && !k.Echo) { view.SetInputAsHandled(); Sfx.Play("click"); _yes!(); } return; }
+        int number = k.Keycode is >= Key.Key1 and <= Key.Key9 ? (int)(k.Keycode - Key.Key1) : -1;
+        switch (k.Keycode)
+        {
+            case Key.Left or Key.Right when _tool >= 0: Move(_door, Math.Clamp(_tool + (k.Keycode == Key.Right ? 1 : -1), 0, _tools.Count - 1)); break;
+            case Key.Left or Key.Right: Pick(Index(_pick) + (k.Keycode == Key.Right ? 1 : -1)); break;
+            case Key.Up when _tool < 0 && _door == 0: Move(0, 0); break;
+            case Key.Down when _tool >= 0: Move(0, -1); break;
+            case Key.Up or Key.Down: if (_tool < 0) Move(Math.Clamp(_door + (k.Keycode == Key.Down ? 1 : -1), 0, _doors.Count - 1), -1); break;
+            case Key.Escape when !k.Echo: if (_door != 0 || _tool >= 0) Move(0, -1); else Leave(); break;
+            default: if (enter || k.Keycode == Key.Space) { if (!k.Echo) { Sfx.Play("click"); if (_tool >= 0) _tools[_tool].Go(); else if (_door == 0) Enter(); else _doors[_door].Go(); } } else if (number >= 0 && number < Campaign.All.Count) Pick(number); else return; break;
+        }
+        view.SetInputAsHandled();
+        void Move(int door, int tool) { if ((door, tool) == (_door, _tool)) return; Sfx.Play("hover"); Turn(door, tool); }
+        void Pick(int i) { i = Math.Clamp(i, 0, Campaign.All.Count - 1); Turn(0); if (Campaign.All[i] == _pick) return; Sfx.Play("hover"); Choose(Campaign.All[i]); }
     }
 }

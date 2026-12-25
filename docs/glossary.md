@@ -96,3 +96,4 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Horn**: what a captain lifts to his mouth half a second before he charges. His animal stands in the air over him while it is up. It dies with him.
 - **Charge**: a few seconds in which a captain's whole squad runs and strikes much faster.
 - **Worn out**: what a squad is after a charge: slow, bent and grey. A yellow ring round each of them runs down like a clock.
+- **Plan** (main menu): a fight drawn as marks on a small map: your units in blue, theirs in red, where they are heading, and a stroke for each wave still to come.

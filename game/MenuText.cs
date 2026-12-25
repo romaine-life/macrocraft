@@ -1,0 +1,46 @@
+using Macrocraft.Sim;
+namespace Macrocraft.Game;
+
+/// <summary>What the main menu says about a fight. The briefing itself comes from the campaign.</summary>
+public static class MenuText
+{
+    /// <summary>What makes each fight hard: the problem, never the answer. A fight without a line here shows none.</summary>
+    static readonly Dictionary<string, string> Hards = new()
+    {
+        ["overrun"] = "Stand still and they reach you.", ["ring"] = "From the front, nothing gets through.", ["two-fronts"] = "Two fights at once, one pair of hands.", ["change-of-plan"] = "What beats one wave loses to the next.",
+        ["short-leash"] = "One number in your package is wrong.", ["pick-your-target"] = "The ones who hurt you are at the back.", ["the-bet"] = "Dodging is right only half the time.", ["stop-running"] = "Running away is what gets you killed.",
+        ["false-face"] = "The easy targets are bait.", ["habits"] = "They learn how you dodge.", ["three-fronts"] = "Forget one road and you lose it.", ["home-fire"] = "Build an army while holding the line.",
+    };
+    public static string Hard(Scenario s) => Hards.GetValueOrDefault(s.Id, "");
+
+    /// <summary>The campaign comes in parts of four.</summary>
+    public static readonly (int From, string Name)[] Parts = [(0, "Packages are handed to you"), (4, "Now you write the rules"), (8, "Enemies that play you")];
+
+    /// <summary>Nothing won and nothing lost: somebody who has never played.</summary>
+    public static bool NewPlayer => Profile.I.Won.Count == 0 && Profile.I.LostTo.Count == 0;
+
+    public static string List(IReadOnlyList<string> s) => s.Count <= 1 ? string.Concat(s) : string.Join(", ", s.Take(s.Count - 1)) + " and " + s[^1];
+    public static string Number(int n) => n is >= 0 and < 7 ? new[] { "no", "one", "two", "three", "four", "five", "six" }[n] : n.ToString();
+
+    /// <summary>What wins the fight, and how long there is for it.</summary>
+    public static string Goal(Scenario s) => s.SurviveFor > 0 ? $"Hold for {Hud.Clock(s.SurviveFor)} and keep your depot." : $"Beat them all within {Hud.Clock(s.TimeLimit)}.";
+    /// <summary>What will be on the four keys when the fight starts.</summary>
+    public static string OnKeys(Scenario s)
+    {
+        if (Profile.ByHand(s)) return "None on your first try. Use your hands."; var names = Profile.SlotsFor(s).Where(p => p != null).Select(p => p!.Name).Distinct().ToList();
+        return names.Count == 0 ? "None yet. Pick some with F4." : s.CanEdit ? $"{string.Join(", ", names)}, or your own" : List(names);
+    }
+    /// <summary>The player's best time, or nothing for a fight that is won by holding out, since that always takes as long.</summary>
+    public static string Best(Scenario s) => s.SurviveFor <= 0 && Profile.I.Best.TryGetValue(s.Id, out var t) ? Hud.Clock(t) : "";
+    /// <summary>How the player has done in it so far.</summary>
+    public static string Record(Scenario s) => Profile.I.Won.Contains(s.Id) ? Best(s) is { Length: > 0 } t ? $"Won. Your fastest is {t}." : "Won." : Profile.I.LostTo.Contains(s.Id) ? "Lost so far. The enemy won't change." : "Not fought yet.";
+
+    /// <summary>Who stands in front when an army lines up.</summary>
+    static int Rank(UnitKind k) => k switch { UnitKind.Shieldbearer => 0, UnitKind.Brawler or UnitKind.Keg => 1, UnitKind.Runner => 2, UnitKind.Decoy => 3, UnitKind.Rifle or UnitKind.Harpooner => 4, UnitKind.Lobber => 5, UnitKind.Medic or UnitKind.Jammer => 6, UnitKind.Worker => 7, _ => 8 };
+    /// <summary>Everyone one side brings, front rank first. Later waves count too.</summary>
+    public static List<(UnitKind Kind, int N)> Forces(Scenario s, int team) => s.Squads.Where(q => q.Team == team).GroupBy(q => q.Kind).Select(g => (g.Key, g.Sum(q => q.Count))).OrderBy(g => Rank(g.Key)).ToList();
+    /// <summary>"8 rifles, 7 runners and a base".</summary>
+    public static string Everyone(Scenario s, int team) { var all = Forces(s, team); var men = all.Where(x => x.Kind.IsSoldier()).ToList(); return string.Join(", ", men.Select(x => $"{x.N} {(x.N == 1 ? RuleText.TypeNoun(x.Kind) : RuleText.TypeNames(x.Kind))}")) + (men.Count < all.Count ? " and a base" : ""); }
+    /// <summary>The same in a few words, for when the whole list is too long.</summary>
+    public static string InShort(Scenario s, int team) => $"{Forces(s, team).Where(x => x.Kind.IsSoldier()).Sum(x => x.N)} units{(s.Squads.Any(q => q.Team == team && q.At > 0) ? ", in waves" : "")}";
+}

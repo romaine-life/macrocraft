@@ -4,14 +4,17 @@ namespace Macrocraft.Game;
 /// <summary>Pictures of the miniatures themselves. Each kind is photographed once for each side, and every screen shares the result.</summary>
 public static class UnitPicture
 {
-    const int Side = 256; static readonly Dictionary<(UnitKind, int, Flag), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team, Flag Flag)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
+    const int Side = 256; static readonly Dictionary<(UnitKind, int, Flag, bool), ImageTexture> All = new(); static readonly Queue<(UnitKind Kind, int Team, Flag Flag, bool Whole)> Waiting = new(); static bool _busy; static GradientTexture2D? _back;
 
     /// <summary>The picture alone, on a clear background. The very first time it is asked for it stays blank for a frame or two, then fills in by itself.</summary>
     /// <param name="flag">Shows him as the captain who carries this flag.</param>
-    public static Texture2D Of(UnitKind kind, int team = 0, Flag flag = Flag.None)
+    public static Texture2D Of(UnitKind kind, int team = 0, Flag flag = Flag.None) => Get((kind, team, flag, false));
+    /// <summary>The whole miniature on its base, seen from lower down, with every kind of soldier at the same scale. For standing an army in ranks.</summary>
+    public static Texture2D Whole(UnitKind kind, int team = 0) => Get((kind, team, Flag.None, true));
+    static ImageTexture Get((UnitKind Kind, int Team, Flag Flag, bool Whole) key)
     {
-        if (All.TryGetValue((kind, team, flag), out var t)) return t;
-        using var blank = Image.CreateEmpty(Side, Side, true, Image.Format.Rgba8); t = All[(kind, team, flag)] = ImageTexture.CreateFromImage(blank); Waiting.Enqueue((kind, team, flag));
+        if (All.TryGetValue(key, out var t)) return t;
+        using var blank = Image.CreateEmpty(Side, Side, true, Image.Format.Rgba8); t = All[key] = ImageTexture.CreateFromImage(blank); Waiting.Enqueue(key);
         if (!_busy) { _busy = true; Callable.From(Shoot).CallDeferred(); } return t;
     }
 
@@ -48,19 +51,20 @@ public static class UnitPicture
         // Everything asked for in the same moment is photographed in the same frame, each in a small studio of its own.
         while (Waiting.Count > 0)
         {
-            var set = new List<((UnitKind, int, Flag) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team, w.Flag)));
+            var set = new List<((UnitKind, int, Flag, bool) Key, SubViewport V)>(); while (set.Count < 16 && Waiting.TryDequeue(out var w)) set.Add((w, Studio(w.Kind, w.Team, w.Flag, w.Whole)));
             for (int i = 0; i < 2; i++) await Main.I.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             foreach (var (key, v) in set) { if (!GodotObject.IsInstanceValid(v)) return; using var img = v.GetTexture().GetImage(); img.Convert(Image.Format.Rgba8); img.GenerateMipmaps(); All[key].SetImage(img); v.QueueFree(); }
         }
         _busy = false;
     }
-    static SubViewport Studio(UnitKind kind, int team, Flag flag)
+    static SubViewport Studio(UnitKind kind, int team, Flag flag, bool whole)
     {
         var v = new SubViewport { Size = new(Side, Side), TransparentBg = true, OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; Main.I.AddChild(v);
         v.AddChild(new WorldEnvironment { Environment = _light ??= new() { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("9db2cf"), AmbientLightEnergy = .5f, Sky = BattleView.Room(), ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 4.5f, TonemapExposure = 1.1f } });
         v.AddChild(new DirectionalLight3D { RotationDegrees = new(-42, -38, 0), LightEnergy = 2.1f, LightColor = new("ffe2bd"), ShadowEnabled = true }); v.AddChild(new DirectionalLight3D { RotationDegrees = new(-24, 152, 0), LightEnergy = 1.3f, LightColor = new("8fb4f0") });
-        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; v.AddChild(cam); cam.MakeCurrent(); var m = Models.Build(kind, team, kind.IsBuilding() ? 1.5f : .42f); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); m.Base.MaterialOverride = _calm ??= Calm(); v.AddChild(m.Root); if (flag != Flag.None) Models.Blow(Models.Promote(m, kind, team, flag), kind, .8f); Frame(cam, m); return v;
+        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; v.AddChild(cam); cam.MakeCurrent(); var m = Models.Build(kind, team, kind.IsBuilding() ? 1.5f : .42f); m.Body.Rotation = new(0, team == 0 ? -.65f : -2.5f, 0); m.Base.MaterialOverride = _calm ??= Calm(); v.AddChild(m.Root); if (flag != Flag.None) Models.Blow(Models.Promote(m, kind, team, flag), kind, .8f); if (whole) Stand(cam, kind); else Frame(cam, m); return v;
     }
+    static void Stand(Camera3D cam, UnitKind kind) { bool big = kind.IsBuilding(); var at = new Vector3(0, big ? 1.1f : .78f, 0); cam.Size = big ? 4.4f : 1.95f; cam.LookAtFromPosition(at + new Vector3(0, 1.7f, 5), at); }
     // The rings under the figures glow in a dark battle. In a picture that only draws the eye away from the figure.
     static ShaderMaterial Calm() { var c = (ShaderMaterial)Models.Paint.Duplicate(); c.SetShaderParameter("glow", .7f); return c; }
     static Godot.Environment? _light; static ShaderMaterial? _calm;
