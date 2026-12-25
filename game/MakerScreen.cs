@@ -133,7 +133,7 @@ public partial class MakerScreen : Control
     void Show_()
     {
         Table(); if (D.On.What == What.Several) { D.Many.RemoveAll(i => i >= D.Now.Squads.Count); if (D.Many.Count < 2) D.On = default; } if (D.On.What switch { What.Squad => D.On.At >= D.Now.Squads.Count, What.Wall => D.On.At >= D.Now.Walls.Length, What.Gate => D.On.At >= D.Now.Gates.Length, What.Ring => D.On.At >= D.Now.Spots.Length, _ => false }) D.On = default;
-        Stand(); BuildCard(); if (!_name.HasFocus()) _name.Text = D.Now.Title; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; _dirty = _stale = false;
+        Stand(); BuildCard(); if (!_name.IsEditing()) _name.Text = D.Now.Title; _undo.Disabled = !D.CanUndo; _redo.Disabled = !D.CanRedo; _dirty = _stale = false;
     }
 
     public override void _Process(double d)
@@ -187,7 +187,7 @@ public partial class MakerScreen : Control
     void Step(bool ahead) { if (ahead ? D.Redo() : D.Undo()) { Sfx.Play("click", .5f); StopJudging(); _save = 1.2; Show_(); } }
     void Share() { Keep(); MakerList.Clip = FightText.Write(D.Now); Tell("Copied as one line of text. Whoever pastes it has your fight, packages and all."); }
     /// <summary>Another fight has been put on the desk.</summary>
-    public void Again() { _hand = null; _hold = Hold.None; StopJudging(); _save = -1; Show_(); FitTable(); }
+    public void Again() { _hand = null; _hold = Hold.None; _name.ReleaseFocus(); StopJudging(); _save = -1; Show_(); FitTable(); }
 
     // ------------------------------------------------------------------ the tray on the left
 
