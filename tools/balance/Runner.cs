@@ -23,7 +23,16 @@ public static class Runner
 
     public static R[] Map<T, R>(IReadOnlyList<T> items, Func<T, R> f)
     {
-        var r = new R[items.Count]; Parallel.For(0, items.Count, Opt, i => r[i] = f(items[i])); return r;
+        // Fights differ a lot in length, so each thread takes the next one as it comes free.
+        var r = new R[items.Count]; int next = -1; Everyone(() => { int i; while ((i = Interlocked.Increment(ref next)) < items.Count) r[i] = f(items[i]); }); return r;
+    }
+    public static void Everyone(Action work) => Parallel.For(0, Threads, Opt, _ => work());
+
+    /// <summary>The same fight with more packages to choose from.</summary>
+    public static Scenario Offering(Scenario s, IEnumerable<Package> more)
+    {
+        var c = new Scenario(); foreach (var f in typeof(Scenario).GetFields().Where(f => !f.IsStatic)) f.SetValue(c, f.GetValue(s));
+        c.Given = s.Given.Concat(more).DistinctBy(p => string.Join("|", Genes.Words(p, ""))).ToList(); return c;
     }
 
     /// <summary>Share of slightly shifted copies of the fight that are won unattended. Tells a sound package from a lucky one.</summary>

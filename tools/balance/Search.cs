@@ -60,11 +60,14 @@ public static class Search
         }
         var winners = pool.Where(p => Runner.Alone(s, t, q => p.X.For(q.Group)).Win).OrderByDescending(p => p.V).ToList();
         var styles = new List<(string, Setup, float)>();
-        foreach (var g in winners.GroupBy(p => Style(s, t, p.X)))
+        foreach (var g in winners.GroupBy(p => Style(s, t, p.X)).Take(12))
         {
-            var top = g.First().X; float st = Runner.Sturdy(s, t, q => top.For(q.Group)); if (st >= .5f) styles.Add((g.Key, top, st));
+            var top = g.First().X; float st = Runner.Sturdy(s, t, q => top.For(q.Group)); if (st < .5f) continue;
+            for (int k = 0; k < top.Packs.Length; k++) { int at = k; var old = top.Packs[k]; Setup With(Package p) => new(groups, top.Packs.Select((x, i) => i == at || ReferenceEquals(x, old) ? p : x).ToArray()); top = With(Prune(old, p => { var y = With(p); return Runner.Alone(s, t, q => y.For(q.Group)).Win && Enumerable.Range(1, 3).All(j => Runner.Alone(s, t, q => y.For(q.Group), (ulong)j, .4f).Win); })); }
+            // Without the dead rules, two answers may turn out to be the same one.
+            string style = Style(s, t, top); if (styles.All(x => x.Item1 != style)) styles.Add((style, top, Runner.Sturdy(s, t, q => top.For(q.Group))));
         }
-        styles = styles.OrderByDescending(x => x.Item3).ToList();
+        styles = styles.Where(x => x.Item3 >= .5f).OrderByDescending(x => x.Item3).ToList();
         var best = styles.Count > 0 ? styles[0].Item2 : winners.Count > 0 ? winners[0].X : pool.OrderByDescending(p => p.V).First().X;
         return new(s, best, winners.Count > 0, styles.Count > 0 ? styles[0].Item3 : Runner.Sturdy(s, t, q => best.For(q.Group)), winners.Any(p => p.X.Single), styles, tried);
     }
@@ -94,7 +97,31 @@ public static class Search
         return made;
     }
 
-    sealed record Rated(Package P, Outcome[] Got, float V) { public int Wins(int from, int to) => Got[from..to].Count(o => o.Win); }
+    /// <summary>Drops every rule and condition that makes no difference, so what is left can be read. Good means as good as before.</summary>
+    static Package Prune(Package p, Func<Package, bool> good)
+    {
+        for (bool cut = true; cut;)
+        {
+            cut = false; var smaller = new List<Package>();
+            for (int l = 0; l < 2; l++)
+                for (int i = 0; i < (l == 0 ? p.Attack : p.Reflexes).Count; i++)
+                {
+                    var q = p.Clone(); (l == 0 ? q.Attack : q.Reflexes).RemoveAt(i); smaller.Add(q);
+                    for (int c = 0; c < (l == 0 ? p.Attack : p.Reflexes)[i].When.Count; c++) { q = p.Clone(); (l == 0 ? q.Attack : q.Reflexes)[i].When.RemoveAt(c); smaller.Add(q); }
+                }
+            var ok = Runner.Map(smaller, good); int at = Array.IndexOf(ok, true); if (at >= 0) { p = smaller[at]; cut = true; }
+        }
+        return p;
+    }
+
+    /// <summary>How each shipped package does in each fight when every unit has it and nobody touches the keyboard.</summary>
+    public static void Ship()
+    {
+        var t = new Tuning(); Console.WriteLine($"{"package",-18}{"wins",5}   W is a win; columns are fights 1 to {Campaign.All.Count}: {string.Join(", ", Campaign.All.Select(s => s.Id))}\n");
+        foreach (var (p, got) in Shipped().Select(p => (p, Runner.Map(Campaign.All, s => Runner.Alone(s, t, _ => p).Win))).OrderByDescending(x => x.Item2.Count(w => w))) Console.WriteLine($"{p.Name,-18}{got.Count(w => w),5}   {string.Concat(got.Select(w => w ? " W" : " ."))}");
+    }
+
+    sealed record Rated(Package P, Outcome[] Got, float V) { public readonly int Wins = Got.Count(o => o.Win); public readonly string Key = string.Concat(Got.Select(o => o.Win ? '1' : '0')); }
 
     public static void Run(double seconds)
     {
@@ -107,40 +134,57 @@ public static class Search
             var a = Solve(s, t, seconds * .45 / fights.Count); answers.Add(a);
             Console.WriteLine($"{s.Id,-18}{(a.Wins ? "yes" : "NO"),-8}{a.Sturdy,7:P0}  {(a.SingleWins ? "enough" : "not found"),-12}{a.Styles.Count,18}  {(a.Styles.Count > 0 ? a.Styles[0].Style : "-")}");
         }
+        foreach (var a in answers) { Console.WriteLine($"\n{a.Fight.Id}: {a.Styles.Count} different answers from {a.Tried} tried"); foreach (var (style, x, st) in a.Styles.Take(3)) { Console.WriteLine($"  {style} ({st:P0} of shifted copies)"); foreach (var g in x.Groups.Zip(x.Packs).DistinctBy(z => z.Second)) { if (!x.Single) Console.WriteLine($"    group {g.First}:"); foreach (var l in Genes.Words(g.Second, "      ")) Console.WriteLine(l); } } }
         Console.WriteLine("\nsturdy: share of slightly shifted copies the best answer also wins. different answers: winners whose units spend their time on different things and that win at least half the shifted copies.\none package: whether giving every squad the same package was enough to win.");
 
-        var known = Shipped().Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
-        var extra = Matchups(t, 16, known); var all = fights.Concat(extra).ToList(); int nc = fights.Count, n = all.Count;
-        Console.WriteLine($"\nPart 2: one package for every unit in all {nc} campaign fights and {extra.Count} generated ones (each generated fight is known to be winnable)\n");
-        // Give up on a candidate as soon as it cannot reach the worst of the pool.
-        Rated Rate(Package p, float floor)
+        // Every idea found so far seeds the hunt, and so do the worked answers and Kites of every length.
+        var known = Shipped().Concat(Solutions.For.Values.SelectMany(x => x).Select(x => x.Package!).Where(p => p != null)).Concat(Enumerable.Range(4, 9).Select(k => Packages.Kite(k * .75f))).Concat(answers.SelectMany(a => a.Best!.Packs)).Concat(answers.SelectMany(a => a.Styles.SelectMany(x => x.Example.Packs))).Distinct().ToList();
+        Console.WriteLine($"\nPart 2: one package for every unit in all {fights.Count} fights ({seconds * .55:0}s of searching)\n"); var hunt = Stopwatch.StartNew();
+        // Hardest fights first, so a candidate that cannot reach the worst of the pool is dropped early.
+        int nc = fights.Count; var lost = new int[nc]; var order = Enumerable.Range(0, nc).ToArray(); var pool = new List<Rated>(); int tried = 0; float bar = 0; var gate = new object(); var queue = new Queue<Package>(known);
+        Rated? Rate(Package p)
         {
-            var got = new Outcome[n]; float v = 0;
-            for (int i = 0; i < n; i++) { got[i] = Runner.Alone(all[i], t, _ => p); v += Score(got[i]) * (i < nc ? 1.5f : 1); float left = 0; for (int j = i + 1; j < n; j++) left += j < nc ? 2.25f : 1.5f; if (v + left < floor) break; }
+            var got = new Outcome[nc]; float v = 0; int left = nc;
+            foreach (int i in order) { got[i] = Runner.Alone(fights[i], t, _ => p); if (!got[i].Win) Interlocked.Increment(ref lost[i]); v += Score(got[i]); if (v + --left * 1.5f < bar) return null; }
             return new(p, got, v);
         }
-        var pool = new List<Rated>(); var todo = known.ToList(); int tried = 0, gen = 0; float bar = 0; var rng = new Random(77);
-        while (true)
+        Runner.Everyone(() =>
         {
-            var rated = Runner.Map(todo, p => Rate(p, bar)); tried += todo.Count; pool.AddRange(rated);
-            pool = pool.OrderByDescending(p => p.V).DistinctBy(p => (p.Wins(0, nc), p.Wins(nc, n), MathF.Round(p.V, 3))).Take(48).ToList(); if (pool.Count == 48) bar = pool[^1].V;
-            if (sw.Elapsed.TotalSeconds >= seconds) break;
-            gen++; todo = new(); var packs = pool.Select(p => p.P).Concat(known).ToList();
-            for (int i = 0; i < Runner.Threads * 4; i++)
+            while (true)
             {
-                var r = new Random(gen * 7001 + i); if (r.Next(15) == 0) { todo.Add(Genes.Fresh(r)); continue; }
-                var a = pool[r.Next(pool.Count)]; var b = pool[r.Next(pool.Count)]; todo.Add(Genes.Vary(r, (a.V > b.V ? a : b).P, packs));
+                Package p;
+                lock (gate)
+                {
+                    if (queue.Count > 0) p = queue.Dequeue();
+                    else
+                    {
+                        if (hunt.Elapsed.TotalSeconds >= seconds * .55) return;
+                        var r = new Random(tried * 7001 + 13);
+                        if (pool.Count == 0 || r.Next(15) == 0) p = Genes.Fresh(r); else { var a = pool[r.Next(pool.Count)]; var b = pool[r.Next(pool.Count)]; p = Genes.Vary(r, (a.V > b.V ? a : b).P, r.Next(2) == 0 ? known : pool.Select(x => x.P).ToList()); }
+                    }
+                    tried++;
+                }
+                var got = Rate(p); if (got == null) continue;
+                lock (gate)
+                {
+                    // One seat per pattern of wins and losses keeps different ideas alive.
+                    string key = got.Key; int same = pool.FindIndex(x => x.Key == key); if (same >= 0) { if (pool[same].V < got.V) pool[same] = got; } else pool.Add(got);
+                    if (pool.Count > 60) { pool.Remove(pool.MinBy(x => x.V)!); bar = pool.Min(x => x.V); }
+                    order = Enumerable.Range(0, nc).OrderByDescending(i => lost[i]).ToArray();
+                }
             }
-        }
-        var best = pool.OrderByDescending(p => p.Wins(0, n)).ThenByDescending(p => p.V).First(); var camp = pool.OrderByDescending(p => p.Wins(0, nc)).ThenByDescending(p => p.V).First();
-        void Tell(string what, Rated x)
+        });
+        var top = pool.OrderByDescending(p => p.Wins).ThenByDescending(p => p.V).Take(3).ToList(); var best = top[0];
+        top = top.Select(x => { var p = Prune(x.P, q => { for (int i = 0; i < nc; i++) if (x.Got[i].Win && !Runner.Alone(fights[i], t, _ => q).Win) return false; return true; }); return new Rated(p, fights.Select(f => Runner.Alone(f, t, _ => p)).ToArray(), x.V); }).ToList(); best = top[0];
+        var extra = Matchups(t, 16, known);
+        foreach (var x in top)
         {
-            Console.WriteLine($"{what}: wins {x.Wins(0, nc)} of {nc} campaign fights and {x.Wins(nc, n)} of {extra.Count} generated ones"); foreach (var l in Genes.Words(x.P, "    ")) Console.WriteLine(l);
-            Console.WriteLine("  wins:  " + string.Join(", ", all.Where((_, i) => x.Got[i].Win).Select(s => s.Id))); Console.WriteLine("  loses: " + string.Join(", ", all.Where((_, i) => !x.Got[i].Win).Select(s => s.Id)) + "\n");
+            var other = Runner.Map(extra, s => Runner.Alone(s, t, _ => x.P).Win); var sturdy = fights.Select(s => Runner.Sturdy(s, t, _ => x.P, 12)).ToArray();
+            Console.WriteLine($"{(x == best ? "Best" : "Next")}: wins {x.Wins} of {nc} fights (and {sturdy.Count(v => v >= .5f)} of {nc} when they are slightly shifted), and {other.Count(w => w)} of {extra.Count} generated ones that are known to be winnable"); foreach (var l in Genes.Words(x.P, "    ")) Console.WriteLine(l);
+            Console.WriteLine("  wins:  " + string.Join(", ", fights.Where((_, i) => x.Got[i].Win).Select((s, _) => $"{s.Id}"))); Console.WriteLine("  loses: " + string.Join(", ", fights.Where((_, i) => !x.Got[i].Win).Select(s => s.Id)) + "\n");
         }
-        Tell("Best all-rounder", best); if (camp != best) Tell("Best in the campaign", camp);
-        bool none = camp.Wins(0, nc) < nc;
-        Console.WriteLine(none ? $"PASS: no single package won all {nc} campaign fights in {tried} packages tried." : $"FAIL: one package won all {nc} campaign fights.");
+        Console.WriteLine("How often each fight beat a package that got as far as it: " + string.Join(", ", fights.Select((s, i) => $"{s.Id} {lost[i]}")));
+        Console.WriteLine(best.Wins < nc ? $"PASS: no single package won all {nc} fights; the best won {best.Wins}. {tried} packages tried." : $"FAIL: one package won all {nc} fights.");
         Console.WriteLine($"{answers.Count(a => a.Wins)} of {nc} fights solved unattended. {Runner.Fights} fights in {sw.Elapsed.TotalSeconds:0}s on {Runner.Threads} threads.");
     }
 }
