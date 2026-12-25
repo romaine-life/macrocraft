@@ -12,7 +12,7 @@ public partial class EndPanel : PanelContainer
     {
         var pad = new MarginContainer(); foreach (var side in new[] { "left", "right", "top", "bottom" }) pad.AddThemeConstantOverride("margin_" + side, 10); AddChild(pad); var s = _b.Story!; int left = _b.World.Units.Count(u => u.Team == 0 && u.Kind.IsSoldier());
         var v = EndCard.Column(); v.AddChild(EndCard.Head(_won ? "Won" : "Lost", _won ? Ui.Good : Ui.Bad, $"{_b.Sc.Title}   {Hud.Clock(_b.ClockTick * World.Dt)}   {(left == 0 ? "nobody left" : left == 1 ? "1 of yours left" : $"{left} of yours left")}, {s.Killed} of theirs down"));
-        var why = new WhyLines(_b) { CustomMinimumSize = new(0, 84) }; why.Known += Advise; v.AddChild(why); _see.Disabled = !_won; if (s.Squads.Count > 0) v.AddChild(new Squads(s)); v.AddChild(_advice); v.AddChild(new ChanceLine(_b)); if (HandsCard.Offer(_b) is { } hands) v.AddChild(hands);
+        var why = new WhyLines(_b) { CustomMinimumSize = new(0, 84) }; why.Known += Advise; v.AddChild(why); _see.Disabled = !_won; if (s.Squads.Count > 0) v.AddChild(new Squads(s)); v.AddChild(_advice); v.AddChild(new ChanceLine(_b)); if (_won) AwayCard.Into(v, _b); if (HandsCard.Offer(_b) is { } hands) v.AddChild(hands);
         // Enter does whatever comes first here, and the retry key works in either case.
         bool on = _b.Next != null || _b.WonLast, tries = _b.EnterTries; string key = Keys.Map.Cap("restart");
         pad.AddChild(v.With(ResultCard.Buttons(on ? _b.Next is { } next ? Profile.OnwardSays(_b.Sc, next) : "Leave" : tries ? null : "Retry", on ? _b.GoOn : _b.Retry, on || tries ? Ui.Btn($"Retry ({key})", _b.Retry, 18) : null, !_won && _b.Sc.CanEdit ? Ui.Btn("Packages (F4)", PackagesScreen.Toggle, 18) : null,

@@ -46,12 +46,12 @@ public class WhileAwayTests(ITestOutputHelper log)
     {
         int n = 0; for (int i = from; i <= to; i++) foreach (var d in x.R.Frames[i].Events.Where(e => e.Kind == EvKind.Death && e.Other == 1)) { for (int j = i; j >= 0; j--) { var hits = x.R.Frames[j].Events.Where(e => e.Kind == EvKind.Hit && e.Unit == d.Unit).ToList(); if (hits.Count == 0) continue; if (ids.Contains(hits[^1].Other)) n++; break; } } return n;
     }
-    /// <summary>Whether there were eight seconds in which it brought down at least as many as it lost, and somebody lived through them.</summary>
+    /// <summary>Whether there were eight seconds in which it brought somebody down, and no fewer than it lost, and somebody lived through them.</summary>
     static bool DidWell(Won x, int squad)
     {
         var ids = x.Squads[squad]; int end = x.R.Frames.Count - 1, last = Math.Max(0, end - WhileAway.Long); for (int a = 0; ; a = Math.Min(a + 10, last))
         {
-            int b = Math.Min(a + WhileAway.Long, end); if (Dealt(x, ids, a, b) > 0 && x.R.Frames[a].Units.Any(u => ids.Contains(u.Id) && x.R.Frames[b].Units.Any(v => v.Id == u.Id)) && Killed(x, ids, a, b) >= Died(x, ids, a, b)) return true; if (a >= last) return false;
+            int b = Math.Min(a + WhileAway.Long, end); if (Dealt(x, ids, a, b) > 0 && x.R.Frames[a].Units.Any(u => ids.Contains(u.Id) && x.R.Frames[b].Units.Any(v => v.Id == u.Id)) && Killed(x, ids, a, b) is > 0 and var k && k >= Died(x, ids, a, b)) return true; if (a >= last) return false;
         }
     }
     static int Passed(Won x, int from, int to) => x.R.Frames.Skip(from).Take(to - from + 1).Sum(f => f.Events.Count(e => e.Kind == EvKind.Through));
@@ -61,7 +61,7 @@ public class WhileAwayTests(ITestOutputHelper log)
     List<string> Wrong(Won x)
     {
         var bad = new List<string>(); if (x.A is not { } a) return bad; var ids = x.Squads[a.Squad]; var fr = x.R.Frames; string line = a.Line;
-        var fought = x.Squads.Keys.Where(g => Dealt(x, x.Squads[g], 0, fr.Count - 1) > 0).ToList(); float its = Share(x, a.Squad, 0, fr.Count); if (its > WhileAway.NotLooking && fought.Any(g => Share(x, g, 0, fr.Count) < its - .001f && DidWell(x, g))) bad.Add($"squad {a.Squad} was not the one they saw least"); if (a.Lost > a.Killed && fought.Any(g => DidWell(x, g))) bad.Add("another squad had something better to show");
+        var fought = x.Squads.Keys.Where(g => Dealt(x, x.Squads[g], 0, fr.Count - 1) > 0).ToList(); float its = Share(x, a.Squad, 0, fr.Count); if (its > WhileAway.NotLooking && fought.Any(g => Share(x, g, 0, fr.Count) < its - .001f && DidWell(x, g))) bad.Add($"squad {a.Squad} was not the one they saw least"); if ((a.Lost > a.Killed || a.Killed == 0) && (a.Credit is Credit.None or Credit.Shots || fought.Any(g => Share(x, g, 0, fr.Count) <= WhileAway.NotLooking && a.Lost > a.Killed && DidWell(x, g)))) bad.Add("there is nothing in it to be proud of");
         if (a.To - a.From > WhileAway.Long || a.To >= fr.Count) bad.Add("the stretch is not where it should be"); float seen = Share(x, a.Squad, a.From, a.To); if ((a.Lead == "You weren't looking.") != seen <= WhileAway.NotLooking) bad.Add($"it was on screen for {seen:P0} of it, and yet: \"{a.Lead}\"");
         if (!line.StartsWith($"Squad {a.Squad}, {a.From / 30 / 60}:{a.From / 30 % 60:00}: ")) bad.Add("it names another moment"); if (!fr[a.From].Units.Any(u => u.Id == a.Eye) || !fr[a.To].Units.Any(u => u.Id == a.Eye) || !ids.Contains(a.Eye)) bad.Add("the camera has nobody to follow");
         int killed = Killed(x, ids, a.From, a.To), died = Died(x, ids, a.From, a.To), passed = Passed(x, a.From, a.To);

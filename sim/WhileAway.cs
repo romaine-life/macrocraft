@@ -129,27 +129,36 @@ public sealed class WhileAway
 
     // ---------------------------------------------------------------- the choice
 
-    sealed class Pick { public Track Q = null!; public int From, To; public float Worth; public Package? Pack; public Rule? Rule, Aim; public float Use; public Credit Credit; public string Without = ""; }
+    sealed class Pick
+    {
+        public Track Q = null!; public int From, To, Killed, Lost; public float Worth; public Package? Pack; public Rule? Rule, Aim; public float Use; public Credit Credit; public string Without = "";
+        public bool Good => Killed > 0 && Killed >= Lost;
+        /// <summary>Something to be proud of: it brought somebody down and lost no more than that, or its rule is known to have saved something.</summary>
+        public bool Tells => Good || Credit is Credit.Gate or Credit.Alive or Credit.Harm;
+    }
 
     /// <summary>
     /// The same fight and the same looks always give the same answer. Nothing after a loss, with fewer than two squads, or when nobody but a squad they watched ever fought.
-    /// Squads that were hardly on screen at all count as watched equally little, so the best moment of any of them is told. One that only ever lost more than it brought down has none, and then the next one is asked.
+    /// Squads that were hardly on screen at all count as watched equally little, so the best moment of any of them is told. When there is nothing in it to be proud of, the next one that was not watched much is asked.
     /// </summary>
     public Away? Find(CancellationToken stop = default)
     {
         _stop = stop; if (_f[^1].Winner != 0 || _s.FullBase) return null;
         var all = Follow().Where(q => q.There.Any(n => n > 0)).ToList(); if (all.Count < 2) return null;
         var fought = all.Where(q => q.Dealt[^1] > 0).OrderBy(q => q.Share).ThenByDescending(q => q.Busy(0, _f.Count)).ToList(); if (fought.Count == 0 || fought.Count == 1 && fought[0].Share > Partly) return null;
-        var picks = new List<Pick>(); foreach (bool well in new[] { true, false })
+        int tries = 0; foreach (bool well in new[] { true, false })
         {
-            var able = fought.Select(q => (Q: q, Picks: Picks(q, well))).Where(x => x.Picks.Count > 0).ToList(); if (able.Count == 0) continue;
-            float least = MathF.Max(NotLooking, able[0].Q.Share); picks = able.Where(x => x.Q.Share <= least).SelectMany(x => x.Picks).OrderByDescending(p => p.Worth).Take(6).ToList(); break;
+            var able = fought.Select(q => (Q: q, Picks: Picks(q, well))).Where(x => x.Picks.Count > 0).ToList(); while (able.Count > 0 && tries++ < 3)
+            {
+                float least = MathF.Max(NotLooking, able[0].Q.Share); var some = able.Where(x => x.Q.Share <= least).SelectMany(x => x.Picks).OrderByDescending(p => p.Worth).ToList(); var picks = Few(some, 6);
+                foreach (var p in picks) Used(p); if (Test(picks) is { } best) return Tell(best); able.RemoveAll(x => x.Q.Share <= least || x.Q.Share > Partly);
+            }
         }
-        if (picks.Count == 0) return null; foreach (var p in picks) Used(p); return Tell(Test(picks));
+        return null;
     }
 
     /// <summary>The busiest stretches of a squad's fight, best first. One that was not seen counts for more, and one that cost most of the squad for less.</summary>
-    /// <param name="well">Only those in which it brought down at least as many as it lost.</param>
+    /// <param name="well">Those in which it brought down at least as many as it lost, or the others.</param>
     List<Pick> Picks(Track q, bool well)
     {
         var all = new List<Pick>(); int last = Math.Max(0, _end - Long);
@@ -157,11 +166,14 @@ public sealed class WhileAway
         {
             int b = Math.Min(a + Long, _end); float busy = q.Busy(a, b + 1), seen = q.SeenFrom(a, b), had = q.Health[a], left = q.Health[b];
             int killed = q.Killed[b + 1] - q.Killed[a], lost = q.Lost[b + 1] - q.Lost[a];
-            if (busy > 0 && q.Dealt[b + 1] > q.Dealt[a] && (!well || killed >= lost) && Somebody(q, a, b) != 0) all.Add(new() { Q = q, From = a, To = b, Worth = busy * (killed > 0 ? 1 : .6f) * (had <= 0 ? .3f : .4f + .6f * Math.Clamp(left / had, 0, 1)) * (seen <= NotLooking ? 1 : .5f * (1 - seen) + .05f) });
+            if (busy > 0 && q.Dealt[b + 1] > q.Dealt[a] && well == (killed >= lost) && Somebody(q, a, b) != 0) all.Add(new() { Q = q, From = a, To = b, Killed = killed, Lost = lost, Worth = busy * (killed > 0 ? 1 : .6f) * (had <= 0 ? .3f : .4f + .6f * Math.Clamp(left / had, 0, 1)) * (seen <= NotLooking ? 1 : .5f * (1 - seen) + .05f) });
             if (a >= last) break;
         }
-        var best = new List<Pick>(); foreach (var p in all.OrderByDescending(p => p.Worth)) { if (best.Count == 5 || p.Worth < .4f * best.FirstOrDefault(p).Worth) break; if (best.All(x => Math.Abs(x.From - p.From) >= 75)) best.Add(p); } return best;
+        var best = new List<Pick>(); all = all.OrderByDescending(p => p.Worth).ToList(); foreach (var p in all) { if (best.Count == 5 || p.Worth < .4f * best.FirstOrDefault(p).Worth) break; if (best.All(x => Math.Abs(x.From - p.From) >= 75)) best.Add(p); }
+        if (!best.Any(p => p.Good) && all.FirstOrDefault(p => p.Good) is { } good) best.Add(good); return best;
     }
+    /// <summary>The best of them, and always one that can be told whatever is known about its rule, if there is one.</summary>
+    static List<Pick> Few(List<Pick> all, int n) { var l = all.Take(n).ToList(); if (!l.Any(p => p.Good) && all.FirstOrDefault(p => p.Good) is { } good) l.Add(good); return l; }
     /// <summary>Somebody who lives through all of it: the one who stays closest to the middle of the squad.</summary>
     int Somebody(Track q, int a, int b)
     {
@@ -191,7 +203,8 @@ public sealed class WhileAway
 
     /// <summary>What a moment is worth beside another one, by how the rule in it is known to have worked. "It attacked" is true of every squad, so that is worth the least.</summary>
     static float Worth(Pick p) => p.Worth * p.Credit switch { Credit.Gate => Most, Credit.Alive => 1.2f, Credit.Harm => 1, Credit.Shots => Plain(p) ? .5f : .8f, _ => .3f }; const float Most = 1.3f;
-    Pick Test(List<Pick> picks)
+    /// <summary>The best of these moments that has something to tell, or nothing.</summary>
+    Pick? Test(List<Pick> picks)
     {
         // Once through the whole fight, keeping a copy of every moment that is needed. If it does not come out as it did, nothing can be learned from it.
         var want = picks.Where(p => p.Rule != null).SelectMany(p => Starts.Select(d => Start(p, d))).ToHashSet(); var at = new Dictionary<int, World>(); var w = _s.Build(_t.Clone()); int next = 0;
@@ -201,9 +214,9 @@ public sealed class WhileAway
         {
             if (top >= p.Worth * Most) break; // They come best first, so none of the rest can do better.
             if (Matched && p.Rule != null) Prove(p, at); if (p.Credit == Credit.None) (p.Rule, p.Aim, p.Pack) = (null, null, null);
-            float worth = Worth(p); if (worth > top) (best, top) = (p, worth);
+            float worth = Worth(p); if (p.Tells && worth > top) (best, top) = (p, worth);
         }
-        return best!;
+        return best;
     }
     static bool Plain(Pick p) => p.Rule!.Do is Act.Shoot && p.Rule.When.All(c => AwayWords.Silent(c.Kind)) && p.Aim is null or { Do: Act.AimNearest };
     static int Start(Pick p, int d) => Math.Clamp(p.From + d, 0, Math.Max(0, p.To - 60));
@@ -227,7 +240,7 @@ public sealed class WhileAway
         float had = MathF.Max(1, went[0].With.Had); int more = went.Min(x => x.Not.Through - x.With.Through), fewer = went.Min(x => x.Not.Lost - x.With.Lost); var kept = went.Select(x => (x.With.Left - x.Not.Left) / had).ToList(); var harm = went.Select(x => x.With.Dealt <= 0 ? 1 : x.Not.Dealt / x.With.Dealt).ToList();
         if (gate && more >= 1) { p.Credit = Credit.Gate; p.Without = went[0].With.Through > 0 ? "" : $"Without that rule, {AwayWords.Count(more)} would have."; }
         else if (kept.Min() >= .05f && kept.Average() >= .15f) { p.Credit = Credit.Alive; p.Without = fewer < 1 ? "" : $"Without that rule, {AwayWords.Count(fewer)}{(went.Any(x => x.With.Lost > 0) ? " more" : "")} would have died."; }
-        else if (harm.Max() <= .8f && harm.Average() <= .7f) { p.Credit = Credit.Harm; p.Without = harm.Max() <= .5f ? "Without that rule, it does less than half the harm." : ""; }
+        else if (harm.Max() <= .8f && harm.Average() <= .7f) { p.Credit = Credit.Harm; p.Without = harm.Max() <= .5f ? "Without that rule, it would have done less than half the harm." : ""; }
         else if (Shots(p) >= .6f) p.Credit = Credit.Shots;
     }
 
@@ -319,7 +332,7 @@ public static class AwayWords
         Act.Shoot => Aimed(aim), Act.ShootInRange => close ? "hit whoever was in reach" : "fired at whoever was in range", Act.ShootAhead => "fired where they would dodge", Act.ShootStraight => "fired straight at them", Act.Chase => "closed in", Act.BackAway => "backed away",
         Act.BackToSquad => "pulled back together", Act.BackToStart => "ran back to where it started", Act.HoldStill => "held still", Act.Dodge => "jumped out of the way", Act.Surround => "spread round them and attacked", Act.Regroup => "waited for everyone to gather", Act.Spread => "spread out", Act.Flank => "circled behind them", Act.Continue => "kept going",
         Act.ThrowHook => "threw its hooks", Act.ThrowHookAhead => "threw its hooks where they were heading", Act.Sidestep => "stepped out of the way", Act.LightFuse => "lit its fuses", Act.MendWorst => "mended whoever was worst off", Act.MendNearest => "mended whoever was nearest", Act.MendType => $"mended its {RuleText.KindWord("ks", r.Type)}", Act.MendSame => "kept mending the same friend",
-        Act.RaiseField => "raised its field", Act.LowerField => "lowered its field", Act.BackToSpot => "turned back", Act.GetInFront => "cut them off", Act.BlowHorn => "blew its horn", _ => null
+        Act.RaiseField => "raised its field", Act.LowerField => "lowered its field", Act.BackToSpot => "turned back", Act.GetInFront => "cut them off", _ => null
     };
     /// <summary>Attacking is told by who was attacked first, because that is what the player chose.</summary>
     static string Aimed(Rule? aim) => aim?.Do switch

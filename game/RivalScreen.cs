@@ -420,7 +420,7 @@ public partial class RivalBattle : BattleScreen
         else if (who < 0) v.AddChild(Ui.Label("The last of both sides fell at the same moment, so nobody scores.", 19, null, true)); else if (who == 0 && theirs > 0) v.AddChild(Ui.Label("Nobody they had left can win a fight, so the round is yours.", 19, null, true));
         if (who >= 0) v.AddChild(new WhyLines(this)); if (who == 1 && Wasted() is { Length: > 0 } wasted) v.AddChild(Ui.Label(wasted, 19, null, true));
         if (real && who != 0 && World.Log.All(x => x.Cmd.Team != 0 || x.Cmd.Kind is OrderKind.Idle or OrderKind.Swap)) v.AddChild(Ui.Label("You gave no orders, so your squads only followed the Left alone part of their packages. Send them in with an attack order and they follow the Attack part.", 19, null, true));
-        if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story));
+        if (Story.Squads.Count > 0) v.AddChild(new EndPanel.Squads(Story)); if (who == 0) AwayCard.Into(v, this);
         v.With(new HSeparator(), Ui.Label(!real ? "You took over partway, so this one was practice and changes nothing." : over ? who == 0 ? "That settles it. The match is yours." : $"That settles it. The match goes to {Them}." : who == 1 ? RivalScreen.Thinking ? "The next move is yours." : "What they did worked, so they stay as they are. The next move is yours." : $"{Them} is already working on an answer.", 18, Ui.Dim, true));
         v.AddChild(ResultCard.Buttons(over ? "How the match went" : "Carry on", Retry, Ui.Btn(who == 0 ? "Watch replay" : "See where it turned", () => { StartReplay(0); if (who != 0) GoToTurn(); }, 18)));
         _end = EndCard.Put(_layer, v);

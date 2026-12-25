@@ -5,23 +5,14 @@ namespace Macrocraft.Game;
 /// <summary>After a win: a small moving picture of the squad the player saw least, with a line about the rule that did the work. Clicking it opens the replay there.</summary>
 public partial class AwayCard : VBoxContainer
 {
-    const int Wide = 460, Tall = 216;
+    const float Wide = ResultCard.Wide, Tall = 226;
     readonly BattleScreen _b; readonly CancellationTokenSource _stop = new(); readonly Task<Away?> _find; readonly Picture _pic; readonly RichTextLabel _text; readonly ulong _since = Time.GetTicksMsec(); bool _told;
 
-    /// <summary>Puts the picture beside what the result says, and the table about each squad behind a button. The room for the picture is there from the start, so nothing jumps when it comes.</summary>
-    /// <param name="card">Everything on the result except its buttons.</param>
-    public static void Beside(VBoxContainer card, BattleScreen b)
+    /// <summary>Puts the picture on the result of a win, where the table about each squad stood, and folds that away. The room for the picture is there from the start, so nothing jumps when it comes.</summary>
+    public static void Into(VBoxContainer card, BattleScreen b)
     {
-        var parts = card.GetChildren().ToList(); if (parts.OfType<EndPanel.Squads>().FirstOrDefault() is not { } table) return;
-        var words = new VBoxContainer().Fill(); words.AddThemeConstantOverride("separation", 12); foreach (var k in parts) { card.RemoveChild(k); if (k != table) words.AddChild(k); }
-        table.Visible = false; Button more = null!; more = Ui.Btn("Details", () => { table.Visible = !table.Visible; more.Text = table.Visible ? "Hide details" : "Details"; }, 17); more.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        words.With(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore }, more); var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 24); row.AddChild(words);
-        if (b.MayHaveMissed)
-        {
-            // The first line has half the width now, so the facts in it may need two.
-            card.CustomMinimumSize = new(1000, 0); row.AddChild(new AwayCard(b)); if (parts[0] is HBoxContainer head) foreach (var l in head.GetChildren().OfType<Label>().Skip(1)) l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        }
-        card.With(row, table);
+        if (card.GetChildren().OfType<EndPanel.Squads>().FirstOrDefault() is not { } table) return;
+        if (b.MayHaveMissed) { var pic = new AwayCard(b); card.AddChild(pic); card.MoveChild(pic, table.GetIndex()); } var fold = new Fold("Details", table, "What each squad did, in numbers"); card.AddChild(fold); card.MoveChild(fold, table.GetIndex());
     }
 
     AwayCard(BattleScreen b)
@@ -42,7 +33,7 @@ public partial class AwayCard : VBoxContainer
     /// <summary>The seconds themselves, over and over, on a small table of their own.</summary>
     sealed partial class Picture : Control
     {
-        readonly BattleScreen _b; readonly SubViewport _port = new() { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible, HandleInputLocally = false }; readonly Marks _marks; BattleView? _view; Away? _a; int _at; double _acc; Frame _prev = null!, _now = null!; bool _snap, _close; float _shade = 1;
+        readonly BattleScreen _b; readonly SubViewport _port = new() { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible, HandleInputLocally = false }; readonly Marks _marks; BattleView? _view; Away? _a; int _at; double _acc; Frame _prev = null!, _now = null!; bool _snap, _close; float _shade = 1, _still; Vector2 _was;
         public Picture(BattleScreen b)
         {
             _b = b; ClipContents = true; var box = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; box.AddChild(_port); AddChild(box.Full()); AddChild((_marks = new(this)).Full()); AddChild(new SteelFrame(-1).Full());
@@ -56,14 +47,15 @@ public partial class AwayCard : VBoxContainer
             if (_a is not { } a || !IsVisibleInTree()) return; float dt = (float)Math.Min(delta, .1);
             if (_view == null)
             {
-                // Setting a table takes a moment, so that happens once the card is up and has been drawn. Enter works before it, during it and after it.
+                // Setting a table takes a moment. That must not be felt while the last blow is shown or the result is still on its way in, so it waits until it stands still. Enter works before it, during it and after it.
+                var at = GlobalPosition; bool rests = at == _was && at.X < GetViewportRect().Size.X; _was = at; if ((_still = rests ? _still + dt : 0) < .12f) return;
                 ulong t = Time.GetTicksUsec(); _port.AddChild(_view = new BattleView()); _view.SetUp(_b.Sc); _view.PackageTint = _b.View.PackageTint; Again(); _close = _now.Units.Any(u => u.Id == a.Eye && Words.Close(u.Kind, _b.World.T)); if (Main.Auto != null) GD.Print($"auto: away: table set in {(Time.GetTicksUsec() - t) / 1000f:0.0} ms"); return;
             }
             float speed = Profile.Tuning.GameSpeed; _acc += dt * speed; while (_acc >= World.Dt) { _acc -= World.Dt; if (_at >= a.To) { Again(); break; } _prev = _now; _now = _b.Rec.Frames[++_at]; _view.Play(_now, false); }
             Look(dt); _view.Selected.Clear(); foreach (var u in _now.Units) if (a.Members.Contains(u.Id)) _view.Selected.Add(u.Id);
             _view.Draw(_prev, _now, (float)Math.Clamp(_acc / World.Dt, 0, 1), dt * speed, true); _shade = Math.Clamp(1 - Math.Min(_at - a.From, a.To - _at) / 9f, 0, 1); _marks.QueueRedraw();
         }
-        void Again() { _at = _a!.From; _acc = 0; _snap = true; _prev = _now = _b.Rec.Frames[_at]; _view!.Reset(); }
+        void Again() { _at = _a!.From; _acc = 0; _snap = true; _prev = _now = _b.Rec.Frames[_at]; _view!.Reset(); _view.LayOut(_b.Rec, _at, true); }
 
         /// <summary>The squad, and whoever is close enough to be fighting it.</summary>
         void Look(float dt)
@@ -94,6 +86,21 @@ public partial class AwayCard : VBoxContainer
                 string t = Hud.Clock(_p._now.Tick * World.Dt); float tw = font.GetStringSize(t, HorizontalAlignment.Left, -1, Grid.Small).X; DrawRect(new(Size.X - tw - 18, 8, tw + 10, 22), new(0, 0, 0, .55f)); DrawString(font, new(Size.X - tw - 13, 24), t, HorizontalAlignment.Left, -1, Grid.Small, Ui.Text);
                 DrawRect(new(0, Size.Y - 3, Size.X, 3), new(0, 0, 0, .6f)); DrawRect(new(0, Size.Y - 3, Size.X * (_p._at - a.From) / Math.Max(1, a.To - a.From), 3), Ui.Accent); if (over) DrawRect(all.Grow(-1), Ui.Accent, false, 2);
             }
+        }
+    }
+
+    /// <summary>A thin line to click on, and what is folded away under it.</summary>
+    sealed partial class Fold : Button
+    {
+        readonly string _says; public Fold(string says, Control under, string tip)
+        {
+            _says = says; under.Visible = false; ToggleMode = true; FocusMode = FocusModeEnum.None; TooltipText = tip; CustomMinimumSize = new(0, 25); MouseDefaultCursorShape = CursorShape.PointingHand; MenuParts.Bare(this); SetMeta("says", says);
+            ButtonDown += () => Sfx.Play("click"); MouseEntered += () => { Sfx.Play("hover"); QueueRedraw(); }; MouseExited += QueueRedraw; Toggled += on => { under.Visible = on; QueueRedraw(); };
+        }
+        public override void _Draw()
+        {
+            var c = IsHovered() ? Ui.Text : MenuParts.Steel; float x = Size.X - 7, y = 15, up = ButtonPressed ? -1 : 1; DrawLine(new(0, .5f), new(Size.X, .5f), Ui.Line); DrawString(MenuParts.Caps, new(0, 20), _says.ToUpperInvariant(), HorizontalAlignment.Left, -1, 14, c);
+            DrawPolyline([new(x - 5, y - 2.5f * up), new(x, y + 2.5f * up), new(x + 5, y - 2.5f * up)], c, 1.8f, true);
         }
     }
 }
