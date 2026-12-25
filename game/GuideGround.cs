@@ -51,7 +51,7 @@ public partial class GuideGround : GuidePage
         var v = Words(7, 5, _side); Head(v, "How it works"); foreach (var s in t.Works(Profile.Tuning)) { Point(v, s); Space(v, 5); } Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What to do"); foreach (var s in t.Hand) { Point(v, Game.Keys.Map.InWords(s)); Space(v, 5); }
         Space(v, 11); v.AddChild(new Hairline(Ui.Line)); Space(v, 14); Head(v, "What the marks mean"); for (int n = 0; n < t.Marks.Length; n++) { var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; line.AddThemeConstantOverride("separation", 12); line.AddChild(new GroundMark(i, n)); var says = Ui.Label(t.Marks[n], 18, new("c9d2d9")); says.SizeFlagsVertical = SizeFlags.ShrinkCenter; line.AddChild(says); v.AddChild(line); Space(v, 4); }
         Met(v, "Where you meet it", t.Has);
-        _under.Text = $"{MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 0))} against {MapPicture.Army(t.Fight.Squads.Where(q => q.Team == 1))}"; _cover.QueueRedraw();
+        _under.Text = $"{Army(0)} against {Army(1)}"; string Army(int team) { var all = MapPicture.Army(t.Fight.Squads.Where(q => q.Team == team)); int last = all.LastIndexOf(", "); return last < 0 ? all : all[..last] + " and " + all[(last + 2)..]; } _cover.QueueRedraw();
     }
     public override void Side(int by) => Choose(Math.Clamp(_pick + by, 0, GroundGuide.All.Length - 1));
     public override void Enter() { var s = Now.Fight; Leave(() => GuideFight.Begin(s)); }
