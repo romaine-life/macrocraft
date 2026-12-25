@@ -55,6 +55,7 @@ public class PackageSignTests
     {
         foreach (var p in Packages.Starter()) Assert.False(PackageSign.Of(p).Own, p.Name); foreach (var s in Campaign.All.Concat(Challenges.All)) foreach (var p in s.Given.Concat(s.Squads.Select(q => q.Package).OfType<Package>())) Assert.False(PackageSign.Of(p).Own, $"{p.Name} in {s.Title}");
         var mine = Packages.Kite(); mine.Attack[1].Value = 3.5f; Assert.True(PackageSign.Of(mine).Own); mine.Attack[1].Value = 4.5f; Assert.False(PackageSign.Of(mine).Own); mine.Attack[0].On = false; Assert.True(PackageSign.Of(mine).Own);
+        var awake = Packages.Kite(); awake.AloneWithin += 1; Assert.True(PackageSign.Of(awake).Own); // How near an enemy wakes it is a rule as well.
     }
 }
 

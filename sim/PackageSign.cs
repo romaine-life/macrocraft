@@ -91,7 +91,7 @@ public readonly record struct PackageSign
     /// <summary>A number that stands for its rules alone. Another name or note does not change it.</summary>
     static ulong Print(Package p)
     {
-        ulong h = 14695981039346656037; void Add(int v) { h = (h ^ (uint)v) * 1099511628211; h ^= h >> 29; }
+        ulong h = 14695981039346656037; void Add(int v) { h = (h ^ (uint)v) * 1099511628211; h ^= h >> 29; } Add(BitConverter.SingleToInt32Bits(p.AloneWithin));
         foreach (var part in new[] { p.Attack, p.LeftAlone, p.Reflexes })
         {
             Add(-1); foreach (var r in part)
