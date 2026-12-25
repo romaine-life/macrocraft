@@ -72,7 +72,7 @@ public partial class BattleScreen
     void EchoStep()
     {
         if (_echo == null) return; _echo.Give(World); if (!Showing || Lost?.Found is not { } c || World.Tick != c.Last || Lost.Search.Answer(World, c) is not { } press) return;
-        Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; _showing = true; Give(press); _showing = false; Sfx.Play("package");
+        Sel.Clear(); Sel.UnionWith(press.Units); Kind = null; _acc = 0; _held = 1.8; _showing = true; Give(press); _showing = false; Calls.Blow(press.Package, SideOf(press.Units));
     }
     /// <summary>The clock stands still for a moment at the press that is being shown, so that it can be seen.</summary>
     bool Held => _held > 0; public void HoldStill(double dt) { if (Held) _held -= dt; }

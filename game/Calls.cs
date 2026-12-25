@@ -84,8 +84,8 @@ public partial class Calls : Node
         // Two squads that change in the same moment are one stroke, not one twice as loud.
         ulong now = Time.GetTicksMsec(); if (Sfx.Buttons <= 0 || now - _strokeAt < 26) return; _strokeAt = now; var from = loose ? _loose : _drum; v.Drum.Stream = from[_strokes++ % from.Count]; v.Drum.VolumeDb = Mathf.LinearToDb(gain * Sfx.Buttons * Even(v.Pan * DrumSide)); v.Drum.Play();
     }
-    /// <summary>Moving a sound to one side takes away from the other, and this gives it back.</summary>
-    static float Even(float pan) { float l = Math.Clamp(1 - pan, 0, 1), r = Math.Clamp(1 + pan, 0, 1); return MathF.Sqrt(2 / (l * l + r * r)); }
+    /// <summary>Godot adds what it takes from one side to the other, which makes a sound louder the further out it is. This keeps it as loud as in the middle.</summary>
+    static float Even(float pan) => 1 / MathF.Sqrt(1 + pan * pan);
     static float Db(Voice v)
     {
         // A note held for long steps back a little, so that it says "still on" without covering anything.
