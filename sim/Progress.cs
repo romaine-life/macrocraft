@@ -57,10 +57,12 @@ public sealed class Progress(IReadOnlyList<string> ids, IReadOnlySet<string> won
         foreach (var p in now.Select(p => Read(ShareText.Write(p)) ?? p)) { int best = Enum.GetValues<Part>().Sum(part => p[part].Count); foreach (var q in from) best = Math.Min(best, Differ(q, p)); all += best; }
         return all;
     }
-    /// <summary>Rules that are in one and not in the other. One traded for another counts once.</summary>
+    /// <summary>Rules that are in one and not in the other. One traded for another counts once. "Left alone, the same as Attack" is one line with one number in it.</summary>
     public static int Differ(Package a, Package b)
     {
-        int n = 0; foreach (var part in Enum.GetValues<Part>()) { var left = a[part].Select(Say).ToList(); int more = 0; foreach (string s in b[part].Select(Say)) if (!left.Remove(s)) more++; n += Math.Max(more, left.Count); } return n;
+        // Where only one of them has Left alone rules of its own, the other is held against them written out.
+        bool alike = a.AloneLikeAttack && b.AloneLikeAttack; if (!alike) (a, b) = (a.Clone().AloneByItself(), b.Clone().AloneByItself());
+        int n = alike && a.AloneWithin != b.AloneWithin ? 1 : 0; foreach (var part in Enum.GetValues<Part>()) { var left = a[part].Select(Say).ToList(); int more = 0; foreach (string s in b[part].Select(Say)) if (!left.Remove(s)) more++; n += Math.Max(more, left.Count); } return n;
         static string Say(Rule r) => $"{r.On} {r.For:0.##} {RuleText.Describe(r)}";
     }
 

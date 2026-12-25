@@ -51,7 +51,10 @@ public class ProgressTests
         int Now(params Package[] p) => Progress.RulesChanged(then, p, ships); Assert.Equal(0, Now(mine.Clone())); Assert.Equal(0, Now());
         // A copy or another name is no change of rules.
         var copy = Packages.Press(); copy.Name = "Something else"; Assert.Equal(0, Now(mine.Clone(), copy));
-        var number = mine.Clone(); var rule = Enum.GetValues<Part>().SelectMany(x => number[x]).First(r => r.When.Any(c => c.Value > 0)); rule.When.First(c => c.Value > 0).Value += 1; Assert.Equal(1, Now(number));
+        var number = mine.Clone(); number.Attack.First(r => r.Value > 0).Value += 1; Assert.Equal(1, Now(number));
+        // Left alone, the same as Attack: the distance is one more number. Written out as rules of its own it still says the same, and then each of those counts too.
+        var near = mine.Clone(); near.AloneWithin += 1; Assert.Equal(1, Now(near)); Package Own() => mine.Clone().AloneByItself(); Assert.Equal(0, Now(Own()));
+        var guard = Own(); guard.LeftAlone.SelectMany(r => r.When).First(c => c.Value > 0).Value += 1; Assert.Equal(1, Now(guard)); var step = Own(); step.LeftAlone.First(r => r.Value > 0).Value += 1; Assert.Equal(1, Now(step));
         var off = mine.Clone(); off.Attack[0].On = false; Assert.Equal(1, Now(off)); var less = mine.Clone(); less.Attack.RemoveAt(less.Attack.Count - 1); Assert.Equal(1, Now(less)); less.Attack.Insert(0, new(Act.HoldStill)); less.Reflexes.Add(new(Act.Dodge)); Assert.Equal(2, Now(less));
     }
     [Fact] public void EveryPackageThatShipsIsLikeItselfAfterBeingWrittenDown()
