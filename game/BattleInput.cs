@@ -234,10 +234,10 @@ public partial class BattleScreen
         Sel.Clear(); Sel.UnionWith(before); Kind = null; if (same || Over || Replaying) return; if (NumberOf(before) is { } g) Touch("squad" + g); _note.Say("Back to " + Named(before), true);
     }
 
-    /// <summary>A tap switches package for good. A hold lends it until the key comes up.</summary>
+    /// <summary>A tap switches package for good. A hold lends it until the key comes up. Before the start there is nothing to come back to, so there a slow press is a tap as well.</summary>
     void Lend(string id, int slot)
     {
-        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
+        if (Replaying || Over || Waits()) return; var ids = OwnKind(); if (Started && ids.Length > 0 && (slot < 0 || Slots[slot] != null)) _borrow.Down(id, Clock, ids.ToDictionary(x => x, x => World.Get(x)!.Package)); UsePackage(slot, key: id);
     }
 
     void Squad(int g, InputEventKey k)
