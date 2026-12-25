@@ -92,7 +92,7 @@ public sealed partial class Profile
     /// <summary>Called when a fight is left, however it is left, so any way back in starts from the same setup.</summary>
     public static void Remember(BattleScreen b)
     {
-        if (!b.Remembers || b.Rec == null) return; var had = LastTry.Of(b.Rec, b.SlotOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
+        if (!b.Remembers || b.Rec == null) return; GaveUp(b); var had = LastTry.Of(b.Rec, b.SlotOf); if (had.Values.Any(q => q.Any(x => x != null))) I.Began[b.Sc.Id] = had; else I.Began.Remove(b.Sc.Id);
         if (b.Waves.Any) I.WavesSeen[b.Sc.Id] = b.Waves.Seen; if (b.Over && b.World.Winner != 0 && b.TookOverAt == null) I.Told[b.Sc.Id] = (b.Handed ? b.Sc.Lesson : b.Story?.Advice) ?? ""; Save();
     }
     /// <summary>A fight's enemy packages can be read once it has been played to the end.</summary>

@@ -28,6 +28,7 @@ public partial class BattleScreen : Node3D
 
     public override void _Ready()
     {
+        Profile.Went(Sc);
         AutoPlay.Battle = this; Slots = Profile.SlotsFor(Sc).Select(p => p?.Clone()).ToArray(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
         OpenView();
@@ -50,7 +51,7 @@ public partial class BattleScreen : Node3D
     public void Begin() { Started = true; Paused = false; _hud.Refresh(); }
     public virtual void Retry() => Main.I.Fight(Sc, true);
     /// <summary>Once this fight has been won from the start: the one after it in its list, or that it was the last.</summary>
-    (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : at + 1 < all.Count ? (all[at + 1], false) : (null, true); } }
+    (Scenario? Next, bool Last) After { get { var all = (ChallengesScreen.Has(Sc) ? Challenges.All : Campaign.All).ToList(); int at = all.FindIndex(x => x.Id == Sc.Id); return at < 0 || World.Winner != 0 || TookOverAt != null ? (null, false) : Profile.Onward(Sc, all, at); } }
     public Scenario? Next => After.Next; public bool WonLast => After.Last;
     /// <summary>What Enter does once a fight is over: onwards after a win, and straight back in after a loss. The retry key is always another go at this one.</summary>
     public void GoOn() { if (EnterTries) TryChance(); else if (Next is { } n) Main.I.Fight(n); else if (WonLast) Main.I.Leave(); else if (SkirmishScreen.Onward(this) is { } up) up(); else Retry(); }
@@ -126,7 +127,7 @@ public partial class BattleScreen : Node3D
     protected virtual void End()
     {
         bool won = World.Winner == 0; Story = Story.Of(Rec, World.T, World.Winner, World.Protect); World.TellGoal(Story); Handed = TookOverAt == null && Profile.ByHand(Sc); Sfx.Play(won ? "win" : "lose");
-        if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Save(); }
+        if (TookOverAt == null) { if (won) { Profile.I.Won.Add(Sc.Id); if (!Profile.I.Best.TryGetValue(Sc.Id, out var b) || World.Time < b) Profile.I.Best[Sc.Id] = World.Time; } else Profile.I.LostTo.Add(Sc.Id); if (Sc.EnemyPlan != null) Profile.I.PlansSeen.Add(Sc.EnemyPlan.Name); Profile.Count(this, won); Profile.Save(); }
         LookForChance(); Settle(); Ask(); _hud.ShowEnd(won);
     }
     /// <summary>Leaves the last clash in view, above the result.</summary>

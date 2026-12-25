@@ -130,3 +130,5 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Reward** (of a drill): a package that no fight hands out. It comes with the answer when you solve the drill about its idea.
 - **More** and **Less** (lab): the first three drills show only the goal, one rule and a hundred squares. "More" shows the whole lab, and "Less" goes back.
 - **Pile**: failed runs that went wrong in the same way, as one line under the hundred squares.
+- **Left for now**, marked **Open** in the menu: a campaign fight that was lost three times and passed over for a later one. It stays open until it is won. In the code: `Progress.Left`.
+- **Squad line** (briefing): one line per squad before the clock starts, with where it stands, who is in it and which package it goes in with.

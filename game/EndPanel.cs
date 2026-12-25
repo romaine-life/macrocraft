@@ -17,8 +17,9 @@ public partial class EndPanel : PanelContainer
         v.AddChild(_advice);
         v.AddChild(new ChanceLine(_b));
         // Enter does whatever comes first here, and the retry key works in either case.
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.WonLast ? "Leave (Enter)" : "Next fight (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on || _b.EnterTries ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); bool on = _b.Next != null || _b.WonLast; if (on) row.AddChild(Ui.Btn(_b.Next is { } next ? $"{Profile.OnwardSays(_b.Sc, next)} (Enter)" : "Leave (Enter)", _b.GoOn, 20)); row.AddChild(Ui.Btn($"Retry ({(on || _b.EnterTries ? Keys.Map.Cap("restart") : "Enter")})", _b.Retry, 20)); if (!_won && _b.Sc.CanEdit) row.AddChild(Ui.Btn("Edit packages (F4)", PackagesScreen.Toggle, 20));
         row.With(_see, Ui.Btn("Open in lab", () => Main.I.Show(LabScreen.FromBattle(_b)), 20)); if (!_b.WonLast) row.AddChild(Ui.Btn(_b.LeaveSays, Main.I.Leave, 20)); pad.AddChild(v.With(row));
+        if (!_won && StillOpen.Line(_b) is { } leave) v.AddChild(leave);
     }
 
     /// <summary>What can be said once it is known what decided the fight.</summary>
