@@ -75,6 +75,7 @@ public partial class AutoPlay : Node
             case "clock": if (Battle is { Over: false } && IsInstanceValid(Battle) && Battle.World.Time < F(arg)) { _steps.Enqueue(s); for (int i = _steps.Count - 1; i > 0; i--) _steps.Enqueue(_steps.Dequeue()); _wait = .02; } break; // Goes on once the fight's own clock shows that many seconds.
             case "sel": Click(World(arg), MouseButton.Left); _wait = .05; break;
             case "mouse": Motion(P(arg)); break;
+            case "warp": Real = true; Input.WarpMouse(Px(P(arg))); _wait = .1; break; // Moves the real mouse of the invisible display. From then on fights ask where that one is, as they do for a player.
             case "centre": { var p = P(arg); Battle!.LookAt(new(p.X, p.Y)); _wait = .05; break; }
             case "map": { var ab = arg.Split(' '); var m = All<Minimap>()[0]; Click(m.GetGlobalRect().Position + m.Spot(new(P(ab[0]).X, P(ab[0]).Y)), ab.Length > 1 ? MouseButton.Right : MouseButton.Left); _wait = .05; break; }
             case "seek": Battle!.Seek((int)(F(arg) * (Battle.Rec.Frames.Count - 1))); break;
@@ -164,8 +165,8 @@ public partial class AutoPlay : Node
         bool ctrl = k.StartsWith("Ctrl+"), shift = k.StartsWith("Shift+"), alt = k.StartsWith("Alt+"); var code = OS.FindKeycodeFromString(k[(k.LastIndexOf('+') + 1)..]);
         Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift, AltPressed = alt });
     }
-    /// <summary>Where a script last put the mouse, in game units. The real one is somewhere else.</summary>
-    public static Vector2 Mouse;
+    /// <summary>Where a script last put the mouse, in game units. The real one is somewhere else, and counts only once the script has moved it.</summary>
+    public static Vector2 Mouse; public static bool Real;
     // Positions are in game units; input events arrive in window pixels.
     Vector2 Px(Vector2 p) => GetViewport().GetScreenTransform() * p;
     void Motion(Vector2 p, MouseButtonMask m = 0) { Mouse = p; Input.ParseInputEvent(new InputEventMouseMotion { Position = Px(p), GlobalPosition = Px(p), ButtonMask = m }); }

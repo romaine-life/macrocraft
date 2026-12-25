@@ -26,6 +26,8 @@ public partial class BattleScreen
     public override void _Input(InputEvent ev)
     {
         if (ev is not InputEventMouseMotion) Inputs++; if (Covered) return; Hurry(ev);
+        // The second half of a double-click on "Retry" or "Next fight" still belongs to that button.
+        if (JustHere && ev is InputEventMouseButton { DoubleClick: true }) { GetViewport().SetInputAsHandled(); return; }
         // Motion and releases are followed everywhere, so a drag that ends over a panel still ends.
         if (ev is InputEventMouseMotion m)
         {
@@ -54,7 +56,7 @@ public partial class BattleScreen
         if (World != null && what == NotificationApplicationFocusOut && Profile.I.Set.PauseAway && (Main.Auto == null || Main.Auto.Leaving)) LookedAway();
     }
     /// <summary>Asks where the mouse is, after a time in which this fight was not told: before it began, or under a panel.</summary>
-    void FindMouse() { var at = Main.Auto == null ? GetViewport().GetMousePosition() : AutoPlay.Mouse; _edge.Found(new(at.X, at.Y)); }
+    void FindMouse() { var at = Main.Auto == null || AutoPlay.Real ? GetViewport().GetMousePosition() : AutoPlay.Mouse; _edge.Found(new(at.X, at.Y)); }
     void LetGo()
     {
         Calls.LetGo(); foreach (var (id, was) in _borrow.UpAll(Clock)) GiveBack(id, was); foreach (var (_, was) in _visit.UpAll(Clock)) GoBack(was);
@@ -194,6 +196,7 @@ public partial class BattleScreen
     {
         var key = k.Keycode;
         if (key == Key.Escape) { if (Aim != Cursor.None) Aim = Cursor.None; else if (Replaying || _base?.Press(k) != true) _hud.OpenMenu(); return; }
+        if (!Started && JustHere && _cameWith.Contains(key)) return;
         if (key is Key.Enter or Key.KpEnter && !Replaying) { if (Over) GoOn(); else if (!Started) Begin(); return; }
         if (key == Key.Space && !Started) { Begin(); return; }
         if (_base != null && !Replaying && _base.Press(k)) return;
@@ -212,7 +215,7 @@ public partial class BattleScreen
             case "centre": if (Sel.Count > 0) CenterOn(Sel); else if (Replaying) { Watching = true; Follow = 0; LookAtAction(false); } break;
             case "alert": GoToTrouble(); break;
             case "pause": if (Replaying) PlayPause(); else if (Started && !Over) { Paused = !Paused; if (Paused) { Aim = Cursor.None; _chain = false; _base?.Close(); } _hud.Refresh(); } break;
-            case "restart": Retry(); break; case "menu2": _hud.OpenMenu(); break;
+            case "restart": if (Started) Retry(); else _hud.Say("Press Space to start."); break; case "menu2": _hud.OpenMenu(); break;
             case "play": PlayPause(); break; case "back": Step(k.ShiftPressed ? -30 : -3); break; case "on": Step(k.ShiftPressed ? 30 : 3); break;
             case "slower": ChangeSpeed(-1); break; case "faster": ChangeSpeed(1); break; case "turned": GoToTurn(); break; case "takeover": TakeOver(); break;
         }
@@ -242,7 +245,7 @@ public partial class BattleScreen
         if (k.CtrlPressed || k.AltPressed || k.ShiftPressed)
         {
             if (Replaying || Waits()) return; var own = Own(); if (own.Length == 0) { Nobody(); return; } if (k.ShiftPressed) Groups.Add(g, own, k.AltPressed); else Groups.Set(g, own, k.AltPressed);
-            World.Issue(new(0, OrderKind.Idle, own, Group: g)); // rules can ask about "another of my squads", and squads are what the player says they are
+            World.Issue(SquadNumbers.Order(g, own)); // rules can ask about "another of my squads", and squads are what the player says they are
             Watches.Remove(g); foreach (int gone in Watches.Keys.Where(x => !Groups.Keys.Contains(x)).ToList()) Watches.Remove(gone); Look(); Sfx.Play("click", .5f); return;
         }
         Groups.Prune(id => Replaying ? Now.Units.Any(u => u.Id == id) : World.Get(id) != null); if (Replaying) Groups.Revive(id => Now.Units.Any(u => u.Id == id)); if (Groups[g].Count == 0) return;

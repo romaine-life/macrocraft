@@ -16,7 +16,7 @@ public partial class Main : Node
         Options.Start(this); ChildEnteredTree += _ => Profile.WentTo(_screen); // Whoever gets to a page has opened its door on the main menu.
         ShowMenu(); UnitPicture.Ahead(); Callable.From(SaveCards.AtStart).CallDeferred();
     }
-    public void Show(Node n) { var t = AutoPlay.Clock; if (_held != null && n is not BattleScreen { Again: true }) PageTurn.Keep(); if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); AutoPlay.Cost($"{n.GetType().Name} built in", t); }
+    public void Show(Node n) { var t = AutoPlay.Clock; (_screen as BattleScreen)?.PassOn(); if (_held != null && n is not BattleScreen { Again: true }) PageTurn.Keep(); if (_held != null) { RemoveChild(_held); _held.QueueFree(); } GetTree().Paused = false; _screen = n; AddChild(_held = n is Control page ? new Page(page) : n); AutoPlay.Cost($"{n.GetType().Name} built in", t); }
     public void ShowMenu() => Show(new MenuScreen());
     /// <summary>Back to wherever this fight was chosen.</summary>
     public void Leave() => Show(_screen is ByHand h ? h.Drill() : _screen is OwnFight o ? o.Lab() : _screen is GuideFight ? GuideFight.Back() : _screen is MakerBattle ? new MakerScreen() : _screen is EndlessBattle ? new EndlessScreen() : ChallengesScreen.After((_screen as BattleScreen)?.Sc) is { } list ? list : new MenuScreen());

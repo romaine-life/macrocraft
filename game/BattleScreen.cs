@@ -22,7 +22,8 @@ public partial class BattleScreen : Node3D
     /// <summary>This fight has never been lost before, so the result only gives a push in the right direction, if the fight has one.</summary>
     bool _firstLoss;
     /// <summary>What to try next, for the result and for the next try.</summary>
-    public string? Advice => Handed && Sc.Lesson != "" ? Sc.Lesson : Story?.Advice is { } a ? _firstLoss && Sc.Nudge != "" ? Sc.Nudge : a : null;
+    public string? Advice => Handed && Sc.Lesson != "" ? Sc.Lesson : Say(Story?.Advice);
+    string? Say(string? found) => found != null && _firstLoss && Sc.Nudge != "" ? Sc.Nudge : found;
     /// <summary>Where the player took over from a replay, in seconds. A win from there is practice and is not counted.</summary>
     public float? TookOverAt;
     public Story? Story;
@@ -33,6 +34,10 @@ public partial class BattleScreen : Node3D
 
     /// <summary>Another go at the fight just played: it starts at once, with the advice beside it.</summary>
     public bool Again;
+    /// <summary>The squads the player makes, for the next try.</summary>
+    public SquadNumbers Numbers = null!;
+    /// <summary>This fight has only just appeared, and with which key. Pressed twice by accident, that key must not start the fight as well: the briefing would be gone before anybody had read a word.</summary>
+    bool JustHere => _drawn < 2 || Clock - _shownAt < .4; int _drawn; double _shownAt; Key[] _cameWith = [];
     /// <summary>The enemy's waves, if this fight has them.</summary>
     public WaveWatch Waves = null!;
 
@@ -44,11 +49,11 @@ public partial class BattleScreen : Node3D
         AutoPlay.Battle = this; DealKeys(); World = Sc.Build(Profile.Tuning.Clone()); Rec = new(); Rec.Add(World); Now = _prev = _older = Rec.Frames[0];
         AddChild(View = new BattleView()); View.SetUp(Sc); View.Selected = Sel; View.Preview = Preview; View.PackageTint = Tint;
         OpenView(); AddChild(new SquadFlags(this)); Dress();
-        foreach (var (g, ids) in World.StartGroups) Groups.Set(g, ids);
-        Sel.UnionWith(Groups[1]); Look();
+        Numbers = new(World); foreach (var c in Numbers.Start(Remembers ? Profile.I.Squads.GetValueOrDefault(Sc.Id) : null, Groups)) Give(c);
+        Sel.UnionWith(Groups[Groups.Keys.OrderBy(g => (g + 9) % 10).FirstOrDefault(g => World.Units.Any(u => u.Kind.IsSoldier() && Groups[g].Contains(u.Id)), 1)]); Look(); // the first squad there is, with 0 as the tenth
         Waves = new(Sc, Profile.I.WavesSeen.GetValueOrDefault(Sc.Id)); Waves.See(Now); if (Remembers) foreach (var (p, ids) in Profile.StartWith(Sc, World, [.. Slots, .. Spare])) Give(new(0, OrderKind.Idle, ids, SetsPackage: true, Package: p));
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(new GoalMarks(this)); layer.AddChild(_over = new Overlay(this)); layer.AddChild(new FlagWords(this)); layer.AddChild(_hud = new Hud(this)); if (LabNote.Has(Sc)) layer.AddChild(new LabNote(this)); layer.AddChild(new GoalBar(this)); layer.AddChild(new WhyPanel(this)); layer.AddChild(_note = new MouseNote(this)); if (Sc.Economy) layer.AddChild(_base = new BasePanel(this));
-        FindMouse(); if (Again) Begin();
+        FindMouse(); _cameWith = new[] { Key.Enter, Key.KpEnter, Key.Space }.Where(Input.IsKeyPressed).ToArray(); if (Again) Begin();
     }
     public override void _ExitTree() { KeepChalk(); Sfx.Still = 0; Sfx.PlayPhrase(false); StopLooking(); Profile.Remember(this); if (Input.MouseMode == Input.MouseModeEnum.Confined) Input.MouseMode = Input.MouseModeEnum.Visible; }
 
@@ -86,7 +91,7 @@ public partial class BattleScreen : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); else FindMouse(); } HoldMouse(); if (!_covered) Camera(dt);
+        if (_drawn < 2 && ++_drawn == 2) _shownAt = Clock; float dt = (float)Math.Min(delta, .1); if (Covered != _covered) { _covered = Covered; if (_covered) LetGo(); else FindMouse(); } HoldMouse(); if (!_covered) Camera(dt);
         float speed = _speed * Profile.Tuning.GameSpeed * Ending(dt); bool run = Running && !Settled;
         if (run) _acc += dt * speed;
         // An order does not wait for the next step: the step is brought forward to this frame, and the clock pays the time back after.
@@ -96,9 +101,9 @@ public partial class BattleScreen : Node3D
             if (Replaying) { if (ReplayAt + 1 < Rec.Frames.Count) { Now = Rec.Frames[++ReplayAt]; View.Play(Now, _speed <= 2); Look(); } else { Paused = true; _acc = 0; } }
             else
             {
-                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Notice(); EchoStep(); }
+                if (_hunt && World.Tick % 45 == 0) Hunt(); _rush = false; BeforeStep(); World.Step(); Now = Frame.Of(World); if (_endAt < 0 || Rec.Frames.Count <= _endAt + Tail) Rec.Frames.Add(Now); View.Play(Now, true); if (!_ended) { Waves.See(Now); Numbers.See(World, Groups); Notice(); EchoStep(); }
                 Sel.RemoveWhere(id => World.Get(id) == null); if (Kind is { } k && !Now.Units.Any(u => u.Kind == k && Sel.Contains(u.Id))) Kind = null;
-                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); End(); }
+                if (Over && !_ended) { _ended = true; _endAt = Rec.Frames.Count - 1; StrikeLast(); End(); Profile.Ended(this); }
             }
         }
         Hover(); View.Draw(_prev, Now, (float)Math.Clamp(_acc / World.Dt, -1, 1), run ? dt * speed : 0, Replaying || Over, _older); _over.QueueRedraw(); Hear(); _hud.Tick(_covered ? 0 : dt); Shown(); NoteLooks();
@@ -190,7 +195,7 @@ public partial class BattleScreen : Node3D
         var w = World.Rerun(Sc, World.T, World.Log, at); var was = Rec.Frames[at];
         if (w.Units.Count != was.Units.Length || w.Units.Where((u, i) => u.Pos != was.Units[i].Pos).Any()) GD.PushError("Taking over did not land on the moment being watched.");
         if (!_going) w.Repack(was); // The last chance gives the orders of that moment itself.
-        World = w; Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
+        World = w; Numbers.Back(at); Rec.Frames.RemoveRange(at + 1, Rec.Frames.Count - at - 1); Rec.Frames[at] = Now = _prev = _older = Frame.Of(w); _acc = 0; _speed = 1; _hunt = false; Story = null; _echo = null;
         Groups.Revive(id => w.Get(id) != null); Replaying = Watching = _ended = false; _endAt = -1; Started = Paused = _planning = true; Follow = 0; Alert = null; Unsettle(); TookOverAt = w.Time; View.Reset(); View.LayOut(Rec, at, false); Sel.Clear(); Sel.UnionWith(Groups[1]); if (Sel.Count == 0) Sel.UnionWith(Now.Units.Where(u => u.Team == 0 && u.Kind.IsSoldier()).Select(u => u.Id));
         foreach (int g in Groups.Keys) { var s = Watches[g] = new(); for (int i = Math.Max(0, at - 120); i <= at; i++) s.See(Rec.Frames[i], Groups.Ever(g), w.T); }
         // The loss may have handed over a package since, or the player may have changed one. The others stay the very ones the units are on.
