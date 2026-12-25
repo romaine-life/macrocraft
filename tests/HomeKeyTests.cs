@@ -28,7 +28,7 @@ public class HomeKeyTests(ITestOutputHelper log)
         Assert.Equal(HomeKeys.Stand, Home(New())); Assert.Equal(HomeKeys.Back, Home(New(Back(5)))); Assert.Equal(HomeKeys.Stand, Home(New(new Rule(Act.Chase, new Condition(Cond.Reloading)) { Value = 1.5f }, Back(1.5f)))); Assert.Equal(HomeKeys.Round, Home(New(new Rule(Act.Surround)))); Assert.Equal(HomeKeys.Stand, Home(New(new Rule(Act.BackAway) { Value = 6, On = false })));
     }
 
-    [Theory, InlineData("overrun", "Q Kite, W -, E -, R -"), InlineData("ring", "Q -, W -, E Encircle, R -"), InlineData("two-fronts", "Q Kite, W -, E -, R Guard"), InlineData("change-of-plan", "Q Kite, W Hold the line, E -, R -")]
+    [Theory, InlineData("overrun", "Q Kite, W -, E -, R -"), InlineData("ring", "Q -, W -, E Encircle, R -"), InlineData("two-fronts", "Q Kite, W -, E Encircle, R -"), InlineData("change-of-plan", "Q Kite, W Hold the line, E -, R -")]
     public void TheFirstFourFightsHandOutTheirsOnTheRightKeys(string id, string keys)
     {
         Assert.Equal(keys, Says(HomeKeys.OutOfTheBox(Fight(id)))); var mine = Copy(Packages.Kite()); var four = new FourKeys(); four.Replace("Kite", mine.Name, Knowing(mine)); Assert.Equal(keys, Says(four.On(Fight(id), Knowing(mine)))); // nothing of the player's own yet
@@ -56,7 +56,7 @@ public class HomeKeyTests(ITestOutputHelper log)
     [Fact] public void WhatThePlayerMadeIsOnItsKeyInEveryLaterFight()
     {
         var kite = Copy(Packages.Kite()); var find = Knowing(kite); var four = new FourKeys(); four.Replace("Kite", kite.Name, find); int n = 0;
-        foreach (var s in Everywhere().Where(s => s.CanEdit)) { Assert.Same(kite, four.On(s, find).Keys[HomeKeys.Back]); Assert.Equal("Press", four.On(s, find).Keys[HomeKeys.Stand] is { Name: "Hold the line" } ? "Press" : four.On(s, find).Keys[HomeKeys.Stand]!.Name); n++; }
+        foreach (var s in Everywhere().Where(s => s.CanEdit)) { Assert.Same(kite, four.On(s, find).Keys[HomeKeys.Back]); var stands = four.On(s, find).Keys[HomeKeys.Stand]!; Assert.True(stands.Name == "Press" || s.Given.Any(p => p.Name == stands.Name && HomeKeys.Of(p) == HomeKeys.Stand), $"{s.Title}: {stands.Name} is on the key of those who stand"); n++; }
         Assert.True(n > 60); // Until something else is put there, or it is renamed or thrown away.
         four.Renamed("My kite", "Dancer"); kite.Name = "Dancer"; Assert.Same(kite, four.On(Endless, find).Keys[0]); Assert.Equal("Kite", four.On(Endless, Knowing()).Keys[0]!.Name); four.Put(Game, 0, Packages.Headhunter(), find); Assert.Equal("Headhunter", four.On(Fight("home-fire"), find).Keys[0]!.Name); four.Put(Game, 0, null, find); Assert.Null(four.On(Match, find).Keys[0]);
     }

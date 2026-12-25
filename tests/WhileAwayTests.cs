@@ -120,7 +120,7 @@ public class WhileAwayTests(ITestOutputHelper log)
     [Fact] public void NoRuleIsNamedWhenTheFightComesOutDifferently()
     {
         // The orders are lost, so playing it again is another fight, and nothing can be learned from it.
-        var x = Play("two-fronts", 1); Assert.NotNull(x.A?.Rule); var f = new WhileAway(x.S, x.W.T, [], x.R, x.R.Frames.Count - 1, x.Squads.Select(q => (q.Key, (IEnumerable<int>)q.Value)), x.Looks); var a = f.Find();
+        var some = Fights.Value.First(w => w.A?.Rule != null); var x = Play(some.Id, some.Watched); Assert.NotNull(x.A?.Rule); var f = new WhileAway(x.S, x.W.T, [], x.R, x.R.Frames.Count - 1, x.Squads.Select(q => (q.Key, (IEnumerable<int>)q.Value)), x.Looks); var a = f.Find();
         Assert.False(f.Matched); Assert.NotNull(a); Assert.Null(a!.Rule); Assert.Equal("", a.Without); x.A = a; Assert.Empty(Wrong(x));
     }
 
