@@ -176,7 +176,6 @@ public sealed partial class World
             case Cond.EnemyNearBase: if (!HasBase(u.Team)) return false; foreach (var e in _seen[u.Team]) if (e.Alive && (c.Type == null || e.Looks == c.Type) && NearBase(u.Team, e) <= v) return true; return false;
             case Cond.FriendWithin: foreach (var o in Units) if (Mine(u, o, c.Type) && Gap(u, o) <= v) return true; return false;
             case Cond.FriendAttacked: return FriendInTrouble(u, v, c.Type) != null;
-            case Cond.FewerOnTarget: return t != null && AimingAt(u, t) < v;
             case Cond.TheyBackedOff: return Habit(u, false) >= v;
             case Cond.TheyChased: return Habit(u, true) >= v;
             case Cond.SquadFighting: return OthersFight(u) >= v;
@@ -196,7 +195,6 @@ public sealed partial class World
             case Cond.EnemyNearBase: return !HasBase(u.Team) ? "there is no base here" : Closest(u, c.Type, true) is { } b ? $"the closest is {D(NearBase(u.Team, b))} from it" : "none in sight";
             case Cond.FriendWithin: return NearestFriend(u, c.Type) is { } f ? $"the nearest is {D(Gap(u, f))} away" : "there are none";
             case Cond.FriendAttacked: return FriendInTrouble(u, c.Value, c.Type) is { } h ? $"one {D(Gap(u, h))} away is" : NearestFriend(u, c.Type) == null ? "there are none" : "nobody that near is";
-            case Cond.FewerOnTarget: return t == null ? "it has no target" : AimingAt(u, t) switch { 0 => "nobody else is", var n => $"{n} of the others" };
             case Cond.TheyBackedOff: return Row(Habit(u, false));
             case Cond.TheyChased: return Row(Habit(u, true));
             case Cond.SquadFighting: { float s = OthersFight(u); return s < 0 ? "none is" : $"for {s:0.0} seconds so far"; }
@@ -239,8 +237,11 @@ public sealed partial class World
 
     // ---------------------------------------------------------------- looking farther than the unit itself
 
-    /// <summary>Whether a rule is about more than the enemies around the unit, so that it counts even with nobody in sight. A guard whose work is done goes back.</summary>
-    public static bool SeesFar(Rule r) { if (r.Do == Act.BackToSpot) return true; foreach (var c in r.When) if (c.Kind is Cond.EnemyNearSpot or Cond.FarFromSpot or Cond.EnemyNearBase or Cond.FriendAttacked or Cond.SquadFighting or Cond.NoSquadFighting) return true; return false; }
+    /// <summary>
+    /// Whether a rule is about more than the enemies around the unit, so that it counts even with nobody in sight. A guard whose work is done goes back,
+    /// and whoever looks after a friend goes to help before the attacker is in its own sight.
+    /// </summary>
+    public static bool SeesFar(Rule r) { if (r.Do is Act.BackToSpot or Act.AimAttackers) return true; foreach (var c in r.When) if (c.Kind is Cond.EnemyNearSpot or Cond.FarFromSpot or Cond.EnemyNearBase or Cond.FriendAttacked or Cond.SquadFighting or Cond.NoSquadFighting) return true; return false; }
 
     static bool SeesFar(List<Rule> rules) { foreach (var r in rules) if (r.On && SeesFar(r)) return true; return false; }
 

@@ -13,7 +13,7 @@ public static class RuleGuide
         new("Me", [C(Cond.Reloading, "Between shots."), C(Cond.WeaponReady, "Able to fire right now."), C(Cond.MovedSinceShot, "A rifle that has not moved since its shot reloads slowly."),
             C(Cond.HealthBelow, "Hurt."), C(Cond.HealthAbove, "Still healthy."), C(Cond.TargetedBy, "Enemies that are hitting or shooting at me now."), C(Cond.NearWall, "Little room left to back away.")]),
         new("My target", [C(Cond.TargetWithin, "Close enough."), C(Cond.TargetBeyond, "Too far."), C(Cond.TargetIs, "Only for one kind of unit."), C(Cond.TargetHealthBelow, "Nearly finished."),
-            C(Cond.TargetComingAtMe, "Moving toward me, not away."), C(Cond.SurroundedOn, "Friends are already hitting it from several sides."), C(Cond.TargetCrowd, "Does not count the target itself."), C(Cond.TargetClear, "A hook takes the first enemy in its way."), C(Cond.FewerOnTarget, "Stops everybody piling onto one enemy.")]),
+            C(Cond.TargetComingAtMe, "Moving toward me, not away."), C(Cond.SurroundedOn, "Friends are already hitting it from several sides."), C(Cond.TargetCrowd, "Does not count the target itself."), C(Cond.TargetClear, "A hook takes the first enemy in its way.")]),
         new("Enemies nearby", [C(Cond.EnemyWithin, "At least one is this close."), C(Cond.NoEnemyWithin, "None is this close."), C(Cond.EnemiesSeen, "A crowd."), C(Cond.FewerEnemiesThan, "Only a few left."),
             C(Cond.TheyOutnumber, "Compares fighting strength, not heads."), C(Cond.WeOutnumber, "Compares fighting strength, not heads.")]),
         new("Places", [C(Cond.EnemyNearSpot, "Guards the spot you sent us to, not just ourselves."), C(Cond.FarFromSpot, "A leash. Only counts once I have been there, so I still fight on the way."), C(Cond.EnemyNearBase, "Any of your buildings, however far away I am.")]),
@@ -63,7 +63,7 @@ public static class RuleGuide
     public static bool Suits(UnitKind? k, Cond c) => k is not { } u || !CondsFor.TryGetValue(c, out var only) || only.Contains(u);
 
     /// <summary>Pieces for special plans. A list of choices keeps them back until everything is asked for, so the usual ones are easy to find.</summary>
-    static readonly Cond[] SpecialConds = [Cond.FewerOnTarget, Cond.TargetCrowd, Cond.SurroundedOn, Cond.NearWall, Cond.FewerAlliesThan, Cond.FewerEnemiesThan, Cond.EnemyNearBase, Cond.TheyBackedOff, Cond.TheyChased, Cond.SquadFighting, Cond.NoSquadFighting];
+    static readonly Cond[] SpecialConds = [Cond.TargetCrowd, Cond.SurroundedOn, Cond.NearWall, Cond.FewerAlliesThan, Cond.FewerEnemiesThan, Cond.EnemyNearBase, Cond.TheyBackedOff, Cond.TheyChased, Cond.SquadFighting, Cond.NoSquadFighting];
     static readonly Act[] SpecialActs = [Act.AimCrowd, Act.AimShared, Act.AimNearSpot, Act.AimNearBase];
     public static bool Usual(Act a) => !SpecialActs.Contains(a);
     public static bool Usual(Cond c) => !SpecialConds.Contains(c);

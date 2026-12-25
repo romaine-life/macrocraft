@@ -89,6 +89,13 @@ public class MoreRuleTests(ITestOutputHelper log)
         b.Hp = 0; Run(w, 1); Assert.True(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber)); Run(w, 2); Assert.False(Fits(w, u, Cond.FriendAttacked, 8, UnitKind.Lobber));
     }
 
+    [Fact] public void GoesToHelpAFriendOutOfItsOwnSight()
+    {
+        // The attacker is too far off for the rifle to see, but its side sees them. Somebody who only stands near the lobber is no reason to go.
+        var w = Field(); var l = Us(w, 28, 20, UnitKind.Lobber, Statue); l.Hp = 9999; var u = Us(w, 41, 20, p: Packages.Bodyguard()); var f = Foe(w, 26, 20, UnitKind.Brawler); Assert.True(World.Gap(u, f) > u.S.Sight + 2); Run(w, 2); Assert.Equal(41, u.Pos.X, .1f);
+        f.Package = Packages.Chaser(); Send(w, f, OrderKind.Attack, l.Pos); Run(w, 2); Assert.True(u.Pos.X < 39, $"still at {u.Pos.X}"); Assert.Equal(f.Id, u.Target); Assert.Equal(0, u.AimIndex);
+    }
+
     [Fact] public void AimsAtWhoeverAttacksTheLobbers()
     {
         var w = Field(); var l = Us(w, 14, 24, UnitKind.Lobber, Statue); l.Hp = 9999; var u = Us(w, 10, 20, p: Do(R(Act.AimAttackers) is var r ? new Rule(r.Do) { Type = UnitKind.Lobber } : r, R(Act.AimNearest), R(Act.HoldStill)));
@@ -99,7 +106,7 @@ public class MoreRuleTests(ITestOutputHelper log)
     [Fact] public void NoMoreThanFourOnOne()
     {
         var w = Field(); var us = Enumerable.Range(0, 12).Select(i => Us(w, 10 + i % 2, 14 + i, p: Do(R(Act.AimShared, 4), R(Act.HoldStill)))).ToList(); foreach (var u in us) Send(w, u, OrderKind.Attack, new(30, 20)); for (int i = 0; i < 3; i++) Foe(w, 15, 17 + i * 3); Run(w, 1);
-        Assert.Equal([4, 4, 4], us.GroupBy(u => u.Target).Select(g => g.Count()).Order()); Assert.All(us, u => Assert.True(Fits(w, u, Cond.FewerOnTarget, 4))); Assert.False(Fits(w, us[0], Cond.FewerOnTarget, 3));
+        Assert.Equal([4, 4, 4], us.GroupBy(u => u.Target).Select(g => g.Count()).Order());
     }
 
     // ---------------------------------------------------------------- shooting on the way

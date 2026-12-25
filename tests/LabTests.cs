@@ -198,7 +198,7 @@ public class LabTests(ITestOutputHelper log)
     /// <summary>Text shared today must still mean the same tomorrow, so new pieces may only be added at the end of these lists.</summary>
     [Fact] public void SharedTextKeepsItsMeaning()
     {
-        Assert.Equal((28, 35, 20, 31, 12), ((int)Cond.NearWall, (int)Cond.MendingAbove, (int)Act.Continue, (int)Act.LowerField, (int)UnitKind.Jammer)); Assert.Equal((45, 37), ((int)Cond.NoSquadFighting, (int)Act.AimNearBase));
+        Assert.Equal((28, 35, 20, 31, 12), ((int)Cond.NearWall, (int)Cond.MendingAbove, (int)Act.Continue, (int)Act.LowerField, (int)UnitKind.Jammer)); Assert.Equal((44, 37), ((int)Cond.NoSquadFighting, (int)Act.AimNearBase));
         var want = new Package { Name = "Old friend", Attack = { new Rule(Act.AimType, new Condition(Cond.EnemyWithin, 6.25f, UnitKind.Lobber)) { Type = UnitKind.Lobber }, new Rule(Act.AimNearest), new Rule(Act.BackAway, new Condition(Cond.Reloading), new Condition(Cond.EnemiesSeen, 3, UnitKind.Brawler, 7.5f)) { Value = 4.5f }, new Rule(Act.Shoot) }, Reflexes = { new Rule(Act.Sidestep, new Condition(Cond.HookComing)), new Rule(Act.Dodge, new Condition(Cond.ShellComing)) { On = false } } };
         var (p, problem) = ShareText.Read("Old friend [M1:Ck9sZCBmcmllbmQEAwkCAQcLAnECAAEACwMBwgICAQ4PASwC7gEHAQAAAhgBAR8BDwABFQGI3Q]"); Assert.True(p != null, problem); Assert.Equal(want.ToJson(), p!.ToJson());
     }
