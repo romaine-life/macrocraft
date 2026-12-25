@@ -170,15 +170,17 @@ public sealed class RivalNerve
 public static class RivalFight
 {
     /// <summary>What is left of each side: what its units cost, for the health they still have.</summary>
-    public static (float You, float Them) Left(World w) { float a = 0, b = 0; foreach (var u in w.Units) if (u.Kind != UnitKind.Decoy) { float s = u.S.Cost * u.HpShare; if (u.Team == 0) a += s; else b += s; } return (a, b); }
-    /// <summary>Who took the round: 0 for you, 1 for them, -1 if time ran out with both about as strong.</summary>
+    public static (float You, float Them) Left(World w) { float a = 0, b = 0; foreach (var u in w.Units) if (!World.CannotWin(u.Kind)) { float s = u.S.Cost * u.HpShare; if (u.Team == 0) a += s; else b += s; } return (a, b); }
+    /// <summary>Who took the round: 0 for you, 1 for them, -1 if time ran out with both about as strong. As in every other fight, a side with nothing but a medic left has lost.</summary>
     public static int Judge(World w) => Judge(w, out _);
     /// <param name="ended">Judge it as it stands now, as if time had run out.</param>
     public static int Judge(World w, out float margin, float tough = 1, bool ended = false)
     {
-        float a = 0, b = 0; bool mine = false, theirs = false; foreach (var u in w.Units) { if (u.Kind == UnitKind.Decoy) continue; float s = u.S.Cost * u.HpShare; if (u.Team == 0) { a += s / tough; mine = true; } else { b += s; theirs = true; } }
+        float a = 0, b = 0; bool mine = false, theirs = false; foreach (var u in w.Units) { if (World.CannotWin(u.Kind)) continue; float s = u.S.Cost * u.HpShare; if (u.Team == 0) { a += s / tough; mine = true; } else { b += s; theirs = true; } }
         margin = a + b <= 0 ? 0 : (b - a) / (a + b); if (!mine && !theirs) return -1; if (!theirs) return 0; if (!mine) return 1; if (w.Winner < 0 && !ended) return -1; return a > b * 1.05f ? 0 : b > a * 1.05f ? 1 : -1;
     }
+    /// <summary>Both sides still have somebody who could win it, so only the clock can end this round.</summary>
+    public static bool BothStand(World w) => Left(w) is { You: > 0, Them: > 0 };
 
     /// <summary>
     /// Plays a round with nobody at the keyboard. Returns how it went for them: 1 for a win, half for level, plus a little for how clear it was.

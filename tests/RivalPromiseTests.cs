@@ -15,4 +15,15 @@ public class RivalPromiseTests(ITestOutputHelper log)
             for (int i = 0; i < 4; i++) { _ = new RivalMind(m, T); Assert.Equal(who.Stages[Math.Min(i / every, 2)], m.StageAt(m.Played)); m.Finish(-1, new()); }
         }
     }
+
+    /// <summary>A medic can't win a fight, however healthy it is and however little is left of the other side.</summary>
+    [Fact] public void ARoundNeverGoesToASideWithOnlyAMedicLeft()
+    {
+        foreach (int side in new[] { 0, 1 })
+        {
+            var w = At("fen", 2).Scenario().Build(T); var medic = w.Units.First(u => u.Team == side && u.Kind == UnitKind.Medic); var foe = w.Units.First(u => u.Team != side && u.Kind == UnitKind.Rifle); foe.Hp *= .1f; w.Units.RemoveAll(u => u != medic && u != foe);
+            Assert.Equal(1 - side, RivalFight.Judge(w)); Assert.False(RivalFight.BothStand(w)); w.Units.Remove(foe); Assert.Equal(-1, RivalFight.Judge(w)); Assert.False(RivalFight.BothStand(w));
+        }
+        Assert.True(RivalFight.BothStand(At("fen", 2).Scenario().Build(T)));
+    }
 }
