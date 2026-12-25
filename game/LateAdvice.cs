@@ -7,6 +7,11 @@ namespace Macrocraft.Game;
 /// </summary>
 public partial class LateAdvice : Node
 {
+    // The game may be closed at any moment, and no search may still be running while the engine is taken apart. By then each has been told to stop.
+    static Task? _last; static LateAdvice() => ((SceneTree)Engine.GetMainLoop()).Root.TreeExiting += () => { if (_last is { } t) Task.WaitAny([t], 1000); };
+    /// <summary>Every search for a reason is named here when it starts, wherever it ends up.</summary>
+    public static Task<Story> Started(Task<Story> search) { _last = search; return search; }
+
     static LateAdvice? _now; readonly Scenario _s; readonly Task<Story> _search; readonly CancellationTokenSource _stop; readonly Func<string?, string?> _say;
     LateAdvice(Scenario s, Task<Story> search, CancellationTokenSource stop, Func<string?, string?> say) { _s = s; _search = search; _stop = stop; _say = say; ProcessMode = ProcessModeEnum.Always; }
 

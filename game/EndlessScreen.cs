@@ -33,7 +33,7 @@ public partial class EndlessScreen : FightRoom
     protected override void Enter()
     {
         if (Going && !Picking) { Main.I.Fight(_fight); return; }
-        if (Picking) Run!.Take(_choice, Profile.Tuning); else Profile.I.Endless = EndlessRun.New(_choice, (int)(GD.Randi() >> 1)); _choice = 0; Profile.Save(); Again();
+        if (Picking) Run!.Take(_choice, Profile.Tuning); else { Profile.Forget("endless"); Profile.I.Endless = EndlessRun.New(_choice, (int)(GD.Randi() >> 1)); } _choice = 0; Profile.Save(); Again();
     }
     protected override bool Pressed(Key k)
     {
