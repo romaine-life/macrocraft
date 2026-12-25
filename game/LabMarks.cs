@@ -1,4 +1,5 @@
 using Godot; using Macrocraft.Sim;
+using V2 = System.Numerics.Vector2;
 namespace Macrocraft.Game;
 
 // The orders the player gave in the fight they came from, as marks under the timeline. Moving one, or leaving it out, is a change like any other: the run and the hundred starts play again.
@@ -21,7 +22,7 @@ public partial class LabScreen
         if (_reading is { IsCompleted: true } j && !_read)
         {
             _read = true; if (j.Exception != null) { GD.PushError(j.Exception.ToString()); return; } _marks = _rows.Marks = j.Result; _rows.Squads = Marked(); _rows.CustomMinimumSize = new(0, _rows.Squads.Length * MarkRows.Tall); _shelf.CustomMinimumSize = new(0, Math.Min(5, _rows.Squads.Length) * MarkRows.Tall); var keys = Profile.SlotsFor(Sc);
-            foreach (var m in _marks.All) _rows.Caps[m.No] = m.Kind switch { MarkKind.Ability => Keys.Map.Cap("ability"), MarkKind.Package when m.Package == null => Keys.Map.Cap("manual"), MarkKind.Package when Array.FindIndex(keys, p => p?.Name == m.Package!.Name) is var at and >= 0 => Keys.Map.Cap("package" + (at + 1)), _ => "" }; Mark(); // The first version is the fight as it was played.
+            foreach (var m in _marks.All) _rows.Caps[m.No] = m.Kind switch { MarkKind.Ability => Keys.Map.Cap("ability"), MarkKind.Package when m.Package == null => Keys.Map.Cap("manual"), MarkKind.Package when Array.FindIndex(keys, p => p?.Name == m.Package!.Name) is var at and >= 0 => Keys.Map.Cap("package" + (at + 1)), _ => "" }; Mark(); /* The first version is the fight as it was played. */ var spot = new OrderSpot(_va, _rows).Full(); _va.AddChild(spot); _va.MoveChild(spot, 1); // Over the ground, under the words of the units.
         }
         bool on = _marks is { All.Count: > 0 } && _fight.FollowsPlayer; if (_shelf.Visible != on) _shelf.Visible = _share.Visible = on; if (on) _rows.Show(_fight.Played.Moves, _at, Math.Max(1, _time.Last)); Alone();
     }
@@ -36,7 +37,7 @@ public partial class LabScreen
     /// <param name="from">Where it stood when the hand took it.</param>
     void Put(int no, int tick, int from, bool done)
     {
-        if (_marks == null) return; EndFork(); _fight.Give(_marks, new Dictionary<int, int>(_fight.Played!.Moves) { [no] = tick }); if (!done) { _dirty = true; return; }
+        if (_marks == null) return; EndFork(); _fight.Give(_marks, new Dictionary<int, int>(_fight.Played!.Moves) { [no] = tick }); if (!done) { _dirty = true; _play = false; Seek(tick); return; } // The picture shows the moment under the hand.
         if (_fight.Never(_sel) && _sel != _fight.Seats[_sel].Squad) Pick(_fight.Seats[_sel].Squad);
         // Nothing is different before the earlier of the two moments, so that is where to start watching.
         int first = Math.Min(from < 0 ? int.MaxValue : from, tick < 0 ? int.MaxValue : tick); _lookFrom = first == int.MaxValue ? 0 : Math.Max(0, first - 2 * World.Rate); Sfx.Play("click"); Dirty(); if (_fork < 0) _replay = true;
@@ -84,6 +85,8 @@ public partial class MarkRows : Control
     /// <summary>The mark, the tick it was moved to (below zero: left out), the one it came from, and whether the hand has let go.</summary>
     public event Action<int, int, int, bool>? Moved; public event Action<int>? Asked, Sought;
     int _over = -1, _held = -1, _from, _to; float _grab, _pressed; bool _dragged, _seeking, _cross; ulong _cut;
+    /// <summary>The mark under the mouse or in the hand.</summary>
+    public OrderMark? Lit => Marks == null ? null : _held >= 0 ? Marks.All[_held] : _over >= 0 ? Marks.All[_over] : null;
     public MarkRows() { MouseExited += () => { if (_held < 0) { _over = -1; QueueRedraw(); } }; }
 
     public void Show(IReadOnlyDictionary<int, int> moves, int at, int last) { if (_at == at && _last == last && ReferenceEquals(_moves, moves)) return; (_moves, _at, _last) = (moves, at, last); QueueRedraw(); }
@@ -91,7 +94,7 @@ public partial class MarkRows : Control
     float Room => Size.X - Left; float X(int tick) => Left + Room * Math.Min(tick, _last) / _last; int Tick(float x) => (int)MathF.Round(Math.Clamp((x - Left) / Math.Max(1, Room), 0, 1) * _last);
     int Now(int no) => _held == no && _dragged ? _to : Marks!.At(no, _moves); int Row(int no) => Array.FindIndex(Squads, s => s.Squad == Marks!.All[no].Squad);
     // The colours an order's ring has on the ground in a fight.
-    static Color Tint(MarkKind k) => k switch { MarkKind.Package => Ui.Mine.Lightened(.25f), MarkKind.Move => Ui.Good, MarkKind.Stop or MarkKind.Hold => Ui.Dim, _ => Ui.Bad };
+    public static Color Tint(MarkKind k) => k switch { MarkKind.Package => Ui.Mine.Lightened(.25f), MarkKind.Move => Ui.Good, MarkKind.Stop or MarkKind.Hold => Ui.Dim, _ => Ui.Bad };
     float Need(OrderMark m, bool lit = false) => 12 + (Caps[m.No] is { Length: > 0 } k ? Wide(k) + 13 : 0) + Wide(m.Words) + (lit ? Wide("left out") + 30 : 0);
 
     // ---------------------------------------------------------------- who stands where
@@ -191,5 +194,20 @@ public partial class MarkRows : Control
     void Sign(MarkKind k, Vector2 o, Color c)
     {
         if (k == MarkKind.Click) { DrawArc(o, 4.5f, 0, Mathf.Tau, 20, c, 1.6f, true); DrawCircle(o, 1.6f, c); } else DrawPolyline([o + new Vector2(-2.5f, -4), o + new Vector2(2.5f, 0), o + new Vector2(-2.5f, 4)], c, 1.8f, true);
+    }
+}
+
+/// <summary>Over the run: where the order under the mouse sends its squad, from where they stand at this moment.</summary>
+public partial class OrderSpot : Control
+{
+    readonly LabView _v; readonly MarkRows _rows; bool _drawn;
+    public OrderSpot(LabView v, MarkRows rows) { (_v, _rows) = (v, rows); MouseFilter = MouseFilterEnum.Ignore; }
+    public override void _Process(double d) { bool on = _rows.IsVisibleInTree() && _rows.Lit != null; if (on || _drawn) QueueRedraw(); _drawn = on; }
+    public override void _Draw()
+    {
+        if (!_rows.IsVisibleInTree() || _rows.Lit is not { } m || _v.Now is not { } f || _v.Take is not { } t) return; var c = MarkRows.Tint(m.Kind).Lightened(.15f); V2 sum = default; int n = 0; V2? to = m.Where;
+        foreach (var u in f.Units) { if (m.Target != 0 && u.Id == m.Target) to = u.Pos; if (t.SquadOf.TryGetValue(u.Id, out int q) && q == m.Squad) { sum += u.Pos; n++; } }
+        void Ring(V2 at, float r, float wide) { var p = new Vector2[41]; for (int i = 0; i < p.Length; i++) { float a = i * Mathf.Tau / 40; p[i] = _v.OnScreen(at + new V2(MathF.Cos(a), MathF.Sin(a)) * r, .03f); } DrawPolyline(p, c, wide, true); }
+        if (n > 0) Ring(sum / n, 2.6f, 1.5f); if (to is not { } goal) return; Ring(goal, 1.1f, 2.5f); Ring(goal, .35f, 2.5f); if (n == 0) return; Vector2 a = _v.OnScreen(sum / n, .03f), b = _v.OnScreen(goal, .03f); float gap = a.DistanceTo(b); if (gap > 90) DrawDashedLine(a.Lerp(b, 48 / gap), a.Lerp(b, 1 - 22 / gap), c with { A = .85f }, 2, 9);
     }
 }

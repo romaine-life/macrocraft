@@ -15,6 +15,9 @@ public sealed class OrderMark
     /// <summary>A key does it all. Everything else ends in a click on the ground or on somebody.</summary>
     public bool IsKey => Kind is MarkKind.Package or MarkKind.Stop or MarkKind.Hold;
 
+    /// <summary>Where it sent the squad, if it was not a key, and on whom, if it was a click on somebody.</summary>
+    public Vector2? Where => IsKey || Shares.Count == 0 ? null : Shares[^1].Place; public int Target => IsKey ? 0 : _target;
+
     /// <summary>One squad's share of one entry in the log.</summary>
     /// <param name="Whole">Everybody the squad had left got it. At another moment it is for everybody it has then.</param>
     internal readonly record struct Share(int Entry, int[] Units, bool Whole, Vector2 Place);
