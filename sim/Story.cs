@@ -25,21 +25,21 @@ public sealed class Story
     }
     sealed class Tally
     {
-        public float Taken, Still, Walking, Shell, Blast, Chased, Reached, Dealt; public int Hits, Blocked, Decoys, Shots, Run, BestRun, ReachedAt = -1, Hooked, HookedDead; public readonly Dictionary<string, int> Used = new(); public readonly HashSet<UnitKind> Chasers = new(), Reachers = new();
+        public float Taken, Still, Walking, Shell, Blast, Chased, Reached, Dealt; public int Hits, Blocked, Decoys, Shots, Run, BestRun, ReachedAt = -1, Hooked, HookedDead, Thrown, Caught, Turned; public readonly Dictionary<string, int> Used = new(); public readonly HashSet<UnitKind> Chasers = new(), Reachers = new();
         /// <summary>Several squads as one. Standing still only counts for as long as all of them did.</summary>
         public static Tally Sum(IEnumerable<Tally> all)
         {
             var s = new Tally { BestRun = int.MaxValue };
             foreach (var a in all)
             {
-                s.Taken += a.Taken; s.Still += a.Still; s.Walking += a.Walking; s.Shell += a.Shell; s.Blast += a.Blast; s.Chased += a.Chased; s.Reached += a.Reached; s.Dealt += a.Dealt; s.Hits += a.Hits; s.Blocked += a.Blocked; s.Decoys += a.Decoys; s.Shots += a.Shots; s.Hooked += a.Hooked; s.HookedDead += a.HookedDead;
+                s.Taken += a.Taken; s.Still += a.Still; s.Walking += a.Walking; s.Shell += a.Shell; s.Blast += a.Blast; s.Chased += a.Chased; s.Reached += a.Reached; s.Dealt += a.Dealt; s.Hits += a.Hits; s.Blocked += a.Blocked; s.Decoys += a.Decoys; s.Shots += a.Shots; s.Hooked += a.Hooked; s.HookedDead += a.HookedDead; s.Thrown += a.Thrown; s.Caught += a.Caught; s.Turned += a.Turned;
                 s.BestRun = Math.Min(s.BestRun, a.BestRun); if (a.ReachedAt >= 0) s.ReachedAt = s.ReachedAt < 0 ? a.ReachedAt : Math.Min(s.ReachedAt, a.ReachedAt); s.Chasers.UnionWith(a.Chasers); s.Reachers.UnionWith(a.Reachers);
             }
             return s;
         }
     }
     /// <summary>What the whole fight saw, for all squads alike.</summary>
-    sealed class Field { public int Shells, ShellsHit, ShellMost, BlastMost, LastHit = -1; public readonly Dictionary<int, UnitFrame> Foes = new(); public readonly Dictionary<int, int> Born = new(); }
+    sealed class Field { public int Shells, ShellsHit, ShellMost, BlastMost, LastHit = -1; public bool Dodged; public readonly Dictionary<int, UnitFrame> Foes = new(); public readonly Dictionary<int, int> Born = new(); }
 
     public static Story Of(Recording rec, Tuning t, int winner, int protect = 0)
     {
@@ -50,7 +50,7 @@ public sealed class Story
             var f = frames[i]; int now = f.Tick;
             foreach (var u in f.Units)
             {
-                if (u.Team == 1) { foes[u.Id] = u; field.Born.TryAdd(u.Id, i); continue; }
+                if (u.Team == 1) { foes[u.Id] = u; field.Dodged |= Doing(u) == Act.Sidestep; field.Born.TryAdd(u.Id, i); continue; }
                 if (!u.Kind.IsSoldier()) continue;
                 if (!mine.TryGetValue(u.Id, out var m)) { m = mine[u.Id] = new() { Tag = u.Tag, Kind = u.Kind, Born = now, StillSince = now, Last = u }; if (!tally.ContainsKey(u.Tag)) tally[u.Tag] = new(); }
                 float step = Vector2.Distance(u.Pos, m.Last.Pos); m.Walked += step; if (u.Vel.LengthSquared() > .3f) m.StillSince = now + 1;
@@ -70,6 +70,8 @@ public sealed class Story
                     int caught = f.Events.Count(h => h.Kind == EvKind.Hit && h.Other == e.Unit && mine.ContainsKey(h.Unit)); if (e.Kind == EvKind.Blast) { field.BlastMost = Math.Max(field.BlastMost, caught); continue; }
                     if (caught > 0) field.ShellsHit++; field.ShellMost = Math.Max(field.ShellMost, caught);
                 }
+                else if (e.Kind == EvKind.HookThrown) { if (mine.TryGetValue(e.Unit, out var by)) tally[by.Tag].Thrown++; }
+                else if (e.Kind == EvKind.Hooked && mine.TryGetValue(e.Other, out var with)) tally[with.Tag].Caught++;
                 else if (e.Kind == EvKind.Hooked && mine.TryGetValue(e.Unit, out var pulled)) { pulled.HookedAt = now; tally[pulled.Tag].Hooked++; }
                 else if (e.Kind is EvKind.Hit or EvKind.Blocked)
                 {
@@ -85,7 +87,7 @@ public sealed class Story
                             if (st.Range < 2 && t[v.Kind].Range >= 2) { a.Reached += e.Value; a.Reachers.Add(by.Kind); if (a.ReachedAt < 0) a.ReachedAt = i; }
                         }
                     }
-                    else if (mine.TryGetValue(e.Other, out var by) && foes.TryGetValue(e.Unit, out var hit)) { var a = tally[by.Tag]; a.Dealt += e.Value; a.Hits++; if (e.Kind == EvKind.Blocked) a.Blocked++; if (hit.Kind == UnitKind.Decoy) a.Decoys++; }
+                    else if (mine.TryGetValue(e.Other, out var by) && foes.TryGetValue(e.Unit, out var hit)) { var a = tally[by.Tag]; a.Dealt += e.Value; if (e.Kind == EvKind.Blocked && by.Kind == UnitKind.Harpooner && e.Value <= 0) { a.Turned++; continue; } a.Hits++; if (e.Kind == EvKind.Blocked) a.Blocked++; if (hit.Kind == UnitKind.Decoy) a.Decoys++; }
                 }
                 else if (e.Kind == EvKind.Death) { if (mine.TryGetValue(e.Unit, out var m)) { m.Dead = true; s.Lost++; if (now - m.HookedAt < 4 * World.Rate) tally[m.Tag].HookedDead++; } else if (foes.ContainsKey(e.Unit)) s.Killed++; }
             }
@@ -147,6 +149,7 @@ public sealed class Story
         {
             var a = tally[q.Tag]; float all = Math.Max(1, tally.Values.Sum(x => x.Dealt)); int lost = q.Size - q.Left;
             if (a.Dealt / all > .55f && Squads.Count > 1) found.Add((a.Dealt / all, "best", $"{q.Name} did {Pct(a.Dealt / all)} of the damage{(q.Package == "" ? "" : " with " + q.Package)} and lost {(lost == 0 ? "nobody" : $"{lost} of {q.Size}")}."));
+            if (a.Thrown >= 3 && a.Caught >= .6f * a.Thrown) found.Add((.55f, "hooks", $"{q.Name} threw {a.Thrown} hooks, and {(a.Caught == a.Thrown ? "every one" : a.Caught.ToString())} of them caught somebody."));
             if (q.Backing > .25f && a.Dealt > a.Taken * 1.3f) found.Add((.5f, "back", $"{(q.Package == "" ? q.Name : q.Package)} kept its distance: {a.Dealt:0} damage dealt for {a.Taken:0} taken."));
         }
         if (Won && field.Shells >= 4 && field.ShellsHit < field.Shells * .55f) found.Add((.6f, "shell", $"Only {field.ShellsHit} of the {field.Shells} shells they fired hit anybody."));
@@ -172,6 +175,7 @@ public sealed class Story
             if (a.Shell > .4f * a.Taken && field.Shells >= 3) yield return (a.Shell / taken, "shell", $"Shells did {Pct(a.Shell / a.Taken)} of the damage to {low}. {field.ShellsHit} of the {field.Shells} fired hit somebody{(field.ShellMost > 2 ? $", up to {field.ShellMost} at once" : "")}.");
             if (a.Blast > .35f * a.Taken) yield return (a.Blast / taken, "blast", $"Kegs did {Pct(a.Blast / a.Taken)} of the damage to {low}.{(field.BlastMost > 1 ? $" The worst blast caught {field.BlastMost} at once." : "")}");
             if (a.HookedDead >= 2 && a.HookedDead > .3f * Lost) yield return (a.HookedDead / (float)Lost, "hook", $"Hooks pulled {a.Hooked} of {low} away, and {a.HookedDead} of them died within 4 seconds.");
+            if (a.Thrown >= 4 && a.Caught < .4f * a.Thrown) yield return (us.Count / (float)Math.Max(1, mine.Count) * (.9f - a.Caught / (float)a.Thrown), "hooks", $"{who} threw {a.Thrown} hooks and caught {(a.Caught == 0 ? "nobody" : a.Caught == 1 ? "one enemy" : $"{a.Caught} enemies")}. {(a.Turned * 2 >= a.Thrown - a.Caught ? $"Shields turned {(a.Turned == a.Thrown ? "every one" : a.Turned.ToString())} of them aside." : field.Dodged ? "They step out of a hook's way, but not inside a jammer's field." : "A hook takes up to a second to arrive, so throw ahead of anyone who is walking.")}");
             int near = us.Sum(m => m.Engaged), jam = us.Sum(m => m.Jammed); if (near > 60 && jam > .3f * near) yield return (part * (jam / (float)near + .2f), "jam", $"{who} spent {Pct(jam / (float)near)} of the fight inside a jammer's field, where packages don't run.{(frames[^1].Units.Any(u => u.Team == 1 && u.Kind == UnitKind.Jammer) ? " The jammer was still standing at the end, and it falls to a few shots." : "")}");
             float could = us.Sum(m => m.Engaged * World.Dt / (t[m.Kind].Cooldown + t[m.Kind].Windup)), used = could <= 0 ? 1 : a.Shots / could; string pkg = q.Package == "" ? who : many || Squads.Count == 1 ? q.Package : $"{q.Package} ({low})"; if (q.Package != "") it = "it";
             if (q.Engaged > 4 && q.Backing > .5f && used < .5f) yield return (part * (q.Backing + .15f), "back", a.Shots == 0 ? $"{pkg} never got to shoot: {it} backed off {Pct(q.Backing)} of the time." : $"{pkg} spent {Pct(q.Backing)} of the fight backing off, and fired {Pct(used)} of the shots {it} had time for.");

@@ -120,4 +120,20 @@ public class AbilityTests(ITestOutputHelper log)
         float with = Rate("four shieldbearers and a jammer v kiting rifles", [E(UnitKind.Shieldbearer, 4, Packages.Chaser()), E(UnitKind.Jammer, 1, Packages.Blackout())], kiters), without = Rate("five shieldbearers v kiting rifles", [E(UnitKind.Shieldbearer, 5, Packages.Chaser())], kiters);
         Assert.True(with >= Beats && without <= LosesTo, $"{with:0%} with, {without:0%} without"); Assert.True(Rate("kiting rifles and their own jammer v brawlers", [E(UnitKind.Rifle, 8, Packages.Kite()), E(UnitKind.Jammer, 1, Packages.Blackout())], [E(UnitKind.Brawler, 7, Packages.Chaser())]) <= LosesTo);
     }
+
+    static Story Told(int seed, params Squad[] squads)
+    {
+        var w = new Scenario { Id = "told", Width = 50, Height = 32, TimeLimit = 90, Squads = squads.ToList() }.Build(new(), (ulong)seed, .5f, q => q.Package); var r = new Recording(); r.Add(w); w.Issue(new(0, OrderKind.Attack, w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToArray(), new(40, 16)));
+        while (w.Winner < 0) { w.Step(); r.Add(w); } return Story.Of(r, w.T, w.Winner);
+    }
+    [Fact] public void TheStorySaysWhatBecameOfTheHooks()
+    {
+        Squad us = new(0, UnitKind.Harpooner, 4, 12, 16) { Package = Packages.HookAndHaul(), PerRow = 5, Group = 1 }; Squad Foe(UnitKind k, int n, Package p) => new(1, k, n, 38, 16) { Package = p, Attack = new(10, 16), PerRow = 5 };
+        void Says(string what, Squad foe, bool won, string line)
+        {
+            var told = Enumerable.Range(1, 4).Select(i => Told(i, us, foe)).ToList(); foreach (var s in told) log.WriteLine($"{what}, {(s.Won ? "won" : "lost")}: {string.Join(" / ", s.Lines)}");
+            Assert.Contains(told, s => s.Won == won && s.Lines.Any(l => l.Contains("hooks") && l.Contains(line)));
+        }
+        Says("shieldbearers", Foe(UnitKind.Shieldbearer, 4, Packages.Chaser()), false, "Shields turned"); Says("rifles that step aside", Foe(UnitKind.Rifle, 7, Packages.LooseOrder()), false, "They step out of a hook's way"); Says("lobbers", Foe(UnitKind.Lobber, 3, Packages.Gunner()), true, "of them caught somebody");
+    }
 }
