@@ -45,6 +45,9 @@ Terms used in this repo. Add new or renamed terms here as they come up.
 - **Gate**: a red ring. Enemies who reach it are through and gone, and only so many may be.
 - **Porter**: a slow, loaded walker that takes no orders and has to get to the green ring alive.
 - **Harder fights**: the fights for after the campaign, each about something different.
+- **Endless**: one army against round after round of enemies, until its tries run out. A **run** is one such army from start to end.
+- **Round** (endless): one fight of a run. Not a **wave**, which is a group that arrives later in the same fight.
+- **Tries**: how often a run may still go into a fight. Winning gives the try back, and every fifth round beaten gives one more, up to three.
 - **Worked answer**: a plan of a few orders and packages that wins a fight. Kept in the tests, never shown in the game.
 - **Heat**: how hard a fight is right now, from 0 to 1, worked out from how much is happening and how badly it goes for the player. It decides how much of the battle music plays.
 - **Borrow**: holding a package key instead of tapping it. The units go back to their old package when the key comes up.

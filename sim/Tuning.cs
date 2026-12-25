@@ -119,6 +119,13 @@ public sealed partial class Tuning
         G("Heavy plates: extra health share", 0, 1, 0.05f, "HeavyPlates");
         G("Quick loaders: extra reload speed", 0, 1, 0.05f, "QuickLoaders");
         for (int i = own; i < list.Count; i++) list[i] = list[i] with { Group = "Base" };
+        int endless = list.Count;
+        G("Their first round is worth", 100, 2000, 10, "EndlessStart");
+        G("Each round adds", 0, 500, 5, "EndlessMore");
+        G("And that grows each round by", 0, 60, 1, "EndlessFaster");
+        G("Who joins you is worth", 0, 1000, 10, "EndlessHelp");
+        G("And grows each round by", 0, 100, 1, "EndlessHelpGrowth");
+        for (int i = endless; i < list.Count; i++) list[i] = list[i] with { Group = "Endless" };
         for (int i = 0; i < Units.Length; i++)
         {
             var s = Units[i]; var d = Defaults.Units[i];
