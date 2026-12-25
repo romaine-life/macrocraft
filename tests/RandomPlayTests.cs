@@ -22,7 +22,7 @@ public class RandomPlayTests
     static Command Order(Random r, World w, Package?[] packs)
     {
         var ours = w.Units.Where(u => u.Team == 0).Select(u => u.Id).ToList(); var ids = ours.Where(_ => r.Next(3) == 0).Append(r.Next(1, 90)).Where(id => w.GetAny(id) is not { Team: 1 }).ToArray(); var at = new Vector2(r.NextSingle() * 70 - 5, r.NextSingle() * 50 - 5);
-        if (r.Next(4) == 0) return new(0, OrderKind.Idle, ids, SetsPackage: true, Package: Any(r, packs)); int target = r.Next(3) == 0 ? r.Next(1, 90) : w.Units.Count == 0 ? 0 : Any(r, w.Units).Id;
+        if (r.Next(4) == 0) return new(0, OrderKind.Idle, ids, Queue: r.Next(3) == 0, SetsPackage: true, Package: Any(r, packs)); int target = r.Next(3) == 0 ? r.Next(1, 90) : w.Units.Count == 0 ? 0 : Any(r, w.Units).Id;
         return new(0, Any(r, Enum.GetValues<OrderKind>()), ids, at, target, r.Next(3) == 0, Loop: r.Next(6) == 0);
     }
 
